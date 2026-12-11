@@ -148,13 +148,13 @@ internal static class CompiledPreviewProtocolTests
             var materialId = Guid.NewGuid();
             var document = await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                var draw = RenderNodeAuthoring.CreateModel(model.Graph, new EngineAsset(legacy, "Legacy mesh", "model", "Unreal",
+                var draw = RenderNodeAuthoring.CreateModel(model.RequireGraph(), new EngineAsset(legacy, "Legacy mesh", "model", "Unreal",
                     Materials: [new EngineMaterial(0, legacyMaterial, "Legacy material", [])]));
                 var mappings = new ResourceIdentityDocument(1,
                     [new(meshId, "model", "Mapped cube"), new(materialId, "material", "Mapped material")],
                     [new(project!, meshId, "model", mesh), new(project!, materialId, "material", material)],
                     [], [new(draw.Id, "assetPath", meshId), new(draw.Id, "material:0", materialId)], []);
-                model.Graph.SetResourceIdentityDocument(mappings, "Map Unity fixture mesh and material");
+                model.RequireGraph().SetResourceIdentityDocument(mappings, "Map Unity fixture mesh and material");
                 return mappings;
             });
             async Task WaitForUnityAsync(string marker)
@@ -179,7 +179,7 @@ internal static class CompiledPreviewProtocolTests
             var firstSequence = await WaitForAcknowledgementAsync();
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                model.Graph.SetResourceIdentityDocument(document with
+                model.RequireGraph().SetResourceIdentityDocument(document with
                 {
                     ResourceBindings = [new(project! with { ProjectId = Guid.NewGuid() }, meshId, "model", mesh),
                         new(project!, materialId, "material", material)]
@@ -188,12 +188,12 @@ internal static class CompiledPreviewProtocolTests
             await WaitForUnityAsync("unity-live-rejected.ok");
             var graph = await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                model.Graph.SetResourceIdentityDocument(document with
+                model.RequireGraph().SetResourceIdentityDocument(document with
                 {
                     ResourceBindings = [new(project!, meshId, "model", replacement),
                         new(project!, materialId, "material", material)]
                 }, "Replace the live Unity model binding");
-                return model.Graph.CreateSnapshot();
+                return model.RequireGraph().CreateSnapshot();
             });
             await WaitForUnityAsync("unity-live-second.ok");
             var finalSequence = await WaitForAcknowledgementAsync();

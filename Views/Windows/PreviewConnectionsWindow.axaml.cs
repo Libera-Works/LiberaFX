@@ -131,7 +131,8 @@ public partial class PreviewConnectionsWindow : UserControl
                 if (errors.Length > 0)
                     feedback.Add(LocalizationService.Shared.Get("Connections.RenderErrors", string.Join("\n", errors)));
             }
-            catch (InvalidOperationException) { }
+            // A status without these fields (an older or partial viewer) gives no feedback line for that peer.
+            catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException) { }
         }
         foreach (var peer in peers.Where(peer => model.PreviewAssets.Supports(peer.ClientId, "gpuParticles")))
         {
@@ -154,7 +155,7 @@ public partial class PreviewConnectionsWindow : UserControl
                     : LocalizationService.Shared.Get(gpu.Value.GetProperty("runtimeExecuted").GetBoolean()
                         ? "Connections.GpuExecuted" : "Connections.GpuPending"));
             }
-            catch (InvalidOperationException) { }
+            catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException) { } // as above
         }
         GpuFeedback.Text = string.Join("\n", feedback.Distinct());
         model.RefreshPreviewConnections();

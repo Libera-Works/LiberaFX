@@ -166,7 +166,7 @@ public sealed class PointSetViewerWindow : Window
             _viewport.Show(frame);
             ShowDomain();
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception exception) when (exception is InvalidDataException or DllNotFoundException or EntryPointNotFoundException or ArgumentException)
         {
             Table = null;
@@ -259,7 +259,7 @@ public sealed class PointSetViewerWindow : Window
             return;
         }
         try { ShowCurve(_dragBase.With(knots), keepView: true); }
-        catch (InvalidDataException) { }
+        catch (InvalidDataException) { } // invalid knots mid-drag keep the last valid curve; the final Apply reports errors
     }
 
     private void OnCurvePicked(int knot, int segment)

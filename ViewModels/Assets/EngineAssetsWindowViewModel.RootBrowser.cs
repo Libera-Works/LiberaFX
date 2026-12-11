@@ -89,7 +89,7 @@ public sealed partial class EngineAssetsWindowViewModel
             PhysicalRootStatus = LocalizationService.Shared.Get("Resources.PhysicalPage",
                 PhysicalRootEntries.Count, offset / 128 + 1);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or System.Security.SecurityException)
         {

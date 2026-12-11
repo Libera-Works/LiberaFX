@@ -191,7 +191,7 @@ public sealed class RevisionHistoryWindow : UserControl
             _after.SelectedIndex = _canCompare ? 0 : -1;
             _status.Text = text.Get(_canCompare ? "Vcs.ReadOnly" : "Vcs.HistoryOnly");
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception ex) { _status.Text = ex.GetBaseException().Message; }
         finally { _busy = false; _provider.IsEnabled = true; }
     }
@@ -266,7 +266,7 @@ public sealed class RevisionHistoryWindow : UserControl
                 }
             }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception ex) { _status.Text = ex.GetBaseException().Message; }
         finally
         {
@@ -296,7 +296,7 @@ public sealed class RevisionHistoryWindow : UserControl
             _comparison.ShowComparison(before, after);
             _status.Text = LocalizationService.Shared.Get("Vcs.Legend");
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception ex) { _status.Text = ex.GetBaseException().Message; }
         finally { _busy = false; _provider.IsEnabled = true; }
     }

@@ -188,7 +188,7 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
             Filter();
             Status = LocalizationService.Shared.Get(page.Truncated ? "Library.Truncated" : "Library.Count", page.Assets.Count);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         { if (!cancellation.IsCancellationRequested && !_disposed) Status = ex.Message; }
         finally { if (ReferenceEquals(_load, request)) _load = null; }
@@ -231,7 +231,7 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
                 Status = LocalizationService.Shared.Get("Resources.GraphCount", graph.Nodes.Count, graph.Connections.Count);
             }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
                                        JsonException or ArgumentException or NotSupportedException)
         { if (!_disposed && !cancellation.IsCancellationRequested && SelectedEntry == entry) Status = ex.Message; }
@@ -258,7 +258,7 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable
             {
                 if (IsLocal || !_main.GroupAssets.Assets.Contains(group))
                     throw new InvalidOperationException(LocalizationService.Shared.Get("Resources.GroupChanged"));
-                _main.Graph.CreateGroupAssetNode(group.Id, 80, 80);
+                _main.RequireGraph().CreateGroupAssetNode(group.Id, 80, 80);
             }
             else if (entry.Path is { } path) await _main.OpenProjectPathAsync(path);
         }

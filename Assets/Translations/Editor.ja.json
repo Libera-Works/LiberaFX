@@ -323,6 +323,7 @@
   "Editor.ClipboardNotNodes": "クリップボードに LIBERA FX のノードがありません。",
   "Editor.ClipboardEmpty": "クリップボードのグラフが空です。",
   "Editor.PasteFailed": "ノードを貼り付けできませんでした: {0}",
+  "Editor.CommandFailed": "操作に失敗しました: {0}",
   "Editor.LoadGroupLibraryFailed": "Group ライブラリを読み込めませんでした: {0}",
   "Editor.Node.Add": "加算",
   "Editor.Node.Abs": "絶対値",

@@ -216,7 +216,7 @@ public static class SpawnableGroupPackageBinary
                     document.RootElement.TryGetProperty("ribbonPrograms", out _))
                     throw new InvalidDataException("The experimental GPU Ribbon payload is no longer supported.");
             }
-            catch (JsonException) { }
+            catch (JsonException) { } // not JSON, so not the removed GPU ribbon payload
         }
     }
 

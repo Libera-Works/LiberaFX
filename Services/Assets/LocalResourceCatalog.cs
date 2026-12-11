@@ -30,7 +30,7 @@ public static class LocalResourceCatalog
                 assets.Add(new(file.FullName, file.Name,
                     extension == ".lfxproj" ? LocalResourceKind.Effect : LocalResourceKind.Image, file.Length));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // the file vanished or is unreadable: leave it out of the listing
         }
         return new(Sort(assets), false);
     }

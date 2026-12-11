@@ -24,6 +24,20 @@ public partial class GraphEditorView : UserControl
 {
     private async void OnGraphKeyDown(object? sender, KeyEventArgs e)
     {
+        try { await HandleGraphKeyDownAsync(e); }
+        catch (Exception error) { ReportHandlerFailure(error); }
+    }
+
+    // An exception that escaped an async void handler: logged, and shown in the graph's status line.
+    private void ReportHandlerFailure(Exception error)
+    {
+        var message = HandlerFailure.Report(this, error);
+        if (DataContext is GraphWorkspaceViewModel graph) graph.SetConnectionStatus("Editor.CommandFailed", MessageLocalization.Error(error.Message));
+        else if (TopLevel.GetTopLevel(this)?.DataContext is MainViewModel main) main.Log.Add("Editor", message);
+    }
+
+    private async Task HandleGraphKeyDownAsync(KeyEventArgs e)
+    {
         if (e.Handled || !OwnsInput(e.Source)) return;
         if (DataContext is not GraphWorkspaceViewModel graph)
         {

@@ -180,7 +180,7 @@ public sealed partial class MainViewModel
         {
             SetExportFailedStatus(exported, ex.Message);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // the user cancelled the export
         finally { file?.Dispose(); }
     }
 

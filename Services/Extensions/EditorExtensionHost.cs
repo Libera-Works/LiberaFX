@@ -236,7 +236,8 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            try { extension?.Dispose(); } catch { }
+            // The load failure is what gets reported; a broken extension failing to dispose only goes to the trace.
+            try { extension?.Dispose(); } catch (Exception disposeError) { System.Diagnostics.Trace.TraceWarning("Extension dispose failed: {0}", disposeError.Message); }
             context?.Unload();
             entry.Status = "Load failed: " + ex.GetBaseException().Message;
         }
@@ -292,7 +293,7 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
             if (File.Exists(temporary))
             {
                 try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
             }
         }
     }
@@ -311,7 +312,7 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
         contexts.Add(context);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, context.Lifetime);
         try { await command.Definition.ExecuteAsync(context, linked.Token); }
-        catch (OperationCanceledException) when (linked.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (linked.IsCancellationRequested) { } // the user or the closing document cancelled the command
         catch (Exception ex) { Status = "Command failed: " + ex.GetBaseException().Message; }
         finally
         {
@@ -333,7 +334,8 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
         _providers.Clear();
         foreach (var (plugin, context) in _loaded.AsEnumerable().Reverse())
         {
-            try { plugin.Dispose(); } catch { }
+            // Unloading continues for the other extensions whatever one of them throws.
+            try { plugin.Dispose(); } catch (Exception disposeError) { System.Diagnostics.Trace.TraceWarning("Extension dispose failed: {0}", disposeError.Message); }
             context.Unload();
         }
         _loaded.Clear();
@@ -407,7 +409,7 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
         {
             if (_disposed) return;
             try { _lifetime.Cancel(); }
-            catch (AggregateException) { }
+            catch (AggregateException ex) { System.Diagnostics.Trace.TraceWarning("An extension's cancellation callback failed: {0}", ex.GetBaseException().Message); }
         }
         private void OnProviderChanged(object? sender, PropertyChangedEventArgs e) => Invalidate();
         private void OnHistoryChanged(object? sender, EventArgs e) => Invalidate();

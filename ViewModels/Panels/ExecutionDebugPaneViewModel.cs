@@ -150,7 +150,7 @@ public sealed class ExecutionDebugPaneViewModel : ObservableObject, IDisposable
             await connection.RunAsync(breakpoints, (command, frame) =>
                 Dispatcher.UIThread.Post(() => Receive(connection, command, frame))).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or UnauthorizedAccessException) { } // the connection ended; finally reports the disconnect
         finally
         {
             Dispatcher.UIThread.Post(() =>

@@ -209,7 +209,7 @@ public partial class PreviewProfilerWindow : UserControl
     }
 
     private string? NodeName(Guid id) =>
-        (DataContext as MainViewModel)?.Graph.Nodes.FirstOrDefault(node => node.Id == id)?.Name;
+        (DataContext as MainViewModel)?.Graph?.Nodes.FirstOrDefault(node => node.Id == id)?.Name;
 
     private void RenderSelected()
     {
@@ -261,8 +261,8 @@ public partial class PreviewProfilerWindow : UserControl
 
     private void OnUseSelection(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainViewModel model)
-            WatchInput.Text = string.Join(", ", model.Graph.SelectedNodes.Take(65).Select(node => node.Id.ToString("D")));
+        if (DataContext is MainViewModel { Graph: { } graph })
+            WatchInput.Text = string.Join(", ", graph.SelectedNodes.Take(65).Select(node => node.Id.ToString("D")));
     }
 
     private async void OnWatch(object? sender, RoutedEventArgs e) => await RunControlAsync((model, id) =>

@@ -132,7 +132,7 @@ internal static class PreviewSignalSendTests
             {
                 model.Playback.Pause();
                 model.Playback.Frame = 24;
-                var graph = model.Graph;
+                var graph = model.RequireGraph();
                 var node = graph.CreateNode(GraphNodeKind.Signal);
                 var view = new GraphNodeView { DataContext = node };
                 var window = new Window { Width = 400, Height = 400, Content = view };
@@ -244,10 +244,10 @@ internal static class PreviewSignalSendTests
                 try
                 {
                     var stopped = LatestOrNull(host);
-                    var node = model.Graph.CreateNode(GraphNodeKind.Signal);
+                    var node = model.RequireGraph().CreateNode(GraphNodeKind.Signal);
                     node.SendPreviewSignalCommand.Execute(null);
                     Require(ReferenceEquals(stopped, LatestOrNull(host)) &&
-                        model.Graph.ConnectionStatus == LocalizationService.Shared.Get("Editor.SignalSend.CompiledClientRequired"),
+                        model.RequireGraph().ConnectionStatus == LocalizationService.Shared.Get("Editor.SignalSend.CompiledClientRequired"),
                         "Stopping the host left a Signal subscription behind.");
                 }
                 finally { model.DisposeStorageFiles(); }

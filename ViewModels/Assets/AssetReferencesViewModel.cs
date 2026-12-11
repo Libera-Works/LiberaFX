@@ -297,7 +297,7 @@ public sealed class AssetReferencesViewModel : ObservableObject, IDisposable
             Rebuild();
             Status = LocalizationService.Shared.Get("References.Refreshed");
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         finally { if (ReferenceEquals(_request, request)) _request = null; }
     }
     private async Task GoToAsync()

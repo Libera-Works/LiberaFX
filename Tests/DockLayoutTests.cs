@@ -43,7 +43,7 @@ internal static class DockLayoutTests
             var inspectors = factory.Tools.OfType<NodePropertiesPaneViewModel>().ToArray();
             Check(inspectors.Length == 4 && inspectors.Skip(1).All(pane => !Walk(main.Layout).Contains(pane)),
                 "Additional inspectors must be available without changing the default layout.");
-            var graph = main.Graph;
+            var graph = main.RequireGraph();
             var first = graph.CreateNode(GraphNodeKind.Float);
             var second = graph.CreateNode(GraphNodeKind.Float);
             graph.SelectNode(first);

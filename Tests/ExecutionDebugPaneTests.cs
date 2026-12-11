@@ -18,11 +18,11 @@ internal static class ExecutionDebugPaneTests
 
         var model = new MainViewModel();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        var node = model.Graph.CreateNode(GraphNodeKind.Float);
-        var source = model.Graph.CreateNode(GraphNodeKind.Time);
-        model.Graph.RenameNode(source, "Fixture signal origin");
-        model.Graph.SetParameter(node, "value", JsonSerializer.SerializeToElement(4.5));
-        model.Graph.SelectNode(node);
+        var node = model.RequireGraph().CreateNode(GraphNodeKind.Float);
+        var source = model.RequireGraph().CreateNode(GraphNodeKind.Time);
+        model.RequireGraph().RenameNode(source, "Fixture signal origin");
+        model.RequireGraph().SetParameter(node, "value", JsonSerializer.SerializeToElement(4.5));
+        model.RequireGraph().SelectNode(node);
         var pane = model.ExecutionDebugger;
         var stepReceived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseStep = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -67,7 +67,7 @@ internal static class ExecutionDebugPaneTests
             }
             Require(pollAfterStep.Task.IsCompletedSuccessfully && pane.StepCommand.CanExecute(null),
                 "The next pause must become controllable without replaying duplicate control commands.");
-            Require(model.Graph.ExecutionDebugFrame?.Node == source.Id,
+            Require(model.RequireGraph().ExecutionDebugFrame?.Node == source.Id,
                 "The graph must highlight the new instruction after Step, not the original breakpoint.");
         }
         finally

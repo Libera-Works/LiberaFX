@@ -43,7 +43,7 @@ public sealed class TagCatalog : IDisposable
         {
             if (File.Exists(path)) return LiberaTagList.Parse(source, File.ReadAllBytes(path));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // unreadable installed copy: use the embedded tags below
         using var stream = BuiltInAssets.Open("Tags", "Core.tags");
         using var memory = new MemoryStream();
         stream.CopyTo(memory);
@@ -65,7 +65,8 @@ public sealed class TagCatalog : IDisposable
         Registry = registry;
         Volatile.Write(ref _current, registry);
         try { UpdateWatcher(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        { System.Diagnostics.Trace.TraceWarning("Project tags will not reload on change: {0}", ex.Message); }
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

@@ -323,6 +323,7 @@
   "Editor.ClipboardNotNodes": "The clipboard does not contain LIBERA FX nodes.",
   "Editor.ClipboardEmpty": "The clipboard graph is empty.",
   "Editor.PasteFailed": "Could not paste nodes: {0}",
+  "Editor.CommandFailed": "The command failed: {0}",
   "Editor.LoadGroupLibraryFailed": "Could not load group library: {0}",
   "Editor.Node.Add": "Add",
   "Editor.Node.Abs": "Absolute value",

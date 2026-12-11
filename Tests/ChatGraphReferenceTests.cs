@@ -18,7 +18,7 @@ internal static class ChatGraphReferenceTests
     {
         var main = new MainViewModel();
         var document = main.ActiveDocument!;
-        var graph = main.Graph;
+        var graph = main.RequireGraph();
         var group = graph.CreateNode(GraphNodeKind.GraphGroup);
         Require(graph.EnterGraph(group), "Could not enter reference fixture group.");
         var firstChild = graph.CreateNode(GraphNodeKind.Float);
@@ -84,7 +84,7 @@ internal static class ChatGraphReferenceTests
             var rootReference = ChatGraphReferences.Read(rootLink, document, [second.Id]).Single();
             Require(rootReference.ParentPath.Count == 0, "Absolute root references must not bind to a child scope.");
             main.NewDocumentCommand.Execute(null);
-            var otherGraph = main.Graph;
+            var otherGraph = main.RequireGraph();
             otherGraph.History.Execute(new ReplaceGraphSnapshotCommand(otherGraph, otherGraph.CreateSnapshot(), before));
             Require(ChatGraphReferences.Navigate(main, reference) && ReferenceEquals(main.ActiveDocument, document),
                 "A reference must activate its original document, not a same-ID node in another document.");

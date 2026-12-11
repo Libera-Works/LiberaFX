@@ -305,7 +305,7 @@ public sealed partial class GraphWorkspaceViewModel
             if (name.Length == 0) continue;
             GraphNodeSnapshot? source = null;
             try { source = LiberaFx.Services.Compilation.PointSetTable.Source(graph, output.Id)?.Source; }
-            catch (InvalidDataException) { }
+            catch (InvalidDataException) { } // listed without a source; compiling reports why the source is invalid
             list.Add((name, source));
         }
         return list;

@@ -113,7 +113,7 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
         {
             try { return library.LoadRevision(id, revision); }
             catch (FileNotFoundException) { }
-            catch (DirectoryNotFoundException) { }
+            catch (DirectoryNotFoundException) { } // not in this library: try the next one
         }
         throw new InvalidDataException($"Group asset {id} revision {revision} was not found.");
     }

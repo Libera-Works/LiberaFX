@@ -31,7 +31,7 @@ public sealed partial class ChatWindow
 
     private void ExplainSelection()
     {
-        var nodes = _main.Graph.SelectedNodes.Take(32).ToArray();
+        var nodes = _main.Graph?.SelectedNodes.Take(32).ToArray() ?? [];
         if (nodes.Length == 0) { SetStatus("SelectionRequired"); return; }
         _selectionWorkspace = _main.ActiveGraphProvider.Graph;
         _selectionPath = _selectionWorkspace.CurrentGraphPath.ToArray();
@@ -100,8 +100,8 @@ public sealed partial class ChatWindow
             JsonSerializer.Serialize(new
             {
                 documentId = _main.ActiveDocument?.Id,
-                parentPath = _main.Graph.CurrentGraphPath,
-                selectedNodeIds = _main.Graph.SelectedNodes.Select(node => node.Id).ToArray(),
+                parentPath = _main.Graph?.CurrentGraphPath,
+                selectedNodeIds = _main.Graph?.SelectedNodes.Select(node => node.Id).ToArray() ?? [],
                 graphRead = snapshot.RootElement
             }));
         if (_messages.Count + 2 > 128 ||
@@ -121,7 +121,7 @@ public sealed partial class ChatWindow
         if (_selectionIds.Length == 0) return true;
         if (!share || !ReferenceEquals(_selectionWorkspace, _main.ActiveGraphProvider.Graph) ||
             !_selectionPath.SequenceEqual(_main.ActiveGraphProvider.Graph.CurrentGraphPath) ||
-            _selectionIds.Any(id => !_main.Graph.Nodes.Any(node => node.Id == id)))
+            _selectionIds.Any(id => _main.Graph?.Nodes.Any(node => node.Id == id) != true))
         {
             SetStatus("SelectionChanged");
             return false;

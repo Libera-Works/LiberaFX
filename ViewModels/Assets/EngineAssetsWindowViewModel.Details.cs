@@ -161,7 +161,7 @@ public sealed partial class EngineAssetsWindowViewModel
     private void AddModel()
     {
         if (SelectedAsset is not { } asset) return;
-        try { RenderNodeAuthoring.CreateModel(_main.Graph, asset); Status = LocalizationService.Shared.Get("Asset.ModelAdded"); }
+        try { RenderNodeAuthoring.CreateModel(_main.RequireGraph(), asset); Status = LocalizationService.Shared.Get("Asset.ModelAdded"); }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or InvalidDataException)
         { Status = LocalizationService.Shared.Get("Asset.AuthoringFailed", exception.Message); }
     }
@@ -176,7 +176,7 @@ public sealed partial class EngineAssetsWindowViewModel
                 Status = LocalizationService.Shared.Get("Asset.InvalidAtlas");
                 return;
             }
-            RenderNodeAuthoring.CreateSprite(_main.Graph, asset, columns, rows, fps);
+            RenderNodeAuthoring.CreateSprite(_main.RequireGraph(), asset, columns, rows, fps);
             Status = LocalizationService.Shared.Get("Asset.SpriteAdded");
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or

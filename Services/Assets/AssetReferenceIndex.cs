@@ -177,7 +177,7 @@ public sealed class AssetReferenceIndex
             return new("legacy:" + Hash(scope + "\0Unreal\0" + binding), ReferenceResourceKind.Engine,
                 binding.Split('/').Last().Split('.')[0], assetClass, binding, scope);
         }
-        catch (ArgumentException) { }
+        catch (ArgumentException) { } // not an engine asset path: try the other forms below
         if (Path.IsPathFullyQualified(binding))
             return new(FileKey(binding), ReferenceResourceKind.LocalFile, Path.GetFileName(binding), assetClass, binding);
         return new("unknown:" + Hash(scope + "\0" + binding), ReferenceResourceKind.Unknown,

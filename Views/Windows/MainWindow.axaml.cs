@@ -209,6 +209,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
+            // The automatic check stays silent offline; Help > Check for Updates reports errors.
+            System.Diagnostics.Trace.TraceInformation("Automatic update check failed: {0}", ex.Message);
         }
     }
 

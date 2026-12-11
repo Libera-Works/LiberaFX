@@ -78,7 +78,7 @@ internal static class EditorDocumentationCapture
 
             // The Fireworks sample's Effect Graph with Launch selected: the whole window, then the graph alone.
             main.ActivateDocument(fireworks);
-            var graph = main.Graph;
+            var graph = main.RequireGraph();
             graph.NavigateToGraph(0);
             Settle(window);
             if (!graph.EnterLayer(GraphLayer.Effect))

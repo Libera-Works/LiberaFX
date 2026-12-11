@@ -425,7 +425,7 @@ public sealed partial class SpriteEditorViewModel : ObservableObject, IDisposabl
             using var stream = new MemoryStream(image.Image, writable: false);
             Thumbnail = new Bitmap(stream);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or IOException or
                                            InvalidDataException or TimeoutException or FormatException)
         {

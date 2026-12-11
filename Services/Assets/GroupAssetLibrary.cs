@@ -182,7 +182,7 @@ public sealed class GroupAssetLibrary
             if (File.Exists(temporary))
             {
                 try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
             }
         }
     }
@@ -220,7 +220,7 @@ public sealed class GroupAssetLibrary
             if (File.Exists(temporary))
             {
                 try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
             }
         }
     }

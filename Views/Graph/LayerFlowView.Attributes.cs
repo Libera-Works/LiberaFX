@@ -121,7 +121,7 @@ public sealed partial class LayerFlowView
         };
         GraphNodeSnapshot? source = null;
         try { source = PointSetTable.Source(snapshot, outputId)?.Source; }
-        catch (InvalidDataException) { }
+        catch (InvalidDataException) { } // an invalid source just has no thumbnail; compiling reports the graph error
         if (source is null || PointSetCardStats.Get(source) is not { Sample.Length: >= 3 } stats) return frame;
         float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
         for (var i = 0; i < stats.Sample.Length; i += 3)

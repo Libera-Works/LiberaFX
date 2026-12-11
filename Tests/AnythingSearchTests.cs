@@ -68,11 +68,11 @@ internal static class AnythingSearchTests
         var originalLanguage = text.SelectedLanguage;
         var originalNodeLanguage = text.SelectedNodeLanguage;
         var model = new MainViewModel();
-        var node = model.Graph.CreateNode(GraphNodeKind.FloatFCurve);
+        var node = model.RequireGraph().CreateNode(GraphNodeKind.FloatFCurve);
         node.Name = "User curve";
-        var snapshot = model.Graph.CreateSnapshot();
-        var catalog = new NodeCatalogViewModel(new ActiveGraphProvider(model.Graph));
-        var view = new GraphEditorView { DataContext = model.Graph };
+        var snapshot = model.RequireGraph().CreateSnapshot();
+        var catalog = new NodeCatalogViewModel(new ActiveGraphProvider(model.RequireGraph()));
+        var view = new GraphEditorView { DataContext = model.RequireGraph() };
         var owner = new Window { Content = view, Width = 900, Height = 650 };
         var palette = new AnythingSearchWindow(model);
         try
@@ -134,7 +134,7 @@ internal static class AnythingSearchTests
                     }
                 }
             }
-            if (!GraphSnapshot.ContentEquals(snapshot, model.Graph.CreateSnapshot()) || node.Name != "User curve")
+            if (!GraphSnapshot.ContentEquals(snapshot, model.RequireGraph().CreateSnapshot()) || node.Name != "User curve")
             {
                 throw new InvalidOperationException("Changing search languages must not change saved graph names or content.");
             }

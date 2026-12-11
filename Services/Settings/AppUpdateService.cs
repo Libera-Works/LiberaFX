@@ -288,7 +288,8 @@ public sealed class AppUpdateService
                 _skippedVersion = skip.GetString();
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        { System.Diagnostics.Trace.TraceWarning("Could not read update settings: {0}", ex.Message); }
     }
 
     private void SaveSettings()
@@ -303,6 +304,7 @@ public sealed class AppUpdateService
             });
             File.WriteAllText(_settingsPath, json);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { System.Diagnostics.Trace.TraceWarning("Could not save update settings: {0}", ex.Message); }
     }
 }

@@ -712,6 +712,11 @@ public partial class GpuWorkspaceView : UserControl
     }
     private async void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        try { await HandleKeyDownAsync(sender, e); }
+        catch (Exception error) { Status.Text = HandlerFailure.Report(this, error, "GPU"); }
+    }
+    private async Task HandleKeyDownAsync(object? sender, KeyEventArgs e)
+    {
         if (e.Key == Key.Escape)
         {
             if (_drag is not null) FinishDrag(commit: false);
@@ -731,9 +736,10 @@ public partial class GpuWorkspaceView : UserControl
             if (shortcuts.Matches("undo", e)) Workspace?.Graph.History.Undo();
             else if (shortcuts.Matches("redo", e)) Workspace?.Graph.History.Redo();
             else if (shortcuts.Matches("graph.delete", e)) DeleteSelection();
-            else if (shortcuts.Matches("graph.copy", e)) await CopySelectionAsync(false);
-            else if (shortcuts.Matches("graph.cut", e)) await CopySelectionAsync(true);
-            else if (shortcuts.Matches("graph.paste", e)) await PasteAsync();
+            // Handled before the await: routing has finished by the time the clipboard answers.
+            else if (shortcuts.Matches("graph.copy", e)) { e.Handled = true; await CopySelectionAsync(false); }
+            else if (shortcuts.Matches("graph.cut", e)) { e.Handled = true; await CopySelectionAsync(true); }
+            else if (shortcuts.Matches("graph.paste", e)) { e.Handled = true; await PasteAsync(); }
             else if (shortcuts.Matches("graph.all", e))
             {
                 _selectedNodes.UnionWith(_nodeVisuals.Keys); _selection = _selectedNodes.LastOrDefault();

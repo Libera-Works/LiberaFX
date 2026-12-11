@@ -158,6 +158,7 @@ public sealed partial class GraphWorkspaceViewModel
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
                     {
+                        // Without a readable baseline the child counts as changed: the safe answer.
                     }
                     changed |= childConflict || node.GroupOverrides is { Count: > 0 };
                     results.Add(new GroupUpdateCandidate(node.Id, reference.Id, node.Name,

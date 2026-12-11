@@ -56,7 +56,7 @@ public partial class MainViewModel
         StatisticsStatus = LocalizationService.Shared.Get("Panels.StatisticsMeasuring");
         try
         {
-            var root = Graph.Document.CreateSnapshot();
+            var root = RequireGraph().Document.CreateSnapshot();
             var seconds = StatisticsSeconds;
             var library = PreviewNativeLibrary.ResolveLibraryPath();
             var report = await Task.Run(() => EffectStatisticsMeasurement.Measure(root, library, seconds));

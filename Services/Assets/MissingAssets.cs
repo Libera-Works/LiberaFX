@@ -228,7 +228,7 @@ public static class MissingAssets
                         var inner = ReplaceNode(JsonNode.Parse(text), oldPath, newPath, ref count);
                         if (count != before) return JsonValue.Create(inner!.ToJsonString());
                     }
-                    catch (JsonException) { }
+                    catch (JsonException) { } // the string is not JSON: leave it unchanged
                 }
                 return node;
             default:

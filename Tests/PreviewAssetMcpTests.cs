@@ -170,7 +170,7 @@ internal static class PreviewAssetMcpTests
             })))
             {
                 if (authored.RootElement.GetProperty("addedNodes").GetArrayLength() == 0 ||
-                    !model.Graph.History.CanUndo)
+                    !model.RequireGraph().History.CanUndo)
                 {
                     throw new InvalidOperationException("Semantic MCP authoring did not create an undoable graph edit.");
                 }

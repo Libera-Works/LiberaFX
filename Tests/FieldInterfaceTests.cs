@@ -20,7 +20,7 @@ internal static class FieldInterfaceTests
     {
         Directory.CreateDirectory(directory);
         var model = new MainViewModel();
-        var workspace = model.Graph;
+        var workspace = model.RequireGraph();
         Require(workspace.EnterLayer(GraphLayer.Field), "The World Field graph opens.");
         var publish = workspace.CreateNode(new("WorldFieldPublishAttractor"), 40, 40);
         var collect = workspace.CreateNode(new("WorldFieldCollectFields"), 40, 360);

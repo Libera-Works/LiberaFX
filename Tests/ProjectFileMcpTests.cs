@@ -20,7 +20,7 @@ internal static class ProjectFileMcpTests
         try
         {
             var path = Path.Combine(directory, "History.lfxproj");
-            var graph = first.Graph;
+            var graph = first.RequireGraph();
             var node = graph.CreateNode(GraphNodeKind.Float);
             graph.SetParameter(node, "value", JsonSerializer.SerializeToElement(9d));
             Require(graph.History.Undo() && graph.History.CanRedo, "Fixture must include a redo branch.");
@@ -65,7 +65,7 @@ internal static class ProjectFileMcpTests
             Reject(() => ProjectFileMcpTools.Open(first, "//server/share/project.lfxproj"));
             var unavailable = Path.Combine(directory, "Directory.lfxproj");
             Directory.CreateDirectory(unavailable);
-            first.Graph.CreateNode(GraphNodeKind.Time);
+            first.RequireGraph().CreateNode(GraphNodeKind.Time);
             Reject(() => ProjectFileMcpTools.Save(first, unavailable, overwrite: true));
             Require(first.ActiveDocument!.IsDirty && before.SequenceEqual(File.ReadAllBytes(path)),
                 "Failed writes must retain the dirty state and existing project files.");

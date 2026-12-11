@@ -287,7 +287,7 @@ public sealed class ShortcutService : ObservableObject
         {
             if (temporary is not null && File.Exists(temporary))
             {
-                try { File.Delete(temporary); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                try { File.Delete(temporary); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
             }
         }
     }

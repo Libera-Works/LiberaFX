@@ -92,7 +92,7 @@ public sealed class LiveGameWindow : UserControl, IDisposable
                 var selected = await this.chooseDirectory(lifetime.Token);
                 if (!lifetime.IsCancellationRequested && selected is not null) model.EndpointDirectory = selected;
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) { } // the window closed while the folder picker was open
             catch (Exception error) { model.ReportLocalFailure(error); }
         };
         model.PropertyChanged += ModelChanged;

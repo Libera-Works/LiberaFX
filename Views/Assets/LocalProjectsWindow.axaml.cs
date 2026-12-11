@@ -81,7 +81,7 @@ public partial class LocalProjectsWindow : UserControl
             Filter();
             Status.Text = LocalizationService.Shared.Get(page.Truncated ? "Library.Truncated" : "Library.Count", _assets.Count);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         { if (!_closed) Status.Text = exception.Message; }
         finally

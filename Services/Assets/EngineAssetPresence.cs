@@ -67,7 +67,7 @@ public sealed class EngineAssetPresence
                     break;
                 }
                 catch (InvalidOperationException) { refused++; }
-                catch (Exception exception) when (exception is TimeoutException or IOException or InvalidDataException or ArgumentException) { }
+                catch (Exception exception) when (exception is TimeoutException or IOException or InvalidDataException or ArgumentException) { } // this peer could not answer: ask the next one
             }
             if (asked > 0 && refused == asked) Record(path, false);
         }

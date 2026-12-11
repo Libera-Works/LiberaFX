@@ -53,7 +53,7 @@ internal static class MissingAssetTests
     private static void VerifyDocument(MainViewModel main)
     {
         // The same missing model at the root, in a Group and in a Spawnable Group.
-        var graph = main.Graph;
+        var graph = main.RequireGraph();
         var root = RenderNodeAuthoring.CreateModel(graph, Model(Gone));
         var group = graph.CreateNode(GraphNodeKind.GraphGroup);
         Require(graph.EnterGraph(group), "Enter the Group.");

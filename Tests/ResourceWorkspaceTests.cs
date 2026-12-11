@@ -100,13 +100,13 @@ public static class ResourceWorkspaceTests
                     viewport.Viewport.Width / zoom, viewport.Viewport.Height / zoom);
                 Require(visible.Contains(new Point(4800, 3200)),
                     $"Read-only graph previews must frame off-origin content: visible {visible}, zoom {zoom}, viewport {viewport.Viewport}.");
-                var before = main.Graph.Nodes.Count;
+                var before = main.RequireGraph().Nodes.Count;
                 var button = view.FindControl<Button>("UseResourceButton")!;
                 new ButtonAutomationPeer(button).GetProvider<IInvokeProvider>()!.Invoke();
                 Dispatcher.UIThread.RunJobs();
-                Require(main.Graph.Nodes.Count == before + 1 &&
-                        main.Graph.SelectedNode?.GroupAsset?.Id == group.Id &&
-                        main.Graph.History.Undo() && main.Graph.Nodes.Count == before,
+                Require(main.RequireGraph().Nodes.Count == before + 1 &&
+                        main.RequireGraph().SelectedNode?.GroupAsset?.Id == group.Id &&
+                        main.RequireGraph().History.Undo() && main.RequireGraph().Nodes.Count == before,
                     "The actual Group action must insert the selected asset through one undoable command.");
 
                 model.SourceIndex = 1;
@@ -120,16 +120,16 @@ public static class ResourceWorkspaceTests
                         !model.UseCommand.CanExecute(null) && !button.IsEffectivelyEnabled &&
                         ReferenceEquals(view.FindControl<Image>("LocalThumbnail")!.Source, model.Thumbnail),
                     "Local images must display real thumbnails but cannot be assigned/opened as engine resources.");
-                var active = main.Graph.CreateSnapshot();
+                var active = main.RequireGraph().CreateSnapshot();
                 model.SelectedEntry = model.Entries.Single(resource => resource.Name == "effect.lfxproj");
                 Complete(model.PreviewTask);
                 Require(model.PreviewGraph?.Nodes.Count == 1 &&
-                        GraphSnapshot.ContentEquals(active, main.Graph.CreateSnapshot()),
+                        GraphSnapshot.ContentEquals(active, main.RequireGraph().CreateSnapshot()),
                     "Previewing a local effect must not replace the active document.");
                 main.SetStorageProvider(window.StorageProvider);
                 var documents = main.Documents.Count;
                 Complete(model.UseCommand.ExecuteAsync(null));
-                Require(main.Documents.Count == documents + 1 && main.Graph.Nodes.Count == 1,
+                Require(main.Documents.Count == documents + 1 && main.RequireGraph().Nodes.Count == 1,
                     "Opening a local effect must create an actual document through the normal storage path.");
                 model.SelectedEntry = model.Entries.Single(resource => resource.Name == "broken.jpg");
                 Complete(model.PreviewTask);
@@ -218,7 +218,7 @@ public static class ResourceWorkspaceTests
         {
             VerifyOwnedEngineWindow(main);
             Connect(peer);
-            var graph = main.Graph;
+            var graph = main.RequireGraph();
             var gpu = GpuParticleEditorService.Create(graph);
             // Two texture resources (e.g. sampled in kernels): the browser must ask which one to bind.
             var resource = new LiberaGpu.Core.ResourceDeclaration { Id = "firstTexture", Kind = LiberaGpu.Core.ResourceKind.Texture2D };

@@ -85,7 +85,7 @@ internal static class GraphRevisionDiffTests
         var main = new MainViewModel();
         var owner = new MainWindow { DataContext = main };
         var openDocument = main.ActiveDocument;
-        var activeRevision = main.Graph.History.CurrentNodeId;
+        var activeRevision = main.RequireGraph().History.CurrentNodeId;
         owner.Show();
         try
         {
@@ -109,7 +109,7 @@ internal static class GraphRevisionDiffTests
             await CompareAsync(before, invalid, () => dialog.GetVisualDescendants().OfType<TextBlock>()
                 .Any(label => label.Text?.StartsWith(errorPrefix, StringComparison.Ordinal) == true));
             if (changes.ItemCount != 0 || !ReferenceEquals(main.ActiveDocument, openDocument) ||
-                main.Graph.History.CurrentNodeId != activeRevision ||
+                main.RequireGraph().History.CurrentNodeId != activeRevision ||
                 !File.ReadAllBytes(before).SequenceEqual(beforeBytes) || !File.ReadAllBytes(after).SequenceEqual(afterBytes))
             {
                 throw new InvalidOperationException("Comparison modified the files or the open document, or left stale results.");

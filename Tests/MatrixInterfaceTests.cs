@@ -23,7 +23,7 @@ internal static class MatrixInterfaceTests
     {
         Directory.CreateDirectory(directory);
         var model = new MainViewModel();
-        var workspace = model.Graph;
+        var workspace = model.RequireGraph();
         workspace.DeleteNodes(workspace.Nodes.ToArray());
         var transform = workspace.CreateNode(new("Transform"), 40, 40);
         var point = workspace.CreateNode(new("TransformPoint"), 430, 40);

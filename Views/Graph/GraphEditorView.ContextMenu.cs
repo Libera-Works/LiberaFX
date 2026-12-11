@@ -20,11 +20,23 @@ namespace LiberaFx.Views.Graph;
 
 public partial class GraphEditorView : UserControl
 {
-    private async void OnCopyClick(object? sender, RoutedEventArgs e) => await CopySelectionAsync(false);
+    private async void OnCopyClick(object? sender, RoutedEventArgs e)
+    {
+        try { await CopySelectionAsync(false); }
+        catch (Exception error) { ReportHandlerFailure(error); }
+    }
 
-    private async void OnCutClick(object? sender, RoutedEventArgs e) => await CopySelectionAsync(true);
+    private async void OnCutClick(object? sender, RoutedEventArgs e)
+    {
+        try { await CopySelectionAsync(true); }
+        catch (Exception error) { ReportHandlerFailure(error); }
+    }
 
-    private async void OnPasteClick(object? sender, RoutedEventArgs e) => await PasteAsync();
+    private async void OnPasteClick(object? sender, RoutedEventArgs e)
+    {
+        try { await PasteAsync(); }
+        catch (Exception error) { ReportHandlerFailure(error); }
+    }
     private void PopulateAddNodeMenu(GraphWorkspaceViewModel graph)
     {
         AddNodeMenu.Items.Clear();

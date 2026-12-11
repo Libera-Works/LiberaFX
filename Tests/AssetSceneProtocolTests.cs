@@ -60,7 +60,7 @@ internal static class AssetSceneProtocolTests
                 await Task.Delay(10, stop.Token);
             peer = main.PreviewTelemetry.Clients().Single().ClientId;
 
-            var node = RenderNodeAuthoring.CreateModel(main.Graph,
+            var node = RenderNodeAuthoring.CreateModel(main.RequireGraph(),
                 new EngineAsset("/Game/Legacy/Model.Model", "Legacy model", "model", "Unity"));
             using var pane = new ResourceIdentityPaneViewModel(main);
             await pane.RefreshProjectCommand.ExecuteAsync(null);
@@ -73,7 +73,7 @@ internal static class AssetSceneProtocolTests
             pane.BindingValue = "a".PadLeft(32, '0') + ":12345";
             await pane.RegisterAndAssignCommand.ExecuteAsync(null);
 
-            var identity = main.Graph.ResourceIdentities;
+            var identity = main.RequireGraph().ResourceIdentities;
             if (identity is not { Resources.Count: 1, ResourceBindings.Count: 1, Uses.Count: 1 })
                 throw new InvalidOperationException(
                     $"The UI did not persist its resource identity and graph use (status: '{pane.Status}', " +
@@ -81,20 +81,20 @@ internal static class AssetSceneProtocolTests
                     $"target: '{pane.SelectedTargetNode?.Id}', location: '{pane.SelectedLocation?.Id}').");
             Require(identity.Uses[0].NodeId == node.Id && identity.Uses[0].Location == "assetPath" &&
                 identity.Uses[0].ResourceId == identity.Resources[0].Id &&
-                main.Graph.GetNode(node.Id).Parameters!.Single(parameter => parameter.Id == "assetPath")
+                main.RequireGraph().GetNode(node.Id).Parameters!.Single(parameter => parameter.Id == "assetPath")
                     .Value.GetString() == "/Game/Legacy/Model.Model",
                 "The UI must query an explicit opaque binding, create an identity/use and preserve the original graph value.");
 
             await pane.DeliverUnityBindingsCommand.ExecuteAsync(null);
             Require(pane.Status.Contains("Assets/LiberaFx/LiberaFxBindings.asset", StringComparison.Ordinal),
                 "The UI delivery command must receive confirmation of the Unity binding asset path.");
-            main.Graph.History.Undo();
-            Require(main.Graph.ResourceIdentities is null &&
-                main.Graph.GetNode(node.Id).Parameters!.Single(parameter => parameter.Id == "assetPath")
+            main.RequireGraph().History.Undo();
+            Require(main.RequireGraph().ResourceIdentities is null &&
+                main.RequireGraph().GetNode(node.Id).Parameters!.Single(parameter => parameter.Id == "assetPath")
                     .Value.GetString() == "/Game/Legacy/Model.Model",
                 "Undoing a migrated identity use must retain the legacy graph value.");
-            main.Graph.History.Redo();
-            Require(main.Graph.ResourceIdentities?.Uses.Single().ResourceId == identity.Resources[0].Id,
+            main.RequireGraph().History.Redo();
+            Require(main.RequireGraph().ResourceIdentities?.Uses.Single().ResourceId == identity.Resources[0].Id,
                 "Redo must restore the exact resource identity and use.");
         }
         finally

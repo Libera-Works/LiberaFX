@@ -50,7 +50,7 @@ public sealed partial class UndoRedoManager
             }).ConfigureAwait(false);
             nodes = nodes.Take(archive.Count).ToArray();
         }
-        catch (Exception error) when (error is IOException or System.Text.Json.JsonException or NotSupportedException) { }
+        catch (Exception error) when (error is IOException or System.Text.Json.JsonException or NotSupportedException) { } // compression only saves memory: the states stay uncompressed
         _publishCompression(() =>
         {
             _compressionPending = false;

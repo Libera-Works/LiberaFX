@@ -18,7 +18,8 @@ public sealed class NodeFavoritesService
                 _favorites.UnionWith((JsonSerializer.Deserialize<string[]>(File.ReadAllText(path)) ?? [])
                     .Where(id => !string.IsNullOrWhiteSpace(id) && id.Length <= 512).Take(4096));
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        { System.Diagnostics.Trace.TraceWarning("Could not read node favorites: {0}", error.Message); }
     }
     public bool Contains(string id) => _favorites.Contains(id);
     public void Toggle(string id)

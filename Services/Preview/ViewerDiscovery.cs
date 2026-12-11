@@ -35,7 +35,7 @@ public sealed class ViewerDiscovery
             try { found.Add(await QueryAsync(name, timeout.Token)); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                 InvalidDataException or TimeoutException) { }
-            catch (OperationCanceledException) when (!timeout.IsCancellationRequested) { }
+            catch (OperationCanceledException) when (!timeout.IsCancellationRequested) { } // this viewer did not answer in time: skip it
         }
         return found;
     }

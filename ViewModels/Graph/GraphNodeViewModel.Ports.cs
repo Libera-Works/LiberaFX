@@ -37,7 +37,7 @@ public sealed partial class GraphNodeViewModel
             {
                 return JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
             }
-            catch (JsonException) { }
+            catch (JsonException) { } // malformed custom names fall back to the default port names
         }
         return [];
     }

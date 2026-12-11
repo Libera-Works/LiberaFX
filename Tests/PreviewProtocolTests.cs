@@ -384,7 +384,7 @@ internal static class PreviewProtocolTests
                 throw new InvalidOperationException($"Playback update resent {(CompiledPreviewKind)second[6]} (seq1={seq1}, seq2={seq2}) instead of Playback for unrealPackagePreview.");
             }
 
-            var scalarId = await Dispatcher.UIThread.InvokeAsync(() => model.Graph.CreateNode(GraphNodeKind.Float).Id);
+            var scalarId = await Dispatcher.UIThread.InvokeAsync(() => model.RequireGraph().CreateNode(GraphNodeKind.Float).Id);
             var added = await ReceiveBinaryFrameAsync(socket, token);
             if ((CompiledPreviewKind)added[6] != CompiledPreviewKind.Program)
             {
@@ -394,7 +394,7 @@ internal static class PreviewProtocolTests
             {
                 for (var value = 1; value <= 40; value++)
                 {
-                    model.Graph.SetParameter(model.Graph.GetNode(scalarId), "value", JsonSerializer.SerializeToElement((double)value));
+                    model.RequireGraph().SetParameter(model.RequireGraph().GetNode(scalarId), "value", JsonSerializer.SerializeToElement((double)value));
                 }
             });
             var lastSequence = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(added.AsSpan(8));

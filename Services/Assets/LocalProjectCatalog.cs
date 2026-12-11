@@ -28,7 +28,7 @@ public static class LocalProjectCatalog
                 assets.Add(new(file.FullName, System.IO.Path.GetFileNameWithoutExtension(path), file.LastWriteTime, file.Length));
             }
             catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (UnauthorizedAccessException) { } // the file vanished or is unreadable: leave it out of the listing
         }
         return new(assets.OrderBy(asset => asset.Name, StringComparer.OrdinalIgnoreCase).ToArray(), false);
     }

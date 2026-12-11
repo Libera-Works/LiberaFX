@@ -57,7 +57,7 @@ public static class SdfBaker
         IReadOnlyList<WorldFieldSdfShape> shapes = [];
         if (meshPath.Length == 0 && graph is not null)
             try { shapes = WorldFieldTable.SdfShapes(graph, sdfNode.Id, name); }
-            catch (InvalidDataException) { }
+            catch (InvalidDataException) { } // an invalid graph bakes no shapes; compiling reports the graph error
         return JsonSerializer.Serialize(new
         {
             shapes = shapes.Select(shape => new[] { (double)shape.Operation, (double)shape.Primitive, shape.Smooth, shape.Center.X, shape.Center.Y,

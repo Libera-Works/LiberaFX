@@ -200,8 +200,13 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    public GraphWorkspaceViewModel Graph => ActiveDocument is not null ? ActiveGraphProvider.Graph
-        : throw new InvalidOperationException("There is no active document.");
+    // Bindable: null while no document is open (a throwing getter would break bindings and reflection).
+    public GraphWorkspaceViewModel? Graph => ActiveDocument is not null ? ActiveGraphProvider.Graph : null;
+
+    /// <summary>The active graph for commands that cannot run without one.</summary>
+    /// <exception cref="InvalidOperationException">No document is open.</exception>
+    public GraphWorkspaceViewModel RequireGraph() =>
+        Graph ?? throw new InvalidOperationException("There is no active document.");
 
     public ActiveGraphProvider ActiveGraphProvider { get; }
 
@@ -356,7 +361,7 @@ public partial class MainViewModel : ViewModelBase
 
     public void ExecuteEdit(IUndoableCommand command)
     {
-        Graph.History.Execute(command);
+        RequireGraph().History.Execute(command);
     }
 
     private void OnDocumentsDockPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -571,7 +576,7 @@ public partial class MainViewModel : ViewModelBase
             {
                 try { File.Delete(temporary); }
                 catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
+                catch (UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
             }
         }
     }

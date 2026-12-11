@@ -76,7 +76,7 @@ internal static class ChatUi47Tests
             adapter.Mode = "edit";
             Field<CheckBox>(window, "_share").IsChecked = true;
             await Task.Delay(100);
-            var initialCount = main.Graph.Nodes.Count;
+            var initialCount = main.RequireGraph().Nodes.Count;
             Invoke(connect);
             try { await WaitAsync(() => input.IsEnabled, "MCP connection"); }
             catch (TimeoutException)
@@ -90,19 +90,19 @@ internal static class ChatUi47Tests
             var grid = (Grid)dialog.Content!;
             var buttons = (StackPanel)grid.Children[2];
             Invoke((Button)buttons.Children[1]);
-            await WaitAsync(() => main.Graph.Nodes.Count == initialCount + 1 && input.IsEnabled, "Approved edit");
-            if (!main.Graph.History.CanUndo) throw new Exception("MCP edit lacks undo.");
-            main.Graph.History.Undo();
-            if (main.Graph.Nodes.Count != initialCount) throw new Exception("Undo failed.");
-            main.Graph.History.Redo();
-            if (main.Graph.Nodes.Count != initialCount + 1) throw new Exception("Redo failed.");
+            await WaitAsync(() => main.RequireGraph().Nodes.Count == initialCount + 1 && input.IsEnabled, "Approved edit");
+            if (!main.RequireGraph().History.CanUndo) throw new Exception("MCP edit lacks undo.");
+            main.RequireGraph().History.Undo();
+            if (main.RequireGraph().Nodes.Count != initialCount) throw new Exception("Undo failed.");
+            main.RequireGraph().History.Redo();
+            if (main.RequireGraph().Nodes.Count != initialCount + 1) throw new Exception("Redo failed.");
             var referenceButtons = Field<WrapPanel>(window, "_nodeReferences");
             if (referenceButtons.Children.Count != 1) throw new Exception("Reply did not expose a readable node reference.");
-            var referenceRevision = main.Graph.History.CurrentNodeId;
+            var referenceRevision = main.RequireGraph().History.CurrentNodeId;
             Invoke((Button)referenceButtons.Children.Single());
-            await WaitAsync(() => main.Graph.SelectedNode?.Definition.Kind == LiberaFx.Models.Graph.GraphNodeKind.Float,
+            await WaitAsync(() => main.RequireGraph().SelectedNode?.Definition.Kind == LiberaFx.Models.Graph.GraphNodeKind.Float,
                 "Chat node navigation");
-            if (main.Graph.History.CurrentNodeId != referenceRevision)
+            if (main.RequireGraph().History.CurrentNodeId != referenceRevision)
                 throw new Exception("Chat navigation edited history.");
             adapter.Mode = "continue";
             input.Text = "What happens if I change that value?";
@@ -116,13 +116,13 @@ internal static class ChatUi47Tests
                     message.Text.Contains("Synthetic edit complete")) ||
                 continuation.Messages.Any(message => message.Role == "tool" || message.ToolCalls is not null) ||
                 !continuation.Messages.Any(message => message.Role == "system" &&
-                    message.Text.Contains(main.Graph.SelectedNode!.Id.ToString("D")) &&
+                    message.Text.Contains(main.RequireGraph().SelectedNode!.Id.ToString("D")) &&
                     message.Text.Contains("graphRead") && message.Text.Contains("selectedNodeIds")))
                 throw new Exception("Follow-up lost the explanation or reused stale tool context without a fresh graph read.");
             adapter.Mode = "edit";
             var callsBeforeSelection = adapter.Calls;
             Invoke(Field<Button>(window, "_explainSelection"));
-            await WaitAsync(() => (input.Text ?? "").Contains(main.Graph.SelectedNode!.Name), "Selection question draft");
+            await WaitAsync(() => (input.Text ?? "").Contains(main.RequireGraph().SelectedNode!.Name), "Selection question draft");
             if (adapter.Calls != callsBeforeSelection) throw new Exception("Selection question sent data before Send.");
             Invoke(disconnect);
             if (input.IsEnabled || send.IsEnabled) throw new Exception("Disconnected chat stayed enabled.");
@@ -137,7 +137,7 @@ internal static class ChatUi47Tests
             buttons = (StackPanel)grid.Children[2];
             Invoke((Button)buttons.Children[0]);
             await WaitAsync(() => input.IsEnabled, "Rejected edit");
-            if (main.Graph.Nodes.Count != initialCount + 1) throw new Exception("Rejected edit changed graph.");
+            if (main.RequireGraph().Nodes.Count != initialCount + 1) throw new Exception("Rejected edit changed graph.");
             Invoke(disconnect);
             adapter.Mode = "invalid";
             Field<CheckBox>(window, "_share").IsChecked = true;
@@ -146,7 +146,7 @@ internal static class ChatUi47Tests
             input.Text = "Synthetic invalid tool";
             Invoke(send);
             await WaitAsync(() => !input.IsEnabled && connect.IsEnabled, "Invalid tool rejected");
-            if (main.Graph.Nodes.Count != initialCount + 1) throw new Exception("Invalid tool changed graph.");
+            if (main.RequireGraph().Nodes.Count != initialCount + 1) throw new Exception("Invalid tool changed graph.");
 
             adapter.Mode = "wait";
             Field<CheckBox>(window, "_share").IsChecked = true;
@@ -158,7 +158,7 @@ internal static class ChatUi47Tests
             await WaitAsync(() => cancel.IsEnabled, "Pending synthetic response");
             Invoke(cancel);
             await WaitAsync(() => !input.IsEnabled && connect.IsEnabled, "Cancellation");
-            if (main.Graph.Nodes.Count != initialCount + 1) throw new Exception("Cancelled turn changed graph.");
+            if (main.RequireGraph().Nodes.Count != initialCount + 1) throw new Exception("Cancelled turn changed graph.");
         }
         finally
         {

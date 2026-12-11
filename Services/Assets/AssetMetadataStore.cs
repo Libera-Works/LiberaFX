@@ -153,7 +153,7 @@ public sealed class AssetMetadataStore
             if (File.Exists(temporary))
             {
                 try { File.Delete(temporary); }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
             }
         }
     }

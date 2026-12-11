@@ -328,11 +328,11 @@ public sealed class PreviewHost : IDisposable
                 cancel.Cancel();
                 try { await sending; }
                 catch (OperationCanceledException) { }
-                catch (WebSocketException) { }
+                catch (WebSocketException) { } // the socket closed or the session ended
             }
         }
         catch (OperationCanceledException) { }
-        catch (WebSocketException) { }
+        catch (WebSocketException) { } // the socket closed or the session ended
         finally
         {
             lock (_sync) _clients.Remove(id);

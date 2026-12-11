@@ -49,7 +49,7 @@ internal static class GodotPackagePreviewTests
 
         using var host = new PreviewHost(port);
         var model = new MainViewModel();
-        var graph = model.Graph;
+        var graph = model.RequireGraph();
         graph.DeleteNodes(graph.Nodes.ToArray());
         graph.AutoDestroyWhenIdle = false;
         var signal = graph.CreateNode(GraphNodeKind.Signal);
@@ -232,7 +232,7 @@ internal static class GodotPackagePreviewTests
         using var socket = new ClientWebSocket();
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(25));
         Window? window = null;
-        var graph = model.Graph;
+        var graph = model.RequireGraph();
         graph.DeleteNodes(graph.Nodes.ToArray());
         var signal = graph.CreateNode(GraphNodeKind.Signal);
         var group = graph.CreateNode(GraphNodeKind.SpawnableGroup);

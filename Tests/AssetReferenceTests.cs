@@ -97,7 +97,7 @@ public static class AssetReferenceTests
         {
             Require(main.TeamProfiles.Save(null, "References " + Guid.NewGuid().ToString("N"), Path.Combine(root, "groups")),
                 main.TeamProfiles.Status);
-            var graph = main.Graph;
+            var graph = main.RequireGraph();
             RenderNodeAuthoring.CreateModel(graph, Model());
             var plain = graph.CreateNode(GraphNodeKind.GraphGroup);
             Require(graph.EnterGraph(plain), "Enter ordinary Group.");
@@ -186,7 +186,7 @@ public static class AssetReferenceTests
                 model.SelectedLocation = model.Incoming.Single(use => use.Use.Source.LocalPath == path);
                 Complete(model.GoToCommand.ExecuteAsync(null));
                 Dispatcher.UIThread.RunJobs();
-                Require(main.ActiveDocument?.FileName == "indexed.lfxproj" && main.Graph.SelectedNode?.Name == "Shared",
+                Require(main.ActiveDocument?.FileName == "indexed.lfxproj" && main.RequireGraph().SelectedNode?.Name == "Shared",
                     "Indexed source navigation must open the correct document before selecting its node.");
                 model.Mode = 0;
                 Require(model.Resources.Single(resource => resource.Resource.Binding == Model().Path).Count == 1,

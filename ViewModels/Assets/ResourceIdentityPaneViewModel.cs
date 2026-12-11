@@ -255,7 +255,6 @@ public sealed partial class ResourceIdentityPaneViewModel : ObservableObject, ID
         SelectedPeer is not null && ProjectState.Project is { Engine: "Unity" } &&
         CurrentDocument?.ResourceBindings.Any(binding => binding.Project == ProjectState.Project) == true;
 
-    private GraphWorkspaceViewModel Graph => _main.Graph;
     private ResourceIdentityDocument? CurrentDocument => _main.ActiveDocument?.Workspace.ResourceIdentities;
 
     public ResourceIdentityPaneViewModel(MainViewModel main)
@@ -378,7 +377,7 @@ public sealed partial class ResourceIdentityPaneViewModel : ObservableObject, ID
     {
         var previousId = SelectedLocation?.Id;
         Locations.Clear();
-        if (SelectedTargetNode is { } target && FindNode(Graph.CreateSnapshot(), target.Id, out _, out var node))
+        if (SelectedTargetNode is { } target && _main.Graph is { } graph && FindNode(graph.CreateSnapshot(), target.Id, out _, out var node))
         {
             var definition = GraphNodeDefinition.All.Single(item => item.Kind == node.Kind);
             if (definition.Parameters.Any(p => p.Id == "assetPath"))
@@ -400,7 +399,7 @@ public sealed partial class ResourceIdentityPaneViewModel : ObservableObject, ID
         SelectedEngineParameter = null;
         if (SelectedTargetNode is { } target && SelectedLocation?.Id is { } location &&
             location.StartsWith("material:", StringComparison.Ordinal) &&
-            FindNode(Graph.CreateSnapshot(), target.Id, out _, out var node))
+            _main.Graph is { } graph && FindNode(graph.CreateSnapshot(), target.Id, out _, out var node))
         {
             var definition = GraphNodeDefinition.All.Single(item => item.Kind == node.Kind);
             var slot = location["material:".Length..];

@@ -150,7 +150,7 @@ public partial class LogWindow : UserControl
                 viewer.SetStatus("Logs.Saved");
             }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // the save was cancelled
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
                                    InvalidOperationException or NotSupportedException)
         {

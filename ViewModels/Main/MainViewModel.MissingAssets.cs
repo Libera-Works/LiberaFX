@@ -79,7 +79,7 @@ public partial class MainViewModel
     {
         IReadOnlyList<AssetReferenceState> missing = [];
         try { if (snapshot is not null) missing = MissingAssets.Missing(snapshot); }
-        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or ArgumentException) { }
+        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or ArgumentException) { } // the export error below is still shown; only the missing-asset hint is lost
         if (missing.Count == 0) SetFileStatus("Messages.ExportFailed", error);
         else SetFileStatus("Messages.ExportFailedMissingAssets", error, missing.Count, string.Join("; ", MissingAssets.Describe(missing)));
     }

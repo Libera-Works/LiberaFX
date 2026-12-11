@@ -37,7 +37,8 @@ public sealed class UndoHistorySettingsService : ObservableObject
                 if (maximum is >= 0 and <= 1000000) _maximum = maximum;
             }
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        { System.Diagnostics.Trace.TraceWarning("Could not read undo history settings: {0}", error.Message); }
         UndoHistoryPreferences.MaximumSavedEntries = _maximum;
     }
     private void Apply(int maximum)

@@ -31,7 +31,7 @@ internal static class InlineGroupTests
             var group = root.CreateNode(GraphNodeKind.GraphGroup);
             var child = root.OpenInlineGraph(group);
             child.ActivateEditingWorkspace();
-            Require(ReferenceEquals(main.Graph, child) &&
+            Require(ReferenceEquals(main.RequireGraph(), child) &&
                 ReferenceEquals(main.ActiveGraphProvider.Graph, child) &&
                 ReferenceEquals(main.ActiveDocument?.Workspace, root),
                 "Inspector/MCP editing context must change without replacing the document canvas.");
@@ -44,7 +44,7 @@ internal static class InlineGroupTests
             Require(request is not null && browser.IsCurrent(request, null, requiresPeer: false),
                 "An inline inspector resource field could not capture its own document/graph target.");
             root.ActivateEditingWorkspace();
-            Require(ReferenceEquals(main.Graph, root) && request?.IsStale == true &&
+            Require(ReferenceEquals(main.RequireGraph(), root) && request?.IsStale == true &&
                 !browser.IsCurrent(request, null, requiresPeer: false),
                 "Returning to the parent did not invalidate an inline resource caller.");
             var before = root.CreateSnapshot();

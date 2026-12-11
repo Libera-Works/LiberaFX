@@ -751,7 +751,7 @@ public static class GpuParticleEditorService
                     if (emitted.Text == text)
                         maps = new() { NodeIdsBySpan = emitted.NodeIdsBySpan, WriteIdsBySpan = emitted.WriteIdsBySpan };
                 }
-                catch (GpuValidationException) { }
+                catch (GpuValidationException) { } // without span maps the source still shows, only without node highlighting
                 maps = (maps ?? new()) with { AttributeDeclarations = p.Attributes };
                 var replacement = GpuDsl.Compile(text, k.Id, k.Stage, options: maps, resources: GpuFieldSlots.Resources(p));
                 var candidate = p with { Kernels = p.Kernels.Select(x => x.Id == k.Id ? replacement : x).ToList() };

@@ -43,14 +43,14 @@ public sealed class PreviewDiscoveryPipe : IDisposable
                         await pipe.WriteAsync(reply, timeout.Token);
                 }
                 catch (IOException) { }
-                catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { }
+                catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { } // the client left or timed out: serve the next one
                 finally
                 {
                     if (pipe.IsConnected) pipe.Disconnect();
                 }
             }
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { } // shutting down
     }
 
     public void Dispose()

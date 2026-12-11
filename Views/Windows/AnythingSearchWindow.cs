@@ -150,11 +150,12 @@ public sealed class AnythingSearchWindow : Window
             var entry = new NodeCatalogEntryViewModel(group, main.GroupAssets);
             yield return Item("asset/" + group.Id, "Search.Group", entry.Name,
                 text.Get("Search.GroupDetail", group.Revision),
-                () => main.Graph.CreateGroupAssetNode(group.Id, 100, 100),
+                () => main.Graph?.CreateGroupAssetNode(group.Id, 100, 100),
                 $"{entry.SearchTerms} {entry.OriginalName} {entry.QualifiedName} {group.Id:D}") with
                 { IsFavorite = NodeFavoritesService.Shared.Contains(NodeCatalogEntryViewModel.GroupPrefix + group.Id.ToString("D")) };
         }
-        var editing = main.Graph.ActiveEditingWorkspace;
+        if (main.Graph is not { } graph) yield break;
+        var editing = graph.ActiveEditingWorkspace;
         foreach (var definition in editing.AvailableNodeDefinitions.Where(definition =>
                      !GraphPolymorphism.IsHiddenVariant(definition.Kind) && editing.CanCreateNode(definition.Kind, out _)))
         {

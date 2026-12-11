@@ -37,10 +37,10 @@ public sealed class DebugSessionPipe : IDisposable
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
                 try { await pipe.WriteAsync(bytes, timeout.Token); }
                 catch (IOException) { }
-                catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { }
+                catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { } // the client left or timed out: serve the next one
             }
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { } // shutting down
     }
 
     public void Dispose()

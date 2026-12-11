@@ -39,7 +39,7 @@ public sealed class GroupAssetCatalog : IDisposable
     {
         try { return _standard.Load(id); }
         catch (FileNotFoundException) { }
-        catch (DirectoryNotFoundException) { }
+        catch (DirectoryNotFoundException) { } // not a standard group: look in the library
         return Library().Load(id);
     }
 
@@ -47,7 +47,7 @@ public sealed class GroupAssetCatalog : IDisposable
     {
         try { return _standard.LoadRevision(id, revision); }
         catch (FileNotFoundException) { }
-        catch (DirectoryNotFoundException) { }
+        catch (DirectoryNotFoundException) { } // not a standard group: look in the library
         return Library().LoadRevision(id, revision);
     }
 

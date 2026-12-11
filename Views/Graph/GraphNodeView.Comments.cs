@@ -197,7 +197,7 @@ public partial class GraphNodeView : UserControl
             using var file = files[0];
             await AddCommentImageAsync(node, file);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // the picker or the import was cancelled
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
                                    ArgumentException or InvalidOperationException or NotSupportedException)
         {

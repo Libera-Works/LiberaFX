@@ -146,7 +146,7 @@ public sealed partial class ProceduralWorkspaceView
                 edge.TargetPortId?.StartsWith("stage_", StringComparison.Ordinal) == true)
                 ? T("PreviewDefaults") : T("PreviewLocal");
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception error) when (error is IOException or InvalidDataException or InvalidOperationException or
             ArgumentException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {
