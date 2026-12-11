@@ -127,6 +127,7 @@
   "Resources.TargetEngineRequired": "対象エンジンは 1 つ以上必要です。",
   "Resources.PointSetMeshTarget": "{0} のメッシュ",
   "Resources.EngineTextureTarget": "{0} のテクスチャ",
+  "Resources.PointTextureTarget": "{0} のテクスチャ",
   "Resources.EngineAssetRecorded": "{0} のアセットを設定",
   "Resources.EngineProjectNotReady": "{0} のプロジェクトを読めませんでした ({1})。アセットは設定しましたが {0} 用には記録していません。Resource Identity で仕上げてください。",
   "Resources.EngineAssetNotSet": "未設定",

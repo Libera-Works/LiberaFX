@@ -10,7 +10,7 @@ using LiberaGpu.Core;
 
 namespace LiberaFx.Services.Assets;
 
-public enum ResourceTargetKind { RenderAsset, MaterialTexture, GpuTexture, RenderMaterial, PointSetMesh, EngineTexture }
+public enum ResourceTargetKind { RenderAsset, MaterialTexture, GpuTexture, RenderMaterial, PointSetMesh, EngineTexture, PointTexture }
 public sealed record ResourceAssignmentTarget(Guid NodeId, ResourceTargetKind Kind, string Id, string Label)
 {
     public override string ToString() => Label;
@@ -28,6 +28,9 @@ public static class ResourceAssignment
         if (EngineTextureWiring.IsEngineTexture(node.Definition.Kind))
             return parameterId == "assetPath" ? new(node.Id, ResourceTargetKind.EngineTexture, parameterId,
                 LocalizationService.Shared.Get("Resources.EngineTextureTarget", node.Name)) : null;
+        if (PointAttributeCompilation.IsTextureNode(node.Definition.Kind))
+            return parameterId == PointAttributeCompilation.TextureLocation ? new(node.Id, ResourceTargetKind.PointTexture, parameterId,
+                LocalizationService.Shared.Get("Resources.PointTextureTarget", node.Name)) : null;
         if (!RenderNodeSchema.IsRenderNode(node.Definition))
         {
             return null;
@@ -65,15 +68,17 @@ public static class ResourceAssignment
         ResourceTargetKind.RenderMaterial when RenderNodeSchema.TryGetMaterialSlot(target.Id, out var slot) => $"material:{slot}",
         ResourceTargetKind.MaterialTexture => "texture:" + target.Id,
         ResourceTargetKind.PointSetMesh => PointSetMeshResolution.Location,
+        ResourceTargetKind.PointTexture => PointAttributeCompilation.TextureLocation,
         _ => null
     };
 
     public static IReadOnlyList<ResourceAssignmentTarget> Targets(GraphNodeViewModel node, EngineAsset asset)
     {
         var targets = new List<ResourceAssignmentTarget>();
-        if (PointSetMeshResolution.IsMeshNode(node.Definition.Kind) || EngineTextureWiring.IsEngineTexture(node.Definition.Kind))
+        if (PointSetMeshResolution.IsResourceNode(node.Definition.Kind) || EngineTextureWiring.IsEngineTexture(node.Definition.Kind))
         {
-            var only = TargetForParameter(node, PointSetMeshResolution.IsMeshNode(node.Definition.Kind) ? PointSetMeshResolution.Location : "assetPath");
+            var only = TargetForParameter(node, PointSetMeshResolution.IsMeshNode(node.Definition.Kind) ? PointSetMeshResolution.Location
+                : PointAttributeCompilation.IsTextureNode(node.Definition.Kind) ? PointAttributeCompilation.TextureLocation : "assetPath");
             if (only is not null && asset.AssetClass == AssetClassForParameter(node, only.Id)) targets.Add(only);
             return targets;
         }
@@ -177,6 +182,7 @@ public static class ResourceAssignment
                 break;
             case ResourceTargetKind.PointSetMesh:
             case ResourceTargetKind.EngineTexture:
+            case ResourceTargetKind.PointTexture:
                 graph.SetParameter(node, target.Id, System.Text.Json.JsonSerializer.SerializeToElement(asset.Path));
                 break;
         }

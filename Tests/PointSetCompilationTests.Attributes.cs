@@ -119,7 +119,8 @@ internal static partial class PointSetCompilationTests
             "The scope has the Glow column as runtime attribute 8.");
         Expect(() => table.ColumnAttribute("Missing", "test"), "Missing");
         var rule = table.Find(ParticleSamples.PointAttributesPointSet)!.AttributeRule!;
-        Require(rule[^7] == 1 && rule[^6] == 0 && rule[^5] == 1, "The LFPA rule ends with one column: scope index 0, one lane.");
+        Require(rule[^8] == 1 && rule[^7] == 0 && rule[^6] == 1 && rule[^1] == 0,
+            "The LFPA rule ends with one column (scope index 0, one lane), then an empty texture table (#102).");
 
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));

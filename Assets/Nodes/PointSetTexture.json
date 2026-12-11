@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c70",
+  "namespace": "LiberaFx",
+  "kind": "PointSetTexture",
+  "name": "Point Texture",
+  "displayNameKey": "PointSet.Node.Texture",
+  "descriptionKey": "PointSet.Help.Texture",
+  "group": "Point Attributes",
+  "groupNameKey": "PointSet.Attributes.Group",
+  "portType": "Color",
+  "portCategory": "Parameter",
+  "places": { "pointAttributes": "usable" },
+  "inputPorts": [
+    { "id": "proceduralTexture", "name": "Procedural Texture", "displayNameKey": "PointSet.Texture.Procedural", "portType": "ProceduralTexture", "category": "Parameter" }
+  ],
+  "outputPorts": [
+    { "id": "color", "name": "Color", "displayNameKey": "PointSet.Attribute.Color", "portType": "Color" }
+  ],
+  "parameters": [
+    { "id": "texture", "name": "Engine texture", "displayNameKey": "PointSet.Texture.Asset", "type": "string", "defaultValue": "" },
+    {
+      "id": "uvSet",
+      "name": "UV",
+      "displayNameKey": "PointSet.Texture.UvSet",
+      "type": "string",
+      "defaultValue": "uv0",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "uv0", "name": "UV0", "displayNameKey": "PointSet.Texture.Uv0" },
+          { "value": "uv1", "name": "UV1", "displayNameKey": "PointSet.Texture.Uv1" }
+        ]
+      }
+    },
+    {
+      "id": "address",
+      "name": "Outside 0 to 1",
+      "displayNameKey": "PointSet.Texture.Address",
+      "type": "string",
+      "defaultValue": "wrap",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "wrap", "name": "Wrap (repeat)", "displayNameKey": "PointSet.Texture.Wrap" },
+          { "value": "clamp", "name": "Clamp (edge texels)", "displayNameKey": "PointSet.Texture.Clamp" }
+        ]
+      }
+    }
+  ]
+}
