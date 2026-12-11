@@ -57,6 +57,10 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
 - Model Material pin: the card's Engine Material slots replace the model's slots of the same number, with the
   model's textures and material parameters for those slots; placement inputs stay last.
 - Ribbons are read into `ribbon_adapter::Definition` and checked by `ribbon_adapter::validate`.
+- Debug draws (decided 2026-12-11, with the Unreal move): `debugVersion` 1 (newer is UnsupportedBinary), size in
+  (0, 1e4], text at most 1024 bytes without NUL, model asset path 1..512 bytes, inputs `row0`..`row3` (width 4) and
+  `visible` (width 1) once each: the limits of `DebugDrawCommand`.
+- Node ids are unique: two draws with one `nodeId`, or one node bound twice in a GPU row binding list, are malformed.
 
 ## Frame input rules (decided 2026-12-11)
 
@@ -73,8 +77,12 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
 
 ## Open
 
-1. Draw descriptions: GPU program JSON (renderer bindings, topology draws); move the three adapters onto
-   `describeRender` and delete their readers.
+1. Draw descriptions: GPU program JSON (renderer bindings, topology draws); move Unity and Godot onto
+   `describeRender` and delete their readers. Unreal moved 2026-12-11: `ReadDraws` takes `describeRender`'s
+   descriptions and only resolves assets, checks material parameters and picks engine materials; its GPU renderer
+   bindings go through `LiberaSpawnableRenderJsonBindings.cpp` (JSON to Core's types, same engine readers) until the
+   GPU payload is in Core. Procedural resources (`LiberaProcedural::Prepare`) and the GPU-only root fields
+   (`gpuEmitterPositions`, `gpuBurstTriggers`, `gpuSpawnRates`) are still read from the JSON.
 2. Done 2026-12-11: Unreal, Godot and Unity use `FrameInputs`, `scopeEmissionWindow` and Core's sort stack; Godot uses `resolveBounds` (Unreal and Unity keep their engine-space bounds code on the same rule).
 3. Done 2026-12-11: `Runtime/examples/MinimalAdapter` (C, C ABI only) plays fixtures and compares its log with
    `expected/*.log`; `advanceFrame` / `libera_frame_inputs_advance` run publish → advance → drain in one call, with

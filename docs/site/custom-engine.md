@@ -189,6 +189,6 @@ A practical bring-up order: Core tests → play a CPU sprite fixture → owner m
 
 These parts are not yet shared through Core, so a new adapter has to write them again. They are the first candidates to move into Core:
 
-- **GPU program JSON** (GPU renderer bindings and topology draws) is still parsed by each adapter; render configurations are described by Core. The three built-in adapters still carry their own render configuration readers while they move to `describeRender`.
+- **GPU program JSON** (GPU renderer bindings and topology draws) is still parsed by each adapter; render configurations are described by Core. Unreal reads its render configurations only through `describeRender` (until the GPU payload moves to Core, its GPU renderer bindings pass through a small JSON adapter into the same engine readers); Unity and Godot still carry their own render configuration readers while they move to it.
 - **Handing draw order and bounds to the engine's sorter and culler** is engine code in each adapter. The rules behind them (the sort stack offset, the bounds box), camera views, owner discontinuities, the `QueueRejected` retry and the emission window are in Core (`FrameInputs`, `LbDrawPlacement.h`), and the three built-in adapters use them.
 - The Unreal build compiles Core through per-file wrappers. When you add a Core `.cpp`, add its wrapper too (the CMake build alone does not show a missing one); build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only breakage before the Unreal build does.
