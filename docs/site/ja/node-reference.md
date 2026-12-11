@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 362 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 367 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -39,14 +39,14 @@ title: 標準ノード図鑑
     - [成分と型変換 (18)](#family-18-components)
     - [幾何演算 (10)](#family-18-geometry)
   - [行列 / Transform (12)](#family-10)
-  - [向き (1)](#family-12)
+  - [向き (2)](#family-12)
   - [クォータニオン (11)](#family-group-quaternion)
   - [乱数 (5)](#family-group-random)
   - [カーブノード (1)](#family-0)
 - [Group とホスト入出力](#category-composition)
   - [グラフノード (2)](#family-4)
   - [Group の入出力 (18)](#family-5)
-  - [ゲーム I/O (4)](#family-3)
+  - [ゲーム I/O (5)](#family-3)
   - [インスタンス別ゲームI/O (4)](#family-6)
   - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
@@ -60,13 +60,13 @@ title: 標準ノード図鑑
   - [デバッグ（プレビュー専用） (2)](#family-1)
 - [その他の定義](#category-other)
   - [カスタムトポロジー (3)](#family-group-custom-topology)
-  - [Field (12)](#family-group-field)
+  - [Field (13)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [Point Attributes (2)](#family-group-point-attributes)
   - [Point Set (10)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プロシージャル (3)](#family-group-procedural)
-  - [Render Graph (8)](#family-group-render-graph)
+  - [Render Graph (10)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
 - [標準 Group モジュール (25)](#standard-modules)
 
@@ -1970,6 +1970,18 @@ title: 標準ノード図鑑
 <span id="family-12"></span>
 ### 向き
 
+<span id="node-cameraanchor"></span>
+#### Camera Anchor（カメラの基準）
+
+`CameraAnchor` — カメラを追う行列です。プレイヤーのまわりに出すエミッター（雨、雪）に使います。Current Camera の Camera Matrix をつなぎ、Anchor Matrix をパーティクルの Emitter Matrix につなぎます。Position はカメラの位置だけを追い、軸は世界の軸のままです。Position and yaw は、カメラが見ている方向（地面に平らにした向き）へ、世界の上向きの軸のまわりで回します。ピッチとロールは引き継がないので、プレイヤーが上や下を見ても、ボリュームは傾きません。Full rotation は、カメラの回転をすべて引き継ぎます（ビューに固定したボリューム向け）。Offset は基準を自分の軸で動かします（たとえば 8 m 前）。Camera Matrix をつながないときは、世界の原点です。
+
+- **入力:** カメラ行列 `camera`: `Matrix`
+- **出力:** Anchor Matrix（基準の行列） `matrix`: `Matrix`
+- **使える場所:** Effect Graph、Spawnable Group
+- **設定と既定値:**
+  - 追う方法 `rotation` (`CameraAnchorFollow`): 位置 (0) — 選択肢: 位置 / 位置とヨー / 回転すべて
+  - オフセット（m） `offset` (`vector3`): `[0, 0, 0]`
+
 <span id="node-currentcamera"></span>
 #### 現在のカメラ
 
@@ -2458,6 +2470,15 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
+
+<span id="node-ownerdiscontinuity"></span>
+#### Owner Discontinuity（持ち主の不連続）
+
+`OwnerDiscontinuity` — エフェクトの持ち主がこのフレームで不連続に跳んだことを知らせます。カメラのカット、別のカメラやボーンへの切り替え、テレポートなどです。ゲームが報告するか（ReportOwnerDiscontinuity）、エンジン側が自動で検出します（付け替え、1 フレームの移動距離のしきい値、Current Camera のカット。エフェクトごとに切り替え可能）。何をするかはグラフで決めます。Then / Happened を Emission のバースト（先に埋める）、Life を 0 にする入力（消す）、Position に Offset を足す入力（置き直す）につなぎます。Kind と Distance で分岐できます。Kind はゲームの値（0 以上）か、-1 付け替え、-2 テレポート、-3 カメラのカットです。Happened が 0 のフレームでは、ほかの出力は最後の報告の値のままです。
+
+- **入力:** なし
+- **出力:** Then `then`: `Signal`, Happened（起きた） `active`: `Float`, Kind（種類） `kind`: `Float`, Offset（移動量） `offset`: `FloatX3`, Distance（距離） `distance`: `Float`, Delta Matrix（差分行列） `delta`: `Matrix`, Previous Matrix（前の行列） `previous`: `Matrix`, New Matrix（新しい行列） `next`: `Matrix`
+- **使える場所:** Effect Graph
 
 <span id="family-6"></span>
 ### インスタンス別ゲームI/O
@@ -3771,6 +3792,26 @@ title: 標準ノード図鑑
   - 流れ `flow` (`float`): `0`
   - 渦 `swirl` (`float`): `0`
 
+<span id="node-worldfieldgather"></span>
+#### Particle Field
+
+`WorldFieldGather` — 1 つのパーティクル システムの粒から作る Field です。同じスコープ（World Field グラフならルート）の CPU か GPU のパーティクル システムを選びます。毎フレーム、粒を格子（Offset のまわりの箱の半分の大きさ、セルの大きさ。1 軸 64 セル、全部で 32768 セル、粒は 65536 個まで）に集めます。集めるもの Density: 力は混み合ったセルから押しのけます（密度の勾配を下る向き）。Velocity: Velocity は粒の平均の速度で、力 = Velocity × 強さ。Attribute: カスタム属性の平均（GPU は属性の名前、CPU はカスタム スロットの番号と属性のレーン数）。影響度 = セルの粒の数 ÷ 満杯の密度（1 まで）。Velocity と Attribute は、粒が満杯の密度より少ないセルでは弱まります。遅れ: CPU のシステムはフレーム開始時の粒を読みます（1 フレーム遅れ。自分の Field を自分が読むときも同じ）。GPU のシステムは GPU で集めて読み戻します（2〜3 フレーム遅れ）。
+
+- **入力:** 定義上の既定ピン: `Float`
+- **出力:** Field `field`: `Field`
+- **使える場所:** World Field、Local Field
+- **設定と既定値:**
+  - Field 名 `fieldName` (`string`): `"Crowd"`
+  - パーティクル システム `system` (`string`): `""`
+  - 集めるもの `channel` (`WorldFieldGatherChannel`): 速度 (1) — 選択肢: 密度（混み合いから押しのける） / 速度 / カスタム属性
+  - 属性 `attribute` (`string`): `""`
+  - 属性のレーン数（CPU、1〜3） `attributeWidth` (`int`): `1`
+  - Offset `offset` (`vector3`): `[0, 0, 0]`
+  - 半分の大きさ `extent` (`vector3`): `[4, 4, 4]`
+  - セルの大きさ（m） `cell` (`float`): `0.5`
+  - 満杯の密度（1 セルの粒の数） `fullDensity` (`float`): `4`
+  - 強さ `strength` (`float`): `1`
+
 <span id="node-worldfieldprocedural"></span>
 #### Procedural Field
 
@@ -4134,6 +4175,19 @@ title: 標準ノード図鑑
 <span id="family-group-render-graph"></span>
 ### Render Graph
 
+<span id="node-rendercamerawrap"></span>
+#### Camera Wrap（カメラで折り返す）
+
+`RenderCameraWrap` — カメラといっしょに動く箱の中にパーティクルを描きます（雨、雪、ちり）。位置を、カメラの位置＋箱の中心のまわりで箱の大きさごとに折り返します。ある面から出たパーティクルは反対の面から戻るので、箱は途切れなく見えます。カメラが動いても、パーティクルは世界の中の同じ場所に見えます。変わるのは描く位置だけです。シミュレーション、衝突、World Field は、シミュレーションした位置のままです。Edge Fade は箱の中で 1 で、面の手前の Edge fade（メートル）で 0 まで下がります。不透明度に掛けると、折り返しが目立たなくなります。箱はカメラの位置だけを追い、回転は追いません。このレンダラーの Bounds は Camera（CPU なら Auto でも可）にします。Position をつながないときは、パーティクルの位置を読みます。
+
+- **入力:** 位置 `position`: `FloatX3`
+- **出力:** 位置 `position`: `FloatX3`, Edge Fade（端のフェード） `fade`: `Float`
+- **使える場所:** CPU Render Graph、GPU Render Graph
+- **設定と既定値:**
+  - 箱の大きさ（m） `size` (`vector3`): `[20, 20, 20]`
+  - カメラから箱の中心まで（m） `center` (`vector3`): `[0, 0, 0]`
+  - 端のフェード（m） `fade` (`float`): `1`
+
 <span id="node-rendercontext"></span>
 #### 描画コンテキスト
 
@@ -4146,14 +4200,15 @@ title: 標準ノード図鑑
 <span id="node-renderfacing"></span>
 #### Facing（向き）
 
-`RenderFacing` — 描画中のビューでのスプライトの Right と Up を作ります。Camera はカメラを向きます（ビューの Right と Up）。Velocity と Axis は、Up をパーティクルの Velocity か固定の Axis に合わせ、Right を見る人の側へ回します。スプライトはその方向に伸びます。方向が 0 のときや見る人を向いているときは Camera と同じになります。Position と Velocity をつながないときは、パーティクルの値を読みます。
+`RenderFacing` — 描画中のビューでのスプライトの Right と Up を作ります。Camera はカメラを向きます（ビューの Right と Up）。Velocity と Axis は、Up をパーティクルの Velocity か固定の Axis に合わせ、Right を見る人の側へ回します。スプライトはその方向に伸びます。方向が 0 のときや見る人を向いているときは Camera と同じになります。Target は、その位置にカメラがあるかのように点の方を向きます（上はワールドの Y です。パーティクルの真上や真下、同じ位置にある点では Camera と同じになります）。Position と Velocity をつながないときは、パーティクルの値を読みます。
 
-- **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, Axis `axis`: `FloatX3`
+- **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, Axis `axis`: `FloatX3`, Target `target`: `FloatX3`
 - **出力:** 右方向 `right`: `FloatX3`, 上方向 `up`: `FloatX3`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 - **設定と既定値:**
-  - 向き `mode` (`RenderFacingMode`): カメラ (0) — 選択肢: カメラ / 速度 / 軸
+  - 向き `mode` (`RenderFacingMode`): カメラ (0) — 選択肢: カメラ / 速度 / 軸 / 対象
   - Axis `axis` (`vector3`): `[0, 1, 0]`
+  - Target `target` (`vector3`): `[0, 0, 0]`
 
 <span id="node-renderorientaxes"></span>
 #### Orient Axes（軸の向き）
@@ -4180,10 +4235,10 @@ title: 標準ノード図鑑
 <span id="node-renderparticle"></span>
 #### 描画パーティクル
 
-`RenderParticle` — 描画中のパーティクルの読み取り専用属性。Position と Velocity はワールドのエフェクト空間、Size は描画スケール込みです。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション空間の向きのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。描画でシミュレーション属性は変わりません。
+`RenderParticle` — 描画中のパーティクルの読み取り専用属性。Position と Velocity はワールドのエフェクト空間、Size は描画スケール込みです。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション空間の向きのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。Tangent（Ribbon の Render Graph だけ）は、リボンの点での帯の向き（長さ 1）です。描画でシミュレーション属性は変わりません。
 
 - **入力:** なし
-- **出力:** 位置 `position`: `FloatX3`, ローカル位置 `localPosition`: `FloatX3`, 速度 `velocity`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `FloatX2`, 経過時間 `age`: `Float`, 寿命 `life`: `Float`, 正規化経過時間 `normalizedAge`: `Float`, ID `id`: `Float`, シード `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`
+- **出力:** 位置 `position`: `FloatX3`, ローカル位置 `localPosition`: `FloatX3`, 速度 `velocity`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `FloatX2`, 経過時間 `age`: `Float`, 寿命 `life`: `Float`, 正規化経過時間 `normalizedAge`: `Float`, ID `id`: `Float`, シード `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Tangent `tangent`: `FloatX3`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 
 <span id="node-renderparticlecustom"></span>
@@ -4196,6 +4251,20 @@ title: 標準ノード図鑑
 - **使える場所:** CPU Render Graph、GPU Render Graph
 - **設定と既定値:**
   - スロット `slot` (`int`): `0`
+
+<span id="node-renderribbonfacing"></span>
+#### Ribbon Facing（リボンの向き）
+
+`RenderRibbonFacing` — リボンの各点の面の法線を作り、Ribbon の Render Output の Normal につなぎます。帯の接線（Tangent）は保ったまま、面をカメラ（描画中のビューの位置。平行投影では -Forward）、対象の位置（Target）、固定の軸（Axis）の方へ向けます。方向は、接線に直交する面に写してから使います。Axis を (0, 1, 0) にすると、リボンは地面に沿って平らになります。Twist（ラジアン）で、法線を接線のまわりに回せます。方向が接線と平行な点では、ひとつ前の点の幅の向きを引き継ぎます。方向が 0 のときは、Ribbon Draw 自身の向きになります。Width Direction は Tangent × Normal です。使えるのは Ribbon の Render Graph（CPU のリボン）だけです。Position と Tangent をつながないときは、リボンの点の値を読みます。
+
+- **入力:** 位置 `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Target `target`: `FloatX3`, Axis `axis`: `FloatX3`, Twist `twist`: `Float`
+- **出力:** Normal `normal`: `FloatX3`, Width Direction（幅の向き） `side`: `FloatX3`
+- **使える場所:** CPU Render Graph
+- **設定と既定値:**
+  - 向ける先 `mode` (`RibbonFacingMode`): カメラ (0) — 選択肢: カメラ / 対象の位置 / 固定の軸
+  - Target `target` (`vector3`): `[0, 0, 0]`
+  - Axis `axis` (`vector3`): `[0, 1, 0]`
+  - Twist `twist` (`float`): `0`
 
 <span id="node-renderrollaxes"></span>
 #### Roll Axes（軸のロール）

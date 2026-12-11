@@ -66,6 +66,7 @@ title: Local Field
 | **Composite Field** | 2 つの Field をワイヤで合成（Add・Multiply・Blend・Max・Min）。 |
 | **SDF Field** | 形、または Bake 済みの SDF までの符号付き距離。 |
 | **Derived Field** | このスコープの線（CPU パーティクルのリボン、トポロジー、曲線の Point Set）。 |
+| **Particle Field** | このスコープの CPU か GPU のパーティクル システム 1 つの密度・速度・カスタム属性を格子に集めたもの。子のスコープは親のものを読めます。親の爆発の火の粉で子のがれきを押せます（サンプル **FieldParentExplosion**）。 |
 
 World Field のグラフとの違い:
 
@@ -80,7 +81,7 @@ World Field のグラフとの違い:
 
 スコープの規則は同じです（自分と上のスコープ）。兄弟や子の Local Field を読むと、読み手と Field の名前を出してビルドが止まります。
 
-**タイミング。** Primitive・Procedural・Composite・SDF は同じフレームで読みます。Derived はフレーム開始時（前のフレーム）の粒を読むので 1 フレーム遅れます。World Field ノードにそう表示されます。Local の Primitive の時間（Delay・Growth・Burst・Fade）は、持ち主のスコープの開始から数えます。子が読んでも、親の爆発のタイミングは親のものです。
+**タイミング。** Primitive・Procedural・Composite・SDF は同じフレームで読みます。Derived はフレーム開始時（前のフレーム）の粒を読むので 1 フレーム遅れます。World Field ノードにそう表示されます。CPU のシステムの Particle Field も同じく 1 フレーム遅れ、GPU のシステムの Particle Field は GPU で集めて読み戻すので 2〜3 フレーム遅れます（ノードと読み手に 1 フレームのバイト数と一緒に表示）。Local の Primitive の時間（Delay・Growth・Burst・Fade）は、持ち主のスコープの開始から数えます。子が読んでも、親の爆発のタイミングは親のものです。
 
 <a id="read-a-field-from-gpu-particles"></a>
 ## GPU パーティクルから読む

@@ -87,7 +87,7 @@ Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると 
 
 流体は Field が集めている間だけ、2〜3 フレーム遅れて読み戻されます（どの Field も集めていない流体は読み戻されません）。同じエフェクトの流体を読むときは **自分を除く**（既定でオン）をオフにします。エディターのプレビューは流体を World Field に渡さないので、そこでは Field が空になります。エンジンで再生してください。サンプルは **FieldFluidCarry** です。
 
-## Field の種類: 合成・式・線・動く空気
+## Field の種類: 合成・式・線・動く空気・粒
 
 集める・公開するだけでなく、World Field グラフの中で Field そのものを作れます。タグを持たず、そのエフェクトだけが同じ **World Field** の出力で読みます。
 
@@ -97,6 +97,7 @@ Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると 
 | **Procedural Field** | 位置の式で作る、端の無い Field です。**Noise**: カール ノイズ（たまらずに渦を巻く流れ）で、**周波数**、**オクターブ**、**流れる速さ**、**シード** を持ち、影響度は 0〜1 のノイズです。**Gradient**: **Offset** で 0、Offset + **終点** で 1 になり、終点の向きに押します。**Radial**: Offset から外へ押し、**半径** で 0 になるまで **弱まり方** の累乗で弱まります。 |
 | **Derived Field** | エフェクトがすでに持っている線から作る Field です。CPU パーティクル システムの粒を生まれた順につないだ線（**Ribbon**）、トポロジーの線（**Topology**）、または曲線の Point Set（**Curve**：Procedural Spline か Engine Spline）。**半径** の中で、いちばん近い線までの Distance、Direction、Along、Tangent と、そこへ引き寄せる **Force**（Direction × 強さ × 影響度）を返します。曲線では **流れ** が線に沿って押し（Tangent × 流れ）、**渦** が線のまわりを回します（(Tangent × Direction) × 渦）。 |
 | **Simulation Field** | 自分で動く空気です。**Offset** のまわりの箱（**半分の大きさ**）を **セルの大きさ** で分けた格子を、**Source** につないだ Field が毎フレーム押します。空気は自分の流れに乗って運ばれ、**拡散** で広がり、**減衰** の秒数で弱まります。**Fluid** は空気がたまらないようにするので、押した空気が渦や渦の輪になります。読む側は **Velocity** と、**Force** = Velocity × 強さ を受け取ります。 |
+| **Particle Field** | 1 つのパーティクル システムの粒から作る Field です。**パーティクル システム** に、同じスコープ（World Field グラフならルート）の CPU か GPU のパーティクル システムの名前を入れます。毎フレーム、粒を格子（**Offset** のまわりの箱の **半分の大きさ**、**セルの大きさ**。1 軸 64 セル、全部で 32768 セル、粒は 65536 個まで）に集めます。**集めるもの Density**: 力は混み合ったセルから押しのけます。**Velocity**: Velocity は粒の平均の速度で、力 = Velocity × 強さ。**Attribute**: カスタム属性の平均（GPU は属性の名前、CPU はカスタム スロットの番号と **属性のレーン数**）。影響度 = セルの粒の数 ÷ **満杯の密度**（1 まで）。CPU のシステムはフレーム開始時の粒を読みます（1 フレーム遅れ。自分の Field を自分が読むときも同じ）。GPU のシステムは GPU で集めて読み戻します（2〜3 フレーム遅れ。ノードに 1 フレームのバイト数と一緒に表示）。CPU と GPU はビット単位で同じ格子を作ります。 |
 
 **Primitive Field** もエフェクトの Field として読めます。出力を Composite につなぐか、World Field ノードで読みます（タグ不要）。
 
@@ -106,6 +107,8 @@ Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると 
 - **空気のひと吹き**: Gradient の押し × 一瞬だけの Primitive の球（時間: 一瞬）を、Fluid の Simulation Field の Source にする。サンプル **FieldVortexPuff**。
 - **線にまとわりつく粒**: トポロジーから作る Derived Field。サンプル **FieldWebLines**。
 - **道すじに沿った風のトンネル**: 曲線から作る Derived Field と、流れ・渦。[曲線を使う](point-sets.md#use-a-curve)を参照してください。
+- **空気をかき混ぜる粒**: 1 つのシステムの速度の Particle Field を、別のシステムが読みます。サンプル **FieldParticleVortex**。
+- **群れを離す**: システム自身の Density の Particle Field を、同じシステムが読みます。
 
 **Simulation Field の焼き込み。** ノードを選び、ノードプロパティの **焼き込み** を押します。エディタはエフェクトを 0 秒から 1/60 秒刻みで **焼き込み秒数** だけ実行し、1 秒に **焼き込みフレームレート** 回（1〜60、60 の約数）格子を記録してノードに保存し、**焼き込みを再生** をオンにします。オンの間、Field はシミュレーションせずに記録を再生します（フレーム間は補間し、最後のフレームのあとはそれを保ちます。**焼き込みをループ** なら最初に戻ります）。シミュレーションのコストがかからず、どのエンジンでも同じ結果になります。焼き込み中は、エフェクトの何かがこの Field を読んでいる必要があります。焼き込み後にグラフや焼き込み設定が変わると、ノードプロパティに「古い」と表示されるので焼き直してください。**焼き込みを消去** はデータを消してライブに戻します。「焼き込みを再生」をオフにすると、データは残したままライブで動きます。コマンドラインからも同じ焼き込みができます（[一括変換・ビルド連携](batch-conversion.md)）。
 
@@ -174,6 +177,8 @@ GPU Particle のカーネルで次のように使います。
 - `FieldExplosion.lfxproj`：**Blast** が 0.15 秒だけ外へ押し（時間は**一瞬**）、ゲームの剛体を 1 回押し、押す力を 1.5 秒空気に残します。砂ぼこりは **Air** で `Libera.Wind` の Field をすべて読むので、爆発の後も流れ続けます。
 - `FieldImplodeExplode.lfxproj`：**Gather** が半径 4 m の球の上の砂ぼこりを 0.6 秒引き寄せ、続いて **Shock**（Delay 0.6、Growth 12、Shell 1.5）が広がる衝撃波で外へ飛ばします。
 - `FieldPlasmaBall.lfxproj`：ガラス玉の表面を火花が走り、World Topology グラフが中心から各火花へ放電の線を引きます。プレイヤーの手に `Libera.Hand` タグの **Libera Field Source** を付けると、押す強さを負にした **Collect External Shapes** が火花と線を手へ引き寄せます。プレビューには手がありません。
+- `FieldParticleVortex.lfxproj`：**Spin** が青い **Swarm** を +Y のまわりに回します。**Stream** は Swarm の速度の Particle Field で、オレンジの **Dust** は Stream だけを読むので、近くの火の粉といっしょに回り、火の粉が通らないところでは止まったままです。
+- `FieldParentExplosion.lfxproj`：ルートの **Blast** の火の粉から作る Local の Particle Field **Wake** を、Spawnable Group の **Debris** が読みます。親の爆発の火の粉が通ったところだけ、がれきが外へ押し流されます。
 - `FieldNoiseSphere.lfxproj`：**Swirl** = (**Noise** × **Bounds**) + **Bounds**。半径 3.5 m の Primitive の球の中だけでカール ノイズが渦を巻き、外へ出た粒は引き戻されます。
 - `FieldSdfCrawl.lfxproj`：**Surface** = **Stick** + **Crawl**。1 つの SDF Shape のトーラスに 2 つの SDF Field を作り、吸着で砂ぼこりを輪のすぐ外に保ち、流れで表面をはわせます。
 - `FieldVortexPuff.lfxproj`：**Jet** × **Nozzle**（0.4 秒だけの球）が Fluid の Simulation Field **Air** を押し、煙が渦の輪になって +X へ進みます。

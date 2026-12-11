@@ -28,6 +28,7 @@
     <Compile Include="..\..\Services\Gpu\GpuSdfCollide.cs" Link="Services\GpuSdfCollide.cs" />
     <Compile Include="..\..\Services\Gpu\GpuPointSetBinding.cs" Link="Services\GpuPointSetBinding.cs" />
     <Compile Include="..\..\Services\Gpu\GpuFieldReadback.cs" Link="Services\GpuFieldReadback.cs" />
+    <Compile Include="..\..\Services\Gpu\GpuParticleFieldBinding.cs" Link="Services\GpuParticleFieldBinding.cs" />
     <Compile Include="..\..\Services\Gpu\GpuFluidField.cs" Link="Services\GpuFluidField.cs" />
     <Compile Include="..\..\Services\Gpu\GpuRenderGraph.cs" Link="Services\GpuRenderGraph.cs" />
     <Compile Include="..\..\Services\Compilation\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
@@ -92,6 +93,7 @@
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.Kinds.cs" Link="Services\WorldFieldTable.Kinds.cs" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.Sdf.cs" Link="Services\WorldFieldTable.Sdf.cs" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.Local.cs" Link="Services\WorldFieldTable.Local.cs" />
+    <Compile Include="..\..\Services\Compilation\WorldFieldTable.Gather.cs" Link="Services\WorldFieldTable.Gather.cs" />
     <Compile Include="..\..\Models\Graph\LocalFieldScopes.cs" Link="Models\LocalFieldScopes.cs" />
     <Compile Include="..\..\Models\Graph\RenderViews.cs" Link="Models\RenderViews.cs" />
     <Compile Include="..\..\Services\Compilation\RenderGraphOrientationLowering.cs" Link="Services\RenderGraphOrientationLowering.cs" />

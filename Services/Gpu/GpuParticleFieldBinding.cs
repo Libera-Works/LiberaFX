@@ -91,23 +91,21 @@ public static class GpuParticleFieldBinding
     }
 
     /// <summary>
-    /// The lag note of a Particle Field node (and of readers of one): the GPU readback cost for a GPU system, "1 frame late"
-    /// for a CPU system, or a hint when the named system is not in the node's scope.
+    /// What a Particle Field node's lag note says (the editor localizes it): no source in its scope; a CPU source (1 frame
+    /// late); or a GPU source read back with the kilobytes one frame moves.
     /// </summary>
-    public static string LagSummary(GraphSnapshot root, GraphNodeSnapshot gather)
+    public static (bool Found, bool Gpu, double Kilobytes) Lag(GraphSnapshot root, GraphNodeSnapshot gather)
     {
-        var text = LiberaFx.Services.Settings.LocalizationService.Shared;
         var system = gather.Parameters?.FirstOrDefault(parameter => parameter.Id == "system")?.Value is { ValueKind: JsonValueKind.String } value
             ? value.GetString()?.Trim() ?? "" : "";
         var source = SourceOf(root, gather.Id, system);
-        if (source is null) return text.Get("Field.Gather.NoSystem");
-        if (source.KindDomain != "GpuParticle") return text.Get("Field.Gather.Cpu");
+        if (source is null) return (false, false, 0);
+        if (source.KindDomain != "GpuParticle") return (true, false, 0);
         var extent = Vector(gather, "extent", 4);
         var cell = gather.Parameters?.FirstOrDefault(parameter => parameter.Id == "cell")?.Value is { ValueKind: JsonValueKind.Number } c &&
             c.GetDouble() >= 1e-3 ? c.GetDouble() : 0.5;
         var cells = extent.Aggregate(1L, (total, half) => total * Math.Clamp((long)Math.Ceiling(2 * half / cell), 1, 64));
-        return text.Get("Field.Gather.Gpu", MinimumLatencyFrames, MaximumLatencyFrames,
-            Math.Round(cells * WorldFieldTable.GatherCellBytes / 1024.0, 1));
+        return (true, true, Math.Round(cells * WorldFieldTable.GatherCellBytes / 1024.0, 1));
     }
 
     /// <summary>The CPU or GPU particle system named <paramref name="system"/> in the scope of node <paramref name="nodeId"/>.</summary>

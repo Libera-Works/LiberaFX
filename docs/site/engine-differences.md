@@ -26,6 +26,7 @@ checked in all three engines.
 | [Render targets](render-targets.md): Model, Ribbon and Metaball renderers and Engine Material sprites under a Render Texture target | △ | ✓ | ✓ |
 | [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✓ | ✓ | ✓ |
 | [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✓ | ✓ | ✓ |
+| [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback) | ? | ? | ? |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 

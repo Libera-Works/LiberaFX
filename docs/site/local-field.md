@@ -65,6 +65,7 @@ Each column also has a **Local Field graph** card. Click its **Edit Graph** to o
 | **Composite Field** | Two Fields wired together: Add, Multiply, Blend, Max, Min. |
 | **SDF Field** | A signed distance to shapes or a baked SDF. |
 | **Derived Field** | Lines of this scope: a CPU particle's ribbon, a topology, a curve Point Set. |
+| **Particle Field** | The density, velocity or a custom attribute of one CPU or GPU particle system of this scope, gathered into a grid. A child scope reads its parent's: a parent's explosion sparks can push the child's debris (sample **FieldParentExplosion**). |
 
 Differences from the World Field graph:
 
@@ -79,7 +80,7 @@ Differences from the World Field graph:
 
 The same scope rule applies: own scope and the scopes above. Reading a sibling's or a child's Local Field stops the build with the reader's and the Field's names.
 
-**Timing.** Primitive, Procedural, Composite and SDF Fields are read in the same frame. A Derived Field reads the particles as they were at the start of the frame (the previous frame), so it is one frame late; the World Field node shows this. A Local Primitive's time (Delay, Growth, Burst, Fade) counts from the start of the scope that owns it, so a parent's explosion timing is the parent's even when a child reads it.
+**Timing.** Primitive, Procedural, Composite and SDF Fields are read in the same frame. A Derived Field reads the particles as they were at the start of the frame (the previous frame), so it is one frame late; the World Field node shows this. A Particle Field of a CPU system is one frame late the same way; of a GPU system it is gathered on the GPU and read back, 2–3 frames late (the node and the reader show it with the bytes a frame). A Local Primitive's time (Delay, Growth, Burst, Fade) counts from the start of the scope that owns it, so a parent's explosion timing is the parent's even when a child reads it.
 
 ## Read a field from GPU particles
 

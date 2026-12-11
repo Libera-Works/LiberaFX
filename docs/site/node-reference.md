@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 362 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 367 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -39,14 +39,14 @@ This reference covers 362 built-in authoring definitions. Some typed variants ar
     - [Components and conversions (18)](#family-18-components)
     - [Geometry (10)](#family-18-geometry)
   - [Matrices / Transforms (12)](#family-10)
-  - [Orientation (1)](#family-12)
+  - [Orientation (2)](#family-12)
   - [Quaternion (11)](#family-group-quaternion)
   - [Random (5)](#family-group-random)
   - [Curve nodes (1)](#family-0)
 - [Groups and host I/O](#category-composition)
   - [Graph nodes (2)](#family-4)
   - [Group boundary (18)](#family-5)
-  - [Game I/O (4)](#family-3)
+  - [Game I/O (5)](#family-3)
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
@@ -60,13 +60,13 @@ This reference covers 362 built-in authoring definitions. Some typed variants ar
   - [Debug (Preview Only) (2)](#family-1)
 - [Other definitions](#category-other)
   - [Custom Topology (3)](#family-group-custom-topology)
-  - [Field (12)](#family-group-field)
+  - [Field (13)](#family-group-field)
   - [Flow (3)](#family-group-flow)
   - [Point Attributes (2)](#family-group-point-attributes)
   - [Point Sets (10)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Procedural (3)](#family-group-procedural)
-  - [Render Graph (8)](#family-group-render-graph)
+  - [Render Graph (10)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
 - [Standard Group Modules (25)](#standard-modules)
 
@@ -1970,6 +1970,18 @@ This reference covers 362 built-in authoring definitions. Some typed variants ar
 <span id="family-12"></span>
 ### Orientation
 
+<span id="node-cameraanchor"></span>
+#### Camera Anchor
+
+`CameraAnchor` — A matrix that follows a camera for emitters that live around the player (rain, snow). Wire Current Camera's Camera Matrix in and the Anchor Matrix out to a particle's Emitter Matrix. Position follows the camera position only, with world axes; Position and yaw also turns around the world up axis to face where the camera looks (flattened onto the ground), without pitch or roll, so the volume does not tilt when the player looks up or down. Full rotation takes the camera's whole rotation (for volumes locked to the view). Offset moves the anchor in its own axes (for example 8 m ahead). Unconnected Camera Matrix is the world origin.
+
+- **Inputs:** Camera Matrix `camera`: `Matrix`
+- **Outputs:** Anchor Matrix `matrix`: `Matrix`
+- **Usable in:** Effect Graph, Spawnable Group
+- **Settings and defaults:**
+  - Follow `rotation` (`CameraAnchorFollow`): Position (0) — Options: Position / Position and yaw / Full rotation
+  - Offset (m) `offset` (`vector3`): `[0, 0, 0]`
+
 <span id="node-currentcamera"></span>
 #### Current Camera
 
@@ -2458,6 +2470,15 @@ This reference covers 362 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
+
+<span id="node-ownerdiscontinuity"></span>
+#### Owner Discontinuity
+
+`OwnerDiscontinuity` — Tells the effect its owner jumped this frame: a camera cut, a switch to another camera or bone, a teleport. The game reports it (Report Owner Discontinuity), or the engine glue detects it (re-attached to another parent, moved further than the teleport distance in one frame, or a Current Camera cut; switchable per effect). What happens is up to the graph: wire Then or Happened into an Emission burst (prefill), a particle input that sets Life to 0 (kill) or adds Offset to Position (relocate); branch on Kind or Distance. Kind is the game's own value (0 or more), or -1 re-attached, -2 teleport, -3 camera cut. On frames where Happened is 0 the other outputs keep the last report.
+
+- **Inputs:** None
+- **Outputs:** Then `then`: `Signal`, Happened `active`: `Float`, Kind `kind`: `Float`, Offset `offset`: `FloatX3`, Distance `distance`: `Float`, Delta Matrix `delta`: `Matrix`, Previous Matrix `previous`: `Matrix`, New Matrix `next`: `Matrix`
+- **Usable in:** Effect Graph
 
 <span id="family-6"></span>
 ### Instance Game I/O
@@ -3771,6 +3792,26 @@ This reference covers 362 built-in authoring definitions. Some typed variants ar
   - Flow `flow` (`float`): `0`
   - Swirl `swirl` (`float`): `0`
 
+<span id="node-worldfieldgather"></span>
+#### Particle Field
+
+`WorldFieldGather` — A Field made from one particle system's particles. Choose a CPU or GPU particle system of the same scope (the root for the World Field graph). Each frame its particles are gathered into a grid (Half size around Offset, Cell size; at most 64 cells along an axis, 32768 in all, 65536 particles). Gather Density: Force pushes away from crowded cells (down the density gradient). Gather Velocity: Velocity is the particles' mean velocity and Force = Velocity × Strength. Gather Attribute: the mean of a custom attribute (a GPU attribute name, or a CPU custom slot number with Attribute lanes). Influence = particles in the cell ÷ Full density (at most 1); Velocity and Attribute fade where a cell holds fewer than Full density. Lag: a CPU system is read as of the frame start (1 frame late, also when a system reads its own Field); a GPU system is gathered on the GPU and read back (2–3 frames late).
+
+- **Inputs:** Implicit definition port: `Float`
+- **Outputs:** Field `field`: `Field`
+- **Usable in:** World Field, Local Field
+- **Settings and defaults:**
+  - Field name `fieldName` (`string`): `"Crowd"`
+  - Particle system `system` (`string`): `""`
+  - Gather `channel` (`WorldFieldGatherChannel`): Velocity (1) — Options: Density (push away from crowds) / Velocity / Custom attribute
+  - Attribute `attribute` (`string`): `""`
+  - Attribute lanes (CPU, 1-3) `attributeWidth` (`int`): `1`
+  - Offset `offset` (`vector3`): `[0, 0, 0]`
+  - Half size `extent` (`vector3`): `[4, 4, 4]`
+  - Cell size (m) `cell` (`float`): `0.5`
+  - Full density (particles a cell) `fullDensity` (`float`): `4`
+  - Strength `strength` (`float`): `1`
+
 <span id="node-worldfieldprocedural"></span>
 #### Procedural Field
 
@@ -4134,6 +4175,19 @@ This reference covers 362 built-in authoring definitions. Some typed variants ar
 <span id="family-group-render-graph"></span>
 ### Render Graph
 
+<span id="node-rendercamerawrap"></span>
+#### Camera Wrap
+
+`RenderCameraWrap` — Draws particles inside a box that travels with the camera (rain, snow, dust). Each position is wrapped by the Box size around the camera position plus Box centre, so a particle that leaves one face comes back at the opposite face and the box looks endless; the particles keep their place in the world while the camera moves. Only the drawn position changes: simulation, collision and World Fields still see the simulated position. Edge Fade is 1 inside the box and falls to 0 over Edge fade metres at its faces; multiply your opacity by it to hide the wrap. The box follows the camera's position only, never its rotation. Use Camera bounds (or Auto on CPU) on this renderer. Unconnected Position reads the particle.
+
+- **Inputs:** Position `position`: `FloatX3`
+- **Outputs:** Position `position`: `FloatX3`, Edge Fade `fade`: `Float`
+- **Usable in:** CPU Render Graph, GPU Render Graph
+- **Settings and defaults:**
+  - Box size (m) `size` (`vector3`): `[20, 20, 20]`
+  - Box centre from the camera (m) `center` (`vector3`): `[0, 0, 0]`
+  - Edge fade (m) `fade` (`float`): `1`
+
 <span id="node-rendercontext"></span>
 #### Render Context
 
@@ -4146,14 +4200,15 @@ This reference covers 362 built-in authoring definitions. Some typed variants ar
 <span id="node-renderfacing"></span>
 #### Facing
 
-`RenderFacing` — A sprite's Right and Up for the view being drawn. Camera faces the camera (the view's Right and Up). Velocity and Axis keep Up along the particle's Velocity or a fixed Axis and turn Right toward the viewer, so the sprite stretches along that direction; when the direction is zero or points at the viewer, it falls back to Camera. Unconnected Position and Velocity read the particle.
+`RenderFacing` — A sprite's Right and Up for the view being drawn. Camera faces the camera (the view's Right and Up). Velocity and Axis keep Up along the particle's Velocity or a fixed Axis and turn Right toward the viewer, so the sprite stretches along that direction; when the direction is zero or points at the viewer, it falls back to Camera. Target faces a point as if a camera stood there (world Y is up; a target straight above or below the particle, or at it, falls back to Camera). Unconnected Position and Velocity read the particle.
 
-- **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Axis `axis`: `FloatX3`
+- **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Axis `axis`: `FloatX3`, Target `target`: `FloatX3`
 - **Outputs:** Right `right`: `FloatX3`, Up `up`: `FloatX3`
 - **Usable in:** CPU Render Graph, GPU Render Graph
 - **Settings and defaults:**
-  - Facing `mode` (`RenderFacingMode`): Camera (0) — Options: Camera / Velocity / Axis
+  - Facing `mode` (`RenderFacingMode`): Camera (0) — Options: Camera / Velocity / Axis / Target
   - Axis `axis` (`vector3`): `[0, 1, 0]`
+  - Target `target` (`vector3`): `[0, 0, 0]`
 
 <span id="node-renderorientaxes"></span>
 #### Orient Axes
@@ -4180,10 +4235,10 @@ This reference covers 362 built-in authoring definitions. Some typed variants ar
 <span id="node-renderparticle"></span>
 #### Render Particle
 
-`RenderParticle` — Read-only attributes of the particle being drawn. Position and Velocity are in world effect space; Size includes the draw scale. Rotation is the particle's roll in radians and Orientation its quaternion (x, y, z, w) in simulation space; a particle that never sets them reads 0 and the identity. Drawing never changes simulation attributes.
+`RenderParticle` — Read-only attributes of the particle being drawn. Position and Velocity are in world effect space; Size includes the draw scale. Rotation is the particle's roll in radians and Orientation its quaternion (x, y, z, w) in simulation space; a particle that never sets them reads 0 and the identity. Tangent (ribbon Render Graphs only) is the ribbon point's unit direction along its strip. Drawing never changes simulation attributes.
 
 - **Inputs:** None
-- **Outputs:** Position `position`: `FloatX3`, Local Position `localPosition`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Age `age`: `Float`, Life `life`: `Float`, Normalized Age `normalizedAge`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`
+- **Outputs:** Position `position`: `FloatX3`, Local Position `localPosition`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Age `age`: `Float`, Life `life`: `Float`, Normalized Age `normalizedAge`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Tangent `tangent`: `FloatX3`
 - **Usable in:** CPU Render Graph, GPU Render Graph
 
 <span id="node-renderparticlecustom"></span>
@@ -4196,6 +4251,20 @@ This reference covers 362 built-in authoring definitions. Some typed variants ar
 - **Usable in:** CPU Render Graph, GPU Render Graph
 - **Settings and defaults:**
   - Slot `slot` (`int`): `0`
+
+<span id="node-renderribbonfacing"></span>
+#### Ribbon Facing
+
+`RenderRibbonFacing` — A ribbon's surface Normal at each strip point, for the Ribbon Render Output's Normal. It keeps the strip's Tangent and turns the ribbon's face toward the Camera (the drawing view's position; -Forward under an orthographic view), a Target position, or a fixed Axis (Axis (0, 1, 0) lays the ribbon flat along the ground): the direction is projected onto the plane perpendicular to the Tangent. Twist (radians) then turns the Normal around the Tangent. When the direction is parallel to the Tangent, the point keeps the previous point's width direction; a zero direction falls back to the Ribbon Draw's own facing. Width Direction is Tangent x Normal. Only ribbon Render Graphs (CPU ribbons) can use it; unconnected Position and Tangent read the ribbon point.
+
+- **Inputs:** Position `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Target `target`: `FloatX3`, Axis `axis`: `FloatX3`, Twist `twist`: `Float`
+- **Outputs:** Normal `normal`: `FloatX3`, Width Direction `side`: `FloatX3`
+- **Usable in:** CPU Render Graph
+- **Settings and defaults:**
+  - Face `mode` (`RibbonFacingMode`): Camera (0) — Options: Camera / Target position / Fixed axis
+  - Target `target` (`vector3`): `[0, 0, 0]`
+  - Axis `axis` (`vector3`): `[0, 1, 0]`
+  - Twist `twist` (`float`): `0`
 
 <span id="node-renderrollaxes"></span>
 #### Roll Axes

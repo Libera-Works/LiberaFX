@@ -391,7 +391,7 @@ public sealed partial class GraphWorkspaceViewModel
         var collector = new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0, node.BaseDefinition.PortType,
             node.BaseDefinition.PortCategory, Parameters: node.Parameters);
         if (collector.Kind.Value == LiberaFx.Services.Compilation.WorldFieldTable.GatherKind)
-            return LiberaFx.Services.Gpu.GpuParticleFieldBinding.LagSummary(_document._rootSnapshot, collector);
+            return ParticleFieldLag(_document._rootSnapshot, collector);
         var sources = LiberaFx.Services.Gpu.GpuFieldReadback.Sources(_document._rootSnapshot, collector);
         if (collector.Kind.Value == "WorldFieldCollectFluids")
         {
@@ -409,6 +409,17 @@ public sealed partial class GraphWorkspaceViewModel
                 LiberaFx.Services.Gpu.GpuFieldReadback.MaximumLatencyFrames, kilobytes)
             : LiberaFx.Services.Settings.LocalizationService.Shared.Get("Field.Readback.Badge", LiberaFx.Services.Gpu.GpuFieldReadback.MinimumLatencyFrames,
                 LiberaFx.Services.Gpu.GpuFieldReadback.MaximumLatencyFrames, kilobytes, systems);
+    }
+
+    // #120 §10.6: a Particle Field's lag (and its Local readers'): CPU source 1 frame, GPU source readback 2-3 frames.
+    internal static string ParticleFieldLag(GraphSnapshot root, GraphNodeSnapshot gather)
+    {
+        var text = LiberaFx.Services.Settings.LocalizationService.Shared;
+        var (found, gpu, kilobytes) = LiberaFx.Services.Gpu.GpuParticleFieldBinding.Lag(root, gather);
+        return !found ? text.Get("Field.Gather.NoSystem")
+            : !gpu ? text.Get("Field.Gather.Cpu")
+            : text.Get("Field.Gather.Gpu", LiberaFx.Services.Gpu.GpuParticleFieldBinding.MinimumLatencyFrames,
+                LiberaFx.Services.Gpu.GpuParticleFieldBinding.MaximumLatencyFrames, kilobytes);
     }
 
     public IReadOnlyList<string> NodeTags(Guid nodeId) =>

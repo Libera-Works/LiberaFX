@@ -60,7 +60,7 @@ graph or assuming hidden behavior.
     Signals, groups and the effect's look.
   - **World Field**: collects tagged particles, Fields, fluids and game shapes
     from the world and publishes named Fields. Field kinds (Primitive, Composite,
-    Procedural, Derived, Simulation) are nodes here when the installed editor
+    Procedural, Derived, Simulation, Particle) are nodes here when the installed editor
     has them; check `libera_graph_list_node_types`.
   - **World Topology**: builds points and lines (◆ names) from World Fields or
     Point Sets.
@@ -71,6 +71,15 @@ graph or assuming hidden behavior.
     per point.
   - A Derived Field with `source` 2 (Curve) reads a curve Point Set
     (`pointSet`): pull (`strength`), `flow` along the line, `swirl` around it.
+  - A Particle Field (`WorldFieldGather`, World or Local Field graph) gathers one
+    CPU or GPU particle system of its scope (`system` = its name) into a grid
+    (`extent`, `cell`; at most 64 cells an axis, 32768 in all, 65536 particles):
+    `channel` 0 Density (Force pushes away from crowds), 1 Velocity (Force =
+    mean velocity × `strength`), 2 Attribute (`attribute` = a GPU attribute
+    name or a CPU custom slot number, `attributeWidth` CPU lanes 1–3);
+    Influence = particles ÷ `fullDensity`. A CPU system is read 1 frame late;
+    a GPU system is read back 2–3 frames late (the node shows ~KB/frame).
+    Samples FieldParticleVortex, FieldParentExplosion.
   - A Simulation Field can be baked: `libera_field_bake` (node id) runs the
     effect for the node's `bakeSeconds`, stores the grid (`bakedData`) and sets
     `playBaked`; `clear=true` removes it. Something must read the field while

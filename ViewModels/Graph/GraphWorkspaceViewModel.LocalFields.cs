@@ -89,7 +89,7 @@ public sealed partial class GraphWorkspaceViewModel
             return string.Empty;
         var text = LiberaFx.Services.Settings.LocalizationService.Shared;
         if (field.Kind.Value == WorldFieldTable.GatherKind)
-            return LiberaFx.Services.Gpu.GpuParticleFieldBinding.LagSummary(snapshot, field);
+            return ParticleFieldLag(snapshot, field);
         if (field.Kind.Value == WorldFieldTable.DerivedKind)
             return text.Get("LocalField.Lag.PreviousFrame");
         return text.Get("LocalField.Lag.SameFrame");

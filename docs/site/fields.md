@@ -82,7 +82,7 @@ Overlapping fluids add their velocities. **Max fluids** (1 to 8, default 4) limi
 
 The fluid is read back 2 to 3 frames late while a Field collects it (when no Field collects a fluid, no readback happens). To read a fluid of the same effect, turn off **Exclude this effect** (on by default). The editor preview does not hand fluids to the World Field, so the Field is empty there; play the effect in an engine. Sample **FieldFluidCarry**.
 
-## Field kinds: combine, formulas, lines and moving air
+## Field kinds: combine, formulas, lines, moving air and particles
 
 Besides collecting and publishing, the World Field graph can build Fields of its own. These are read only by the effect that has them (they carry no tags), with the same **World Field** outputs.
 
@@ -92,6 +92,7 @@ Besides collecting and publishing, the World Field graph can build Fields of its
 | **Procedural Field** | A formula of the position, with no edge. **Noise**: curl noise (it swirls without piling up), with **Frequency**, **Octaves**, **Flow speed** and **Seed**; its Influence is a 0–1 noise. **Gradient**: 0 at **Offset** to 1 at Offset + **End**, pushing along End. **Radial**: pushes out from Offset, fading to 0 at **Radius** by the **Falloff** power. |
 | **Derived Field** | A Field read from lines the effect already has: a CPU particle system's particles joined in birth order (**Ribbon**), a topology's lines (**Topology**), or a curve Point Set (**Curve**: a Procedural Spline or an Engine Spline). It gives Distance, Direction, Along and Tangent of the nearest line within **Radius**, and a **Force** that pulls toward it (Direction × Strength × Influence). From a curve, **Flow** pushes along the line (Tangent × Flow) and **Swirl** turns around it ((Tangent × Direction) × Swirl). |
 | **Simulation Field** | Air that moves on its own: a grid of cells (**Half size** around **Offset**, **Cell size**) pushed every frame by the Field wired to **Source**. The air is carried along by itself, spreads by **Diffusion** and fades over **Decay** seconds. **Fluid** keeps it from piling up, so a push rolls up into swirls and vortex rings. Readers get **Velocity**, and **Force** = Velocity × Strength. |
+| **Particle Field** | A Field made from one particle system's particles. **Particle system** names a CPU or GPU particle system of the same scope (the root for the World Field graph). Every frame its particles are gathered into a grid (**Half size** around **Offset**, **Cell size**; at most 64 cells along an axis, 32768 in all, 65536 particles). **Gather Density**: Force pushes away from crowded cells. **Gather Velocity**: Velocity is the particles' mean velocity and Force = Velocity × Strength. **Gather Attribute**: the mean of a custom attribute (a GPU attribute name, or a CPU custom slot number with **Attribute lanes**). Influence = particles in the cell ÷ **Full density** (at most 1). A CPU system is read as of the frame start (1 frame late, also when a system reads its own Field); a GPU system is gathered on the GPU and read back (2–3 frames late, shown on the node with the bytes a frame). CPU and GPU gather the same grid bit for bit. |
 
 A **Primitive Field** is also a Field of the effect: wire its output into a Composite, or read it with a World Field node, without tags.
 
@@ -101,6 +102,8 @@ Typical uses:
 - **A puff of air**: a Gradient push × a short-lived Primitive sphere (Time **Burst**) as the Source of a Fluid Simulation Field. Sample **FieldVortexPuff**.
 - **Things that cling to lines**: a Derived Field from a topology. Sample **FieldWebLines**.
 - **A wind tunnel along a path**: a Derived Field from a curve, with Flow and Swirl; see [Use a curve](point-sets.md#use-a-curve).
+- **Particles that stir the air**: a Particle Field of one system's velocity, read by another system. Sample **FieldParticleVortex**.
+- **Keep a crowd apart**: a Particle Field of the system's own Density, read by the same system.
 
 **Baking a Simulation Field.** Select the node and press **Bake** in Node Properties. The editor runs the effect from 0 s at 1/60 s steps for **Bake Seconds**, records the grid **Bake Frames per Second** times a second (1–60, a divisor of 60), stores it in the node and turns **Play Baked** on. While Play Baked is on the field plays the recording (blending between frames; after the last frame it holds it, or starts over with **Bake Loops**) instead of simulating: no simulation cost, and the same result on every engine. Something in the effect must read the field while baking. Node Properties says when the bake is out of date (the graph or the bake settings changed since); press Bake again. **Clear Bake** removes the data and plays live again. Turning Play Baked off keeps the data but plays live. You can also bake from the command line ([Batch conversion](batch-conversion.md)).
 
@@ -165,6 +168,8 @@ The **World Topology** card builds points and lines from what a World Field coll
 - `FieldExplosion.lfxproj`: **Blast** pushes out for 0.15 s (Time **Burst**), pushes the game's rigid bodies once and lingers for 1.5 s. The dust reads every `Libera.Wind` Field through **Air**, so it keeps drifting after the blast.
 - `FieldImplodeExplode.lfxproj`: **Gather** pulls the dust on a 4 m sphere in for 0.6 s; then **Shock** (Delay 0.6, Growth 12, Shell 1.5) throws it back out as a growing shock wave.
 - `FieldPlasmaBall.lfxproj`: sparks run over a glass ball and the World Topology graph draws a filament from the center to each. Put a **Libera Field Source** tagged `Libera.Hand` on the player's hand: **Collect External Shapes** with a negative Push strength pulls the sparks and filaments toward it. The preview has no hand.
+- `FieldParticleVortex.lfxproj`: **Spin** turns the blue **Swarm** around +Y; **Stream** is a Particle Field of the Swarm's velocity, and the orange **Dust** reads only Stream, so it turns with the sparks near it and lies still where none pass.
+- `FieldParentExplosion.lfxproj`: **Wake**, a Local Particle Field of the root's **Blast** sparks, is read by the **Debris** of the Spawnable Group: the debris is swept out where the sparks of the parent's explosion fly past.
 - `FieldNoiseSphere.lfxproj`: **Swirl** = (**Noise** × **Bounds**) + **Bounds**: curl noise only inside a 3.5 m Primitive sphere, which also pulls strays back.
 - `FieldSdfCrawl.lfxproj`: **Surface** = **Stick** + **Crawl**, two SDF Fields on one SDF Shape torus: Attract holds the dust just outside the ring and Flow slides it over the surface.
 - `FieldVortexPuff.lfxproj`: **Jet** × **Nozzle** (a sphere that lasts 0.4 s) pushes **Air**, a Fluid Simulation Field, so the smoke rolls up into a vortex ring that travels along +X.

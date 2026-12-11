@@ -1183,6 +1183,43 @@
       }
     },
     {
+      "id": "particle-field",
+      "title": "Particle Field",
+      "group": "fields",
+      "summary": "Fields made from one CPU or GPU particle system (density, velocity, custom attribute) gathered into a fixed-point grid, World or Local; GPU sources gathered by GpuFieldGather and read back (#120 phase 2).",
+      "paths": [
+        "Assets/Nodes/WorldFieldGather.json",
+        "Assets/Enums/WorldFieldGatherChannel.json",
+        "Runtime/include/liberafx/LbParticleField.h",
+        "Runtime/Core/LbWorldFieldGather.cpp",
+        "Runtime/Core/LbWorldFieldGather.h",
+        "Runtime/Core/CpuParticles/LbCpuParticleGather.cpp",
+        "Runtime/Core/LbSpawnableHostParticleFields.cpp",
+        "Runtime/Core/LbInteropParticleFields.cpp",
+        "Runtime/Shared/Shaders/GpuFieldGather/GpuFieldGather.lsl",
+        "Services/Compilation/WorldFieldTable.Gather.cs",
+        "Services/Gpu/GpuParticleFieldBinding.cs",
+        "Services/Samples/ParticleSamples.ParticleFields.cs",
+        "Tests/WorldFieldTests.Gather.cs",
+        "Runtime/tests/WorldFieldGatherTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleFieldReadback.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderParticleFields.cpp",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuParticleField.cpp",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleFieldGather.cs",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderScope.ParticleField.cs"
+      ],
+      "dependsOn": ["local-field-kinds", "world-field", "gpu-field-readback"],
+      "tests": {
+        "dotnet": ["--local-field-kinds", "--world-fields", "--past-assets"],
+        "ctest": ["liberafx_world_field_gather_tests"],
+        "unreal": ["Libera.Runtime.GpuParticleFieldRead"]
+      },
+      "smoke": {
+        "dotnet": ["--local-field-kinds"],
+        "ctest": ["liberafx_world_field_gather_tests"]
+      }
+    },
+    {
       "id": "fluid-2d",
       "title": "Fluid 2D",
       "group": "fields",
