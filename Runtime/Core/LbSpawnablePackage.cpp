@@ -278,7 +278,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
     if (!bytes) return Result::InvalidArgument;
     if (byteCount < headerSize || byteCount > maximumPackageBytes)
         return Result::InvalidBinary;
-    auto reader = Reader(bytes, byteCount);
+    auto reader = spawnable_package_detail::Reader(bytes, byteCount);
     auto signature = std::uint32_t{};
     auto formatVersion = std::uint16_t{};
     auto encodedHeaderSize = std::uint16_t{};
@@ -349,16 +349,16 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
             return Result::InvalidBinary;
         if (!reader.readBlob(package.rootRenderConfiguration) ||
             !reader.readBlob(package.rootGpuContainersJson) ||
-            !validUtf8(package.rootGpuContainersJson.data(), package.rootGpuContainersJson.size()) ||
+            !spawnable_package_detail::validUtf8(package.rootGpuContainersJson.data(), package.rootGpuContainersJson.size()) ||
             !reader.readBlob(package.rootGpuProgramsJson) ||
-            !validUtf8(package.rootGpuProgramsJson.data(), package.rootGpuProgramsJson.size()))
+            !spawnable_package_detail::validUtf8(package.rootGpuProgramsJson.data(), package.rootGpuProgramsJson.size()))
         {
             return Result::InvalidBinary;
         }
         for (auto& item : package.templates)
         {
             if (!reader.readBlob(item.gpuProgramsJson) ||
-                !validUtf8(item.gpuProgramsJson.data(), item.gpuProgramsJson.size()))
+                !spawnable_package_detail::validUtf8(item.gpuProgramsJson.data(), item.gpuProgramsJson.size()))
             {
                 return Result::InvalidBinary;
             }

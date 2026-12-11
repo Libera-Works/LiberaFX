@@ -8,7 +8,7 @@
 
 namespace liberafx::gpu_payload {
 
-namespace {
+namespace gpu_payload_detail {
 
 using detail::nodeId;
 using detail::path;
@@ -372,7 +372,8 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
     return true;
 }
 
-} // namespace
+} // namespace gpu_payload_detail
+using namespace gpu_payload_detail;
 
 auto readGpuPayload(const ScopeJson& json, ScopePayload& out, draw::DescribeError* error) -> Result
 {

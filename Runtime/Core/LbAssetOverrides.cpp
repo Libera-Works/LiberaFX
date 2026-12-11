@@ -13,7 +13,7 @@
 #include <mutex>
 
 namespace liberafx::host {
-namespace {
+namespace asset_overrides_detail {
 
 constexpr std::size_t kHeaderBytes = 24;
 
@@ -137,7 +137,8 @@ auto kindName(EngineAssetKind kind) -> const char*
     return "asset";
 }
 
-} // namespace
+} // namespace asset_overrides_detail
+using namespace asset_overrides_detail;
 
 auto packageEngineAssets(const std::uint8_t* bytes, std::size_t count, std::vector<EngineAssetReference>& out,
     std::string* error) -> Result

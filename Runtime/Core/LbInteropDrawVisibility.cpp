@@ -8,7 +8,7 @@
 #include <unordered_map>
 
 // #135: tracker handles. The map lock guards handle lookup only; a tracker itself is used from one thread.
-namespace {
+namespace interop_draw_visibility_detail {
 
 std::mutex& trackerMutex()
 {
@@ -39,7 +39,8 @@ void write(const liberafx::visibility::DrawCounters& source, uint32_t state, Lib
     target.state = state;
 }
 
-} // namespace
+} // namespace interop_draw_visibility_detail
+using namespace interop_draw_visibility_detail;
 
 LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_create(LiberaDrawVisibilityHandle* outTracker)
 {

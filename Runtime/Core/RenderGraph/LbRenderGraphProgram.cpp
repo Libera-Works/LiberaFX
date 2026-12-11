@@ -4,7 +4,7 @@
 #include <cstring>
 
 namespace liberafx {
-namespace {
+namespace render_graph_program_detail {
 using namespace render_graph_detail;
 
 struct Reader final {
@@ -40,7 +40,8 @@ auto spaceWidthValid(RenderGraphSpace space, std::uint8_t width) noexcept -> boo
     }
     return false;
 }
-}
+} // namespace render_graph_program_detail
+using namespace render_graph_program_detail;
 
 RenderGraphProgram::RenderGraphProgram(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
 RenderGraphProgram::~RenderGraphProgram() = default;
@@ -50,7 +51,7 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
 {
     out.reset();
     if (!bytes || size < 12 || size > kLbMaximumBytes) return Result::InvalidArgument;
-    auto reader = Reader{static_cast<const std::uint8_t*>(bytes), size};
+    auto reader = render_graph_program_detail::Reader{static_cast<const std::uint8_t*>(bytes), size};
     if (reader.read<std::uint32_t>() != kLbMagic) return Result::InvalidBinary;
     if (reader.read<std::uint16_t>() != kLbVersion) return Result::UnsupportedBinary;
     if (reader.read<std::uint16_t>() != 0) return Result::InvalidBinary;

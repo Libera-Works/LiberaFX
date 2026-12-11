@@ -23,7 +23,7 @@ struct LiberaProceduralAdapter final {
 };
 
 namespace liberafx::interop_detail {
-namespace {
+namespace interop_adapters_detail {
 
 auto readScope(const LiberaAdapterScope* scope, SpawnableScope& out) -> bool
 {
@@ -47,12 +47,13 @@ auto valueReader(SpawnableHost& host, const SpawnableScope& scope) -> ribbon_ada
     };
 }
 
-} // namespace
+} // namespace interop_adapters_detail
+using namespace interop_adapters_detail;
 } // namespace liberafx::interop_detail
 
 using namespace liberafx::interop_detail;
 
-namespace {
+namespace interop_adapters_c_detail {
 
 template <class Function>
 auto guardedAdapter(Function function) noexcept -> LiberaResult
@@ -72,7 +73,8 @@ auto procedural(LiberaRenderDescriptionHandle description, uint32_t index) -> co
         ? &description->description.procedural[index] : nullptr;
 }
 
-} // namespace
+} // namespace interop_adapters_c_detail
+using namespace interop_adapters_c_detail;
 
 extern "C" {
 

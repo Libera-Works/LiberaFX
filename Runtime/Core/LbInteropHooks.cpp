@@ -8,7 +8,7 @@
 #include <string>
 #include <tuple>
 
-namespace {
+namespace interop_hooks_detail {
 
 using namespace liberafx::interop_detail;
 
@@ -77,7 +77,8 @@ auto replace(Map& records, const Key& key, std::unique_ptr<Record> record, Insta
     return LIBERA_OK;
 }
 
-} // namespace
+} // namespace interop_hooks_detail
+using namespace interop_hooks_detail;
 
 extern "C" {
 

@@ -11,7 +11,7 @@ struct LiberaParticleSpriteAnimation final {
     liberafx::ParticleSpriteAnimation animation;
 };
 
-namespace {
+namespace interop_particle_sprite_detail {
 
 auto create(const double* values, std::size_t count, std::size_t parts, LiberaParticleSpriteAnimationHandle* out)
     -> LiberaResult
@@ -44,7 +44,8 @@ void write(const liberafx::ParticleSpriteSample& sample, LiberaParticleSpriteSam
     out.phase = sample.phase;
 }
 
-} // namespace
+} // namespace interop_particle_sprite_detail
+using namespace interop_particle_sprite_detail;
 
 extern "C" {
 

@@ -4,7 +4,7 @@
 #include "liberafx/LbInteropPlayback.h"
 
 namespace liberafx::interop_detail {
-namespace {
+namespace interop_playback_detail {
 
 struct NativePreparedCache final {
     std::thread::id owner = std::this_thread::get_id();
@@ -83,7 +83,8 @@ auto enqueueJob(void* context, Job job, void* data) noexcept -> bool
     return scheduler.enqueue(scheduler.context, reinterpret_cast<LiberaJob>(job), data) != 0;
 }
 
-} // namespace
+} // namespace interop_playback_detail
+using namespace interop_playback_detail;
 
 // Effect worlds made by libera_effect_world_create_ex keep their scheduler here (LbInteropEffectWorld.cpp owns
 // the worlds; these records only need to outlive them, so they are kept until the library unloads).

@@ -267,7 +267,7 @@ double signedDistance(const External &shape, const double p[3], double normal[3]
     return length - shape.extent[0];
 }
 
-namespace
+namespace world_field_detail
 {
 void normalize(double v[3]) noexcept
 {
@@ -415,7 +415,8 @@ remember(Memory &memory, const Definition &definition, const std::vector<const S
     }
     return ranks;
 }
-} // namespace
+} // namespace world_field_detail
+using namespace world_field_detail;
 
 // Whether a Collect Libera Particles definition of `instance` takes `source`; marks the source collected.
 static bool collects(const Definition &definition, const SourceSet &source, std::uintptr_t instance) noexcept
@@ -554,7 +555,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
     return &state.view;
 }
 
-namespace
+namespace world_field_detail
 {
 std::uint32_t bits(double value) noexcept
 {
@@ -563,7 +564,8 @@ std::uint32_t bits(double value) noexcept
     std::memcpy(&u, &f, sizeof u);
     return u;
 }
-} // namespace
+} // namespace world_field_detail
+using namespace world_field_detail;
 
 void pack(const View &view, std::vector<std::uint32_t> &out)
 {

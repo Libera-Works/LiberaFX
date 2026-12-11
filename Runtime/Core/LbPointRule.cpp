@@ -6,7 +6,7 @@
 #include <cstring>
 
 namespace liberafx::point_rule {
-namespace {
+namespace point_rule_detail {
 
 constexpr std::uint32_t Magic = 0x4150464c; // "LFPA"
 constexpr std::uint16_t Version = 2;
@@ -41,7 +41,8 @@ template <typename T> bool read(const std::uint8_t*& cursor, const std::uint8_t*
     return true;
 }
 
-}
+} // namespace point_rule_detail
+using namespace point_rule_detail;
 
 // #107 a user column the rule writes: the scope's column number, its lanes, and its place in the output row.
 struct Column final {
@@ -172,7 +173,7 @@ auto textureIdentities(const Rule& rule) -> std::vector<std::string>
     return identities;
 }
 
-namespace {
+namespace point_rule_detail {
 // One Point Texture lane at a vertex (docs/design/morph-colors.md §2.4). Procedural textures are evaluated at the UV
 // (time 0; Wrap folds the UV first, Clamp clamps it to 0..1); engine textures go through point_set::sampleTexture.
 double textureLane(const Rule& rule, const Slot& slot, const float* vertex)
@@ -197,7 +198,8 @@ double textureLane(const Rule& rule, const Slot& slot, const float* vertex)
     }
     return rgba[lane];
 }
-}
+} // namespace point_rule_detail
+using namespace point_rule_detail;
 
 auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, float* user) -> bool
 {

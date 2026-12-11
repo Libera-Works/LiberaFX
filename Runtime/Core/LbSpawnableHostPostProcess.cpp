@@ -8,12 +8,13 @@
 // #112 Post Process Screens as seen by one drawing camera (docs/design/post-process.md §1.1, §2).
 namespace liberafx
 {
-namespace
+namespace spawnable_host_post_process_detail
 {
 constexpr auto kMaxScreens = std::size_t{16};
 
 double dot(const double *a, const double *b) noexcept { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-} // namespace
+} // namespace spawnable_host_post_process_detail
+using namespace spawnable_host_post_process_detail;
 
 auto SpawnableHost::postProcessEntries(const double hostCameraToWorld[16], const double hostProjection[4],
     post_process::Entry *out, std::size_t capacity, std::size_t &count) const -> Result

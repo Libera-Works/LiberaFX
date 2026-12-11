@@ -114,8 +114,8 @@ auto generatePass(const LiberaRibbonPoint* points, uint32_t pointCount,
 }
 }
 
-using namespace liberafx::ribbon;
-
+// The entry points open liberafx::ribbon inside their bodies, never at file scope: Unreal may compile several
+// Core files as one unity translation unit, and a file-scope using-directive would leak into the next file.
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate(
     const LiberaRibbonPoint* points, uint32_t pointCount, const LiberaRibbonOptions* options,
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices,
@@ -128,6 +128,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate(
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents(
     const LiberaRibbonPoint* points, uint32_t pointCount, float* tangents)
 {
+    using namespace liberafx::ribbon;
     if (pointCount == 0)
     {
         return LIBERA_OK;
@@ -181,6 +182,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon_normals(
     uint32_t ribbonMode, LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts)
 {
+    using namespace liberafx::ribbon;
     if (!counts)
     {
         return LIBERA_INVALID_ARGUMENT;
@@ -252,6 +254,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_update(
     LiberaRibbonHistory* history, LiberaRibbonTimedPoint* storage, uint32_t capacity,
     double time, double maxAge, const LiberaRibbonPoint* point)
 {
+    using namespace liberafx::ribbon;
     if (!history || !storage || !point || capacity == 0 || capacity > LIBERA_RIBBON_MAX_POINTS ||
         history->count > capacity || history->reserved != 0 || !std::isfinite(time) ||
         !std::isfinite(maxAge) || maxAge <= 0 || !finitePoint(*point) ||
@@ -295,6 +298,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
     const LiberaRibbonHistory* history, const LiberaRibbonTimedPoint* storage,
     uint32_t capacity, LiberaRibbonPoint* points, uint32_t pointCapacity, uint32_t* count)
 {
+    using namespace liberafx::ribbon;
     if (!history || !count || history->count > capacity || capacity > LIBERA_RIBBON_MAX_POINTS ||
         history->reserved != 0 || (history->count && (!storage || !validHistory(*history, storage))))
     {

@@ -10,7 +10,7 @@
 
 namespace liberafx::draw {
 
-namespace {
+namespace draw_description_procedural_detail {
 using detail::Reader;
 
 // Procedural ids are written by the compiler in one form: 36 characters, hyphens at 8, 13, 18 and 23, not all zero.
@@ -145,7 +145,8 @@ auto resource(Reader& reader, const json::Value& item, const std::string& where,
     return true;
 }
 
-} // namespace
+} // namespace draw_description_procedural_detail
+using namespace draw_description_procedural_detail;
 
 auto detail::procedural(Reader& reader, const json::Value& root, RenderDescription& out) -> bool
 {

@@ -8,7 +8,7 @@
 // and steps in float, so CPU and GPU particles read the same surface.
 namespace liberafx::world_field::detail
 {
-namespace
+namespace world_field_sdf_detail
 {
 double length3(const double v[3]) noexcept { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
 
@@ -121,7 +121,8 @@ double gridDistance(const bake::Data &grid, const double q[3]) noexcept
     }
     return value + length3(gap);
 }
-} // namespace
+} // namespace world_field_sdf_detail
+using namespace world_field_sdf_detail;
 
 double sdfShapesDistance(const std::vector<SdfShape> &shapes, const double q[3]) noexcept
 {

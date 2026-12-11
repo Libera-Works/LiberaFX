@@ -179,9 +179,9 @@ static auto isInvitationHost(const std::string& host) noexcept -> bool
     return true;
 }
 
-class JsonCursor final {
+class InvitationJsonCursor final {
 public:
-    JsonCursor(const char* data, std::size_t length) noexcept
+    InvitationJsonCursor(const char* data, std::size_t length) noexcept
         : data_(data), length_(length), pos_(0)
     {
     }
@@ -451,7 +451,7 @@ auto parsePreviewConnectionInvitation(
         return false;
     }
 
-    JsonCursor cursor(jsonUtf8, length);
+    InvitationJsonCursor cursor(jsonUtf8, length);
     if (!cursor.consume('{'))
     {
         return false;

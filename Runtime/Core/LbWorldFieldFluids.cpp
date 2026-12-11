@@ -8,7 +8,7 @@
 // density grids that engines reduce from tagged Fluid 2D / 3D simulations and read back asynchronously.
 namespace liberafx::world_field::detail
 {
-namespace
+namespace world_field_fluids_detail
 {
 std::uint32_t floatBits(double value) noexcept
 {
@@ -60,7 +60,8 @@ void lookup(const Fluid &fluid, const double g[3], double velocity[3], double &d
         density += weight * fluid.cells[index + 3];
     }
 }
-} // namespace
+} // namespace world_field_fluids_detail
+using namespace world_field_fluids_detail;
 
 bool makeFluid(const Matrix &domainToWorld, const double boxMin[3], const double boxSize[3], const std::uint32_t dims[3],
                const float *cells, Fluid &out)

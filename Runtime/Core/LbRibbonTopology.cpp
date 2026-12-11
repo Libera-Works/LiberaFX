@@ -34,7 +34,7 @@ struct LiberaRibbonTopology final {
     std::shared_ptr<liberafx::ribbon_custom::Rule> custom; // custom rule: the compiled rule graph
 };
 
-namespace {
+namespace ribbon_topology_detail {
 
 auto finiteValue(double value) -> bool
 {
@@ -492,7 +492,8 @@ auto validDesc(const LiberaRibbonTopologyDesc& desc) -> bool
         desc.maxAge <= 1e6 && desc.maxSegment == 0;
 }
 
-} // namespace
+} // namespace ribbon_topology_detail
+using namespace ribbon_topology_detail;
 
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_create(
     const LiberaRibbonTopologyDesc* desc, LiberaRibbonTopologyHandle* output)

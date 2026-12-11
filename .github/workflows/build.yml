@@ -308,6 +308,12 @@ jobs:
             -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug -DLIBERAFX_BUILD_TESTS=ON
           cmake --build "$RUNNER_TEMP/core-build" --parallel 2
           ctest --test-dir "$RUNNER_TEMP/core-build" --output-on-failure --no-tests=error
+      - name: Compile Core as Unreal unity translation units
+        # Unreal may merge Core files into one translation unit; a name two files share must fail here first.
+        run: |
+          cmake -S Runtime -B "$RUNNER_TEMP/unity-check" -G Ninja \
+            -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug -DLIBERAFX_UNITY_CHECK=ON
+          cmake --build "$RUNNER_TEMP/unity-check" --target liberafx_unity_check liberafx_unity_check_reverse
       - name: Stage Core SDK
         shell: pwsh
         env:

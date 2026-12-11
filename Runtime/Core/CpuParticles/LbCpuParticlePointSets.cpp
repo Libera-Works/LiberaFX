@@ -5,7 +5,7 @@
 #include <cstring>
 
 namespace liberafx::cpu_particle_detail {
-namespace {
+namespace cpu_particle_point_sets_detail {
 constexpr std::uint32_t kMaxPointSets = 64, kMaxDefinitionBytes = 4096;
 
 auto readU32(const std::uint8_t*& cursor, std::size_t& left, std::uint32_t& value) noexcept -> bool {
@@ -113,7 +113,8 @@ auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSourc
     return source.weighting.attribute < 6 && source.weighting.lane < liberafx::point_set::builtInWidth(
                static_cast<liberafx::point_set::Attribute>(source.weighting.attribute));
 }
-}
+} // namespace cpu_particle_point_sets_detail
+using namespace cpu_particle_point_sets_detail;
 
 // The table: "LFPS", u32 count, u8 flags (1: GPU particles read them), then per Point Set a
 // u8 source: 0 a u32-length procedural model definition, 1 the 16-byte id of a CPU particle

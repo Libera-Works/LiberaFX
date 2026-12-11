@@ -10,7 +10,7 @@
 #include <utility>
 
 namespace liberafx::ribbon_custom {
-namespace {
+namespace ribbon_topology_custom_detail {
 
 constexpr std::uint32_t Magic = 0x5054464c; // "LFTP" little-endian
 constexpr std::uint16_t Version = 1;
@@ -37,7 +37,8 @@ auto read(const std::uint8_t*& cursor, const std::uint8_t* end, T& value) -> boo
     return true;
 }
 
-} // namespace
+} // namespace ribbon_topology_custom_detail
+using namespace ribbon_topology_custom_detail;
 
 struct Rule final {
     bool wrap = false;
@@ -102,7 +103,7 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
     return rule;
 }
 
-namespace {
+namespace ribbon_topology_custom_detail {
 
 // The nearest other point within radius allowed by direction (ties: the lower index), or -1.
 // A uniform grid with radius-sized cells keeps the search local.
@@ -157,7 +158,8 @@ void nearest(const std::vector<LiberaCpuParticleSnapshot>& points, double radius
 
 auto finiteFloat(double value) -> bool { return std::isfinite(value) && std::abs(value) <= FLT_MAX; }
 
-} // namespace
+} // namespace ribbon_topology_custom_detail
+using namespace ribbon_topology_custom_detail;
 
 auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, std::vector<Segment>& out) -> bool
 {

@@ -64,7 +64,7 @@ auto SpawnableHost::setPointSetTexture(const char* identity, std::uint32_t width
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
-namespace {
+namespace cpu_particle_host_point_sets_detail {
 // '\0'-terminated UTF-8 names filling `bytes` exactly (bone and section names).
 bool splitNames(const char* names, std::uint32_t bytes, std::vector<std::string>& out)
 {
@@ -96,7 +96,8 @@ std::shared_ptr<const point_set::PointSet> findPointSetMesh(const std::shared_pt
         if (name == identity) return set;
     return {};
 }
-}
+} // namespace cpu_particle_host_point_sets_detail
+using namespace cpu_particle_host_point_sets_detail;
 
 auto SpawnableHost::setPointSetMesh(const char* identity, const LiberaProceduralModelVertex* vertices, std::uint32_t vertexCount,
     const std::uint32_t* indices, std::uint32_t indexCount) noexcept -> Result
@@ -167,7 +168,7 @@ std::vector<std::string> SpawnableHost::pointSetPointSlots() const
     return slots;
 }
 
-namespace {
+namespace cpu_particle_host_point_sets_detail {
 // Host space to effect space: positions as positions; offsets (tangent handles) as the difference of two positions,
 // so units scale them too; up as a direction.
 Result convertPoint(const CoordinateBasis& basis, const float* in, double* out)
@@ -183,7 +184,8 @@ Result convertOffset(const CoordinateBasis& basis, const float* origin, const fl
     for (auto lane = 0; lane < 3; ++lane) out[lane] = static_cast<float>(converted[lane] - convertedOrigin[lane]);
     return Result::Ok;
 }
-}
+} // namespace cpu_particle_host_point_sets_detail
+using namespace cpu_particle_host_point_sets_detail;
 
 auto SpawnableHost::setPointSetCurve(const char* slot, std::uint32_t index, std::uint32_t type, bool closed, const float* knots,
     std::uint32_t count) noexcept -> Result

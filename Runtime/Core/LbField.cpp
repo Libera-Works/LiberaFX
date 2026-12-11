@@ -5,7 +5,7 @@
 #include <limits>
 
 namespace liberafx::field {
-namespace {
+namespace field_detail {
 
 using Vec3 = std::array<double, 3>;
 
@@ -32,7 +32,8 @@ void outside(const Descriptor& descriptor, Sample& sample) noexcept
     for (auto lane = components(descriptor.valueType); lane < 4; ++lane) sample.value[lane] = 0;
 }
 
-}
+} // namespace field_detail
+using namespace field_detail;
 
 auto components(ValueType type) noexcept -> std::size_t
 {

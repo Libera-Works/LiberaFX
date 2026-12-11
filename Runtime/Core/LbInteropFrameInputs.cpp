@@ -19,7 +19,7 @@ struct LiberaFrameInputs final {
 
 using namespace liberafx::interop_detail;
 
-namespace {
+namespace interop_frame_inputs_detail {
 auto viewName(const uint8_t* view, uint64_t length, std::string_view& out) -> bool
 {
     if (length > 256 || (length && !view)) return false;
@@ -27,7 +27,8 @@ auto viewName(const uint8_t* view, uint64_t length, std::string_view& out) -> bo
                  : std::string_view(liberafx::host::kLbGameView);
     return true;
 }
-} // namespace
+} // namespace interop_frame_inputs_detail
+using namespace interop_frame_inputs_detail;
 
 LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_create(LiberaFrameInputsHandle* out)
 {

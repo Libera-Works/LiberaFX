@@ -7,7 +7,7 @@
 
 namespace liberafx::host {
 
-namespace {
+namespace draw_placement_detail {
 using Vector = std::array<double, 3>;
 
 auto column(const HostTransform& m, int axis) -> Vector
@@ -50,7 +50,8 @@ auto multiply(const HostTransform& l, const HostTransform& r) -> HostTransform
             for (auto k = 0; k < 4; ++k) out[row * 4 + col] += l[row * 4 + k] * r[k * 4 + col];
     return out;
 }
-} // namespace
+} // namespace draw_placement_detail
+using namespace draw_placement_detail;
 
 auto resolveBounds(const draw::Bounds& bounds, const CoordinateBasis& basis, const HostTransform& owner,
     const std::array<double, 3>& cameraPosition, const HostTransform& instance, const Box& measured, Box& out) noexcept

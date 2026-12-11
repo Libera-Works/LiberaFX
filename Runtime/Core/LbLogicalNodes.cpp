@@ -9,7 +9,7 @@
 #include <cstring>
 
 namespace liberafx {
-namespace {
+namespace logical_nodes_detail {
 
 constexpr auto compareTypeId = std::array<std::uint8_t, 16>{
     0xe9, 0x77, 0x8c, 0x40, 0x20, 0x9b, 0x4c, 0xe8,
@@ -497,7 +497,8 @@ const auto descriptors = std::array<LogicalNodeDescriptor, 13>{
         sizeof(TemporalState), alignof(TemporalState), updateTemporal, resetTemporal, commitTemporal)
 };
 
-}
+} // namespace logical_nodes_detail
+using namespace logical_nodes_detail;
 
 auto logicalNodes(std::size_t& count) noexcept -> const LogicalNodeDescriptor*
 {

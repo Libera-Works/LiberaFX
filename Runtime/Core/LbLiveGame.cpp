@@ -16,7 +16,7 @@
 #include <unordered_map>
 
 namespace liberafx::host {
-namespace {
+namespace live_game_detail {
 
 auto same(SessionId a, SessionId b) noexcept -> bool { return a.high == b.high && a.low == b.low; }
 
@@ -116,7 +116,8 @@ auto validToken(std::string_view token) -> bool
         std::all_of(token.begin(), token.end(), [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
 }
 
-} // namespace
+} // namespace live_game_detail
+using namespace live_game_detail;
 
 auto resultName(Result result) -> std::string
 {

@@ -8,7 +8,7 @@ using namespace liberafx::interop_detail;
 
 // #112 Post Process (docs/design/post-process.md §2): a host's Screens for one camera, and the merge of every
 // effect's entries into one block per view.
-namespace
+namespace interop_post_process_detail
 {
 static_assert(sizeof(LiberaPostProcessEntry) == 80, "LiberaPostProcessEntry layout");
 
@@ -21,7 +21,8 @@ liberafx::post_process::Entry toNative(const LiberaPostProcessEntry &entry) noex
     native.mode = entry.mode == 1 ? liberafx::post_process::Mode::Override : liberafx::post_process::Mode::Blend;
     return native;
 }
-} // namespace
+} // namespace interop_post_process_detail
+using namespace interop_post_process_detail;
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_post_process_entries(LiberaSpawnableHostHandle host,
     const double cameraToWorld[16], const double projection[4], LiberaPostProcessEntry *entries, uint32_t capacity,

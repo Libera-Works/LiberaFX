@@ -10,7 +10,7 @@
 
 namespace liberafx::gpu_payload::detail {
 
-namespace {
+namespace gpu_payload_fluid_detail {
 
 auto unsignedSetting(const json::Value& values, const char* key, double minimum, double maximum, std::uint32_t& out) -> bool
 {
@@ -228,7 +228,8 @@ auto settings3D(Reader& reader, const json::Value& values, const json::Value& in
     return true;
 }
 
-} // namespace
+} // namespace gpu_payload_fluid_detail
+using namespace gpu_payload_fluid_detail;
 
 auto fluid2D(Reader& reader, const json::Value& entry, const std::string& where, Fluid2D& out) -> bool
 {

@@ -174,7 +174,7 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle 
 }
 
 static_assert(sizeof(LiberaExternalFieldShape) == 152 && sizeof(LiberaFieldQueryResult) == 104 && sizeof(LiberaFieldPhysicsEvent) == 72);
-namespace
+namespace interop_effect_world_detail
 {
 // The owner-thread world for a handle, or the error to return.
 LiberaResult ownedWorld(LiberaEffectWorldHandle handle, NativeEffectWorld *&out)
@@ -189,7 +189,8 @@ liberafx::CoordinateBasis basisOf(const LiberaCoordinateBasis &basis)
 {
     return {{basis.axisX, basis.axisY, basis.axisZ}, basis.unitsPerMetre};
 }
-} // namespace
+} // namespace interop_effect_world_detail
+using namespace interop_effect_world_detail;
 int32_t LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(LiberaEffectWorldHandle handle, uint64_t id,
                                                                  const char *const *tags, uint32_t tagCount,
                                                                  const LiberaExternalFieldShape *shape,

@@ -8,7 +8,7 @@
 
 namespace liberafx::gpu_payload::detail {
 
-namespace {
+namespace gpu_payload_topology_detail {
 
 constexpr std::uint32_t kLbMaxNeighbourCapacity = 8192;  // spatial, shortest path, propagation and custom rules
 constexpr std::uint32_t kLbMaxTopologyCapacity = 65536;
@@ -115,7 +115,8 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
     return reader.target(entry["target"], where, draw.target) && bounds(reader, entry, where, draw.bounds);
 }
 
-} // namespace
+} // namespace gpu_payload_topology_detail
+using namespace gpu_payload_topology_detail;
 
 auto topologyDraws(Reader& reader, const json::Value& delivery, const std::string& where, std::uint32_t capacity,
     std::vector<TopologyDraw>& out) -> bool

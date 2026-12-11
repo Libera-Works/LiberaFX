@@ -6,7 +6,7 @@
 #include <new>
 
 namespace liberafx::point_set {
-namespace {
+namespace point_set_detail {
 constexpr std::uint32_t kWidths[] = {3, 3, 4, 2, 2, 4};
 constexpr const char* kNames[] = {"Position", "Normal", "Tangent", "UV0", "UV1", "Color"};
 constexpr std::uint32_t kMaxPoints = 1000000, kMaxIndices = 6000000;
@@ -18,7 +18,8 @@ auto unit(double* value) noexcept -> bool {
     return true;
 }
 auto inUnit(double value) noexcept { return std::isfinite(value) && value >= 0 && value < 1; }
-}
+} // namespace point_set_detail
+using namespace point_set_detail;
 
 auto builtInWidth(Attribute attribute) noexcept -> std::uint32_t {
     const auto index = static_cast<std::uint32_t>(attribute);

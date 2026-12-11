@@ -3,7 +3,7 @@
 #include <array>
 
 namespace liberafx {
-namespace {
+namespace delay_node_detail {
 auto evaluateDelay(CustomNodeInvocation& call) noexcept -> Result
 {
     call.selectedBranch = 0;
@@ -11,7 +11,8 @@ auto evaluateDelay(CustomNodeInvocation& call) noexcept -> Result
     call.delaySeconds = call.inputs[0];
     return Result::Ok;
 }
-}
+} // namespace delay_node_detail
+using namespace delay_node_detail;
 
 auto makeDelayDescriptor() noexcept -> CustomNodeDescriptor
 {

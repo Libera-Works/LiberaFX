@@ -11,7 +11,7 @@
 #include <utility>
 
 namespace liberafx::livepreview {
-namespace {
+namespace live_preview_detail {
 auto read16(const std::uint8_t* p) noexcept -> std::uint16_t
 {
     return static_cast<std::uint16_t>(p[0] | (static_cast<std::uint16_t>(p[1]) << 8));
@@ -52,7 +52,8 @@ auto validUtf8(const std::uint8_t* data, std::size_t size) noexcept -> bool
     }
     return true;
 }
-}
+} // namespace live_preview_detail
+using namespace live_preview_detail;
 
 auto decodeFrame(const void* data, std::size_t size, FrameView& out) noexcept -> DecodeResult
 {
@@ -118,7 +119,7 @@ void SequenceCursor::reset() noexcept
 }
 
 namespace liberafx::host {
-namespace {
+namespace live_preview_detail {
 struct JsonCursor final {
     const char* data = nullptr;
     std::size_t size = 0;
@@ -527,7 +528,8 @@ auto parseUpdateObject(JsonCursor& cur, ParameterDeltaUpdate& out,
     }
     return out.reset ? fields == 143u : (fields == 127u || fields == 255u);
 }
-}
+} // namespace live_preview_detail
+using namespace live_preview_detail;
 
 static auto parseParameterDeltaJsonImpl(const char* jsonUtf8, std::size_t length,
     std::vector<ParameterDeltaUpdate>& outUpdates, std::uint64_t* outSequence) -> Result

@@ -9,7 +9,7 @@
 
 namespace liberafx::gpu_payload {
 
-namespace {
+namespace gpu_payload_codec_detail {
 
 // FIPS 180-4 SHA-256.
 class Sha256 final {
@@ -206,7 +206,8 @@ void append(std::string& out, const json::Value& value)
     }
 }
 
-} // namespace
+} // namespace gpu_payload_codec_detail
+using namespace gpu_payload_codec_detail;
 
 auto sha256Hex(const std::uint8_t* bytes, std::size_t byteCount) -> std::string
 {

@@ -11,7 +11,7 @@
 #include <map>
 #include <string>
 
-namespace {
+namespace interop_preview_detail {
 
 using liberafx::livepreview::FrameView;
 using liberafx::livepreview::Kind;
@@ -94,7 +94,8 @@ void copyText(const std::string& text, char* destination, std::size_t capacity)
     destination[length] = '\0';
 }
 
-} // namespace
+} // namespace interop_preview_detail
+using namespace interop_preview_detail;
 
 extern "C" {
 

@@ -11,7 +11,7 @@
 #include <unordered_map>
 
 // #109: profile handles. Profiles are small and created once at startup, so a locked map is enough.
-namespace {
+namespace interop_runtime_profile_detail {
 
 std::mutex& profileMutex()
 {
@@ -37,7 +37,8 @@ LiberaResult copyText(const std::string& text, char* buffer, uint32_t capacity, 
     return LIBERA_OK;
 }
 
-} // namespace
+} // namespace interop_runtime_profile_detail
+using namespace interop_runtime_profile_detail;
 
 LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_parse(
     const char* text, uint32_t length, LiberaRuntimeProfileHandle* outProfile, char* error, uint32_t errorCapacity)

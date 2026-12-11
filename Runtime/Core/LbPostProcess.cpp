@@ -6,7 +6,7 @@
 
 namespace liberafx::post_process
 {
-namespace
+namespace post_process_detail
 {
 bool isMax(std::size_t index) noexcept { return index == Vignette || index == Aberration || index == RadialBlur; }
 bool isCentre(std::size_t index) noexcept { return index == BlurCentreU || index == BlurCentreV; }
@@ -40,7 +40,8 @@ Range range(std::size_t index) noexcept
 }
 
 float finite(float value) noexcept { return std::isfinite(value) ? value : 0.0f; }
-} // namespace
+} // namespace post_process_detail
+using namespace post_process_detail;
 
 Block neutral() noexcept
 {

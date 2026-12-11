@@ -14,7 +14,7 @@ struct LiberaGpuPayload final {
     liberafx::gpu_payload::ScopePayload payload;
 };
 
-namespace {
+namespace interop_gpu_payload_detail {
 using namespace liberafx::gpu_payload;
 using liberafx::draw::Bounds;
 using liberafx::draw::Target;
@@ -164,7 +164,8 @@ auto finishRead(liberafx::Result result, const liberafx::draw::DescribeError& er
     }
     return static_cast<LiberaResult>(result);
 }
-} // namespace
+} // namespace interop_gpu_payload_detail
+using namespace interop_gpu_payload_detail;
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(const uint8_t* containers, uint64_t containerBytes,
     const uint8_t* programs, uint64_t programBytes, const uint8_t* renderConfiguration, uint64_t renderConfigurationBytes,

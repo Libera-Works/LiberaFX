@@ -6,7 +6,7 @@
 
 #include <string_view>
 
-namespace {
+namespace interop_render_views_detail {
 
 auto text(const char* data, uint64_t length, std::string_view& out) -> bool
 {
@@ -16,7 +16,8 @@ auto text(const char* data, uint64_t length, std::string_view& out) -> bool
     return true;
 }
 
-} // namespace
+} // namespace interop_render_views_detail
+using namespace interop_render_views_detail;
 
 extern "C" {
 

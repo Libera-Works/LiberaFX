@@ -6,7 +6,7 @@
 #include <deque>
 
 namespace liberafx::interop_detail {
-namespace {
+namespace interop_custom_nodes_detail {
 
 struct Record final {
     LiberaCustomNodeDescriptor c{};
@@ -117,7 +117,8 @@ auto toCore(const Record& record) -> CustomNodeDescriptor
     return descriptor;
 }
 
-} // namespace
+} // namespace interop_custom_nodes_detail
+using namespace interop_custom_nodes_detail;
 
 auto customNodeRegistry() -> host::ProjectNodeRegistry
 {

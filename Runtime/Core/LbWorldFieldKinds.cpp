@@ -9,7 +9,7 @@
 
 namespace liberafx::world_field::detail
 {
-namespace
+namespace world_field_kinds_detail
 {
 void lerp3(double out[3], const double a[3], const double b[3], double t) noexcept
 {
@@ -31,7 +31,8 @@ void takeNearest(Sample &into, const Sample &from) noexcept
     into.captureOrder = from.captureOrder;
     for (auto k = 0; k < 4; ++k) into.color[k] = from.color[k];
 }
-} // namespace
+} // namespace world_field_kinds_detail
+using namespace world_field_kinds_detail;
 
 void combine(Sample &a, const Sample &b, CompositeOp op, double t) noexcept
 {
@@ -196,7 +197,7 @@ void sampleSimulation(const Binding &binding, const double p[3], Sample &result,
     result.influence = std::min(1.0, speed);
 }
 
-namespace
+namespace world_field_kinds_detail
 {
 struct Grid final
 {
@@ -235,7 +236,8 @@ struct Grid final
         }
     }
 };
-} // namespace
+} // namespace world_field_kinds_detail
+using namespace world_field_kinds_detail;
 
 void stepSimulation(const Definition &definition, Binding &binding, Memory *memory, const View &world, double time)
 {

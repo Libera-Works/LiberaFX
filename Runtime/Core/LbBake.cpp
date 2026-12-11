@@ -4,7 +4,7 @@
 #include <cstring>
 
 namespace liberafx::bake {
-namespace {
+namespace bake_detail {
 
 template <typename T> T load(const std::uint8_t* at) noexcept
 {
@@ -90,7 +90,8 @@ void writeHeader(const Header& h, std::uint64_t payload, std::vector<std::uint8_
     store(out, payload);
 }
 
-} // namespace
+} // namespace bake_detail
+using namespace bake_detail;
 
 auto read(const std::uint8_t* bytes, std::size_t count, Data& out) -> Result
 {

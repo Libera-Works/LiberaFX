@@ -23,7 +23,7 @@ static_assert(LIBERA_ENGINE_ASSET_MODEL == static_cast<int>(EngineAssetKind::Mod
     LIBERA_ENGINE_ASSET_TEXTURE == static_cast<int>(EngineAssetKind::Texture) &&
     LIBERA_ENGINE_ASSET_MATERIAL == static_cast<int>(EngineAssetKind::Material));
 
-namespace {
+namespace interop_asset_overrides_detail {
 
 template <class Function>
 auto guarded(Function function) noexcept -> LiberaResult
@@ -79,7 +79,8 @@ auto engineAssets(const uint8_t* package, uint64_t byteCount, std::vector<Engine
     return toLiberaResult(packageEngineAssets(package, static_cast<std::size_t>(byteCount), out));
 }
 
-} // namespace
+} // namespace interop_asset_overrides_detail
+using namespace interop_asset_overrides_detail;
 
 extern "C" {
 

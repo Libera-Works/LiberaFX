@@ -6,7 +6,7 @@
 
 #include <cstring>
 
-namespace {
+namespace interop_gpu_layout_detail {
 
 namespace gpu = liberafx::gpu;
 namespace field = liberafx::particle_field;
@@ -29,7 +29,8 @@ auto validDims(const uint32_t dims[3]) -> bool
     return total <= field::kLbMaxCells;
 }
 
-} // namespace
+} // namespace interop_gpu_layout_detail
+using namespace interop_gpu_layout_detail;
 
 extern "C" {
 

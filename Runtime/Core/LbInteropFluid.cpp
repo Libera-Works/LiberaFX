@@ -10,7 +10,7 @@
 #include <cstring>
 #include <new>
 
-namespace {
+namespace interop_fluid_detail {
 
 namespace gpu = liberafx::gpu;
 
@@ -87,7 +87,8 @@ auto toKey(const LiberaFluidGridKey* key, gpu::FluidGridKey& out) -> bool
     return true;
 }
 
-} // namespace
+} // namespace interop_fluid_detail
+using namespace interop_fluid_detail;
 
 struct LiberaFluidGridPool final {
     gpu::FluidGridPool<uint64_t> pool;

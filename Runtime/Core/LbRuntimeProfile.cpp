@@ -7,7 +7,7 @@
 #include <limits>
 
 namespace liberafx::profile {
-namespace {
+namespace runtime_profile_detail {
 
 constexpr std::array<std::string_view, kLbLimitCount> kKeys{
     "maxEffects", "maxActivePerTemplate", "memoryPerTemplateKiB", "preparedHostPool", "maxCpuParticles",
@@ -58,7 +58,8 @@ std::size_t clampSize(std::uint64_t value) noexcept
     return value > std::numeric_limits<std::size_t>::max() ? std::numeric_limits<std::size_t>::max() : static_cast<std::size_t>(value);
 }
 
-} // namespace
+} // namespace runtime_profile_detail
+using namespace runtime_profile_detail;
 
 std::string_view limitKey(Limit limit) noexcept
 {

@@ -11,7 +11,7 @@
 
 namespace liberafx::draw::detail {
 
-namespace {
+namespace draw_description_ribbon_detail {
 
 auto topology(Reader& reader, const json::Value& plane, const std::string& path, ribbon_adapter::Definition& out) -> bool
 {
@@ -94,7 +94,8 @@ auto rowArray(Reader& reader, const json::Value& value, const std::string& where
     return true;
 }
 
-} // namespace
+} // namespace draw_description_ribbon_detail
+using namespace draw_description_ribbon_detail;
 
 auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
 {

@@ -12,7 +12,7 @@
 
 using liberafx::interop_detail::toLiberaResult;
 
-namespace {
+namespace interop_live_game_detail {
 
 // LiberaResult from an engine callback as a Core result; codes Core has no name for keep their reason in error.
 auto fromCallback(std::int32_t value, std::string& error) -> liberafx::Result
@@ -93,7 +93,8 @@ private:
     const LiberaLiveGameEngine& table_;
 };
 
-} // namespace
+} // namespace interop_live_game_detail
+using namespace interop_live_game_detail;
 
 struct LiberaLiveGame final {
     LiberaLiveGameEngine table{};
@@ -104,7 +105,7 @@ struct LiberaLiveGame final {
     std::vector<liberafx::host::LiveGameInstance> listed;
 };
 
-namespace {
+namespace interop_live_game_detail {
 
 template <class Function>
 auto guardedGame(LiberaLiveGameHandle game, Function function) noexcept -> LiberaResult
@@ -129,7 +130,8 @@ auto request(const LiberaLiveGame& game, uint64_t sequence) -> liberafx::Request
     return {game.session->id(), 1, sequence};
 }
 
-} // namespace
+} // namespace interop_live_game_detail
+using namespace interop_live_game_detail;
 
 extern "C" {
 

@@ -4,7 +4,7 @@
 
 namespace liberafx::render_views {
 
-namespace {
+namespace render_views_detail {
 
 bool separator(char c) noexcept { return c == ',' || c == ';' || c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 
@@ -33,7 +33,8 @@ void reject(double v[3], const double unit[3]) noexcept
     for (auto i = 0; i < 3; ++i) v[i] -= d * unit[i];
 }
 
-} // namespace
+} // namespace render_views_detail
+using namespace render_views_detail;
 
 bool validName(std::string_view name) noexcept
 {

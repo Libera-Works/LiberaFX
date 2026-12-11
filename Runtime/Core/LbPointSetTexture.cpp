@@ -4,7 +4,7 @@
 
 // #102 Point Texture (docs/design/morph-colors.md §2.4): the one sampling rule every engine texture goes through.
 namespace liberafx::point_set {
-namespace {
+namespace point_set_texture_detail {
 double decodeSrgb(std::uint8_t value) noexcept
 {
     const auto c = value / 255.0;
@@ -33,7 +33,8 @@ void axis(double coordinate, std::uint32_t size, bool clamp, std::uint32_t& i0, 
     i0 = static_cast<std::uint32_t>(a);
     i1 = static_cast<std::uint32_t>(b);
 }
-}
+} // namespace point_set_texture_detail
+using namespace point_set_texture_detail;
 
 void sampleTexture(const Texture* texture, double u, double v, bool clamp, double* rgba) noexcept
 {

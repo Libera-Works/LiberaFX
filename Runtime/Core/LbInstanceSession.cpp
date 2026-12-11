@@ -3,7 +3,7 @@
 #include <cmath>
 
 namespace liberafx {
-namespace {
+namespace instance_session_detail {
 auto nextIncarnation = std::atomic<std::uint64_t>{1};
 auto allocateIncarnation() noexcept -> std::uint64_t
 {
@@ -39,7 +39,8 @@ auto disjoint(SessionStagingMemory left, SessionStagingMemory right) noexcept ->
         !overlaps(left.defaults, left.defaultsBytes, right.work, right.workBytes) &&
         !overlaps(left.defaults, left.defaultsBytes, right.defaults, right.defaultsBytes);
 }
-}
+} // namespace instance_session_detail
+using namespace instance_session_detail;
 
 LifecycleSessionEffect::LifecycleSessionEffect(const Program& program, double* work,
     std::size_t workCount, double* defaults, std::size_t defaultsCount, Lifetime lifetime) noexcept

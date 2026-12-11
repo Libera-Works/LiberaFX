@@ -315,7 +315,7 @@ EffectWorldStats EffectWorld::stats() const noexcept
 
 namespace liberafx
 {
-namespace
+namespace effect_world_detail
 {
 bool readTags(const char *const *tags, std::size_t count, std::vector<std::string> &out)
 {
@@ -337,7 +337,8 @@ void toHost(const CoordinateBasis &basis, SpatialValueKind kind, const double in
 {
     if (convertCoordinates(basis, kind, true, in, 3, out) != Result::Ok) out[0] = out[1] = out[2] = 0;
 }
-} // namespace
+} // namespace effect_world_detail
+using namespace effect_world_detail;
 
 Result EffectWorld::setExternalShape(std::uint64_t id, const char *const *tags, std::size_t tagCount, const ExternalFieldShape &shape,
                                      const CoordinateBasis &basis) noexcept

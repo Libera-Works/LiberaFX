@@ -16,7 +16,7 @@ struct CurveData final {
     double twist = 0;                             // closed: transport angle left at the end, spread over the length
 };
 
-namespace {
+namespace point_set_curve_detail {
 using V = std::array<double, 3>;
 constexpr auto kPi = 3.14159265358979323846;
 constexpr std::uint32_t kLengthSamples = 256;
@@ -84,7 +84,8 @@ auto transport(const V& n, const V& p0, const V& t0, const V& p1, const V& t1) n
     return perpendicular(r, t1);
 }
 auto vec(const float* f) noexcept -> V { return {f[0], f[1], f[2]}; }
-}
+} // namespace point_set_curve_detail
+using namespace point_set_curve_detail;
 
 auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, CurveType type, bool closed) noexcept -> Result {
     if (!knots || count < 2 || count > kLbMaxCurveKnots ||

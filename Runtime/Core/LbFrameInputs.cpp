@@ -10,7 +10,7 @@
 
 namespace liberafx::host {
 
-namespace {
+namespace frame_inputs_detail {
 const std::string cameraPrefix = "__LFX_CAMERA";
 constexpr const char* flagPort = "__LFX_DISCONTINUITY";
 constexpr const char* kindPort = "__LFX_DISCONTINUITY_KIND";
@@ -58,7 +58,8 @@ auto effectLanes(const SpawnableHost& host, const HostTransform& transform, std:
     return convertCoordinates(host.coordinateBasis(), SpatialValueKind::Transform, false, lanes.data(), lanes.size(),
         lanes.data());
 }
-} // namespace
+} // namespace frame_inputs_detail
+using namespace frame_inputs_detail;
 
 auto FrameInputs::cameraViews(const SpawnableHost& host, std::vector<std::string>& views) -> Result
 {

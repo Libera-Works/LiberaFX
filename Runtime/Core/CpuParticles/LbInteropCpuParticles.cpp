@@ -33,7 +33,7 @@ auto readCpuParticleScope(const uint8_t containerId[16], uint64_t instanceId,
     return true;
 }
 
-namespace {
+namespace interop_cpu_particles_detail {
 struct JournalBuffer final {
     void* data;
     std::size_t bytes;
@@ -70,7 +70,8 @@ auto journalBuffersValid(const std::array<JournalBuffer, 4>& buffers) noexcept -
     }
     return true;
 }
-}
+} // namespace interop_cpu_particles_detail
+using namespace interop_cpu_particles_detail;
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_topology_capture(
     LiberaSpawnableHostHandle host, uint64_t hostGeneration, const uint8_t containerId[16],
@@ -633,7 +634,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_at(
         return toLiberaResult(result);
     });
 }
-namespace {
+namespace interop_cpu_particles_detail {
 // 0 meshes, 1 skeletal meshes, 2 Engine Spline slots (maxima filled), 3 External Points slots, 4 #102 textures.
 LiberaResult writeIdentities(LiberaSpawnableHostHandle host, int which, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count,
     uint32_t* maxima = nullptr, uint32_t maximaCapacity = 0)
@@ -678,7 +679,8 @@ LiberaResult writeIdentities(LiberaSpawnableHostHandle host, int which, char* bu
         return LIBERA_OK;
     });
 }
-}
+} // namespace interop_cpu_particles_detail
+using namespace interop_cpu_particles_detail;
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_mesh_identities(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
 {

@@ -6,7 +6,7 @@
 #include <limits>
 
 namespace liberafx::metaball {
-namespace {
+namespace metaball_mesher_detail {
 
 constexpr int kEdgeTable[256] = {
     0x0, 0x109, 0x203, 0x30a, 0x406, 0x50f, 0x605, 0x70c,
@@ -324,7 +324,8 @@ bool IsActive(const Sphere& s) {
         s.radius > 0.0f && s.weight > 0.0f;
 }
 
-} // namespace
+} // namespace metaball_mesher_detail
+using namespace metaball_mesher_detail;
 
 const int* TriTable() {
     return &kTriTable[0][0];

@@ -12,7 +12,7 @@
 
 namespace liberafx::gpu_payload {
 
-namespace {
+namespace gpu_payload_packet_detail {
 
 using detail::isFloat;
 using detail::kLbMissingRegister;
@@ -44,7 +44,8 @@ auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
     return op >= 7 ? 1u : 0u;
 }
 
-} // namespace
+} // namespace gpu_payload_packet_detail
+using namespace gpu_payload_packet_detail;
 
 auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std::string& kernelId, std::uint32_t stage,
     std::uint32_t customStride, PacketUse& use, std::string* message) -> Result
@@ -318,7 +319,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
 
 namespace liberafx::gpu_payload::detail {
 
-namespace {
+namespace gpu_payload_packet_detail {
 
 struct Layout final {
     std::uint32_t count = 0, registers = 0;
@@ -361,7 +362,8 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
     return true;
 }
 
-} // namespace
+} // namespace gpu_payload_packet_detail
+using namespace gpu_payload_packet_detail;
 
 auto renderProgram(Reader& reader, const json::Value& graph, const std::string& where, RendererKind kind, bool ribbon,
     RenderProgram& out) -> bool

@@ -12,7 +12,7 @@
 
 namespace liberafx::gpu_payload::detail {
 
-namespace {
+namespace gpu_payload_program_detail {
 
 auto stageOf(std::string_view name) noexcept -> int
 {
@@ -238,7 +238,8 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
     return true;
 }
 
-} // namespace
+} // namespace gpu_payload_program_detail
+using namespace gpu_payload_program_detail;
 
 auto program(Reader& reader, const json::Value& delivery, const std::string& where, Program& out) -> bool
 {

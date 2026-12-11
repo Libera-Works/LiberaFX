@@ -3,13 +3,14 @@
 #include <limits>
 
 namespace liberafx {
-namespace {
+namespace phase_primitives_detail {
 auto validAge(double age) noexcept -> bool { return std::isfinite(age) && age >= 0; }
 auto maxRevision() noexcept -> std::uint64_t
 {
     return std::numeric_limits<std::uint64_t>::max();
 }
-}
+} // namespace phase_primitives_detail
+using namespace phase_primitives_detail;
 
 auto PhaseClock::reset(double age, std::uint32_t phase) noexcept -> Result
 {

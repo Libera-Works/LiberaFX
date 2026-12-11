@@ -251,7 +251,7 @@ auto Reader::renderGraph(const json::Value& value, std::string_view where, Kind 
 
 namespace liberafx::draw {
 
-namespace {
+namespace draw_description_detail {
 using detail::Reader;
 
 const auto cpuBounds = Bounds{BoundsMode::Auto, 0.5, {}, {}};
@@ -316,7 +316,8 @@ auto sprite(Reader& reader, const json::Value& item, const std::string& path, Dr
     return true;
 }
 
-} // namespace
+} // namespace draw_description_detail
+using namespace draw_description_detail;
 
 // The Material pin merge: the card's Engine Material slots replace the model's slots of the same number, and the
 // model's textures and material parameters for those slots give way to the card's.
@@ -349,7 +350,7 @@ void detail::mergeMaterialPin(Model& model, std::vector<MaterialSlot> materials,
     model.inputs = std::move(keptInputs);
 }
 
-namespace {
+namespace draw_description_detail {
 
 auto model(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
 {
@@ -481,7 +482,8 @@ auto rowBindings(Reader& reader, const json::Value& list, const char* name, std:
     }
     return true;
 }
-} // namespace
+} // namespace draw_description_detail
+using namespace draw_description_detail;
 
 auto detail::Reader::metaball(const json::Value& item, std::string_view where, Metaball& out) -> bool
 {

@@ -4,7 +4,7 @@
 #include <new>
 
 namespace liberafx {
-namespace {
+namespace render_graph_evaluator_detail {
 using namespace render_graph_detail;
 
 auto enqueueInline(void*, Job job, void* context) noexcept -> bool
@@ -39,7 +39,8 @@ struct AlignedDoubles final {
         return data != nullptr;
     }
 };
-}
+} // namespace render_graph_evaluator_detail
+using namespace render_graph_evaluator_detail;
 
 struct RenderGraphEvaluator::Impl final {
     std::shared_ptr<const RenderGraphProgram> program;
@@ -236,7 +237,7 @@ auto RenderGraphEvaluator::evaluate(const RenderParticle* particles, std::size_t
             const auto status = impl.set(input, values);
             if (status != Result::Ok) return status;
         }
-        auto status = impl.instance.updateAsync(0, enqueueInline, nullptr);
+        auto status = impl.instance.updateAsync(0, render_graph_evaluator_detail::enqueueInline, nullptr);
         if (status == Result::Ok) status = impl.instance.result();
         if (status != Result::Ok) return status;
         auto* target = out + particleIndex * source.stride;

@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace {
+namespace interop_draw_description_detail {
 using namespace liberafx::draw;
 
 template <typename T>
@@ -61,7 +61,8 @@ auto textures(const Draw& draw, std::uint32_t list) -> const std::vector<Texture
     if (list == LIBERA_DRAW_LIST_MODEL_TEXTURES && draw.model) return &draw.model->textures;
     return nullptr;
 }
-} // namespace
+} // namespace interop_draw_description_detail
+using namespace interop_draw_description_detail;
 
 LiberaResult LIBERA_INTEROP_CALL libera_render_describe(const uint8_t* json, uint64_t byteCount, uint32_t includePreview,
     LiberaRenderDescriptionHandle* outDescription, char* message, uint64_t messageCapacity)

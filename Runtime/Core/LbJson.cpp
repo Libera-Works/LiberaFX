@@ -7,11 +7,12 @@
 
 namespace liberafx::json {
 
-namespace {
+namespace json_detail {
 constexpr std::size_t maxDepth = 64;
 constexpr std::size_t maxBytes = 64u * 1024u * 1024u;
 const Value nullValue{};
-} // namespace
+} // namespace json_detail
+using namespace json_detail;
 
 auto Value::integer(std::int64_t fallback) const noexcept -> std::int64_t
 {
