@@ -1,0 +1,139 @@
+{
+  "asset": "CameraSnowFollow",
+  "load": {
+    "problems": [],
+    "nodes": 56,
+    "connections": 63,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 8,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 84572,
+    "packageSha256": "d542887247a2997bf368d0b1de35470e6a4f7a13510dc5c03472ec48d9e70987"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 1275,
+            "min": [
+              -14.8889,
+              -4.3779,
+              -14.9272
+            ],
+            "max": [
+              15.0882,
+              7.5996,
+              14.94
+            ],
+            "mean": [
+              0.6493,
+              1.6428,
+              -0.3365
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 1350,
+            "min": [
+              -14.7889,
+              -4.7779,
+              -14.9272
+            ],
+            "max": [
+              15.1882,
+              7.8906,
+              14.94
+            ],
+            "mean": [
+              0.6645,
+              1.3039,
+              -0.3672
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 1500,
+            "min": [
+              -14.5889,
+              -5.5779,
+              -14.9912
+            ],
+            "max": [
+              15.3882,
+              7.6568,
+              14.94
+            ],
+            "mean": [
+              0.8302,
+              0.6111,
+              -0.2804
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 1650,
+            "min": [
+              -14.8173,
+              -6.3779,
+              -14.9912
+            ],
+            "max": [
+              15.5882,
+              7.7483,
+              14.975
+            ],
+            "mean": [
+              0.967,
+              0.0075,
+              -0.1563
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

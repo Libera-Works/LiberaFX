@@ -1,0 +1,139 @@
+{
+  "asset": "CameraRainVolume",
+  "load": {
+    "problems": [],
+    "nodes": 42,
+    "connections": 47,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 61111,
+    "packageSha256": "d842223f302fb6e963d908ff4e9bcfd7f092f509889357aac3e2348f844fce9f"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 4750,
+            "min": [
+              -11.7582,
+              -12.4942,
+              -11.9981
+            ],
+            "max": [
+              12.2906,
+              6.6855,
+              11.98
+            ],
+            "mean": [
+              0.5301,
+              -5.0534,
+              -0.0122
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 5500,
+            "min": [
+              -11.929,
+              -17.9942,
+              -11.9981
+            ],
+            "max": [
+              12.5906,
+              6.2706,
+              11.98
+            ],
+            "mean": [
+              0.6921,
+              -9.4904,
+              -0.008
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 6000,
+            "min": [
+              -11.5749,
+              -28.9942,
+              -11.9981
+            ],
+            "max": [
+              13.1906,
+              -0.4125,
+              11.98
+            ],
+            "mean": [
+              1.2079,
+              -19.5511,
+              -0.014
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 6000,
+            "min": [
+              -10.9749,
+              -39.9942,
+              -11.9981
+            ],
+            "max": [
+              13.7906,
+              -11.4125,
+              11.98
+            ],
+            "mean": [
+              1.8079,
+              -30.5511,
+              -0.014
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
