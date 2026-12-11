@@ -10,7 +10,7 @@
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; } }
-namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; } }
+namespace liberafx { enum class Result : std::uint8_t; class SpawnableHost; class SpawnableHostPool; struct SpawnableScope; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct RenderParticle; namespace host { struct ParameterDeltaUpdate; class FrameInputs; } }
 class ULiberaSpawnableAsset;
 class UCameraComponent;
 class USceneComponent;
@@ -47,10 +47,16 @@ struct FLiberaSkeletalPoseRuntimeDeleter
     void operator()(FLiberaSkeletalPoseRuntime* value) const;
 };
 
+struct FLiberaFrameInputsDeleter
+{
+    void operator()(liberafx::host::FrameInputs* value) const;
+};
+
 using FLiberaSpawnableHostPtr = TUniquePtr<liberafx::SpawnableHost, FLiberaSpawnableHostDeleter>;
 using FLiberaSpawnableRenderStatePtr = TUniquePtr<FLiberaSpawnableRenderState, FLiberaSpawnableRenderStateDeleter>;
 using FLiberaSpawnableDebugStatePtr = TUniquePtr<FLiberaSpawnableDebugState, FLiberaSpawnableDebugStateDeleter>;
 using FLiberaSkeletalPoseRuntimePtr = TUniquePtr<FLiberaSkeletalPoseRuntime, FLiberaSkeletalPoseRuntimeDeleter>;
+using FLiberaFrameInputsPtr = TUniquePtr<liberafx::host::FrameInputs, FLiberaFrameInputsDeleter>;
 
 USTRUCT(BlueprintType)
 struct FLiberaSpawnableAssetBinding
@@ -293,9 +299,6 @@ public:
     UPROPERTY(Transient)
     TMap<FString, TObjectPtr<UCameraComponent>> CameraViews;
 
-    /** Last position per view, for Cut by distance. */
-    TMap<FString, FVector> LastViewPositions;
-
     /** #128 Owner Discontinuity: the owner's root got another attach parent or socket since the last frame -> Kind -1. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera|Owner Discontinuity")
     bool bDetectReattach = true;
@@ -319,9 +322,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera|Owner Discontinuity")
     void ReportOwnerJump(int32 Kind);
 
-    /** #128: detects jumps and writes the reserved Owner Discontinuity properties, when the package declares them
-        (before every advance). */
-    liberafx::Result PublishOwnerDiscontinuity(liberafx::SpawnableHost& host);
+    /** #139: samples the cameras and the owner; Core (liberafx/host/LbFrameInputs.h) decides cuts and discontinuities and
+     * writes the camera views, Owner Matrix and the reserved Owner Discontinuity properties. Once per frame.
+     */
+    liberafx::Result PublishFrameInputs(liberafx::SpawnableHost& host);
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "1"))
     int32 MaxActivePerTemplate = 32;
@@ -459,6 +463,10 @@ public:
     // Effect time after which the scope creates no new particles (+inf while open).
     // An invalid container reads the root scope.
     ELiberaRuntimeResult ReadScopeEmissionEnd(FGuid containerId, int64 instanceId, double& endTime) const;
+    // #139: the GPU births of one scope for the step (stepStart, now] (Core's host::scopeEmissionWindow: a released
+    // child has ended).
+    ELiberaRuntimeResult ReadScopeEmissionWindow(FGuid containerId, int64 instanceId, double stepStart, double scopeStart,
+        double now, bool& bOpen, double& seconds) const;
     // C++ only, read-only: the generation of the current Host (or private
     // CPU Ribbon Consumer). Render states pin it to reject stale boundaries.
     uint64 GetRenderHostGeneration() const { return HostGeneration; }
@@ -614,19 +622,9 @@ private:
     bool bForceTerminated = false;
     int32 EventDrainDepth = 0;
     TMap<FGuid, TSet<int64>> CancelledBatchScopes;
-    // #128 Owner Discontinuity: the pending report and what the last published frame saw.
-    void QueueOwnerDiscontinuity(const FTransform& previous, const FTransform& next, int32 kind);
+    // #128 / #139 Owner Discontinuity and camera views: Core's per-frame rules, reset for every new host.
     FTransform CurrentOwnerTransform() const;
-    void DetectOwnerDiscontinuity(double unitsPerMetre);
-    bool bDiscontinuityPending = false;
-    int32 DiscontinuityKind = 0;
-    FTransform DiscontinuityPrevious = FTransform::Identity;
-    FTransform DiscontinuityNext = FTransform::Identity;
-    bool bDiscontinuityTracked = false;
-    uint64 DiscontinuityHostGeneration = 0;
-    FTransform LastOwnerTransform = FTransform::Identity;
-    TWeakObjectPtr<USceneComponent> LastAttachParent;
-    FName LastAttachSocket;
-    bool bHasLastDiscontinuityCamera = false;
-    FTransform LastDiscontinuityCamera = FTransform::Identity;
+    uint64 CurrentOwnerParentIdentity() const;
+    FLiberaFrameInputsPtr FrameInputs;
+    uint64 FrameInputsHostGeneration = 0;
 };

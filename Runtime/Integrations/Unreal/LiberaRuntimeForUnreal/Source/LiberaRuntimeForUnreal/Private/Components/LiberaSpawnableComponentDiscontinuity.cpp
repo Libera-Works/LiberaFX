@@ -1,17 +1,15 @@
-// #128 Owner Discontinuity (docs/design/camera-views.md "Owner discontinuity"): the game reports, or the glue detects,
-// that the effect's owner jumped. The package then declares four reserved Input Properties, written before every
-// advance: __LFX_DISCONTINUITY (1 on the frame of a report, else 0), _KIND, _PREVIOUS and _NEXT (Matrix, effect space;
-// these keep the last report). Detected kinds: -1 re-attached, -2 teleport, -3 camera cut.
+// #128 Owner Discontinuity (docs/design/camera-views.md "Owner discontinuity") and #94 camera views: the component
+// samples Unreal (cameras, the owner's transform and attachment) and Core decides (#139, liberafx/host/LbFrameInputs.h):
+// camera cuts, the Owner Matrix, and the reserved __LFX_DISCONTINUITY (1 on the frame of a report, else 0), _KIND,
+// _PREVIOUS and _NEXT properties. Detected kinds: -1 re-attached, -2 teleport, -3 camera cut.
 #include "LiberaSpawnableComponentPrivate.h"
 
 #include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
 
-namespace
+void FLiberaFrameInputsDeleter::operator()(liberafx::host::FrameInputs* value) const
 {
-constexpr int32 DiscontinuityKindReattached = -1;
-constexpr int32 DiscontinuityKindTeleport = -2;
-constexpr int32 DiscontinuityKindCameraCut = -3;
+    delete value;
 }
 
 FTransform ULiberaSpawnableComponent::CurrentOwnerTransform() const
@@ -23,104 +21,65 @@ FTransform ULiberaSpawnableComponent::CurrentOwnerTransform() const
     return root ? root->GetComponentTransform() : owner->GetActorTransform();
 }
 
-void ULiberaSpawnableComponent::QueueOwnerDiscontinuity(const FTransform& previous, const FTransform& next, int32 kind)
+uint64 ULiberaSpawnableComponent::CurrentOwnerParentIdentity() const
 {
-    // Several reports before one publish: the first Previous, the latest Next and Kind.
-    if (!bDiscontinuityPending) DiscontinuityPrevious = previous;
-    DiscontinuityNext = next;
-    DiscontinuityKind = kind;
-    bDiscontinuityPending = true;
+    // The attach parent and socket: either changing is a re-attachment.
+    const auto* actor = GetOwner();
+    const auto* root = actor ? actor->GetRootComponent() : nullptr;
+    const auto* parent = root ? root->GetAttachParent() : nullptr;
+    if (!parent) return 0;
+    const auto socket = root->GetAttachSocketName();
+    return static_cast<uint64>(reinterpret_cast<UPTRINT>(parent)) ^
+        (static_cast<uint64>(GetTypeHash(socket)) << 32) ^ static_cast<uint64>(socket.GetNumber());
 }
 
 void ULiberaSpawnableComponent::ReportOwnerDiscontinuity(const FTransform& Previous, const FTransform& New, int32 Kind)
 {
     check(IsInGameThread());
+    if (!FrameInputs) FrameInputs.Reset(new liberafx::host::FrameInputs{});
     // Negative kinds belong to the glue's own detections.
-    QueueOwnerDiscontinuity(Previous, New, FMath::Max(Kind, 0));
+    FrameInputs->reportDiscontinuity(LiberaMatrixLanes(Previous.ToMatrixWithScale()),
+        LiberaMatrixLanes(New.ToMatrixWithScale()), FMath::Max(Kind, 0));
 }
 
 void ULiberaSpawnableComponent::ReportOwnerJump(int32 Kind)
 {
     check(IsInGameThread());
-    const auto current = CurrentOwnerTransform();
-    ReportOwnerDiscontinuity(bDiscontinuityTracked ? LastOwnerTransform : current, current, Kind);
+    if (!FrameInputs) FrameInputs.Reset(new liberafx::host::FrameInputs{});
+    // From the owner last published to the owner at the next publish.
+    FrameInputs->reportDiscontinuity(FMath::Max(Kind, 0));
 }
 
-void ULiberaSpawnableComponent::DetectOwnerDiscontinuity(double unitsPerMetre)
+liberafx::Result ULiberaSpawnableComponent::PublishFrameInputs(liberafx::SpawnableHost& host)
 {
-    const auto owner = CurrentOwnerTransform();
-    const auto* actor = GetOwner();
-    const auto* root = actor ? actor->GetRootComponent() : nullptr;
-    auto* parent = root ? root->GetAttachParent() : nullptr;
-    const auto socket = root ? root->GetAttachSocketName() : NAME_None;
-    const auto camera = bDetectCameraCut ? SampleLiberaGameView(*this) : FLiberaCameraViewSample{};
-    // The first frame of a host has nothing to compare with.
-    if (bDiscontinuityTracked && DiscontinuityHostGeneration == HostGeneration)
+    if (!FrameInputs) FrameInputs.Reset(new liberafx::host::FrameInputs{});
+    auto& inputs = *FrameInputs;
+    // A new host starts without history: its first frame only primes the detection.
+    if (FrameInputsHostGeneration != HostGeneration)
     {
-        if (bDetectReattach && (parent != LastAttachParent.Get() || socket != LastAttachSocket))
-            QueueOwnerDiscontinuity(LastOwnerTransform, owner, DiscontinuityKindReattached);
-        if (TeleportDistance > 0 &&
-            FVector::Distance(LastOwnerTransform.GetLocation(), owner.GetLocation()) / unitsPerMetre > TeleportDistance)
-            QueueOwnerDiscontinuity(LastOwnerTransform, owner, DiscontinuityKindTeleport);
-        // The camera cut rule of the Game view (__LFX_CAMERA_CUT): the camera manager's cut, or a move farther than
-        // CameraCutDistance in one frame.
-        if (bDetectCameraCut && camera.bValid && bHasLastDiscontinuityCamera &&
-            (camera.bCut || FVector::Distance(LastDiscontinuityCamera.GetLocation(), camera.Transform.GetLocation()) /
-                unitsPerMetre > CameraCutDistance))
-            QueueOwnerDiscontinuity(LastDiscontinuityCamera, camera.Transform, DiscontinuityKindCameraCut);
+        inputs.reset();
+        FrameInputsHostGeneration = HostGeneration;
     }
-    bDiscontinuityTracked = true;
-    DiscontinuityHostGeneration = HostGeneration;
-    LastOwnerTransform = owner;
-    LastAttachParent = parent;
-    LastAttachSocket = socket;
-    bHasLastDiscontinuityCamera = camera.bValid;
-    if (camera.bValid) LastDiscontinuityCamera = camera.Transform;
-}
-
-liberafx::Result ULiberaSpawnableComponent::PublishOwnerDiscontinuity(liberafx::SpawnableHost& host)
-{
-    static const std::string happened = "__LFX_DISCONTINUITY";
-    static const std::string kind = happened + "_KIND";
-    static const std::string previous = happened + "_PREVIOUS";
-    static const std::string next = happened + "_NEXT";
-    auto declaresHappened = false, declaresKind = false, declaresPrevious = false, declaresNext = false;
-    for (const auto& port : host.package().gameIoPorts)
+    inputs.settings.cameraCutDistance = CameraCutDistance;
+    inputs.settings.teleportDistance = TeleportDistance;
+    inputs.settings.detectReattach = bDetectReattach;
+    inputs.settings.cameraCutDiscontinuity = bDetectCameraCut;
+    inputs.beginFrame();
+    auto views = std::vector<std::string>{};
+    if (const auto result = liberafx::host::FrameInputs::cameraViews(host, views); result != liberafx::Result::Ok)
+        return result;
+    inputs.setCamera(liberafx::host::kLbGameView, LiberaCameraSample(SampleLiberaGameView(*this)));
+    for (const auto& name : views)
     {
-        if (port.kind != static_cast<uint8>(liberafx::NamedIoKind::InputProperty)) continue;
-        declaresHappened = declaresHappened || port.name == happened;
-        declaresKind = declaresKind || port.name == kind;
-        declaresPrevious = declaresPrevious || port.name == previous;
-        declaresNext = declaresNext || port.name == next;
+        if (name == liberafx::host::kLbGameView) continue;
+        const auto view = FString(UTF8_TO_TCHAR(name.c_str()));
+        auto sample = FLiberaCameraViewSample{};
+        if (view == TEXT("Menu") && IsValid(MenuCamera.Get())) sample = SampleLiberaCameraComponent(MenuCamera.Get());
+        else if (const auto* named = CameraViews.Find(view)) sample = SampleLiberaCameraComponent(named->Get());
+        inputs.setCamera(name, LiberaCameraSample(sample));
     }
-    // Only effects with an Owner Discontinuity node declare them; others pay nothing.
-    if (!declaresHappened && !declaresKind && !declaresPrevious && !declaresNext) return liberafx::Result::Ok;
-    const auto unitsPerMetre = host.coordinateBasis().unitsPerMetre > 0 ? host.coordinateBasis().unitsPerMetre : 1.0;
-    DetectOwnerDiscontinuity(unitsPerMetre);
-    const auto pending = bDiscontinuityPending;
-    bDiscontinuityPending = false;
-    auto result = liberafx::Result::Ok;
-    if (declaresHappened)
-    {
-        const auto value = pending ? 1.0 : 0.0;
-        result = host.setGameProperty(happened.c_str(), &value, 1);
-        if (result != liberafx::Result::Ok) return result;
-    }
-    // Without a report the values stay those of the last one.
-    if (!pending) return liberafx::Result::Ok;
-    if (declaresKind)
-    {
-        const auto value = static_cast<double>(DiscontinuityKind);
-        result = host.setGameProperty(kind.c_str(), &value, 1);
-        if (result != liberafx::Result::Ok) return result;
-    }
-    const auto publishMatrix = [&host](const std::string& name, const FTransform& transform)
-    {
-        auto lanes = std::array<double, 16>{};
-        const auto converted = LiberaEffectMatrixLanes(host, transform.ToMatrixWithScale(), lanes);
-        return converted != liberafx::Result::Ok ? converted : host.setGameProperty(name.c_str(), lanes.data(), lanes.size());
-    };
-    if (declaresPrevious && (result = publishMatrix(previous, DiscontinuityPrevious)) != liberafx::Result::Ok) return result;
-    if (declaresNext && (result = publishMatrix(next, DiscontinuityNext)) != liberafx::Result::Ok) return result;
-    return liberafx::Result::Ok;
+    // Owner Matrix: the owning actor's transform (#92). It is the only way an effect follows its actor; nothing
+    // applies the actor transform implicitly. Core writes it only when the package reads it.
+    if (GetOwner()) inputs.setOwner(LiberaMatrixLanes(CurrentOwnerTransform().ToMatrixWithScale()), CurrentOwnerParentIdentity());
+    return inputs.publish(host);
 }

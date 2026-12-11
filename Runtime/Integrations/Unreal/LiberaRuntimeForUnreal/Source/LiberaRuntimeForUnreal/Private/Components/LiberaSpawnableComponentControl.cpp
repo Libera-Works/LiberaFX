@@ -284,3 +284,26 @@ auto ULiberaSpawnableComponent::ReadScopeEmissionEnd(FGuid containerId, int64 in
     }
     return ToLiberaResult(NativeHost->scopeEmissionEnd(scope, endTime));
 }
+
+auto ULiberaSpawnableComponent::ReadScopeEmissionWindow(FGuid containerId, int64 instanceId, double stepStart,
+    double scopeStart, double now, bool& bOpen, double& seconds) const -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    bOpen = false;
+    seconds = 0;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    auto scope = liberafx::SpawnableScope{};
+    if (containerId.IsValid())
+    {
+        if (instanceId <= 0) return ELiberaRuntimeResult::InvalidArgument;
+        scope.kind = liberafx::SpawnableScopeKind::Instance;
+        LiberaNodeIdBytes(containerId, scope.containerId);
+        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
+    }
+    auto window = liberafx::host::EmissionWindow{};
+    const auto result = liberafx::host::scopeEmissionWindow(*NativeHost, scope, stepStart, scopeStart, now, window);
+    bOpen = window.open;
+    seconds = window.seconds;
+    return ToLiberaResult(result);
+}

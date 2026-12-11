@@ -11,6 +11,7 @@
 #include "LiberaTaskScheduler.h"
 #include "LiberaSharedEffectWorld.h"
 #include "liberafx/host/LbSpawnableDebugJob.h"
+#include "liberafx/host/LbFrameInputs.h"
 
 #include "LiberaNativeState.h"
 #include "LiberaNativeNodesInternal.h"
@@ -146,88 +147,25 @@ inline auto LiberaEffectMatrixLanes(const liberafx::SpawnableHost& host, const F
         false, lanes.data(), lanes.size(), lanes.data());
 }
 
+// A camera for Core's frame inputs (#139): its unscaled transform and projection in host units.
+inline auto LiberaCameraSample(const FLiberaCameraViewSample& sample) -> liberafx::host::CameraSample
+{
+    auto out = liberafx::host::CameraSample{};
+    if (!sample.bValid) return out;
+    out.valid = true;
+    out.engineCut = sample.bCut;
+    out.transform = LiberaMatrixLanes(sample.Transform.ToMatrixNoScale());
+    out.projection = {sample.bOrthographic ? 1.0 : 0.0, sample.bOrthographic ? sample.OrthoHeight : sample.Fov,
+        sample.Aspect, sample.Near};
+    return out;
+}
+
+// Before every advance: the frame inputs (#139: Core decides camera cuts, the Owner Matrix and owner
+// discontinuities), the Skeletal Mesh poses and the host quality.
 inline auto PublishLiberaFrameInputs(liberafx::SpawnableHost& host, ULiberaSpawnableComponent& effect)
     -> liberafx::Result
 {
-    static const std::string prefix = "__LFX_CAMERA";
-    auto usesOwner = false;
-    FString sampledView;
-    auto sample = FLiberaCameraViewSample{};
-    TSet<FString> seenViews;
-    const auto unitsPerMetre = host.coordinateBasis().unitsPerMetre > 0 ? host.coordinateBasis().unitsPerMetre : 1.0;
-    for (const auto& port : host.package().gameIoPorts)
-    {
-        // Post Process Screens (#112) measure their falloffs from the owner, so they need it too.
-        usesOwner = usesOwner || port.kind == static_cast<uint8>(liberafx::NamedIoKind::OwnerMatrix) ||
-            port.kind == static_cast<uint8>(liberafx::NamedIoKind::PostProcess);
-        if (port.kind != static_cast<uint8>(liberafx::NamedIoKind::InputProperty)) continue;
-        if (port.name.compare(0, prefix.size(), prefix) != 0) continue;
-        const auto dot = port.name.find('.');
-        const auto base = port.name.substr(0, dot);
-        const auto view = dot == std::string::npos ? FString(TEXT("Game")) : FString(UTF8_TO_TCHAR(port.name.substr(dot + 1).c_str()));
-        if (view != sampledView)
-        {
-            sampledView = view;
-            if (view == TEXT("Game")) sample = SampleLiberaGameView(effect);
-            else if (view == TEXT("Menu") && IsValid(effect.MenuCamera.Get())) sample = SampleLiberaCameraComponent(effect.MenuCamera.Get());
-            else if (const auto* named = effect.CameraViews.Find(view)) sample = SampleLiberaCameraComponent(named->Get());
-            else sample = FLiberaCameraViewSample{};
-            if (sample.bValid)
-            {
-                const auto location = sample.Transform.GetLocation();
-                if (const auto* last = effect.LastViewPositions.Find(view);
-                    last && FVector::Distance(*last, location) / unitsPerMetre > effect.CameraCutDistance)
-                    sample.bCut = true;
-                if (!seenViews.Contains(view)) effect.LastViewPositions.Add(view, location);
-            }
-            else
-            {
-                effect.LastViewPositions.Remove(view);
-            }
-            seenViews.Add(view);
-        }
-        auto result = liberafx::Result::Ok;
-        if (base == prefix)
-        {
-            // No camera = all zero.
-            auto lanes = std::array<double, 16>{};
-            if (sample.bValid)
-            {
-                result = LiberaEffectMatrixLanes(host, sample.Transform.ToMatrixNoScale(), lanes);
-                if (result != liberafx::Result::Ok) return result;
-            }
-            result = host.setGameProperty(port.name.c_str(), lanes.data(), lanes.size());
-        }
-        else if (base == prefix + "_PROJECTION")
-        {
-            const double values[4] = { sample.bOrthographic ? 1.0 : 0.0,
-                sample.bOrthographic ? sample.OrthoHeight / unitsPerMetre : sample.Fov, sample.Aspect, sample.Near / unitsPerMetre };
-            result = host.setGameProperty(port.name.c_str(), values, 4);
-        }
-        else if (base == prefix + "_VALID" || base == prefix + "_CUT")
-        {
-            const auto value = (base == prefix + "_VALID" ? sample.bValid : sample.bCut) ? 1.0 : 0.0;
-            result = host.setGameProperty(port.name.c_str(), &value, 1);
-        }
-        if (result != liberafx::Result::Ok) return result;
-    }
-    // Owner Matrix: the owning actor's transform, written before every advance (#92). It is the only
-    // way an effect follows its actor; nothing applies the actor transform implicitly.
-    if (usesOwner)
-    {
-        if (auto* owner = effect.GetOwner())
-        {
-            auto* root = owner->GetRootComponent();
-            const auto lanes = LiberaMatrixLanes((root ? root->GetComponentTransform() : owner->GetActorTransform()).ToMatrixWithScale());
-            // A Forced (finished) root no longer reads inputs.
-            const auto result = host.setOwnerMatrix(lanes.data(), lanes.size());
-            // NodeNotFound: only Post Process reads the owner (the host keeps it for the falloffs).
-            if (result != liberafx::Result::Ok && result != liberafx::Result::NotReady &&
-                result != liberafx::Result::NodeNotFound) return result;
-        }
-    }
-    // #128: after the camera and owner, so a detected jump compares this frame's values with the last frame's.
-    if (const auto result = effect.PublishOwnerDiscontinuity(host); result != liberafx::Result::Ok) return result;
+    if (const auto result = effect.PublishFrameInputs(host); result != liberafx::Result::Ok) return result;
     if (const auto result = effect.PublishPointSetPoses(host); result != liberafx::Result::Ok) return result;
     return PublishLiberaQuality(host);
 }

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Dom/JsonObject.h"
 #include "PrimitiveComponentId.h"
+#include "liberafx/host/LbDrawPlacement.h"
 
 // Draw order (#130, docs/design/sort-order.md §2) and bounds (#133, docs/design/bounds.md) of one renderer entry.
 // Unreal sorts translucent primitives by TranslucencySortPriority, then by the distance from the view origin to the
@@ -27,7 +28,7 @@ enum class ELiberaBoundsMode : uint8
 struct FLiberaDrawPlacement
 {
     // One stack position in Unreal units (1 mm).
-    static constexpr float Epsilon = 0.1f;
+    static constexpr float Epsilon = static_cast<float>(liberafx::host::kLbSortStackMetres * 100); // cm, Core (#139)
 
     // A Framebuffer entry with draw-order data (target.order): bounds centred on the anchor, sort offset.
     bool bSorted = false;

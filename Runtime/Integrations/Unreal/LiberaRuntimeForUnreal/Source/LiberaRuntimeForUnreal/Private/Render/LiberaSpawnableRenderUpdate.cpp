@@ -42,22 +42,16 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     {
         return Fail(TEXT("The effect GPU registry contains an orphaned scope."));
     }
-    // Same rule in every engine adapter: births are limited to the part of
-    // [previous, current] before the host emission end; a step that starts at
-    // or after it neither samples emission inputs nor emits. Released child
-    // scopes whose Stop is still queued are treated as already ended.
+    // Core's rule (host::scopeEmissionWindow, #139): births are limited to the part of [previous, current] before
+    // the host emission end; a step that starts at or after it neither samples emission inputs nor emits. Released
+    // child scopes whose Stop is still queued are treated as already ended.
     for (auto& instance : Instances)
     {
         if (instance->Gpu.Num() == 0) continue;
-        auto endTime = 0.0;
-        const auto endResult = Owner.ReadScopeEmissionEnd(instance->Container, instance->Id, endTime);
-        if (endResult != ELiberaRuntimeResult::Ok || FMath::IsNaN(endTime))
-            return Fail(TEXT("GPU scope emission end could not be read."),
-                endResult == ELiberaRuntimeResult::Ok ? ELiberaRuntimeResult::InvalidArgument : endResult);
-        const auto previous = FMath::Max(instance->Previous, instance->Started);
-        instance->bGpuEmissionOpen = previous < endTime;
-        instance->GpuEmissionSeconds = instance->bGpuEmissionOpen
-            ? FMath::Max(0.0, FMath::Min(time, endTime) - previous) : 0.0;
+        const auto endResult = Owner.ReadScopeEmissionWindow(instance->Container, instance->Id, instance->Previous,
+            instance->Started, time, instance->bGpuEmissionOpen, instance->GpuEmissionSeconds);
+        if (endResult != ELiberaRuntimeResult::Ok)
+            return Fail(TEXT("GPU scope emission end could not be read."), endResult);
     }
     // Validate every dynamic rate before publishing or advancing any instance.
     for (auto& instance : Instances)
