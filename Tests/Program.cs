@@ -316,6 +316,18 @@ internal static class Program
             LiberaFx.Tests.TopologyLayerTests.Run();
             return;
         }
+        if (args is ["--morph-color"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.MorphColorTests.Run();
+            return;
+        }
+        if (args is ["--morph-color-fixtures", var morphColorDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.MorphColorTests.WriteFixtures(morphColorDirectory);
+            return;
+        }
         if (args is ["--point-set-fixtures", var pointSetDirectory])
         {
             InitializeIsolatedUi();
