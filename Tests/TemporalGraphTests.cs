@@ -50,10 +50,12 @@ internal static class TemporalGraphTests
             }
             stage = stage with { ChildGraph = stage.ChildGraph! with
             { Nodes = [.. stage.ChildGraph.Nodes, context, reset, .. outputs], Connections = [.. stage.ChildGraph.Connections, .. edges, new(reset.Id, context.Id, "reset")] } };
-            var owner = Node("OwnerMatrix");
+            // Bundled samples already feed the system's Emitter Matrix from their Owner Matrix (#92).
+            Require(graph.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "emitterMatrix" &&
+                graph.Nodes.Any(n => n.Id == e.SourceNodeId && OwnerMatrixLowering.IsNode(n.Kind))), "The sample emits from its Owner Matrix.");
             var resetInput = Node("InputSignal") with { Parameters = [new("name", "string", JsonSerializer.SerializeToElement("Reset"))] };
             system = system with { ChildGraph = system.ChildGraph! with { Nodes = system.ChildGraph.Nodes.Select(n => n.Id == stage.Id ? stage : n).ToArray() } };
-            graph = graph with { Nodes = [.. graph.Nodes.Select(n => n.Id == system.Id ? system : n), owner, resetInput], Connections = [.. graph.Connections, new(owner.Id, system.Id, "emitterMatrix", "value"), new(resetInput.Id, system.Id, ParticleEmission.PortId(reset.Id), "then")] };
+            graph = graph with { Nodes = [.. graph.Nodes.Select(n => n.Id == system.Id ? system : n), resetInput], Connections = [.. graph.Connections, new(resetInput.Id, system.Id, ParticleEmission.PortId(reset.Id), "then")] };
             GraphValidator.ValidateDocument(graph);
             var package = SpawnableGroupPackage.Compile(graph);
             File.WriteAllBytes(Path.Combine(directory, sample + "-context.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
@@ -62,7 +64,7 @@ internal static class TemporalGraphTests
             using var stream = new MemoryStream(); var files = new ProjectFileService();
             files.SaveAsync(stream, workspace).GetAwaiter().GetResult();
             Require(JsonDocument.Parse(stream.ToArray()).RootElement.GetProperty("FormatVersion").GetInt32() == LiberaFx.Models.FormatVersions.Project, "Temporal graphs save as format 1.");
-            stream.Position = 0; Require(GraphSnapshot.ContentEquals(graph, files.LoadAsync(stream).GetAwaiter().GetResult().Graph), "Context must survive save/load.");
+            stream.Position = 0; Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), files.LoadAsync(stream).GetAwaiter().GetResult().Graph), "Context must survive save/load.");
             File.WriteAllBytes(Path.Combine(directory, sample + "-context.lfxproj"), stream.ToArray());
             var outdated = System.Text.Json.Nodes.JsonNode.Parse(stream.ToArray())!; outdated["FormatVersion"] = 2;
             using var oldStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(outdated.ToJsonString()));

@@ -88,6 +88,9 @@ internal static class EmissionGraphTests
         var history = new UndoRedoManager();
         var workspace = new GraphWorkspaceViewModel(history);
         workspace.InitializeFromSnapshot(graph);
+        // Loading normalizes the document (a GPU Particle gets one renderer node per sprite step), so Undo
+        // returns to the loaded graph, not to the raw migration result.
+        var loaded = workspace.CreateSnapshot();
         var owner = workspace.Nodes.Single(n => n.Id == systemId);
         Require(owner.Definition.InputPorts!.All(p => p.Id is not "burstTrigger" and not "burstCount"), "Legacy Burst pins must be removed.");
         Require(owner.InlineParameters.All(p => p.Id is not "rate" and not "burst" and not "burstCount"), "Legacy parameters must be hidden.");
@@ -97,7 +100,7 @@ internal static class EmissionGraphTests
         workspace.SetParameter(burst, "value", JsonSerializer.SerializeToElement(7d));
         var changed = workspace.CreateSnapshot();
         Require(history.Undo(), "Emission edits must support Undo.");
-        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), graph), "Undo must restore the emission graph.");
+        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), loaded), "Undo must restore the emission graph.");
         Require(history.Redo() && GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), changed), "Redo must restore the edit.");
         var input = workspace.CreateNode(new GraphNodeKind("GroupInputFloat"));
         input.Name = "Game intensity";
@@ -111,9 +114,9 @@ internal static class EmissionGraphTests
         var files = new ProjectFileService();
         files.SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
-        var loaded = files.LoadAsync(stream).GetAwaiter().GetResult();
-        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), loaded.Graph), "Emission must survive project save/load.");
-        workspace.PasteSnapshot(loaded.Graph, 400, 0);
+        var reloaded = files.LoadAsync(stream).GetAwaiter().GetResult();
+        Require(GraphSnapshot.ContentEquals(workspace.CreateSnapshot(), reloaded.Graph), "Emission must survive project save/load.");
+        workspace.PasteSnapshot(reloaded.Graph, 400, 0);
         GraphValidator.ValidateDocument(workspace.CreateSnapshot());
     }
 
