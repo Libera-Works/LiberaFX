@@ -1,0 +1,62 @@
+// #139 Render View rules and the World Field consumer matrix through the C ABI (liberafx/LbInteropRenderViews.h).
+#include "LbInteropInternal.h"
+#include "liberafx/LbInteropRenderViews.h"
+#include "liberafx/LbRenderViews.h"
+#include "liberafx/LbWorldFieldPack.h"
+
+#include <string_view>
+
+namespace {
+
+auto text(const char* data, uint64_t length, std::string_view& out) -> bool
+{
+    if (length && !data) return false;
+    if (length > SIZE_MAX) return false;
+    out = std::string_view(data ? data : "", static_cast<std::size_t>(length));
+    return true;
+}
+
+} // namespace
+
+extern "C" {
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_view_valid_name(const char* name, uint64_t length, uint32_t* outValid)
+{
+    auto value = std::string_view{};
+    if (!outValid || !text(name, length, value)) return LIBERA_INVALID_ARGUMENT;
+    *outValid = liberafx::render_views::validName(value) ? 1u : 0u;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_view_camera_draws(const char* scopeView, uint64_t scopeViewLength,
+    const char* cameraViews, uint64_t cameraViewsLength, uint32_t* outDraws)
+{
+    auto scope = std::string_view{}, camera = std::string_view{};
+    if (!outDraws || !text(scopeView, scopeViewLength, scope) || !text(cameraViews, cameraViewsLength, camera))
+        return LIBERA_INVALID_ARGUMENT;
+    *outDraws = liberafx::render_views::cameraDraws(scope, camera) ? 1u : 0u;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_view_stereo_centre(const double left[16], const double right[16],
+    double out[16])
+{
+    return liberafx::interop_detail::toLiberaResult(liberafx::render_views::stereoCentre(left, right, out));
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_view_same(const double a[16], const double aProjection[4],
+    const double b[16], const double bProjection[4], double tolerance, uint32_t* outSame)
+{
+    if (!a || !aProjection || !b || !bProjection || !outSame) return LIBERA_INVALID_ARGUMENT;
+    *outSame = liberafx::render_views::sameView(a, aProjection, b, bProjection, tolerance) ? 1u : 0u;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_world_field_set_consumer_matrix(uint32_t* words, uint32_t wordCount,
+    const double matrix[16])
+{
+    return liberafx::world_field_pack::setConsumerMatrix(words, wordCount, matrix) ? LIBERA_OK
+                                                                                     : LIBERA_INVALID_ARGUMENT;
+}
+
+} // extern "C"

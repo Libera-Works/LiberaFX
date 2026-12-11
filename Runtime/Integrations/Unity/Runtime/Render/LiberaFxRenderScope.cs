@@ -671,25 +671,16 @@ namespace LiberaFx.Unity
         }
 
         // Writes a consumer's Draw Matrix (effect space) and its inverse into a world_field::pack header
-        // (words 2..13 and 14..25), as liberafx/LbWorldFieldPack.h. False when singular or not finite.
-        internal static bool SetWorldFieldConsumerMatrix(uint[] words, int count, Matrix4x4 m)
+        // (libera_world_field_set_consumer_matrix, liberafx/LbWorldFieldPack.h). False when singular or not finite.
+        internal static unsafe bool SetWorldFieldConsumerMatrix(uint[] words, int count, Matrix4x4 m)
         {
-            if (words == null || count < 32) return false;
-            var d = (double)m.m00 * ((double)m.m11 * m.m22 - (double)m.m12 * m.m21)
-                - (double)m.m01 * ((double)m.m10 * m.m22 - (double)m.m12 * m.m20)
-                + (double)m.m02 * ((double)m.m10 * m.m21 - (double)m.m11 * m.m20);
-            if (double.IsNaN(d) || double.IsInfinity(d) || Math.Abs(d) < 1e-20) return false;
-            var inverse = m.inverse;
-            for (var row = 0; row < 3; row++)
+            if (words == null || count < 0 || count > words.Length) return false;
+            var matrix = stackalloc double[16];
+            for (var row = 0; row < 4; row++)
                 for (var column = 0; column < 4; column++)
-                {
-                    var forward = m[row, column];
-                    var backward = inverse[row, column];
-                    if (float.IsNaN(forward) || float.IsInfinity(forward) || float.IsNaN(backward) || float.IsInfinity(backward)) return false;
-                    words[2 + row * 4 + column] = BitConverter.ToUInt32(BitConverter.GetBytes(forward), 0);
-                    words[14 + row * 4 + column] = BitConverter.ToUInt32(BitConverter.GetBytes(backward), 0);
-                }
-            return true;
+                    matrix[row * 4 + column] = m[row, column];
+            fixed (uint* data = words)
+                return Native.libera_world_field_set_consumer_matrix(data, (uint)count, matrix) == NativeResult.Ok;
         }
 
         // FNV-1a over the scope's container, instance id and the program's node id.

@@ -367,6 +367,23 @@ namespace LiberaFx.Unity
         }
     }
 
+    // #139 liberafx/LbInteropParticleSprite.h.
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeParticleSpriteSample
+    {
+        public uint structSize, cell;
+        public fixed double uv[4];
+        public double x, y, rotation, scaleX, scaleY;
+        public fixed double nextUv[4];
+        public double blend, framePosition, frameCount, phase;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeParticleSpriteAnimationInfo
+    {
+        public uint structSize, partCount, gpuCompatible, reserved;
+    }
+
     internal static unsafe class Native
     {
 #if UNITY_IOS && !UNITY_EDITOR
@@ -521,6 +538,18 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_spawnable_host_cpu_field_read(ulong host, byte* containerId, ulong instance, uint field, uint first, NativeCpuParticleSnapshot* output, uint capacity, out uint written);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_world_field_gpu_data(ulong host, byte* containerId, ulong instance, uint* output, uint capacity, out uint words);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_world_field_set_consumer_matrix(uint* words, uint wordCount, double* matrix);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_particle_sprite_animation_create(double* values, ulong valueCount, uint partCount, out IntPtr animation);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern void libera_particle_sprite_animation_destroy(IntPtr animation);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_particle_sprite_animation_info(IntPtr animation, ref NativeParticleSpriteAnimationInfo info);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_particle_sprite_animation_texture_matches(IntPtr animation, uint width, uint height, out uint matches);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_particle_sprite_animation_sample(IntPtr animation, uint part, double age, uint frameBlend, ref NativeParticleSpriteSample sample);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_gpu_field_source(ulong host, uint source, IntPtr* tags, uint tagCount, double* points, ulong* ids, uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
