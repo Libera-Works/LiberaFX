@@ -293,6 +293,20 @@ public:
     void set_camera_cut_distance(double metres) { cameraCutDistance_ = metres >= 0 && std::isfinite(metres) ? metres : 10; }
     double get_camera_cut_distance() const { return cameraCutDistance_; }
     void set_camera_view(const String& view, const NodePath& camera);
+    // #128 Owner Discontinuity (LiberaFxGodotPlayerDiscontinuity.cpp): a reported jump of the owner (or camera) is
+    // published once, before the next advance, through the reserved __LFX_DISCONTINUITY* inputs. Several reports in
+    // one frame keep the first previous and the latest next and kind. Game kinds are >= 0 (negatives become 0).
+    void report_owner_discontinuity(const godot::Transform3D& previous, const godot::Transform3D& next, int64_t kind);
+    // previous = the owner transform last published, next = the owner's current global transform.
+    void report_owner_jump(int64_t kind = 0);
+    // Auto-detection, each skipped on the first frame: re-parenting (kind -1), a move farther than
+    // teleport_distance metres in one frame (kind -2, 0 = off) and a Game camera cut (kind -3, camera matrices).
+    void set_detect_reattach(bool value) { detectReattach_ = value; }
+    bool get_detect_reattach() const { return detectReattach_; }
+    void set_teleport_distance(double metres) { teleportDistance_ = metres > 0 && std::isfinite(metres) ? metres : 0; }
+    double get_teleport_distance() const { return teleportDistance_; }
+    void set_detect_camera_cut(bool value) { detectCameraCut_ = value; }
+    bool get_detect_camera_cut() const { return detectCameraCut_; }
 
     godot::Dictionary get_render_stats() const;
 
@@ -329,6 +343,35 @@ public:
     void set_point_set_points(const String& slot, const godot::PackedVector3Array& positions, const godot::PackedColorArray& colors);
 private:
     Result publishOwnerMatrix(SpawnableHost& host) const;
+    // The owner's host transform: the nearest Node3D ancestor's global transform, moved by the preview offset.
+    godot::Transform3D ownerHostTransform() const;
+    // The camera the Game view and the renderers use: camera_path, else the viewport's current Camera3D.
+    Camera3D* gameCamera() const;
+    // #128: detection and the reserved __LFX_DISCONTINUITY* inputs, before every advance (from updateCurrentCamera).
+    Result publishOwnerDiscontinuity(SpawnableHost& host, Camera3D* camera) const;
+    void queueDiscontinuity(const godot::Transform3D& previous, const godot::Transform3D& next, int64_t kind) const;
+    void resetDiscontinuity();
+    struct OwnerDiscontinuity final {
+        bool pending = false;
+        int64_t kind = 0;
+        godot::Transform3D previous, next;
+    };
+    struct DiscontinuityWatch final {
+        bool primed = false; // false until the first frame was seen: detection is skipped on it
+        godot::ObjectID parent;
+        godot::Transform3D owner;
+        bool hasCamera = false;
+        godot::Transform3D camera;
+    };
+    mutable OwnerDiscontinuity discontinuity_;
+    mutable DiscontinuityWatch discontinuityWatch_;
+    // Set by _process when the shared queue refuses a frame and advance() publishes the same frame again: the flag
+    // already written for this frame is written once more instead of consuming new reports.
+    mutable bool repeatDiscontinuity_ = false;
+    mutable double lastDiscontinuityFlag_ = 0;
+    bool detectReattach_ = true;
+    double teleportDistance_ = 0;
+    bool detectCameraCut_ = true;
     // #112: the root Post Process Screens seen by the drawing camera, after every advance
     // (LiberaFxGodotPlayerPostProcess.cpp).
     Result publishPostProcess(SpawnableHost& host) const;

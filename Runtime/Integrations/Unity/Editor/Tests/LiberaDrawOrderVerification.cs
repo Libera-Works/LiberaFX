@@ -140,12 +140,26 @@ namespace LiberaFx.Unity.Editor
             }
             // Fixed box in the owner's space: owner at (10, 0, 0), identity basis.
             var ownerSpace = Matrix4x4.Translate(new Vector3(10, 0, 0));
-            var box = fixedSort.TrueBounds(new Bounds(), ownerSpace);
+            var cameraSpace = LiberaFxDrawSort.CameraSpace(new Vector3(0, 5, -20), Matrix4x4.identity);
+            var box = fixedSort.TrueBounds(new Bounds(), ownerSpace, cameraSpace);
             Check(Close(box.center, new Vector3(10, 2, 0)) && Close(box.extents, new Vector3(6, 6, 6)),
                 "Fixed bounds = centre and half size + padding in the owner's space: " + box);
             var measured = new Bounds(new Vector3(1, 1, 1), new Vector3(2, 2, 2));
-            Check(Close(auto.TrueBounds(measured, ownerSpace).extents, new Vector3(1.5f, 1.5f, 1.5f)), "Auto bounds grow by the padding.");
-            Check(absent.TrueBounds(measured, ownerSpace) == measured, "Without package bounds the engine's box is kept.");
+            Check(Close(auto.TrueBounds(measured, ownerSpace, cameraSpace).extents, new Vector3(1.5f, 1.5f, 1.5f)), "Auto bounds grow by the padding.");
+            Check(absent.TrueBounds(measured, ownerSpace, cameraSpace) == measured, "Without package bounds the engine's box is kept.");
+            // #128 Camera bounds: the same box at the view's position, effect axes (no owner rotation), effect units.
+            var cameraSort = LiberaFxDrawSort.Read(new LiberaFxRenderTargetPayload { kind = "framebuffer" },
+                new LiberaFxBoundsPayload { mode = "camera", padding = 1, center = new[] { 0, 2.0, 0 }, extent = new[] { 5.0, 3, 5 } },
+                groups, "camera");
+            Check(cameraSort.mode == LiberaFxBoundsMode.Camera && cameraSort.extent == new Vector3(5, 3, 5), "Camera bounds parse.");
+            var rotatedOwner = Matrix4x4.TRS(new Vector3(10, 0, 0), Quaternion.Euler(0, 45, 0), Vector3.one);
+            var cameraBox = cameraSort.TrueBounds(new Bounds(), rotatedOwner, cameraSpace);
+            Check(Close(cameraBox.center, new Vector3(0, 7, -20)) && Close(cameraBox.extents, new Vector3(6, 4, 6)),
+                "Camera bounds = centre and half size + padding at the view, world axes: " + cameraBox);
+            var unitSpace = LiberaFxDrawSort.CameraSpace(new Vector3(0, 0, 0), Matrix4x4.Scale(new Vector3(100, 100, 100)));
+            var unitBox = cameraSort.TrueBounds(new Bounds(), ownerSpace, unitSpace);
+            Check(Close(unitBox.center, new Vector3(0, 200, 0)) && Close(unitBox.extents, new Vector3(600, 400, 600)),
+                "Camera bounds convert effect metres to world units: " + unitBox);
             // Sort bounds: centred on the anchor shifted order x 1 mm toward the camera, containing the true box.
             var cameraObject = new GameObject("Draw order arithmetic camera");
             try

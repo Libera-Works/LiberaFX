@@ -1,6 +1,7 @@
 // Bounds per renderer (docs/design/bounds.md, #133): the package box as an instance's custom AABB.
 #include "LiberaFxGodotBounds.h"
 
+#include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -53,8 +54,9 @@ auto read(const godot::Dictionary& renderer) -> Box
     const auto mode = bounds.get("mode", godot::Variant{});
     if (mode.get_type() != godot::Variant::STRING) return box;
     const auto text = godot::String(mode);
-    if (text != "auto" && text != "fixed") return box;
-    box.fixed = text == "fixed";
+    if (text != "auto" && text != "fixed" && text != "camera") return box;
+    box.camera = text == "camera";
+    box.fixed = text == "fixed" || box.camera;
     if (!finite(bounds.get("padding", 0), box.padding) || box.padding < 0) return {};
     if (box.fixed)
     {
@@ -80,6 +82,10 @@ auto ownerOf(const godot::Node* start, const CoordinateBasis& coordinates) -> Ow
             break;
         }
     }
+    owner.camera = owner.transform.origin;
+    auto* viewport = start && start->is_inside_tree() ? start->get_viewport() : nullptr;
+    if (const auto* camera = viewport ? viewport->get_camera_3d() : nullptr; camera && camera->is_inside_tree())
+        owner.camera = camera->get_global_transform().origin;
     return owner;
 }
 
@@ -96,13 +102,14 @@ auto resolve(const Box& box, const Owner& owner, const godot::Transform3D& insta
     auto result = measured;
     if (box.fixed)
     {
-        // The eight corners in the owner's host space, then in the instance's space.
+        // The eight corners in the owner's host space (Camera: world axes at the camera), then in the instance's space.
         auto center = godot::Vector3{}, extent = godot::Vector3{};
         if (!toHost(owner.coordinates, SpatialValueKind::Position, box.center, center) ||
             !toHost(owner.coordinates, SpatialValueKind::Vector, box.extent, extent))
             return false;
         extent = extent.abs();
-        const auto toInstance = instance.affine_inverse() * owner.transform;
+        const auto frame = box.camera ? godot::Transform3D(godot::Basis(), owner.camera) : owner.transform;
+        const auto toInstance = instance.affine_inverse() * frame;
         for (auto corner = 0; corner < 8; ++corner)
         {
             const auto local = center + godot::Vector3((corner & 1) ? extent.x : -extent.x,

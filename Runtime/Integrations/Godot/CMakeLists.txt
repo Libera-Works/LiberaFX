@@ -20,6 +20,7 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodot.cpp
     src/Player/LiberaFxGodotPlayer.cpp
     src/Player/LiberaFxGodotPlayerGameIo.cpp
+    src/Player/LiberaFxGodotPlayerDiscontinuity.cpp
     src/Player/LiberaFxGodotPlayerBindings.cpp
     src/Player/LiberaFxGodotPlayerPointSets.cpp
     src/Player/LiberaFxGodotPlayerPointSetCurves.cpp

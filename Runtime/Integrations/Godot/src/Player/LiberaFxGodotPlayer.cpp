@@ -127,6 +127,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     if (result == Result::Ok) result = candidate->packageHost->setTimeScale(timeScale_);
     if (result == Result::Ok) result = supplyPointSetMeshes(*candidate->packageHost);
     if (result == Result::Ok) {
+        resetDiscontinuity(); // #128: a new playback starts without reports; its first frame primes detection
         result = updateCurrentCamera(*candidate->packageHost);
     }
     if (result == Result::Ok) {
@@ -429,13 +430,7 @@ Result LiberaEffectPlayer::publishOwnerMatrix(SpawnableHost& host) const
     if (!hasOwnerPort && !hasPostProcess) {
         return Result::Ok;
     }
-    auto owner = godot::Transform3D{};
-    auto* ancestor = get_parent();
-    while (ancestor && !Object::cast_to<godot::Node3D>(ancestor) && !Object::cast_to<godot::Viewport>(ancestor))
-        ancestor = ancestor->get_parent();
-    if (const auto* spatial = Object::cast_to<godot::Node3D>(ancestor); spatial && spatial->is_inside_tree())
-        owner = spatial->get_global_transform();
-    owner.origin += owner.basis.xform(previewOffset_);
+    const auto owner = ownerHostTransform();
     double matrix[16]{};
     for (auto row = 0; row < 3; ++row) {
         for (auto column = 0; column < 3; ++column) matrix[row * 4 + column] = owner.basis.rows[row][column];
@@ -487,8 +482,10 @@ void LiberaEffectPlayer::_process(double delta)
         const auto input = updateCurrentCamera(*playback_->packageHost);
         if (input == Result::Ok && std::isfinite(time) && delta >= 0 &&
             shared_world()->queue(*this, playbackGeneration_, time, delta)) { return; }
+        repeatDiscontinuity_ = input == Result::Ok; // advance() publishes this frame again (#128)
     }
     const auto result = advance(delta);
+    repeatDiscontinuity_ = false;
     if (cpuPlayback && result != code(Result::Ok)) {
         godot::UtilityFunctions::push_error(
             String("Libera FX CPU package advance failed: ") + String::num_int64(result));
@@ -498,16 +495,7 @@ void LiberaEffectPlayer::_process(double delta)
 
 Result LiberaEffectPlayer::updateCurrentCamera(SpawnableHost& host) const
 {
-    auto* camera = static_cast<Camera3D*>(nullptr);
-    if (!cameraPath_.is_empty()) {
-        camera = godot::Object::cast_to<Camera3D>(get_node_or_null(cameraPath_));
-    }
-    if (!camera) {
-        auto* viewport = get_viewport();
-        if (viewport) {
-            camera = viewport->get_camera_3d();
-        }
-    }
+    auto* camera = gameCamera();
     auto result = publishLiberaCameraViews(host, [&](const std::string& view) -> Camera3D* {
         if (view == "Game") return camera;
         if (view == "Menu" && !menuCameraPath_.is_empty())
@@ -516,6 +504,7 @@ Result LiberaEffectPlayer::updateCurrentCamera(SpawnableHost& host) const
         return found == cameraViews_.end() ? nullptr : godot::Object::cast_to<Camera3D>(get_node_or_null(found->second));
     }, &lastViewPositions_, cameraCutDistance_);
     if (result == Result::Ok) result = publishOwnerMatrix(host);
+    if (result == Result::Ok) result = publishOwnerDiscontinuity(host, camera);
     return result == Result::Ok ? publishPointSetPoses(host) : result;
 }
 

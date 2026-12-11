@@ -226,7 +226,7 @@ namespace LiberaFx.Unity
         internal int? drawOrder;
         internal ulong stableId { get; private set; }
         internal bool enabled;
-        // #135: a camera's frustum held CullBounds since the renderer last asked (TakeSeen).
+        // #135: a camera's frustum held CullBoundsFor(camera) since the renderer last asked (TakeSeen).
         internal bool seen;
         internal Bounds worldBounds;
         internal Transform owner;
@@ -312,15 +312,16 @@ namespace LiberaFx.Unity
             worldBounds = bounds;
         }
 
-        // The renderer's true box (its own measured box, Auto with padding, or the Fixed box).
-        internal Bounds CullBounds => ReferenceEquals(sort, LiberaFxDrawSort.None) ? worldBounds
-            : sort.TrueBounds(worldBounds, LiberaFxDrawSort.OwnerSpace(owner, effectToWorld));
+        // The renderer's true box (its own measured box, Auto with padding, the Fixed box, or the Camera box at the
+        // effect's view, #128) when camera draws it.
+        internal Bounds CullBoundsFor(Camera camera) => ReferenceEquals(sort, LiberaFxDrawSort.None) ? worldBounds
+            : sort.TrueBounds(worldBounds, owner, effectToWorld, camera);
 
         // The world bounds Unity gets for camera: centred on the anchor and shifted by the Draw Stack position toward
         // the camera for a sorted (Framebuffer, translucent) draw, else the true box.
         internal Bounds BoundsFor(Camera camera)
         {
-            var box = CullBounds;
+            var box = CullBoundsFor(camera);
             return ReferenceEquals(sort, LiberaFxDrawSort.None) ? box
                 : sort.DrawBounds(box, owner ? owner.position : box.center, camera, material);
         }
@@ -423,7 +424,7 @@ namespace LiberaFx.Unity
                     IsVisibleTo(submission, camera))
                 {
                     // #135: what Unity's culling will test with the same box.
-                    if (!submission.seen && GeometryUtility.TestPlanesAABB(frustum, submission.CullBounds)) submission.seen = true;
+                    if (!submission.seen && GeometryUtility.TestPlanesAABB(frustum, submission.CullBoundsFor(camera))) submission.seen = true;
                     ordered.Add(new LiberaFxRenderOrdering.Entry(submission, camera));
                 }
             }
@@ -522,10 +523,10 @@ namespace LiberaFx.Unity
             {
                 visited[instanceIndices[index]] = true;
             }
-            var combinedBounds = ordered[instanceIndices[0]].submission.CullBounds;
+            var combinedBounds = ordered[instanceIndices[0]].submission.CullBoundsFor(camera);
             for (var index = 1; index < count; index++)
             {
-                combinedBounds.Encapsulate(ordered[instanceIndices[index]].submission.CullBounds);
+                combinedBounds.Encapsulate(ordered[instanceIndices[index]].submission.CullBoundsFor(camera));
             }
             if (scriptableRenderPipeline)
             {

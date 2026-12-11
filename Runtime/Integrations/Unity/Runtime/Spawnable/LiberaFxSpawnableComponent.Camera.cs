@@ -45,9 +45,40 @@ namespace LiberaFx.Unity
             if (camera) namedViews[view] = camera; else namedViews.Remove(view);
         }
 
+        /// <summary>
+        /// The Game view position this effect published this frame (Camera bounds, #128), else the camera it would
+        /// publish now.
+        /// </summary>
+        internal bool TryGetGameViewPosition(out Vector3 position)
+        {
+            if (lastViewPositions.TryGetValue("Game", out position)) return true;
+            var camera = ResolveEffectCamera();
+            position = camera != null ? camera.transform.position : default;
+            return camera != null;
+        }
+
+        // A view cut: another camera than last frame, or a move farther than CameraCutDistance metres.
+        private bool IsCameraCut(Camera previousCamera, Vector3 previousPosition, Camera camera, double metres) =>
+            previousCamera != camera || (camera.transform.position - previousPosition).magnitude / metres > CameraCutDistance;
+
+        // A host-space transform as Game I/O Matrix lanes (row-major, columns Right, Up, Forward, Position) in effect space.
+        private static double[] EffectTransformLanes(NativeSpawnableHost current, Matrix4x4 matrix)
+        {
+            var host = new double[16];
+            for (var row = 0; row < 4; ++row)
+            for (var column = 0; column < 4; ++column)
+                host[row * 4 + column] = matrix[row, column];
+            return current.CoordinateBasis.Convert(SpatialValueKind.Transform, false, host);
+        }
+
+        // The unscaled camera transform the camera properties publish.
+        private static Matrix4x4 CameraTransform(Camera camera) =>
+            Matrix4x4.TRS(camera.transform.position, camera.transform.rotation, Vector3.one);
+
         private void BindCurrentCamera(NativeSpawnableHost current)
         {
             cameraPorts.Clear();
+            ResetOwnerDiscontinuity();
             for (var index = 0u; ; ++index)
             {
                 var result = current.GetGameIoPortName(index, out var name);
@@ -56,6 +87,7 @@ namespace LiberaFx.Unity
                     return;
                 }
                 NativeInstance.Check(result);
+                if (BindDiscontinuityPort(name)) continue;
                 if (!name.StartsWith(CameraPrefix, StringComparison.Ordinal)) continue;
                 var dot = name.IndexOf('.');
                 var baseName = dot < 0 ? name : name.Substring(0, dot);
@@ -139,10 +171,9 @@ namespace LiberaFx.Unity
                     cut = false;
                     if (camera)
                     {
-                        var position = camera.transform.position;
-                        cut = lastViewCameras.TryGetValue(port.View, out var previousCamera) && previousCamera != camera ||
+                        cut = lastViewCameras.TryGetValue(port.View, out var previousCamera) &&
                               lastViewPositions.TryGetValue(port.View, out var previous) &&
-                              (position - previous).magnitude / metres > CameraCutDistance;
+                              IsCameraCut(previousCamera, previous, camera, metres);
                     }
                 }
                 NativeResult result;
@@ -151,15 +182,8 @@ namespace LiberaFx.Unity
                     case CameraField.Matrix:
                     {
                         // Unscaled camera transform; without a camera the matrix is all zero.
-                        var matrix = camera
-                            ? Matrix4x4.TRS(camera.transform.position, camera.transform.rotation, Vector3.one)
-                            : Matrix4x4.zero;
-                        var host = new double[16];
-                        for (var row = 0; row < 4; ++row)
-                        for (var column = 0; column < 4; ++column)
-                            host[row * 4 + column] = matrix[row, column];
-                        var canonical = camera ? current.CoordinateBasis.Convert(SpatialValueKind.Transform, false, host) : host;
-                        Array.Copy(canonical, cameraLanes, 16);
+                        if (camera) Array.Copy(EffectTransformLanes(current, CameraTransform(camera)), cameraLanes, 16);
+                        else Array.Clear(cameraLanes, 0, 16);
                         result = current.SetGameProperty(port.Name, cameraLanes);
                         break;
                     }

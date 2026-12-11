@@ -39,6 +39,22 @@ using godot::PackedByteArray;
 using godot::PackedFloat64Array;
 using godot::String;
 
+// A host transform as the 16 effect-space lanes the package reads (row-major, column vectors, translation in the
+// 4th column, effect axes and metres): the convention of __LFX_CAMERA, OwnerMatrix and __LFX_DISCONTINUITY_*.
+inline Result effectTransformLanes(const CoordinateBasis& basis, const godot::Transform3D& transform,
+    std::array<double, 16>& lanes)
+{
+    lanes = {};
+    for (auto row = 0; row < 3; ++row) {
+        for (auto column = 0; column < 3; ++column) {
+            lanes[row * 4 + column] = transform.basis.rows[row][column];
+        }
+        lanes[row * 4 + 3] = transform.origin[row];
+    }
+    lanes[15] = 1;
+    return convertCoordinates(basis, SpatialValueKind::Transform, false, lanes.data(), lanes.size(), lanes.data());
+}
+
 // Named camera views (#94, docs/design/camera-views.md). Per view the package may declare the world transform
 // (16 lanes, row-major, column vectors), Valid, Projection (mode 0 perspective / 1 orthographic, vertical FOV in
 // radians or orthographic height in metres, aspect, near) and Cut. The Game view uses the base names; another view V
@@ -82,16 +98,8 @@ inline Result publishLiberaCameraViews(SpawnableHost& host, Resolve&& resolve,
         if (base == prefix) {
             auto lanes = std::array<double, 16>{};
             if (camera) {
-                const auto transform = camera->get_global_transform().orthonormalized();
-                for (auto row = 0; row < 3; ++row) {
-                    for (auto column = 0; column < 3; ++column) {
-                        lanes[row * 4 + column] = transform.basis.rows[row][column];
-                    }
-                    lanes[row * 4 + 3] = transform.origin[row];
-                }
-                lanes[15] = 1;
-                const auto converted = convertCoordinates(host.coordinateBasis(), SpatialValueKind::Transform, false,
-                    lanes.data(), lanes.size(), lanes.data());
+                const auto converted = effectTransformLanes(host.coordinateBasis(),
+                    camera->get_global_transform().orthonormalized(), lanes);
                 if (converted != Result::Ok) return converted;
             }
             result = host.setGameProperty(port.name.c_str(), lanes.data(), lanes.size());

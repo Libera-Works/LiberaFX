@@ -21,7 +21,8 @@ namespace LiberaFx.Unity
         public int globalOrder;
     }
 
-    internal enum LiberaFxBoundsMode { Engine, Auto, Fixed }
+    // Camera (#128): the authored box centred on the effect's Game view position, effect axes, refreshed every frame.
+    internal enum LiberaFxBoundsMode { Engine, Auto, Fixed, Camera }
 
     /// <summary>
     /// A renderer's draw order and bounds (docs/design/sort-order.md §2 Unity row, bounds.md §3). Unity sorts
@@ -118,11 +119,12 @@ namespace LiberaFx.Unity
             {
                 if (bounds.mode == "auto") mode = LiberaFxBoundsMode.Auto;
                 else if (bounds.mode == "fixed") mode = LiberaFxBoundsMode.Fixed;
+                else if (bounds.mode == "camera") mode = LiberaFxBoundsMode.Camera;
                 else throw new InvalidOperationException(label + " has an unknown bounds mode '" + bounds.mode + "'.");
                 if (!Finite(bounds.padding) || bounds.padding < 0)
                     throw new InvalidOperationException(label + " bounds padding must be finite and not negative.");
                 padding = (float)bounds.padding;
-                if (mode == LiberaFxBoundsMode.Fixed)
+                if (mode == LiberaFxBoundsMode.Fixed || mode == LiberaFxBoundsMode.Camera)
                 {
                     center = Vector(bounds.center, label + " bounds center");
                     extent = Vector(bounds.extent, label + " bounds half size");
@@ -155,10 +157,42 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>
-        /// The renderer's true world box: the engine's own box (Engine), the measured box grown by the padding (Auto),
-        /// or the Fixed box grown by the padding. ownerSpace maps the scope owner's space to Unity world (OwnerSpace).
+        /// The camera box's space (#128, bounds.md): effect axes and units (the linear part of effectToWorld, no owner
+        /// rotation) with the origin at the view's world position, so a Camera box centred at 0 sits at the camera.
         /// </summary>
-        internal Bounds TrueBounds(Bounds measured, Matrix4x4 ownerSpace)
+        internal static Matrix4x4 CameraSpace(Vector3 viewPosition, Matrix4x4 effectToWorld)
+        {
+            var linear = effectToWorld;
+            linear.SetColumn(3, new Vector4(0, 0, 0, 1));
+            return Matrix4x4.Translate(viewPosition) * linear;
+        }
+
+        /// <summary>
+        /// The view a Camera box follows, in Unity world: the Game view camera the effect publishes (the camera its
+        /// Camera Wrap draws around), else the drawing camera, else Camera.main, else the owner.
+        /// </summary>
+        internal static Vector3 ViewPosition(Transform owner, Camera drawing)
+        {
+            var effect = owner ? owner.GetComponentInParent<LiberaFxSpawnableComponent>(true) : null;
+            if (effect && effect.TryGetGameViewPosition(out var position)) return position;
+            var camera = drawing ? drawing : Camera.main;
+            return camera ? camera.transform.position : owner ? owner.position : Vector3.zero;
+        }
+
+        /// <summary>
+        /// The renderer's true world box for owner (the scope owner) drawn by drawing: the Camera box needs the view
+        /// position, looked up only in that mode.
+        /// </summary>
+        internal Bounds TrueBounds(Bounds measured, Transform owner, Matrix4x4 effectToWorld, Camera drawing) =>
+            TrueBounds(measured, OwnerSpace(owner, effectToWorld), mode == LiberaFxBoundsMode.Camera
+                ? CameraSpace(ViewPosition(owner, drawing), effectToWorld) : Matrix4x4.identity);
+
+        /// <summary>
+        /// The renderer's true world box: the engine's own box (Engine), the measured box grown by the padding (Auto),
+        /// the Fixed box grown by the padding, or the Camera box grown by the padding. ownerSpace maps the scope
+        /// owner's space to Unity world (OwnerSpace); cameraSpace maps the camera box's space (CameraSpace).
+        /// </summary>
+        internal Bounds TrueBounds(Bounds measured, Matrix4x4 ownerSpace, Matrix4x4 cameraSpace)
         {
             switch (mode)
             {
@@ -166,8 +200,10 @@ namespace LiberaFx.Unity
                     if (padding > 0) measured.extents += Spread(ownerSpace, new Vector3(padding, padding, padding));
                     return measured;
                 case LiberaFxBoundsMode.Fixed:
+                case LiberaFxBoundsMode.Camera:
+                    var space = mode == LiberaFxBoundsMode.Camera ? cameraSpace : ownerSpace;
                     var half = extent + new Vector3(padding, padding, padding);
-                    return new Bounds(ownerSpace.MultiplyPoint3x4(center), 2 * Spread(ownerSpace, half));
+                    return new Bounds(space.MultiplyPoint3x4(center), 2 * Spread(space, half));
                 default:
                     return measured;
             }

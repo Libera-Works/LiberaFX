@@ -224,6 +224,22 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("get_camera_cut_distance"), &LiberaEffectPlayer::get_camera_cut_distance);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::FLOAT, "camera_cut_distance"), "set_camera_cut_distance", "get_camera_cut_distance");
     godot::ClassDB::bind_method(godot::D_METHOD("set_camera_view", "view", "camera"), &LiberaEffectPlayer::set_camera_view);
+    // #128 Owner Discontinuity (kept last: the group holds every property added after it).
+    godot::ClassDB::bind_method(godot::D_METHOD("report_owner_discontinuity", "previous", "next", "kind"),
+        &LiberaEffectPlayer::report_owner_discontinuity);
+    godot::ClassDB::bind_method(godot::D_METHOD("report_owner_jump", "kind"), &LiberaEffectPlayer::report_owner_jump,
+        DEFVAL(0));
+    godot::ClassDB::bind_method(godot::D_METHOD("set_detect_reattach", "enabled"), &LiberaEffectPlayer::set_detect_reattach);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_detect_reattach"), &LiberaEffectPlayer::get_detect_reattach);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_teleport_distance", "metres"), &LiberaEffectPlayer::set_teleport_distance);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_teleport_distance"), &LiberaEffectPlayer::get_teleport_distance);
+    godot::ClassDB::bind_method(godot::D_METHOD("set_detect_camera_cut", "enabled"), &LiberaEffectPlayer::set_detect_camera_cut);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_detect_camera_cut"), &LiberaEffectPlayer::get_detect_camera_cut);
+    ADD_GROUP("Owner Discontinuity", "");
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "detect_reattach"), "set_detect_reattach", "get_detect_reattach");
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::FLOAT, "teleport_distance", godot::PROPERTY_HINT_RANGE,
+        "0,10000,0.01,or_greater,suffix:m"), "set_teleport_distance", "get_teleport_distance");
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "detect_camera_cut"), "set_detect_camera_cut", "get_detect_camera_cut");
     ADD_SIGNAL(godot::MethodInfo("game_io_event",
         godot::PropertyInfo(godot::Variant::DICTIONARY, "event")));
     ADD_SIGNAL(godot::MethodInfo("cpu_particle_events_ready"));

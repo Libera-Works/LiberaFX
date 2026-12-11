@@ -559,6 +559,14 @@ namespace LiberaFx.Unity
                 enabled = false;
                 return false;
             }
+            // #128: the Owner Discontinuity pulse and pending report (after the camera: a cut reads the same view).
+            var discontinuityResult = PublishOwnerDiscontinuity(current);
+            if (discontinuityResult != NativeResult.Ok)
+            {
+                FailPlayback(discontinuityResult, "Publishing Owner Discontinuity failed: " + discontinuityResult + ".", current);
+                enabled = false;
+                return false;
+            }
             var poseResult = PublishPointSetPoses(current);
             if (poseResult != NativeResult.Ok)
             {
@@ -647,6 +655,7 @@ namespace LiberaFx.Unity
                     return NativeResult.Ok;
 
                 NativeInstance.Check(PublishCurrentCamera(current));
+                NativeInstance.Check(PublishOwnerDiscontinuity(current));
                 // The first step births the burst: Skeletal Mesh poses and Engine Splines must already be there.
                 NativeInstance.Check(PublishPointSetPoses(current));
                 NativeInstance.Check(current.SetHostQuality(

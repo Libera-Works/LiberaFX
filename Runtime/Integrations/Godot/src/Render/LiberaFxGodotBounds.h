@@ -19,16 +19,20 @@ namespace liberafx::godot_adapter::bounds {
 // the box is the instance's custom AABB in the instance's own space (the draw basis at the sort anchor).
 struct Box final {
     bool present = false; // absent or malformed: the engine's own bounds (older packages)
-    bool fixed = false;
+    bool fixed = false; // Fixed or Camera: a fixed-size box from the package
+    bool camera = false; // Camera (#128): the box sits at the drawing camera on effect axes, no owner rotation
     double padding = 0; // metres on every side
-    std::array<double, 3> center{}; // Fixed: centre and half size, metres, in the scope owner's effect space
+    // Fixed: centre and half size, metres, in the scope owner's effect space. Camera: the same around the camera.
+    std::array<double, 3> center{};
     std::array<double, 3> extent{};
 };
 
 // The scope owner's frame: its host transform (the nearest Node3D at or above the effect, the sort anchor's node)
-// and the coordinate basis that maps effect metres into it.
+// and the coordinate basis that maps effect metres into it. camera: the drawing camera's world position (the
+// viewport's current Camera3D; the owner's position without one), refreshed with the owner on every update.
 struct Owner final {
     godot::Transform3D transform;
+    godot::Vector3 camera;
     CoordinateBasis coordinates = CoordinateBasis::godot();
 };
 
@@ -36,7 +40,7 @@ auto read(const godot::Dictionary& renderer) -> Box;
 auto ownerOf(const godot::Node* start, const CoordinateBasis& coordinates) -> Owner;
 
 // The box to give an instance whose transform is `instance`: Fixed = centre +- half size in the owner's space,
-// re-expressed in the instance's space and grown by the padding; Auto = measured (in the instance's space) grown by
+// Camera = centre +- half size on world (effect) axes at the camera position, both re-expressed in the instance's space and grown by the padding; Auto = measured (in the instance's space) grown by
 // the padding; absent = measured. False (and out unchanged) when the box cannot be expressed (singular transforms).
 auto resolve(const Box& box, const Owner& owner, const godot::Transform3D& instance, const godot::AABB& measured,
     godot::AABB& out) -> bool;

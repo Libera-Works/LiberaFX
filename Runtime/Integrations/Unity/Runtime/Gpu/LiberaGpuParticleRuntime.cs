@@ -767,7 +767,7 @@ namespace LiberaFx.Unity
         Bounds SortedBounds(LiberaFxDrawSort sort, Bounds engineBounds, Camera camera, Material material)
         {
             if (ReferenceEquals(sort, LiberaFxDrawSort.None)) return engineBounds;
-            var box = sort.TrueBounds(engineBounds, LiberaFxDrawSort.OwnerSpace(transform, effectToWorld));
+            var box = sort.TrueBounds(engineBounds, transform, effectToWorld, camera);
             return sort.DrawBounds(box, transform.position, camera, material);
         }
 

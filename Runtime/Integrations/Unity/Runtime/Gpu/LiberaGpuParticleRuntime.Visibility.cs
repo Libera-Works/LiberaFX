@@ -34,7 +34,7 @@ namespace LiberaFx.Unity
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);
             var box = ReferenceEquals(drawSort, LiberaFxDrawSort.None) ? engineBounds
-                : drawSort.TrueBounds(engineBounds, LiberaFxDrawSort.OwnerSpace(transform, effectToWorld));
+                : drawSort.TrueBounds(engineBounds, transform, effectToWorld, camera);
             var inView = LiberaFxDrawVisibility.InFrustum(camera, box);
             seenSinceStep |= inView;
             return buildRender || inView;
