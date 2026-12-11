@@ -358,6 +358,7 @@ public static partial class CpuParticleCompilation
         var scalar = GraphNodeDefinition.Find(new("CpuParticleWorldFieldScalar"))!;
         var vector = GraphNodeDefinition.Find(new("CpuParticleWorldFieldVec3"))!;
         var color = GraphNodeDefinition.Find(new("CpuParticleWorldFieldColor"))!;
+        var toVector4 = GraphNodeDefinition.Find(new("ColorToVector4"))!;
         foreach (var field in fields)
         {
             var name = field.Parameters?.FirstOrDefault(parameter => parameter.Id == "field")?.Value is { ValueKind: JsonValueKind.String } value
@@ -370,7 +371,8 @@ public static partial class CpuParticleCompilation
                 var port = edge.SourcePortId ?? "influence";
                 if (!readers.TryGetValue(port, out var reader))
                 {
-                    var (kind, isVector) = port == "color" ? (23, true) : port switch
+                    // Color (#103) and Channels (#100) use the four-lane Color read; Channels then becomes a Vector4.
+                    var (kind, isVector) = port == "color" ? (23, true) : port == "channels" ? (27, true) : port switch
                     {
                         "influence" => (0, false), "inside" => (1, false), "distance" => (2, false), "count" => (3, false),
                         "direction" => (4, true), "nearest" => (7, true), "force" => (10, true),
@@ -379,17 +381,24 @@ public static partial class CpuParticleCompilation
                         "velocity" => (20, true),
                         _ => throw new InvalidDataException($"Unknown World Field output '{port}'.")
                     };
-                    var definition = port == "color" ? color : isVector ? vector : scalar;
+                    var definition = port is "color" or "channels" ? color : isVector ? vector : scalar;
                     reader = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.WorldField.v1:{field.Id:D}:{port}")).AsSpan(0, 16), true);
-                    readers[port] = reader;
                     nodes.Add(new GraphNodeSnapshot(reader, definition.Kind, definition.Name, field.X, field.Y,
                         definition.PortType, definition.PortCategory, Parameters:
                         [
                             new("kind", "int", JsonSerializer.SerializeToElement(kind)),
                             new("field", "int", JsonSerializer.SerializeToElement(index))
                         ]));
+                    if (port == "channels")
+                    {
+                        var conversion = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.WorldField.v1:{field.Id:D}:channels-vector")).AsSpan(0, 16), true);
+                        nodes.Add(new GraphNodeSnapshot(conversion, toVector4.Kind, toVector4.Name, field.X, field.Y, toVector4.PortType, toVector4.PortCategory));
+                        connections.Add(new GraphConnectionSnapshot(reader, conversion, "a", "value"));
+                        reader = conversion;
+                    }
+                    readers[port] = reader;
                 }
-                connections[connections.IndexOf(edge)] = edge with { SourceNodeId = reader, SourcePortId = "value" };
+                connections[connections.IndexOf(edge)] = edge with { SourceNodeId = reader, SourcePortId = port == "channels" ? null : "value" };
             }
             connections.RemoveAll(edge => edge.SourceNodeId == field.Id || edge.TargetNodeId == field.Id);
         }

@@ -208,6 +208,9 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
             var delay = publish ? Number(node, "delay", 0) : 0;
             if (!double.IsFinite(delay) || delay is < 0 or > 1e6) throw new InvalidDataException($"Field '{name}' Delay must be 0 to 1000000 seconds.");
             var forceMode = publish ? Choice(node, "forceMode", 2, name, "Push must be 0 (toward the center), 1 (along Direction) or 2 (swirl)") : 0;
+            // #100 (actor-field.md): Collect External Shapes pushes Out (force mode 0) or Around the shape's axis (2, Vortex).
+            if (kind == WorldFieldKind.CollectExternal && Choice(node, "push", 1, name, "Push must be 0 (out) or 1 (around)") == 1)
+                forceMode = (int)WorldFieldForceMode.Vortex;
             var direction = publish && forceMode != 0 ? Vector(node, "direction", (1, 0, 0)) : (1, 0, 0);
             if (forceMode != 0 && direction is (0, 0, 0)) throw new InvalidDataException($"Field '{name}' Direction must not be zero.");
             var timeShape = publish ? Choice(node, "timeShape", 2, name, "Time must be 0 (always), 1 (burst) or 2 (fade)") : 0;
