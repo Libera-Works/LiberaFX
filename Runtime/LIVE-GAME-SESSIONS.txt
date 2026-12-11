@@ -99,7 +99,9 @@ Apply until an acknowledged list refresh reconciles game state. Cancellation
 does not falsely claim rollback of a command the game may already have applied.
 Disconnect/closing this window never sends destroy or stops game playback.
 
-Focused actual UI/isolated-loopback check (does not launch either engine):
+Focused actual UI/isolated-loopback check (does not launch either engine): the
+.NET suite switch --live-game-editor-ui <artifacts directory> (run-dotnet-suites.sh
+runs it), or standalone:
   $env:LIBERAFX_DATA_ROOT = "$files\app-data"
   dotnet run --project Samples\LiveGameEditorChecks\LiveGameEditorChecks.csproj `
     --artifacts-path "$files\live-editor-build" -- `
@@ -231,7 +233,15 @@ Engine glue (development builds only; shipping builds skip it):
     bindings, then a res:// resource of the kind; a played override binds the
     res:// resources it names); a scene-root marker node with an on-screen line
     and a print on each change (src/Player/LiberaFxGodotAssetOverride.cpp).
-  - Unity: phase B, same three steps (C ABI).
+  - Unity (C ABI): LiberaFxAssetOverride.PlayedPackage() in
+    LiberaFxSpawnableComponent.Play, PrewarmEffect and LiberaFxFluidPool.Prewarm.
+    A transferred package may name engine assets the asset's import never
+    resolved; Play adds them from the same resolver hasAsset uses. hasAsset
+    (appended to the session's engine table) is LiberaFxAssetOverride.GameHasAsset:
+    the endpoint's bindings, every loaded effect asset's resolved bindings and
+    resource overrides, every loaded binding asset, then (editor only) the
+    identity as the importer resolves it. Marker: an on-screen label plus a log
+    line per revision, started by the endpoint and kept across scenes.
 
 Verification
 ------------
@@ -242,8 +252,10 @@ Verification
     limits, the spool operations), liberafx_interop_asset_override_tests (C ABI),
     the minimal adapter's AssetOverride log, .NET --live-game-asset-override (the
     window's Transfer/Revoke against Core's endpoint), Unreal
-    "Libera.Runtime.LiveGame.AssetOverride" and Godot
-    Tests/live_game_asset_override_smoke.gd.
+    "Libera.Runtime.LiveGame.AssetOverride", Godot
+    Tests/live_game_asset_override_smoke.gd and Unity
+    LiberaFxAssetOverrideVerification.RunBatch / RunPlayModeBatch (the real
+    spool endpoint; Play Mode also checks the marker).
   - Compiler subset: liberafx_live_package_tests with the compiler fixtures.
   - Unreal: Automation "Libera.Runtime.LiveGame.ComponentSession" (real Game UWorld,
     component and renderer transforms, replacement actor destruction, rollback,
@@ -253,8 +265,8 @@ Verification
     LiberaFxSourceBatchAcceptanceVerification.RunDebugDrawPayloadBatch.
   - Godot: Tests/live_game_smoke.gd (create, malformed and unsupported
     replacements keep the playback, replays refused, second transfer, destroy).
-  - Editor: Samples/LiveGameEditorChecks drives the Live Game window against an
-    isolated loopback spool (no engine).
+  - Editor: .NET --live-game-editor-ui (also Samples/LiveGameEditorChecks) drives
+    the Live Game window against an isolated loopback spool (no engine).
 The skill .agents/skills/liberafx-local-test-suites has the engine commands.
 
 Usability review task after successful engine builds:

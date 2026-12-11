@@ -206,6 +206,8 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 
 Godot の拡張機能が、完全な例です（`src/Player/LiberaFxGodotAssetOverride.cpp`）。`OS.is_debug_build()` が true のとき（エディターとデバッグ用のエクスポートテンプレート）だけ動きます。`LiberaEffectPlayer.play_package`、`prewarm_package`、`LiberaFxFluidPool.prewarm` は上書きのバイト列を再生します。`LiberaLiveGameEndpoint` はアセットの確認に、自分の `resource_bindings`、シーン内のいずれかの `LiberaEffectPlayer` のバインド、種類の合う `res://` リソースの順で答えます。シーンのルートに置くノードが印を出し、変わるたびにログに出力します。スモークテスト `Tests/live_game_asset_override_smoke.gd` が、本物の受け口を通してこれらをすべて確かめます。
 
+Unity のアダプターは、同じことを C ABI だけで行います（`Runtime/LiveGame/LiberaFxAssetOverride.cs`）。エディターと Development Build で動きます。`LiberaFxSpawnableComponent.Play`、`PrewarmEffect`、`LiberaFxFluidPool.Prewarm` は上書きのバイト列を再生します。セッションのエンジン表の末尾に足した `hasAsset` コールバックは、レンダラーと同じ方法で識別子を解決します。受け口のバインディング、読み込み済みのエフェクトアセットすべての解決済みバインディングとリソース上書き、読み込み済みのバインディングアセットすべて、そして（エディターでは）インポーターと同じ読み方の識別子、の順です。転送されたパッケージが、そのエフェクト自身のインポートで解決されなかったアセットを使っている場合は、Play がそのアセットをバインディングに足します。印は画面のラベルと、変わるたびのログ 1 行で、シーンを読み込み直しても残ります。`LiberaFxAssetOverrideVerification` が、本物の受け口を通してこれを確かめます。
+
 ## アダプターを確かめる
 
 - 自分のコンパイラーとプラットフォームでの **ネイティブテスト**（`ctest`）。

@@ -200,6 +200,8 @@ Shipping builds skip all three steps. The minimal adapter's `--asset-override` m
 
 The Godot extension is a complete example (`src/Player/LiberaFxGodotAssetOverride.cpp`). It runs only when `OS.is_debug_build()` is true (the editor and debug export templates). `LiberaEffectPlayer.play_package`, `prewarm_package` and `LiberaFxFluidPool.prewarm` play the override's bytes. `LiberaLiveGameEndpoint` answers the asset check from its `resource_bindings`, the bindings of any `LiberaEffectPlayer` in the scene, then a `res://` resource of the right kind. A scene-root node shows the marker and prints every change. The smoke test `Tests/live_game_asset_override_smoke.gd` checks all of it through the real endpoint.
 
+The Unity adapter does the same through the C ABI alone (`Runtime/LiveGame/LiberaFxAssetOverride.cs`), in the editor and in Development Builds. `LiberaFxSpawnableComponent.Play`, `PrewarmEffect` and `LiberaFxFluidPool.Prewarm` play the override's bytes. The `hasAsset` callback appended to the session's engine table resolves an identity the way the renderers do: the endpoint's bindings, every loaded effect asset's resolved bindings and resource overrides, every loaded binding asset, then (in the editor) the identity as the importer reads it. If a transferred package names an asset the effect's own import never resolved, Play adds that asset to its bindings. The marker is an on-screen label plus a log line on each change, and it stays across scene loads. `LiberaFxAssetOverrideVerification` checks it through the real endpoint.
+
 ## Verify your adapter
 
 - **Native tests** (`ctest`) on your compiler and platform.

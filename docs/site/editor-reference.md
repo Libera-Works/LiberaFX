@@ -397,6 +397,10 @@ effects created from then on. Disconnecting keeps the overrides.
   game finds the materials, meshes and textures a transferred asset uses in
   the resource bindings of its effects or of the Live Game endpoint, or as
   `res://` resources.
+- Unity: development builds are the editor and Development Builds. The game
+  finds the materials, meshes and textures a transferred asset uses in its
+  binding assets and imported effect assets (in the editor, also in the
+  project).
 
 ### Log, AI Chat, and crash reports
 
