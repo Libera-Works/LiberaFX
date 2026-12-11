@@ -188,6 +188,16 @@ Core owns the whole protocol: the session (slots, generations, a bounded request
 
 Run it only in development builds, after an explicit opt-in, with an existing private absolute folder. `Runtime/LIVE-GAME-SESSIONS.txt` has the trust boundary and the rules; the Godot node `LiberaLiveGameEndpoint` (`src/Player/LiberaFxGodotLiveGame.cpp`) is the shortest engine side to read.
 
+### Asset overrides (tune while playing) {#asset-overrides}
+
+The same link carries a second operation. **Transfer** sends the whole open asset, and the game keeps it as an override of that asset until the process exits (or the editor revokes it). Effects your game creates from the asset afterwards play the transferred package; effects already playing are not touched, and game code does not change. Every exported package names its asset (an identity written on the first save), so Core finds the override from the bytes your engine already loads. Core keeps the registry (process-wide, thread-safe, at most 64 overrides, 16 MiB each, 256 MiB in all) and checks every transfer like any `.lfxp`. It also checks that the target engine matches and that the game project has every engine asset the package references. The endpoint answers `asset-override`, `asset-revoke` and `asset-revoke-all`. Engine glue, development builds only:
+
+1. **Before creating a host from an asset**, ask for the override and play its bytes when there is one. C++: `host::processAssetOverrides().find(bytes, count)` returns the override's package (hold the `shared_ptr` while you read it). C ABI: `libera_asset_override_copy_for_package(bytes, count, destination, capacity, &size)` (`LIBERA_NODE_NOT_FOUND` = play your own bytes; `liberafx/LbInteropAssetOverrides.h`). Do the same where you prewarm or pool for an asset, so the warmed package is the one the next effect plays.
+2. **Answer the missing-asset check**: implement `LiveGameEngine::hasAsset(kind, identity)` (C ABI: the `hasAsset` callback at the end of `LiberaLiveGameEngine`; tables without it accept everything). Resolve the identity as your renderer does. If you answer false, the transfer is refused with a message that names the asset; assets themselves are never transferred.
+3. **Show that an override is active**: while `processAssetOverrides().size()` (C ABI `libera_asset_override_count`) is non-zero, put a marker on screen in development builds. `revision()` changes with every transfer or revoke.
+
+Shipping builds skip all three steps. The minimal adapter's `--asset-override` mode (expected log `AssetOverride.log`) shows the three hosts: one before the transfer, one after it, one after the revoke.
+
 ## Verify your adapter
 
 - **Native tests** (`ctest`) on your compiler and platform.

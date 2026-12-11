@@ -376,6 +376,24 @@ select the instance to update. **Apply active graph — Restart** restarts
 supported playback and resets its elapsed time and state; it does not migrate
 the instance. The panel lists the supported graph restrictions before applying.
 
+**Transfer open asset** tunes while you play. It exports the whole open asset
+for the game's engine and sends it over the same connection. The game keeps it
+as an override of that asset until it exits: effects the game creates from the
+asset after the transfer use the new version, and effects already playing stay
+as they are. Game code does not change, and nothing needs restarting. The list
+below the buttons shows the assets the game plays transferred versions of;
+**Revoke selected** and **Revoke all** go back to the game's own assets for
+effects created from then on. Disconnecting keeps the overrides.
+
+- Save and export the asset into the game once first: the game recognizes the
+  asset by an identity written into its exports. **Save As** gives the copy a
+  new identity.
+- A change to a child template still transfers the whole asset.
+- Materials, meshes and textures are not transferred. If the asset uses one
+  the game project lacks, the game refuses the transfer and names it.
+- The game shows an "override active" marker while overrides are in force.
+  This works only in development builds; shipping builds ignore transfers.
+
 ### Log, AI Chat, and crash reports
 
 ![Log panel showing category and text filters alongside the graph](images/editor/log-en.png)

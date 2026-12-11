@@ -161,4 +161,7 @@ name is malformed JSON.
    the C ABI drain outside the registry lock.
 4. Done 2026-12-11: live preview is selected by the engine definition JSON (`preview` block). Live Game is in Core
    (`host/LbLiveGame.h`, C ABI `LbInteropLiveGame.h`); Unreal and Godot use the C++ API, Unity the C ABI. Applying
-   a transfer to the next spawned instance of a game's own effect (not only session-owned playbacks) is #141.
+   a transfer to the next spawned instance of a game's own effect (not only session-owned playbacks) is #141:
+   phase A (Core registry `host/LbAssetOverrides.h`, C ABI `LbInteropAssetOverrides.h`, the endpoint's
+   `asset-override` / `asset-revoke` / `asset-revoke-all`, package asset identity, editor Transfer, Unreal glue) is
+   done; Unity (C ABI) and Godot (C++) glue are phase B. See `Runtime/LIVE-GAME-SESSIONS.txt`, "Asset overrides".

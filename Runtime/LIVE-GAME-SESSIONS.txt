@@ -177,11 +177,66 @@ children, pending signal, host object or GPU migration is silently attempted.
 Restart of components mutated independently outside the session contract is
 unsupported: do not independently destroy/reconfigure diagnostic borrows.
 
+Asset overrides (#141: tune while playing)
+------------------------------------------
+A second operation on the same link. The editor's "Transfer open asset" exports
+the WHOLE open asset for the endpoint's engine (Name.<engine>.lfxp) and sends
+  {"operation":"asset-override","packageBase64":...,"label":<document name>}
+The endpoint replies synchronously (no queued request). Every response carries
+"overrides":[{"asset","label","bytes","revision"}], and an accepted transfer
+also names "asset". "asset-revoke" (with "asset": the GUID text) and
+"asset-revoke-all" remove overrides. The debug lease guards all three, like the
+other mutations. The descriptor advertises "assetOverride":"asset-override-v1".
+
+Identity: a project gets an asset id on its first save, or on its first export
+before that; Save As gives the copy a new one. Exports write it after the
+package (header flag bit 0, 16 big-endian GUID bytes; liberafx::kLbPackageHeaderAssetId).
+Packages without the flag are unchanged. Live Game "spawn test instance"
+packages carry no identity, so an override never replaces them.
+
+Ownership and lifetime: Core's process-wide host::processAssetOverrides()
+(liberafx/host/LbAssetOverrides.h; C ABI libera_asset_override_*). One entry per
+asset; a new transfer of the same asset replaces it. Entries live until the
+process exits or a revoke. An editor disconnect or crash and endpoint close or
+shutdown keep them. Limits: 64 overrides, 16 MiB per package, 256 MiB in all,
+labels cut to 128 bytes.
+
+Checks before accepting (refusals change nothing):
+  - the package loads like any .lfxp, and describeRender / readGpuPayload
+    accept every scope;
+  - it carries an asset identity;
+  - its target engine is empty or the endpoint's engine;
+  - the engine has every engine asset it references (LiveGameEngine::hasAsset,
+    called outside Core's locks). Assets are never transferred.
+
+Running instances are never touched: engines ask for an override only when they
+create a host from an asset. Nothing is migrated or restarted.
+
+Engine glue (development builds only; shipping builds skip it):
+  1. Before creating a host (and where prewarming or pooling) from an asset's
+     bytes: find(bytes, count) (C ABI libera_asset_override_copy_for_package;
+     LIBERA_NODE_NOT_FOUND = none). Play the override's bytes when there is one.
+  2. hasAsset(kind, identity): resolve it the way the renderer does (C ABI: the
+     hasAsset callback appended to LiberaLiveGameEngine; older tables accept
+     everything).
+  3. Show an "override active" marker while size() != 0; revision() changes
+     with every transfer or revoke.
+  - Unreal: LiberaPlayedPackage() in ULiberaSpawnableComponent::Play,
+    PrewarmEffect and PrewarmFluids; FLiberaLiveGameSession::FImpl::hasAsset
+    (bindings, loaded assets' resource overrides, then the path); an on-screen
+    line plus a log line on each change (LiberaAssetOverride.cpp).
+  - Unity and Godot: phase B, same three steps (C ABI / C++).
+
 Verification
 ------------
   - Core: liberafx_live_game_tests (session rules, spool over a temp folder:
     replay, bad base64, unknown operation, bad target, malformed JSON, debug lease)
     and liberafx_interop_live_game_tests (the C ABI with callbacks as the engine).
+  - Asset overrides: liberafx_asset_override_tests (identity, registry checks and
+    limits, the spool operations), liberafx_interop_asset_override_tests (C ABI),
+    the minimal adapter's AssetOverride log, .NET --live-game-asset-override (the
+    window's Transfer/Revoke against Core's endpoint) and Unreal
+    "Libera.Runtime.LiveGame.AssetOverride".
   - Compiler subset: liberafx_live_package_tests with the compiler fixtures.
   - Unreal: Automation "Libera.Runtime.LiveGame.ComponentSession" (real Game UWorld,
     component and renderer transforms, replacement actor destruction, rollback,

@@ -194,6 +194,16 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 
 開発ビルドで、明示的にオプトインしたときだけ、既存の専用の絶対パスのフォルダーで動かしてください。信頼の境界と規則は `Runtime/LIVE-GAME-SESSIONS.txt` にあります。エンジン側でいちばん短いのは Godot のノード `LiberaLiveGameEndpoint`（`src/Player/LiberaFxGodotLiveGame.cpp`）です。
 
+### アセットの上書き（遊びながら調整） {#asset-overrides}
+
+同じつながりで、2 つ目の操作もできます。**転送** は開いているアセット全体を送ります。ゲームはそれを、そのアセットの上書きとして、プロセスが終わるまで（またはエディターが取り消すまで）持ちます。そのあとにゲームがそのアセットから作るエフェクトは、転送されたパッケージを再生します。再生中のエフェクトには触れず、ゲームのコードも変えません。書き出したパッケージにはどれもアセットの識別子（最初の保存で付きます）が入っているので、Core はエンジンがすでに読み込んでいるバイト列から上書きを見つけます。上書きの登録簿は Core が持ちます（プロセス全体で 1 つ、スレッドセーフ、最大 64 件、1 件 16 MiB、合計 256 MiB）。転送はどれも `.lfxp` と同じように検査します。さらに、対象エンジンが合っていること、パッケージが参照するエンジンのアセットがゲームのプロジェクトにすべてあることも確かめます。受け口は `asset-override`、`asset-revoke`、`asset-revoke-all` に答えます。エンジン側のつなぎ（開発ビルドだけ）：
+
+1. **アセットからホストを作る前に**、上書きを問い合わせ、あればそのバイト列を再生します。C++：`host::processAssetOverrides().find(bytes, count)` が上書きのパッケージを返します（読むあいだは `shared_ptr` を持っておきます）。C ABI：`libera_asset_override_copy_for_package(bytes, count, destination, capacity, &size)`（`LIBERA_NODE_NOT_FOUND` なら自分のバイト列を再生。`liberafx/LbInteropAssetOverrides.h`）。アセットのためにプリウォームやプールをしている箇所でも同じようにして、温めたパッケージが次のエフェクトの再生するものと同じになるようにします。
+2. **足りないアセットの確認に答えます**：`LiveGameEngine::hasAsset(kind, identity)` を実装します（C ABI では `LiberaLiveGameEngine` の末尾の `hasAsset` コールバック。これがない表はすべて受け入れます）。識別子はレンダラーと同じ方法で解決します。false を返すと、そのアセットの名前を添えて転送を断ります。アセットそのものは転送しません。
+3. **上書きが有効なことを見せます**：`processAssetOverrides().size()`（C ABI では `libera_asset_override_count`）が 0 でないあいだ、開発ビルドでは画面に印を出します。`revision()` は転送や取り消しのたびに変わります。
+
+出荷ビルドでは 3 つとも行いません。最小アダプターの `--asset-override` モード（期待するログは `AssetOverride.log`）が、転送の前、転送のあと、取り消しのあとの 3 つのホストを見せます。
+
 ## アダプターを確かめる
 
 - 自分のコンパイラーとプラットフォームでの **ネイティブテスト**（`ctest`）。
