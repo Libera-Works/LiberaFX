@@ -2,7 +2,6 @@
 // (#128; gpu-topology-render: Evaluate runs the Ribbon Draw's packet once per built strip point, Frame keeps the
 // Normal-twisted sides of each strip continuous and writes the points back before Args and Publish).
 #include "LiberaFxGodotGpuDetail.h"
-#include "LiberaFxGodotGpuManifestDetail.h"
 #include "LiberaFxGodotGpuTopology.h"
 #include "Shaders/LiberaGpuTopologyRender.h"
 
@@ -66,7 +65,6 @@ namespace {
 constexpr auto renderPushBytes = 96u;
 // The Ribbon output row (GpuRenderKernel.RibbonOutputs): position 0-2, size 3-4, color 5-8, normal 9-11.
 constexpr auto ribbonStride = 12u;
-constexpr auto noRegister = 0xffffffffu;
 
 } // namespace
 
@@ -78,71 +76,6 @@ auto topologyRenderFrame(const Emitter& emitter) -> GpuTopologyRenderFrame
     std::copy_n(emitter.renderRows.begin(), frame.viewRows.size(), frame.viewRows.begin());
     frame.projection = emitter.renderProjection;
     return frame;
-}
-
-auto readTopologyRenderGraph(const Dictionary& entry, GpuTopologyDraw& draw, String& error) -> Result
-{
-    auto graph = Dictionary{};
-    auto outputs = Array{};
-    if (!object(entry.get("renderGraph", Variant{}), graph) || !array(graph, "outputs", outputs) ||
-        number(graph, "stride") != ribbonStride)
-        return fail(error, "Invalid GPU ribbon Render Graph");
-    const auto names = std::array<const char*, 4>{"position", "size", "color", "normal"};
-    const auto offsets = std::array<double, 4>{0, 3, 5, 9};
-    const auto widths = std::array<double, 4>{3, 2, 4, 3};
-    auto found = std::array<bool, 4>{};
-    for (auto index = 0; index < outputs.size(); ++index)
-    {
-        auto output = Dictionary{};
-        if (!object(outputs[index], output)) return fail(error, "Invalid GPU ribbon Render Graph output");
-        const auto id = text(output, "id");
-        auto matched = false;
-        for (auto slot = 0u; slot < names.size(); ++slot)
-        {
-            if (id != names[slot]) continue;
-            if (found[slot] || number(output, "offset") != offsets[slot] || number(output, "width") != widths[slot])
-                return fail(error, "GPU ribbon Render Graph output does not match the Ribbon layout");
-            found[slot] = matched = true;
-        }
-        if (!matched) return fail(error, "GPU ribbon Render Graph output does not match the Ribbon layout");
-    }
-    if (std::find(found.begin(), found.end(), false) != found.end())
-        return fail(error, "A GPU ribbon Render Graph must declare position, size, color and normal");
-    const auto encoded = text(graph, "base64");
-    auto* marshalls = Marshalls::get_singleton();
-    if (encoded.is_empty() || encoded.length() > 1024 * 1024 || !marshalls)
-        return fail(error, "Invalid GPU ribbon Render Graph packet");
-    draw.renderPacket = marshalls->base64_to_raw(encoded);
-    if (marshalls->raw_to_base64(draw.renderPacket) != encoded) return fail(error, "Invalid Base64 GPU ribbon Render Graph packet");
-    const auto* bytes = draw.renderPacket.ptr();
-    const auto size = static_cast<std::uint64_t>(draw.renderPacket.size());
-    const auto count = size >= kLbBlockBytes ? word(bytes + 12) : 0u;
-    const auto registers = size >= kLbBlockBytes ? word(bytes + 16) : 0u;
-    if (size < kLbBlockBytes || std::memcmp(bytes, "LGPK", 4) != 0 || word(bytes + 8) != kLbBlockBytes || word(bytes + 20) != 2 ||
-        count == 0 || count > 8192 || registers == 0 || registers > 8192 || size != kLbBlockBytes + std::uint64_t{count} * kLbBlockBytes)
-        return fail(error, "Invalid GPU ribbon Render Graph packet");
-    auto writes = 0u;
-    for (auto n = 0u; n < count; ++n)
-    {
-        const auto* instruction = bytes + kLbBlockBytes * (n + 1);
-        const auto op = word(instruction), dst = word(instruction + 4), type = word(instruction + 20), aux = word(instruction + 24);
-        auto references = true;
-        for (const auto offset : {8u, 12u, 16u, 28u})
-        {
-            const auto reference = word(instruction + offset);
-            references &= reference == noRegister || reference < registers;
-        }
-        const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
-        // Uniforms: 1 time, 13-20 view and (identity) draw rows, 22 quality tier, 23 projection, 24 ribbon tangent.
-        if (!(op <= 36 || op == 42 || op == 43) || !references || type > 6 || (op != 18 && dst >= registers) ||
-            (op == 1 && aux > 11) || (op == 2 && aux != 1 && aux != 22 && aux != 23 && aux != 24 && (aux < 13 || aux > 20)) ||
-            (op == 2 && aux == 24 && type != 5) || (op == 18 && aux + width > ribbonStride))
-            return fail(error, "GPU ribbon Render Graph packet contains an unsupported instruction", Result::UnsupportedBinary);
-        writes += op == 18 ? 1u : 0u;
-    }
-    if (writes == 0) return fail(error, "A GPU ribbon Render Graph writes no output");
-    draw.renderRegisters = registers;
-    return Result::Ok;
 }
 
 auto createTopologyRenderPipelines(RenderingDevice& device, GpuTopologyPipelines& pipelines, String& error) -> Result

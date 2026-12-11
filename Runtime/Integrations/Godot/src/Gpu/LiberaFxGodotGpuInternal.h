@@ -453,12 +453,16 @@ void putWord(std::uint8_t* bytes, std::uint32_t value);
 void putFloat(std::uint8_t* bytes, float value);
 auto isFloat(std::uint32_t type) -> bool;
 auto lanes(std::uint32_t type) -> std::uint32_t;
-auto readGeneratedDrawBindings(const Bytes& manifest, const Bytes& renderConfig,
-    const std::vector<Fluid2DProgram>& fluids, std::vector<GeneratedGpuDrawTexture>& out,
-    godot::String& error) -> Result;
-auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig,
-    const Textures& textures, std::vector<EmitterConfig>& out,
-    std::vector<Fluid2DProgram>& fluids, std::vector<Fluid3DProgram>& volumes, std::vector<NodeId>& parentScopes,
-    godot::String& error) -> Result;
+// One package scope's GPU work (LiberaFxGodotGpuPayload.cpp): Core reads the GPU containers, program manifest and render
+// configuration (liberafx/gpu/LbGpuPayload.h); the adapter resolves textures and render target slots.
+struct GpuScopeConfig {
+    std::vector<EmitterConfig> emitters;
+    std::vector<Fluid2DProgram> fluids;
+    std::vector<Fluid3DProgram> volumes;
+    std::vector<GeneratedGpuDrawTexture> drawBindings;
+    std::vector<NodeId> parentScopes; // set when the scope reads ancestor fluids (Local Field)
+};
+auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig, const Textures& textures,
+    GpuScopeConfig& out, godot::String& error) -> Result;
 
 } // namespace liberafx::godot_adapter::gpu_detail

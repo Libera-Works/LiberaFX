@@ -1,7 +1,6 @@
 // Particle Field in Godot (#120). See LiberaFxGodotGpuParticleField.h.
 #include "LiberaFxGodotGpuParticleField.h"
 #include "LiberaFxGodotGpuDetail.h"
-#include "LiberaFxGodotGpuManifestDetail.h"
 #include "Shaders/LiberaGpuFieldGather.h"
 #include "liberafx/LbParticleField.h"
 
@@ -93,56 +92,6 @@ void GpuFieldGatherPipeline::release(RenderingDevice& device)
     if (pipeline.is_valid()) device.free_rid(pipeline);
     if (shader.is_valid()) device.free_rid(shader);
     pipeline = shader = RID{};
-}
-
-auto readParticleFields(const Dictionary& delivery, std::uint32_t customFloatStride,
-    std::vector<GpuParticleFieldConfig>& out, String& error) -> Result
-{
-    out.clear();
-    if (!delivery.has("particleFields")) return Result::Ok;
-    const auto invalid = [&]() {
-        out.clear();
-        return fail(error, "Invalid GPU Particle Field: a row below 256, a finite box minimum, a cell of 0.001 to 1000, "
-            "1 to 64 cells an axis (at most 32768), channel 0 to 2 and custom lanes inside the custom data");
-    };
-    auto entries = Array{};
-    if (!array(delivery, "particleFields", entries) || entries.size() > 256) return invalid();
-    for (auto index = 0; index < entries.size(); ++index)
-    {
-        auto entry = Dictionary{};
-        auto boxMin = Array{};
-        auto dims = Array{};
-        if (!object(entries[index], entry) || !array(entry, "boxMin", boxMin) || boxMin.size() != 3 ||
-            !array(entry, "dims", dims) || dims.size() != 3)
-            return invalid();
-        auto config = GpuParticleFieldConfig{};
-        const auto field = number(entry, "field"), cell = number(entry, "cell"), channel = number(entry, "channel");
-        if (!wholeNumber(field, 0, 255) || !std::isfinite(cell) || cell < 1e-3 || cell > 1e3 || !wholeNumber(channel, 0, 2))
-            return invalid();
-        config.field = static_cast<std::uint32_t>(field);
-        config.cell = cell;
-        config.channel = static_cast<std::uint32_t>(channel);
-        auto total = std::uint64_t{1};
-        for (auto axis = 0; axis < 3; ++axis)
-        {
-            const auto minimum = number(boxMin[axis]), cells = number(dims[axis]);
-            if (!std::isfinite(minimum) || !wholeNumber(cells, 1, liberafx::particle_field::kLbMaxAxisCells)) return invalid();
-            config.boxMin[axis] = minimum;
-            config.dims[axis] = static_cast<std::uint32_t>(cells);
-            total *= config.dims[axis];
-        }
-        if (total > liberafx::particle_field::kLbMaxCells) return invalid();
-        if (config.channel == 2)
-        {
-            const auto offset = number(entry, "customOffset"), width = number(entry, "customWidth");
-            if (!wholeNumber(offset, 0, customFloatStride) || !wholeNumber(width, 1, 3) || offset + width > customFloatStride)
-                return invalid();
-            config.customOffset = static_cast<std::uint32_t>(offset);
-            config.customWidth = static_cast<std::uint32_t>(width);
-        }
-        out.push_back(config);
-    }
-    return Result::Ok;
 }
 
 auto setupParticleFields(RenderingDevice& device, const GpuFieldGatherPipeline& pipeline, const RID& particles, const RID& custom,

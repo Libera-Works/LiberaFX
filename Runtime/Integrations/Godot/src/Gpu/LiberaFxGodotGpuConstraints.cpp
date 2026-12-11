@@ -1,7 +1,6 @@
 // GPU constraint solver in Godot. See LiberaFxGodotGpuConstraints.h.
 #include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuDetail.h"
-#include "LiberaFxGodotGpuManifestDetail.h"
 #include "Shaders/LiberaGpuConstraint.h"
 
 #include <godot_cpp/classes/rd_shader_source.hpp>
@@ -69,70 +68,6 @@ void dispatch(RenderingDevice& device, std::int64_t list, const GpuConstraintPip
 }
 
 } // namespace
-
-auto readGpuConstraints(const Dictionary& metadata, std::uint32_t customFloatStride, GpuConstraintConfig& out,
-    String& error) -> Result
-{
-    out = GpuConstraintConfig{};
-    if (!metadata.has("constraints")) return Result::Ok;
-    auto values = Dictionary{};
-    if (!object(metadata.get("constraints", Variant{}), values)) return fail(error, "Invalid GPU constraints metadata.");
-    static const char* const fields[] = {"pattern", "strand", "width", "bend", "iterations", "substeps", "compliance",
-        "bendCompliance", "damping", "breakStretch", "idOffset", "prevOffset", "restOffset", "invMassOffset",
-        "scratchFloat4PerParticle"};
-    const auto keys = values.keys();
-    for (auto index = 0; index < keys.size(); ++index)
-    {
-        const auto key = keys[index];
-        auto known = key.get_type() == Variant::STRING;
-        if (known)
-        {
-            known = false;
-            for (const auto* field : fields) known = known || String(key) == field;
-        }
-        if (!known) return fail(error, "Unknown GPU constraints field: " + String(key));
-    }
-    const auto whole = [&](const char* name, double minimum, double maximum, std::uint32_t& value)
-    {
-        const auto number = gpu_detail::number(values, name);
-        if (!std::isfinite(number) || number < minimum || number > maximum || number != std::floor(number)) return false;
-        value = static_cast<std::uint32_t>(number);
-        return true;
-    };
-    const auto real = [&](const char* name, double minimum, double maximum, float& value)
-    {
-        const auto number = gpu_detail::number(values, name);
-        if (!std::isfinite(number) || number < minimum || number > maximum) return false;
-        value = static_cast<float>(number);
-        return true;
-    };
-    const auto flag = [&](const char* name, bool& value)
-    {
-        const auto variant = values.get(name, Variant{});
-        if (variant.get_type() != Variant::BOOL) return false;
-        value = static_cast<bool>(variant);
-        return true;
-    };
-    auto scratch = std::uint32_t{};
-    auto c = GpuConstraintConfig{};
-    const auto stride = static_cast<double>(customFloatStride);
-    constexpr auto maxFloat = static_cast<double>(std::numeric_limits<float>::max());
-    if (!whole("pattern", 0, 1, c.pattern) || !whole("strand", 2, 1000000, c.strand) || !whole("width", 2, 1000000, c.width) ||
-        !flag("bend", c.bend) || !whole("iterations", 1, 32, c.iterations) || !whole("substeps", 1, 8, c.substeps) ||
-        !real("compliance", 0, maxFloat, c.compliance) || !real("bendCompliance", 0, maxFloat, c.bendCompliance) ||
-        !real("damping", 0, 1, c.damping) || !real("breakStretch", 0, maxFloat, c.breakStretch) ||
-        (c.breakStretch != 0 && c.breakStretch <= 1) ||
-        !whole("idOffset", 0, stride - 1, c.idOffset) || !whole("prevOffset", 0, stride - 3, c.prevOffset) ||
-        !whole("restOffset", 0, stride - 8, c.restOffset) || !whole("invMassOffset", 0, stride - 1, c.invMassOffset) ||
-        !whole("scratchFloat4PerParticle", 5, 5, scratch))
-    {
-        return fail(error, "Invalid GPU constraints: Chain/Grid sizes 2-1000000, 1-32 iterations, 1-8 substeps, damping 0-1, "
-            "break stretch 0 or above 1, and solver words inside the custom attributes.");
-    }
-    c.enabled = true;
-    out = c;
-    return Result::Ok;
-}
 
 auto gpuConstraintSpawnTotal(std::uint32_t previousTotal, std::uint32_t spawnStart, std::uint32_t spawnCount,
     std::uint32_t capacity) -> std::uint32_t

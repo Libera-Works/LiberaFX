@@ -66,11 +66,8 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuRecorded.cpp
     src/Gpu/LiberaFxGodotGpuSpatial.cpp
     src/Gpu/LiberaFxGodotGpuTestHooks.cpp
-    src/Gpu/LiberaFxGodotGpuManifest.cpp
-    src/Gpu/LiberaFxGodotGpuJson.cpp
-    src/Gpu/LiberaFxGodotGpuPacket.cpp
-    src/Gpu/LiberaFxGodotGpuFluid2DManifest.cpp
-    src/Gpu/LiberaFxGodotGpuFluid3DManifest.cpp
+    src/Gpu/LiberaFxGodotGpuPayload.cpp
+    src/Gpu/LiberaFxGodotGpuWords.cpp
     src/Gpu/LiberaFxGodotGpuTopology.cpp
     src/Gpu/LiberaFxGodotGpuTopologyCustom.cpp
     src/Gpu/LiberaFxGodotGpuRenderGraphs.cpp

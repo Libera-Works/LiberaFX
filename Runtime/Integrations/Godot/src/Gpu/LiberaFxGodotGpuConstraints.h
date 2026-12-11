@@ -35,10 +35,6 @@ struct GpuConstraintConfig {
     auto passes() const -> std::uint32_t { return enabled ? iterations * substeps : 0u; }
 };
 
-// Reads `metadata.constraints` when present; offsets must fit the custom float stride.
-auto readGpuConstraints(const godot::Dictionary& metadata, std::uint32_t customFloatStride, GpuConstraintConfig& out,
-    godot::String& error) -> Result;
-
 // The particle-system-wide absolute spawn count after this step's spawns. The ring cursor equals it modulo
 // capacity; when an outside path moved the cursor (verification frames), the count is realigned to it.
 auto gpuConstraintSpawnTotal(std::uint32_t previousTotal, std::uint32_t spawnStart, std::uint32_t spawnCount,

@@ -117,16 +117,13 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             Result::Busy);
     }
     auto impl = std::make_shared<Impl>();
-    auto rootFluids = std::vector<Fluid2DProgram>{};
-    auto rootVolumes = std::vector<Fluid3DProgram>{};
-    auto rootEmitters = std::vector<EmitterConfig>{};
-    auto rootParents = std::vector<NodeId>{};
-    auto result = readEmitters(package.rootGpuContainersJson, package.rootGpuProgramsJson,
-        package.rootRenderConfiguration, textureBindings, rootEmitters, rootFluids, rootVolumes, rootParents, error);
-    if (result == Result::Ok)
-    {
-        result = readGeneratedDrawBindings(package.rootGpuProgramsJson, package.rootRenderConfiguration, rootFluids, impl->drawBindings, error);
-    }
+    auto root = GpuScopeConfig{};
+    auto result = readGpuScope(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration,
+        textureBindings, root, error);
+    auto& rootFluids = root.fluids;
+    auto& rootVolumes = root.volumes;
+    auto& rootEmitters = root.emitters;
+    impl->drawBindings = std::move(root.drawBindings);
     if (result == Result::Ok) result = resolveModels(rootEmitters);
     if (result != Result::Ok) {
         return result;
@@ -143,12 +140,13 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
     for (const auto& entry : package.templates) {
         auto definition = EmitterTemplate{};
         definition.containerId = entry.containerId;
-        result = readEmitters(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration,
-            textureBindings, definition.emitters, definition.fluids, definition.volumes, definition.parentScopes, error);
-        if (result == Result::Ok)
-        {
-            result = readGeneratedDrawBindings(entry.gpuProgramsJson, entry.renderConfiguration, definition.fluids, definition.drawBindings, error);
-        }
+        auto scope = GpuScopeConfig{};
+        result = readGpuScope(entry.gpuContainersJson, entry.gpuProgramsJson, entry.renderConfiguration, textureBindings, scope, error);
+        definition.emitters = std::move(scope.emitters);
+        definition.fluids = std::move(scope.fluids);
+        definition.volumes = std::move(scope.volumes);
+        definition.drawBindings = std::move(scope.drawBindings);
+        definition.parentScopes = std::move(scope.parentScopes);
         if (result == Result::Ok) result = resolveModels(definition.emitters);
         if (result != Result::Ok) {
             return result;

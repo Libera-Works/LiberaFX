@@ -31,10 +31,6 @@ struct FluidFieldConfig {
     liberafx::gpu::FluidFieldGrid grid{};
 };
 
-// Reads entry.fieldGrid ({tags, factor, dims}) against the grid the fluid's settings give, as Unreal.
-auto readFluidFieldConfig(const godot::Dictionary& entry, const liberafx::gpu::FluidFieldGrid& expected,
-    FluidFieldConfig& out, godot::String& error) -> Result;
-
 struct FluidFieldReadbackState {
     static constexpr std::uint32_t Ring = 3;
 

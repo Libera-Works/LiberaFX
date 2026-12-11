@@ -3,11 +3,9 @@
 // Render-stage register packet of the shared interpreter) once per particle, and Build writes one
 // two-point strip per link into the GpuTopology buffers. Args, Publish and the draw are GpuTopology's.
 #include "LiberaFxGodotGpuDetail.h"
-#include "LiberaFxGodotGpuManifestDetail.h"
 #include "LiberaFxGodotGpuTopology.h"
 #include "Shaders/LiberaGpuTopologyCustom.h"
 
-#include <godot_cpp/classes/marshalls.hpp>
 #include <godot_cpp/classes/rd_shader_source.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
@@ -26,83 +24,8 @@ constexpr auto maxInputs = 32u;
 // Layout (std140): words 0..9, WidthScale / FilterLength / Time at 40, Uv at 64, Tint at 80, Inputs at 96,
 // then PointRows.
 constexpr auto parameterBytes = 96u + maxInputs * 16u + 48u;
-constexpr auto noRegister = 0xffffffffu;
-
-auto word(const PackedByteArray& bytes, std::int64_t offset) -> std::uint32_t
-{
-    const auto* data = bytes.ptr() + offset;
-    return std::uint32_t{data[0]} | std::uint32_t{data[1]} << 8 | std::uint32_t{data[2]} << 16 | std::uint32_t{data[3]} << 24;
-}
-
-auto whole(double value, double maximum) -> bool
-{
-    return std::isfinite(value) && value >= 0 && value <= maximum && std::floor(value) == value;
-}
 
 } // namespace
-
-auto readTopologyCustom(const Dictionary& entry, GpuTopologyDraw& draw, String& error) -> Result
-{
-    auto custom = Dictionary{};
-    auto inputs = Array{};
-    if (!object(entry.get("custom", Variant{}), custom) || !array(custom, "inputs", inputs))
-        return fail(error, "Invalid GPU Custom Topology");
-    const auto encoded = text(custom, "packet");
-    const auto stride = number(custom, "stride"), linkTo = number(custom, "linkTo"), width = number(custom, "width"),
-        color = number(custom, "color");
-    const auto wrap = custom.get("wrap", Variant{});
-    if (encoded.is_empty() || encoded.length() > 1024 * 1024 || !whole(stride, 64) || stride < 6 || !whole(linkTo, stride - 1) ||
-        !whole(width, stride - 1) || !whole(color, stride - 4) || wrap.get_type() != Variant::BOOL ||
-        inputs.size() % 4 != 0 || inputs.size() > 4 * static_cast<std::int64_t>(maxInputs))
-        return fail(error, "Invalid GPU Custom Topology");
-    auto* marshalls = Marshalls::get_singleton();
-    if (!marshalls) return fail(error, "Godot Base64 decoder unavailable", Result::NotReady);
-    draw.customPacket = marshalls->base64_to_raw(encoded);
-    if (marshalls->raw_to_base64(draw.customPacket) != encoded) return fail(error, "Invalid Base64 GPU Custom Topology packet");
-    draw.customStride = static_cast<std::uint32_t>(stride);
-    draw.customLinkTo = static_cast<std::uint32_t>(linkTo);
-    draw.customWidth = static_cast<std::uint32_t>(width);
-    draw.customColor = static_cast<std::uint32_t>(color);
-    draw.customWrap = static_cast<bool>(wrap);
-    draw.customInputs.clear();
-    for (auto index = 0; index < inputs.size(); index += 4)
-    {
-        const double values[4]{number(inputs[index]), number(inputs[index + 1]), number(inputs[index + 2]), number(inputs[index + 3])};
-        // Kinds 0..5 (LbRibbonTopologyCustom.cpp); nearest: radius > 0; birth offset: |n| <= 65536.
-        const auto nearest = values[0] == 2 || values[0] == 3;
-        if (!whole(values[0], 5) || !whole(values[1], 2) || (!nearest && values[1] != 0) || !std::isfinite(values[2]) ||
-            (nearest && !(values[2] > 0 && values[2] <= 1e15)) || (values[0] == 4 && std::abs(values[2]) > 65536))
-            return fail(error, "Invalid GPU Custom Topology input");
-        draw.customInputs.push_back({static_cast<float>(values[0]), static_cast<float>(values[1]), static_cast<float>(values[2]), 0.0f});
-    }
-    const auto& bytes = draw.customPacket;
-    const auto size = bytes.size();
-    const auto count = size >= 64 ? word(bytes, 12) : 0u;
-    const auto registers = size >= 64 ? word(bytes, 16) : 0u;
-    if (size < 64 || bytes[0] != 'L' || bytes[1] != 'G' || bytes[2] != 'P' || bytes[3] != 'K' || word(bytes, 8) != 64 ||
-        word(bytes, 20) != 2 || count == 0 || count > 8192 || registers == 0 || registers > 8192 ||
-        static_cast<std::uint64_t>(size) != 64ull + std::uint64_t{count} * 64ull)
-        return fail(error, "Invalid GPU Custom Topology packet");
-    const auto inputCount = static_cast<std::uint32_t>(draw.customInputs.size());
-    for (auto n = 0u; n < count; ++n)
-    {
-        const auto at = static_cast<std::int64_t>(64 + n * 64);
-        const auto op = word(bytes, at), dst = word(bytes, at + 4), type = word(bytes, at + 20), aux = word(bytes, at + 24);
-        auto references = true;
-        for (const auto offset : {8, 12, 16, 28})
-        {
-            const auto reference = word(bytes, at + offset);
-            references &= reference == noRegister || reference < registers;
-        }
-        const auto laneCount = type >= 4 && type <= 6 ? type - 2u : 1u;
-        // Inputs: time (1) and the topology inputs (32 + k); no view or draw rows.
-        if (!(op <= 36 || op == 42 || op == 43) || !references || type > 6 || (op != 18 && dst >= registers) || (op == 1 && aux > 11) ||
-            (op == 2 && aux != 1 && (aux < 32 || aux >= 32 + inputCount)) || (op == 18 && aux + laneCount > draw.customStride))
-            return fail(error, "GPU Custom Topology packet contains an unsupported instruction");
-    }
-    draw.customRegisters = registers;
-    return Result::Ok;
-}
 
 auto createCustomPipelines(RenderingDevice& device, GpuTopologyPipelines& pipelines, String& error) -> Result
 {

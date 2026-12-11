@@ -1,6 +1,5 @@
 // Fluid Field readback in Godot (docs/design/field-kinds.md §7.1). See LiberaFxGodotFluidFieldReadback.h.
 #include "LiberaFxGodotFluidFieldReadback.h"
-#include "LiberaFxGodotGpuManifestDetail.h"
 
 #include <godot_cpp/variant/callable_custom.hpp>
 
@@ -10,35 +9,6 @@
 namespace liberafx::godot_adapter::gpu_detail {
 
 using namespace godot;
-
-auto readFluidFieldConfig(const Dictionary& entry, const liberafx::gpu::FluidFieldGrid& expected,
-    FluidFieldConfig& out, String& error) -> Result
-{
-    out = FluidFieldConfig{};
-    if (!entry.has("fieldGrid")) return Result::Ok;
-    auto grid = Dictionary{};
-    auto tags = Array{};
-    auto dims = Array{};
-    if (!object(entry.get("fieldGrid", Variant{}), grid) || grid.size() != 3 || !array(grid, "tags", tags) || tags.is_empty() ||
-        tags.size() > 64 || number(grid, "factor") != expected.factor || !array(grid, "dims", dims) || dims.size() != 3 ||
-        number(dims[0]) != expected.dims[0] || number(dims[1]) != expected.dims[1] || number(dims[2]) != expected.dims[2])
-    {
-        error = "Invalid Fluid Field grid: 1 to 64 tags and the fluid's coarse factor and cells";
-        return Result::UnsupportedBinary;
-    }
-    for (auto index = 0; index < tags.size(); ++index)
-    {
-        const auto tag = tags[index].get_type() == Variant::STRING ? static_cast<String>(tags[index]) : String{};
-        if (tag.is_empty() || tag.length() > 256 || !noNul(tag))
-        {
-            error = "Invalid Fluid Field tag";
-            return Result::UnsupportedBinary;
-        }
-        out.tags.emplace_back(tag.utf8().get_data());
-    }
-    out.grid = expected;
-    return Result::Ok;
-}
 
 void FluidFieldReadbackState::received(std::uint32_t slot, const float* values, std::size_t count)
 {

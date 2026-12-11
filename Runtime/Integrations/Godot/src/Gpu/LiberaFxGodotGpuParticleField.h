@@ -61,10 +61,6 @@ struct GpuFieldGatherPipeline {
     void release(godot::RenderingDevice& device);
 };
 
-// GpuProgramDelivery.particleFields, validated like Unreal and Unity.
-auto readParticleFields(const godot::Dictionary& delivery, std::uint32_t customFloatStride,
-    std::vector<GpuParticleFieldConfig>& out, godot::String& error) -> Result;
-
 // Render thread: one grid and its uniform set per Particle Field against the emitter's buffers.
 auto setupParticleFields(godot::RenderingDevice& device, const GpuFieldGatherPipeline& pipeline, const godot::RID& particles,
     const godot::RID& custom, const std::vector<GpuParticleFieldConfig>& configs,

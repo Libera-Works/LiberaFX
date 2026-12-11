@@ -2,7 +2,8 @@
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotFluid2DBridge.h"
 #include "LiberaFxGodotFluid3DBridge.h"
-#include "LiberaFxGodotGpuManifestDetail.h"
+#include "LiberaFxGodotGpuInternal.h"
+#include "liberafx/detail/LbJson.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -84,28 +85,41 @@ void runOnRenderThread(std::function<void()> task)
     server->force_sync();
 }
 
-// The fluid grid keys of one GPU manifest (fluidPrograms and fluid3DPrograms settings).
+// The fluid grid keys of one GPU manifest (fluidPrograms and fluid3DPrograms settings). Prewarm only: entries it
+// cannot size are skipped; the scope's reader (Core, liberafx/gpu/LbGpuPayload.h) rejects them when it loads.
 void readKeys(const gpu_detail::Bytes& manifest, std::vector<FluidGridKey>& keys)
 {
-    if (manifest.empty()) return;
-    auto root = Dictionary{};
-    if (!gpu_detail::object(gpu_detail::parseJson(manifest), root)) return;
-    const auto read = [&](const char* field, FluidGridKind kind) {
-        auto entries = Array{};
-        if (!root.has(field) || !gpu_detail::array(root, field, entries)) return;
-        for (auto index = 0; index < entries.size(); ++index)
+    auto root = liberafx::json::Value{};
+    if (manifest.empty() || !liberafx::json::parse(std::string_view(reinterpret_cast<const char*>(manifest.data()), manifest.size()), root))
+    {
+        return;
+    }
+    const auto size = [](const liberafx::json::Value& settings, const char* name, std::uint32_t& out) {
+        const auto& value = settings[name];
+        if (!value.isNumber() || value.number() < 0 || value.number() > 65536 || value.number() != static_cast<std::uint32_t>(value.number()))
         {
-            auto entry = Dictionary{}, settings = Dictionary{};
-            if (!gpu_detail::object(entries[index], entry) || !entry.has("settings") ||
-                !gpu_detail::object(entry["settings"], settings)) continue;
+            return false;
+        }
+        out = static_cast<std::uint32_t>(value.number());
+        return true;
+    };
+    const auto read = [&](const char* field, FluidGridKind kind) {
+        for (const auto& entry : root[field].items())
+        {
+            const auto& settings = entry["settings"];
             auto key = FluidGridKey{kind, 0, 0, 1};
-            if (!gpu_detail::unsignedSetting(settings, "width", key.width) ||
-                !gpu_detail::unsignedSetting(settings, "height", key.height)) continue;
-            if (kind == FluidGridKind::Fluid3D && !gpu_detail::unsignedSetting(settings, "depth", key.depth)) continue;
+            if (!size(settings, "width", key.width) || !size(settings, "height", key.height) ||
+                (kind == FluidGridKind::Fluid3D && !size(settings, "depth", key.depth)))
+            {
+                continue;
+            }
             const auto limit = kind == FluidGridKind::Fluid2D ? 1024u : 256u;
             if (key.width < 8 || key.height < 8 || key.width > limit || key.height > limit ||
                 (kind == FluidGridKind::Fluid3D && (key.depth < 8 || key.depth > limit ||
-                    liberafx::gpu::fluidGridCells(key) > liberafx::gpu::kLbFluid3DMaximumCells))) continue;
+                    liberafx::gpu::fluidGridCells(key) > liberafx::gpu::kLbFluid3DMaximumCells)))
+            {
+                continue;
+            }
             keys.push_back(key);
         }
     };

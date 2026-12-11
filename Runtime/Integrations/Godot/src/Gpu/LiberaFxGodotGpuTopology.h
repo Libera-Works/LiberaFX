@@ -125,9 +125,6 @@ struct GpuTopologyPipelines {
     void release(godot::RenderingDevice& device);
 };
 
-// A Custom Topology draw's "custom" object (CustomTopologyCompilation.GpuProgram), validated like Unreal.
-auto readTopologyCustom(const godot::Dictionary& entry, GpuTopologyDraw& draw, godot::String& error) -> Result;
-
 // Custom Topology: compiles its pipelines, allocates one draw's buffers, records its passes (in place
 // of Build), and frees them (LiberaFxGodotGpuTopologyCustom.cpp).
 auto createCustomPipelines(godot::RenderingDevice& device, GpuTopologyPipelines& pipelines, godot::String& error) -> Result;
@@ -148,9 +145,8 @@ struct GpuTopologyRenderFrame {
     std::array<float, 4> projection{0.0f, 1.5707964f, 1.0f, 0.1f};
 };
 
-// Ribbon Render Graphs (#128, LiberaFxGodotGpuRenderGraphs.cpp): reads a draw's "renderGraph", compiles the
-// pipelines, allocates one draw's buffers, records Evaluate + Frame (after the build, before Args) and frees them.
-auto readTopologyRenderGraph(const godot::Dictionary& entry, GpuTopologyDraw& draw, godot::String& error) -> Result;
+// Ribbon Render Graphs (#128, LiberaFxGodotGpuRenderGraphs.cpp; Core validates the packet): compiles the pipelines,
+// allocates one draw's buffers, records Evaluate + Frame (after the build, before Args) and frees them.
 auto createTopologyRenderPipelines(godot::RenderingDevice& device, GpuTopologyPipelines& pipelines, godot::String& error) -> Result;
 auto setupTopologyRender(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyDraw& draw,
     GpuTopologyResources& topology, godot::String& error) -> Result;
