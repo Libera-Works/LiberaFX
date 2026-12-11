@@ -105,6 +105,7 @@ void procedural(const char* path)
         resource.structSize = sizeof(resource);
         require(libera_render_description_procedural(description, index, &resource) == LIBERA_OK);
         kinds |= 1u << resource.kind;
+        require(resource.retainedBytes > 0);
         auto bytes = uint64_t{};
         require(libera_render_description_procedural_identity(description, index, nullptr, 0, &bytes) ==
             (resource.constant ? LIBERA_INSUFFICIENT_WORK : LIBERA_OK));

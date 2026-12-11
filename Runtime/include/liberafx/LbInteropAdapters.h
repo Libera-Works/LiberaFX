@@ -68,9 +68,13 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
     uint32_t constant;             /* 1: its output never changes (no connected input, no animation, constant
                                       textures): it has an identity and needs one update only */
     uint32_t reserved;
+    uint64_t retainedBytes;        /* what the evaluated model or the output texture keeps; a configuration's
+                                      resources keep at most 64 MiB together */
 } LiberaProceduralResource;
 
-/* The procedural resources of a render configuration, in order. */
+/* The procedural resources of a render configuration, in order (Core reads and checks them in libera_render_describe:
+   docs/design/custom-engine-core.md). Draws name them by node id (LiberaDrawInfo proceduralModel / proceduralTexture /
+   proceduralMaterial); compare nodeId to find one. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_count(
     LiberaRenderDescriptionHandle description, uint32_t* outCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural(

@@ -20,6 +20,7 @@ add_library(liberafx_runtime STATIC
     Core/LbJson.cpp
     Core/LbDrawDescription.cpp
     Core/LbDrawDescriptionRibbon.cpp
+    Core/LbDrawDescriptionProcedural.cpp
     Core/LbGpuPayload.cpp
     Core/LbGpuPayloadCodec.cpp
     Core/LbGpuPayloadFluid.cpp

@@ -3,11 +3,9 @@
 #include "LbInteropInternal.h"
 #include "LbInteropDrawDescriptionInternal.h"
 #include "liberafx/LbInteropAdapters.h"
-#include "liberafx/detail/LbJson.h"
 
 #include <algorithm>
 #include <cmath>
-#include <map>
 
 struct LiberaRibbonAdapter final {
     std::thread::id owner = std::this_thread::get_id();
@@ -26,8 +24,6 @@ struct LiberaProceduralAdapter final {
 
 namespace liberafx::interop_detail {
 namespace {
-
-using Id = draw::Id;
 
 auto readScope(const LiberaAdapterScope* scope, SpawnableScope& out) -> bool
 {
@@ -51,154 +47,7 @@ auto valueReader(SpawnableHost& host, const SpawnableScope& scope) -> ribbon_ada
     };
 }
 
-// ---- proceduralResources (the same rules the engine adapters applied) ----
-
-auto parseId(std::string_view text, Id& out) -> bool
-{
-    if (text.size() != 36) return false;
-    auto output = std::size_t{};
-    auto high = -1;
-    for (auto index = std::size_t{}; index < text.size(); ++index) {
-        const auto c = text[index];
-        if (index == 8 || index == 13 || index == 18 || index == 23) {
-            if (c != '-') return false;
-            continue;
-        }
-        const auto digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10
-            : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
-        if (digit < 0) return false;
-        if (high < 0) {
-            high = digit;
-        } else {
-            out[output++] = static_cast<std::uint8_t>(high << 4 | digit);
-            high = -1;
-        }
-    }
-    return std::any_of(out.begin(), out.end(), [](std::uint8_t value) { return value != 0; });
-}
-
-auto number(const json::Value& value, double& out) -> bool
-{
-    if (!value.isNumber()) return false;
-    out = value.number();
-    return std::isfinite(out) && std::abs(out) <= 1000000;
-}
-
-auto inputs(const json::Value& object, std::vector<procedural_adapter::Input>& out) -> bool
-{
-    const auto& list = object["inputs"];
-    if (!list.isArray() || list.size() > 128) return false;
-    for (const auto& item : list.items()) {
-        if (!item.isObject() || !item["id"].isString()) return false;
-        auto input = procedural_adapter::Input{};
-        input.id = std::string(item["id"].string());
-        auto width = 0.0, component = 0.0;
-        if (!number(item["width"], width) || width < 1 || width > 4 || width != std::trunc(width) ||
-            !number(item["sourceComponent"], component) || component < 0 || component != std::trunc(component) ||
-            component + width > 4)
-            return false;
-        input.width = static_cast<std::uint32_t>(width);
-        input.component = static_cast<std::uint32_t>(component);
-        const auto& defaults = item["defaults"];
-        if (!defaults.isArray() || defaults.size() != input.width) return false;
-        for (auto lane = 0u; lane < input.width; ++lane)
-            if (!number(defaults.at(lane), input.defaults[lane])) return false;
-        const auto& source = item["sourceNodeId"];
-        if (!source.isNull()) {
-            if (!source.isString() || !parseId(source.string(), input.source)) return false;
-            input.connected = true;
-        }
-        for (const auto& previous : out)
-            if (previous.id == input.id) return false;
-        out.push_back(std::move(input));
-    }
-    return true;
-}
-
-auto base64(std::string_view text, std::vector<std::uint8_t>& out) -> bool
-{
-    return ribbon_adapter::decodeBase64(std::string(text), out);
-}
-
 } // namespace
-
-auto describeProcedural(const std::uint8_t* bytes, std::size_t byteCount,
-    std::vector<ProceduralResourceDescription>& out, std::string& message) -> Result
-{
-    out.clear();
-    auto document = json::Value{};
-    if (!json::parse(std::string_view(reinterpret_cast<const char*>(bytes), byteCount), document) ||
-        !document.isObject())
-        return Result::Ok; // describeRender already judged the document
-    const auto& resources = document["proceduralResources"];
-    if (resources.isNull()) return Result::Ok;
-    const auto fail = [&](std::string where, std::string what, Result result = Result::InvalidBinary) {
-        message = std::move(where) + ": " + std::move(what);
-        out.clear();
-        return result;
-    };
-    if (document["proceduralVersion"].number(-1) != 1)
-        return fail("proceduralVersion", "only version 1 is known", Result::UnsupportedBinary);
-    if (!resources.isArray() || resources.size() > 64) return fail("proceduralResources", "at most 64 resources");
-    auto retained = std::uint64_t{};
-    auto byNode = std::map<Id, std::size_t>{};
-    for (auto index = std::size_t{}; index < resources.size(); ++index) {
-        const auto where = "proceduralResources[" + std::to_string(index) + "]";
-        const auto& item = resources.at(index);
-        auto resource = ProceduralResourceDescription{};
-        const auto& encoded = item["definition"];
-        if (!item.isObject() || !item["nodeId"].isString() || !parseId(item["nodeId"].string(), resource.nodeId) ||
-            !item["kind"].isString() || !encoded.isString() || encoded.string().size() > 5500 ||
-            byNode.count(resource.nodeId))
-            return fail(where, "needs a unique nodeId, a kind and a definition");
-        auto data = std::vector<std::uint8_t>{};
-        if (!base64(encoded.string(), data) ||
-            procedural_adapter::decode(data.data(), data.size(), resource.definition) != LIBERA_OK)
-            return fail(where + ".definition", "not a valid procedural definition");
-        if (!inputs(item, resource.definition.inputs)) return fail(where + ".inputs", "malformed inputs");
-        const auto kind = item["kind"].string();
-        const auto& native = resource.definition;
-        if (kind != (native.kind == 0 ? "ProceduralModel" : native.kind == 1 ? "ProceduralTexture" : "ProceduralMaterial"))
-            return fail(where + ".kind", "does not match the definition");
-        const auto& textures = item["textures"];
-        if (!textures.isArray() || textures.size() > 4) return fail(where + ".textures", "expected at most 4 slots");
-        for (const auto& texture : textures.items()) {
-            auto slot = 0.0;
-            auto producer = Id{};
-            if (native.kind != 2 || !texture.isObject() || !number(texture["slot"], slot) || slot < 0 || slot > 3 ||
-                slot != std::trunc(slot) || !texture["producerNodeId"].isString() ||
-                !parseId(texture["producerNodeId"].string(), producer) ||
-                resource.textures[static_cast<std::size_t>(slot)])
-                return fail(where + ".textures", "each slot 0..3 once, on a material, with a producer");
-            resource.textures[static_cast<std::size_t>(slot)] = producer;
-            resource.definition.textureMask |= 1u << static_cast<std::uint32_t>(slot);
-        }
-        if (native.kind == 0) {
-            auto counts = LiberaProceduralModelCounts{};
-            if (libera_procedural_model_predict(&native.model, native.modifiers.data(),
-                    static_cast<std::uint32_t>(native.modifiers.size()), &counts) != LIBERA_OK)
-                return fail(where + ".definition", "the model cannot be built");
-            retained += counts.retainedBytes;
-        } else {
-            retained += static_cast<std::uint64_t>(native.resolution) * native.resolution * 8 + 16384;
-        }
-        if (retained > 64ull * 1024 * 1024)
-            return fail(where, "procedural resources exceed 64 MiB", Result::InsufficientWork);
-        resource.identity = procedural_adapter::staticIdentity(resource.definition);
-        byNode.emplace(resource.nodeId, out.size());
-        out.push_back(std::move(resource));
-    }
-    for (auto& resource : out)
-        for (const auto& texture : resource.textures) {
-            if (!texture) continue;
-            const auto found = byNode.find(*texture);
-            if (found == byNode.end() || out[found->second].definition.kind != 1)
-                return fail("proceduralResources", "a material texture slot names no Procedural Texture");
-            procedural_adapter::appendDependency(resource.identity, out[found->second].identity);
-        }
-    return Result::Ok;
-}
-
 } // namespace liberafx::interop_detail
 
 using namespace liberafx::interop_detail;
@@ -217,9 +66,10 @@ auto guardedAdapter(Function function) noexcept -> LiberaResult
     }
 }
 
-auto procedural(LiberaRenderDescriptionHandle description, uint32_t index) -> const ProceduralResourceDescription*
+auto procedural(LiberaRenderDescriptionHandle description, uint32_t index) -> const liberafx::draw::ProceduralResource*
 {
-    return description && index < description->procedural.size() ? &description->procedural[index] : nullptr;
+    return description && index < description->description.procedural.size()
+        ? &description->description.procedural[index] : nullptr;
 }
 
 } // namespace
@@ -307,7 +157,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_count(Libe
     uint32_t* outCount)
 {
     if (!description || !outCount) return LIBERA_INVALID_ARGUMENT;
-    *outCount = static_cast<uint32_t>(description->procedural.size());
+    *outCount = static_cast<uint32_t>(description->description.procedural.size());
     return LIBERA_OK;
 }
 
@@ -330,6 +180,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural(LiberaRend
     for (auto slot = 0u; slot < 4; ++slot)
         if (resource->textures[slot]) std::memcpy(full.textureProducers[slot], resource->textures[slot]->data(), 16);
     full.constant = resource->identity.empty() ? 0u : 1u;
+    full.retainedBytes = resource->retainedBytes;
     *out = full;
     return LIBERA_OK;
 }

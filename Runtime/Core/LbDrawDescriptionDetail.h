@@ -1,6 +1,7 @@
 #pragma once
 
-// Internal to the draw description reader (LbDrawDescription.cpp, LbDrawDescriptionRibbon.cpp).
+// Internal to the draw description reader (LbDrawDescription.cpp, LbDrawDescriptionRibbon.cpp,
+// LbDrawDescriptionProcedural.cpp).
 
 #include "liberafx/LbDrawDescription.h"
 #include "liberafx/detail/LbJson.h"
@@ -42,5 +43,8 @@ void mergeMaterialPin(Model& model, std::vector<MaterialSlot> materials, std::ve
 
 // A Ribbon Draw scene node (LbDrawDescriptionRibbon.cpp).
 auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
+
+// The configuration's proceduralResources (LbDrawDescriptionProcedural.cpp): out.procedural and proceduralBytes.
+auto procedural(Reader& reader, const json::Value& root, RenderDescription& out) -> bool;
 
 } // namespace liberafx::draw::detail

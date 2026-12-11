@@ -429,7 +429,32 @@ auto scene(Reader& reader, const json::Value& item, const std::string& path, boo
         draws.push_back(std::move(draw));
         return true;
     }
-    // proceduralModel nodes belong to the procedural modules; other kinds are not drawn by the scene.
+    // A Procedural Model is drawn by a Model renderer (its proceduralModel), not as a scene node of its own.
+    if (kind == "proceduralModel") return reader.fail(path, "proceduralModel is not a scene draw");
+    // Other kinds are not drawn by the scene.
+    return true;
+}
+
+// Every procedural reference of a draw names a resource of this configuration, of the matching kind.
+auto proceduralReferences(Reader& reader, const RenderDescription& description) -> bool
+{
+    for (auto index = std::size_t{}; index < description.draws.size(); ++index)
+    {
+        const auto& draw = description.draws[index];
+        const auto check = [&](const std::optional<Id>& reference, ProceduralKind kind, const char* field) {
+            if (!reference) return true;
+            const auto* found = findProcedural(description, *reference);
+            if (found && found->kind == kind) return true;
+            return reader.fail("draws[" + std::to_string(index) + "]." + field,
+                "names no procedural resource of that kind in this configuration");
+        };
+        if (draw.proceduralModel && draw.kind != Kind::Model)
+            return reader.fail("draws[" + std::to_string(index) + "].proceduralModel", "only Model renderers draw one");
+        if (!check(draw.proceduralModel, ProceduralKind::Model, "proceduralModel") ||
+            !check(draw.proceduralTexture, ProceduralKind::Texture, "proceduralTexture") ||
+            !check(draw.proceduralMaterial, ProceduralKind::Material, "proceduralMaterial"))
+            return false;
+    }
     return true;
 }
 
@@ -541,7 +566,8 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
                     return finish(reader.fail("render configuration", "two draws have the same nodeId"));
         if (!rowBindings(reader, root["gpuDrawTransforms"], "gpuDrawTransforms", 4, result.gpuDrawTransforms) ||
             !rowBindings(reader, root["gpuEmitterTransforms"], "gpuEmitterTransforms", 4, result.gpuEmitterTransforms) ||
-            !rowBindings(reader, root["gpuDiscontinuity"], "gpuDiscontinuity", 6, result.gpuDiscontinuity))
+            !rowBindings(reader, root["gpuDiscontinuity"], "gpuDiscontinuity", 6, result.gpuDiscontinuity) ||
+            !detail::procedural(reader, root, result) || !proceduralReferences(reader, result))
             return finish(false);
         return finish(true);
     }

@@ -9,6 +9,7 @@
 
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbRuntimeResult.h"
+#include "liberafx/host/LbProceduralCache.h"
 #include "liberafx/host/LbRibbonAdapter.h"
 
 #include <array>
@@ -160,12 +161,40 @@ struct RowBinding final {
     std::vector<Id> rows;
 };
 
+// Procedural resources (proceduralResources, proceduralVersion 1): at most 64 per render configuration, each input
+// id at most 128 bytes, retained output at most 64 MiB together.
+enum class ProceduralKind : std::uint32_t { Model = 0, Texture = 1, Material = 2 };
+inline constexpr std::size_t kLbMaxProceduralResources = 64, kLbMaxProceduralInputs = 128;
+inline constexpr std::size_t kLbMaxProceduralInputIdBytes = 128, kLbMaxProceduralDefinitionChars = 5500;
+inline constexpr std::uint64_t kLbMaxProceduralBytes = 64ull * 1024 * 1024;
+
+// A Procedural Model, Texture or Material node of the scope. Draws name it by nodeId (Draw::proceduralModel,
+// proceduralTexture, proceduralMaterial); adapters evaluate it with procedural_adapter::Resource(definition).
+struct ProceduralResource final {
+    Id nodeId{};
+    ProceduralKind kind = ProceduralKind::Model;
+    // The decoded program with its inputs (one per stage block: 4 per model modifier, 3 per pixel operation, in
+    // stage order) and, for a material, the mask of its texture slots.
+    procedural_adapter::Definition definition;
+    std::array<std::optional<Id>, 4> textures; // material slots: the Procedural Texture resource feeding each
+    // Constant resources only (no connected input, no animation; a material's textures constant too): equal bytes
+    // mean equal output, so adapters may share one result between effects. Empty otherwise.
+    procedural_adapter::Identity identity;
+    std::uint64_t retainedBytes = 0; // what the evaluated model or the output texture keeps
+};
+
 struct RenderDescription final {
     std::string renderView = "Game";
     std::vector<std::int32_t> sortGroups; // Global Order per Sort Group
     std::vector<Draw> draws;              // scene nodes first, then CPU particle renderers, in package order
     std::vector<RowBinding> gpuDrawTransforms, gpuEmitterTransforms, gpuDiscontinuity;
+    std::vector<ProceduralResource> procedural; // in package order
+    std::uint64_t proceduralBytes = 0;          // the sum of retainedBytes
 };
+
+// The procedural resource with this node id, or null.
+LIBERA_RUNTIME_CORE_API auto findProcedural(const RenderDescription& description, const Id& nodeId)
+    -> const ProceduralResource*;
 
 struct DescribeError final {
     Result result = Result::Ok;
@@ -174,8 +203,10 @@ struct DescribeError final {
 
 // Reads a render configuration (UTF-8 JSON). previewOnly debug draws are kept only with includePreview. On failure
 // out is unchanged and error (when given) says why: InvalidBinary for malformed or out-of-range data,
-// UnsupportedBinary for a newer cpuParticleVersion / ribbon / debugVersion than this runtime knows. Two draws (or two
-// entries of one GPU binding list) with the same node id are malformed.
+// UnsupportedBinary for a newer cpuParticleVersion / ribbon / debugVersion / proceduralVersion than this runtime
+// knows, InsufficientWork when the procedural resources exceed kLbMaxProceduralBytes. Two draws (or two entries of one
+// GPU binding list) with the same node id are malformed, and so is a draw naming a procedural resource the
+// configuration does not hold (or one of another kind; only Model renderers take a Procedural Model).
 LIBERA_RUNTIME_CORE_API auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescription& out,
     bool includePreview = false, DescribeError* error = nullptr) -> Result;
 

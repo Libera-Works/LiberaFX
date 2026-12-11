@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -181,6 +182,136 @@ void materialPin()
         model.inputs[2].id == "position");
 }
 
+// ---- procedural resources ----
+
+auto base64(const std::vector<std::uint8_t>& bytes) -> std::string
+{
+    static const char* const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    auto out = std::string{};
+    for (auto index = std::size_t{}; index < bytes.size(); index += 3)
+    {
+        const auto rest = bytes.size() - index;
+        const auto value = static_cast<std::uint32_t>(bytes[index]) << 16 |
+            (rest > 1 ? static_cast<std::uint32_t>(bytes[index + 1]) << 8 : 0u) | (rest > 2 ? bytes[index + 2] : 0u);
+        out += alphabet[value >> 18 & 63];
+        out += alphabet[value >> 12 & 63];
+        out += rest > 1 ? alphabet[value >> 6 & 63] : '=';
+        out += rest > 2 ? alphabet[value & 63] : '=';
+    }
+    return out;
+}
+
+// A one-operation pixel program (a constant colour): kind 1 a Procedural Texture, 2 a Procedural Material.
+auto pixelDefinition(std::uint32_t kind, std::uint32_t resolution = 16) -> std::string
+{
+    auto bytes = std::vector<std::uint8_t>(48 + sizeof(LiberaProceduralPixelOperation));
+    const std::uint32_t header[8] = {0x31584650u, 1, kind, resolution, 0, 1, 0, 0};
+    std::memcpy(bytes.data(), header, sizeof(header));
+    const auto emission = 1.0f;
+    std::memcpy(bytes.data() + 24, &emission, sizeof(emission));
+    const auto program = LiberaProceduralPixelProgram{1, 1, 1,
+        kind == 2 ? static_cast<std::uint32_t>(LIBERA_PIXEL_DOMAIN_MATERIAL) : static_cast<std::uint32_t>(LIBERA_PIXEL_DOMAIN_TEXTURE)};
+    std::memcpy(bytes.data() + 32, &program, sizeof(program));
+    auto operation = LiberaProceduralPixelOperation{};
+    operation.kind = LIBERA_PIXEL_CONSTANT;
+    operation.values[0] = operation.values[3] = 1;
+    std::memcpy(bytes.data() + 48, &operation, sizeof(operation));
+    return base64(bytes);
+}
+
+// A pixel resource with its three stage inputs (the first one connected to source when given).
+auto pixelResource(const std::string& nodeId, std::uint32_t kind, const std::string& textures = "",
+    const std::string& source = "", std::uint32_t resolution = 16, int inputCount = 3) -> std::string
+{
+    auto inputs = std::string{};
+    for (auto block = 0; block < inputCount; ++block)
+    {
+        inputs += std::string(block ? "," : "") + "{\"id\":\"stage_" + std::to_string(block) + "\",\"width\":4," +
+            "\"sourceNodeId\":" + (block == 0 && !source.empty() ? "\"" + source + "\"" : std::string("null")) +
+            ",\"sourceComponent\":0,\"defaults\":[1,0,0,1]}";
+    }
+    return "{\"nodeId\":\"" + nodeId + "\",\"kind\":\"" + (kind == 1 ? "ProceduralTexture" : "ProceduralMaterial") +
+        "\",\"definition\":\"" + pixelDefinition(kind, resolution) + "\",\"inputs\":[" + inputs + "],\"textures\":[" +
+        textures + "]}";
+}
+
+// config("") with the ribbon naming a procedural texture and/or material and the given resources.
+auto proceduralConfig(const std::string& resources, const std::string& ribbonFields = "",
+    const std::string& version = ",\"proceduralVersion\":1") -> std::string
+{
+    auto json = config("");
+    const auto field = std::string("\"assetPath\":\"/Game/Ribbon\",");
+    json.replace(json.find(field), field.size(), field + ribbonFields);
+    json.pop_back();
+    return json + version + ",\"proceduralResources\":[" + resources + "]}";
+}
+
+void procedural()
+{
+    const auto texture = std::string("22222222-2222-2222-2222-222222222222");
+    const auto material = std::string("33333333-3333-3333-3333-333333333333");
+    const auto slot0 = "{\"slot\":0,\"producerNodeId\":\"" + texture + "\"}";
+    const auto both = pixelResource(texture, 1) + "," + pixelResource(material, 2, slot0);
+    auto description = RenderDescription{};
+    require(describe(proceduralConfig(both, "\"proceduralMaterial\":\"" + material + "\","), description) == Result::Ok);
+    require(description.procedural.size() == 2 && description.procedural[0].kind == ProceduralKind::Texture &&
+        description.procedural[1].kind == ProceduralKind::Material);
+    const auto& made = description.procedural[1];
+    require(made.textures[0] && made.textures[0]->front() == 0x22 && !made.textures[1] && made.definition.textureMask == 1);
+    require(made.definition.inputs.size() == 3 && made.definition.inputs[0].id == "stage_0" && !made.definition.inputs[0].connected);
+    // Constant resources have an identity; a material's identity carries its texture's.
+    require(!description.procedural[0].identity.empty() &&
+        made.identity.size() > description.procedural[0].identity.size() + 4);
+    require(description.procedural[0].retainedBytes == 16 * 16 * 8 + 16384 &&
+        description.proceduralBytes == 2 * (16 * 16 * 8 + 16384));
+    require(findProcedural(description, made.nodeId) == &made && description.draws[0].proceduralMaterial == made.nodeId);
+    // A connected input makes the resource (and the material that reads it) non-constant.
+    require(describe(proceduralConfig(pixelResource(texture, 1, "", id1) + "," + pixelResource(material, 2, slot0)),
+        description) == Result::Ok);
+    require(description.procedural[0].identity.empty() && description.procedural[1].identity.empty() &&
+        description.procedural[0].definition.inputs[0].connected);
+    // No proceduralResources: none, whatever the version says.
+    require(describe(config(""), description) == Result::Ok && description.procedural.empty() &&
+        description.proceduralBytes == 0);
+
+    auto error = DescribeError{};
+    require(describe(proceduralConfig(both, "", ",\"proceduralVersion\":2"), description, &error) ==
+        Result::UnsupportedBinary);
+    rejects(proceduralConfig(both, "", ""));                                     // no version
+    rejects(proceduralConfig(pixelResource(texture, 1) + "," + pixelResource(texture, 1))); // the same node twice
+    rejects(proceduralConfig(pixelResource(texture, 1, "", "", 16, 2)));         // one input per stage block
+    rejects(proceduralConfig(pixelResource(texture, 1, slot0)));                 // textures only on materials
+    rejects(proceduralConfig(pixelResource(material, 2, slot0)));                // the producer is missing
+    rejects(proceduralConfig(pixelResource(texture, 2) + "," + pixelResource(material, 2, slot0))); // not a texture
+    rejects(proceduralConfig(pixelResource("{" + texture + "}", 1)));            // ids in the compiler's form only
+    rejects(proceduralConfig(pixelResource("00000000-0000-0000-0000-000000000000", 1)));
+    rejects(proceduralConfig(pixelResource(texture, 1, "", "{" + std::string(id1) + "}")));
+    auto wrongKind = pixelResource(texture, 1);
+    wrongKind.replace(wrongKind.find("ProceduralTexture"), 17, "ProceduralMaterial");
+    rejects(proceduralConfig(wrongKind));
+    for (const auto* id : {"", "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"})
+    {
+        auto named = pixelResource(texture, 1);
+        named.replace(named.find("stage_0"), 7, id);
+        rejects(proceduralConfig(named));
+    }
+    // Draw references name a resource of this configuration and of their kind.
+    rejects(proceduralConfig(both, "\"proceduralTexture\":\"" + material + "\","));
+    rejects(proceduralConfig(both, "\"proceduralMaterial\":\"" + texture + "\","));
+    rejects(proceduralConfig(both, "\"proceduralMaterial\":\"44444444-4444-4444-4444-444444444444\","));
+    require(describe(proceduralConfig(both, "\"proceduralTexture\":\"" + texture + "\","), description) == Result::Ok);
+    // A Procedural Model draws through a Model renderer; a proceduralModel scene node is malformed.
+    auto node = config("");
+    node.insert(node.find("\"nodes\":[") + 9, "{\"kind\":\"proceduralModel\",\"nodeId\":\"" + material + "\"},");
+    rejects(node);
+    // Together at most 64 MiB (a 1024 x 1024 texture keeps 8 MiB).
+    auto large = std::string{};
+    for (auto index = 0; index < 8; ++index)
+        large += std::string(index ? "," : "") + pixelResource("2222222" + std::to_string(index) + "-2222-2222-2222-222222222222", 1, "", "", 1024);
+    require(describe(proceduralConfig(large), description, &error) == Result::InsufficientWork);
+    std::puts("procedural: ok");
+}
+
 auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
 {
     auto file = std::ifstream(path, std::ios::binary);
@@ -190,7 +321,7 @@ auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
 // Every render configuration of every package under directory must describe (debug draws included).
 void corpus(const std::filesystem::path& directory)
 {
-    auto packages = 0, configs = 0, draws = 0, synthetic = 0;
+    auto packages = 0, configs = 0, draws = 0, synthetic = 0, procedural = 0;
     auto kinds = std::array<int, 6>{};
     for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
     {
@@ -212,13 +343,15 @@ void corpus(const std::filesystem::path& directory)
                 std::abort();
             }
             draws += static_cast<int>(description.draws.size());
+            procedural += static_cast<int>(description.procedural.size());
             for (const auto& draw : description.draws) ++kinds[static_cast<std::size_t>(draw.kind)];
         };
         check(package.rootRenderConfiguration, "root");
         for (const auto& item : package.templates) check(item.renderConfiguration, "template");
     }
     std::printf("%d packages, %d render configurations (%d placeholders skipped), %d draws "
-        "(sprite %d, model %d, metaball %d, ribbon %d, debug %d)\n", packages, configs, synthetic, draws, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5]);
+        "(sprite %d, model %d, metaball %d, ribbon %d, debug %d), %d procedural resources\n", packages, configs, synthetic, draws,
+        kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5], procedural);
     require(packages > 0 && draws > 0);
 }
 } // namespace
@@ -227,6 +360,7 @@ int main(int argc, char** argv)
 {
     rules();
     materialPin();
+    procedural();
     if (argc >= 2) corpus(argv[1]);
     return 0;
 }

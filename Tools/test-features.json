@@ -2136,6 +2136,8 @@
         "Runtime/include/liberafx/host/LbProceduralCache.h",
         "Runtime/include/liberafx/procedural/LbProceduralNoise.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealProcedural*.cpp",
+        "Runtime/Core/LbDrawDescriptionProcedural.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealDrawDescriptionProcedural.cpp",
         "Runtime/Shared/Shaders/Procedural/**",
         "Views/Procedural/**",
         "ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs",
@@ -2159,7 +2161,7 @@
       "dependsOn": ["runtime-host", "shader-sdk", "engine-resources"],
       "tests": {
         "dotnet": ["--procedural-resources", "--procedural-local-preview"],
-        "ctest": ["liberafx_procedural_tests"],
+        "ctest": ["liberafx_procedural_tests", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
         "unreal": ["Libera.Runtime.Procedural.RealRhi"],
         "godot": ["procedural_resources_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaProceduralVerification.Run"]

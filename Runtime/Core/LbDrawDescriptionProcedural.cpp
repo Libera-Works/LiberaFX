@@ -1,0 +1,195 @@
+// #139 procedural resources of a render configuration (proceduralResources, proceduralVersion 1), read once by Core
+// for every adapter: the decoded programs, their inputs, material texture slots, constant identities and the memory
+// budget. Draws reference them by node id (LbDrawDescription.cpp checks the references).
+#include "liberafx/LbDrawDescription.h"
+#include "LbDrawDescriptionDetail.h"
+
+#include <cmath>
+#include <map>
+#include <utility>
+
+namespace liberafx::draw {
+
+namespace {
+using detail::Reader;
+
+// Procedural ids are written by the compiler in one form: 36 characters, hyphens at 8, 13, 18 and 23, not all zero.
+auto canonicalId(const json::Value& value, Id& out) -> bool
+{
+    if (!value.isString()) return false;
+    const auto text = value.string();
+    if (text.size() != 36) return false;
+    out = {};
+    auto digit = 0u;
+    for (auto index = std::size_t{}; index < text.size(); ++index)
+    {
+        const auto c = text[index];
+        if (index == 8 || index == 13 || index == 18 || index == 23)
+        {
+            if (c != '-') return false;
+            continue;
+        }
+        const auto nibble = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10
+            : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+        if (nibble < 0) return false;
+        out[digit / 2] |= static_cast<std::uint8_t>(nibble << (digit % 2 == 0 ? 4 : 0));
+        ++digit;
+    }
+    for (const auto byte : out)
+        if (byte != 0) return true;
+    return false;
+}
+
+// Values the adapters write into program registers: finite and within ±1e6.
+auto bounded(const json::Value& value, double& out) -> bool
+{
+    if (!value.isNumber()) return false;
+    out = value.number();
+    return std::isfinite(out) && std::abs(out) <= 1000000;
+}
+
+auto wholeIn(const json::Value& value, double low, double high, std::uint32_t& out) -> bool
+{
+    auto number = 0.0;
+    if (!bounded(value, number) || number < low || number > high || number != std::trunc(number)) return false;
+    out = static_cast<std::uint32_t>(number);
+    return true;
+}
+
+auto inputs(Reader& reader, const json::Value& list, const std::string& where,
+    std::vector<procedural_adapter::Input>& out) -> bool
+{
+    if (!list.isArray() || list.size() > kLbMaxProceduralInputs)
+        return reader.fail(where, "expected at most 128 inputs");
+    for (auto index = std::size_t{}; index < list.size(); ++index)
+    {
+        const auto& item = list.at(index);
+        const auto path = where + "[" + std::to_string(index) + "]";
+        if (!item.isObject() || !item["id"].isString() || item["id"].string().empty() ||
+            item["id"].string().size() > kLbMaxProceduralInputIdBytes)
+            return reader.fail(path, "needs an id of 1..128 bytes");
+        auto input = procedural_adapter::Input{};
+        input.id = std::string(item["id"].string());
+        if (!wholeIn(item["width"], 1, 4, input.width) || !wholeIn(item["sourceComponent"], 0, 3, input.component) ||
+            input.component + input.width > 4)
+            return reader.fail(path, "width 1..4 and sourceComponent within the 4 lanes");
+        const auto& defaults = item["defaults"];
+        if (!defaults.isArray() || defaults.size() != input.width)
+            return reader.fail(path + ".defaults", "one value per lane");
+        for (auto lane = 0u; lane < input.width; ++lane)
+            if (!bounded(defaults.at(lane), input.defaults[lane]))
+                return reader.fail(path + ".defaults", "values must be finite and within 1e6");
+        const auto& source = item["sourceNodeId"];
+        if (!source.isNull())
+        {
+            if (!canonicalId(source, input.source)) return reader.fail(path + ".sourceNodeId", "bad node id");
+            input.connected = true;
+        }
+        for (const auto& previous : out)
+            if (previous.id == input.id) return reader.fail(path, "two inputs have the same id");
+        out.push_back(std::move(input));
+    }
+    return true;
+}
+
+auto kindName(ProceduralKind kind) -> const char*
+{
+    return kind == ProceduralKind::Model ? "ProceduralModel" : kind == ProceduralKind::Texture ? "ProceduralTexture"
+        : "ProceduralMaterial";
+}
+
+auto resource(Reader& reader, const json::Value& item, const std::string& where, ProceduralResource& out) -> bool
+{
+    if (!item.isObject()) return reader.fail(where, "expected an object");
+    if (!canonicalId(item["nodeId"], out.nodeId)) return reader.fail(where + ".nodeId", "bad node id");
+    const auto& encoded = item["definition"];
+    if (!encoded.isString() || encoded.string().size() > kLbMaxProceduralDefinitionChars)
+        return reader.fail(where + ".definition", "expected base64 of at most 5500 characters");
+    auto bytes = std::vector<std::uint8_t>{};
+    if (!reader.decodeBase64(encoded.string(), bytes) ||
+        procedural_adapter::decode(bytes.data(), bytes.size(), out.definition) != LIBERA_OK)
+        return reader.fail(where + ".definition", "not a valid procedural definition");
+    auto& definition = out.definition;
+    out.kind = static_cast<ProceduralKind>(definition.kind);
+    if (item["kind"].string() != kindName(out.kind)) return reader.fail(where + ".kind", "does not match the definition");
+    if (!inputs(reader, item["inputs"], where + ".inputs", definition.inputs)) return false;
+    const auto blocks = out.kind == ProceduralKind::Model ? 4u : 3u;
+    const auto stages = out.kind == ProceduralKind::Model ? definition.modifiers.size() : definition.operations.size();
+    if (definition.inputs.size() != stages * blocks)
+        return reader.fail(where + ".inputs", "one input per stage block (4 per modifier, 3 per pixel operation)");
+    const auto& textures = item["textures"];
+    if (!textures.isArray() || textures.size() > 4) return reader.fail(where + ".textures", "expected at most 4 slots");
+    for (const auto& texture : textures.items())
+    {
+        auto slot = 0u;
+        auto producer = Id{};
+        if (out.kind != ProceduralKind::Material || !texture.isObject() || !wholeIn(texture["slot"], 0, 3, slot) ||
+            !canonicalId(texture["producerNodeId"], producer) || out.textures[slot])
+            return reader.fail(where + ".textures", "each slot 0..3 once, on a material, with a producer");
+        out.textures[slot] = producer;
+        definition.textureMask |= 1u << slot;
+    }
+    if (out.kind == ProceduralKind::Model)
+    {
+        auto counts = LiberaProceduralModelCounts{};
+        if (libera_procedural_model_predict(&definition.model, definition.modifiers.data(),
+                static_cast<std::uint32_t>(definition.modifiers.size()), &counts) != LIBERA_OK)
+            return reader.fail(where + ".definition", "the model cannot be built");
+        out.retainedBytes = counts.retainedBytes;
+    }
+    else
+    {
+        out.retainedBytes = static_cast<std::uint64_t>(definition.resolution) * definition.resolution * 8 + 16384;
+    }
+    out.identity = procedural_adapter::staticIdentity(definition);
+    return true;
+}
+
+} // namespace
+
+auto detail::procedural(Reader& reader, const json::Value& root, RenderDescription& out) -> bool
+{
+    out.procedural.clear();
+    out.proceduralBytes = 0;
+    const auto& list = root["proceduralResources"];
+    if (list.isNull()) return true;
+    auto version = std::int64_t{};
+    if (!reader.whole(root["proceduralVersion"], 1, 1000, version)) return reader.fail("proceduralVersion", "bad version");
+    if (version > 1) return reader.fail("proceduralVersion", "newer than this runtime", Result::UnsupportedBinary);
+    if (!list.isArray() || list.size() > kLbMaxProceduralResources)
+        return reader.fail("proceduralResources", "at most 64 resources");
+    auto byNode = std::map<Id, std::size_t>{};
+    for (auto index = std::size_t{}; index < list.size(); ++index)
+    {
+        const auto where = "proceduralResources[" + std::to_string(index) + "]";
+        auto item = ProceduralResource{};
+        if (!resource(reader, list.at(index), where, item)) return false;
+        if (!byNode.emplace(item.nodeId, out.procedural.size()).second)
+            return reader.fail(where + ".nodeId", "two resources have the same node id");
+        out.proceduralBytes += item.retainedBytes;
+        if (out.proceduralBytes > kLbMaxProceduralBytes)
+            return reader.fail(where, "procedural resources exceed 64 MiB", Result::InsufficientWork);
+        out.procedural.push_back(std::move(item));
+    }
+    // A material's textures come from Procedural Texture resources of the same configuration; it is constant only when
+    // they are.
+    for (auto& item : out.procedural)
+        for (const auto& texture : item.textures)
+        {
+            if (!texture) continue;
+            const auto found = byNode.find(*texture);
+            if (found == byNode.end() || out.procedural[found->second].kind != ProceduralKind::Texture)
+                return reader.fail("proceduralResources", "a material texture slot names no Procedural Texture");
+            procedural_adapter::appendDependency(item.identity, out.procedural[found->second].identity);
+        }
+    return true;
+}
+
+auto findProcedural(const RenderDescription& description, const Id& nodeId) -> const ProceduralResource*
+{
+    for (const auto& item : description.procedural)
+        if (item.nodeId == nodeId) return &item;
+    return nullptr;
+}
+
+} // namespace liberafx::draw
