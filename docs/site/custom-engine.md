@@ -30,7 +30,7 @@ LIBERA FX ships adapters for Unreal Engine, Unity and Godot, but none of them is
 | Shader modules in a portable language (`.lsl`, Shader SDK) | A shader backend that emits your shading language, or use of an existing output |
 | GPU particle program packets (one interpreter shader) | GPU buffers, dispatches and synchronisation on your RHI |
 
-Rule of thumb: when you are about to write *logic* in the adapter (a formula, a rule about which particle is drawn, an evaluation order), look for it in Core first. Every rule that lives in more than one adapter today is listed in [Known gaps](#known-gaps).
+Rule of thumb: when you are about to write *logic* in the adapter (a formula, a rule about which particle is drawn, an evaluation order), look for it in Core first. [What stays in the adapter](#known-gaps) lists the engine work that is left to you.
 
 ## Step 0: choose the API
 
@@ -175,7 +175,7 @@ The Unreal, Unity and Godot code for each of these lives in files named `*PointS
 
 The editor previews effects in a running engine over a local, authenticated WebSocket link (an invitation with a TLS fingerprint; on Windows the editor is discovered through a named pipe). Your engine connects, sends a hello naming its engine `id` and capabilities, and then receives compiled packages and scene commands (asset catalog, thumbnails, parameter deltas). The Godot script `liberafx_live_preview.gd` is the smallest client to read.
 
-Live preview is optional: an adapter that only plays exported `.lfxp` files is complete. See [Known gaps](#known-gaps) for what still needs work for a fourth engine.
+Live preview is optional: an adapter that only plays exported `.lfxp` files is complete. [What stays in the adapter](#known-gaps) lists the engine work a fourth engine still writes itself.
 
 ## Step 9: Live Game {#live-game}
 
@@ -198,10 +198,15 @@ Run it only in development builds, after an explicit opt-in, with an existing pr
 
 A practical bring-up order: Core tests → play a CPU sprite fixture → owner matrix and coordinates → Game I/O and events → sorting and bounds → models and ribbons → engine meshes → shaders through your backend → GPU particles → live preview.
 
-## Known gaps {#known-gaps}
+## What stays in the adapter {#known-gaps}
 
-These parts are not yet shared through Core, so a new adapter has to write them again. They are the first candidates to move into Core:
+No engine-neutral rule is duplicated across the built-in adapters any more: render configurations, procedural resources and GPU program JSON are described and checked by Core (`describeRender`, `readGpuPayload` / `readGpuProgram`; C ABI `libera_render_describe`, `libera_gpu_payload_read`), and the frame flow, live preview, Live Game, ribbons, fluids, Render View rules, sprite timelines and debug hooks are Core calls. Unity reaches all of it through the C ABI alone, so a fourth engine can too.
 
-- **GPU program JSON** (one scope's GPU containers, program manifest and render configuration: kernels, resources, renderer bindings, topology draws, fluids, generated draw bindings) is read and checked by Core: **`readGpuPayload`** (`liberafx/gpu/LbGpuPayload.h`) or **`libera_gpu_payload_read`** (`LbInteropGpuPayload.h`). Textures, materials and meshes stay identity strings for your engine to resolve. One program delivery on its own (an engine asset made from a single program) is read by **`readGpuProgram`** / **`libera_gpu_payload_read_program`**. All three built-in adapters use them. Render configurations are described by Core (`describeRender`, C ABI `libera_render_describe` in `LbInteropDrawDescription.h`), and the three adapters read them only through it (Godot also hands Core's sprite material and model descriptions from the GPU payload to the same resolvers as its CPU renderers). Procedural resources are part of the same description: Core decodes and checks each definition, its inputs, texture slots and draw references, and computes its constant identity and retained bytes (`RenderDescription::procedural`, C ABI `libera_render_description_procedural*`); the three adapters build their meshes and textures from it through the procedural adapter.
-- **Handing draw order and bounds to the engine's sorter and culler** is engine code in each adapter. The rules behind them (the sort stack offset, the bounds box), camera views, owner discontinuities, the `QueueRejected` retry and the emission window are in Core (`FrameInputs`, `LbDrawPlacement.h`), and the three built-in adapters use them.
-- The Unreal build compiles Core through per-file wrappers. When you add a Core `.cpp`, add its wrapper too (the CMake build alone does not show a missing one); build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only breakage before the Unreal build does.
+What remains in an adapter is engine work only:
+
+- **Resolving identities to engine assets.** Textures, materials and meshes arrive as identity strings; your engine finds or creates the asset.
+- **Handing draw order and bounds to the engine's sorter and culler.** The rules behind them (the sort stack offset, the bounds box), camera views, owner discontinuities, the `QueueRejected` retry and the emission window are in Core (`FrameInputs`, `LbDrawPlacement.h`); the adapter only passes the results on.
+- **GPU resources and dispatch.** Creating buffers and textures and issuing the dispatches Core plans (including the fluid grid pool's allocate / destroy callbacks).
+
+For Core contributors: the Unreal build compiles Core through per-file wrappers. When you add a Core `.cpp`, add its wrapper too (the CMake build alone does not show a missing one); build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only breakage before the Unreal build does.
+
