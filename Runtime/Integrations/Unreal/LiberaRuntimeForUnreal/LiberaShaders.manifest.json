@@ -732,7 +732,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
       "bindings": [
@@ -1099,6 +1099,11 @@
         {
           "name": "FlowMap63",
           "engineName": "LiberaGpuFlowMap63",
+          "slot": -1
+        },
+        {
+          "name": "EffectValues",
+          "engineName": "LiberaGpuEffectValues",
           "slot": -1
         },
         {
@@ -1599,6 +1604,69 @@
         {
           "name": "WidthToHost",
           "engineName": "LiberaGpuTopologyDrawWidthToHost",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-render",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuTopologyRender.usf",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "LiberaGpuTopologyRenderPoints",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LiberaGpuTopologyRenderCounters",
+          "slot": -1
+        },
+        {
+          "name": "Instructions",
+          "engineName": "LiberaGpuTopologyRenderInstructions",
+          "slot": -1
+        },
+        {
+          "name": "Registers",
+          "engineName": "LiberaGpuTopologyRenderRegisters",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "LiberaGpuTopologyRenderOutputs",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "LiberaGpuTopologyRenderPointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "LiberaGpuTopologyRenderOutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "LiberaGpuTopologyRenderTime",
+          "slot": -1
+        },
+        {
+          "name": "QualityTier",
+          "engineName": "LiberaGpuTopologyRenderQualityTier",
+          "slot": -1
+        },
+        {
+          "name": "ViewRows",
+          "engineName": "LiberaGpuTopologyRenderViewRows",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "LiberaGpuTopologyRenderViewProjection",
           "slot": -1
         }
       ]

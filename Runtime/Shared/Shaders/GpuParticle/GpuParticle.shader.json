@@ -5,7 +5,7 @@
   // Every buffer is read-write: Unreal binds the 64 flow-map textures, the SM5 SRV budget.
   "schemaVersion": 1,
   "id": "gpu-particle",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
   "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
@@ -90,7 +90,11 @@
     { "name": "FlowMap60", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap61", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap62", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap63", "kind": "texture2D", "sampler": "FlowMapSampler" }
+    { "name": "FlowMap63", "kind": "texture2D", "sampler": "FlowMapSampler" },
+    // #128 Owner Discontinuity, per frame from the Effect Graph (render configuration gpuDiscontinuity): row 0 =
+    // (Happened, Kind, Distance, 0), row 1 = (Offset, 0), rows 2-5 = the Delta Matrix rows. Read-only and last, so
+    // the other bindings keep their numbers. Engines always bind six rows (zeros, identity delta, when unused).
+    { "name": "EffectValues", "kind": "buffer", "type": "float4" }
   ],
   // 128 bytes: Godot passes them as push constants, so every dispatch of one compute list sets
   // its own. Counts, stage and the default-age flag come from the packet header instead.

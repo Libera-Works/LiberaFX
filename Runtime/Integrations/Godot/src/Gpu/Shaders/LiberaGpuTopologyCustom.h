@@ -737,7 +737,7 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(p.positionAge.xyz, width);
     _Points[index * 3u + 1u]=color * pc.Tint;
-    _Points[index * 3u + 2u]=vec4(u, along, asfloat(first), asfloat(first + 1u));
+    _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
 }
 
 void BuildMain(uvec3 id)
@@ -1508,7 +1508,7 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(p.positionAge.xyz, width);
     _Points[index * 3u + 1u]=color * pc.Tint;
-    _Points[index * 3u + 2u]=vec4(u, along, asfloat(first), asfloat(first + 1u));
+    _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
 }
 
 void BuildMain(uvec3 id)
@@ -2279,7 +2279,7 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(p.positionAge.xyz, width);
     _Points[index * 3u + 1u]=color * pc.Tint;
-    _Points[index * 3u + 2u]=vec4(u, along, asfloat(first), asfloat(first + 1u));
+    _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
 }
 
 void BuildMain(uvec3 id)

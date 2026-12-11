@@ -34,6 +34,36 @@
       "id": "proceduralMaterial",
       "name": "Material",
       "portType": "Material"
+    },
+    {
+      "id": "discontinuityHappened",
+      "name": "Discontinuity: Happened",
+      "displayNameKey": "Gpu.DiscontinuityHappened",
+      "portType": "Float"
+    },
+    {
+      "id": "discontinuityKind",
+      "name": "Discontinuity: Kind",
+      "displayNameKey": "Gpu.DiscontinuityKind",
+      "portType": "Float"
+    },
+    {
+      "id": "discontinuityDistance",
+      "name": "Discontinuity: Distance",
+      "displayNameKey": "Gpu.DiscontinuityDistance",
+      "portType": "Float"
+    },
+    {
+      "id": "discontinuityOffset",
+      "name": "Discontinuity: Offset",
+      "displayNameKey": "Gpu.DiscontinuityOffset",
+      "portType": "FloatX3"
+    },
+    {
+      "id": "discontinuityDelta",
+      "name": "Discontinuity: Delta Matrix",
+      "displayNameKey": "Gpu.DiscontinuityDelta",
+      "portType": "Matrix"
     }
   ],
   "outputPorts": [],

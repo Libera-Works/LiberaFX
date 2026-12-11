@@ -182,6 +182,29 @@ public static class GpuRenderGraph
     }
 
     /// <summary>
+    /// #128: a Ribbon Draw of GPU particles with its own Render Graph. The Ribbon contract (Position, Width = Size X,
+    /// Color, Normal) is evaluated per built strip point by GpuTopologyRender: a point is a particle with Position, Size
+    /// (width, width) and Color in effect world, Tangent its strip direction (render uniform 24), the identity draw rows
+    /// and the frame's view. Every node must be usable in a GPU Render Graph.
+    /// </summary>
+    public static GpuRenderProgram CompileRibbon(GraphNodeSnapshot ribbon)
+    {
+        if (ribbon.ChildGraph is { } child &&
+            NodeAvailability.Problems(child, NodePlace.GpuRender, [ribbon.Id]).FirstOrDefault() is { } problem)
+            throw NodeAvailability.NodeError(
+                $"Ribbon Draw '{ribbon.Name}' draws GPU particles: {NodeAvailability.Describe(problem)} Node {problem.Node.Id:D}.",
+                problem.Node.Id, problem.Path);
+        var lowered = RenderGraphCompilation.Lower(ribbon, requireUsable: false);
+        if (lowered.Stride != GpuRenderKernel.RibbonStride || GpuRenderKernel.RibbonOutputs.Any(slot =>
+                lowered.Outputs.SingleOrDefault(output => output.Id == slot.Id) is not { } output || output.Offset != slot.Offset || output.Width != slot.Width))
+            throw new InvalidDataException($"Ribbon Draw '{ribbon.Name}': the Ribbon output row does not match the GPU ribbon layout.");
+        var kernel = new GpuRenderKernelBuilder(ribbon, ribbon: true).Build(lowered);
+        var compiled = GpuRenderKernel.Compile(kernel, ParticleAbi.Attributes, ribbon: true);
+        return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
+            lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
+    }
+
+    /// <summary>
     /// A Custom Topology of GPU particles runs on the GPU register evaluator: besides its own context nodes, every
     /// node must be usable in a GPU Render Graph (node places, #121).
     /// </summary>
@@ -204,7 +227,7 @@ public static class GpuRenderGraph
     }
 
     private sealed class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false,
-        IReadOnlyList<AttributeDeclaration>? attributes = null)
+        IReadOnlyList<AttributeDeclaration>? attributes = null, bool ribbon = false)
     {
         private readonly List<GpuNode> _nodes = [];
         private readonly Dictionary<string, GpuType> _types = new(StringComparer.Ordinal);
@@ -264,6 +287,19 @@ public static class GpuRenderGraph
         private string ParticleInput(int index)
         {
             var attribute = RenderGraphContract.ParticleAttributes[index].Id;
+            // #128: a GPU ribbon point (GpuTopologyRender) in effect world; the rest are the CPU ribbon's defaults.
+            if (ribbon)
+                return attribute switch
+                {
+                    "position" or "localPosition" => Attribute("Position", GpuType.Float3),
+                    "color" => Attribute("Color", GpuType.Float4),
+                    "size" => Attribute("Size", GpuType.Float2),
+                    "tangent" => Emit(GpuOp.ReadUniform, GpuType.Float3, uniform: GpuRenderKernel.RibbonTangentUniform),
+                    "velocity" => Constant(GpuType.Float3, 0, 0, 0),
+                    "age" or "life" or "normalizedAge" or "rotation" => Scalar(0),
+                    "orientation" => Constant(GpuType.Float4, 0, 0, 0, 1),
+                    _ => throw new InvalidDataException($"Render Particle '{attribute}' is not available on a GPU ribbon point ('{renderer.Name}').")
+                };
             if (topology)
                 return attribute switch
                 {
@@ -288,7 +324,7 @@ public static class GpuRenderGraph
                 "rotation" => Attribute("Rotation", GpuType.Float),
                 "orientation" => Orientation(),
                 "tangent" => throw new InvalidDataException(
-                    $"Render Particle Tangent is not available on GPU particles ('{renderer.Name}'): GPU ribbons do not evaluate a Render Graph yet."),
+                    $"Render Particle Tangent is only available in a ribbon's Render Graph ('{renderer.Name}')."),
                 "id" => throw new InvalidDataException(
                     $"Render Particle ID is not available on GPU particles ('{renderer.Name}'). Use Seed for a stable per-particle value."),
                 _ => throw new InvalidDataException($"Render Particle '{attribute}' is not available on GPU particles.")
@@ -376,6 +412,8 @@ public static class GpuRenderGraph
                     Output(binding.Source switch
                     {
                         RenderGraphInputSource.Particle => ParticleInput(binding.Index),
+                        RenderGraphInputSource.ParticleCustom when ribbon =>
+                            throw new InvalidDataException($"A GPU ribbon point has no custom slots ('{renderer.Name}')."),
                         RenderGraphInputSource.ParticleCustom when topology => binding.Index < GpuRenderKernel.MaximumTopologyInputs
                             ? Emit(GpuOp.ReadUniform, GpuType.Float, uniform: $"topologyInput{binding.Index}")
                             : throw new InvalidDataException($"Custom Topology '{renderer.Name}' uses more than {GpuRenderKernel.MaximumTopologyInputs} point inputs."),

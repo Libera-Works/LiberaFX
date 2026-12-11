@@ -72,6 +72,13 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     public Guid[]? DrawMatrixRowNodeIds { get; init; }
     /// <summary>The Target this Ribbon Draw sits under (post-process.md §2.1).</summary>
     public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
+    /// <summary>
+    /// #128: the Ribbon Draw's Render Graph (Ribbon contract, stride 12: position 0, size 3, color 5, normal 9) as a
+    /// Render-stage packet GpuTopologyRender runs per built point after the topology build; null for the default graph
+    /// (nothing to evaluate).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GpuRenderProgram? RenderGraph { get; init; }
     /// <summary>Bounds (bounds.md §4): GPU renderers are Fixed only, a box in the scope owner's space.</summary>
     public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.GpuDefault;
 }

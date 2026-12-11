@@ -669,7 +669,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuParticle.h",
       "bindings": [
@@ -1032,6 +1032,11 @@
           "name": "FlowMap63",
           "engineName": "_FlowMap63",
           "slot": 71
+        },
+        {
+          "name": "EffectValues",
+          "engineName": "_EffectValues",
+          "slot": 72
         },
         {
           "name": "Capacity",
@@ -1594,6 +1599,69 @@
         {
           "name": "SegmentCapacity",
           "engineName": "pc.SegmentCapacity",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-render",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuTopologyRender.h",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 0
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 1
+        },
+        {
+          "name": "Instructions",
+          "engineName": "_Instructions",
+          "slot": 2
+        },
+        {
+          "name": "Registers",
+          "engineName": "_Registers",
+          "slot": 3
+        },
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": 4
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "pc.PointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "pc.OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "pc.Time",
+          "slot": -1
+        },
+        {
+          "name": "QualityTier",
+          "engineName": "pc.QualityTier",
+          "slot": -1
+        },
+        {
+          "name": "ViewRows",
+          "engineName": "pc.ViewRows",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "pc.ViewProjection",
           "slot": -1
         }
       ]

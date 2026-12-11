@@ -10,7 +10,7 @@ namespace LiberaFx.Tests;
 // #128 Rain and snow (docs/design/camera-views.md "Rain and snow"): Camera Wrap (Render Graph, CPU evaluator and GPU
 // compile), Camera bounds, Camera Anchor and Owner Discontinuity reactions run in the native host with
 // the reserved camera properties, and the three weather samples compile.
-internal static class CameraWeatherTests
+internal static partial class CameraWeatherTests
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphCreate(byte[] bytes, ulong size, out IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GraphDestroy(IntPtr graph);
@@ -46,10 +46,11 @@ internal static class CameraWeatherTests
                 Export<HostRelease>("libera_spawnable_host_release"), Export<HostProperty>("libera_spawnable_host_set_game_property"),
                 Export<HostCount>("libera_spawnable_host_scoped_cpu_particle_count"), Export<HostAt>("libera_spawnable_host_scoped_cpu_particle_at"));
             VerifyJumps(host);
+            VerifyGpuJumps(host, Export<RootValue>("libera_spawnable_host_root_value"));
             VerifySamples();
         }
         finally { NativeLibrary.Free(library); }
-        Console.WriteLine("Camera weather: Camera Wrap (CPU evaluated, GPU compiled), Camera bounds, Camera Anchor, Owner Discontinuity (keep, kill + prefill, relocate), samples.");
+        Console.WriteLine("Camera weather: Camera Wrap (CPU evaluated, GPU compiled), Camera bounds, Camera Anchor, Owner Discontinuity (keep, kill + prefill, relocate; GPU inputs and Update reactions), samples.");
     }
 
     // ---- Camera Wrap ---------------------------------------------------------------------------------------------

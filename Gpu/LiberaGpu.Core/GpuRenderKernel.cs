@@ -32,6 +32,18 @@ public static class GpuRenderKernel
 
     public const int MaximumTopologyInputs = 32;
 
+    /// <summary>#128: a GPU ribbon's Render Graph (GpuTopologyRender) reads each strip point's unit tangent here
+    /// (render slot 24). Only ribbon kernels may read it.</summary>
+    public const string RibbonTangentUniform = "ribbonTangent";
+
+    /// <summary>
+    /// #128: the Ribbon contract's output row, as GpuTopologyRender reads it: position 0-2, size 3-4 (Width = X),
+    /// color 5-8, normal 9-11. The CPU front end lays the contract out in this order.
+    /// </summary>
+    public static IReadOnlyList<(string Id, int Offset, int Width)> RibbonOutputs { get; } =
+        [("position", 0, 3), ("size", 3, 2), ("color", 5, 4), ("normal", 9, 3)];
+    public const int RibbonStride = 12;
+
     /// <summary>The index of a Custom Topology input uniform ("topologyInput7" → 7), or null.</summary>
     public static uint? TopologyInput(string? uniform) =>
         uniform is not null && uniform.StartsWith("topologyInput", StringComparison.Ordinal) &&
@@ -101,7 +113,8 @@ public static class GpuRenderKernel
     /// Scalability (#109) lowers to the qualityTier uniform first; a Custom Topology rule kernel
     /// (<paramref name="topology"/>) runs in the topology shader, which has no tier, so it rejects both.
     /// </summary>
-    public static CompiledRegisterKernel Compile(KernelGraph kernel, IReadOnlyList<AttributeDeclaration> attributes, bool topology = false)
+    public static CompiledRegisterKernel Compile(KernelGraph kernel, IReadOnlyList<AttributeDeclaration> attributes, bool topology = false,
+        bool ribbon = false)
     {
         ArgumentNullException.ThrowIfNull(kernel);
         ArgumentNullException.ThrowIfNull(attributes);
@@ -125,8 +138,12 @@ public static class GpuRenderKernel
         {
             if (!ids.Add(node.Id)) Add("Duplicate render operation.", node.Id);
             if (!Allowed.Contains(node.Op)) Add($"'{node.Op}' is not available in a GPU Render Graph.", node.Id);
-            if (node.Op == GpuOp.ReadUniform && (node.Uniform is null || !Uniforms.Contains(node.Uniform) && TopologyInput(node.Uniform) is null))
+            if (node.Op == GpuOp.ReadUniform && (node.Uniform is null || !Uniforms.Contains(node.Uniform) && TopologyInput(node.Uniform) is null &&
+                    !(ribbon && node.Uniform == RibbonTangentUniform)))
                 Add($"Uniform '{node.Uniform}' is not available in a GPU Render Graph.", node.Id);
+            // #128: a GPU ribbon point (GpuTopologyRender) is a position, a size (width, width) and a colour.
+            if (ribbon && node.Op == GpuOp.ReadAttribute && node.Attribute is not ("Position" or "Color" or "Size"))
+                Add($"A GPU ribbon point has no attribute '{node.Attribute}' (Position, Size and Color only).", node.Id);
             if (node.Op == GpuOp.ReadAttribute && (node.Attribute is null || !declared.TryGetValue(node.Attribute, out var type) || type != node.Type))
                 Add($"Particle attribute '{node.Attribute}' is not declared with type {node.Type}.", node.Id);
             if (node.Inputs.Any(input => input == "" || !kernel.Nodes.Any(other => other.Id == input)))

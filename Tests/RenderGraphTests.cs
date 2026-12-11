@@ -191,7 +191,7 @@ internal static class RenderGraphTests
         SpawnableGroupPackage.Compile(RenderAttributeEffect());
 
         // #127 step 7: every CPU particle / Field / Point Set ribbon carries its Render Graph (with a Normal slot);
-        // GPU ribbons accept only the default graph.
+        // GPU ribbons evaluate any other graph on the GPU (#128).
         var ribbon = Definition("RibbonDraw").RenderGraph!;
         Require(string.Join(",", ribbon.Outputs.Select(item => item.Id)) == "position,size,color,normal" &&
                 ribbon.Find("normal")!.Space == RenderGraphSpace.Direction, "The ribbon contract adds a Normal direction.");
@@ -202,7 +202,7 @@ internal static class RenderGraphTests
             "Particle topology ribbons carry a Render Graph.");
         Require(RibbonDrawSchema.IsDefaultRenderGraph(Definition("RibbonDraw").Kind, RenderGraphSchema.CreateDefault(Definition("RibbonDraw").Kind)) &&
                 !RibbonDrawSchema.IsDefaultRenderGraph(Definition("RibbonDraw").Kind, TwistedRibbon().ChildGraph!),
-            "Only the default ribbon graph is pass-through (what GPU ribbons accept).");
+            "Only the default ribbon graph is pass-through (GPU ribbons skip evaluating it).");
     }
 
     private static void VerifyPersistence()

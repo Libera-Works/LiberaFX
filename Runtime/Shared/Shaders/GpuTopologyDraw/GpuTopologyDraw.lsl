@@ -1,7 +1,9 @@
 // Draws the points and segments GpuTopology built (#82 W6-2), like Ribbon Draw:
 // the strip faces the camera (or a fixed up), u runs along it, v across (0 left,
 // 1 right), a cross ribbon adds a second plane, and smoothing evaluates
-// Catmull-Rom between the points. One quad per segment, plane and smoothing step;
+// Catmull-Rom between the points. A point's Render Graph Normal (#128, packed in its
+// third vector's .y by GpuTopologyRender) replaces the facing reference there.
+// One quad per segment, plane and smoothing step;
 // the vertex count comes from the indirect arguments. Portable Libera shader
 // source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
 LIBERA_DECLARATIONS
@@ -47,6 +49,10 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer, -Forward (orthographic, #124).
     float3 reference = LIBERA_CONST(Facing) != 0u ? LIBERA_CONST(Camera).xyz - host * LIBERA_CONST(Camera).w
         : LIBERA_TRANSFORM(SimToHost, float4(LIBERA_CONST(Up).xyz, 0.0)).xyz;
+    // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
+    float3 normal = LiberaTopologyStripReference(LiberaTopologyStripUnpackNormal(asuint(strip.y)),
+        LiberaTopologyStripUnpackNormal(asuint(LIBERA_LOAD(Points, b * 3u + 2u).y)), t, float3(0.0, 0.0, 0.0));
+    if (length(normal) > 0.000001) reference = LIBERA_TRANSFORM(SimToHost, float4(normal, 0.0)).xyz;
     float3 side = LiberaTopologyStripSide(tangent, reference, plane);
     float halfWidth = 0.5 * width * LIBERA_CONST(WidthToHost);
     float3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);

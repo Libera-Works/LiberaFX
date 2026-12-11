@@ -41,6 +41,12 @@ public enum GpuUniformSlot : uint
     QualityTier = 22,
     // #124, render stage only: the view's projection (Float4, effect space; docs/design/camera-views.md).
     ViewProjection = 23,
+    // #128, Spawn and Update: the GPU Particle's Owner Discontinuity inputs, read from the EffectValues buffer
+    // (row 0 = Happened, Kind, Distance; row 1 = Offset; rows 2-5 = Delta Matrix rows).
+    DiscontinuityHappened = 24, DiscontinuityKind = 25, DiscontinuityDistance = 26, DiscontinuityOffset = 27,
+    DiscontinuityDeltaRow0 = 28, DiscontinuityDeltaRow1 = 29, DiscontinuityDeltaRow2 = 30, DiscontinuityDeltaRow3 = 31,
+    // #128, render stage of a GPU ribbon's Render Graph only (GpuTopologyRender): the strip point's unit tangent.
+    RibbonTangent = 24,
     // Custom Topology only: host inputs 0..31 of the rule graph (TopologyInput0 + k).
     TopologyInput0 = 32
 }
@@ -165,6 +171,13 @@ public sealed class CompiledRegisterKernel
                     "drawRow0" or "drawRow1" or "drawRow2" or "drawRow3" when k.Stage == KernelStage.Render => 17u + (uint)(n.Uniform[^1] - '0'),
                     "sizeScale" when k.Stage == KernelStage.Render => 21u,
                     "viewProjection" when k.Stage == KernelStage.Render => (uint)GpuUniformSlot.ViewProjection,
+                    GpuRenderKernel.RibbonTangentUniform when k.Stage == KernelStage.Render => (uint)GpuUniformSlot.RibbonTangent,
+                    "discontinuity" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityHappened,
+                    "discontinuityKind" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityKind,
+                    "discontinuityDistance" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityDistance,
+                    "discontinuityOffset" when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityOffset,
+                    "discontinuityDeltaRow0" or "discontinuityDeltaRow1" or "discontinuityDeltaRow2" or "discontinuityDeltaRow3"
+                        when k.Stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityDeltaRow0 + (uint)(n.Uniform[^1] - '0'),
                     // Custom Topology inputs (index, count, nearest point, ...), computed per point by the topology kernel.
                     _ when k.Stage == KernelStage.Render && GpuRenderKernel.TopologyInput(n.Uniform) is { } topologyInput => 32u + topologyInput,
                     _ => throw new InvalidOperationException() },

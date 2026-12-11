@@ -318,7 +318,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         LiberaGpuTopologyPoints[index]=float4(strand.position, width);
         LiberaGpuTopologyPoints[index + 1u]=color;
-        LiberaGpuTopologyPoints[index + 2u]=float4(u, along, asfloat(first), asfloat(first + 1u));
+        LiberaGpuTopologyPoints[index + 2u]=float4(u, 0.0, asfloat(first), asfloat(first + 1u));
     }
     if (segment < LiberaGpuTopologySegmentCapacity) LiberaGpuTopologySegments[segment]=first;
 }
@@ -524,7 +524,7 @@ void BuildMain(uint3 id)
         uint index = (first + k) * 3u;
         LiberaGpuTopologyPoints[index]=float4(strand.position, width);
         LiberaGpuTopologyPoints[index + 1u]=color;
-        LiberaGpuTopologyPoints[index + 2u]=float4(u, along, asfloat(first), asfloat(first + count - 1u));
+        LiberaGpuTopologyPoints[index + 2u]=float4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
     }
 }
 

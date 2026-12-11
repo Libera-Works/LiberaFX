@@ -7,7 +7,9 @@ R"LFX(
 // Draws the points and segments GpuTopology built (#82 W6-2), like Ribbon Draw:
 // the strip faces the camera (or a fixed up), u runs along it, v across (0 left,
 // 1 right), a cross ribbon adds a second plane, and smoothing evaluates
-// Catmull-Rom between the points. One quad per segment, plane and smoothing step;
+// Catmull-Rom between the points. A point's Render Graph Normal (#128, packed in its
+// third vector's .y by GpuTopologyRender) replaces the facing reference there.
+// One quad per segment, plane and smoothing step;
 // the vertex count comes from the indirect arguments. Portable Libera shader
 // source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
 layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
@@ -108,6 +110,53 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
     return side;
 }
 
+// #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
+// octahedral lanes of 16 bits each (1..65535). 0 = no Normal: the strip keeps the draw's facing there.
+float LiberaTopologyStripSignNotZero(float value)
+{
+    return value >= 0.0 ? 1.0 : -1.0;
+}
+
+uint LiberaTopologyStripPackNormal(vec3 normal)
+{
+    float sum = abs(normal.x) + abs(normal.y) + abs(normal.z);
+    if (!(sum > 0.000000000001)) return 0u;
+    vec3 n = normal / sum;
+    float x = n.x;
+    float y = n.y;
+    if (n.z < 0.0)
+    {
+        x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
+        y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
+    }
+    uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 65534.0)) + 1u;
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 65534.0)) + 1u;
+    return qx | (qy << 16u);
+}
+
+vec3 LiberaTopologyStripUnpackNormal(uint bits)
+{
+    if (bits == 0u) return vec3(0.0, 0.0, 0.0);
+    float x = (float(bits & 65535u) - 1.0) / 65534.0 * 2.0 - 1.0;
+    float y = (float(bits >> 16u) - 1.0) / 65534.0 * 2.0 - 1.0;
+    float z = 1.0 - abs(x) - abs(y);
+    if (z < 0.0)
+    {
+        float ox = x;
+        x = (1.0 - abs(y)) * LiberaTopologyStripSignNotZero(ox);
+        y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
+    }
+    return LiberaTopologyStripSafeNormal(vec3(x, y, z), vec3(0.0, 0.0, 0.0));
+}
+
+// The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
+// has one, else the draw's facing reference.
+vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 facing)
+{
+    vec3 normal = mix(normalA, normalB, t);
+    return length(normal) > 0.000001 ? normal : facing;
+}
+
 
 vec3 LiberaTopologyDrawPosition(uint pointIndex)
 {
@@ -150,6 +199,10 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer, -Forward (orthographic, #124).
     vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host * pc.Camera.w
         : (pc.SimToHost*vec4(pc.Up.xyz, 0.0)).xyz;
+    // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
+    vec3 normal = LiberaTopologyStripReference(LiberaTopologyStripUnpackNormal(asuint(strip.y)),
+        LiberaTopologyStripUnpackNormal(asuint(_Points[b * 3u + 2u].y)), t, vec3(0.0, 0.0, 0.0));
+    if (length(normal) > 0.000001) reference = (pc.SimToHost*vec4(normal, 0.0)).xyz;
     vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
     float halfWidth = 0.5 * width * pc.WidthToHost;
     vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
@@ -187,7 +240,9 @@ R"LFX(
 // Draws the points and segments GpuTopology built (#82 W6-2), like Ribbon Draw:
 // the strip faces the camera (or a fixed up), u runs along it, v across (0 left,
 // 1 right), a cross ribbon adds a second plane, and smoothing evaluates
-// Catmull-Rom between the points. One quad per segment, plane and smoothing step;
+// Catmull-Rom between the points. A point's Render Graph Normal (#128, packed in its
+// third vector's .y by GpuTopologyRender) replaces the facing reference there.
+// One quad per segment, plane and smoothing step;
 // the vertex count comes from the indirect arguments. Portable Libera shader
 // source: see docs/design/shader-sdk.md. The strip math is GpuTopologyStrip's.
 layout(set=0,binding=0,std430) readonly buffer PointsBlock { vec4 _Points[]; };
@@ -288,6 +343,53 @@ vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
     return side;
 }
 
+// #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
+// octahedral lanes of 16 bits each (1..65535). 0 = no Normal: the strip keeps the draw's facing there.
+float LiberaTopologyStripSignNotZero(float value)
+{
+    return value >= 0.0 ? 1.0 : -1.0;
+}
+
+uint LiberaTopologyStripPackNormal(vec3 normal)
+{
+    float sum = abs(normal.x) + abs(normal.y) + abs(normal.z);
+    if (!(sum > 0.000000000001)) return 0u;
+    vec3 n = normal / sum;
+    float x = n.x;
+    float y = n.y;
+    if (n.z < 0.0)
+    {
+        x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
+        y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
+    }
+    uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 65534.0)) + 1u;
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 65534.0)) + 1u;
+    return qx | (qy << 16u);
+}
+
+vec3 LiberaTopologyStripUnpackNormal(uint bits)
+{
+    if (bits == 0u) return vec3(0.0, 0.0, 0.0);
+    float x = (float(bits & 65535u) - 1.0) / 65534.0 * 2.0 - 1.0;
+    float y = (float(bits >> 16u) - 1.0) / 65534.0 * 2.0 - 1.0;
+    float z = 1.0 - abs(x) - abs(y);
+    if (z < 0.0)
+    {
+        float ox = x;
+        x = (1.0 - abs(y)) * LiberaTopologyStripSignNotZero(ox);
+        y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
+    }
+    return LiberaTopologyStripSafeNormal(vec3(x, y, z), vec3(0.0, 0.0, 0.0));
+}
+
+// The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
+// has one, else the draw's facing reference.
+vec3 LiberaTopologyStripReference(vec3 normalA, vec3 normalB, float t, vec3 facing)
+{
+    vec3 normal = mix(normalA, normalB, t);
+    return length(normal) > 0.000001 ? normal : facing;
+}
+
 
 vec3 LiberaTopologyDrawPosition(uint pointIndex)
 {
@@ -330,6 +432,10 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer, -Forward (orthographic, #124).
     vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host * pc.Camera.w
         : (pc.SimToHost*vec4(pc.Up.xyz, 0.0)).xyz;
+    // #128: a Render Graph Normal (GpuTopologyRender) twists the strip there: side = tangent x normal.
+    vec3 normal = LiberaTopologyStripReference(LiberaTopologyStripUnpackNormal(asuint(strip.y)),
+        LiberaTopologyStripUnpackNormal(asuint(_Points[b * 3u + 2u].y)), t, vec3(0.0, 0.0, 0.0));
+    if (length(normal) > 0.000001) reference = (pc.SimToHost*vec4(normal, 0.0)).xyz;
     vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
     float halfWidth = 0.5 * width * pc.WidthToHost;
     vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);

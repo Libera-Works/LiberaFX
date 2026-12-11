@@ -326,9 +326,11 @@ public static class GraphMatrixLowering
                 // seen from a parent scope (inside a Spawnable Group) gets the same row form as the GPU nodes.
                 if ((original[edge.TargetNodeId].Kind.Value is "GpuParticle" or "Fluid2D" or "Fluid3D" ||
                      CpuParticleSchema.IsContainer(original[edge.TargetNodeId].Kind) || DirectDrawSchema.IsNode(original[edge.TargetNodeId].Kind)) &&
-                    edge.TargetPortId is "drawMatrix" or "emitterMatrix")
+                    edge.TargetPortId is "drawMatrix" or "emitterMatrix" ||
+                    // #128: a GPU Particle's Owner Discontinuity Delta Matrix (GpuDiscontinuityLowering).
+                    original[edge.TargetNodeId].Kind.Value == "GpuParticle" && edge.TargetPortId == "discontinuityDelta")
                 {
-                    var role = edge.TargetPortId == "emitterMatrix" ? "emitter" : "draw";
+                    var role = edge.TargetPortId switch { "emitterMatrix" => "emitter", "discontinuityDelta" => "discontinuityDelta", _ => "draw" };
                     if (source.Count != 4)
                     {
                         throw new InvalidDataException("A GPU Draw Matrix requires four rows.");

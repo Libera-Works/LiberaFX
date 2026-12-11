@@ -50,3 +50,50 @@ float3 LiberaTopologyStripSide(float3 tangent, float3 reference, uint plane)
     if (plane == 1u) side = LiberaTopologyStripSafeNormal(cross(tangent, side), side);
     return side;
 }
+
+// #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
+// octahedral lanes of 16 bits each (1..65535). 0 = no Normal: the strip keeps the draw's facing there.
+float LiberaTopologyStripSignNotZero(float value)
+{
+    return value >= 0.0 ? 1.0 : -1.0;
+}
+
+uint LiberaTopologyStripPackNormal(float3 normal)
+{
+    float sum = abs(normal.x) + abs(normal.y) + abs(normal.z);
+    if (!(sum > 0.000000000001)) return 0u;
+    float3 n = normal / sum;
+    float x = n.x;
+    float y = n.y;
+    if (n.z < 0.0)
+    {
+        x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
+        y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
+    }
+    uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 65534.0)) + 1u;
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 65534.0)) + 1u;
+    return qx | (qy << 16u);
+}
+
+float3 LiberaTopologyStripUnpackNormal(uint bits)
+{
+    if (bits == 0u) return float3(0.0, 0.0, 0.0);
+    float x = (float(bits & 65535u) - 1.0) / 65534.0 * 2.0 - 1.0;
+    float y = (float(bits >> 16u) - 1.0) / 65534.0 * 2.0 - 1.0;
+    float z = 1.0 - abs(x) - abs(y);
+    if (z < 0.0)
+    {
+        float ox = x;
+        x = (1.0 - abs(y)) * LiberaTopologyStripSignNotZero(ox);
+        y = (1.0 - abs(ox)) * LiberaTopologyStripSignNotZero(y);
+    }
+    return LiberaTopologyStripSafeNormal(float3(x, y, z), float3(0.0, 0.0, 0.0));
+}
+
+// The reference across the strip at a vertex: the points' Render Graph Normals (unpacked, interpolated) when either
+// has one, else the draw's facing reference.
+float3 LiberaTopologyStripReference(float3 normalA, float3 normalB, float t, float3 facing)
+{
+    float3 normal = lerp(normalA, normalB, t);
+    return length(normal) > 0.000001 ? normal : facing;
+}

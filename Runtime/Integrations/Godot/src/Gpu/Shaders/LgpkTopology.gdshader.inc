@@ -70,6 +70,10 @@ void vertex() {
             // #124: an orthographic camera (PROJECTION_MATRIX[3][3] = 1) faces the strip along -Forward (the camera's +z).
             vec3 reference = !topology_facing ? (sim_to_world * vec4(topology_up, 0.0)).xyz
                 : PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : INV_VIEW_MATRIX[3].xyz - host;
+            // #128: a Render Graph Normal (GpuTopologyRender, packed in the third texel's .y) twists the strip there.
+            vec3 normal = LiberaTopologyStripReference(LiberaTopologyStripUnpackNormal(floatBitsToUint(strip.y)),
+                LiberaTopologyStripUnpackNormal(floatBitsToUint(topology_point(b, 2u).y)), t, vec3(0.0));
+            if (length(normal) > 0.000001) reference = (sim_to_world * vec4(normal, 0.0)).xyz;
             vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
             float half_width = 0.5 * width * topology_width_to_host;
             vec3 corner = host + side * (right != 0u ? half_width : -half_width);

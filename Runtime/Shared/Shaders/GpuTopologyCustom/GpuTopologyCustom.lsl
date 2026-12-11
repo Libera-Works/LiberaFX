@@ -169,7 +169,7 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     if (!LiberaGpuIsFinite(color)) color = float4(1.0, 1.0, 1.0, 1.0);
     LIBERA_STORE(Points, index * 3u, float4(p.positionAge.xyz, width));
     LIBERA_STORE(Points, index * 3u + 1u, color * LIBERA_CONST(Tint));
-    LIBERA_STORE(Points, index * 3u + 2u, float4(u, along, asfloat(first), asfloat(first + 1u)));
+    LIBERA_STORE(Points, index * 3u + 2u, float4(u, 0.0, asfloat(first), asfloat(first + 1u)));
 }
 
 void BuildMain(uint3 id)

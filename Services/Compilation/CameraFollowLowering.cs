@@ -16,7 +16,9 @@ public static class CameraFollowLowering
     public const int FollowPosition = 0, FollowYaw = 1, FollowFull = 2;
     private const double Epsilon = 1e-4;
 
-    public static GraphSnapshot Lower(GraphSnapshot graph) => OwnerDiscontinuityLowering.Lower(LowerAnchors(graph));
+    // GPU Particles reading discontinuity uniforms get Owner Discontinuity on their unconnected inputs first (#128).
+    public static GraphSnapshot Lower(GraphSnapshot graph) =>
+        OwnerDiscontinuityLowering.Lower(GpuDiscontinuityLowering.WirePorts(LowerAnchors(graph)));
 
     private static GraphSnapshot LowerAnchors(GraphSnapshot graph)
     {

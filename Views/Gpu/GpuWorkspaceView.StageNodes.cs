@@ -279,6 +279,15 @@ public partial class GpuWorkspaceView
             var key = $"emitterDeltaRow{row}";
             emitterItems.Add((key, $"Emitter Delta Row {row}", GpuType.Float4, true));
         }
+        // #128: the GPU Particle's Owner Discontinuity inputs (per frame, from the Effect Graph).
+        foreach (var (key, type) in new[] { ("discontinuity", GpuType.Float), ("discontinuityKind", GpuType.Float),
+                     ("discontinuityDistance", GpuType.Float), ("discontinuityOffset", GpuType.Float3) })
+            emitterItems.Add((key, LocalizationService.Shared.Get("Gpu.Uniform." + key), type, true));
+        for (var row = 0; row < 4; row++)
+        {
+            var key = $"discontinuityDeltaRow{row}";
+            emitterItems.Add((key, LocalizationService.Shared.Get("Gpu.Uniform." + key), GpuType.Float4, true));
+        }
 
         var minX = _nodeVisuals.Values.Select(v => v.Position.X).DefaultIfEmpty(300).Min();
         var minY = _nodeVisuals.Values.Select(v => v.Position.Y).DefaultIfEmpty(40).Min();
@@ -408,7 +417,8 @@ public partial class GpuWorkspaceView
             Grid.SetColumn(pin, 1);
             row.Children.Add(pin);
             if (key.StartsWith("emitterRow", StringComparison.Ordinal) ||
-                key.StartsWith("emitterDeltaRow", StringComparison.Ordinal))
+                key.StartsWith("emitterDeltaRow", StringComparison.Ordinal) ||
+                key.StartsWith("discontinuityDeltaRow", StringComparison.Ordinal))
             {
                 matrixRowsPanel ??= new StackPanel { Spacing = 4 };
                 matrixRowsPanel.Children.Add(row);
@@ -423,7 +433,8 @@ public partial class GpuWorkspaceView
         {
             var hasConnectedRow = k.Nodes.Any(n => n.Op == GpuOp.ReadUniform &&
                 (n.Uniform?.StartsWith("emitterRow", StringComparison.Ordinal) == true ||
-                 n.Uniform?.StartsWith("emitterDeltaRow", StringComparison.Ordinal) == true));
+                 n.Uniform?.StartsWith("emitterDeltaRow", StringComparison.Ordinal) == true ||
+                 n.Uniform?.StartsWith("discontinuityDeltaRow", StringComparison.Ordinal) == true));
             var matrixExpander = new Expander
             {
                 Header = "Emitter Matrix (Rows)",

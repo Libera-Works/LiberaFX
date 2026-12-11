@@ -11,7 +11,8 @@ public static class GpuGraphLayout
         (node.Op == GpuOp.ReadAttribute && node.Attribute is not null) ||
         (node.Op == GpuOp.ReadUniform && node.Uniform is "deltaTime" or "time" or "emitterPosition" or "emitterDeltaPosition" or "particleId" or
             "emitterRow0" or "emitterRow1" or "emitterRow2" or "emitterRow3" or
-            "emitterDeltaRow0" or "emitterDeltaRow1" or "emitterDeltaRow2" or "emitterDeltaRow3");
+            "emitterDeltaRow0" or "emitterDeltaRow1" or "emitterDeltaRow2" or "emitterDeltaRow3") ||
+        node.Op == GpuOp.ReadUniform && ParticleAbi.IsDiscontinuityUniform(node.Uniform);
 
     public static Dictionary<string, GpuPosition> CreatePositions(KernelGraph kernel)
     {

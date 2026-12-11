@@ -121,6 +121,7 @@ public sealed partial class VfxProgram
             return port with { RuntimeNodeIds = outputs.Select(output => output.NodeId).ToArray() };
         }).ToArray();
         graph = RenderProgramBindings.LowerGpuBursts(graph);
+        graph = GpuDiscontinuityLowering.ComposeRows(graph);
         renderConfiguration = RenderProgramBindings.CreateSceneForPackage(graph, 0, resourceContext, options);
         graph = SequenceSchema.Lower(graph);
         var nodes = Flatten(graph)

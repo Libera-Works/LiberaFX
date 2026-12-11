@@ -18,7 +18,7 @@ public static partial class ParticleSamples
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes",
             "CpuConstraintRope", "CpuConstraintCloth", "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
-            CameraRainVolume, CameraSnowFollow, CameraDustAhead];
+            CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead];
 
     public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
 
@@ -33,6 +33,7 @@ public static partial class ParticleSamples
         if (RibbonFacingNames.Contains(name, StringComparer.Ordinal)) return RibbonFacing(name);
         if (name == "Fireworks") return Fireworks();
         if (name is CameraRainVolume or CameraSnowFollow or CameraDustAhead) return Weather(name);
+        if (name is GpuCameraSnowFollow or GpuCameraDustAhead) return WeatherGpu(name);
         if (name == "GpuFluidVelocity") return FluidVelocity();
         if (name == "CpuRibbonGlow") return RibbonGlow();
         if (name == "CpuTopologyRibbons") return TopologyRibbons();

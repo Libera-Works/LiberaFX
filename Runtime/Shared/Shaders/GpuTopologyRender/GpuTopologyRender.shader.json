@@ -1,0 +1,51 @@
+{
+  // A GPU ribbon's Render Graph (#128, docs/design/camera-views.md): after GpuTopology (or GpuTopologyCustom)
+  // built the points, Evaluate runs the Ribbon contract's Render-stage register packet once per built point and
+  // writes Position, Width (size X), Color and the packed Normal back into the gpu-topology Points buffer; Frame
+  // then walks each strip and keeps the sides of Normal-twisted points continuous (LbRibbonFrame.h). The draw
+  // (GpuTopologyDraw, Godot's spatial topology material) reads the points as before. Engines dispatch both kernels
+  // only when the Ribbon Draw carries a renderGraph packet.
+  "schemaVersion": 1,
+  "id": "gpu-topology-render",
+  "version": 1,
+  "prefix": "LiberaGpuTopologyRender",
+  "source": "GpuTopologyRender.lsl",
+  "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl" ],
+  "resources": [
+    // The gpu-topology buffers: 3 float4 per point (position + width, color, (u, packed Normal, first, last)),
+    // counters (0 = points built).
+    { "name": "Points", "kind": "rwBuffer", "type": "float4" },
+    { "name": "Counters", "kind": "buffer", "type": "uint" },
+    // The Ribbon Draw's Render Graph packet (renderGraph in the delivery).
+    { "name": "Instructions", "kind": "buffer", "type": "uint4" },
+    // PointCapacity x register count.
+    { "name": "Registers", "kind": "rwBuffer", "type": "uint4" },
+    // OutputStride (12) floats per point: position 0-2, size 3-4, color 5-8, normal 9-11.
+    { "name": "Outputs", "kind": "rwBuffer", "type": "float" }
+  ],
+  "constants": [
+    { "name": "PointCapacity", "type": "uint" },
+    { "name": "OutputStride", "type": "uint" },
+    { "name": "Time", "type": "float" },
+    // #109: the live quality tier + 1 (1 Low .. 5 Cinematic); 0 = not provided, read as High.
+    { "name": "QualityTier", "type": "uint" },
+    // The view (camera) rows in effect world, as gpu-render-graph's Rows 0-3 (render uniforms 13-16). The draw
+    // rows (17-20) are the identity: the points are already in effect world, as on CPU ribbons.
+    { "name": "ViewRows", "type": "float4", "arrayLength": 4 },
+    // #124: the view's projection (render uniform 23).
+    { "name": "ViewProjection", "type": "float4" }
+  ],
+  "kernels": [
+    { "name": "Evaluate", "threads": [64, 1, 1] },
+    { "name": "Frame", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuTopologyRender.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuTopologyRender.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuTopologyRender.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuTopologyRender" }
+      }
+    }
+  }
+}

@@ -5,7 +5,7 @@
   "displayNameKey": "RenderGraph.Node.RibbonFacing", "descriptionKey": "RenderGraph.Help.RibbonFacing",
   "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
   "portType": "FloatX3", "portCategory": "Parameter",
-  "places": { "cpuRender": "usable" },
+  "places": { "cpuRender": "usable", "gpuRender": "usable" },
   "inputPorts": [
     { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Port.Position", "portType": "FloatX3" },
     { "id": "tangent", "name": "Tangent", "displayNameKey": "RenderGraph.Port.Tangent", "portType": "FloatX3" },

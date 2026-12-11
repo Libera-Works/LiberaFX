@@ -649,7 +649,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
       "bindings": [
@@ -1016,6 +1016,11 @@
         {
           "name": "FlowMap63",
           "engineName": "_FlowMap63",
+          "slot": -1
+        },
+        {
+          "name": "EffectValues",
+          "engineName": "_EffectValues",
           "slot": -1
         },
         {
@@ -1516,6 +1521,69 @@
         {
           "name": "WidthToHost",
           "engineName": "_WidthToHost",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-topology-render",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaGpuTopologyRender.compute",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": -1
+        },
+        {
+          "name": "Instructions",
+          "engineName": "_Instructions",
+          "slot": -1
+        },
+        {
+          "name": "Registers",
+          "engineName": "_Registers",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "_Outputs",
+          "slot": -1
+        },
+        {
+          "name": "PointCapacity",
+          "engineName": "_PointCapacity",
+          "slot": -1
+        },
+        {
+          "name": "OutputStride",
+          "engineName": "_OutputStride",
+          "slot": -1
+        },
+        {
+          "name": "Time",
+          "engineName": "_Time",
+          "slot": -1
+        },
+        {
+          "name": "QualityTier",
+          "engineName": "_QualityTier",
+          "slot": -1
+        },
+        {
+          "name": "ViewRows",
+          "engineName": "_ViewRows",
+          "slot": -1
+        },
+        {
+          "name": "ViewProjection",
+          "engineName": "_ViewProjection",
           "slot": -1
         }
       ]

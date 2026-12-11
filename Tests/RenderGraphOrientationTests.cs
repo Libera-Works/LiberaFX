@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Models.Commands;
+using LiberaGpu.Core;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
@@ -80,10 +81,28 @@ internal static class RenderGraphOrientationTests
         };
         RequireInvalid(() => RenderGraphCompilation.Compile(Renderer("CpuParticleSpriteDraw", misplaced)),
             "Ribbon Facing outside a ribbon Render Graph is a compile error.");
-        Require(!GraphNodeDefinition.Find(facing.Kind)!.Places.IsUsable(NodePlace.GpuRender), "Ribbon Facing is not offered in GPU Render Graphs.");
-        // GPU particle ribbons still accept only the default graph: a preset there is reported, never dropped.
+        // #128: GPU particle ribbons evaluate their Render Graph per strip point (GpuTopologyRender).
+        Require(GraphNodeDefinition.Find(facing.Kind)!.Places.IsUsable(NodePlace.GpuRender), "Ribbon Facing is usable in GPU Render Graphs (#128).");
         Require(!RibbonDrawSchema.IsDefaultRenderGraph(Definition("RibbonDraw").Kind, RibbonFacing(0).ChildGraph!),
-            "A Ribbon Facing graph is not the default ribbon graph (GPU ribbons reject it).");
+            "A Ribbon Facing graph is not the default ribbon graph (GPU ribbons evaluate it).");
+        foreach (var mode in new[] { RenderGraphOrientationLowering.RibbonCamera, RenderGraphOrientationLowering.RibbonTarget, RenderGraphOrientationLowering.RibbonAxis })
+        {
+            var program = GpuRenderGraph.CompileRibbon(RibbonFacing(mode, twist: 0.5));
+            Require(program.Stride == GpuRenderKernel.RibbonStride && program.Outputs.Select(o => (o.Id, o.Offset, o.Width))
+                    .SequenceEqual(GpuRenderKernel.RibbonOutputs), $"A GPU ribbon's Ribbon Facing (mode {mode}) compiles to the ribbon row.");
+            var words = Convert.FromBase64String(program.Base64);
+            Require(words.Length > 0, "The GPU ribbon packet is not empty.");
+        }
+        var rule = GraphNodeDefinition.Find(TopologyLayer.TrailKind)!;
+        var trail = new GraphNodeSnapshot(Guid.NewGuid(), rule.Kind, rule.Name, 0, 0, rule.PortType, rule.PortCategory);
+        var gpu = TopologyLayerTests.GpuParticles(trail);
+        var faced = gpu with { Nodes = [.. gpu.Nodes.Select(node => RibbonDrawSchema.IsNode(node.Kind)
+            ? node with { ChildGraph = RibbonFacing(RenderGraphOrientationLowering.RibbonCamera).ChildGraph } : node)] };
+        var draw = TopologyLayerTests.GpuTopologyDraws(faced, out _).EnumerateArray().Single();
+        Require(draw.GetProperty("renderGraph").GetProperty("stride").GetInt32() == GpuRenderKernel.RibbonStride,
+            "A Ribbon Draw of GPU particles with Ribbon Facing delivers its Render Graph packet.");
+        Require(!TopologyLayerTests.GpuTopologyDraws(gpu, out _).EnumerateArray().Single().TryGetProperty("renderGraph", out _),
+            "The default ribbon graph delivers no packet (nothing to evaluate).");
     }
 
     private static void VerifyFacingTarget()

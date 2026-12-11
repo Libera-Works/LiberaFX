@@ -478,9 +478,9 @@ public static class RibbonDrawSchema
             : throw new InvalidDataException("Expected a Ribbon Draw of GPU particles.");
         var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind), node.Parameters);
         var wired = connections[node.Id].Select(edge => edge.TargetPortId).Where(port => port is "width" or "tint" or "proceduralMaterial" or "proceduralTexture").ToArray();
-        // #127: GPU ribbons have no Render Graph evaluation yet; only the default (pass-through) graph is accepted.
-        if (node.ChildGraph is { } child && !IsDefaultRenderGraph(node.Kind, child))
-            throw new InvalidDataException($"Ribbon Draw '{node.Name}' draws GPU particles: its Render Graph must stay the default (GPU ribbons do not evaluate a Render Graph yet).");
+        // #128: a Render Graph other than the default runs on the GPU per built point (GpuTopologyRender); the
+        // default one is a pass-through and is not evaluated.
+        var renderGraph = node.ChildGraph is { } child && !IsDefaultRenderGraph(node.Kind, child) ? Gpu.GpuRenderGraph.CompileRibbon(node) : null;
         if (wired.Length != 0)
             throw new InvalidDataException($"Ribbon Draw '{node.Name}' draws GPU particles: '{wired[0]}' must not be connected (the GPU topology uses the Width and Tint values and a texture).");
         if (RenderNodeSchema.ReadMaterials(definition, node.Parameters).Any(slot => !string.IsNullOrEmpty(slot.Path)) ||
@@ -509,6 +509,7 @@ public static class RibbonDrawSchema
             Custom = route.GpuProgram,
             Target = RenderTargets.Resolve(node),
             Bounds = RendererBounds.Resolve(node, gpu: true),
+            RenderGraph = renderGraph,
             // #92: the Ribbon Draw's own Draw Matrix (BindDrawMatrices made its rows when connected) on top.
             DrawMatrixRowNodeIds = connections[CpuEmitterMatrixLowering.RowIds(node.Id, "draw")[0]].Any()
                 ? CpuEmitterMatrixLowering.RowIds(node.Id, "draw") : null

@@ -256,7 +256,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         LIBERA_STORE(Points, index, float4(strand.position, width));
         LIBERA_STORE(Points, index + 1u, color);
-        LIBERA_STORE(Points, index + 2u, float4(u, along, asfloat(first), asfloat(first + 1u)));
+        LIBERA_STORE(Points, index + 2u, float4(u, 0.0, asfloat(first), asfloat(first + 1u)));
     }
     if (segment < LIBERA_CONST(SegmentCapacity)) LIBERA_STORE(Segments, segment, first);
 }
@@ -463,7 +463,7 @@ void BuildMain(uint3 id)
         uint index = (first + k) * 3u;
         LIBERA_STORE(Points, index, float4(strand.position, width));
         LIBERA_STORE(Points, index + 1u, color);
-        LIBERA_STORE(Points, index + 2u, float4(u, along, asfloat(first), asfloat(first + count - 1u)));
+        LIBERA_STORE(Points, index + 2u, float4(u, 0.0, asfloat(first), asfloat(first + count - 1u)));
     }
 }
 

@@ -380,6 +380,14 @@ void LiberaGpuRunParticle(uint i, bool tracing)
             // which spawned some particles at garbage positions once an Emitter Matrix was connected.
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? LIBERA_CONST(EmitterRows)[0] :
                 aux == 4u ? LIBERA_CONST(EmitterRows)[1] : aux == 5u ? LIBERA_CONST(EmitterRows)[2] : LIBERA_CONST(EmitterRows)[3]);
+            // #128 Owner Discontinuity (EffectValues): 24 Happened, 25 Kind, 26 Distance (row 0 lanes), 27 Offset (row 1),
+            // 28-31 the Delta Matrix rows (rows 2-5).
+            else if (aux >= 24u && aux <= 26u)
+            {
+                float4 row = LIBERA_LOAD(EffectValues, 0u);
+                result = asuint(float4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
+            }
+            else if (aux >= 27u && aux <= 31u) result = asuint(LIBERA_LOAD(EffectValues, aux - 26u));
         }
         else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, i, type);
         else if (op == 41u) result = LiberaGpuFlowMap(type, aux, dIndex, immediate, asfloat(a));

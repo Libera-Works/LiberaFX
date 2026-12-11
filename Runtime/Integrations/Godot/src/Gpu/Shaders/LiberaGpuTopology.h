@@ -345,7 +345,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -551,7 +551,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
     }
 }
 
@@ -1038,7 +1038,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -1244,7 +1244,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
     }
 }
 
@@ -1731,7 +1731,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -1937,7 +1937,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
     }
 }
 
@@ -2424,7 +2424,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -2630,7 +2630,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
     }
 }
 
@@ -3117,7 +3117,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -3323,7 +3323,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
     }
 }
 
@@ -3810,7 +3810,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -4016,7 +4016,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, along, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
     }
 }
 

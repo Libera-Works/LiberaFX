@@ -135,6 +135,7 @@ public static class RenderProgramBindings
         var gpuEmitterTransforms = new List<object>();
         var gpuBurstTriggers = new List<object>();
         var gpuSpawnRates = new List<object>();
+        var gpuDiscontinuity = new List<object>();
         foreach (var node in nodes.Values.Where(node => GpuParticleEditorService.IsGpu(node.Kind)))
         {
             if (options?.HiddenPreviewNodeIds?.Contains(node.Id) == true) continue;
@@ -164,6 +165,19 @@ public static class RenderProgramBindings
                 if (emitterBindings.Length != 4) throw new InvalidDataException("Emitter Matrix requires four rows.");
                 gpuEmitterTransforms.Add(new { nodeId = node.Id, rowNodeIds = Enumerable.Range(0, 4)
                     .Select(row => emitterBindings.Single(edge => edge.TargetPortId == $"emitterRow{row}").SourceNodeId).ToArray() });
+            }
+            // #128: the Owner Discontinuity rows (GpuDiscontinuityLowering.ComposeRows): six FloatX4 values the engine
+            // uploads to the GPU Particle's EffectValues buffer every frame.
+            string[] discontinuityPorts = [GpuDiscontinuityLowering.Row0Port, GpuDiscontinuityLowering.Row1Port,
+                "discontinuityDeltaRow0", "discontinuityDeltaRow1", "discontinuityDeltaRow2", "discontinuityDeltaRow3"];
+            var discontinuityRows = discontinuityPorts.Select(port =>
+                connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == port)?.SourceNodeId).ToArray();
+            if (discontinuityRows[0] is not null)
+            {
+                if (!allowSourceMetadata) throw new InvalidDataException("GPU Owner Discontinuity requires effect-package playback.");
+                if (discontinuityRows.Any(row => row is null))
+                    throw new InvalidDataException($"GPU Particle '{node.Name}' has an incomplete Owner Discontinuity binding.");
+                gpuDiscontinuity.Add(new { nodeId = node.Id, rowNodeIds = discontinuityRows });
             }
             var bindings = connections[node.Id].Where(edge =>
                 edge.TargetPortId?.StartsWith("drawRow", StringComparison.Ordinal) == true).ToArray();
@@ -220,6 +234,12 @@ public static class RenderProgramBindings
             {
                 var document = JsonNode.Parse(bytes)!;
                 document["gpuBurstTriggers"] = JsonSerializer.SerializeToNode(gpuBurstTriggers, JsonOptions);
+                bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
+            }
+            if (gpuDiscontinuity.Count != 0)
+            {
+                var document = JsonNode.Parse(bytes)!;
+                document["gpuDiscontinuity"] = JsonSerializer.SerializeToNode(gpuDiscontinuity, JsonOptions);
                 bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
             }
             if (gpuSpawnRates.Count != 0)
