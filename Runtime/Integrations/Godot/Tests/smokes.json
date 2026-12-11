@@ -738,6 +738,28 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "gpu_point_set_source_smoke": {
+      "files": [
+        {
+          "from": "point-set/gpu-point-set-source.lfxp",
+          "to": "gpu-point-set-source.lfxp"
+        },
+        {
+          "from": "point-set/gpu-point-set-source.nodes.txt",
+          "to": "gpu-point-set-source.nodes.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "gpu_scope_smoke": {
       "files": [
         {

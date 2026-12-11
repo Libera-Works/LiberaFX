@@ -191,6 +191,10 @@ public:
     // GPU metaball surface of emitter: draw_vertices, published, max_vertices, bounds, vertices.
     Dictionary _test_read_gpu_metaball(std::int64_t emitter);
 
+    // GPU Point Set sources of emitter (#140): publishes (Array of Dictionary: set, topology, points, primitives,
+    // region_words, region and reference (PackedByteArray), read_back, queued, handed_over).
+    Dictionary _test_read_gpu_point_sets(std::int64_t emitter);
+
     // Root CPU particles of one system: 10 doubles each (id, x, y, z, r, g, b, a, size x, size y).
     PackedFloat64Array _test_read_cpu_particles(const String& systemId);
 

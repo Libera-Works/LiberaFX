@@ -96,6 +96,9 @@ public:
     // GPU metaball readback: draw_vertices (DrawArgs[0]), published (the image's count texel),
     // max_vertices, bounds (16 words) and the first published vertices (positions, PackedFloat32Array).
     auto testReadMetaball(std::size_t emitterIndex, godot::Dictionary& fields, godot::String& error) -> Result;
+    // GPU Point Set sources (#140): per publish of the emitter, a fresh snapshot of its source and the Core reference
+    // (gpu_point_set::publishParticles / publishTopology) of the very buffers it read, plus the readback counters.
+    auto testReadPointSets(std::size_t emitterIndex, godot::Dictionary& fields, godot::String& error) -> Result;
     // Private opaque offscreen scene. Returns CPU copies/statistics only, NEVER
     // native RIDs, nodes, materials or texture wrappers. Not authored playback.
     auto testSelectedSpatial(std::uint32_t operation, godot::Dictionary& fields, godot::String& error) -> Result;

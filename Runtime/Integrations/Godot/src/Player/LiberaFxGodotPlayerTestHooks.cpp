@@ -68,6 +68,21 @@ Dictionary LiberaEffectPlayer::_test_read_gpu_metaball(std::int64_t emitter)
     return fields;
 }
 
+Dictionary LiberaEffectPlayer::_test_read_gpu_point_sets(std::int64_t emitter)
+{
+    auto fields = Dictionary{};
+    if (!Thread::is_main_thread() || !playback_ || !playback_->gpu || emitter < 0)
+    {
+        fields["result"] = code(Result::NotReady);
+        return fields;
+    }
+    auto detail = String{};
+    const auto result = playback_->gpu->testReadPointSets(static_cast<std::size_t>(emitter), fields, detail);
+    fields["result"] = code(result);
+    fields["error"] = detail;
+    return fields;
+}
+
 bool LiberaEffectPlayer::_test_set_scene_depth(const godot::PackedFloat32Array& depth, int64_t width, int64_t height,
                                                const PackedFloat64Array& rows, double p00, double p11)
 {

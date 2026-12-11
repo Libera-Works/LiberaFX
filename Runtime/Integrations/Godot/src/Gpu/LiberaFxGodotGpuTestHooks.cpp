@@ -1,5 +1,6 @@
 // Verification only: particle/fluid readback and fluid test controls.
 #include "LiberaFxGodotGpuImpl.h"
+#include "liberafx/LbGpuPointSetSource.h"
 
 namespace liberafx::godot_adapter {
 
@@ -41,6 +42,82 @@ auto PackageGpuRenderer::testReadTopology(std::size_t emitterIndex, std::size_t 
     fields["counters"] = counterValues;
     fields["published"] = published;
     fields["points"] = pointValues;
+    return Result::Ok;
+}
+
+auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dictionary& fields, godot::String& error) -> Result
+{
+    if (!Thread::is_main_thread() || !impl_ || emitterIndex >= impl_->emitters.size())
+        return fail(error, "Point Set readback requires an active emitter", Result::InvalidArgument);
+    auto& emitter = impl_->emitters[emitterIndex];
+    fields["capacity"] = static_cast<std::int64_t>(emitter.capacity);
+    auto publishes = Array{};
+    const auto bytesOf = [](const std::vector<std::uint32_t>& words) {
+        auto bytes = PackedByteArray{};
+        bytes.resize(static_cast<std::int64_t>(words.size() * 4));
+        if (!words.empty()) std::memcpy(bytes.ptrw(), words.data(), words.size() * 4);
+        return bytes;
+    };
+    for (const auto& shared : emitter.particleResources().pointSetSnapshots)
+    {
+        auto& snapshot = *shared;
+        const auto& config = snapshot.config;
+        auto region = PackedByteArray{}, source = PackedByteArray{}, segments = PackedByteArray{}, counters = PackedByteArray{};
+        const GpuTopologyResources* topology = config.particles() ? nullptr : &emitter.particleResources().topologies.at(config.topology);
+        // A fresh snapshot of the source as it is now, and the very buffers it read: the CPU reference sees the same input.
+        const auto result = impl_->runOnRenderThread([&]() {
+            auto& device = *impl_->device;
+            if (!recordPointSetSnapshot(device, impl_->pointSetPipelines, snapshot)) return Result::NotReady;
+            region = device.buffer_get_data(snapshot.region, 0, config.regionWords * 4u);
+            if (!topology) source = device.buffer_get_data(emitter.particles);
+            else
+            {
+                source = device.buffer_get_data(topology->points, 0, topology->pointCapacity * 48u);
+                segments = device.buffer_get_data(topology->segments, 0, topology->pointCapacity * 4u);
+                counters = device.buffer_get_data(topology->counters, 0, 8);
+            }
+            return region.size() == static_cast<std::int64_t>(config.regionWords) * 4 && !source.is_empty() ? Result::Ok : Result::NotReady;
+        }, error);
+        if (result != Result::Ok) return error.is_empty() ? fail(error, "GPU Point Set readback failed", result) : result;
+        auto reference = std::vector<std::uint32_t>{};
+        auto topologyCounts = std::array<std::uint32_t, 2>{};
+        if (!topology)
+        {
+            if (source.size() < static_cast<std::int64_t>(emitter.capacity) * 80) return fail(error, "Short particle readback", Result::NotReady);
+            liberafx::gpu_point_set::publishParticles(reinterpret_cast<const liberafx::gpu_point_set::Particle*>(source.ptr()),
+                emitter.capacity, config.points, reference);
+        }
+        else
+        {
+            if (counters.size() != 8 || segments.size() != static_cast<std::int64_t>(topology->pointCapacity) * 4)
+                return fail(error, "Short topology readback", Result::NotReady);
+            std::uint32_t built = 0, segmentCount = 0;
+            std::memcpy(&built, counters.ptr(), 4);
+            std::memcpy(&segmentCount, counters.ptr() + 4, 4);
+            liberafx::gpu_point_set::publishTopology(reinterpret_cast<const liberafx::gpu_point_set::TopologyPoint*>(source.ptr()), built,
+                reinterpret_cast<const std::uint32_t*>(segments.ptr()), segmentCount, topology->pointCapacity, config.points,
+                config.primitives, reference);
+            topologyCounts = {built, segmentCount};
+        }
+        auto item = Dictionary{};
+        item["set"] = static_cast<std::int64_t>(config.set);
+        item["topology"] = config.particles() ? std::int64_t{-1} : static_cast<std::int64_t>(config.topology);
+        item["points"] = static_cast<std::int64_t>(config.points);
+        item["primitives"] = static_cast<std::int64_t>(config.primitives);
+        item["region_words"] = static_cast<std::int64_t>(config.regionWords);
+        item["built"] = static_cast<std::int64_t>(topologyCounts[0]); // topology: Counters[0] and [1] as read
+        item["segments"] = static_cast<std::int64_t>(topologyCounts[1]);
+        item["region"] = region;
+        item["reference"] = bytesOf(reference);
+        item["read_back"] = snapshot.readBack.load();
+        {
+            std::lock_guard<std::mutex> guard(snapshot.lock);
+            item["queued"] = static_cast<std::int64_t>(snapshot.queued);
+        }
+        item["handed_over"] = static_cast<std::int64_t>(snapshot.handedOver);
+        publishes.push_back(item);
+    }
+    fields["publishes"] = publishes;
     return Result::Ok;
 }
 
