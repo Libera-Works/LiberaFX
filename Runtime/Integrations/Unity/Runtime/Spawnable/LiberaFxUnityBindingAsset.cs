@@ -64,6 +64,17 @@ namespace LiberaFx.Unity
         [HideInInspector] public string[] sectionNames = Array.Empty<string>();
     }
 
+    // #102 Point Texture: an Engine Texture's pixels as Point Attributes read them (RGBA8, rows bottom first as
+    // GetPixels32, at most 2048 a side), baked in the editor when the texture is not readable.
+    [Serializable]
+    public sealed class LiberaFxUnityPointSetTextureBake
+    {
+        public string assetIdentity;
+        public int width, height;
+        public bool srgb;
+        [HideInInspector] public byte[] pixels = Array.Empty<byte>();
+    }
+
     // Engine asset identities remain opaque in the package. This project-local
     // ScriptableObject is the only place they are resolved to Unity objects.
     [CreateAssetMenu(menuName = "LiberaFx/Unity Bindings", fileName = "LiberaFxUnityBindings")]
@@ -78,12 +89,29 @@ namespace LiberaFx.Unity
         [SerializeField] private uint rootGpuSeed = 1;
         [SerializeField] private LiberaFxUnityPointSetMeshBake[] pointSetMeshBakes =
             Array.Empty<LiberaFxUnityPointSetMeshBake>();
+        [SerializeField] private LiberaFxUnityPointSetTextureBake[] pointSetTextureBakes =
+            Array.Empty<LiberaFxUnityPointSetTextureBake>();
 
         public LiberaFxUnityRenderAssetBinding[] RenderAssets => renderAssets;
         public LiberaFxUnityMaterialBinding[] Materials => materials;
         public LiberaFxUnityGpuProgramBinding[] GpuPrograms => gpuPrograms;
         public uint RootGpuSeed => rootGpuSeed;
         public LiberaFxUnityPointSetMeshBake[] PointSetMeshBakes => pointSetMeshBakes;
+        public LiberaFxUnityPointSetTextureBake[] PointSetTextureBakes => pointSetTextureBakes;
+
+        internal void StorePointSetTextureBake(LiberaFxUnityPointSetTextureBake bake)
+        {
+            var index = Array.FindIndex(pointSetTextureBakes, entry => entry.assetIdentity == bake.assetIdentity);
+            if (index < 0)
+            {
+                Array.Resize(ref pointSetTextureBakes, pointSetTextureBakes.Length + 1);
+                index = pointSetTextureBakes.Length - 1;
+            }
+            pointSetTextureBakes[index] = bake;
+#if UNITY_EDITOR
+            UnityEditor.EditorUtility.SetDirty(this);
+#endif
+        }
 
         internal void StorePointSetMeshBake(LiberaFxUnityPointSetMeshBake bake)
         {

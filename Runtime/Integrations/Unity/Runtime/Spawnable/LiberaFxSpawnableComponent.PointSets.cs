@@ -86,6 +86,91 @@ namespace LiberaFx.Unity
                 if (result != NativeResult.Ok)
                     throw new InvalidOperationException("LiberaFx: Engine Mesh '" + identity + "' could not be used as a Point Set (" + result + ").");
             }
+            SupplyPointSetTextures(candidate);
+        }
+
+        // #102 Point Texture (docs/design/morph-colors.md): each Engine Texture the Point Attributes read resolves through
+        // the binding asset's render assets (their texture) and is sent once: a readable Texture2D through GetPixels32,
+        // otherwise drawn into a render texture and read back (the editor bakes that onto the binding asset, which a
+        // player build reads). Rows bottom first, as Unity's UVs; sRGB as the texture's format says.
+        private void SupplyPointSetTextures(NativeInstance.NativeSpawnableHostBase candidate)
+        {
+            NativeInstance.Check(candidate.GetPointSetTextureIdentities(out var identities));
+            foreach (var identity in identities)
+            {
+                Texture texture = null;
+                if (engineBindings != null)
+                    foreach (var binding in engineBindings.RenderAssets)
+                        if (binding != null && binding.assetIdentity == identity && binding.texture != null) { texture = binding.texture; break; }
+                var stored = engineBindings == null ? null : Array.Find(engineBindings.PointSetTextureBakes, entry => entry.assetIdentity == identity);
+                LiberaFxUnityPointSetTextureBake use = null;
+                if (texture is Texture2D readable && readable.isReadable && readable.width <= MaxPointTextureSize && readable.height <= MaxPointTextureSize)
+                    use = ReadPointTexture(readable, identity);
+                else if (texture != null && (Application.isEditor || stored == null))
+                {
+                    use = BlitPointTexture(texture, identity);
+#if UNITY_EDITOR
+                    if (engineBindings != null && (stored == null || stored.width != use.width || stored.height != use.height ||
+                        stored.srgb != use.srgb || !stored.pixels.AsSpan().SequenceEqual(use.pixels)))
+                        engineBindings.StorePointSetTextureBake(use);
+#endif
+                }
+                else use = stored;
+                if (use == null)
+                    throw new InvalidOperationException("LiberaFx: Engine Texture '" + identity + "' (Point Texture) needs a texture in the binding " +
+                        "asset's render assets (in a player build: Read/Write enabled, or play the effect once in the editor to bake it).");
+                var result = candidate.SetPointSetTexture(identity, use.width, use.height, use.pixels, use.srgb);
+                if (result != NativeResult.Ok)
+                    throw new InvalidOperationException("LiberaFx: Engine Texture '" + identity + "' could not be read by Point Texture (" + result + ").");
+            }
+        }
+
+        private const int MaxPointTextureSize = 2048;
+
+        private static bool IsSrgb(Texture texture) =>
+            UnityEngine.Experimental.Rendering.GraphicsFormatUtility.IsSRGBFormat(texture.graphicsFormat);
+
+        private static LiberaFxUnityPointSetTextureBake ReadPointTexture(Texture2D texture, string identity)
+        {
+            var colors = texture.GetPixels32();
+            var pixels = new byte[colors.Length * 4];
+            for (var i = 0; i < colors.Length; ++i)
+            {
+                pixels[i * 4] = colors[i].r;
+                pixels[i * 4 + 1] = colors[i].g;
+                pixels[i * 4 + 2] = colors[i].b;
+                pixels[i * 4 + 3] = colors[i].a;
+            }
+            return new LiberaFxUnityPointSetTextureBake { assetIdentity = identity, width = texture.width, height = texture.height,
+                srgb = IsSrgb(texture), pixels = pixels };
+        }
+
+        // Any texture (compressed, not readable or too large): drawn at most 2048 a side into a render texture of the
+        // same colour space and read back.
+        private static LiberaFxUnityPointSetTextureBake BlitPointTexture(Texture texture, string identity)
+        {
+            var scale = Mathf.Min(1f, (float)MaxPointTextureSize / Mathf.Max(texture.width, texture.height));
+            var width = Mathf.Max(1, Mathf.FloorToInt(texture.width * scale));
+            var height = Mathf.Max(1, Mathf.FloorToInt(texture.height * scale));
+            var srgb = IsSrgb(texture);
+            var target = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32,
+                srgb ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear);
+            var previous = RenderTexture.active;
+            var copy = new Texture2D(width, height, TextureFormat.RGBA32, false, !srgb);
+            try
+            {
+                Graphics.Blit(texture, target);
+                RenderTexture.active = target;
+                copy.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                copy.Apply(false);
+                return ReadPointTexture(copy, identity);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                if (Application.isPlaying) Destroy(copy); else DestroyImmediate(copy);
+            }
         }
 
         // Before every step: bone i's matrix takes mesh space (bind pose) to the posed bone, back in the renderer's space.

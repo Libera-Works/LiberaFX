@@ -631,6 +631,13 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaPointSetTextureVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_MORPH_COLOR_FIXTURES": "{fixtures}/morph"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
     "LiberaFx.Unity.Editor.LiberaPointSetEngineSplineVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"

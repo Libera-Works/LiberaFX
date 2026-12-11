@@ -439,6 +439,10 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_mesh(ulong host, byte* identity, float* vertices, uint vertexCount, uint* indices, uint indexCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_point_set_texture_identities(ulong host, byte* buffer, uint capacity, out uint bytes, out uint count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_set_point_set_texture(ulong host, byte* identity, uint width, uint height, byte* rgba, uint srgb);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_point_set_curve_slots(ulong host, byte* buffer, uint capacity, uint* maxima, uint maximaCapacity, out uint bytes, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_curve(ulong host, byte* slot, uint index, uint type, uint closed, float* knots, uint count);

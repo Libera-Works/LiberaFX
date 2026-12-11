@@ -345,7 +345,9 @@ wired Owner Matrix.
 The Libera Field Source and Libera Field Receiver components
 (LiberaFxFieldSource, LiberaFxFieldReceiver) exchange World Field data with the
 game (docs/site/fields.md). Engine Mesh and Skeletal Mesh Point Sets are
-supplied by Unity at playback (docs/site/point-sets.md).
+supplied by Unity at playback (docs/site/point-sets.md). Point Texture engine
+textures are bound as render assets (texture); readable textures are read
+directly, others are baked onto the binding asset in the editor.
 
 `GetTemplateCount`, `GetTemplateId` and `GetTemplatePayload` are available on
 the native host wrapper and component. Use the big-endian container ID from

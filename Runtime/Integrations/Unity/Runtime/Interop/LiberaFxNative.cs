@@ -309,6 +309,31 @@ namespace LiberaFx.Unity
                         return Native.libera_spawnable_host_set_point_set_mesh_pose(Alive, namePointer, matrixPointer, boneCount);
                 }
 
+                // #102 Point Texture: the Engine Texture identities the Point Attributes read, and one texture's pixels
+                // (RGBA8, row 0 at UV v = 0, so bottom first as GetPixels32; srgb when R, G and B are sRGB-encoded).
+                public NativeResult GetPointSetTextureIdentities(out string[] identities)
+                {
+                    identities = Array.Empty<string>();
+                    var result = Native.libera_spawnable_host_point_set_texture_identities(Alive, null, 0, out var bytes, out _);
+                    if (result == NativeResult.Ok) return result;
+                    if (result != NativeResult.InsufficientWork) return result;
+                    var buffer = new byte[bytes];
+                    fixed (byte* pointer = buffer)
+                        result = Native.libera_spawnable_host_point_set_texture_identities(Alive, pointer, bytes, out bytes, out _);
+                    if (result == NativeResult.Ok) identities = SplitNames(buffer);
+                    return result;
+                }
+
+                public NativeResult SetPointSetTexture(string identity, int width, int height, byte[] rgba, bool srgb)
+                {
+                    if (identity == null || rgba == null || width < 0 || height < 0 || rgba.Length != width * height * 4) return NativeResult.InvalidArgument;
+                    var name = System.Text.Encoding.UTF8.GetBytes(identity + "\0");
+                    fixed (byte* namePointer = name)
+                    fixed (byte* pixels = rgba)
+                        return Native.libera_spawnable_host_set_point_set_texture(Alive, namePointer, (uint)width, (uint)height,
+                            rgba.Length == 0 ? null : pixels, srgb ? 1u : 0u);
+                }
+
                 public NativeResult SetPointSetMesh(string identity, float[] vertices, uint[] indices)
                 {
                     if (identity == null || vertices == null || indices == null || vertices.Length % 18 != 0) return NativeResult.InvalidArgument;
