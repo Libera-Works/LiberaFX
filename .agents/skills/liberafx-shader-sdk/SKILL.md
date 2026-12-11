@@ -27,6 +27,13 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
   - **Unreal RDG:** rounds buffers up to 64 KiB pages, so never validate exact sizes with `GetDimensions`.
   - **Godot RD:** push-constant blocks must equal the reflected size exactly (12 bytes is not 16).
   - **Unity:** the dialect uses inline `_linear_clamp` samplers and its own resource names. Check the generated `.compute` before assuming the Unreal names.
+- **Binding budget (GpuParticle and any big kernel).**
+  - Unreal SM5: at most 64 SRVs per kernel; going over is a fatal error at editor start ("Shader is using too many SRVs").
+  - Unity D3D11: at most 8 UAVs.
+  - Declare read-only data as `buffer` (an SRV), and use `rwBuffer` only when the kernel writes it.
+  - Per-program texture slots are capped at 4 (limit `gpu-texture-slots`), and the compiler rejects more.
+  - Add small per-frame rows to an existing read-only table (such as FieldMappings) instead of adding a new binding.
+  - Record the binding count in the `.shader.json` comments, and check it in all three engines.
 - **Engine binding.**
   - After generating, wire the new kernel in each engine's glue (UE first, then Godot and Unity).
   - Unreal also needs any new opcode in `LiberaGpuEffectAssetValidation.cpp`, and `builtin:*` resource tokens are skipped in resource keys.

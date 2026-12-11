@@ -24,6 +24,10 @@ Use isolated projects and short paths (for example `C:\lfx-tmp\...`). Never touc
 4. **Fixtures.**
    - Engine tests consume fixtures produced by the compiler.
    - Regenerate them after any compiler, package or schema change: `scripts/regen-fixtures.sh <out>`.
+   - A package format change (for example a new scope table) also breaks:
+     - the hand-built packages in native tests (`CpuParticleTests.cpp` and `ScopedTerminationTests.cpp` append the scope tables and trim them with `resize(size() - N)`);
+     - the saved Unreal demo map that `Libera.Editor.ModelDraw.SavedScenePlay` loads. Move the old saved assets aside, then re-save them by running `Libera.Editor.ModelDraw.CubePackage` with `-Extra "-LiberaModelDrawSaveDemo"`.
+   - A staged Unity project with a broken URP package cache fails URP checks with BlueNoise "Incorrect path". Stage into a fresh project instead of debugging the runtime.
    - Fixtures from older commits fail with misleading errors, such as "GPU particle delivery is missing" or "lost its procedural scope".
 5. **Engines.** Rebuild the engine plugin and run its automation against those fixtures (see below). Run UE first; Godot and Unity use the same fixture folders.
 
