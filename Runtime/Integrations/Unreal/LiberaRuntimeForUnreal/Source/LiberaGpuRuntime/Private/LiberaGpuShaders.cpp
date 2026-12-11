@@ -56,5 +56,6 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DPublishCS, "/LiberaGpu/Private/LiberaFluid
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DOutputCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "Output", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DCollectCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "Collect", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DFieldGridCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "FieldGrid", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DTextureCopyCS, "/LiberaGpu/Private/LiberaFluid3DVolumeTexture.usf", "Copy", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DVolumeVS, "/LiberaGpu/Private/LiberaFluid3DVolume.usf", "VolumeVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DVolumePS, "/LiberaGpu/Private/LiberaFluid3DVolume.usf", "VolumePS", SF_Pixel);

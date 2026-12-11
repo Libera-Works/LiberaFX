@@ -590,6 +590,10 @@ and refreshes the graph context before the next shared message.
 GPU Particles are authored as typed kernels (Spawn, Update, renderers) in their
 own Flow and workspace, not as CPU Spawn/Update graphs.
 
+- A GPU Particle reads at most 4 textures (compile error `TextureSlots`,
+  limit `gpu-texture-slots`): authored textures, Flow Map and Fluid 2D fields,
+  Fluid 3D volume fields and Scene Depth each take one. Read fewer fields or
+  split the GPU Particle.
 - `gpu_describe` first: operation arities, attributes, limits and the edit
   schema. Then `gpu_read_program`, and `gpu_apply_plan` with
   `requireValid: true` for one undoable edit.

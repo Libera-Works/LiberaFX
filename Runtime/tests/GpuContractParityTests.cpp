@@ -10,7 +10,8 @@ int main() {
 
     if (kGpuParticleStrideBytes != 80u || kGpuUniformBufferBytes != 48u ||
         kGpuInstructionBlockBytes != 64u || kGpuKernelThreadsX != 64u ||
-        kGpuMaxRegisters != 128u || kGpuMaxFlowResources != 64u ||
+        kGpuMaxRegisters != 128u || kGpuMaxFlowResources != 4u ||
+        kGpuDiscontinuityRow != 16u || kGpuFieldMappingRowCount != 22u ||
         kGpuPacketVersion != 1u || kGpuMetadataVersion != 1u ||
         kGpuPacketMagic != "LGPK") {
         std::cerr << "GPU ABI layout constants mismatch\n";

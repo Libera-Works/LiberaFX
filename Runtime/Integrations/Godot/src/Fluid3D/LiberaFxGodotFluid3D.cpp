@@ -108,7 +108,11 @@ struct PackageFluid3DRenderer::Impl {
         if (result != Result::Ok) return result;
         state->resources.fluidField = gpu_detail::makeFluidFieldReadback(program.fluidField);
         state->draw = std::make_shared<fluid3d::VolumeDraw>();
-        state->draw->published = state->resources.fields[static_cast<std::size_t>(liberafx::gpu::Fluid3DField::Published)];
+        state->draw->source.fields = state->resources.volumeFields;
+        state->draw->source.heat = state->resources.volumeHeat;
+        state->draw->source.width = program.settings.width;
+        state->draw->source.height = program.settings.height;
+        state->draw->source.depth = program.settings.depth;
         state->draw->settings = program.settings;
         fluid3d::registerVolume(state->draw);
         reservedBytes += bytes;

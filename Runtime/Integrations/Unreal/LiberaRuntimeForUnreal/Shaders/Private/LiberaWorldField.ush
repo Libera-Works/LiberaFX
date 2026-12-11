@@ -6,9 +6,9 @@
 // world_field::pack laid out. Keep the two in step; the Unreal test
 // Libera.Runtime.WorldField compares them.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
-// The GPU particle interpreter already binds 64 texture SRVs (the SM5 limit),
-// so the packed World Field data binds as a UAV that is only read.
-RWStructuredBuffer<uint> LiberaWorldFieldData;
+// The packed World Field data is only read, so it binds as an SRV (the GPU particle
+// interpreter uses 8 of the 64 SM5 SRVs; docs/design/limits-and-costs.md).
+StructuredBuffer<uint> LiberaWorldFieldData;
 uint LiberaWorldFieldWordCount;
 
 uint LiberaWorldFieldWord(uint index) { return LiberaWorldFieldData[index]; }

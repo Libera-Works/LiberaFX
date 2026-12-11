@@ -1,5 +1,5 @@
 // Per-frame Effect Graph inputs of a GPU Particle, read on the main thread before the simulation is recorded:
-// burst triggers, the Emitter Matrix and the Owner Discontinuity rows (#128, FieldMappings rows 256-261).
+// burst triggers, the Emitter Matrix and the Owner Discontinuity rows (#128, FieldMappings rows 16-21).
 #include "LiberaFxGodotGpuDetail.h"
 
 namespace liberafx::godot_adapter::gpu_detail {

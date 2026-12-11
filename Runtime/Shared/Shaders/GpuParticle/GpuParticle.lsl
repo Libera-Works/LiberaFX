@@ -5,11 +5,11 @@
 
 LIBERA_DECLARATIONS
 
-// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 64 flow-map / field rows:
-// +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows. FieldMappings holds 262 rows.
+// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
+// +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows. FieldMappings holds 22 rows.
 uint LiberaGpuDiscontinuityRow()
 {
-    return 256u;
+    return 16u;
 }
 
 uint LiberaGpuCustomCount()
@@ -56,6 +56,7 @@ void LiberaGpuStoreAttribute(inout LiberaParticle p, uint slot, uint4 bits, uint
     else p.seedAlive.x = bits.x;
 }
 
+// The 4 texture slots of a GPU Particle program (limit gpu-texture-slots, kGpuMaxFlowResources).
 float4 LiberaGpuSampleFlowMap(uint textureIndex, float2 uv)
 {
     switch (textureIndex)
@@ -64,66 +65,6 @@ float4 LiberaGpuSampleFlowMap(uint textureIndex, float2 uv)
         case 1u: return LIBERA_SAMPLE_LEVEL(FlowMap1, uv, 0.0);
         case 2u: return LIBERA_SAMPLE_LEVEL(FlowMap2, uv, 0.0);
         case 3u: return LIBERA_SAMPLE_LEVEL(FlowMap3, uv, 0.0);
-        case 4u: return LIBERA_SAMPLE_LEVEL(FlowMap4, uv, 0.0);
-        case 5u: return LIBERA_SAMPLE_LEVEL(FlowMap5, uv, 0.0);
-        case 6u: return LIBERA_SAMPLE_LEVEL(FlowMap6, uv, 0.0);
-        case 7u: return LIBERA_SAMPLE_LEVEL(FlowMap7, uv, 0.0);
-        case 8u: return LIBERA_SAMPLE_LEVEL(FlowMap8, uv, 0.0);
-        case 9u: return LIBERA_SAMPLE_LEVEL(FlowMap9, uv, 0.0);
-        case 10u: return LIBERA_SAMPLE_LEVEL(FlowMap10, uv, 0.0);
-        case 11u: return LIBERA_SAMPLE_LEVEL(FlowMap11, uv, 0.0);
-        case 12u: return LIBERA_SAMPLE_LEVEL(FlowMap12, uv, 0.0);
-        case 13u: return LIBERA_SAMPLE_LEVEL(FlowMap13, uv, 0.0);
-        case 14u: return LIBERA_SAMPLE_LEVEL(FlowMap14, uv, 0.0);
-        case 15u: return LIBERA_SAMPLE_LEVEL(FlowMap15, uv, 0.0);
-        case 16u: return LIBERA_SAMPLE_LEVEL(FlowMap16, uv, 0.0);
-        case 17u: return LIBERA_SAMPLE_LEVEL(FlowMap17, uv, 0.0);
-        case 18u: return LIBERA_SAMPLE_LEVEL(FlowMap18, uv, 0.0);
-        case 19u: return LIBERA_SAMPLE_LEVEL(FlowMap19, uv, 0.0);
-        case 20u: return LIBERA_SAMPLE_LEVEL(FlowMap20, uv, 0.0);
-        case 21u: return LIBERA_SAMPLE_LEVEL(FlowMap21, uv, 0.0);
-        case 22u: return LIBERA_SAMPLE_LEVEL(FlowMap22, uv, 0.0);
-        case 23u: return LIBERA_SAMPLE_LEVEL(FlowMap23, uv, 0.0);
-        case 24u: return LIBERA_SAMPLE_LEVEL(FlowMap24, uv, 0.0);
-        case 25u: return LIBERA_SAMPLE_LEVEL(FlowMap25, uv, 0.0);
-        case 26u: return LIBERA_SAMPLE_LEVEL(FlowMap26, uv, 0.0);
-        case 27u: return LIBERA_SAMPLE_LEVEL(FlowMap27, uv, 0.0);
-        case 28u: return LIBERA_SAMPLE_LEVEL(FlowMap28, uv, 0.0);
-        case 29u: return LIBERA_SAMPLE_LEVEL(FlowMap29, uv, 0.0);
-        case 30u: return LIBERA_SAMPLE_LEVEL(FlowMap30, uv, 0.0);
-        case 31u: return LIBERA_SAMPLE_LEVEL(FlowMap31, uv, 0.0);
-        case 32u: return LIBERA_SAMPLE_LEVEL(FlowMap32, uv, 0.0);
-        case 33u: return LIBERA_SAMPLE_LEVEL(FlowMap33, uv, 0.0);
-        case 34u: return LIBERA_SAMPLE_LEVEL(FlowMap34, uv, 0.0);
-        case 35u: return LIBERA_SAMPLE_LEVEL(FlowMap35, uv, 0.0);
-        case 36u: return LIBERA_SAMPLE_LEVEL(FlowMap36, uv, 0.0);
-        case 37u: return LIBERA_SAMPLE_LEVEL(FlowMap37, uv, 0.0);
-        case 38u: return LIBERA_SAMPLE_LEVEL(FlowMap38, uv, 0.0);
-        case 39u: return LIBERA_SAMPLE_LEVEL(FlowMap39, uv, 0.0);
-        case 40u: return LIBERA_SAMPLE_LEVEL(FlowMap40, uv, 0.0);
-        case 41u: return LIBERA_SAMPLE_LEVEL(FlowMap41, uv, 0.0);
-        case 42u: return LIBERA_SAMPLE_LEVEL(FlowMap42, uv, 0.0);
-        case 43u: return LIBERA_SAMPLE_LEVEL(FlowMap43, uv, 0.0);
-        case 44u: return LIBERA_SAMPLE_LEVEL(FlowMap44, uv, 0.0);
-        case 45u: return LIBERA_SAMPLE_LEVEL(FlowMap45, uv, 0.0);
-        case 46u: return LIBERA_SAMPLE_LEVEL(FlowMap46, uv, 0.0);
-        case 47u: return LIBERA_SAMPLE_LEVEL(FlowMap47, uv, 0.0);
-        case 48u: return LIBERA_SAMPLE_LEVEL(FlowMap48, uv, 0.0);
-        case 49u: return LIBERA_SAMPLE_LEVEL(FlowMap49, uv, 0.0);
-        case 50u: return LIBERA_SAMPLE_LEVEL(FlowMap50, uv, 0.0);
-        case 51u: return LIBERA_SAMPLE_LEVEL(FlowMap51, uv, 0.0);
-        case 52u: return LIBERA_SAMPLE_LEVEL(FlowMap52, uv, 0.0);
-        case 53u: return LIBERA_SAMPLE_LEVEL(FlowMap53, uv, 0.0);
-        case 54u: return LIBERA_SAMPLE_LEVEL(FlowMap54, uv, 0.0);
-        case 55u: return LIBERA_SAMPLE_LEVEL(FlowMap55, uv, 0.0);
-        case 56u: return LIBERA_SAMPLE_LEVEL(FlowMap56, uv, 0.0);
-        case 57u: return LIBERA_SAMPLE_LEVEL(FlowMap57, uv, 0.0);
-        case 58u: return LIBERA_SAMPLE_LEVEL(FlowMap58, uv, 0.0);
-        case 59u: return LIBERA_SAMPLE_LEVEL(FlowMap59, uv, 0.0);
-        case 60u: return LIBERA_SAMPLE_LEVEL(FlowMap60, uv, 0.0);
-        case 61u: return LIBERA_SAMPLE_LEVEL(FlowMap61, uv, 0.0);
-        case 62u: return LIBERA_SAMPLE_LEVEL(FlowMap62, uv, 0.0);
-        case 63u: return LIBERA_SAMPLE_LEVEL(FlowMap63, uv, 0.0);
         default: return float4(0.0, 0.0, 0.0, 0.0);
     }
 }

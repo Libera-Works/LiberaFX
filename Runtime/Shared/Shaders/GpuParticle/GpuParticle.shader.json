@@ -2,10 +2,16 @@
   // The GPU particle simulation interpreter (docs/design/gpu-particles.md): one thread per particle
   // slot runs the Spawn (Stage 0) or Update (Stage 1) register packet of a program. The same
   // shader serves every program on every engine; programs differ only in their packets.
-  // Every buffer is read-write: Unreal binds the 64 flow-map textures, the SM5 SRV budget.
+  //
+  // Binding budget (docs/design/gpu-particles.md "Binding budget"; recount before adding a resource):
+  //   read-only buffers (SRV, kind "buffer"): Instructions, VolumeFields, WorldFieldData, FieldMappings = 4
+  //   textures (SRV): FlowMap0-3 = 4 (limit gpu-texture-slots: at most 4 texture reads per GPU Particle program)
+  //   read-write buffers (UAV, kind "rwBuffer"): Particles, CustomData, Registers, Trace = 4
+  //   Unreal SM5: 8 of 64 SRVs, 4 of 8 UAVs. Unity D3D11: 4 of 8 UAVs, 8 of 128 SRVs. Godot: 12 storage/sampler bindings.
+  // A buffer the kernel only reads is a "buffer" (SRV); only buffers it writes are "rwBuffer" (UAV).
   "schemaVersion": 1,
   "id": "gpu-particle",
-  "version": 2,
+  "version": 3,
   "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
   "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
@@ -14,88 +20,27 @@
     // Custom attributes: Instructions[3].y words per particle.
     { "name": "CustomData", "kind": "rwBuffer", "type": "uint" },
     { "name": "Registers", "kind": "rwBuffer", "type": "uint4" },
-    { "name": "Instructions", "kind": "rwBuffer", "type": "uint4" },
+    { "name": "Instructions", "kind": "buffer", "type": "uint4" },
     // Fluid 3D volume fields (docs/design/fluid-3d.md §6.1): the one Fluid3D producer's Published
     // buffer, two float4 per cell: [i] = effect-axis velocity xyz, density w; [cells + i] = temperature, smoke, water.
-    { "name": "VolumeFields", "kind": "rwBuffer", "type": "float4" },
+    { "name": "VolumeFields", "kind": "buffer", "type": "float4" },
     // World Fields (W6-1): the packed bindings of world_field::pack (Runtime/Core/LbWorldField.h),
     // then the scope's Point Sets (point_set::packGpu, header word 26).
-    { "name": "WorldFieldData", "kind": "rwBuffer", "type": "uint" },
+    { "name": "WorldFieldData", "kind": "buffer", "type": "uint" },
     // Execution trace of a recorded frame, two words per slot (passes, births); [2 * Capacity] = failure flags.
     { "name": "Trace", "kind": "rwBuffer", "type": "uint" },
-    // Four rows per field: 2D fields map effect space to uv (rows 0-1) with the texel size in
+    // Four rows per texture slot: 2D fields map effect space to uv (rows 0-1) with the texel size in
     // rows 2-3 .w; volumes map to the normalized domain (rows 0-2) with (W, H, D, cells) in row 3.
-    // 262 rows: 4 x 64 field rows, then at 256 (LiberaGpuDiscontinuityRow in the .lsl) the #128 Owner
+    // 22 rows: 4 x 4 slot rows (slots 0-3), then at 16 (LiberaGpuDiscontinuityRow in the .lsl) the #128 Owner
     // Discontinuity rows, per frame from the Effect Graph (render configuration gpuDiscontinuity):
-    // 256 = (Happened, Kind, Distance, 0), 257 = (Offset, 0), 258-261 = the Delta Matrix rows. Engines always
-    // write them (zeros, identity delta, when unused). No buffer of their own: Unreal's 64 SRVs go to the
-    // flow maps and Unity's D3D11 Simulate kernel already uses 8 UAVs, so a new buffer fits neither budget.
-    { "name": "FieldMappings", "kind": "rwBuffer", "type": "float4" },
+    // 16 = (Happened, Kind, Distance, 0), 17 = (Offset, 0), 18-21 = the Delta Matrix rows. Engines always
+    // write them (zeros, identity delta, when unused).
+    { "name": "FieldMappings", "kind": "buffer", "type": "float4" },
     { "name": "FlowMapSampler", "kind": "sampler" },
     { "name": "FlowMap0", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap1", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap2", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap3", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap4", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap5", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap6", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap7", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap8", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap9", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap10", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap11", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap12", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap13", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap14", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap15", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap16", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap17", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap18", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap19", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap20", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap21", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap22", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap23", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap24", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap25", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap26", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap27", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap28", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap29", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap30", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap31", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap32", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap33", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap34", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap35", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap36", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap37", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap38", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap39", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap40", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap41", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap42", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap43", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap44", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap45", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap46", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap47", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap48", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap49", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap50", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap51", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap52", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap53", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap54", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap55", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap56", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap57", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap58", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap59", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap60", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap61", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap62", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap63", "kind": "texture2D", "sampler": "FlowMapSampler" }
+    { "name": "FlowMap3", "kind": "texture2D", "sampler": "FlowMapSampler" }
   ],
   // 128 bytes: Godot passes them as push constants, so every dispatch of one compute list sets
   // its own. Counts, stage and the default-age flag come from the packet header instead.

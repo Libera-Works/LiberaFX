@@ -16,9 +16,18 @@ inline constexpr std::uint32_t kGpuMaxRegisters = 128u;
 inline constexpr std::uint64_t kGpuMaxWorkBytes = 256ull * 1024ull * 1024ull;
 inline constexpr std::uint32_t kGpuMaxParticlesPerPlayer = 1'000'000u;
 inline constexpr std::uint32_t kGpuMaxFlowSteps = 64u;
-inline constexpr std::uint32_t kGpuMaxFlowResources = 64u;
+// Texture slots of one GPU Particle program (Spawn + Update): flow maps, Fluid 2D fields, Fluid 3D volumes and
+// Scene Depth each take one (limit gpu-texture-slots, Assets/Limits/Limits.json; GpuLimits.MaxTextureSlots).
+// The kernel binds FlowMap0-3 (GpuParticle.shader.json); more is a compile error.
+inline constexpr std::uint32_t kGpuMaxFlowResources = 4u;
 inline constexpr std::uint32_t kGpuMaxFlowBytes = 32u * 1024u * 1024u;
 inline constexpr std::uint32_t kGpuFlowHeaderBytes = kGpuMaxFlowResources * 16u;
+// FieldMappings: four float4 rows per texture slot, then the six #128 Owner Discontinuity rows
+// (LiberaGpuDiscontinuityRow() in GpuParticle.lsl).
+inline constexpr std::uint32_t kGpuFieldMappingRowsPerSlot = 4u;
+inline constexpr std::uint32_t kGpuDiscontinuityRow = kGpuMaxFlowResources * kGpuFieldMappingRowsPerSlot;
+inline constexpr std::uint32_t kGpuDiscontinuityRowCount = 6u;
+inline constexpr std::uint32_t kGpuFieldMappingRowCount = kGpuDiscontinuityRow + kGpuDiscontinuityRowCount;
 inline constexpr std::uint32_t kGpuPacketVersion = formatVersions::gpuPacket;
 inline constexpr std::uint32_t kGpuMetadataVersion = formatVersions::gpuMetadata;
 inline constexpr double kGpuMaxSpawnRate = 1'000'000.0;

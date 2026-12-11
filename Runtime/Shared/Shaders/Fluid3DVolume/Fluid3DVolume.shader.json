@@ -2,14 +2,20 @@
   // Draws a Fluid 3D domain (docs/design/fluid-3d.md §5): the domain box is drawn once and
   // each pixel of its far side marches the camera ray through the box. Smoke absorbs,
   // combustion emits by temperature, water finds the fraction 0.5 surface.
+  // It samples two half4 3D textures with hardware trilinear filtering (docs/design/fluid-3d.md §5.1):
+  // the copy of the simulation's Published buffer (fluid-3d-volume-texture), or an engine 3D texture
+  // asset with the same layout. The texture contract is in Fluid3DVolumeTexture.shader.json.
   "schemaVersion": 1,
   "id": "fluid-3d-volume",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaFluid3DVolume",
   "source": "Fluid3DVolume.lsl",
   "resources": [
-    // Fluid3D Published: per cell xyz velocity, w density; at cells + cell x temperature, y smoke, z water fraction.
-    { "name": "Fields", "kind": "buffer", "type": "float4" }
+    // Per texel rgb velocity (effect axes, m/s), a density.
+    { "name": "Fields", "kind": "texture3D", "sampler": "Linear" },
+    // Per texel r temperature, g smoke, b water fraction.
+    { "name": "Heat", "kind": "texture3D", "sampler": "Linear" },
+    { "name": "Linear", "kind": "sampler" }
   ],
   "constants": [
     // Domain metres to host world (column vectors), and host translated world to clip.
@@ -19,7 +25,7 @@
     { "name": "PreViewTranslation", "type": "float4" },
     // xyz camera position in domain metres.
     { "name": "Camera", "type": "float4" },
-    // xyz cells, w maximum march steps.
+    // xyz cells (the textures' size), w maximum march steps.
     { "name": "Grid", "type": "float4" },
     // xyz domain size (metres), w density to absorption (per metre).
     { "name": "Domain", "type": "float4" },

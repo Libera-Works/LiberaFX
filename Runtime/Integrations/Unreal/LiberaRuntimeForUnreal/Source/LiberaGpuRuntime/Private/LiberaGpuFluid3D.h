@@ -10,7 +10,9 @@
 // One Fluid 3D node is one FLiberaGpuFluid3D: eight pooled float4 grids (Fluid3DField), the
 // per-substep pass plan of liberafx::gpu::makeFluid3DPlan, World forces read from the effect's
 // packed World Field bindings, a Collect pass into the World Field readback ring while a Field
-// takes its tags, and one ray-marched box draw per view.
+// takes its tags, and one ray-marched box draw per view. The draw samples two half4 3D textures
+// (§5.1): the Copy kernel (Fluid3DVolumeTexture) fills them from Published at the end of each step,
+// or an engine 3D texture asset with the same layout stands in (FLiberaFluid3DVolumeSource).
 //
 // Spaces (column vectors, uploaded transposed for the SDK's mul(v, M)):
 //   domain  metres, the box [0, Domain]; the simulation runs here.
@@ -71,8 +73,57 @@ LIBERA_FLUID3D_KERNEL(Collect)
 LIBERA_FLUID3D_KERNEL(FieldGrid)
 #undef LIBERA_FLUID3D_KERNEL
 
+// Published -> the two volume textures (generated from Runtime/Shared/Shaders/Fluid3DVolumeTexture).
+class FLiberaFluid3DTextureCopyCS final : public FGlobalShader
+{
+public:
+    DECLARE_GLOBAL_SHADER(FLiberaFluid3DTextureCopyCS);
+    SHADER_USE_PARAMETER_STRUCT(FLiberaFluid3DTextureCopyCS, FGlobalShader);
+    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaFluid3DTexturePublished)
+        SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture3D<float4>, LiberaFluid3DTextureFields)
+        SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture3D<float4>, LiberaFluid3DTextureHeat)
+        SHADER_PARAMETER(FUintVector4, LiberaFluid3DTextureGrid)
+    END_SHADER_PARAMETER_STRUCT()
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
+    {
+        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
+    }
+};
+
+/// What the Fluid 3D ray march samples (docs/design/fluid-3d.md §5.1): two half4 3D textures, Fields (rgb velocity
+/// in effect axes, a density) and Heat (r temperature, g smoke, b water fraction), W x H x D texels over the domain
+/// box. Simulation: the textures the Copy kernel fills from Published every step. Asset: an engine 3D texture
+/// (UVolumeTexture resource) with the same layout; Heat may be null (a black stand-in). The asset path has no node
+/// yet; the import issue sets it.
+struct FLiberaFluid3DVolumeSource
+{
+    enum class EKind : uint8 { Simulation, Asset };
+    EKind Kind = EKind::Simulation;
+    TRefCountPtr<IPooledRenderTarget> SimulationFields;
+    TRefCountPtr<IPooledRenderTarget> SimulationHeat;
+    FTextureRHIRef AssetFields;
+    FTextureRHIRef AssetHeat;
+
+    bool IsReady() const
+    {
+        return Kind == EKind::Simulation ? SimulationFields.IsValid() && SimulationHeat.IsValid() : AssetFields.IsValid();
+    }
+    // The two textures in this graph (the asset's missing Heat becomes a black 3D stand-in).
+    void Resolve(FRDGBuilder& graph, FRDGTextureRef& fields, FRDGTextureRef& heat) const;
+    void Reset()
+    {
+        SimulationFields.SafeRelease();
+        SimulationHeat.SafeRelease();
+        AssetFields.SafeRelease();
+        AssetHeat.SafeRelease();
+    }
+};
+
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluid3DVolumeParameters, )
-    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaFluid3DVolumeFields)
+    SHADER_PARAMETER_RDG_TEXTURE(Texture3D, LiberaFluid3DVolumeFields)
+    SHADER_PARAMETER_RDG_TEXTURE(Texture3D, LiberaFluid3DVolumeHeat)
+    SHADER_PARAMETER_SAMPLER(SamplerState, LiberaFluid3DVolumeLinear)
     SHADER_PARAMETER(FMatrix44f, LiberaFluid3DVolumeDomainToHost)
     SHADER_PARAMETER(FMatrix44f, LiberaFluid3DVolumeViewProjection)
     SHADER_PARAMETER(FVector4f, LiberaFluid3DVolumePreViewTranslation)
@@ -128,6 +179,8 @@ struct FLiberaGpuFluid3D
     // The first dispatch clears the grids.
     bool Started = false;
     TRefCountPtr<FRDGPooledBuffer> Nodes;
+    // What the ray march samples; the simulation's copy unless an asset stands in.
+    FLiberaFluid3DVolumeSource VolumeSource;
     double Time = 0;
     double DiscardedDelta = 0;
 
@@ -149,6 +202,8 @@ private:
     // The event scope must close before Execute.
     void AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid3DFrame& frame, const liberafx::gpu::Fluid3DPlan& plan,
         const TArray<uint32>* worldFieldWords, FLiberaGpuFieldReadback* readback, FLiberaGpuFluidFieldReadback* fluidField);
+    // Published -> VolumeSource's simulation textures (created on first use, kept across frames).
+    void AddVolumeTextureCopy(FRDGBuilder& graph, FRDGBufferRef published);
 
 public:
 

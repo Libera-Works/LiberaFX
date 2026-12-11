@@ -8,7 +8,10 @@
 #include <godot_cpp/classes/rd_pipeline_multisample_state.hpp>
 #include <godot_cpp/classes/rd_pipeline_rasterization_state.hpp>
 #include <godot_cpp/classes/rd_shader_source.hpp>
+#include <godot_cpp/classes/rd_sampler_state.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>
+#include <godot_cpp/classes/rd_texture_format.hpp>
+#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
 #include <godot_cpp/classes/render_scene_buffers_rd.hpp>
 #include <godot_cpp/classes/render_scene_data.hpp>
@@ -166,7 +169,7 @@ LiberaFluid3DVolumeEffect::~LiberaFluid3DVolumeEffect()
     if (auto* rd = device())
     {
         for (auto& [format, rid] : pipelines_) if (rid.is_valid()) rd->free_rid(rid);
-        for (auto* rid : {&framebuffer_, &constants_, &shader_}) if (rid->is_valid()) rd->free_rid(*rid);
+        for (auto* rid : {&framebuffer_, &constants_, &sampler_, &blackVolume_, &shader_}) if (rid->is_valid()) rd->free_rid(*rid);
     }
 }
 
@@ -208,6 +211,40 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
         constants_ = rd->uniform_buffer_create(constantBytes);
         if (!constants_.is_valid()) return;
     }
+    if (!sampler_.is_valid())
+    {
+        // Hardware trilinear, clamped: the shader keeps uvw inside the outer cell centres.
+        auto state = Ref<RDSamplerState>{};
+        state.instantiate();
+        state->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
+        state->set_mag_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
+        state->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
+        state->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
+        state->set_repeat_w(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
+        sampler_ = rd->sampler_create(state);
+        if (!sampler_.is_valid()) return;
+    }
+    if (!blackVolume_.is_valid())
+    {
+        // The Heat stand-in of an asset source without one.
+        auto format = Ref<RDTextureFormat>{};
+        format.instantiate();
+        format->set_texture_type(RenderingDevice::TEXTURE_TYPE_3D);
+        format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
+        format->set_width(1);
+        format->set_height(1);
+        format->set_depth(1);
+        format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT);
+        auto zero = PackedByteArray{};
+        zero.resize(8);
+        zero.fill(0);
+        auto layers = TypedArray<PackedByteArray>{};
+        layers.append(zero);
+        auto view = Ref<RDTextureView>{};
+        view.instantiate();
+        blackVolume_ = rd->texture_create(format, view, layers);
+        if (!blackVolume_.is_valid()) return;
+    }
     // World to clip: the render projection (already Vulkan-corrected: y down, reversed [0, 1] depth) after the view.
     const auto projection = scene->get_cam_projection();
     const auto view = scene->get_cam_transform().affine_inverse();
@@ -226,7 +263,8 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
     for (const auto& volume : volumes)
     {
         auto domainToWorld = Transform3D{};
-        if (!volume->read(domainToWorld) || !volume->published.is_valid()) continue;
+        const auto& source = volume->source;
+        if (!volume->read(domainToWorld) || !source.fields.is_valid() || source.width == 0 || source.height == 0 || source.depth == 0) continue;
         if (std::abs(domainToWorld.basis.determinant()) < 1e-12) continue;
         const auto& s = volume->settings;
         auto bytes = PackedByteArray{};
@@ -240,25 +278,30 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
         const float vectors[7][4] = {
             {0, 0, 0, 0},
             {float(local.x), float(local.y), float(local.z), 1},
-            {float(s.width), float(s.height), float(s.depth), float(s.marchSteps)},
+            {float(source.width), float(source.height), float(source.depth), float(s.marchSteps)},
             {s.domainWidth, s.domainHeight, s.domainDepth, s.absorption},
             {s.colorR, s.colorG, s.colorB, s.colorA},
             {float(s.model), std::max(s.sourceTemperature, 1.e-3f), s.emission, s.foam},
             {0.35f, 1.0f, 0.25f, 0}};
         std::memcpy(bytes.ptrw() + 128, vectors, sizeof(vectors));
         if (rd->buffer_update(constants_, 0, constantBytes, bytes) != OK) continue;
+        // fluid-3d-volume bindings: 0 Fields, 1 Heat (sampler3D), 2 the constants.
         auto bindings = TypedArray<RDUniform>{};
-        auto fields = Ref<RDUniform>{};
-        fields.instantiate();
-        fields->set_uniform_type(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER);
-        fields->set_binding(0);
-        fields->add_id(volume->published);
+        for (auto binding = 0; binding < 2; ++binding)
+        {
+            auto texture = Ref<RDUniform>{};
+            texture.instantiate();
+            texture->set_uniform_type(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE);
+            texture->set_binding(binding);
+            texture->add_id(sampler_);
+            texture->add_id(binding == 0 ? source.fields : source.heat.is_valid() ? source.heat : blackVolume_);
+            bindings.append(texture);
+        }
         auto parameters = Ref<RDUniform>{};
         parameters.instantiate();
         parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(1);
+        parameters->set_binding(2);
         parameters->add_id(constants_);
-        bindings.append(fields);
         bindings.append(parameters);
         const auto set = rd->uniform_set_create(bindings, shader_, 0);
         if (!set.is_valid()) continue;

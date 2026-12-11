@@ -7,13 +7,14 @@ namespace LiberaFx.Unity
     /// <summary>
     /// One Fluid 3D domain (docs/design/fluid-3d.md) per authored container per effect scope: the SDK module
     /// Fluid3D (Resources/LiberaFluid3D.compute) on the shared pass plan, World forces from the scope's World
-    /// Fields, the ray-marched volume (Resources/LiberaFluid3DVolume.shader) drawn per camera, the Published
+    /// Fields, the ray-marched volume (Resources/LiberaFluid3DVolume.shader) drawn per camera from two 3D textures
+    /// (LiberaFluid3DVolumeSource, §5.1: the copy of Published after every step, or an engine Texture3D), the Published
     /// grid that GPU particles sample (VolumeOutput) and the Collect table for World Field publication.
     /// Spaces: domain metres [0, Domain] (y up); domainToWorld places it in Unity's world.
     /// </summary>
     internal sealed class LiberaFluid3DInstance : IDisposable, ILiberaGpuVolumeFieldSource
     {
-        static readonly int FieldsId = Shader.PropertyToID("_Fields"), DomainToHostId = Shader.PropertyToID("_DomainToHost"),
+        static readonly int DomainToHostId = Shader.PropertyToID("_DomainToHost"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
             CameraId = Shader.PropertyToID("_Camera"), GridId = Shader.PropertyToID("_Grid"), DomainId = Shader.PropertyToID("_Domain"),
             ColorId = Shader.PropertyToID("_Color"), LookId = Shader.PropertyToID("_Look"), LightId = Shader.PropertyToID("_Light");
@@ -35,6 +36,8 @@ namespace LiberaFx.Unity
         ComputeBuffer nodes, readStandIn, writeStandIn0, writeStandIn1, cellStandIn, worldFieldStandIn, worldFieldData;
         int worldFieldWords;
         Material material;
+        // What the ray march samples: the simulation's volume textures unless an engine Texture3D stands in.
+        LiberaFluid3DVolumeSource volumeSource;
         LiberaGpuBillboardSubmission submission;
         Matrix4x4 domainToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
         double simulationTime;
@@ -102,6 +105,7 @@ namespace LiberaFx.Unity
                 if (FieldSource != null) FieldReadback = new LiberaGpuFieldReadback(FieldSource, reduction: false);
                 if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
                 material = new Material(Resources.Load<Shader>("LiberaFluid3DVolume")) { hideFlags = HideFlags.DontSave, renderQueue = 3000 };
+                volumeSource = LiberaFluid3DVolumeSource.ForSimulation(settings.width, settings.height, settings.depth);
                 submission = new LiberaGpuBillboardSubmission(owner, (camera, _) => Draw(camera));
             }
             catch { Dispose(); throw; }
@@ -119,6 +123,7 @@ namespace LiberaFx.Unity
             Uniforms(0, 0);
             if (settings.model == 2) Dispatch(new[] { LiberaFluid3DSettings.InitializeWater, -1, -1, LiberaFluid3DSettings.State, -1 });
             Dispatch(new[] { LiberaFluid3DSettings.Output, LiberaFluid3DSettings.Velocity, LiberaFluid3DSettings.State, LiberaFluid3DSettings.Published, -1 });
+            volumeSource.CopyFrom(Published);
         }
 
         internal void Step(double delta)
@@ -134,6 +139,7 @@ namespace LiberaFx.Unity
                 simulationTime += stepDelta;
                 foreach (var pass in plan) Dispatch(pass);
             }
+            volumeSource.CopyFrom(Published);
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
             // scratch (rewritten by the next step's Divergence pass), then its download.
             if (FluidField != null && FluidField.Begin())
@@ -214,12 +220,13 @@ namespace LiberaFx.Unity
             var intoTexture = camera.targetTexture != null || GraphicsSettings.currentRenderPipeline != null;
             var viewProjection = GL.GetGPUProjectionMatrix(camera.projectionMatrix, intoTexture) * camera.worldToCameraMatrix;
             var local = domainToWorld.inverse.MultiplyPoint3x4(camera.transform.position);
-            properties.SetBuffer(FieldsId, Published);
+            if (volumeSource == null || !volumeSource.Fields) return;
+            volumeSource.Bind(properties);
             properties.SetMatrix(DomainToHostId, domainToWorld);
             properties.SetMatrix(ViewProjectionId, viewProjection);
             properties.SetVector(PreViewTranslationId, Vector4.zero);
             properties.SetVector(CameraId, new Vector4(local.x, local.y, local.z, 1));
-            properties.SetVector(GridId, new Vector4(settings.width, settings.height, settings.depth, settings.marchSteps));
+            properties.SetVector(GridId, new Vector4(volumeSource.Width, volumeSource.Height, volumeSource.Depth, settings.marchSteps));
             properties.SetVector(DomainId, new Vector4(settings.domainWidth, settings.domainHeight, settings.domainDepth, settings.absorption));
             properties.SetVector(ColorId, new Vector4(settings.colorR, settings.colorG, settings.colorB, settings.colorA));
             properties.SetVector(LookId, new Vector4(settings.model, Math.Max(settings.sourceTemperature, 1e-3f), settings.emission, settings.foam));
@@ -255,6 +262,8 @@ namespace LiberaFx.Unity
             FieldReadback = null;
             FluidField?.Dispose();
             FluidField = null;
+            volumeSource?.Dispose();
+            volumeSource = null;
             var buffers = new System.Collections.Generic.List<ComputeBuffer>
                 { nodes, readStandIn, writeStandIn0, writeStandIn1, cellStandIn, worldFieldStandIn, worldFieldData };
             // Pooled grids go back to the pool after the GPU is done with them.

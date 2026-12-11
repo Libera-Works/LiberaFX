@@ -68,6 +68,32 @@ internal static class ShaderSdkTests
             [("Operations", 0), ("Output", 1), ("Texture0", 2), ("Texture1", 3), ("Texture2", 4), ("Texture3", 5)]),
             "Godot binds the procedural resources by number in declaration order.");
         Require(godotCompute.Output.Content.Contains("writeonly image2D _Output", StringComparison.Ordinal), "A store-only image is writeonly.");
+        // 3D textures (texture3D / rwTexture3D) are a general resource kind: the Fluid 3D volume copy writes two, the ray march samples them.
+        string Generated(string module, string backend) => shaders.Single(item => item.Module.Id == module && item.Backend.Id == backend).Output.Content;
+        var copyGodot = shaders.Single(item => item.Backend.Id == "godot" && item.Module.Id == "fluid-3d-volume-texture");
+        Require(copyGodot.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
+                [("Published", 0), ("Fields", 1), ("Heat", 2)]) &&
+            copyGodot.Output.Content.Contains("layout(set=0,binding=1,rgba16f) uniform writeonly image3D _Fields;", StringComparison.Ordinal) &&
+            copyGodot.Output.Content.Contains("imageStore(_Fields,ivec3(id),", StringComparison.Ordinal),
+            "Godot: an rwTexture3D is an image3D with its format, stored through ivec3.");
+        Require(Generated("fluid-3d-volume-texture", "unreal").Contains("RWTexture3D<float4> LiberaFluid3DTextureFields;", StringComparison.Ordinal) &&
+            Generated("fluid-3d-volume-texture", "unity").Contains("RWTexture3D<float4> _Heat;", StringComparison.Ordinal),
+            "HLSL: an rwTexture3D is an RWTexture3D.");
+        Require(Generated("fluid-3d-volume", "unreal").Contains("Texture3D<float4> LiberaFluid3DVolumeFields;", StringComparison.Ordinal) &&
+            Generated("fluid-3d-volume", "unity").Contains("_Heat.SampleLevel(_Linear_linear_clamp,", StringComparison.Ordinal) &&
+            Generated("fluid-3d-volume", "godot").Contains("layout(set=0,binding=1) uniform sampler3D _Heat;", StringComparison.Ordinal) &&
+            Generated("fluid-3d-volume", "godot").Contains("textureLod(_Fields,", StringComparison.Ordinal),
+            "A texture3D samples with a float3 uvw on every backend.");
+        Require(Throws(() => ShaderModule.Load(Fixture3D("""{ "name": "Volume", "kind": "rwTexture3D" }"""))),
+            "An rwTexture3D needs a format.");
+        // GPU particles: 4 texture slots (limit gpu-texture-slots); buffers the kernel only reads are SRVs.
+        var particle = shaders.Single(item => item.Module.Id == "gpu-particle" && item.Backend.Id == "unreal").Output.Content;
+        Require(particle.Contains("Texture2D<float4> LiberaGpuFlowMap3;", StringComparison.Ordinal) &&
+            !particle.Contains("LiberaGpuFlowMap4", StringComparison.Ordinal) &&
+            Regex.Matches(particle, @"\bRWStructuredBuffer<").Count == 4 && Regex.Matches(particle, @"(?<!RW)StructuredBuffer<").Count == 4,
+            "The GPU particle kernel binds 4 flow-map textures, 4 read-only and 4 read-write buffers.");
+        Require(Generated("gpu-particle", "godot").Contains("readonly buffer FieldMappingsBlock", StringComparison.Ordinal),
+            "Godot declares the read-only GPU particle buffers readonly.");
         var unreal = shaders.Single(item => item.Backend.Id == "unreal" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
         Require(unreal.Output.Bindings.Any(item => item.EngineName == "LiberaProceduralOperationCount"), "Unreal names take the module prefix.");
         var manifests = ShaderGenerator.Manifests(shaders);
@@ -436,6 +462,18 @@ ParticleMaterialValues MakeParticle()
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
             if (File.Exists(Path.Combine(directory.FullName, "LiberaFx.slnx"))) return directory.FullName;
         throw new DirectoryNotFoundException("LiberaFx.slnx was not found above the test output.");
+    }
+
+    // A one-resource compute module in a temporary folder (for declaration errors).
+    private static string Fixture3D(string resource)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "liberafx-sdk-" + Guid.NewGuid().ToString("N"), "Module");
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "Module.lsl"), "LIBERA_DECLARATIONS\nLIBERA_KERNELS\nvoid MainMain(uint3 id)\n{\n}\n");
+        var path = Path.Combine(directory, "Module.shader.json");
+        File.WriteAllText(path, "{ \"schemaVersion\": 1, \"id\": \"fixture\", \"prefix\": \"Fixture\", \"source\": \"Module.lsl\", \"resources\": [ " + resource +
+            " ], \"kernels\": [ { \"name\": \"Main\", \"threads\": [1, 1, 1] } ] }");
+        return path;
     }
 
     private static bool Throws(Action action)

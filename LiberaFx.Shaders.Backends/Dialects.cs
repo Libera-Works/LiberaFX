@@ -27,7 +27,6 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
     public override string ConstantName(ShaderModule module, ShaderConstant constant) => name(module, constant.Name);
     public override string Load(ShaderModule module, ShaderResource resource, string index) => resource.Kind switch
     {
-        ShaderResourceKind.Texture2D or ShaderResourceKind.RwTexture2D => $"{ResourceName(module, resource)}[{index}]",
         _ => $"{ResourceName(module, resource)}[{index}]"
     };
     public override string Store(ShaderModule module, ShaderResource resource, string coord, string value) =>
@@ -51,6 +50,8 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
                 ShaderResourceKind.RwBuffer => $"RWStructuredBuffer<{resource.Type}> {engine};",
                 ShaderResourceKind.Texture2D => $"Texture2D<float4> {engine};",
                 ShaderResourceKind.RwTexture2D => $"RWTexture2D<float4> {engine};",
+                ShaderResourceKind.Texture3D => $"Texture3D<float4> {engine};",
+                ShaderResourceKind.RwTexture3D => $"RWTexture3D<float4> {engine};",
                 _ => $"SamplerState {engine};"
             }).Append('\n');
             bindings.Add(new(resource.Name, engine, -1));
@@ -128,11 +129,16 @@ internal sealed class GlslDialect(bool material) : ShaderDialect
     {
         ShaderResourceKind.Texture2D => $"texelFetch({ResourceName(module, resource)},ivec2({index}),0)",
         ShaderResourceKind.RwTexture2D => $"imageLoad({ResourceName(module, resource)},ivec2({index}))",
+        ShaderResourceKind.Texture3D => $"texelFetch({ResourceName(module, resource)},ivec3({index}),0)",
+        ShaderResourceKind.RwTexture3D => $"imageLoad({ResourceName(module, resource)},ivec3({index}))",
         _ => $"{ResourceName(module, resource)}[{index}]"
     };
-    public override string Store(ShaderModule module, ShaderResource resource, string coord, string value) => resource.Kind == ShaderResourceKind.RwTexture2D
-        ? $"imageStore({ResourceName(module, resource)},ivec2({coord}),{value})"
-        : $"{ResourceName(module, resource)}[{coord}]={value}";
+    public override string Store(ShaderModule module, ShaderResource resource, string coord, string value) => resource.Kind switch
+    {
+        ShaderResourceKind.RwTexture2D => $"imageStore({ResourceName(module, resource)},ivec2({coord}),{value})",
+        ShaderResourceKind.RwTexture3D => $"imageStore({ResourceName(module, resource)},ivec3({coord}),{value})",
+        _ => $"{ResourceName(module, resource)}[{coord}]={value}"
+    };
     public override string SampleLevel(ShaderModule module, ShaderResource resource, string uv, string lod) =>
         $"textureLod({ResourceName(module, resource)},{uv},float({lod}))";
     public override string Splat4(string value) => $"vec4({value})";
@@ -221,9 +227,10 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
             if (material)
             {
                 // Godot materials: textures are uniforms; buffers are not available.
-                if (resource.Kind != ShaderResourceKind.Texture2D)
+                if (!resource.IsTexture)
                     throw new InvalidDataException($"Shader module '{module.Id}': Godot materials cannot declare '{resource.Name}'; supply it in the material snippet.");
-                output.Append($"uniform sampler2D {engine} : filter_linear, repeat_enable;\n");
+                output.Append(resource.Is3D ? $"uniform sampler3D {engine} : filter_linear, repeat_disable;\n"
+                    : $"uniform sampler2D {engine} : filter_linear, repeat_enable;\n");
                 bindings.Add(new(resource.Name, engine, -1));
                 continue;
             }
@@ -233,6 +240,8 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
                 ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer =>
                     $"layout(set=0,binding={slot},std430) {access}buffer {resource.Name}Block {{ {MapLanguage(resource.Type!)} {engine}[]; }};",
                 ShaderResourceKind.Texture2D => $"layout(set=0,binding={slot}) uniform sampler2D {engine};",
+                ShaderResourceKind.Texture3D => $"layout(set=0,binding={slot}) uniform sampler3D {engine};",
+                ShaderResourceKind.RwTexture3D => $"layout(set=0,binding={slot},{kernel?.FormatOf(resource) ?? resource.Format}) uniform {access}image3D {engine};",
                 _ => $"layout(set=0,binding={slot},{kernel?.FormatOf(resource) ?? resource.Format}) uniform {access}image2D {engine};"
             }).Append('\n');
             bindings.Add(new(resource.Name, engine, slot++));

@@ -111,13 +111,23 @@
       "fix": "Simplify the GPU graph (fewer live values at once)."
     },
     {
+      "id": "gpu-texture-slots",
+      "class": "constraint",
+      "title": "Textures per GPU Particle",
+      "value": "4 texture reads per GPU Particle (Spawn and Update together)",
+      "behavior": "compileError",
+      "description": "A GPU Particle reads at most 4 textures: each Flow Map Field, Fluid 2D field, Fluid 3D volume field and Scene Depth it reads takes one slot. Every engine binds these 4 slots on every dispatch, so the GPU particle kernel stays well inside the graphics API binding budgets.",
+      "diagnosticCodes": ["TextureSlots"],
+      "fix": "Read fewer fields in one GPU Particle, combine fields in a World Field, or split the particles into two GPU Particles."
+    },
+    {
       "id": "unreal-srv-64",
       "class": "constraint",
       "title": "Unreal shader resource views",
       "value": "64 SRVs per shader stage (SM5)",
       "behavior": "designRule",
-      "description": "The Unreal GPU particle kernel already binds 64 shader resource views (the flow maps take most of them). New per-frame data is packed into existing buffers instead of a new binding.",
-      "fix": "Nothing to do as an author; this is why some GPU features share buffers."
+      "description": "Unreal SM5 allows 64 shader resource views per stage. The GPU particle kernel binds 8 (4 textures, 4 read-only buffers) and 4 unordered access views; new per-frame data is counted against these budgets (docs/design/gpu-particles.md, Binding budget).",
+      "fix": "Nothing to do as an author; engine developers recount the budget before adding a binding."
     },
     {
       "id": "unity-d3d11-uav-8",
@@ -125,8 +135,8 @@
       "title": "Unity D3D11 unordered access views",
       "value": "8 UAVs per compute kernel on D3D11",
       "behavior": "designRule",
-      "description": "The Unity GPU particle Simulate kernel already uses the 8 UAVs D3D11 allows. New per-frame data is packed into existing buffers instead of a new binding.",
-      "fix": "Nothing to do as an author; this is why some GPU features share buffers."
+      "description": "D3D11 allows 8 UAVs per compute kernel. The Unity GPU particle Simulate kernel uses 4 (the buffers it writes); the buffers it only reads are SRVs. New per-frame data is counted against this budget (docs/design/gpu-particles.md, Binding budget).",
+      "fix": "Nothing to do as an author; engine developers recount the budget before adding a binding."
     },
     {
       "id": "generated-draw-bindings",
@@ -227,7 +237,7 @@
       "title": "GPU particle live count",
       "value": "Not read back",
       "behavior": "notMeasured",
-      "description": "GPU Particle statistics show capacity and allocated bytes, not the live count: reading it back needs a buffer the kernel's binding budget has no room for. Ring reuse of the oldest slots is therefore not counted either.",
+      "description": "GPU Particle statistics show capacity and allocated bytes, not the live count: the runtime does not read it back yet. Ring reuse of the oldest slots is therefore not counted either.",
       "fix": "Check the look in the engine; size Capacity for rate x life."
     },
     {

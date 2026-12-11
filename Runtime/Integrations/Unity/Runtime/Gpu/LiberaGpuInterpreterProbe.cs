@@ -51,7 +51,7 @@ namespace LiberaFx.Unity
                 compute.SetBuffer(kernel, "_WorldFieldData", world);
                 compute.SetBuffer(kernel, "_FieldMappings", mappings);
                 compute.SetBuffer(kernel, "_Trace", trace);
-                for (var slot = 0; slot < 64; ++slot)
+                for (var slot = 0; slot < LiberaGpuParticleRuntime.MaxTextureSlots; ++slot)
                 {
                     var texture = flowMaps != null && slot < flowMaps.Length ? flowMaps[slot] : null;
                     compute.SetTexture(kernel, "_FlowMap" + slot, texture ? texture : Texture2D.blackTexture);

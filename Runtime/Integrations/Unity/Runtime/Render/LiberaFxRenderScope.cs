@@ -370,7 +370,7 @@ namespace LiberaFx.Unity
                 gpu.SkipUnseenDraws = skipUnseenDraws; // #135
                 gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,
                     gpuDrawTransforms[gpu].emitterMatrixRowNodeBytes));
-                // #128: the Owner Discontinuity rows of this frame (_FieldMappings rows 256-261), read like the Emitter Matrix rows.
+                // #128: the Owner Discontinuity rows of this frame (_FieldMappings rows 16-21), read like the Emitter Matrix rows.
                 if (gpuDrawTransforms[gpu].discontinuityRowNodeBytes is { } discontinuityRows)
                     gpu.SetDiscontinuityValues(ReadEffectRows(host, rootScope, containerId, instanceId, discontinuityRows,
                         discontinuityValues ??= new Vector4[LiberaGpuParticleRuntime.EffectValueRowCount]));

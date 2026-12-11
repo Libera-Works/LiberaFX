@@ -33,7 +33,7 @@ Create volumetric smoke, fire and water on a 3D simulation grid, and connect the
 
 Water is a grid simulation. Splashes are transported water fractions: no detached droplets or particle liquid. For top-down shallow water, [Fluid 2D](fluid-2d.md) is cheaper. The domain has closed walls and no authored obstacles yet.
 
-The volume is drawn by ray marching the box. It does not read scene depth yet, so it draws in front of opaque geometry. **Ray march steps** (8 to 512) trades quality for cost.
+The volume is drawn by ray marching the box. It does not read scene depth yet, so it draws in front of opaque geometry. **Ray march steps** (8 to 512) trades quality for cost. The simulation runs in buffers; at the end of each frame its result is copied into two half-precision 3D textures (velocity and density; temperature, smoke and water fraction), and the ray march reads them with hardware trilinear filtering. GPU Particles that read the fluid still read the simulation's buffer, so they match CPU particles.
 
 ## Forces
 

@@ -1,7 +1,8 @@
 // Fluid 3D volume drawing in Godot (docs/design/fluid-3d.md §5): LiberaFluid3DVolumeEffect, a
 // CompositorEffect on the viewport camera, draws every visible volume after the transparent pass
 // with the shader SDK module fluid-3d-volume (LiberaFluid3DVolumeShader.h): the domain box, each
-// pixel of its far side marching the camera ray, premultiplied over the scene colour.
+// pixel of its far side marching the camera ray, premultiplied over the scene colour. The ray march
+// samples two half4 3D textures (§5.1), named by the volume's VolumeSource.
 #pragma once
 #include "liberafx/gpu/LbFluid3D.h"
 #include <godot_cpp/classes/compositor_effect.hpp>
@@ -16,9 +17,22 @@ namespace godot { class Viewport; }
 
 namespace liberafx::godot_adapter::fluid3d {
 
+// What the ray march samples (docs/design/fluid-3d.md §5.1): two RenderingDevice 3D textures, W x H x D texels
+// over the domain box. Fields: rgb velocity (effect axes, m/s), a density. Heat: r temperature, g smoke,
+// b water fraction. Simulation: the textures the bridge's Copy kernel refills from Published every step.
+// Asset: an engine Texture3D with the same layout (RenderingServer::texture_get_rd_texture); an empty heat
+// samples a black stand-in. The asset path has no node yet; the import issue sets it.
+struct VolumeSource final {
+    enum class Kind : std::uint8_t { Simulation, Asset };
+    Kind kind = Kind::Simulation;
+    godot::RID fields, heat;
+    // Texels along x, y, z (the simulation grid for Simulation).
+    std::uint32_t width = 0, height = 0, depth = 0;
+};
+
 // One volume as the effect draws it. The main thread updates the placement; the render thread reads.
 struct VolumeDraw final {
-    godot::RID published;
+    VolumeSource source;
     liberafx::gpu::Fluid3DSettings settings{};
     void update(const godot::Transform3D& domainToWorld, bool visible)
     {
@@ -47,7 +61,7 @@ void registerVolumeClasses();
 
 class LiberaFluid3DVolumeEffect final : public godot::CompositorEffect {
     GDCLASS(LiberaFluid3DVolumeEffect, godot::CompositorEffect)
-    godot::RID shader_, constants_;
+    godot::RID shader_, constants_, sampler_, blackVolume_;
     std::map<std::int64_t, godot::RID> pipelines_; // by framebuffer format
     godot::RID framebuffer_, target_;
 

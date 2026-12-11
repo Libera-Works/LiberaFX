@@ -193,7 +193,7 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
             }
         }
         // 12 particle index, 22 quality tier (#109): Float.
-        // #128 Owner Discontinuity (FieldMappings rows 256-261): 24 Happened, 25 Kind, 26 Distance (Float), 27 Offset (Float3),
+        // #128 Owner Discontinuity (FieldMappings rows 16-21): 24 Happened, 25 Kind, 26 Distance (Float), 27 Offset (Float3),
         // 28-31 the Delta Matrix rows (Float4).
         else if (op == 2 && aux >= 24 && aux <= 31) valid = type == (aux <= 26 ? 0u : aux == 27 ? 5u : 6u);
         else if (op == 2) valid = aux == 12 || aux == 22 ? type == 0 : aux < UE_ARRAY_COUNT(uniformTypes) && type == uniformTypes[aux];
@@ -576,7 +576,7 @@ uint32 ULiberaGpuEffectAsset::GetCustomFloatStride() const
 bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
 {
     if (Capacity <= 0 || uint64(Capacity) * 80 > MaximumGpuBytes || Kernels.Num() > 64 ||
-        Flow.Num() > 128 || Textures.Num() > 64)
+        Flow.Num() > 128 || Textures.Num() > int32(liberafx::gpu::kGpuMaxFlowResources)) // limit gpu-texture-slots
     {
         error = TEXT("Invalid GPU program limits.");
         return false;

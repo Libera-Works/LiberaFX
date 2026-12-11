@@ -46,6 +46,9 @@ struct Resources final {
     // #123: the pooled grid set holding `fields` (returned to the pool on release).
     liberafx::gpu::FluidGridKey gridKey{};
     bool pooled = false;
+    // fluid-3d.md §5.1: the two half4 3D textures the ray march samples (Fields: velocity, density; Heat:
+    // temperature, smoke, water), refilled from Published by the Copy kernel after every dispatch.
+    godot::RID volumeFields, volumeHeat, copySet;
 };
 
 class Bridge final : public std::enable_shared_from_this<Bridge> {
@@ -89,6 +92,8 @@ private:
     godot::RenderingDevice* device_ = nullptr;
     std::array<godot::RID, kernelCount> shaders_{};
     std::array<godot::RID, kernelCount> pipelines_{};
+    // fluid-3d-volume-texture Copy: Published -> the volume textures.
+    godot::RID copyShader_, copyPipeline_;
     godot::RID dummy_, dummyCells_, dummyWorld_;
 };
 

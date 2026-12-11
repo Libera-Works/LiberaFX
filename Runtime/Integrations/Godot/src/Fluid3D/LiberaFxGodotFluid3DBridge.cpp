@@ -1,5 +1,8 @@
 #include "LiberaFxGodotFluid3DBridge.h"
 #include "LiberaFluid3DShaderSource.h"
+#include "LiberaFluid3DVolumeTextureShader.h"
+#include <godot_cpp/classes/rd_texture_format.hpp>
+#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rd_shader_source.hpp>
 #include <godot_cpp/classes/rd_shader_spirv.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
@@ -32,6 +35,16 @@ auto storage(std::int32_t binding, const RID& resource) -> Ref<RDUniform>
     auto uniform = Ref<RDUniform>{};
     uniform.instantiate();
     uniform->set_uniform_type(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER);
+    uniform->set_binding(binding);
+    uniform->add_id(resource);
+    return uniform;
+}
+
+auto image(std::int32_t binding, const RID& resource) -> Ref<RDUniform>
+{
+    auto uniform = Ref<RDUniform>{};
+    uniform.instantiate();
+    uniform->set_uniform_type(RenderingDevice::UNIFORM_TYPE_IMAGE);
     uniform->set_binding(binding);
     uniform->add_id(resource);
     return uniform;
@@ -121,6 +134,17 @@ auto Bridge::initializeOnRenderThread(String& detail) -> Result
         pipelines_[kernel] = shaders_[kernel].is_valid() ? device_->compute_pipeline_create(shaders_[kernel]) : RID{};
         if (!pipelines_[kernel].is_valid()) return fail(detail, "Godot could not create a Fluid 3D compute pipeline");
     }
+    {
+        auto code = Ref<RDShaderSource>{};
+        code.instantiate();
+        code->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, String::utf8(liberafx::gpu::shaders::fluid3DVolumeTexture));
+        const auto spirv = device_->shader_compile_spirv_from_source(code);
+        if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
+            return fail(detail, "Godot could not compile the Fluid 3D volume texture copy");
+        copyShader_ = device_->shader_create_from_spirv(spirv, "LiberaFX Fluid 3D volume texture copy");
+        copyPipeline_ = copyShader_.is_valid() ? device_->compute_pipeline_create(copyShader_) : RID{};
+        if (!copyPipeline_.is_valid()) return fail(detail, "Godot could not create the Fluid 3D volume texture copy pipeline");
+    }
     auto zero = PackedByteArray{};
     if (!zeros(32, zero)) return fail(detail, "Could not allocate Fluid 3D stand-ins", Result::InsufficientWork);
     dummy_ = device_->storage_buffer_create(32, zero);
@@ -199,6 +223,33 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
     {
         const auto created = gpu_detail::createFieldReadback(*device_, collect, resources.readback, detail);
         if (created != Result::Ok) { releaseOnRenderThread(resources); return created; }
+    }
+    // fluid-3d.md §5.1: the volume textures the ray march samples, W x H x D rgba16f, filled by Copy.
+    {
+        auto format = Ref<RDTextureFormat>{};
+        format.instantiate();
+        format->set_texture_type(RenderingDevice::TEXTURE_TYPE_3D);
+        format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
+        format->set_width(settings.width);
+        format->set_height(settings.height);
+        format->set_depth(settings.depth);
+        format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
+            RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT);
+        auto view = Ref<RDTextureView>{};
+        view.instantiate();
+        resources.volumeFields = device_->texture_create(format, view);
+        resources.volumeHeat = device_->texture_create(format, view);
+        auto bindings = TypedArray<RDUniform>{};
+        bindings.append(storage(0, resources.fields[static_cast<std::size_t>(Fluid3DField::Published)]));
+        bindings.append(image(1, resources.volumeFields));
+        bindings.append(image(2, resources.volumeHeat));
+        resources.copySet = resources.volumeFields.is_valid() && resources.volumeHeat.is_valid()
+            ? device_->uniform_set_create(bindings, copyShader_, 0) : RID{};
+        if (!resources.copySet.is_valid())
+        {
+            releaseOnRenderThread(resources);
+            return fail(detail, "Could not allocate the Fluid 3D volume textures", Result::InsufficientWork);
+        }
     }
     // Every set is made here: dispatches run on copies of Resources and only look sets up.
     const Fluid3DDispatch start = {Fluid3DPass::InitializeWater, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State};
@@ -296,6 +347,20 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
         std::memcpy(bytes.ptrw() + sizeof(constants) + 4, scalars, sizeof(scalars));
         return device_->buffer_update(resources.uniforms, 0, static_cast<std::uint32_t>(uniformBytes), bytes) == OK;
     };
+    // Published -> the volume textures (fluid-3d.md §5.1), after the start passes and after every frame's steps.
+    const auto copyVolume = [&]() {
+        const auto list = device_->compute_list_begin();
+        if (list < 0) { recordError("Godot could not begin the Fluid 3D volume texture copy"); return; }
+        const std::uint32_t grid[4] = {settings.width, settings.height, settings.depth, 0u};
+        auto push = PackedByteArray{};
+        push.resize(sizeof(grid));
+        std::memcpy(push.ptrw(), grid, sizeof(grid));
+        device_->compute_list_bind_compute_pipeline(list, copyPipeline_);
+        device_->compute_list_bind_uniform_set(list, resources.copySet, 0);
+        device_->compute_list_set_push_constant(list, push, static_cast<std::uint32_t>(sizeof(grid)));
+        device_->compute_list_dispatch(list, groups(settings.width), groups(settings.height), groups(settings.depth));
+        device_->compute_list_end();
+    };
     const auto run = [&](const Fluid3DDispatch* passes, std::uint32_t count, bool collect = false) {
         const auto list = device_->compute_list_begin();
         if (list < 0) { recordError("Godot could not begin a Fluid 3D compute list"); return false; }
@@ -321,7 +386,7 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
         const Fluid3DDispatch start[2] = {
             {Fluid3DPass::InitializeWater, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State},
             {Fluid3DPass::Output, Fluid3DField::Velocity, Fluid3DField::State, Fluid3DField::Published}};
-        run(settings.model == 2 ? start : start + 1, settings.model == 2 ? 2u : 1u);
+        if (run(settings.model == 2 ? start : start + 1, settings.model == 2 ? 2u : 1u)) copyVolume();
         return;
     }
     for (auto substep = 0u; substep < frame.substeps; ++substep)
@@ -330,6 +395,7 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
         *resources.time += frame.stepDelta;
         if (!run(plan.passes.data(), plan.count)) return;
     }
+    copyVolume();
     // Fluid Field (field-kinds.md §7.1): once per frame while a Field collects the tags, the coarse grid
     // into the Divergence scratch (rewritten by the next step's Divergence pass), then its download.
     if (resources.fluidField)
@@ -385,7 +451,9 @@ void Bridge::releaseOnRenderThread(Resources& resources)
         if (set.is_valid() && device_->uniform_set_is_valid(set)) device_->free_rid(set);
     resources.sets.clear();
     gpu_detail::releaseFieldReadback(*device_, resources.readback);
-    for (auto* rid : {&resources.nodes, &resources.uniforms, &resources.worldFields})
+    if (resources.copySet.is_valid() && device_->uniform_set_is_valid(resources.copySet)) device_->free_rid(resources.copySet);
+    resources.copySet = RID{};
+    for (auto* rid : {&resources.nodes, &resources.uniforms, &resources.worldFields, &resources.volumeFields, &resources.volumeHeat})
         if (rid->is_valid()) { device_->free_rid(*rid); *rid = RID{}; }
     if (resources.pooled)
     {
@@ -473,6 +541,8 @@ void Bridge::shutdown()
         if (!self->device_) return;
         for (auto& pipeline : self->pipelines_) if (pipeline.is_valid()) { self->device_->free_rid(pipeline); pipeline = RID{}; }
         for (auto& shader : self->shaders_) if (shader.is_valid()) { self->device_->free_rid(shader); shader = RID{}; }
+        for (auto* rid : {&self->copyPipeline_, &self->copyShader_})
+            if (rid->is_valid()) { self->device_->free_rid(*rid); *rid = RID{}; }
         for (auto* rid : {&self->dummy_, &self->dummyCells_, &self->dummyWorld_})
             if (rid->is_valid()) { self->device_->free_rid(*rid); *rid = RID{}; }
     });

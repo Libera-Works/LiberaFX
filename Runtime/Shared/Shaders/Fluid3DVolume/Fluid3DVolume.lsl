@@ -1,52 +1,28 @@
 // Draws a Fluid 3D domain (docs/design/fluid-3d.md §5). The vertex stage emits the 36
 // vertices of the domain box; the pixel stage keeps only the box's far side (the ray's exit),
 // so each covered pixel marches the camera ray through the box exactly once, also with the
-// camera inside it. Output is premultiplied. Portable Libera shader source: see docs/design/shader-sdk.md.
+// camera inside it. Output is premultiplied. The fields come from two 3D textures (§5.1). Portable Libera shader source: see docs/design/shader-sdk.md.
 LIBERA_DECLARATIONS
 
-int3 LiberaFluid3DVolumeSize()
+// The texture coordinate of a domain position (metres), clamped to the outer cell centres like the
+// simulation's own cell-centred trilinear reads (no wrap, no fade at the box faces).
+float3 LiberaFluid3DVolumeUvw(float3 position)
 {
-    return int3(LIBERA_CONST(Grid).xyz);
+    float3 grid = max(LIBERA_CONST(Grid).xyz, float3(1.0, 1.0, 1.0));
+    float3 p = clamp(position / LIBERA_CONST(Domain).xyz * grid - float3(0.5, 0.5, 0.5), float3(0.0, 0.0, 0.0), grid - float3(1.0, 1.0, 1.0));
+    return (p + float3(0.5, 0.5, 0.5)) / grid;
 }
 
-uint LiberaFluid3DVolumeIndex(int3 cell)
-{
-    int3 n = LiberaFluid3DVolumeSize();
-    int3 c = clamp(cell, int3(0, 0, 0), n - int3(1, 1, 1));
-    return uint(c.x) + uint(n.x) * (uint(c.y) + uint(n.y) * uint(c.z));
-}
-
-uint LiberaFluid3DVolumeHeatBase()
-{
-    int3 n = LiberaFluid3DVolumeSize();
-    return uint(n.x) * uint(n.y) * uint(n.z);
-}
-
-// Trilinear samples at a domain position (metres).
+// Hardware trilinear samples at a domain position (metres): velocity xyz, density w.
 float4 LiberaFluid3DVolumeSampleFields(float3 position)
 {
-    float3 p = clamp(position / LIBERA_CONST(Domain).xyz * LIBERA_CONST(Grid).xyz - float3(0.5, 0.5, 0.5),
-        float3(0.0, 0.0, 0.0), LIBERA_CONST(Grid).xyz - float3(1.0, 1.0, 1.0));
-    int3 lower = int3(floor(p));
-    float3 f = p - float3(lower);
-    float4 a = lerp(lerp(LIBERA_LOAD(Fields, LiberaFluid3DVolumeIndex(lower)), LIBERA_LOAD(Fields, LiberaFluid3DVolumeIndex(lower + int3(1, 0, 0))), f.x),
-        lerp(LIBERA_LOAD(Fields, LiberaFluid3DVolumeIndex(lower + int3(0, 1, 0))), LIBERA_LOAD(Fields, LiberaFluid3DVolumeIndex(lower + int3(1, 1, 0))), f.x), f.y);
-    float4 b = lerp(lerp(LIBERA_LOAD(Fields, LiberaFluid3DVolumeIndex(lower + int3(0, 0, 1))), LIBERA_LOAD(Fields, LiberaFluid3DVolumeIndex(lower + int3(1, 0, 1))), f.x),
-        lerp(LIBERA_LOAD(Fields, LiberaFluid3DVolumeIndex(lower + int3(0, 1, 1))), LIBERA_LOAD(Fields, LiberaFluid3DVolumeIndex(lower + int3(1, 1, 1))), f.x), f.y);
-    return lerp(a, b, f.z);
+    return LIBERA_SAMPLE_LEVEL(Fields, LiberaFluid3DVolumeUvw(position), 0.0);
 }
 
+// Temperature x, smoke y, water fraction z.
 float4 LiberaFluid3DVolumeSampleHeat(float3 position)
 {
-    float3 p = clamp(position / LIBERA_CONST(Domain).xyz * LIBERA_CONST(Grid).xyz - float3(0.5, 0.5, 0.5),
-        float3(0.0, 0.0, 0.0), LIBERA_CONST(Grid).xyz - float3(1.0, 1.0, 1.0));
-    int3 lower = int3(floor(p));
-    float3 f = p - float3(lower);
-    float4 a = lerp(lerp(LIBERA_LOAD(Fields, LiberaFluid3DVolumeHeatBase() + LiberaFluid3DVolumeIndex(lower)), LIBERA_LOAD(Fields, LiberaFluid3DVolumeHeatBase() + LiberaFluid3DVolumeIndex(lower + int3(1, 0, 0))), f.x),
-        lerp(LIBERA_LOAD(Fields, LiberaFluid3DVolumeHeatBase() + LiberaFluid3DVolumeIndex(lower + int3(0, 1, 0))), LIBERA_LOAD(Fields, LiberaFluid3DVolumeHeatBase() + LiberaFluid3DVolumeIndex(lower + int3(1, 1, 0))), f.x), f.y);
-    float4 b = lerp(lerp(LIBERA_LOAD(Fields, LiberaFluid3DVolumeHeatBase() + LiberaFluid3DVolumeIndex(lower + int3(0, 0, 1))), LIBERA_LOAD(Fields, LiberaFluid3DVolumeHeatBase() + LiberaFluid3DVolumeIndex(lower + int3(1, 0, 1))), f.x),
-        lerp(LIBERA_LOAD(Fields, LiberaFluid3DVolumeHeatBase() + LiberaFluid3DVolumeIndex(lower + int3(0, 1, 1))), LIBERA_LOAD(Fields, LiberaFluid3DVolumeHeatBase() + LiberaFluid3DVolumeIndex(lower + int3(1, 1, 1))), f.x), f.y);
-    return lerp(a, b, f.z);
+    return LIBERA_SAMPLE_LEVEL(Heat, LiberaFluid3DVolumeUvw(position), 0.0);
 }
 
 // Ray against the box [0, Domain]: x entry, y exit (distances along the ray).

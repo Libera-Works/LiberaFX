@@ -1,6 +1,7 @@
 // Fluid 3D simulation, Collect and volume draw (docs/design/fluid-3d.md).
 #include "LiberaGpuFluid3D.h"
 #include "LiberaGpuState.h"
+#include "SystemTextures.h"
 
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
 DECLARE_GPU_STAT_NAMED(LiberaFxGpuFluid3D, TEXT("LiberaFX GPU Fluid 3D"));
@@ -157,17 +158,57 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
             fluidField->Enqueue(graph, free, fields[int32(Fluid3DField::Divergence)], matrix);
         }
     }
+    if (VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Simulation)
+        AddVolumeTextureCopy(graph, fields[int32(Fluid3DField::Published)]);
     for (auto index = 0; index < fluid3DFieldCount; ++index)
         Fields[index] = graph.ConvertToExternalBuffer(fields[index]);
+}
+
+void FLiberaGpuFluid3D::AddVolumeTextureCopy(FRDGBuilder& graph, FRDGBufferRef published)
+{
+    const auto size = FIntVector(int32(Settings.width), int32(Settings.height), int32(Settings.depth));
+    const auto texture = [&](TRefCountPtr<IPooledRenderTarget>& external, const TCHAR* name)
+    {
+        if (external.IsValid() && external->GetDesc().GetSize() == size) return graph.RegisterExternalTexture(external);
+        auto created = graph.CreateTexture(FRDGTextureDesc::Create3D(size, PF_FloatRGBA, FClearValueBinding::Black,
+            TexCreate_ShaderResource | TexCreate_UAV), name);
+        external = graph.ConvertToExternalTexture(created);
+        return created;
+    };
+    const auto fieldsTexture = texture(VolumeSource.SimulationFields, TEXT("LiberaFluid3D.VolumeFields"));
+    const auto heatTexture = texture(VolumeSource.SimulationHeat, TEXT("LiberaFluid3D.VolumeHeat"));
+    auto* parameters = graph.AllocParameters<FLiberaFluid3DTextureCopyCS::FParameters>();
+    parameters->LiberaFluid3DTexturePublished = graph.CreateSRV(published);
+    parameters->LiberaFluid3DTextureFields = graph.CreateUAV(fieldsTexture);
+    parameters->LiberaFluid3DTextureHeat = graph.CreateUAV(heatTexture);
+    parameters->LiberaFluid3DTextureGrid = FUintVector4(Settings.width, Settings.height, Settings.depth, 0);
+    FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaFluid3D.VolumeTextureCopy"),
+        TShaderMapRef<FLiberaFluid3DTextureCopyCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel)), parameters,
+        FIntVector(FMath::DivideAndRoundUp(Settings.width, 4u), FMath::DivideAndRoundUp(Settings.height, 4u),
+            FMath::DivideAndRoundUp(Settings.depth, 4u)));
+}
+
+void FLiberaFluid3DVolumeSource::Resolve(FRDGBuilder& graph, FRDGTextureRef& fields, FRDGTextureRef& heat) const
+{
+    if (Kind == EKind::Simulation)
+    {
+        fields = graph.RegisterExternalTexture(SimulationFields);
+        heat = graph.RegisterExternalTexture(SimulationHeat);
+        return;
+    }
+    fields = graph.RegisterExternalTexture(CreateRenderTarget(AssetFields, TEXT("LiberaFluid3D.AssetFields")));
+    heat = AssetHeat.IsValid() ? graph.RegisterExternalTexture(CreateRenderTarget(AssetHeat, TEXT("LiberaFluid3D.AssetHeat")))
+        : GSystemTextures.GetVolumetricBlackDummy(graph);
 }
 
 void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& translatedViewProjection, const FVector& preViewTranslation,
     const FVector& origin, ERHIFeatureLevel::Type featureLevel, FRDGTextureRef target, FIntRect rect,
     const TCHAR* profileName) const
 {
-    if (!bVisible || !HasPublished()) return;
+    if (!bVisible || !VolumeSource.IsReady()) return;
     auto* parameters = graph.AllocParameters<FLiberaFluid3DVolumeParameters>();
-    parameters->LiberaFluid3DVolumeFields = graph.CreateSRV(graph.RegisterExternalBuffer(Published()));
+    VolumeSource.Resolve(graph, parameters->LiberaFluid3DVolumeFields, parameters->LiberaFluid3DVolumeHeat);
+    parameters->LiberaFluid3DVolumeLinear = TStaticSamplerState<SF_Trilinear, AM_Clamp, AM_Clamp, AM_Clamp>::GetRHI();
     parameters->LiberaFluid3DVolumeDomainToHost = DomainToHost.GetTransposed();
     parameters->LiberaFluid3DVolumeViewProjection = translatedViewProjection;
     const auto translation = FVector3f(preViewTranslation);
@@ -179,7 +220,10 @@ void FLiberaGpuFluid3D::AddVolumePass(FRDGBuilder& graph, const FMatrix44f& tran
         camera[row] = hostToDomain.M[row][0] * origin.X + hostToDomain.M[row][1] * origin.Y +
             hostToDomain.M[row][2] * origin.Z + hostToDomain.M[row][3];
     parameters->LiberaFluid3DVolumeCamera = FVector4f(float(camera[0]), float(camera[1]), float(camera[2]), 1);
-    parameters->LiberaFluid3DVolumeGrid = FVector4f(Settings.width, Settings.height, Settings.depth, Settings.marchSteps);
+    // The textures' size: the simulation grid, or the asset's texels (cells of the same domain box).
+    const auto cells = VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Asset
+        ? FVector3f(VolumeSource.AssetFields->GetSizeXYZ()) : FVector3f(Settings.width, Settings.height, Settings.depth);
+    parameters->LiberaFluid3DVolumeGrid = FVector4f(cells.X, cells.Y, cells.Z, Settings.marchSteps);
     parameters->LiberaFluid3DVolumeDomain = FVector4f(Settings.domainWidth, Settings.domainHeight, Settings.domainDepth, Settings.absorption);
     parameters->LiberaFluid3DVolumeColor = FVector4f(Settings.colorR, Settings.colorG, Settings.colorB, Settings.colorA);
     parameters->LiberaFluid3DVolumeLook = FVector4f(float(Settings.model), FMath::Max(Settings.sourceTemperature, 1.e-3f),

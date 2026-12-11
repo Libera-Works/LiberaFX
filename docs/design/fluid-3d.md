@@ -22,7 +22,7 @@
 
 ## 3. データ
 
-すべて `float4` の構造化バッファ（3D テクスチャは使わない。SDK とインタープリターの SRV の上限を避け、W8 も同じ形で済む）。
+シミュレーションはすべて `float4` の構造化バッファで行う（Jacobi や移流は 1 セルずつの読み書きで、CPU の参照実装と同じ並びで比べられる）。描画だけは 3D テクスチャを使う（§5.1）。
 
 | 名前 | 中身 |
 |---|---|
@@ -58,6 +58,33 @@ SDK の raster パス `Fluid3DVolume`。領域の箱の 36 頂点を描き、ピ
 
 深度は見ない（ビルボードと同じ。不透明の物の手前に描かれる問題は C2 で深度を読むときに直す）。
 
+### 5.1 描画用の 3D テクスチャ（ボリュームの契約）
+
+**決めたこと**: 毎フレームの最後に SDK の compute `Fluid3DVolumeTexture`（`Copy`、4×4×4）が Published を half4 の 3D テクスチャ 2 枚にコピーし、レイマーチはそれをハードウェアのトリリニアで読む。シミュレーションはバッファのまま。
+
+**理由**: (1) レイマーチは 1 ピクセルで最大 256 歩 × 2 回読むので、手書きの 8 点補間よりハードウェアのフィルターの方が速く帯域も半分（half4）。(2) DCC から書き出したボリュームを、シェーダーとパッケージを変えずに「エンジンの 3D テクスチャのアセット」として差し替えられる。シミュレーションをテクスチャにしないのは、CPU の参照実装と同じ順の読み書きで比べるため。
+
+**テクスチャの契約**（シミュレーションも、将来の取り込みアセットもこれに従う）:
+
+| テクスチャ | 形式 | チャンネル |
+|---|---|---|
+| Fields | W × H × D、RGBA16F（half4） | rgb = 速度（m/s、エフェクトの軸。描画では長さだけを泡に使う）、a = 密度（煙の密度、燃焼の煙、水の割合） |
+| Heat | 同じ大きさ、RGBA16F | r = 温度（燃焼以外は 0）、g = 煙、b = 水の割合、a = 0。無ければ黒（0）として読む |
+
+- 軸: テクスチャの x、y、z = 領域の X、Y、Z（Y 上）。テクセル (x, y, z) は領域の箱の ((x, y, z) + 0.5) / (W, H, D) にあるセルの中心。
+- 領域: 箱は領域の原点から Domain メートル（設定の DomainX/Y/Z）。格子の大きさはテクスチャの大きさから取るので、取り込んだアセットの解像度はシミュレーションの設定と違ってよい。
+- 読み方: uvw は外側のセル中心にクランプする（`p = clamp(pos / Domain × grid − 0.5, 0, grid − 1)`、`uvw = (p + 0.5) / grid`）。サンプラーはリニア、クランプ。
+
+**ボリュームの出どころ**（各エンジンの抽象）: 「シミュレーションが公開したもの」か「エンジンの 3D テクスチャのアセット」。
+
+- Unreal: `FLiberaFluid3DVolumeSource`（`LiberaGpuFluid3D.h`、種類 Simulation / Asset。Asset は `FTextureRHIRef` 2 枚、Heat が無ければ黒のダミー）。
+- Unity: `LiberaFluid3DVolumeSource`（`ForSimulation` / `FromAsset(Texture3D fields, Texture3D heat)`）。
+- Godot: `VolumeSource`（`LiberaFxGodotFluid3DVolume.h`、RID 2 つと大きさ）。
+
+取り込みのノードと UI はまだ作らない（別の課題で、この契約の上に作る）。
+
+**パーティクルが読むとき**: GPU パーティクルのボリュームの読み（§6.1）はバッファの手書きトリリニアのまま（CPU パーティクルと結果を合わせるため）。取り込んだ 3D テクスチャをパーティクルが読む場合は、GPU パーティクルのテクスチャのスロット 4 つ（`gpu-texture-slots`）の 1 つを使う。
+
 ## 6. Field との接続
 
 ### 6.1 GPU パーティクルが読む
@@ -65,7 +92,7 @@ SDK の raster パス `Fluid3DVolume`。領域の箱の 36 頂点を描き、ピ
 - `FieldProviders.Fluid3D`: Velocity（Vector3、m/s、エフェクト空間）、Density、Temperature。
 - 新しい資源の種類は作らない。スロットは `Field2D` のままで、Field の出力が `Volume*` のとき符号（`GpuFieldSlots.Volume`）に 0x200 を立てる。インタープリターの命令 52 / 53 がこの印で 3D に分かれる。Volume velocity は Vector3 に限る。
 - 配信: Field の生成バインディングは `(producer, "VolumeOutput")`（Fluid 2D は `"FieldOutput"`）。1 つのパーティクルのプログラムが読める Fluid 3D は 1 つ（C# の診断と Unreal のアセット検証の両方で断る）。
-- Unreal: 作り手の Published をコピーせずにそのまま読むだけの UAV `VolumeFields` に結ぶ（インタープリターの SRV は 64 枚のテクスチャで SM5 の上限なので、UAV は 8 本中 7 本目）。`FieldMappings` の行 0〜2 = 読む側のシミュレーション空間から正規化した箱への行列（DomainToHost⁻¹ × 読む側の DrawTransform ÷ 領域の大きさ）、行 3 = (W, H, D, セル数)。セル中心のトリリニア（Nearest も可）。
+- 作り手の Published をコピーせずに、読むだけの SRV `VolumeFields`（`buffer`）に結ぶ。ボリュームの Field もマッピングの行のためにテクスチャのスロットを 1 つ使う（4 つまで）。`FieldMappings` の行 0〜2 = 読む側のシミュレーション空間から正規化した箱への行列（DomainToHost⁻¹ × 読む側の DrawTransform ÷ 領域の大きさ）、行 3 = (W, H, D, セル数)。セル中心のトリリニア（Nearest も可）。
 - 空間: DomainToHost = つないだ Draw Matrix（ホストの単位に直したもの）またはオーナー。DomainToEffect = オーナーの EffectToHost⁻¹ × DomainToHost。つながなければ単位行列で、箱はパーティクルと同じエフェクト空間の原点に置かれる。
 
 ### 6.2 世界の Field の力が流体を押す

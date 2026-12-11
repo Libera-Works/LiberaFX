@@ -22,7 +22,7 @@ struct FLiberaGpuFrame
     uint32 QualityTier = 0;
     FVector3f Position = FVector3f::ZeroVector;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
-    // #128 the gpu-particle Owner Discontinuity rows (FieldMappings rows 256-261): 0 (Happened, Kind, Distance, 0), 1 (Offset, 0), 2-5 the Delta Matrix rows.
+    // #128 the gpu-particle Owner Discontinuity rows (FieldMappings rows 16-21): 0 (Happened, Kind, Distance, 0), 1 (Offset, 0), 2-5 the Delta Matrix rows.
     FLiberaGpuEffectValues EffectValues;
     TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFields;
 };

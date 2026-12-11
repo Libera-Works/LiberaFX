@@ -223,7 +223,11 @@ public sealed record GpuLimits
     public int MaxPropertiesPerObject { get; init; } = 32;
     public int MaxKernels { get; init; } = 64;
     public int MaxNodesPerKernel { get; init; } = 4096;
-    public int MaxResources { get; init; } = 64;
+    /// <summary>
+    /// Texture slots per program: flow maps, Fluid 2D and Fluid 3D fields and Scene Depth take one each
+    /// (GpuFieldSlots.Resources). The kernel binds 4 (kGpuMaxFlowResources; limit gpu-texture-slots).
+    /// </summary>
+    public int MaxTextureSlots { get; init; } = 4;
     public int MaxFlowSteps { get; init; } = 128;
     public int MaxAttributes { get; init; } = 1024;
     public ulong MaxParticleBytes { get; init; } = 256UL * 1024 * 1024;
@@ -280,7 +284,7 @@ public static class ParticleAbi
             ["emitterDeltaPosition"] = GpuType.Float3,
             // #109: the live quality tier, 0 Low .. 4 Cinematic (High when the host provides none). Spawn and Update only.
             ["qualityTier"] = GpuType.Float,
-            // #128: Owner Discontinuity, per frame through the GPU Particle's discontinuity inputs (FieldMappings rows 256-261,
+            // #128: Owner Discontinuity, per frame through the GPU Particle's discontinuity inputs (FieldMappings rows 16-21,
             // docs/design/camera-views.md "Owner discontinuity"): Happened (1 on the frame, else 0), Kind, Distance,
             // Offset (new - previous position) and the Delta Matrix rows (new x previous^-1), effect space. Spawn and Update only.
             ["discontinuity"] = GpuType.Float, ["discontinuityKind"] = GpuType.Float,
@@ -288,7 +292,7 @@ public static class ParticleAbi
             ["discontinuityDeltaRow0"] = GpuType.Float4, ["discontinuityDeltaRow1"] = GpuType.Float4,
             ["discontinuityDeltaRow2"] = GpuType.Float4, ["discontinuityDeltaRow3"] = GpuType.Float4 });
 
-    /// <summary>#128: the uniforms that read the GPU Particle's Owner Discontinuity inputs (FieldMappings rows 256-261).</summary>
+    /// <summary>#128: the uniforms that read the GPU Particle's Owner Discontinuity inputs (FieldMappings rows 16-21).</summary>
     public static bool IsDiscontinuityUniform(string? uniform) =>
         uniform?.StartsWith("discontinuity", StringComparison.Ordinal) == true;
 

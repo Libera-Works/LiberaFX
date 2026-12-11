@@ -112,7 +112,7 @@ public static class GpuCompiler
     {
         if (l.MaxJsonBytes < 1 || l.MaxJsonDepth is < 1 or > 64 || l.MaxPropertiesPerObject < 1 ||
             l.MaxKernels is < 1 or > 1024 || l.MaxNodesPerKernel is < 1 or > 65536 ||
-            l.MaxResources is < 1 or > 1024 || l.MaxFlowSteps is < 1 or > 4096 ||
+            l.MaxTextureSlots is < 1 or > 1024 || l.MaxFlowSteps is < 1 or > 4096 ||
             l.MaxParticleBytes < 80 || l.MaxResourceTexels < 1)
             throw new ArgumentOutOfRangeException(nameof(l), "Invalid or unsafe compiler limits.");
     }
@@ -136,7 +136,7 @@ public static class GpuCompiler
             Add("Capacity", "Particle allocation is zero or exceeds byte/address limits.");
         if (p.Attributes is null || p.Resources is null || p.Kernels is null || p.Flow is null)
         { Add("NullCollection", "Program collections cannot be null."); return d.AsReadOnly(); }
-        if (p.Kernels.Count > limits.MaxKernels || p.Resources.Count > limits.MaxResources || p.Flow.Count > limits.MaxFlowSteps ||
+        if (p.Kernels.Count > limits.MaxKernels || p.Resources.Count > 1024 || p.Flow.Count > limits.MaxFlowSteps ||
             p.Attributes.Count > limits.MaxAttributes)
         { Add("Limit", "Program collection limit exceeded."); return d.AsReadOnly(); }
         var all = new HashSet<string>(StringComparer.Ordinal) { p.Id };
@@ -194,8 +194,7 @@ public static class GpuCompiler
         }
         if (p.Fields is { } fields)
         {
-            if (p.Resources.Count + fields.Count > limits.MaxResources || fields.Count > 64)
-                Add("Limit", "Program field limit exceeded.");
+            if (fields.Count > 1024) { Add("Limit", "Program field limit exceeded."); return d.AsReadOnly(); }
             foreach (var diagnostic in Fields.FieldContract.ValidateAll(fields.Where(field => field is not null)))
                 d.Add(diagnostic);
             foreach (var field in fields)
@@ -211,6 +210,11 @@ public static class GpuCompiler
                     Add("FieldProvider", $"Field '{field.Name}' value type does not match its provider output.");
             }
         }
+        // Limit gpu-texture-slots (Assets/Limits/Limits.json): the kernel binds 4 textures; the editor cites the limit by code.
+        if (p.Kernels.All(k => k?.Nodes is not null && k.Nodes.All(n => n is not null)) && (p.Fields?.All(f => f is not null) ?? true) &&
+            p.Resources.All(r => r is not null) && GpuFieldSlots.Resources(p).Count is var slots && slots > limits.MaxTextureSlots)
+            Add("TextureSlots", $"A GPU Particle reads at most {limits.MaxTextureSlots} textures (flow maps, Fluid 2D and Fluid 3D fields, " +
+                $"Scene Depth); this one needs {slots}. Read fewer fields in this GPU Particle or split it.");
         var kernels = new Dictionary<string, KernelGraph>(StringComparer.Ordinal);
         foreach (var k in p.Kernels)
         {

@@ -65,6 +65,9 @@
 #include <mutex>
 
 static constexpr int32 LiberaGpuFlowMapTextureCount = static_cast<int32>(liberafx::gpu::kGpuMaxFlowResources);
+static_assert(FLiberaGpuEffectValues::FieldMappingsRow == int32(liberafx::gpu::kGpuDiscontinuityRow) &&
+    FLiberaGpuEffectValues::FieldMappingsRowCount == int32(liberafx::gpu::kGpuFieldMappingRowCount),
+    "The Owner Discontinuity rows follow the texture-slot rows (GpuParticle.lsl LiberaGpuDiscontinuityRow).");
 
 #define LIBERA_GPU_FLOWMAP_PARAMETER(Index) SHADER_PARAMETER_TEXTURE(Texture2D, LiberaGpuFlowMap##Index)
 
@@ -74,85 +77,25 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
     SHADER_USE_PARAMETER_STRUCT(FLiberaGpuInterpreterCS, FGlobalShader);
 
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        // Generated from Runtime/Shared/Shaders/GpuParticle (gpu-particle). Every buffer is a UAV:
-        // the 64 flow-map texture SRVs are the SM5 limit.
+        // Generated from Runtime/Shared/Shaders/GpuParticle (gpu-particle). Binding budget (GpuParticle.shader.json):
+        // 8 of SM5's 64 SRVs (4 read-only buffers, 4 flow-map textures) and 4 of its 8 UAVs.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<LiberaParticle>, LiberaGpuParticles)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuCustomData)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuRegisters)
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuInstructions)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuInstructions)
         // Fluid 3D volume fields (op 52/53 flag 0x200): the one producer's Published buffer.
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuVolumeFields)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuVolumeFields)
         // W6-1: the effect's World Field bindings (world_field::pack), read by op 54.
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuWorldFieldData)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuWorldFieldData)
         // Recorded frames: two words per slot (passes, births) + failure flags; a stand-in otherwise.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTrace)
-        // Four rows per Field slot (effect space to uv / normalized volume), then the six #128 Owner
-        // Discontinuity rows at FLiberaGpuEffectValues::FieldMappingsRow (256).
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuFieldMappings)
+        // Four rows per texture slot (effect space to uv / normalized volume), then the six #128 Owner
+        // Discontinuity rows at FLiberaGpuEffectValues::FieldMappingsRow (16).
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaGpuFieldMappings)
         LIBERA_GPU_FLOWMAP_PARAMETER(0)
         LIBERA_GPU_FLOWMAP_PARAMETER(1)
         LIBERA_GPU_FLOWMAP_PARAMETER(2)
         LIBERA_GPU_FLOWMAP_PARAMETER(3)
-        LIBERA_GPU_FLOWMAP_PARAMETER(4)
-        LIBERA_GPU_FLOWMAP_PARAMETER(5)
-        LIBERA_GPU_FLOWMAP_PARAMETER(6)
-        LIBERA_GPU_FLOWMAP_PARAMETER(7)
-        LIBERA_GPU_FLOWMAP_PARAMETER(8)
-        LIBERA_GPU_FLOWMAP_PARAMETER(9)
-        LIBERA_GPU_FLOWMAP_PARAMETER(10)
-        LIBERA_GPU_FLOWMAP_PARAMETER(11)
-        LIBERA_GPU_FLOWMAP_PARAMETER(12)
-        LIBERA_GPU_FLOWMAP_PARAMETER(13)
-        LIBERA_GPU_FLOWMAP_PARAMETER(14)
-        LIBERA_GPU_FLOWMAP_PARAMETER(15)
-        LIBERA_GPU_FLOWMAP_PARAMETER(16)
-        LIBERA_GPU_FLOWMAP_PARAMETER(17)
-        LIBERA_GPU_FLOWMAP_PARAMETER(18)
-        LIBERA_GPU_FLOWMAP_PARAMETER(19)
-        LIBERA_GPU_FLOWMAP_PARAMETER(20)
-        LIBERA_GPU_FLOWMAP_PARAMETER(21)
-        LIBERA_GPU_FLOWMAP_PARAMETER(22)
-        LIBERA_GPU_FLOWMAP_PARAMETER(23)
-        LIBERA_GPU_FLOWMAP_PARAMETER(24)
-        LIBERA_GPU_FLOWMAP_PARAMETER(25)
-        LIBERA_GPU_FLOWMAP_PARAMETER(26)
-        LIBERA_GPU_FLOWMAP_PARAMETER(27)
-        LIBERA_GPU_FLOWMAP_PARAMETER(28)
-        LIBERA_GPU_FLOWMAP_PARAMETER(29)
-        LIBERA_GPU_FLOWMAP_PARAMETER(30)
-        LIBERA_GPU_FLOWMAP_PARAMETER(31)
-        LIBERA_GPU_FLOWMAP_PARAMETER(32)
-        LIBERA_GPU_FLOWMAP_PARAMETER(33)
-        LIBERA_GPU_FLOWMAP_PARAMETER(34)
-        LIBERA_GPU_FLOWMAP_PARAMETER(35)
-        LIBERA_GPU_FLOWMAP_PARAMETER(36)
-        LIBERA_GPU_FLOWMAP_PARAMETER(37)
-        LIBERA_GPU_FLOWMAP_PARAMETER(38)
-        LIBERA_GPU_FLOWMAP_PARAMETER(39)
-        LIBERA_GPU_FLOWMAP_PARAMETER(40)
-        LIBERA_GPU_FLOWMAP_PARAMETER(41)
-        LIBERA_GPU_FLOWMAP_PARAMETER(42)
-        LIBERA_GPU_FLOWMAP_PARAMETER(43)
-        LIBERA_GPU_FLOWMAP_PARAMETER(44)
-        LIBERA_GPU_FLOWMAP_PARAMETER(45)
-        LIBERA_GPU_FLOWMAP_PARAMETER(46)
-        LIBERA_GPU_FLOWMAP_PARAMETER(47)
-        LIBERA_GPU_FLOWMAP_PARAMETER(48)
-        LIBERA_GPU_FLOWMAP_PARAMETER(49)
-        LIBERA_GPU_FLOWMAP_PARAMETER(50)
-        LIBERA_GPU_FLOWMAP_PARAMETER(51)
-        LIBERA_GPU_FLOWMAP_PARAMETER(52)
-        LIBERA_GPU_FLOWMAP_PARAMETER(53)
-        LIBERA_GPU_FLOWMAP_PARAMETER(54)
-        LIBERA_GPU_FLOWMAP_PARAMETER(55)
-        LIBERA_GPU_FLOWMAP_PARAMETER(56)
-        LIBERA_GPU_FLOWMAP_PARAMETER(57)
-        LIBERA_GPU_FLOWMAP_PARAMETER(58)
-        LIBERA_GPU_FLOWMAP_PARAMETER(59)
-        LIBERA_GPU_FLOWMAP_PARAMETER(60)
-        LIBERA_GPU_FLOWMAP_PARAMETER(61)
-        LIBERA_GPU_FLOWMAP_PARAMETER(62)
-        LIBERA_GPU_FLOWMAP_PARAMETER(63)
         SHADER_PARAMETER_SAMPLER(SamplerState, LiberaGpuFlowMapSampler)
         SHADER_PARAMETER(uint32, LiberaGpuCapacity)
         SHADER_PARAMETER(uint32, LiberaGpuSpawnStart)

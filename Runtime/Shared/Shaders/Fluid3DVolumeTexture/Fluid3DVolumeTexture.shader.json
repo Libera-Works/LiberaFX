@@ -1,0 +1,39 @@
+{
+  // Fluid 3D volume textures (docs/design/fluid-3d.md §5.1): at the end of each frame the engine copies
+  // the simulation's Published buffer into the two half4 3D textures the ray march (fluid-3d-volume)
+  // samples with hardware trilinear filtering. The simulation itself stays in buffers.
+  //
+  // Volume texture contract (the same for an engine 3D texture asset that stands in for the copy):
+  //   Fields: W x H x D texels, rgba16f; rgb = velocity in metres per second along the effect axes
+  //           (the ray march uses only its length, for foam), a = density (>= 0).
+  //   Heat:   W x H x D texels, rgba16f; r = temperature, g = smoke, b = water fraction (0..1), a = 0.
+  //   Texel (x, y, z) is the cell centred at ((x, y, z) + 0.5) / (W, H, D) of the domain box. x, y, z are
+  //   the domain axes; the box spans the Domain size in metres from the domain origin.
+  "schemaVersion": 1,
+  "id": "fluid-3d-volume-texture",
+  "version": 1,
+  "prefix": "LiberaFluid3DTexture",
+  "source": "Fluid3DVolumeTexture.lsl",
+  "resources": [
+    // Fluid3D Published: [i] = velocity xyz, density w; [cells + i] = temperature, smoke, water fraction.
+    { "name": "Published", "kind": "buffer", "type": "float4" },
+    { "name": "Fields", "kind": "rwTexture3D", "format": "rgba16f" },
+    { "name": "Heat", "kind": "rwTexture3D", "format": "rgba16f" }
+  ],
+  "constants": [
+    // xyz cells.
+    { "name": "Grid", "type": "uint4" }
+  ],
+  "kernels": [
+    { "name": "Copy", "threads": [4, 4, 4] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaFluid3DVolumeTexture.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaFluid3DVolumeTexture.compute" },
+        "godot": { "path": "src/Fluid3D/LiberaFluid3DVolumeTextureShader.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "fluid3DVolumeTexture" }
+      }
+    }
+  }
+}

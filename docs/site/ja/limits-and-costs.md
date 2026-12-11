@@ -40,8 +40,9 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `fluid-memory-cap` | 本当の制約 | プラットフォームプロファイルの `fluidMemoryMiB`（[品質とプラットフォームの上限](scalability.md)） |
 | `gpu-particle-capacity` | 本当の制約 | 各 GPU パーティクルシステムの容量 |
 | `gpu-registers` | 本当の制約 | カーネルあたりのレジスタ数（Unreal 256、Godot 128） |
-| `unreal-srv-64` | 本当の制約 | シェーダーステージあたり 64 SRV |
-| `unity-d3d11-uav-8` | 本当の制約 | D3D11 のコンピュートカーネルあたり 8 UAV |
+| `gpu-texture-slots` | 本当の制約 | GPU パーティクルあたりテクスチャ 4 枚（フローマップ、Fluid 2D と Fluid 3D の Field、Scene Depth） |
+| `unreal-srv-64` | 本当の制約 | シェーダーステージあたり 64 SRV（GPU パーティクルは 8） |
+| `unity-d3d11-uav-8` | 本当の制約 | D3D11 のコンピュートカーネルあたり 8 UAV（GPU パーティクルは 4） |
 | `generated-draw-bindings` | 本当の制約 | スコープあたり 64 の生成描画テクスチャ |
 | `gpu-work-budget` | 一時的な制限 | GPU プログラム 1 つ、スコープ 1 つにつき 256 MiB |
 | `render-scope-draws` | 一時的な制限 | レンダースコープあたり 128 描画 |

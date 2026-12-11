@@ -3,17 +3,24 @@ using System.Text.Json.Serialization;
 
 namespace LiberaFx.Shaders;
 
-public enum ShaderResourceKind { Buffer, RwBuffer, Texture2D, RwTexture2D, Sampler }
+/// <summary>
+/// Resource kinds. Texture3D / RwTexture3D are general 3D textures (sampled with a float3 uvw, loaded and stored
+/// with an int3 / uint3 texel), for any module, not only fluids.
+/// </summary>
+public enum ShaderResourceKind { Buffer, RwBuffer, Texture2D, RwTexture2D, Sampler, Texture3D, RwTexture3D }
 
 public sealed record ShaderResource(string Name, ShaderResourceKind Kind, string? Type = null, string? Format = null,
     string? Sampler = null, string? BindingName = null)
 {
-    public bool IsWritable => Kind is ShaderResourceKind.RwBuffer or ShaderResourceKind.RwTexture2D;
+    public bool IsWritable => Kind is ShaderResourceKind.RwBuffer or ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D;
+    public bool IsTexture => Kind is ShaderResourceKind.Texture2D or ShaderResourceKind.Texture3D;
+    public bool IsImage => Kind is ShaderResourceKind.RwTexture2D or ShaderResourceKind.RwTexture3D;
+    public bool Is3D => Kind is ShaderResourceKind.Texture3D or ShaderResourceKind.RwTexture3D;
 }
 
 public sealed record ShaderConstant(string Name, string Type, int ArrayLength = 0);
 
-/// <summary>A compute entry point. Formats overrides an rwTexture2D's format for this kernel (GLSL images declare it).</summary>
+/// <summary>A compute entry point. Formats overrides an rwTexture2D's or rwTexture3D's format for this kernel (GLSL images declare it).</summary>
 public sealed record ShaderKernel(string Name, int[] Threads, Dictionary<string, string>? Formats = null)
 {
     public string FormatOf(ShaderResource resource) => Formats?.GetValueOrDefault(resource.Name) ?? resource.Format!;
@@ -191,7 +198,7 @@ public sealed record ShaderModule
         {
             if (resource.Kind is ShaderResourceKind.Buffer or ShaderResourceKind.RwBuffer && string.IsNullOrEmpty(resource.Type))
                 throw new InvalidDataException($"{path}: buffer '{resource.Name}' needs a type.");
-            if (resource.Kind == ShaderResourceKind.RwTexture2D && string.IsNullOrEmpty(resource.Format))
+            if (resource.IsImage && string.IsNullOrEmpty(resource.Format))
                 throw new InvalidDataException($"{path}: '{resource.Name}' needs a format (rgba16f, rgba32f).");
             if (resource.Sampler is { } sampler && Resources.SingleOrDefault(item => item.Name == sampler)?.Kind != ShaderResourceKind.Sampler)
                 throw new InvalidDataException($"{path}: '{resource.Name}' samples with unknown sampler '{sampler}'.");
@@ -199,8 +206,8 @@ public sealed record ShaderModule
         foreach (var kernel in Kernels)
             if (!Identifier(kernel.Name) || kernel.Threads is not [> 0, > 0, > 0])
                 throw new InvalidDataException($"{path}: kernel '{kernel.Name}' needs a name and three positive thread counts.");
-            else if (kernel.Formats?.Keys.FirstOrDefault(name => Resources.SingleOrDefault(item => item.Name == name)?.Kind != ShaderResourceKind.RwTexture2D) is { } unknown)
-                throw new InvalidDataException($"{path}: kernel '{kernel.Name}' sets the format of '{unknown}', which is not an rwTexture2D.");
+            else if (kernel.Formats?.Keys.FirstOrDefault(name => Resources.SingleOrDefault(item => item.Name == name)?.IsImage != true) is { } unknown)
+                throw new InvalidDataException($"{path}: kernel '{kernel.Name}' sets the format of '{unknown}', which is not an rwTexture2D or rwTexture3D.");
         foreach (var pass in Passes)
         {
             if (!Identifier(pass.Name) || pass.Varyings.Count == 0)

@@ -131,7 +131,7 @@ namespace LiberaFx.Unity
             RenderOutputsId = Shader.PropertyToID("_LiberaRenderOutputs"), RenderStrideId = Shader.PropertyToID("_LiberaRenderStride"),
             RenderSlotsId = Shader.PropertyToID("_LiberaRenderSlots"), RenderColorSlotId = Shader.PropertyToID("_LiberaRenderColorSlot"),
             EffectToWorldId = Shader.PropertyToID("_LiberaEffectToWorld");
-        static readonly int[] FlowMapIds = Enumerable.Range(0, 64).Select(i => Shader.PropertyToID("_FlowMap" + i)).ToArray();
+        static readonly int[] FlowMapIds = Enumerable.Range(0, MaxTextureSlots).Select(i => Shader.PropertyToID("_FlowMap" + i)).ToArray();
 
         static void ValidateMaterial(Material material, LiberaGpuProgram next)
         {

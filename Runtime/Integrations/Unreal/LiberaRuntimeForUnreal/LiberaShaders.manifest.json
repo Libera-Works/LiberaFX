@@ -190,14 +190,52 @@
       ]
     },
     {
-      "module": "fluid-3d-volume",
+      "module": "fluid-3d-volume-texture",
       "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaFluid3DVolumeTexture.usf",
+      "bindings": [
+        {
+          "name": "Published",
+          "engineName": "LiberaFluid3DTexturePublished",
+          "slot": -1
+        },
+        {
+          "name": "Fields",
+          "engineName": "LiberaFluid3DTextureFields",
+          "slot": -1
+        },
+        {
+          "name": "Heat",
+          "engineName": "LiberaFluid3DTextureHeat",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "LiberaFluid3DTextureGrid",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-3d-volume",
+      "moduleVersion": 2,
       "profile": "raster",
       "path": "Shaders/Private/LiberaFluid3DVolume.usf",
       "bindings": [
         {
           "name": "Fields",
           "engineName": "LiberaFluid3DVolumeFields",
+          "slot": -1
+        },
+        {
+          "name": "Heat",
+          "engineName": "LiberaFluid3DVolumeHeat",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "LiberaFluid3DVolumeLinear",
           "slot": -1
         },
         {
@@ -732,7 +770,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
       "bindings": [
@@ -799,306 +837,6 @@
         {
           "name": "FlowMap3",
           "engineName": "LiberaGpuFlowMap3",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap4",
-          "engineName": "LiberaGpuFlowMap4",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap5",
-          "engineName": "LiberaGpuFlowMap5",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap6",
-          "engineName": "LiberaGpuFlowMap6",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap7",
-          "engineName": "LiberaGpuFlowMap7",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap8",
-          "engineName": "LiberaGpuFlowMap8",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap9",
-          "engineName": "LiberaGpuFlowMap9",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap10",
-          "engineName": "LiberaGpuFlowMap10",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap11",
-          "engineName": "LiberaGpuFlowMap11",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap12",
-          "engineName": "LiberaGpuFlowMap12",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap13",
-          "engineName": "LiberaGpuFlowMap13",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap14",
-          "engineName": "LiberaGpuFlowMap14",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap15",
-          "engineName": "LiberaGpuFlowMap15",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap16",
-          "engineName": "LiberaGpuFlowMap16",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap17",
-          "engineName": "LiberaGpuFlowMap17",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap18",
-          "engineName": "LiberaGpuFlowMap18",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap19",
-          "engineName": "LiberaGpuFlowMap19",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap20",
-          "engineName": "LiberaGpuFlowMap20",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap21",
-          "engineName": "LiberaGpuFlowMap21",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap22",
-          "engineName": "LiberaGpuFlowMap22",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap23",
-          "engineName": "LiberaGpuFlowMap23",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap24",
-          "engineName": "LiberaGpuFlowMap24",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap25",
-          "engineName": "LiberaGpuFlowMap25",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap26",
-          "engineName": "LiberaGpuFlowMap26",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap27",
-          "engineName": "LiberaGpuFlowMap27",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap28",
-          "engineName": "LiberaGpuFlowMap28",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap29",
-          "engineName": "LiberaGpuFlowMap29",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap30",
-          "engineName": "LiberaGpuFlowMap30",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap31",
-          "engineName": "LiberaGpuFlowMap31",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap32",
-          "engineName": "LiberaGpuFlowMap32",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap33",
-          "engineName": "LiberaGpuFlowMap33",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap34",
-          "engineName": "LiberaGpuFlowMap34",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap35",
-          "engineName": "LiberaGpuFlowMap35",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap36",
-          "engineName": "LiberaGpuFlowMap36",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap37",
-          "engineName": "LiberaGpuFlowMap37",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap38",
-          "engineName": "LiberaGpuFlowMap38",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap39",
-          "engineName": "LiberaGpuFlowMap39",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap40",
-          "engineName": "LiberaGpuFlowMap40",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap41",
-          "engineName": "LiberaGpuFlowMap41",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap42",
-          "engineName": "LiberaGpuFlowMap42",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap43",
-          "engineName": "LiberaGpuFlowMap43",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap44",
-          "engineName": "LiberaGpuFlowMap44",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap45",
-          "engineName": "LiberaGpuFlowMap45",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap46",
-          "engineName": "LiberaGpuFlowMap46",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap47",
-          "engineName": "LiberaGpuFlowMap47",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap48",
-          "engineName": "LiberaGpuFlowMap48",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap49",
-          "engineName": "LiberaGpuFlowMap49",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap50",
-          "engineName": "LiberaGpuFlowMap50",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap51",
-          "engineName": "LiberaGpuFlowMap51",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap52",
-          "engineName": "LiberaGpuFlowMap52",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap53",
-          "engineName": "LiberaGpuFlowMap53",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap54",
-          "engineName": "LiberaGpuFlowMap54",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap55",
-          "engineName": "LiberaGpuFlowMap55",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap56",
-          "engineName": "LiberaGpuFlowMap56",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap57",
-          "engineName": "LiberaGpuFlowMap57",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap58",
-          "engineName": "LiberaGpuFlowMap58",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap59",
-          "engineName": "LiberaGpuFlowMap59",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap60",
-          "engineName": "LiberaGpuFlowMap60",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap61",
-          "engineName": "LiberaGpuFlowMap61",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap62",
-          "engineName": "LiberaGpuFlowMap62",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap63",
-          "engineName": "LiberaGpuFlowMap63",
           "slot": -1
         },
         {

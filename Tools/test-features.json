@@ -1304,6 +1304,7 @@
         "Gpu/LiberaGpu.Core/Fluid3D/**",
         "Runtime/Shared/Shaders/Fluid3D/**",
         "Runtime/Shared/Shaders/Fluid3DVolume/**",
+        "Runtime/Shared/Shaders/Fluid3DVolumeTexture/**",
         "Runtime/include/liberafx/gpu/LbFluid3D.h",
         "Views/Gpu/GpuWorkspaceView.Fluid3D.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*",
@@ -2421,7 +2422,7 @@
       "id": "camera-weather",
       "title": "Camera Weather and Owner Discontinuity",
       "group": "render",
-      "summary": "#128 rain and snow as independent options: Camera Wrap (Render Graph draw-time wrap around the camera, Edge Fade), Camera Anchor (camera matrix to emitter matrix, Follow position / yaw / full), Camera bounds mode, and the general Owner Discontinuity signal (reserved __LFX_DISCONTINUITY properties, engine report APIs and auto-detection) with graph-side reactions (CPU and GPU: GPU Particle Discontinuity inputs, FieldMappings rows 256-261); samples CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead.",
+      "summary": "#128 rain and snow as independent options: Camera Wrap (Render Graph draw-time wrap around the camera, Edge Fade), Camera Anchor (camera matrix to emitter matrix, Follow position / yaw / full), Camera bounds mode, and the general Owner Discontinuity signal (reserved __LFX_DISCONTINUITY properties, engine report APIs and auto-detection) with graph-side reactions (CPU and GPU: GPU Particle Discontinuity inputs, FieldMappings rows 16-21); samples CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead.",
       "paths": [
         "Services/Compilation/RenderGraphCameraWrapLowering.cs",
         "Services/Compilation/CameraFollowLowering.cs",

@@ -156,7 +156,7 @@ namespace LiberaFx.Unity
             foreach (var step in flow)
                 if (string.IsNullOrEmpty(step.id) || !ids.Add(step.id))
                     throw new ArgumentException("GPU flow IDs must be unique.");
-            if (resources.Length > 64) throw new ArgumentException("GPU resource count is invalid.");
+            if (resources.Length > LiberaGpuParticleRuntime.MaxTextureSlots) throw new ArgumentException("GPU resource count is invalid (at most 4 texture slots).");
             var resourceIds = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < resources.Length; ++i)
             {

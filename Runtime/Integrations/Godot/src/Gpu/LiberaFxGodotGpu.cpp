@@ -943,7 +943,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     for (auto& emitter : impl_->emitters) {
         const auto inputs = readFrameInputs(emitter, host, error); // burst, Emitter Matrix, Owner Discontinuity
         if (inputs != Result::Ok) return inputs;
-        // #128: the Owner Discontinuity rows travel in FieldMappings (rows 256-261), uploaded with the field rows below.
+        // #128: the Owner Discontinuity rows travel in FieldMappings (rows 16-21), uploaded with the field rows below.
         if (!writeEffectValues(emitter))
             return fail(error, "GPU Owner Discontinuity rows are not allocated", Result::NotReady);
     }

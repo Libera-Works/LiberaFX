@@ -235,19 +235,19 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             auto parameters = graph.AllocParameters<FLiberaGpuInterpreterCS::FParameters>();
             auto fieldMappings = TArray<FVector4f>{};
             fieldMappings.Init(FVector4f(0, 0, 0, 0), FLiberaGpuEffectValues::FieldMappingsRowCount);
-            // #128: the six Owner Discontinuity rows after the flow-map rows; the defaults when the effect provides none.
+            // #128: the six Owner Discontinuity rows after the 4 x 4 texture-slot rows; the defaults when the effect provides none.
             for (auto row = 0; row < FLiberaGpuEffectValues::RowCount; ++row)
                 fieldMappings[FLiberaGpuEffectValues::FieldMappingsRow + row] = frame.EffectValues.Rows[row];
             parameters->LiberaGpuParticles = graph.CreateUAV(particles);
             parameters->LiberaGpuCustomData = graph.CreateUAV(customData);
             parameters->LiberaGpuRegisters = graph.CreateUAV(registers);
-            parameters->LiberaGpuInstructions = graph.CreateUAV(program);
+            parameters->LiberaGpuInstructions = graph.CreateSRV(program);
             parameters->LiberaGpuTrace = graph.CreateUAV(traceBuffer);
             parameters->LiberaGpuTracePass = executionTrace ? ++resourceOwner->ExecutionPasses : 0;
             parameters->LiberaGpuTraceCount = executionTrace && executionTrace->Desc.BytesPerElement == 4 ? executionTrace->Desc.NumElements / 2 : 0;
-            parameters->LiberaGpuWorldFieldData = graph.CreateUAV(worldFields);
+            parameters->LiberaGpuWorldFieldData = graph.CreateSRV(worldFields);
             parameters->LiberaGpuWorldFieldWordCount = uint32(worldFieldWords);
-            parameters->LiberaGpuVolumeFields = graph.CreateUAV(volumeFields);
+            parameters->LiberaGpuVolumeFields = graph.CreateSRV(volumeFields);
             for (auto textureIndex = 0; textureIndex < LiberaGpuFlowMapTextureCount; ++textureIndex)
             {
                 auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;
@@ -306,7 +306,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
                 parameters->LiberaGpuEmitterRows[row] = FVector4f(frame.EmitterTransform.M[row][0], frame.EmitterTransform.M[row][1],
                     frame.EmitterTransform.M[row][2], frame.EmitterTransform.M[row][3]);
             // Counts, stage and the default-age flag are read from the packet header by the shader.
-            parameters->LiberaGpuFieldMappings = graph.CreateUAV(CreateStructuredBuffer(graph, TEXT("LiberaGpu.FieldMappings"),
+            parameters->LiberaGpuFieldMappings = graph.CreateSRV(CreateStructuredBuffer(graph, TEXT("LiberaGpu.FieldMappings"),
                 sizeof(FVector4f), fieldMappings.Num(), fieldMappings.GetData(), fieldMappings.Num() * sizeof(FVector4f)));
             FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("%s.Interpret.%s", *ProfileName, *kernel.Id),
                 shader, parameters, FIntVector(FMath::DivideAndRoundUp(Capacity, 64), 1, 1));

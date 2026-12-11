@@ -107,14 +107,52 @@
       ]
     },
     {
-      "module": "fluid-3d-volume",
+      "module": "fluid-3d-volume-texture",
       "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Runtime/Resources/LiberaFluid3DVolumeTexture.compute",
+      "bindings": [
+        {
+          "name": "Published",
+          "engineName": "_Published",
+          "slot": -1
+        },
+        {
+          "name": "Fields",
+          "engineName": "_Fields",
+          "slot": -1
+        },
+        {
+          "name": "Heat",
+          "engineName": "_Heat",
+          "slot": -1
+        },
+        {
+          "name": "Grid",
+          "engineName": "_Grid",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "fluid-3d-volume",
+      "moduleVersion": 2,
       "profile": "raster",
       "path": "Runtime/Resources/LiberaFluid3DVolume.shader",
       "bindings": [
         {
           "name": "Fields",
           "engineName": "_Fields",
+          "slot": -1
+        },
+        {
+          "name": "Heat",
+          "engineName": "_Heat",
+          "slot": -1
+        },
+        {
+          "name": "Linear",
+          "engineName": "_Linear_linear_clamp",
           "slot": -1
         },
         {
@@ -649,7 +687,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
       "bindings": [
@@ -716,306 +754,6 @@
         {
           "name": "FlowMap3",
           "engineName": "_FlowMap3",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap4",
-          "engineName": "_FlowMap4",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap5",
-          "engineName": "_FlowMap5",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap6",
-          "engineName": "_FlowMap6",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap7",
-          "engineName": "_FlowMap7",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap8",
-          "engineName": "_FlowMap8",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap9",
-          "engineName": "_FlowMap9",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap10",
-          "engineName": "_FlowMap10",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap11",
-          "engineName": "_FlowMap11",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap12",
-          "engineName": "_FlowMap12",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap13",
-          "engineName": "_FlowMap13",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap14",
-          "engineName": "_FlowMap14",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap15",
-          "engineName": "_FlowMap15",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap16",
-          "engineName": "_FlowMap16",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap17",
-          "engineName": "_FlowMap17",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap18",
-          "engineName": "_FlowMap18",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap19",
-          "engineName": "_FlowMap19",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap20",
-          "engineName": "_FlowMap20",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap21",
-          "engineName": "_FlowMap21",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap22",
-          "engineName": "_FlowMap22",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap23",
-          "engineName": "_FlowMap23",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap24",
-          "engineName": "_FlowMap24",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap25",
-          "engineName": "_FlowMap25",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap26",
-          "engineName": "_FlowMap26",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap27",
-          "engineName": "_FlowMap27",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap28",
-          "engineName": "_FlowMap28",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap29",
-          "engineName": "_FlowMap29",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap30",
-          "engineName": "_FlowMap30",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap31",
-          "engineName": "_FlowMap31",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap32",
-          "engineName": "_FlowMap32",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap33",
-          "engineName": "_FlowMap33",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap34",
-          "engineName": "_FlowMap34",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap35",
-          "engineName": "_FlowMap35",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap36",
-          "engineName": "_FlowMap36",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap37",
-          "engineName": "_FlowMap37",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap38",
-          "engineName": "_FlowMap38",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap39",
-          "engineName": "_FlowMap39",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap40",
-          "engineName": "_FlowMap40",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap41",
-          "engineName": "_FlowMap41",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap42",
-          "engineName": "_FlowMap42",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap43",
-          "engineName": "_FlowMap43",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap44",
-          "engineName": "_FlowMap44",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap45",
-          "engineName": "_FlowMap45",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap46",
-          "engineName": "_FlowMap46",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap47",
-          "engineName": "_FlowMap47",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap48",
-          "engineName": "_FlowMap48",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap49",
-          "engineName": "_FlowMap49",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap50",
-          "engineName": "_FlowMap50",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap51",
-          "engineName": "_FlowMap51",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap52",
-          "engineName": "_FlowMap52",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap53",
-          "engineName": "_FlowMap53",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap54",
-          "engineName": "_FlowMap54",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap55",
-          "engineName": "_FlowMap55",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap56",
-          "engineName": "_FlowMap56",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap57",
-          "engineName": "_FlowMap57",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap58",
-          "engineName": "_FlowMap58",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap59",
-          "engineName": "_FlowMap59",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap60",
-          "engineName": "_FlowMap60",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap61",
-          "engineName": "_FlowMap61",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap62",
-          "engineName": "_FlowMap62",
-          "slot": -1
-        },
-        {
-          "name": "FlowMap63",
-          "engineName": "_FlowMap63",
           "slot": -1
         },
         {

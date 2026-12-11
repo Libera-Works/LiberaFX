@@ -147,15 +147,15 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		data.encode_u32(i * 80 + 64, int(item.get("seed", 0)))
 		data.encode_u32(i * 80 + 68, 1)
 	var zero := PackedByteArray()
-	zero.resize(4192)
+	zero.resize(352)
 	zero.fill(0)
-	# FieldMappings: 4 x 64 field rows, then the #128 Owner Discontinuity rows 256-261 (none: identity Delta Matrix).
+	# FieldMappings: 4 x 4 texture-slot rows, then the #128 Owner Discontinuity rows 16-21 (none: identity Delta Matrix).
 	var mappings := zero.duplicate()
 	for row in 4:
-		mappings.encode_float((258 + row) * 16 + row * 4, 1.0)
+		mappings.encode_float((18 + row) * 16 + row * 4, 1.0)
 	var registers := maxi(1, packet.decode_u32(16)) * cases.size() * 16
 	# gpu-particle bindings: 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 VolumeFields,
-	# 5 WorldFieldData, 6 Trace, 7 FieldMappings, 8..71 FlowMap0..63 (sampler + texture).
+	# 5 WorldFieldData, 6 Trace, 7 FieldMappings, 8..11 FlowMap0..3 (sampler + texture).
 	var buffers: Array[RID] = [
 		device.storage_buffer_create(data.size(), data),
 		device.storage_buffer_create(16, zero.slice(0, 16)),
@@ -179,7 +179,7 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		uniform.binding = binding
 		uniform.add_id(buffers[binding])
 		uniforms.append(uniform)
-	for slot in 64:
+	for slot in 4:
 		var uniform := RDUniform.new()
 		uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 		uniform.binding = 8 + slot

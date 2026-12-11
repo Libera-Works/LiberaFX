@@ -393,7 +393,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         return fail(error, "Could not stage field mappings", Result::InsufficientWork);
     }
     resourceOwner.fieldMappingData.fill(0);
-    writeEffectValues(emitter); // #128: rows 256-261, the emitter's current Owner Discontinuity rows
+    writeEffectValues(emitter); // #128: rows 16-21, the emitter's current Owner Discontinuity rows
     resourceOwner.fieldMappingStorage = device.storage_buffer_create(fieldMappingBytes, resourceOwner.fieldMappingData);
     if (!resourceOwner.fieldMappingStorage.is_valid())
     {
