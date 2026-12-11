@@ -10,6 +10,7 @@
 #include <array>
 #include <chrono>
 #include <mutex>
+#include <string>
 
 namespace liberafx::godot_adapter::render_views {
 
@@ -17,8 +18,10 @@ namespace {
 
 constexpr std::uint64_t unseenBeforeLog = 5000; // milliseconds (about 300 frames)
 
+// Namespace-scope state: no godot types here. Their constructors would run when the library loads, before
+// godot-cpp is initialised, and the library would fail to load (Windows error 1114).
 struct View final {
-    godot::String name;
+    std::string name; // UTF-8
     std::uint64_t mappedCamera = 0; // ObjectID of the last camera an effect mapped to it
     std::uint64_t lastCamera = 0; // ObjectID of the camera cameraFor found last (lookups without a tree)
     std::uint64_t firstFrame = 0, drawnFrame = 0;
@@ -39,14 +42,15 @@ auto now() -> std::uint64_t
 auto slotOf(const godot::String& view, bool allocate) -> int
 {
     if (view.is_empty() || view == "Game") return -1;
+    const auto utf8 = std::string(view.utf8().get_data());
     for (auto index = 0; index < viewLayerCount; ++index)
-        if (views[static_cast<std::size_t>(index)].name == view) return index;
+        if (views[static_cast<std::size_t>(index)].name == utf8) return index;
     if (!allocate) return -1;
     for (auto index = 0; index < viewLayerCount; ++index)
     {
         auto& slot = views[static_cast<std::size_t>(index)];
-        if (!slot.name.is_empty()) continue;
-        slot.name = view;
+        if (!slot.name.empty()) continue;
+        slot.name = utf8;
         slot.firstFrame = slot.drawnFrame = now();
         return index;
     }
