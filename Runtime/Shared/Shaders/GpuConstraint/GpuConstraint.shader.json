@@ -11,7 +11,8 @@
   //
   // Solver state lives in each particle's custom words (the GpuParticle CustomData, CustomStride words per
   // particle; Spawn zeroes them): IdOffset = spawn id + 1 (0 = not bound yet), PrevOffset = 3 floats of the
-  // step-start position, RestOffset = 8 link rest lengths (-1 not captured, -2 broken), InvMassOffset = InvMass.
+  // step-start position, RestOffset = 8 link rest lengths (-1 not captured, -2 broken or partner died), InvMassOffset =
+  // InvMass (0, negative or non-finite = pinned, as on CPU).
   // Link slots: 0 k-1, 1 k+1, 2 k-Width, 3 k+Width, 4 k-2, 5 k+2, 6 k-2Width, 7 k+2Width (4-7 only with Bend).
   "schemaVersion": 1,
   "id": "gpu-constraint",
@@ -24,7 +25,8 @@
     // The GpuParticle custom words (uint), CustomStride per particle.
     { "name": "CustomData", "kind": "rwBuffer", "type": "uint" },
     // Scratch: 5 * Capacity float4. Rows 0-1: pass p reads row (p - 1) & 1 (pass 0 predicts from Particles and
-    // the step start) and writes row p & 1. Rows 2-3: the eight link multipliers (lambda). Row 4: the substep's start.
+    // the step start) and writes row p & 1. Rows 2-3: the eight link multipliers (lambda). Row 4: the substep's start
+    // (xyz) and whether the particle has a live link this step (w = 1, written in pass 0; Finish touches only those).
     { "name": "Positions", "kind": "rwBuffer", "type": "float4" }
   ],
   // 96 bytes (Godot push constants).

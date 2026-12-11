@@ -84,11 +84,20 @@ void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
     _CustomData[slot * pc.CustomStride + offset]=value;
 }
 
-// InvMass of a particle: finite and 0 or more (a non-finite value moves freely, as the default 1).
+// InvMass of a particle, as the CPU solver reads it: a finite value above 0 moves it; 0, a negative or a
+// non-finite value pins it (0).
 float LiberaConstraintInvMass(uint slot)
 {
     float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
-    return isfinite(w) ? max(w, 0.0) : 1.0;
+    return isfinite(w) && w > 0.0 ? w : 0.0;
+}
+
+// The step solves only with a finite step time above 0 (else links still bind and capture their rest).
+bool LiberaConstraintSolving()
+{
+    float dt = pc.DeltaTime;
+    float h = pc.SubstepTime;
+    return isfinite(dt) && dt > 0.0 && isfinite(h) && h > 0.0;
 }
 
 // The partner spawn id of link slot `link` of spawn id k, or 0xffffffff when the slot has no partner.
@@ -119,7 +128,7 @@ uint LiberaConstraintPartner(uint k, uint link)
 }
 
 // Scratch rows (Capacity four-lane entries each): 0-1 ping-pong positions, 2-3 the eight link multipliers (owner-only),
-// 4 the substep's start position (owner-only).
+// 4 the substep's start position in xyz and, in w, 1 when the particle has a live link this step (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
     return row * pc.Capacity + slot;
@@ -178,8 +187,12 @@ void BeginMain(uvec3 id)
 // omega = Relaxation / (links a particle has in the pattern) keeps the Jacobi sum from overshooting; it changes
 // only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at each
 // substep. Positions update only in the other half (order-independent).
-// A link captures its rest length the first time both ends are alive, and breaks for good when stretched
-// past rest * BreakStretch (both ends see the same positions, so both break it in the same pass).
+// Binding, as on CPU (LbCpuParticleConstraints.cpp): a partner not born yet waits; a partner that died (its slot
+// no longer holds it) breaks the link for good; a link captures its rest length the first step both ends are
+// alive, from both ends' positions after that step's Update (so both ends capture the same value). A link
+// breaks for good when stretched past rest * BreakStretch (both ends see the same positions, so both break it
+// in the same pass). Pass 0 records in row 4's w whether the particle has a live link this step; Finish solves
+// only those particles. Without a step time above 0 the links only bind.
 // The last pass of a substep stores the substep's solved position as the next start and writes the
 // prediction x + (x - start) for the next substep.
 void SolveMain(uvec3 id)
@@ -190,8 +203,8 @@ void SolveMain(uvec3 id)
     vec3 xi = LiberaConstraintSource(i);
     uint passIndex = pc.Pass;
     uint targetIndex = LiberaConstraintRow(passIndex & 1u, i);
-    uint bound = LiberaConstraintWord(i, pc.IdOffset);
-    if (_Particles[i].seedAlive.y == 0u || bound == 0u)
+    uint boundId = LiberaConstraintWord(i, pc.IdOffset);
+    if (_Particles[i].seedAlive.y == 0u || boundId == 0u)
     {
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
@@ -200,40 +213,48 @@ void SolveMain(uvec3 id)
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
-    if (passIndex == 0u)
-    {
-        vec3 x0 = LiberaConstraintStepStart(i);
-        _Positions[LiberaConstraintRow(4u, i)]=vec4(LiberaConstraintFinite(x0) ? x0 : xi, 1.0);
-    }
+    bool solving = LiberaConstraintSolving();
+    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    uint k = bound - 1u;
+    uint k = boundId - 1u;
+    vec3 updated = _Particles[i].positionAge.xyz;
     float wi = LiberaConstraintInvMass(i);
     float h = pc.SubstepTime;
     float inverseH2 = h > 0.0 ? 1.0 / (h * h) : 0.0;
     float degree = (pc.Pattern == 1u ? 4.0 : 2.0) * (pc.Bend != 0u ? 2.0 : 1.0);
     float omega = pc.Relaxation / degree;
     vec3 sum = vec3(0.0, 0.0, 0.0);
+    bool linked = false;
     for (uint link = 0u; link < 8u; ++link)
     {
+        float rest = asfloat(LiberaConstraintWord(i, pc.RestOffset + link));
+        if (rest < -1.5) continue;
         uint partner = LiberaConstraintPartner(k, link);
         if (partner == 0xffffffffu || partner >= pc.SpawnTotal) continue;
         uint j = partner % capacity;
-        if (_Particles[j].seedAlive.y == 0u || LiberaConstraintWord(j, pc.IdOffset) != partner + 1u) continue;
-        float rest = asfloat(LiberaConstraintWord(i, pc.RestOffset + link));
-        if (rest < -1.5) continue;
-        vec3 d = xi - LiberaConstraintSource(j);
-        float len = length(d);
-        if (!isfinite(len)) continue;
+        if (_Particles[j].seedAlive.y == 0u || LiberaConstraintWord(j, pc.IdOffset) != partner + 1u)
+        {
+            // The partner died (or its slot holds another particle): the link never binds another particle.
+            LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(-2.0));
+            continue;
+        }
         if (rest < -0.5)
         {
-            rest = len;
+            float captured = length(updated - _Particles[j].positionAge.xyz);
+            if (!isfinite(captured)) continue;
+            rest = captured;
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(rest));
         }
+        linked = true;
+        if (!solving) continue;
+        vec3 d = xi - LiberaConstraintSource(j);
+        float len = length(d);
         if (pc.BreakStretch > 0.0 && len > rest * pc.BreakStretch)
         {
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(-2.0));
@@ -245,40 +266,50 @@ void SolveMain(uvec3 id)
         if (!(denominator > 0.0)) continue;
         float lambda = multipliers[link];
         float dlambda = omega * (-(len - rest) - alpha * lambda) / denominator;
-        vec3 correction = d * (wi * dlambda / len);
-        if (!isfinite(dlambda) || !LiberaConstraintFinite(correction)) continue;
+        if (!isfinite(dlambda)) continue;
         multipliers[link] = lambda + dlambda;
-        sum += correction;
+)LFX"
+R"LFX(        sum += d * (wi * dlambda / len);
     }
     _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
     _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
+    if (passIndex == 0u)
+    {
+        vec3 x0 = LiberaConstraintStepStart(i);
+        startRow = vec4(LiberaConstraintFinite(x0) ? x0 : xi, linked ? 1.0 : 0.0);
+    }
+    // A non-finite correction is dropped for this pass.
     vec3 result = xi + sum;
     if (!LiberaConstraintFinite(result)) result = xi;
-    if (lastIteration && !lastPass)
+    bool advance = lastIteration && !lastPass;
+    if (advance)
     {
         // The next substep: velocity from this substep's motion, then predict again.
-        vec3 start = _Positions[LiberaConstraintRow(4u, i)].xyz;
-        vec3 predicted = result + (result - start);
-        _Positions[LiberaConstraintRow(4u, i)]=vec4(result, 1.0);
+        vec3 predicted = result + (result - startRow.xyz);
+        startRow = vec4(result, startRow.w);
         if (LiberaConstraintFinite(predicted)) result = predicted;
     }
+    if (passIndex == 0u || advance) _Positions[LiberaConstraintRow(4u, i)]=startRow;
     _Positions[targetIndex]=vec4(result, 1.0);
 }
 
-// After the last Solve (Pass = passes run): the solved position and the last substep's velocity,
-// v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved position drops the step's
-// corrections (the Update position stays, v = (x - x0) / dt).
+// After the last Solve (Pass = passes run), for a particle with a live link this step only: the solved position
+// and the last substep's velocity, v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved
+// position drops the step's corrections (the Update position stays, v = (x - x0) / dt * (1 - Damping)).
+// Particles without a live link (unlinked, all links broken or partners gone) keep their Update position and
+// velocity, like particles of a system without constraints.
 void FinishMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
     uint i = id.x;
     uint passIndex = pc.Pass;
-    if (i >= capacity || passIndex == 0u) return;
+    if (i >= capacity || passIndex == 0u || !LiberaConstraintSolving()) return;
     LiberaConstraintParticle p = _Particles[i];
-)LFX"
-R"LFX(    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    vec4 startRow = _Positions[LiberaConstraintRow(4u, i)];
+    if (!(startRow.w > 0.5)) return;
     vec3 x = _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, i)].xyz;
-    vec3 start = _Positions[LiberaConstraintRow(4u, i)].xyz;
+    vec3 start = startRow.xyz;
     float time = pc.SubstepTime;
     if (!LiberaConstraintFinite(x))
     {
@@ -383,11 +414,20 @@ void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
     _CustomData[slot * pc.CustomStride + offset]=value;
 }
 
-// InvMass of a particle: finite and 0 or more (a non-finite value moves freely, as the default 1).
+// InvMass of a particle, as the CPU solver reads it: a finite value above 0 moves it; 0, a negative or a
+// non-finite value pins it (0).
 float LiberaConstraintInvMass(uint slot)
 {
     float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
-    return isfinite(w) ? max(w, 0.0) : 1.0;
+    return isfinite(w) && w > 0.0 ? w : 0.0;
+}
+
+// The step solves only with a finite step time above 0 (else links still bind and capture their rest).
+bool LiberaConstraintSolving()
+{
+    float dt = pc.DeltaTime;
+    float h = pc.SubstepTime;
+    return isfinite(dt) && dt > 0.0 && isfinite(h) && h > 0.0;
 }
 
 // The partner spawn id of link slot `link` of spawn id k, or 0xffffffff when the slot has no partner.
@@ -418,7 +458,7 @@ uint LiberaConstraintPartner(uint k, uint link)
 }
 
 // Scratch rows (Capacity four-lane entries each): 0-1 ping-pong positions, 2-3 the eight link multipliers (owner-only),
-// 4 the substep's start position (owner-only).
+// 4 the substep's start position in xyz and, in w, 1 when the particle has a live link this step (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
     return row * pc.Capacity + slot;
@@ -477,8 +517,12 @@ void BeginMain(uvec3 id)
 // omega = Relaxation / (links a particle has in the pattern) keeps the Jacobi sum from overshooting; it changes
 // only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at each
 // substep. Positions update only in the other half (order-independent).
-// A link captures its rest length the first time both ends are alive, and breaks for good when stretched
-// past rest * BreakStretch (both ends see the same positions, so both break it in the same pass).
+// Binding, as on CPU (LbCpuParticleConstraints.cpp): a partner not born yet waits; a partner that died (its slot
+// no longer holds it) breaks the link for good; a link captures its rest length the first step both ends are
+// alive, from both ends' positions after that step's Update (so both ends capture the same value). A link
+// breaks for good when stretched past rest * BreakStretch (both ends see the same positions, so both break it
+// in the same pass). Pass 0 records in row 4's w whether the particle has a live link this step; Finish solves
+// only those particles. Without a step time above 0 the links only bind.
 // The last pass of a substep stores the substep's solved position as the next start and writes the
 // prediction x + (x - start) for the next substep.
 void SolveMain(uvec3 id)
@@ -489,8 +533,8 @@ void SolveMain(uvec3 id)
     vec3 xi = LiberaConstraintSource(i);
     uint passIndex = pc.Pass;
     uint targetIndex = LiberaConstraintRow(passIndex & 1u, i);
-    uint bound = LiberaConstraintWord(i, pc.IdOffset);
-    if (_Particles[i].seedAlive.y == 0u || bound == 0u)
+    uint boundId = LiberaConstraintWord(i, pc.IdOffset);
+    if (_Particles[i].seedAlive.y == 0u || boundId == 0u)
     {
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
@@ -499,40 +543,48 @@ void SolveMain(uvec3 id)
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
-    if (passIndex == 0u)
-    {
-        vec3 x0 = LiberaConstraintStepStart(i);
-        _Positions[LiberaConstraintRow(4u, i)]=vec4(LiberaConstraintFinite(x0) ? x0 : xi, 1.0);
-    }
+    bool solving = LiberaConstraintSolving();
+    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    uint k = bound - 1u;
+    uint k = boundId - 1u;
+    vec3 updated = _Particles[i].positionAge.xyz;
     float wi = LiberaConstraintInvMass(i);
     float h = pc.SubstepTime;
     float inverseH2 = h > 0.0 ? 1.0 / (h * h) : 0.0;
     float degree = (pc.Pattern == 1u ? 4.0 : 2.0) * (pc.Bend != 0u ? 2.0 : 1.0);
     float omega = pc.Relaxation / degree;
     vec3 sum = vec3(0.0, 0.0, 0.0);
+    bool linked = false;
     for (uint link = 0u; link < 8u; ++link)
     {
+        float rest = asfloat(LiberaConstraintWord(i, pc.RestOffset + link));
+        if (rest < -1.5) continue;
         uint partner = LiberaConstraintPartner(k, link);
         if (partner == 0xffffffffu || partner >= pc.SpawnTotal) continue;
         uint j = partner % capacity;
-        if (_Particles[j].seedAlive.y == 0u || LiberaConstraintWord(j, pc.IdOffset) != partner + 1u) continue;
-        float rest = asfloat(LiberaConstraintWord(i, pc.RestOffset + link));
-        if (rest < -1.5) continue;
-        vec3 d = xi - LiberaConstraintSource(j);
-        float len = length(d);
-        if (!isfinite(len)) continue;
+        if (_Particles[j].seedAlive.y == 0u || LiberaConstraintWord(j, pc.IdOffset) != partner + 1u)
+        {
+            // The partner died (or its slot holds another particle): the link never binds another particle.
+            LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(-2.0));
+            continue;
+        }
         if (rest < -0.5)
         {
-            rest = len;
+            float captured = length(updated - _Particles[j].positionAge.xyz);
+            if (!isfinite(captured)) continue;
+            rest = captured;
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(rest));
         }
+        linked = true;
+        if (!solving) continue;
+        vec3 d = xi - LiberaConstraintSource(j);
+        float len = length(d);
         if (pc.BreakStretch > 0.0 && len > rest * pc.BreakStretch)
         {
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(-2.0));
@@ -544,40 +596,50 @@ void SolveMain(uvec3 id)
         if (!(denominator > 0.0)) continue;
         float lambda = multipliers[link];
         float dlambda = omega * (-(len - rest) - alpha * lambda) / denominator;
-        vec3 correction = d * (wi * dlambda / len);
-        if (!isfinite(dlambda) || !LiberaConstraintFinite(correction)) continue;
+        if (!isfinite(dlambda)) continue;
         multipliers[link] = lambda + dlambda;
-        sum += correction;
+)LFX"
+R"LFX(        sum += d * (wi * dlambda / len);
     }
     _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
     _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
+    if (passIndex == 0u)
+    {
+        vec3 x0 = LiberaConstraintStepStart(i);
+        startRow = vec4(LiberaConstraintFinite(x0) ? x0 : xi, linked ? 1.0 : 0.0);
+    }
+    // A non-finite correction is dropped for this pass.
     vec3 result = xi + sum;
     if (!LiberaConstraintFinite(result)) result = xi;
-    if (lastIteration && !lastPass)
+    bool advance = lastIteration && !lastPass;
+    if (advance)
     {
         // The next substep: velocity from this substep's motion, then predict again.
-        vec3 start = _Positions[LiberaConstraintRow(4u, i)].xyz;
-        vec3 predicted = result + (result - start);
-        _Positions[LiberaConstraintRow(4u, i)]=vec4(result, 1.0);
+        vec3 predicted = result + (result - startRow.xyz);
+        startRow = vec4(result, startRow.w);
         if (LiberaConstraintFinite(predicted)) result = predicted;
     }
+    if (passIndex == 0u || advance) _Positions[LiberaConstraintRow(4u, i)]=startRow;
     _Positions[targetIndex]=vec4(result, 1.0);
 }
 
-// After the last Solve (Pass = passes run): the solved position and the last substep's velocity,
-// v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved position drops the step's
-// corrections (the Update position stays, v = (x - x0) / dt).
+// After the last Solve (Pass = passes run), for a particle with a live link this step only: the solved position
+// and the last substep's velocity, v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved
+// position drops the step's corrections (the Update position stays, v = (x - x0) / dt * (1 - Damping)).
+// Particles without a live link (unlinked, all links broken or partners gone) keep their Update position and
+// velocity, like particles of a system without constraints.
 void FinishMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
     uint i = id.x;
     uint passIndex = pc.Pass;
-    if (i >= capacity || passIndex == 0u) return;
+    if (i >= capacity || passIndex == 0u || !LiberaConstraintSolving()) return;
     LiberaConstraintParticle p = _Particles[i];
-)LFX"
-R"LFX(    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    vec4 startRow = _Positions[LiberaConstraintRow(4u, i)];
+    if (!(startRow.w > 0.5)) return;
     vec3 x = _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, i)].xyz;
-    vec3 start = _Positions[LiberaConstraintRow(4u, i)].xyz;
+    vec3 start = startRow.xyz;
     float time = pc.SubstepTime;
     if (!LiberaConstraintFinite(x))
     {
@@ -682,11 +744,20 @@ void LiberaConstraintStoreWord(uint slot, uint offset, uint value)
     _CustomData[slot * pc.CustomStride + offset]=value;
 }
 
-// InvMass of a particle: finite and 0 or more (a non-finite value moves freely, as the default 1).
+// InvMass of a particle, as the CPU solver reads it: a finite value above 0 moves it; 0, a negative or a
+// non-finite value pins it (0).
 float LiberaConstraintInvMass(uint slot)
 {
     float w = asfloat(LiberaConstraintWord(slot, pc.InvMassOffset));
-    return isfinite(w) ? max(w, 0.0) : 1.0;
+    return isfinite(w) && w > 0.0 ? w : 0.0;
+}
+
+// The step solves only with a finite step time above 0 (else links still bind and capture their rest).
+bool LiberaConstraintSolving()
+{
+    float dt = pc.DeltaTime;
+    float h = pc.SubstepTime;
+    return isfinite(dt) && dt > 0.0 && isfinite(h) && h > 0.0;
 }
 
 // The partner spawn id of link slot `link` of spawn id k, or 0xffffffff when the slot has no partner.
@@ -717,7 +788,7 @@ uint LiberaConstraintPartner(uint k, uint link)
 }
 
 // Scratch rows (Capacity four-lane entries each): 0-1 ping-pong positions, 2-3 the eight link multipliers (owner-only),
-// 4 the substep's start position (owner-only).
+// 4 the substep's start position in xyz and, in w, 1 when the particle has a live link this step (owner-only).
 uint LiberaConstraintRow(uint row, uint slot)
 {
     return row * pc.Capacity + slot;
@@ -776,8 +847,12 @@ void BeginMain(uvec3 id)
 // omega = Relaxation / (links a particle has in the pattern) keeps the Jacobi sum from overshooting; it changes
 // only how fast an iteration converges, not the solution (C + alpha~ * lambda = 0). Multipliers restart at each
 // substep. Positions update only in the other half (order-independent).
-// A link captures its rest length the first time both ends are alive, and breaks for good when stretched
-// past rest * BreakStretch (both ends see the same positions, so both break it in the same pass).
+// Binding, as on CPU (LbCpuParticleConstraints.cpp): a partner not born yet waits; a partner that died (its slot
+// no longer holds it) breaks the link for good; a link captures its rest length the first step both ends are
+// alive, from both ends' positions after that step's Update (so both ends capture the same value). A link
+// breaks for good when stretched past rest * BreakStretch (both ends see the same positions, so both break it
+// in the same pass). Pass 0 records in row 4's w whether the particle has a live link this step; Finish solves
+// only those particles. Without a step time above 0 the links only bind.
 // The last pass of a substep stores the substep's solved position as the next start and writes the
 // prediction x + (x - start) for the next substep.
 void SolveMain(uvec3 id)
@@ -788,8 +863,8 @@ void SolveMain(uvec3 id)
     vec3 xi = LiberaConstraintSource(i);
     uint passIndex = pc.Pass;
     uint targetIndex = LiberaConstraintRow(passIndex & 1u, i);
-    uint bound = LiberaConstraintWord(i, pc.IdOffset);
-    if (_Particles[i].seedAlive.y == 0u || bound == 0u)
+    uint boundId = LiberaConstraintWord(i, pc.IdOffset);
+    if (_Particles[i].seedAlive.y == 0u || boundId == 0u)
     {
         _Positions[targetIndex]=vec4(xi, 1.0);
         return;
@@ -798,40 +873,48 @@ void SolveMain(uvec3 id)
     bool firstIteration = passIndex % iterations == 0u;
     bool lastIteration = passIndex % iterations == iterations - 1u;
     bool lastPass = passIndex + 1u >= iterations * max(pc.Substeps, 1u);
-    if (passIndex == 0u)
-    {
-        vec3 x0 = LiberaConstraintStepStart(i);
-        _Positions[LiberaConstraintRow(4u, i)]=vec4(LiberaConstraintFinite(x0) ? x0 : xi, 1.0);
-    }
+    bool solving = LiberaConstraintSolving();
+    // Row 4: xyz the substep's start, w 1 when the particle has a live link this step (written in pass 0).
+    vec4 startRow = passIndex == 0u ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(4u, i)];
     // A scalar array: FXC indexes it dynamically, not the components of a vector.
     vec4 lowLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(2u, i)];
     vec4 highLinks = firstIteration ? vec4(0.0, 0.0, 0.0, 0.0) : _Positions[LiberaConstraintRow(3u, i)];
     float multipliers[8];
     multipliers[0] = lowLinks.x; multipliers[1] = lowLinks.y; multipliers[2] = lowLinks.z; multipliers[3] = lowLinks.w;
     multipliers[4] = highLinks.x; multipliers[5] = highLinks.y; multipliers[6] = highLinks.z; multipliers[7] = highLinks.w;
-    uint k = bound - 1u;
+    uint k = boundId - 1u;
+    vec3 updated = _Particles[i].positionAge.xyz;
     float wi = LiberaConstraintInvMass(i);
     float h = pc.SubstepTime;
     float inverseH2 = h > 0.0 ? 1.0 / (h * h) : 0.0;
     float degree = (pc.Pattern == 1u ? 4.0 : 2.0) * (pc.Bend != 0u ? 2.0 : 1.0);
     float omega = pc.Relaxation / degree;
     vec3 sum = vec3(0.0, 0.0, 0.0);
+    bool linked = false;
     for (uint link = 0u; link < 8u; ++link)
     {
+        float rest = asfloat(LiberaConstraintWord(i, pc.RestOffset + link));
+        if (rest < -1.5) continue;
         uint partner = LiberaConstraintPartner(k, link);
         if (partner == 0xffffffffu || partner >= pc.SpawnTotal) continue;
         uint j = partner % capacity;
-        if (_Particles[j].seedAlive.y == 0u || LiberaConstraintWord(j, pc.IdOffset) != partner + 1u) continue;
-        float rest = asfloat(LiberaConstraintWord(i, pc.RestOffset + link));
-        if (rest < -1.5) continue;
-        vec3 d = xi - LiberaConstraintSource(j);
-        float len = length(d);
-        if (!isfinite(len)) continue;
+        if (_Particles[j].seedAlive.y == 0u || LiberaConstraintWord(j, pc.IdOffset) != partner + 1u)
+        {
+            // The partner died (or its slot holds another particle): the link never binds another particle.
+            LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(-2.0));
+            continue;
+        }
         if (rest < -0.5)
         {
-            rest = len;
+            float captured = length(updated - _Particles[j].positionAge.xyz);
+            if (!isfinite(captured)) continue;
+            rest = captured;
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(rest));
         }
+        linked = true;
+        if (!solving) continue;
+        vec3 d = xi - LiberaConstraintSource(j);
+        float len = length(d);
         if (pc.BreakStretch > 0.0 && len > rest * pc.BreakStretch)
         {
             LiberaConstraintStoreWord(i, pc.RestOffset + link, asuint(-2.0));
@@ -843,40 +926,50 @@ void SolveMain(uvec3 id)
         if (!(denominator > 0.0)) continue;
         float lambda = multipliers[link];
         float dlambda = omega * (-(len - rest) - alpha * lambda) / denominator;
-        vec3 correction = d * (wi * dlambda / len);
-        if (!isfinite(dlambda) || !LiberaConstraintFinite(correction)) continue;
+        if (!isfinite(dlambda)) continue;
         multipliers[link] = lambda + dlambda;
-        sum += correction;
+)LFX"
+R"LFX(        sum += d * (wi * dlambda / len);
     }
     _Positions[LiberaConstraintRow(2u, i)]=vec4(multipliers[0], multipliers[1], multipliers[2], multipliers[3]);
     _Positions[LiberaConstraintRow(3u, i)]=vec4(multipliers[4], multipliers[5], multipliers[6], multipliers[7]);
+    if (passIndex == 0u)
+    {
+        vec3 x0 = LiberaConstraintStepStart(i);
+        startRow = vec4(LiberaConstraintFinite(x0) ? x0 : xi, linked ? 1.0 : 0.0);
+    }
+    // A non-finite correction is dropped for this pass.
     vec3 result = xi + sum;
     if (!LiberaConstraintFinite(result)) result = xi;
-    if (lastIteration && !lastPass)
+    bool advance = lastIteration && !lastPass;
+    if (advance)
     {
         // The next substep: velocity from this substep's motion, then predict again.
-        vec3 start = _Positions[LiberaConstraintRow(4u, i)].xyz;
-        vec3 predicted = result + (result - start);
-        _Positions[LiberaConstraintRow(4u, i)]=vec4(result, 1.0);
+        vec3 predicted = result + (result - startRow.xyz);
+        startRow = vec4(result, startRow.w);
         if (LiberaConstraintFinite(predicted)) result = predicted;
     }
+    if (passIndex == 0u || advance) _Positions[LiberaConstraintRow(4u, i)]=startRow;
     _Positions[targetIndex]=vec4(result, 1.0);
 }
 
-// After the last Solve (Pass = passes run): the solved position and the last substep's velocity,
-// v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved position drops the step's
-// corrections (the Update position stays, v = (x - x0) / dt).
+// After the last Solve (Pass = passes run), for a particle with a live link this step only: the solved position
+// and the last substep's velocity, v = (x - x_substep_start) / SubstepTime * (1 - Damping). A non-finite solved
+// position drops the step's corrections (the Update position stays, v = (x - x0) / dt * (1 - Damping)).
+// Particles without a live link (unlinked, all links broken or partners gone) keep their Update position and
+// velocity, like particles of a system without constraints.
 void FinishMain(uvec3 id)
 {
     uint capacity = pc.Capacity;
     uint i = id.x;
     uint passIndex = pc.Pass;
-    if (i >= capacity || passIndex == 0u) return;
+    if (i >= capacity || passIndex == 0u || !LiberaConstraintSolving()) return;
     LiberaConstraintParticle p = _Particles[i];
-)LFX"
-R"LFX(    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    if (p.seedAlive.y == 0u || LiberaConstraintWord(i, pc.IdOffset) == 0u) return;
+    vec4 startRow = _Positions[LiberaConstraintRow(4u, i)];
+    if (!(startRow.w > 0.5)) return;
     vec3 x = _Positions[LiberaConstraintRow((passIndex - 1u) & 1u, i)].xyz;
-    vec3 start = _Positions[LiberaConstraintRow(4u, i)].xyz;
+    vec3 start = startRow.xyz;
     float time = pc.SubstepTime;
     if (!LiberaConstraintFinite(x))
     {
