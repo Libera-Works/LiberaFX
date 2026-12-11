@@ -106,6 +106,9 @@ private:
             if (pos_ >= text_.size() || text_[pos_] != ':') return fail("expected ':'");
             ++pos_;
             if (!value(member.second, depth + 1)) return false;
+            // A repeated member name is ambiguous (readers disagree on which one wins), so it is malformed.
+            for (const auto& existing : out.members_)
+                if (existing.first == member.first) return fail("duplicate member name");
             out.members_.push_back(std::move(member));
             skip();
             if (pos_ < text_.size() && text_[pos_] == ',') { ++pos_; continue; }

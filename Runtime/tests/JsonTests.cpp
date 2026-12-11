@@ -49,6 +49,9 @@ int main()
         bad(text);
     bad(std::string("\"a\x01\""));
     bad(std::string(65, '[') + std::string(65, ']')); // deeper than 64
+    bad(R"({"width":24,"width":24})"); // a repeated member name is ambiguous
+    bad(R"({"a":{"b":1,"b":2}})");
+    ok(R"({"a":{"b":1},"b":{"a":2}})"); // the same name in different objects is fine
     require(ok((std::string(64, '[') + std::string(64, ']')).c_str()).isArray());
     return 0;
 }
