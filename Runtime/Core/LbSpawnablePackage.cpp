@@ -284,13 +284,13 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
     auto encodedHeaderSize = std::uint16_t{};
     auto totalLength = std::uint64_t{};
     auto packageVersion = std::uint32_t{};
-    auto reserved = std::uint32_t{};
+    auto headerFlags = std::uint32_t{};
     if (!reader.readU32(signature) || signature != 0x5058464c)
         return Result::InvalidBinary;
     if (!reader.readU16(formatVersion) || !reader.readU16(encodedHeaderSize) ||
         !reader.readU64(totalLength) || !reader.readU32(packageVersion) ||
-        !reader.readU32(reserved) || encodedHeaderSize != headerSize ||
-        totalLength != byteCount || reserved != 0)
+        !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
+        totalLength != byteCount || (headerFlags & ~kLbPackageHeaderAssetId) != 0)
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -379,6 +379,13 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         for (auto& item : package.templates)
         {
             if (!reader.readBoolean(item.dynamicEmissionKeepAlive))
+                return Result::InvalidBinary;
+        }
+        // #141: the saved asset's identity closes the package when the header flag says so (never all zero).
+        if (headerFlags & kLbPackageHeaderAssetId)
+        {
+            if (!reader.readGuid(package.assetId) ||
+                std::all_of(package.assetId.begin(), package.assetId.end(), [](std::uint8_t b) { return b == 0; }))
                 return Result::InvalidBinary;
         }
         if (reader.remaining() != 0)

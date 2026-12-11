@@ -22,6 +22,10 @@ public sealed record GraphSnapshot(
     public IReadOnlyList<SortGroup>? SortGroups { get; init; }
     // #127 the Render View this scope draws into (effect root and each Spawnable Group's child graph); null = Game.
     public string? RenderView { get; init; }
+    // #141 the saved asset's identity (root only; kept by the workspace, not by history): every package compiled from
+    // the document carries it, so a game can tell which of its assets a transferred package overrides. Null until
+    // the document is saved or exported once.
+    public Guid? AssetId { get; init; }
 
     public static bool ContentEquals(GraphSnapshot left, GraphSnapshot right) =>
         left.AutoDestroyWhenIdle == right.AutoDestroyWhenIdle &&

@@ -129,6 +129,8 @@ public sealed partial class MainViewModel
         GraphSnapshot? exported = null;
         try
         {
+            // #141: exported packages carry the asset's identity, so the game can take transfers for it.
+            document.EnsureAssetId();
             var snapshot = exported = document.Workspace.CreateSnapshot();
             if (TryGetTopologyExportWarning(snapshot, out var warningKey, out var warningArgs))
             {
@@ -283,6 +285,8 @@ public sealed partial class MainViewModel
                 return false;
             }
 
+            // #141: Save As writes a new asset with its own identity.
+            if (saveAs && document.FileKey is not null) document.RenewAssetId();
             await using var buffer = new MemoryStream();
             var savedProject = await _projectFiles.SaveAsync(buffer, document.Workspace);
             await WriteStorageFileAtomicallyAsync(file, buffer.GetBuffer().AsMemory(0, checked((int)buffer.Length)));

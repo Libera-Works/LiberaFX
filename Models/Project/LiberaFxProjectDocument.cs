@@ -34,6 +34,9 @@ public sealed record LiberaFxProjectDocument
     // #127: the Render View the effect root draws into; missing means Game.
     public string? RenderView { get; init; }
 
+    // #141: the asset's identity, written into every package exported from it; a new one on Save As.
+    public Guid? AssetId { get; init; }
+
     // #117: what the project needs besides itself (custom nodes, groups, engine assets, tool and format versions).
     public ProjectDependencies? Dependencies { get; init; }
 }

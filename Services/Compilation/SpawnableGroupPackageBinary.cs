@@ -14,6 +14,8 @@ public static class SpawnableGroupPackageBinary
     private const int MaximumBlobBytes = 256 * 1024 * 1024;
     private const int MaximumMetadataItems = 100_000;
     private static readonly byte[] Magic = "LFXP"u8.ToArray();
+    // #141: header flag (the u32 after the package version): the package ends with the saved asset's identity.
+    private const uint HeaderAssetId = 1;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -34,7 +36,7 @@ public static class SpawnableGroupPackageBinary
         writer.Write(HeaderSize);
         writer.Write(0L);
         writer.Write(package.Version);
-        writer.Write(0u);
+        writer.Write(package.AssetId == Guid.Empty ? 0u : HeaderAssetId);
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -81,6 +83,7 @@ public static class SpawnableGroupPackageBinary
         writer.Write(package.DynamicEmissionKeepAlive);
         foreach (var template in package.Templates)
             writer.Write(template.DynamicEmissionKeepAlive);
+        if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
         writer.Flush();
         if (stream.Length > MaximumPackageBytes)
@@ -113,7 +116,8 @@ public static class SpawnableGroupPackageBinary
         if (reader.ReadInt64() != bytes.Length)
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || reader.ReadUInt32() != 0)
+        var headerFlags = reader.ReadUInt32();
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~HeaderAssetId) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -162,6 +166,9 @@ public static class SpawnableGroupPackageBinary
         var dynamicEmissionKeepAlive = ReadBoolean(reader);
         for (var index = 0; index < templates.Length; index++)
             templates[index] = templates[index] with { DynamicEmissionKeepAlive = ReadBoolean(reader) };
+        var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
+        if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)
+            throw new InvalidDataException("Invalid package asset identity.");
         if (stream.Position != stream.Length)
             throw new InvalidDataException("Unexpected trailing data in Spawnable binary package.");
         ValidateHierarchy(templates);
@@ -169,6 +176,7 @@ public static class SpawnableGroupPackageBinary
         return new(parentBytecode, Array.AsReadOnly(templates))
         {
             TargetEngine = targetEngine,
+            AssetId = assetId,
             AutoDestroyWhenIdle = autoDestroyWhenIdle,
             HasDeferredSignals = hasDeferredSignals,
             HasChildDeferredSignals = hasChildDeferredSignals,

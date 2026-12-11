@@ -29,6 +29,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
     const auto length = std::min<std::size_t>(package.targetEngine.size(), sizeof(full.targetEngine) - 1);
     full.targetEngineLength = static_cast<std::uint32_t>(length);
     std::memcpy(full.targetEngine, package.targetEngine.data(), length);
+    std::memcpy(full.assetId, package.assetId.data(), sizeof(full.assetId));
     std::memcpy(info, &full, full.structSize);
     return LIBERA_OK;
 }

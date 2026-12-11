@@ -331,7 +331,8 @@ internal static class Converter
             {
                 ResourceIdentities = project.Graph.ResourceIdentities,
                 TargetEngines = project.Graph.TargetEngines,
-                SortGroups = project.Graph.SortGroups
+                SortGroups = project.Graph.SortGroups,
+                AssetId = project.Graph.AssetId
             };
             // #97: one package per target engine, <name>.<engine>.lfxp next to the requested output.
             if (export is null)

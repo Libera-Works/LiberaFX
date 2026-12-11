@@ -81,11 +81,30 @@ public sealed class GraphDocumentViewModel : Document
         UpdateDirtyState();
     }
 
+    // #141: gives the document its asset identity if it has none yet (an export before the first save); the
+    // document then needs saving so the identity the packages carry is kept.
+    public Guid EnsureAssetId()
+    {
+        if (Workspace.AssetId is { } existing) return existing;
+        var created = Guid.NewGuid();
+        Workspace.AssetId = created;
+        UpdateDirtyState();
+        return created;
+    }
+
+    // #141: Save As makes a new asset, so it gets its own identity (a copy must not override the original in games).
+    public void RenewAssetId()
+    {
+        Workspace.AssetId = Guid.NewGuid();
+        UpdateDirtyState();
+    }
+
     private void UpdateDirtyState()
     {
         var current = Workspace.CreateSnapshot();
         IsDirty =
             !GraphSnapshotsEqual(_savedSnapshot, current) ||
+            _savedSnapshot.AssetId != current.AssetId ||
             _savedHistoryRevisionId != Workspace.History.TimelineRevisionId ||
             _savedHistoryNodeId != Workspace.History.CurrentNodeId;
     }

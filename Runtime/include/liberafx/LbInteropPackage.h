@@ -27,6 +27,9 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPackageInfo {
        UTF-8, NUL-terminated; empty when the package is not engine-specific. A host refuses a package for another
        engine. */
     char targetEngine[68];
+    /* #141: the saved editor asset the package was exported from (big-endian GUID bytes); all zero when it carries
+       none. Asset overrides are keyed by it (liberafx/LbInteropAssetOverrides.h). */
+    uint8_t assetId[16];
 } LiberaPackageInfo;
 
 /* Reads an LFXP package's metadata. LIBERA_INVALID_BINARY / LIBERA_UNSUPPORTED_BINARY when the package does not load;

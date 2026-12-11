@@ -56,7 +56,8 @@ public static class ProjectDocumentReader
             ResourceIdentities = document.ResourceIdentities,
             TargetEngines = EngineTargets.Normalize(document.TargetEngines),
             SortGroups = DrawOrder.Normalize(document.SortGroups),
-            RenderView = RenderViews.Normalize(document.RenderView)
+            RenderView = RenderViews.Normalize(document.RenderView),
+            AssetId = document.AssetId is { } assetId && assetId != Guid.Empty ? assetId : null
         };
         WarmupSettings.Validate(graph.WarmupTime, graph.WarmupFps);
         if (document.ResourceIdentities is { } resourceIdentities)

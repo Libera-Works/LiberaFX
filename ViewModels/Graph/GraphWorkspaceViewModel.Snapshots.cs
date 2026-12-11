@@ -6,6 +6,10 @@ namespace LiberaFx.ViewModels.Graph;
 
 public sealed partial class GraphWorkspaceViewModel
 {
+    // #141: the saved asset's identity (GraphSnapshot.AssetId). Document state outside the undo history: undo never
+    // takes it away, and every snapshot carries it.
+    public Guid? AssetId { get; set; }
+
     public GraphSnapshot CreateSnapshot()
     {
         if (!ReferenceEquals(_document, this))
@@ -28,7 +32,8 @@ public sealed partial class GraphWorkspaceViewModel
         {
             ResourceIdentities = _rootSnapshot.ResourceIdentities,
             TargetEngines = _rootSnapshot.TargetEngines,
-            SortGroups = _rootSnapshot.SortGroups
+            SortGroups = _rootSnapshot.SortGroups,
+            AssetId = AssetId
         };
         return _rootSnapshot;
     }
@@ -305,6 +310,7 @@ public sealed partial class GraphWorkspaceViewModel
         ValidateSnapshot(snapshot);
         _hierarchyCache.Clear();
         _rootSnapshot = snapshot;
+        AssetId = snapshot.AssetId;
         _graphPath.Clear();
         RestoreCurrentGraph(snapshot);
         RefreshBreadcrumbs();

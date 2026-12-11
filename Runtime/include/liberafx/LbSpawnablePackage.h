@@ -86,8 +86,15 @@ struct SpawnablePackageSignalRoute final {
     std::array<std::uint8_t, 16> targetNodeId{};
 };
 
+// #141: header flag (the u32 after packageVersion): the package ends with the 16-byte identity of the saved asset it
+// was exported from. Every other header flag bit is invalid.
+inline constexpr std::uint32_t kLbPackageHeaderAssetId = 1u;
+
 struct SpawnablePackage final {
     std::uint32_t packageVersion = 0;
+    // #141: the editor asset (.lfxproj) the package was exported from, as big-endian GUID bytes; all zero when the
+    // package carries none (never saved, a live preview, a hand-built package). Asset overrides are keyed by it.
+    std::array<std::uint8_t, 16> assetId{};
     // #97: the engine id the package was exported for ("Unreal", "Unity", "Godot", or an engine added by a
     // definition file); empty when the package is not engine-specific. Hosts refuse a package for another engine.
     // It follows the 24-byte header (u32 length, UTF-8), so with no engine autoDestroyWhenIdle is byte 28.

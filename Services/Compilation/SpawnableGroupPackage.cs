@@ -45,6 +45,10 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     // #97: the engine id (EngineTargets) an exported package was made for; its asset references are that engine's.
     // Empty: not engine-specific (live preview, packages without engine assets). Runtimes refuse another engine's.
     public string TargetEngine { get; init; } = "";
+    // #141: the saved asset (.lfxproj) the package comes from (GraphSnapshot.AssetId); Empty when it has none. Games
+    // key asset overrides ("tune while playing") by it.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Guid AssetId { get; init; }
     public byte[] CpuPrograms { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DynamicEmissionKeepAlive { get; init; }
@@ -97,6 +101,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     private static SpawnableGroupPackage CompileCore(GraphSnapshot graph, bool includePreviewSignalKeys,
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options)
     {
+        // #141: the saved asset's identity, taken before the lowerings rebuild the root.
+        var assetId = graph.AssetId ?? Guid.Empty;
         // #127: each scope's Render View, read from the authored document (the lowerings below rebuild scopes).
         var renderViews = RenderViews.Collect(graph);
         // #121: every node is usable where it sits (node places); the error names the node.
@@ -292,6 +298,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         if (destroys.Length > 1) throw new InvalidDataException("Only one root On Destroy entry is supported.");
         var package = new SpawnableGroupPackage(rootBuild.Bytecode, templates.AsReadOnly())
         {
+            AssetId = assetId,
             AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
             WarmupTime = graph.WarmupTime,
             WarmupFps = graph.WarmupFps,

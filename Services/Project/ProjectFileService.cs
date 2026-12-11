@@ -27,6 +27,8 @@ public sealed class ProjectFileService
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(workspace);
 
+        // #141: a saved asset always has an identity; the packages exported from it carry the same one.
+        workspace.AssetId ??= Guid.NewGuid();
         var snapshot = workspace.CreateSnapshot();
         GraphValidator.ValidateDocument(snapshot);
         if (snapshot.ResourceIdentities is { } resourceIdentities)
@@ -62,6 +64,7 @@ public sealed class ProjectFileService
             History = history,
             ResourceIdentities = snapshot.ResourceIdentities,
             TargetEngines = snapshot.TargetEngines?.ToList(),
+            AssetId = snapshot.AssetId,
             SortGroups = snapshot.SortGroups?.ToList(),
             RenderView = RenderViews.Normalize(snapshot.RenderView),
             Dependencies = ProjectDependencyCollector.Collect(snapshot, history.Entries.Select(e => e.State),
