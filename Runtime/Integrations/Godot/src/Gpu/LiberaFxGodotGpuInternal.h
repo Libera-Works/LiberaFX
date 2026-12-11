@@ -5,6 +5,7 @@
 #include "LiberaFxGodotGpuMetaball.h"
 #include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
+#include "LiberaFxGodotGpuParticleField.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxParticleSprite.h"
 #include "LiberaFxGodotSprites.h"
@@ -115,6 +116,8 @@ struct EmitterConfig {
     NodeId nodeId{}; // The GPU program's node.
     // World Field source through GPU readback (#82 W8-5); no tags: not a source.
     GpuFieldSourceConfig fieldSource;
+    // Particle Fields this system feeds (#120, GPU gather + readback); empty: none.
+    std::vector<GpuParticleFieldConfig> particleFields;
     // Field2D slots (#82, Sample Field / Field Inside): each samples its producer's FieldOutput on the
     // producer plane. The texture is resolved per scope; the mapping rows are refreshed every frame.
     std::array<bool, maxFlowResources> fieldSlots{};
@@ -250,6 +253,7 @@ struct EmitterResources {
         swap(metaballSurface, other.metaballSurface);
         swap(constraintSolver, other.constraintSolver);
         swap(fieldReadback, other.fieldReadback);
+        swap(particleGathers, other.particleGathers);
     }
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
@@ -296,6 +300,7 @@ struct EmitterResources {
     // The constraint solver's scratch and uniform sets (EmitterConfig::constraints); released by releaseConstraints.
     GpuConstraintResources constraintSolver;
     std::shared_ptr<GpuFieldReadbackState> fieldReadback; // When EmitterConfig::fieldSource has tags.
+    std::vector<std::shared_ptr<GpuParticleGatherState>> particleGathers; // One per EmitterConfig::particleFields.
     godot::RID executionTrace;
     std::uint32_t executionPasses = 0;
     // Physical owner and logical scope have independent revocation domains.

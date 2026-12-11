@@ -33,6 +33,8 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     // Main thread: GPU Field sources handed to the host, and those that currently have points.
     std::unordered_set<std::uint32_t> fieldSources, fieldSourcesWithPoints;
     FluidFieldHandOff fluidFieldHandOff; // Fluid Field sources (field-kinds.md §7.1)
+    GpuFieldGatherPipeline fieldGatherPipeline; // Created only when a program feeds a Particle Field (#120).
+    ParticleFieldHandOff particleFieldHandOff; // Main thread: GPU Particle Field sources (#120)
     std::array<godot::RID, 3> standIns{}; // Zeroed VolumeFields, WorldFieldData and Trace buffers.
     godot::RID fieldSampler;
     godot::RID emptyField;

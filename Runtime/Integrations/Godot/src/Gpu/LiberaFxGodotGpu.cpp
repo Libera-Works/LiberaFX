@@ -343,6 +343,11 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 result = impl->fieldReducePipeline.create(*impl->device, error);
                 if (result != Result::Ok) return result;
             }
+            const auto feedsParticleFields = [](const EmitterConfig& config) { return !config.particleFields.empty(); };
+            if (std::any_of(impl->emitters.begin(), impl->emitters.end(), feedsParticleFields) ||
+                std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) {
+                    return std::any_of(definition.emitters.begin(), definition.emitters.end(), feedsParticleFields); }))
+                if (result = impl->fieldGatherPipeline.create(*impl->device, error); result != Result::Ok) return result;
             if (impl->parameters.resize(pushConstantBytes) != godot::OK) {
                 return fail(error, "Could not allocate LGPK dispatch uniforms", Result::InsufficientWork);
             }
@@ -380,6 +385,10 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 if (result == Result::Ok) {
                     result = setupFieldReadback(*impl->device, impl->fieldReducePipeline, emitter.particles,
                         emitter.fieldSource, emitter.fieldReadback, error);
+                }
+                if (result == Result::Ok) {
+                    result = setupParticleFields(*impl->device, impl->fieldGatherPipeline, emitter.particles, emitter.customStorage,
+                        emitter.particleFields, emitter.particleGathers, error);
                 }
                 if (result != Result::Ok) {
                     return result;
@@ -640,8 +649,11 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                     if (topologies == Result::Ok && emitter.constraints.enabled)
                         topologies = setupConstraints(*impl_->device, impl_->constraintPipelines, emitter.particles,
                             emitter.customStorage, emitter.capacity, emitter.constraintSolver, error);
-                    return topologies != Result::Ok ? topologies : setupFieldReadback(*impl_->device, impl_->fieldReducePipeline,
-                        emitter.particles, emitter.fieldSource, emitter.fieldReadback, error);
+                    if (topologies == Result::Ok)
+                        topologies = setupFieldReadback(*impl_->device, impl_->fieldReducePipeline,
+                            emitter.particles, emitter.fieldSource, emitter.fieldReadback, error);
+                    return topologies != Result::Ok ? topologies : setupParticleFields(*impl_->device, impl_->fieldGatherPipeline,
+                        emitter.particles, emitter.customStorage, emitter.particleFields, emitter.particleGathers, error);
                 }, error);
                 if (result != Result::Ok) {
                     return result;
@@ -1004,6 +1016,11 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePipeline, emitter.capacity, emitter.fieldReadback))
             {
                 return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
+            }
+            if (!emitter.particleGathers.empty() && !recordParticleFields(device, impl_->fieldGatherPipeline, emitter.capacity,
+                    emitter.customFloatStride, emitter.renderRows.data() + 16, emitter.particleGathers))
+            {
+                return fail(error, "Could not gather GPU particles into Particle Fields", Result::NotReady);
             }
         }
         return present(device);

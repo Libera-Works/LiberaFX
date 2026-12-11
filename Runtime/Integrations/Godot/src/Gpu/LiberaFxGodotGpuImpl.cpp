@@ -60,6 +60,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         releaseMetaball(*device, emitter.metaballSurface);
         releaseConstraints(*device, emitter.constraintSolver);
         releaseFieldReadback(*device, emitter.fieldReadback);
+        releaseParticleFields(*device, emitter.particleGathers);
         for (auto* resource : {&emitter.identityIds, &emitter.expectedBirths, &emitter.particleReceipt,
             &emitter.emptyIdentity, &emitter.emptyReceipt, &emitter.frameSelector})
         {
@@ -228,6 +229,12 @@ auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& 
         fieldSourcesWithPoints.erase(*item);
         item = fieldSources.erase(item);
     }
+    // Particle Field (#120): each GPU system's gathered grids, a few frames late.
+    auto particleItems = std::vector<ParticleFieldHandOffItem>{};
+    for (auto& emitter : emitters)
+        for (const auto& gather : emitter.particleGathers)
+            particleItems.push_back({particleFieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId, gather->config.field), gather});
+    if (const auto particles = particleFieldHandOff.handOff(host, particleItems, error); particles != Result::Ok) return particles;
     // Fluid Field (field-kinds.md §7.1): each tagged fluid's newest coarse grid.
     auto fluidItems = fluids ? fluids->fluidFieldSources() : std::vector<FluidFieldSource>{};
     if (volumes)
@@ -285,6 +292,7 @@ PackageGpuRenderer::Impl::~Impl()
         metaballPipelines.release(*device);
         constraintPipelines.release(*device);
         fieldReducePipeline.release(*device);
+        fieldGatherPipeline.release(*device);
         release(renderPipeline);
         release(renderShader);
         release(modelPipeline);

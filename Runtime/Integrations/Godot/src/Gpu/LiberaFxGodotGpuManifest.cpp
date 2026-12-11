@@ -501,7 +501,8 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             Result::UnsupportedBinary);
     }
     const auto topologies = readTopologyDraws(delivery, textures, emitter.capacity, emitter.topologyDraws, error);
-    return topologies != Result::Ok ? topologies : readFieldSource(delivery, emitter.fieldSource, error);
+    const auto source = topologies != Result::Ok ? topologies : readFieldSource(delivery, emitter.fieldSource, error);
+    return source != Result::Ok ? source : readParticleFields(delivery, emitter.customFloatStride, emitter.particleFields, error);
 }
 
 // GpuProgramDelivery.fieldSource (#82 W6-3 / W8-5), validated like Unreal.
