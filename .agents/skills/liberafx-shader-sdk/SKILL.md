@@ -18,7 +18,8 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
 - **Generate and verify.**
   - Generate with `dotnet run --project Tools/Converter/LiberaFx.Converter.csproj -c Release -- shaders`. Commit the generated files together with the module.
   - Check with `-- shaders --verify` (fails on stale outputs) and the .NET suite `--shader-sdk` (DXC compiles every HLSL kernel).
-  - `--shader-sdk-godot <godot.exe>` compiles the GLSL and gdshader outputs in a real Godot. It launches an engine, so ask first.
+  - `--shader-sdk-godot <godot.exe>` compiles the GLSL and gdshader outputs in a real Godot. It launches an engine, so ask first locally. CI runs it in the `shader-sdk-godot` job (Godot 4.7.2 for Linux, software Vulkan), and CI sets `LIBERAFX_REQUIRE_DXC=1` so a missing DXC fails `--shader-sdk` instead of skipping.
+  - A new material library needs stage functions that call it in `RunGodot` (as its HLSL check does), or its gdshader fails to compile there.
 - **Portable-code pitfalls.**
   - **GLSL:** has no vector `<`/`>` or vector conditions. Use scalar compares or `select`-style helpers.
   - **HLSL 2021** (Unreal SM6): rejects a vector condition in `?:`.

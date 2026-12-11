@@ -112,6 +112,7 @@
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuRecordedReceipt.cs",
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuInterpreterProbe.cs",
         "Tests/ShaderSdkTests.cs",
+        "Tests/ShaderSdkTests.Dialect.cs",
         "Tests/Fixtures/ShaderSdk/**"
       ],
       "dependsOn": [],

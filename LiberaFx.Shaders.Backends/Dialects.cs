@@ -170,15 +170,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -189,6 +219,8 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
     public const int PushConstantLimit = 128;
 
     /// <summary>Size of the constants as a std430 block; arrays of non-vec4 types are rejected (std140 would pad them).</summary>
+    /// <remarks>A bool is 4 bytes in both layouts. A float3x3 (mat3) is three vec3 columns, each padded to a vec4:
+    /// 48 bytes, aligned to 16, in std140 and std430 alike.</remarks>
     public static int ConstantBlockSize(ShaderModule module)
     {
         var offset = 0;
@@ -197,17 +229,18 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
         {
             var (size, align) = constant.Type switch
             {
-                "float" or "int" or "uint" => (4, 4),
-                "float2" or "int2" or "uint2" => (8, 8),
-                "float3" or "int3" or "uint3" => (12, 16),
-                "float4" or "int4" or "uint4" => (16, 16),
+                "float" or "int" or "uint" or "bool" => (4, 4),
+                "float2" or "int2" or "uint2" or "bool2" => (8, 8),
+                "float3" or "int3" or "uint3" or "bool3" => (12, 16),
+                "float4" or "int4" or "uint4" or "bool4" => (16, 16),
+                "float3x3" => (48, 16),
                 "float4x4" => (64, 16),
                 _ => throw new InvalidDataException($"Shader module '{module.Id}': constant type '{constant.Type}' has no GLSL layout.")
             };
             if (constant.ArrayLength > 0)
             {
                 if (align != 16 || size % 16 != 0)
-                    throw new InvalidDataException($"Shader module '{module.Id}': array constant '{constant.Name}' must be float4/int4/uint4/float4x4.");
+                    throw new InvalidDataException($"Shader module '{module.Id}': array constant '{constant.Name}' must be float4/int4/uint4/bool4/float3x3/float4x4.");
                 size *= constant.ArrayLength;
             }
             offset = (offset + align - 1) / align * align + size;
@@ -252,7 +285,7 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
             {
                 foreach (var constant in module.Constants)
                 {
-                    output.Append($"uniform {MapLanguage(constant.Type)} _{constant.Name};\n");
+                    output.Append($"uniform {MapLanguage(constant.Type)} _{constant.Name}{(constant.ArrayLength > 0 ? $"[{constant.ArrayLength}]" : "")};\n");
                     bindings.Add(new(constant.Name, "_" + constant.Name, -1));
                 }
             }

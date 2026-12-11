@@ -51,15 +51,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -241,7 +271,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -266,8 +297,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -506,7 +536,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -531,8 +562,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -749,7 +779,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -780,8 +811,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -1044,7 +1074,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -1078,8 +1109,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -1302,7 +1332,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -1335,8 +1366,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else
@@ -1511,15 +1541,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -1701,7 +1761,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -1726,8 +1787,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -1966,7 +2026,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -1991,8 +2052,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -2209,7 +2269,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -2240,8 +2301,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -2504,7 +2564,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -2538,8 +2599,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -2762,7 +2822,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -2795,8 +2856,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else
@@ -2971,15 +3031,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -3161,7 +3251,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -3186,8 +3277,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -3426,7 +3516,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -3451,8 +3542,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -3669,7 +3759,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -3700,8 +3791,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -3964,7 +4054,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -3998,8 +4089,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -4222,7 +4312,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -4255,8 +4346,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else
@@ -4431,15 +4521,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -4621,7 +4741,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -4646,8 +4767,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -4886,7 +5006,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -4911,8 +5032,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -5129,7 +5249,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -5160,8 +5281,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -5424,7 +5544,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -5458,8 +5579,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -5682,7 +5802,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -5715,8 +5836,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else
@@ -5891,15 +6011,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -6081,7 +6231,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -6106,8 +6257,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -6346,7 +6496,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -6371,8 +6522,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -6589,7 +6739,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -6620,8 +6771,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -6884,7 +7034,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -6918,8 +7069,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -7142,7 +7292,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -7175,8 +7326,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else
@@ -7351,15 +7501,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -7541,7 +7721,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -7566,8 +7747,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -7806,7 +7986,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -7831,8 +8012,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -8049,7 +8229,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -8080,8 +8261,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -8344,7 +8524,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -8378,8 +8559,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -8602,7 +8782,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -8635,8 +8816,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else
@@ -8811,15 +8991,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -9001,7 +9211,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -9026,8 +9237,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -9266,7 +9476,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -9291,8 +9502,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -9509,7 +9719,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -9540,8 +9751,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -9804,7 +10014,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -9838,8 +10049,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -10062,7 +10272,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -10095,8 +10306,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else
@@ -10271,15 +10481,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -10461,7 +10701,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -10486,8 +10727,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -10726,7 +10966,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -10751,8 +10992,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -10969,7 +11209,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -11000,8 +11241,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -11264,7 +11504,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -11298,8 +11539,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -11522,7 +11762,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -11555,8 +11796,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else
@@ -11731,15 +11971,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -11921,7 +12191,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -11946,8 +12217,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -12186,7 +12456,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -12211,8 +12482,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -12429,7 +12699,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -12460,8 +12731,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -12724,7 +12994,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -12758,8 +13029,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -12982,7 +13252,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -13015,8 +13286,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else
@@ -13191,15 +13461,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -13381,7 +13681,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -13406,8 +13707,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -13646,7 +13946,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -13671,8 +13972,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -13889,7 +14189,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -13920,8 +14221,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -14184,7 +14484,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -14218,8 +14519,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -14442,7 +14742,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -14475,8 +14776,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else
@@ -14651,15 +14951,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -14841,7 +15171,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -14866,8 +15197,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -15106,7 +15436,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -15131,8 +15462,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -15349,7 +15679,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -15380,8 +15711,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -15644,7 +15974,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -15678,8 +16009,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -15902,7 +16232,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -15935,8 +16266,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else
@@ -16111,15 +16441,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -16301,7 +16661,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
 vec4 LiberaWorldFieldFluid(uint header, vec3 p)
 {
     vec4 r0 = vec4(LiberaWorldFieldFloat3(header), LiberaWorldFieldFloat(header + 3u));
-    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
+)LFX"
+R"LFX(    vec4 r1 = vec4(LiberaWorldFieldFloat3(header + 4u), LiberaWorldFieldFloat(header + 7u));
     vec4 r2 = vec4(LiberaWorldFieldFloat3(header + 8u), LiberaWorldFieldFloat(header + 11u));
     ivec3 dims = ivec3(int(LiberaWorldFieldWord(header + 12u)), int(LiberaWorldFieldWord(header + 13u)),
         int(LiberaWorldFieldWord(header + 14u)));
@@ -16326,8 +16687,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     return sum;
 }
 
-)LFX"
-R"LFX(// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
+// SDF Field (#111, docs/design/sdf.md; world_field::detail in LbWorldFieldSdf.cpp): the signed distance in the
 // Field's local space. data: world-to-local rows (12 floats), then 16 floats a shape (op, primitive, smooth, 0,
 // centre, 0, quaternion, size, 0) or a grid (origin, cell, dims as floats, 0, then one float a cell).
 float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
@@ -16566,7 +16926,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
         }
     }
-    else if (kind == 2u || kind == 3u)
+)LFX"
+R"LFX(    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -16591,8 +16952,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
-)LFX"
-R"LFX(            if (!(gap < reach)) continue;
+            if (!(gap < reach)) continue;
             float weight = 1.0 - gap / reach;
             if (shell > 0.0 && shell < reach)
             {
@@ -16809,7 +17169,8 @@ R"LFX(            if (!(gap < reach)) continue;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -16840,8 +17201,7 @@ R"LFX(            if (!(gap < reach)) continue;
         vec3 lineTangent = hasTangent ? worldTangent : vec3(0.0, 0.0, 0.0);
         worldForce = (worldDirection * LiberaWorldFieldFloat(d + 19u) +
             lineTangent * LiberaWorldFieldFloat(d + 21u) +
-)LFX"
-R"LFX(            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
+            cross(lineTangent, worldDirection) * LiberaWorldFieldFloat(d + 22u)) * influence;
     }
     LiberaWorldFieldSample result;
     result.influence = influence;
@@ -17104,7 +17464,8 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+)LFX"
+R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -17138,8 +17499,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
         else if (kind == 3) result = position;
-)LFX"
-R"LFX(        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
+        else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
         else if (kind == 6) result = vec3(temperature, temperature, temperature);
         else if (kind == 7) result = (a + b) * strength;
@@ -17362,7 +17722,8 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-void AdvectStateMain(uvec3 id)
+)LFX"
+R"LFX(void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -17395,8 +17756,7 @@ void AdvectStateMain(uvec3 id)
         float fraction = saturate(state.w);
         // Sharpen the interface a little each step so the surface does not smear out.
         fraction = saturate(fraction + dt * 4.0 * fraction * (1.0 - fraction) * (fraction - 0.5));
-)LFX"
-R"LFX(        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
+        if (weight > 0.0) fraction = max(fraction, saturate(amount) * weight);
         state = vec4(0.0, 0.0, 0.0, fraction);
     }
     else

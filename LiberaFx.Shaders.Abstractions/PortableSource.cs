@@ -102,33 +102,54 @@ public static partial class PortableSource
     /// <summary>
     /// Expands every call NAME(args...) with balanced parentheses (nested calls
     /// are expanded first). The expander receives the trimmed arguments.
+    /// Like <see cref="MapCode"/>, comments are skipped: a call named in a comment
+    /// stays as written, and a comment inside a call's arguments is dropped.
     /// </summary>
     public static string ExpandCalls(string source, string name, Func<IReadOnlyList<string>, string> expand)
     {
         var pattern = new Regex(@"\b" + Regex.Escape(name) + @"\s*\(");
         for (var guard = 0; guard < 100000; guard++)
         {
-            var match = pattern.Match(source);
+            // Same offsets as source, with every comment blanked out.
+            var code = BlankComments(source);
+            var match = pattern.Match(code);
             if (!match.Success) return source;
             var open = match.Index + match.Length - 1;
             var depth = 0;
             var arguments = new List<string>();
             var start = open + 1;
             var close = -1;
-            for (var i = open; i < source.Length; i++)
+            for (var i = open; i < code.Length; i++)
             {
-                if (source[i] == '(') depth++;
-                else if (source[i] == ')' && --depth == 0) { close = i; break; }
-                else if (source[i] == ',' && depth == 1) { arguments.Add(source[start..i].Trim()); start = i + 1; }
+                if (code[i] == '(') depth++;
+                else if (code[i] == ')' && --depth == 0) { close = i; break; }
+                else if (code[i] == ',' && depth == 1) { arguments.Add(code[start..i].Trim()); start = i + 1; }
             }
             if (close < 0) throw new InvalidDataException($"Unbalanced {name}( call.");
-            var last = source[start..close].Trim();
+            var last = code[start..close].Trim();
             if (last.Length != 0 || arguments.Count != 0) arguments.Add(last);
             for (var a = 0; a < arguments.Count; a++)
                 if (pattern.IsMatch(arguments[a])) arguments[a] = ExpandCalls(arguments[a], name, expand);
             source = source[..match.Index] + expand(arguments) + source[(close + 1)..];
         }
         throw new InvalidDataException($"Too many {name}( calls.");
+    }
+
+    /// <summary>The source with each comment character replaced by a space (newlines kept), so offsets still match.</summary>
+    public static string BlankComments(string source)
+    {
+        var chars = source.ToCharArray();
+        for (var i = 0; i + 1 < chars.Length; i++)
+        {
+            if (chars[i] != '/' || (chars[i + 1] != '/' && chars[i + 1] != '*')) continue;
+            var block = chars[i + 1] == '*';
+            var end = block ? source.IndexOf("*/", i + 2, StringComparison.Ordinal) : source.IndexOf('\n', i);
+            end = end < 0 ? chars.Length : block ? end + 2 : end;
+            for (var c = i; c < end; c++)
+                if (chars[c] != '\n') chars[c] = ' ';
+            i = end - 1;
+        }
+        return new string(chars);
     }
 
     /// <summary>Applies a transform to code while leaving comments untouched.</summary>

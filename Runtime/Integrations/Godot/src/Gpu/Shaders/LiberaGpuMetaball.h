@@ -49,15 +49,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -303,7 +333,8 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[13u]=asuint(minP.z);
 }
 
-// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
+)LFX"
+R"LFX(// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
 // every API's 65535 groups-per-dimension limit (one thread per word would need 69120).
 void ClearGridMain(uvec3 id)
 {
@@ -345,8 +376,7 @@ void SplatMain(uvec3 id)
         asfloat(_Bounds[13u]));
     float invR2 = 1.0 / (radius * radius);
 
-)LFX"
-R"LFX(    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
+    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
     int y0 = max(0, int(floor((pos.y - radius - origin.y) / voxel)));
     int z0 = max(0, int(floor((pos.z - radius - origin.z) / voxel)));
     int x1 = min(int(nx) - 1, int(ceil((pos.x + radius - origin.x) / voxel)));
@@ -484,15 +514,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -738,7 +798,8 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[13u]=asuint(minP.z);
 }
 
-// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
+)LFX"
+R"LFX(// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
 // every API's 65535 groups-per-dimension limit (one thread per word would need 69120).
 void ClearGridMain(uvec3 id)
 {
@@ -780,8 +841,7 @@ void SplatMain(uvec3 id)
         asfloat(_Bounds[13u]));
     float invR2 = 1.0 / (radius * radius);
 
-)LFX"
-R"LFX(    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
+    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
     int y0 = max(0, int(floor((pos.y - radius - origin.y) / voxel)));
     int z0 = max(0, int(floor((pos.z - radius - origin.z) / voxel)));
     int x1 = min(int(nx) - 1, int(ceil((pos.x + radius - origin.x) / voxel)));
@@ -919,15 +979,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -1173,7 +1263,8 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[13u]=asuint(minP.z);
 }
 
-// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
+)LFX"
+R"LFX(// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
 // every API's 65535 groups-per-dimension limit (one thread per word would need 69120).
 void ClearGridMain(uvec3 id)
 {
@@ -1215,8 +1306,7 @@ void SplatMain(uvec3 id)
         asfloat(_Bounds[13u]));
     float invR2 = 1.0 / (radius * radius);
 
-)LFX"
-R"LFX(    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
+    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
     int y0 = max(0, int(floor((pos.y - radius - origin.y) / voxel)));
     int z0 = max(0, int(floor((pos.z - radius - origin.z) / voxel)));
     int x1 = min(int(nx) - 1, int(ceil((pos.x + radius - origin.x) / voxel)));
@@ -1354,15 +1444,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -1608,7 +1728,8 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[13u]=asuint(minP.z);
 }
 
-// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
+)LFX"
+R"LFX(// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
 // every API's 65535 groups-per-dimension limit (one thread per word would need 69120).
 void ClearGridMain(uvec3 id)
 {
@@ -1650,8 +1771,7 @@ void SplatMain(uvec3 id)
         asfloat(_Bounds[13u]));
     float invR2 = 1.0 / (radius * radius);
 
-)LFX"
-R"LFX(    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
+    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
     int y0 = max(0, int(floor((pos.y - radius - origin.y) / voxel)));
     int z0 = max(0, int(floor((pos.z - radius - origin.z) / voxel)));
     int x1 = min(int(nx) - 1, int(ceil((pos.x + radius - origin.x) / voxel)));
@@ -1789,15 +1909,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -2043,7 +2193,8 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[13u]=asuint(minP.z);
 }
 
-// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
+)LFX"
+R"LFX(// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
 // every API's 65535 groups-per-dimension limit (one thread per word would need 69120).
 void ClearGridMain(uvec3 id)
 {
@@ -2085,8 +2236,7 @@ void SplatMain(uvec3 id)
         asfloat(_Bounds[13u]));
     float invR2 = 1.0 / (radius * radius);
 
-)LFX"
-R"LFX(    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
+    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
     int y0 = max(0, int(floor((pos.y - radius - origin.y) / voxel)));
     int z0 = max(0, int(floor((pos.z - radius - origin.z) / voxel)));
     int x1 = min(int(nx) - 1, int(ceil((pos.x + radius - origin.x) / voxel)));
@@ -2224,15 +2374,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -2478,7 +2658,8 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[13u]=asuint(minP.z);
 }
 
-// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
+)LFX"
+R"LFX(// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
 // every API's 65535 groups-per-dimension limit (one thread per word would need 69120).
 void ClearGridMain(uvec3 id)
 {
@@ -2520,8 +2701,7 @@ void SplatMain(uvec3 id)
         asfloat(_Bounds[13u]));
     float invR2 = 1.0 / (radius * radius);
 
-)LFX"
-R"LFX(    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
+    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
     int y0 = max(0, int(floor((pos.y - radius - origin.y) / voxel)));
     int z0 = max(0, int(floor((pos.z - radius - origin.z) / voxel)));
     int x1 = min(int(nx) - 1, int(ceil((pos.x + radius - origin.x) / voxel)));
@@ -2659,15 +2839,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -2913,7 +3123,8 @@ void FinalizeBoundsMain(uvec3 id)
     _Bounds[13u]=asuint(minP.z);
 }
 
-// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
+)LFX"
+R"LFX(// One thread per grid cell (its five words): at the 96^3 maximum this is 13824 groups of 64, inside
 // every API's 65535 groups-per-dimension limit (one thread per word would need 69120).
 void ClearGridMain(uvec3 id)
 {
@@ -2955,8 +3166,7 @@ void SplatMain(uvec3 id)
         asfloat(_Bounds[13u]));
     float invR2 = 1.0 / (radius * radius);
 
-)LFX"
-R"LFX(    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
+    int x0 = max(0, int(floor((pos.x - radius - origin.x) / voxel)));
     int y0 = max(0, int(floor((pos.y - radius - origin.y) / voxel)));
     int z0 = max(0, int(floor((pos.z - radius - origin.z) / voxel)));
     int x1 = min(int(nx) - 1, int(ceil((pos.x + radius - origin.x) / voxel)));

@@ -41,15 +41,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -240,7 +270,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -265,8 +296,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -507,7 +537,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -531,8 +562,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -752,7 +782,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -784,8 +815,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -1038,7 +1068,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -1071,8 +1102,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -1288,7 +1318,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -1329,8 +1360,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -1539,15 +1569,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -1738,7 +1798,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -1763,8 +1824,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -2005,7 +2065,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -2029,8 +2090,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -2250,7 +2310,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -2282,8 +2343,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -2536,7 +2596,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -2569,8 +2630,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -2786,7 +2846,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -2827,8 +2888,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -3037,15 +3097,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -3236,7 +3326,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -3261,8 +3352,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -3503,7 +3593,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -3527,8 +3618,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -3748,7 +3838,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -3780,8 +3871,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -4034,7 +4124,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -4067,8 +4158,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -4284,7 +4374,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -4325,8 +4416,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -4535,15 +4625,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -4734,7 +4854,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -4759,8 +4880,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -5001,7 +5121,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -5025,8 +5146,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -5246,7 +5366,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -5278,8 +5399,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -5532,7 +5652,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -5565,8 +5686,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -5782,7 +5902,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -5823,8 +5944,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -6033,15 +6153,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -6232,7 +6382,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -6257,8 +6408,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -6499,7 +6649,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -6523,8 +6674,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -6744,7 +6894,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -6776,8 +6927,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -7030,7 +7180,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -7063,8 +7214,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -7280,7 +7430,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -7321,8 +7472,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -7531,15 +7681,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -7730,7 +7910,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -7755,8 +7936,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -7997,7 +8177,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -8021,8 +8202,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -8242,7 +8422,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -8274,8 +8455,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -8528,7 +8708,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -8561,8 +8742,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -8778,7 +8958,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -8819,8 +9000,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -9029,15 +9209,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -9228,7 +9438,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -9253,8 +9464,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -9495,7 +9705,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -9519,8 +9730,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -9740,7 +9950,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -9772,8 +9983,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -10026,7 +10236,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -10059,8 +10270,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -10276,7 +10486,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -10317,8 +10528,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -10527,15 +10737,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -10726,7 +10966,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -10751,8 +10992,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -10993,7 +11233,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -11017,8 +11258,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -11238,7 +11478,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -11270,8 +11511,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -11524,7 +11764,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -11557,8 +11798,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -11774,7 +12014,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -11815,8 +12056,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -12025,15 +12265,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -12224,7 +12494,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -12249,8 +12520,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -12491,7 +12761,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -12515,8 +12786,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -12736,7 +13006,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -12768,8 +13039,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -13022,7 +13292,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -13055,8 +13326,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -13272,7 +13542,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -13313,8 +13584,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -13523,15 +13793,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -13722,7 +14022,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -13747,8 +14048,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -13989,7 +14289,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -14013,8 +14314,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -14234,7 +14534,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -14266,8 +14567,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -14520,7 +14820,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -14553,8 +14854,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -14770,7 +15070,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -14811,8 +15112,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -15021,15 +15321,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -15220,7 +15550,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -15245,8 +15576,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -15487,7 +15817,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -15511,8 +15842,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -15732,7 +16062,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -15764,8 +16095,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -16018,7 +16348,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -16051,8 +16382,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -16268,7 +16598,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -16309,8 +16640,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -16519,15 +16849,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -16718,7 +17078,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -16743,8 +17104,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -16985,7 +17345,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -17009,8 +17370,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -17230,7 +17590,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -17262,8 +17623,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -17516,7 +17876,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -17549,8 +17910,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -17766,7 +18126,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -17807,8 +18168,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -18017,15 +18377,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -18216,7 +18606,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -18241,8 +18632,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -18483,7 +18873,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -18507,8 +18898,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -18728,7 +19118,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -18760,8 +19151,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -19014,7 +19404,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -19047,8 +19438,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -19264,7 +19654,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -19305,8 +19696,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);
@@ -19515,15 +19905,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -19714,7 +20134,8 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
-    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
+)LFX"
+R"LFX(    if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
@@ -19739,8 +20160,7 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
     if (primitive == 1u)
     {
         vec3 q = abs(p) - size;
-)LFX"
-R"LFX(        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
+        return length(max(q, vec3(0.0, 0.0, 0.0))) + min(max(q.x, max(q.y, q.z)), 0.0);
     }
     if (primitive == 2u) return length(vec3(p.x, p.y - clamp(p.y, -size.y, size.y), p.z)) - size.x;
     if (primitive == 3u)
@@ -19981,7 +20401,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
             float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
-            float coreShape = LiberaWorldFieldFloat(a + 11u);
+)LFX"
+R"LFX(            float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
             vec3 extent = LiberaWorldFieldFloat3(a + 16u);
@@ -20005,8 +20426,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             }
             vec3 push = vec3(0.0, 0.0, 0.0);
             if (mode > 1.5) push = LiberaWorldFieldNormalize(cross(pushAxis, p - at));
-)LFX"
-R"LFX(            else if (mode > 0.5) push = pushAxis;
+            else if (mode > 0.5) push = pushAxis;
             else if (gap > 0.0) push = delta / gap;
             else push = LiberaWorldFieldNormalize(at - p);
             push *= strength * weight;
@@ -20226,7 +20646,8 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
             vec4 v = LiberaWorldFieldFluid(data + i * 16u, p);
             if (v.w < 0.0) continue;
             worldVelocity += v.xyz;
-            density = max(density, v.w);
+)LFX"
+R"LFX(            density = max(density, v.w);
             found += 1.0;
         }
         inside = found > 0.0 ? 1.0 : 0.0;
@@ -20258,8 +20679,7 @@ R"LFX(            else if (mode > 0.5) push = pushAxis;
     result.hasTangent = hasTangent ? 1.0 : 0.0;
     result.direction = worldDirection;
     result.nearest = worldNearest;
-)LFX"
-R"LFX(    result.force = worldForce;
+    result.force = worldForce;
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
@@ -20512,7 +20932,8 @@ vec3 LiberaShallowFlux(vec3 q, int axis)
     vec2 velocity = q.yz / max(q.x, 0.000001);
     float momentum = axis == 0 ? q.y : q.z;
     vec3 flux = vec3(momentum, momentum * velocity);
-    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
+)LFX"
+R"LFX(    float hydrostatic = 0.5 * pc.Model.y * q.x * q.x;
     if (axis == 0) flux.y += hydrostatic;
     else flux.z += hydrostatic;
     return flux;
@@ -20545,8 +20966,7 @@ vec3 LiberaFluidNoiseDerivative(vec2 position, uint seed)
     if (max(abs(position.x), abs(position.y)) > 1048576.0) return vec3(0, 0, 0);
     vec2 lower = floor(position), f = position - lower;
     ivec2 cell = ivec2(lower);
-)LFX"
-R"LFX(    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 derivative = 30.0 * f * f * (f - 1.0) * (f - 1.0);
     float a = LiberaFluidNoiseCorner(cell, seed), b = LiberaFluidNoiseCorner(cell + ivec2(1, 0), seed);
     float c = LiberaFluidNoiseCorner(cell + ivec2(0, 1), seed), d = LiberaFluidNoiseCorner(cell + ivec2(1, 1), seed);
@@ -20762,7 +21182,8 @@ void AdvectDyeMain(uvec3 id)
         float ignition = clamp((chemistry.y - pc.Reaction.y) / max(pc.Reaction.y, 0.000001), 0.0, 1.0);
         float burnt = chemistry.x * (1.0 - exp(-pc.Reaction.x * ignition * pc.Grid.z));
         chemistry.x -= burnt;
-        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
+)LFX"
+R"LFX(        chemistry.y = (chemistry.y + burnt * pc.Reaction.z) * exp(-pc.Reaction.w * pc.Grid.z);
         chemistry.z = (chemistry.z + burnt) * densityDecay;
         chemistry.w = burnt / max(pc.Grid.z, 0.000001);
         nextDye = chemistry;
@@ -20803,8 +21224,7 @@ void RenderDyeMain(uvec3 id)
     float alpha = 1.0 - exp(-density);
     vec3 color = clamp(dye.xyz / max(density, 0.000001), vec3(0, 0, 0), vec3(1, 1, 1));
     vec4 outputColor = vec4(color * alpha, alpha);
-)LFX"
-R"LFX(    if (LiberaFluidModelId() == 1)
+    if (LiberaFluidModelId() == 1)
     {
         alpha = clamp(density, 0.0, 1.0) * pc.Color.w;
         outputColor = vec4(pc.Color.xyz * alpha, alpha);

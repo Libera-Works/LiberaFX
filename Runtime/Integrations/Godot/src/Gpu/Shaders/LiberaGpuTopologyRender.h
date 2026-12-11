@@ -52,15 +52,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -201,7 +231,8 @@ float LiberaGpuEase(float t, float type)
     if (k == 18) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? pow(2.0, 20.0 * x - 10.0) * 0.5 : (2.0 - pow(2.0, -20.0 * x + 10.0)) * 0.5));
     if (k == 19) return 1.0 - sqrt(max(0.0, 1.0 - x * x));
     if (k == 20) return sqrt(max(0.0, 1.0 - pow(x - 1.0, 2.0)));
-    if (k == 21) return x < 0.5 ? (1.0 - sqrt(max(0.0, 1.0 - pow(2.0 * x, 2.0)))) * 0.5 : (sqrt(max(0.0, 1.0 - pow(-2.0 * x + 2.0, 2.0))) + 1.0) * 0.5;
+)LFX"
+R"LFX(    if (k == 21) return x < 0.5 ? (1.0 - sqrt(max(0.0, 1.0 - pow(2.0 * x, 2.0)))) * 0.5 : (sqrt(max(0.0, 1.0 - pow(-2.0 * x + 2.0, 2.0))) + 1.0) * 0.5;
     if (k == 22) return c3 * x * x * x - c1 * x * x;
     if (k == 23) return 1.0 + c3 * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0);
     if (k == 24) return x < 0.5 ? (pow(2.0 * x, 2.0) * ((c2 + 1.0) * 2.0 * x - c2)) * 0.5 : (pow(2.0 * x - 2.0, 2.0) * ((c2 + 1.0) * (x * 2.0 - 2.0) + c2) + 2.0) * 0.5;
@@ -217,8 +248,7 @@ float LiberaGpuRemap(float a, vec2 sourceRange, vec2 targetRange)
 {
     if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
     float t = LiberaGpuDiv(a - sourceRange.x, sourceRange.y - sourceRange.x);
-)LFX"
-R"LFX(    return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
+    return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
 }
 float LiberaGpuDot(vec2 a, vec2 b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(dot(a, b)) : 0.0; }
 float LiberaGpuDot(vec3 a, vec3 b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(dot(a, b)) : 0.0; }
@@ -436,7 +466,8 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+)LFX"
+R"LFX(            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -471,8 +502,7 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             int r = 0;
             if (op == 19u) r = LiberaGpuAbs(value);
             else if (op == 25u) r = LiberaGpuSign(value);
-)LFX"
-R"LFX(            else r = LiberaGpuMod(value, asint(b.x));
+            else r = LiberaGpuMod(value, asint(b.x));
             result = uvec4(asuint(r), 0u, 0u, 0u);
         }
         else if (type == 2u)
@@ -710,7 +740,8 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
     if (aux == 20u) return asuint(vec4(0.0, 0.0, 0.0, 1.0));
     if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
     if (aux == 23u) return asuint(pc.ViewProjection);
-    if (aux == 24u) return asuint(vec4(tangent, 0.0));
+)LFX"
+R"LFX(    if (aux == 24u) return asuint(vec4(tangent, 0.0));
     return uvec4(0u, 0u, 0u, 0u);
 }
 
@@ -746,8 +777,7 @@ void EvaluateMain(uvec3 id)
         uvec4 c = LiberaGpuLoadRegister(i, second.x);
         uvec4 d = LiberaGpuLoadRegister(i, second.w);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
-)LFX"
-R"LFX(        if (LiberaGpuPureOperation(op, first4, second, immediate, integer, a, b, c, d, result)) { }
+        if (LiberaGpuPureOperation(op, first4, second, immediate, integer, a, b, c, d, result)) { }
         else if (op == 1u) result = aux < 12u ? LiberaGpuParticleAttribute(p, aux) : uvec4(0u, 0u, 0u, 0u);
         else if (op == 2u) result = LiberaRenderUniform(aux, tangent);
         else if (op == 18u)
@@ -869,15 +899,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -1018,7 +1078,8 @@ float LiberaGpuEase(float t, float type)
     if (k == 18) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? pow(2.0, 20.0 * x - 10.0) * 0.5 : (2.0 - pow(2.0, -20.0 * x + 10.0)) * 0.5));
     if (k == 19) return 1.0 - sqrt(max(0.0, 1.0 - x * x));
     if (k == 20) return sqrt(max(0.0, 1.0 - pow(x - 1.0, 2.0)));
-    if (k == 21) return x < 0.5 ? (1.0 - sqrt(max(0.0, 1.0 - pow(2.0 * x, 2.0)))) * 0.5 : (sqrt(max(0.0, 1.0 - pow(-2.0 * x + 2.0, 2.0))) + 1.0) * 0.5;
+)LFX"
+R"LFX(    if (k == 21) return x < 0.5 ? (1.0 - sqrt(max(0.0, 1.0 - pow(2.0 * x, 2.0)))) * 0.5 : (sqrt(max(0.0, 1.0 - pow(-2.0 * x + 2.0, 2.0))) + 1.0) * 0.5;
     if (k == 22) return c3 * x * x * x - c1 * x * x;
     if (k == 23) return 1.0 + c3 * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0);
     if (k == 24) return x < 0.5 ? (pow(2.0 * x, 2.0) * ((c2 + 1.0) * 2.0 * x - c2)) * 0.5 : (pow(2.0 * x - 2.0, 2.0) * ((c2 + 1.0) * (x * 2.0 - 2.0) + c2) + 2.0) * 0.5;
@@ -1034,8 +1095,7 @@ float LiberaGpuRemap(float a, vec2 sourceRange, vec2 targetRange)
 {
     if (!LiberaGpuIsFinite(a) || !LiberaGpuIsFinite(sourceRange) || !LiberaGpuIsFinite(targetRange) || sourceRange.x == sourceRange.y) return 0.0;
     float t = LiberaGpuDiv(a - sourceRange.x, sourceRange.y - sourceRange.x);
-)LFX"
-R"LFX(    return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
+    return LiberaGpuFiniteOrZero(targetRange.x + t * (targetRange.y - targetRange.x));
 }
 float LiberaGpuDot(vec2 a, vec2 b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(dot(a, b)) : 0.0; }
 float LiberaGpuDot(vec3 a, vec3 b) { return LiberaGpuIsFinite(a) && LiberaGpuIsFinite(b) ? LiberaGpuFiniteOrZero(dot(a, b)) : 0.0; }
@@ -1253,7 +1313,8 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+)LFX"
+R"LFX(            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -1288,8 +1349,7 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             int r = 0;
             if (op == 19u) r = LiberaGpuAbs(value);
             else if (op == 25u) r = LiberaGpuSign(value);
-)LFX"
-R"LFX(            else r = LiberaGpuMod(value, asint(b.x));
+            else r = LiberaGpuMod(value, asint(b.x));
             result = uvec4(asuint(r), 0u, 0u, 0u);
         }
         else if (type == 2u)
@@ -1527,7 +1587,8 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
     if (aux == 20u) return asuint(vec4(0.0, 0.0, 0.0, 1.0));
     if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
     if (aux == 23u) return asuint(pc.ViewProjection);
-    if (aux == 24u) return asuint(vec4(tangent, 0.0));
+)LFX"
+R"LFX(    if (aux == 24u) return asuint(vec4(tangent, 0.0));
     return uvec4(0u, 0u, 0u, 0u);
 }
 
@@ -1563,8 +1624,7 @@ void EvaluateMain(uvec3 id)
         uvec4 c = LiberaGpuLoadRegister(i, second.x);
         uvec4 d = LiberaGpuLoadRegister(i, second.w);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
-)LFX"
-R"LFX(        if (LiberaGpuPureOperation(op, first4, second, immediate, integer, a, b, c, d, result)) { }
+        if (LiberaGpuPureOperation(op, first4, second, immediate, integer, a, b, c, d, result)) { }
         else if (op == 1u) result = aux < 12u ? LiberaGpuParticleAttribute(p, aux) : uvec4(0u, 0u, 0u, 0u);
         else if (op == 2u) result = LiberaRenderUniform(aux, tangent);
         else if (op == 18u)

@@ -7,6 +7,8 @@
     <RootNamespace>LiberaFx.Shaders.Backends</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The Shader SDK tests check the dialects' layout rules and binding merges directly. -->
+    <InternalsVisibleTo Include="CommentImageSmokeTests" />
     <ProjectReference Include="..\LiberaFx.Shaders.Abstractions\LiberaFx.Shaders.Abstractions.csproj" />
   </ItemGroup>
 </Project>

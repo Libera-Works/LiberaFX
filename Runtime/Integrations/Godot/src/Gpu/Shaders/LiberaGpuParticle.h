@@ -73,15 +73,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -210,7 +240,8 @@ float LiberaGpuEase(float t, float type)
     if (k == 6) return x < 0.5 ? 2.0 * x * x : 1.0 - pow(-2.0 * x + 2.0, 2.0) * 0.5;
     if (k == 7) return x * x * x;
     if (k == 8) return 1.0 - pow(1.0 - x, 3.0);
-    if (k == 9) return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) * 0.5;
+)LFX"
+R"LFX(    if (k == 9) return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) * 0.5;
     if (k == 10) return x * x * x * x;
     if (k == 11) return 1.0 - pow(1.0 - x, 4.0);
     if (k == 12) return x < 0.5 ? 8.0 * x * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 4.0) * 0.5;
@@ -226,8 +257,7 @@ float LiberaGpuEase(float t, float type)
     if (k == 22) return c3 * x * x * x - c1 * x * x;
     if (k == 23) return 1.0 + c3 * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0);
     if (k == 24) return x < 0.5 ? (pow(2.0 * x, 2.0) * ((c2 + 1.0) * 2.0 * x - c2)) * 0.5 : (pow(2.0 * x - 2.0, 2.0) * ((c2 + 1.0) * (x * 2.0 - 2.0) + c2) + 2.0) * 0.5;
-)LFX"
-R"LFX(    if (k == 25) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : -pow(2.0, 10.0 * x - 10.0) * sin((x * 10.0 - 10.75) * c4));
+    if (k == 25) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : -pow(2.0, 10.0 * x - 10.0) * sin((x * 10.0 - 10.75) * c4));
     if (k == 26) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : pow(2.0, -10.0 * x) * sin((x * 10.0 - 0.75) * c4) + 1.0);
     if (k == 27) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? -(pow(2.0, 20.0 * x - 10.0) * sin((20.0 * x - 11.125) * c5)) * 0.5 : (pow(2.0, -20.0 * x + 10.0) * sin((20.0 * x - 11.125) * c5)) * 0.5 + 1.0));
     if (k == 28) return 1.0 - LiberaGpuEaseOutBounce(1.0 - x);
@@ -437,7 +467,8 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             uint y = b.x;
             uint z = c.x;
             uint r = 0u;
-            if (op == 3u) r = x + y;
+)LFX"
+R"LFX(            if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
             else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
@@ -469,8 +500,7 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             result = asuint(r);
         }
     }
-)LFX"
-R"LFX(    else if (op == 7u) result = asuint(sin(asfloat(a)));
+    else if (op == 7u) result = asuint(sin(asfloat(a)));
     else if (op == 8u) result = asuint(cos(asfloat(a)));
     else if (op == 12u || op == 13u)
     {
@@ -719,7 +749,8 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
             ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
             vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
                 (corner & 4u) != 0u ? f.z : 1.0 - f.z);
-            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+)LFX"
+R"LFX(            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
             uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
             sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
         }
@@ -742,8 +773,7 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
     vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
-)LFX"
-R"LFX(    vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
+    vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
     ivec3 i0 = min(ivec3(floor(u)), dims - 1);
     vec3 f = u - vec3(i0);
    for (uint corner = 0u; corner < 8u; ++corner)
@@ -981,7 +1011,8 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
             uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
-            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+)LFX"
+R"LFX(            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
@@ -1011,8 +1042,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
             float mode = LiberaWorldFieldFloat(a + 15u);
-)LFX"
-R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
+            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
             float shell = LiberaWorldFieldFloat(a + 19u);
             vec3 pushAxis = LiberaWorldFieldFloat3(a + 20u);
             vec3 core = at;
@@ -1225,7 +1255,8 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -1258,8 +1289,7 @@ R"LFX(            vec3 extent = LiberaWorldFieldFloat3(a + 16u);
         }
         inside = found > 0.0 ? 1.0 : 0.0;
         distanceOut = inside > 0.5 ? 0.0 : radius;
-)LFX"
-R"LFX(        float speed = length(worldVelocity);
+        float speed = length(worldVelocity);
         worldForce = worldVelocity * LiberaWorldFieldFloat(d + 19u);
         worldDirection = speed > 0.0 ? worldVelocity / speed : vec3(0.0, 0.0, 0.0);
         influence = min(1.0, density);
@@ -1490,7 +1520,8 @@ vec4 LiberaPointSetLanes(uint column, uint index, uint width)
 
 // One point's attribute; skinned sets (header word 11 bit 2) skin Position (as a point) and Normal and
 // Tangent (as directions) with the point's four bones: sum of weight * pose matrix (3x4, row-major).
-vec4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, uint width)
+)LFX"
+R"LFX(vec4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, uint width)
 {
     uint values = block + LiberaPointSetWord(header + 2u + column);
     vec4 value = LiberaPointSetLanes(values, index, width);
@@ -1520,8 +1551,7 @@ vec4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, uint
         float weight = LiberaPointSetFloat(weights + lane);
         if (weight == 0.0) continue;
         any = true;
-)LFX"
-R"LFX(        uint pair = LiberaPointSetWord(bones + lane / 2u);
+        uint pair = LiberaPointSetWord(bones + lane / 2u);
         uint boneWord = pose + ((lane % 2u) == 0u ? (pair & 0xFFFFu) : (pair >> 16u)) * 12u;
         skinned.x += weight * dot(LiberaPointSetLanes(boneWord, 0u, 4u), rest);
         skinned.y += weight * dot(LiberaPointSetLanes(boneWord + 4u, 0u, 4u), rest);
@@ -1735,7 +1765,8 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
     uint table = LiberaPointSetWord(header + 24u);
     if (table == 0u) return zero;
     uint offset = LiberaPointSetWord(block + table + column);
-    uint index = uint(location.y);
+)LFX"
+R"LFX(    uint index = uint(location.y);
     if (offset == 0u || index >= LiberaPointSetWord(header + domain)) return zero;
     uint values = block + offset;
     if (domain == 0u) return LiberaPointSetLanes(values + index * 4u, 0u, 4u);
@@ -1762,8 +1793,7 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
 vec4 LiberaPointSetReadBones(vec4 location, uint column)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
+    if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
     uint packed = uint(location.x);
     uint domain = packed % 4u;
     uint block = LiberaPointSetBlock(0u);
@@ -1991,7 +2021,8 @@ vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
 {
     vec2 size = 1.0 / texel;
     vec2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
-    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
+)LFX"
+R"LFX(    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
     vec2 ndc = vec2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
     return vec3(ndc.x * depth / projection.x, ndc.y * depth / projection.y, depth);
 }
@@ -2017,8 +2048,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint aux, vec3 effectPosition)
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
     vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
-)LFX"
-R"LFX(    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
+    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
     vec3 up = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(0.0, texel.y));
     vec3 down = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(0.0, texel.y));
     vec3 du = abs(right.z - center.z) < abs(center.z - left.z) ? right - center : center - left;

@@ -228,9 +228,12 @@ public sealed record ShaderModule
             throw new InvalidDataException($"{path}: the raster profile needs passes.");
         if (Profiles.ContainsKey(ShaderProfiles.Compute) && Kernels.Count == 0)
             throw new InvalidDataException($"{path}: the compute profile needs kernels.");
-        // Backend snippets are engine code; the source and shared inserts must be portable.
+        // Backend snippets are engine code; the source, shared inserts and backend imports (.lsl) must be portable.
         var shared = Profiles.Values.SelectMany(profile => profile.Inserts.Values).Distinct();
-        var errors = PortableSource.Check(SourceText, Source).Concat(shared.SelectMany(file => PortableSource.Check(Snippets[file], file))).ToArray();
+        var errors = PortableSource.Check(SourceText, Source)
+            .Concat(shared.SelectMany(file => PortableSource.Check(Snippets[file], file)))
+            .Concat(ImportTexts.OrderBy(item => item.Key, StringComparer.Ordinal).SelectMany(item => PortableSource.Check(item.Value, item.Key)))
+            .ToArray();
         if (errors.Length != 0) throw new InvalidDataException($"{path}: portable source rules:\n" + string.Join("\n", errors));
     }
 }

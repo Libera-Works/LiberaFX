@@ -87,11 +87,11 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
             text.Append($"        [HideInInspector] _LiberaDstBlend (\"Destination blend\", Float) = {(blends.Contains("alpha") ? 10 : 1)}\n    }}\n");
         }
         text.Append("    SubShader\n    {\n");
-        IReadOnlyList<ShaderBinding> bindings = [];
+        var bindings = new List<ShaderBinding>();
         foreach (var pass in module.Passes)
         {
             var assembled = ModuleAssembler.Assemble(module, ShaderProfiles.Raster, Id, Dialect, onlyPass: pass);
-            bindings = assembled.Bindings;
+            ModuleAssembler.MergeBindings(module, bindings, assembled.Bindings, "pass " + pass.Name);
             var state = pass.State ?? new ShaderRasterState();
             text.Append("        Pass\n        {\n");
             text.Append($"            Cull {Capitalize(state.Cull)} ZWrite {(state.DepthWrite ? "On" : "Off")} ZTest {(state.DepthTest == "always" ? "Always" : "LEqual")}\n");
@@ -132,13 +132,13 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
         var symbol = output.CppSymbol ?? "source";
         var text = new StringBuilder().Append(context.Banner(module)).Append('\n').Append("#pragma once\n");
         text.Append("namespace ").Append(output.CppNamespace ?? throw new InvalidDataException($"Shader module '{module.Id}': Godot outputs need cppNamespace.")).Append(" {\n");
-        IReadOnlyList<ShaderBinding> bindings = [];
+        var bindings = new List<ShaderBinding>();
         if (profile == ShaderProfiles.Compute)
         {
             foreach (var kernel in module.Kernels)
             {
                 var assembled = ModuleAssembler.Assemble(module, profile, Id, new GlslDialect(material: false), kernel.Name);
-                bindings = assembled.Bindings;
+                ModuleAssembler.MergeBindings(module, bindings, assembled.Bindings, "kernel " + kernel.Name);
                 var glsl = $"#version 450\nlayout(local_size_x={kernel.Threads[0]},local_size_y={kernel.Threads[1]},local_size_z={kernel.Threads[2]}) in;\n{assembled.Body}";
                 Raw(text, module.Kernels.Count == 1 ? symbol : symbol + kernel.Name, glsl);
             }
@@ -150,7 +150,7 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
                 foreach (var (stage, suffix) in new[] { (ShaderStage.Vertex, "Vertex"), (ShaderStage.Pixel, "Fragment") })
                 {
                     var assembled = ModuleAssembler.Assemble(module, profile, Id, new GlslDialect(material: false), onlyPass: pass, stage: stage);
-                    bindings = assembled.Bindings;
+                    ModuleAssembler.MergeBindings(module, bindings, assembled.Bindings, $"pass {pass.Name} ({suffix})");
                     Raw(text, symbol + pass.Name + suffix, "#version 450\n" + assembled.Body);
                 }
             }
@@ -158,7 +158,7 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
         else
         {
             var assembled = ModuleAssembler.Assemble(module, profile, Id, new GlslDialect(material: true));
-            bindings = assembled.Bindings;
+            bindings.AddRange(assembled.Bindings);
             Raw(text, symbol, assembled.Body);
         }
         text.Append("}\n");

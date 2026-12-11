@@ -230,6 +230,23 @@ internal static class ModuleAssembler
         return new(body.ToString(), bindings);
     }
 
+    /// <summary>
+    /// Adds the bindings of one more pass, stage or kernel of the same output. A name keeps the binding it
+    /// first had; the same name bound differently by another part of the output is an error, because the
+    /// engine binds each name once per file.
+    /// </summary>
+    public static void MergeBindings(ShaderModule module, List<ShaderBinding> merged, IReadOnlyList<ShaderBinding> part, string partName)
+    {
+        foreach (var binding in part)
+        {
+            var existing = merged.FirstOrDefault(item => item.Name == binding.Name);
+            if (existing is null) merged.Add(binding);
+            else if (existing != binding)
+                throw new InvalidDataException($"Shader module '{module.Id}': '{binding.Name}' binds as {existing.EngineName} (slot {existing.Slot}) " +
+                    $"elsewhere but as {binding.EngineName} (slot {binding.Slot}) in {partName}.");
+        }
+    }
+
     private static void Require(bool valid, string intrinsic, ShaderModule module)
     {
         if (!valid) throw new InvalidDataException($"Shader module '{module.Id}': wrong number of arguments to {intrinsic}.");

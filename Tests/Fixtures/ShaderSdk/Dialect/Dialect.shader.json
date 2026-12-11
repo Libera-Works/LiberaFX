@@ -1,0 +1,35 @@
+{
+  // #143: what the GLSL dialect must handle. Calls named only in comments stay unexpanded; a material
+  // declares constant arrays with their length; float3x3 and bool3 constants have a std430 size; the
+  // prelude's fmod / asuint / asint / asfloat cover 2- and 3-component vectors; two kernels share one
+  // binding list. Godot only: the test compiles both outputs in a real Godot (--shader-sdk-godot).
+  "schemaVersion": 1,
+  "id": "sdk-dialect-fixture",
+  "prefix": "LiberaSdkDialect",
+  "source": "Dialect.lsl",
+  "resources": [
+    { "name": "Values", "kind": "rwBuffer", "type": "uint4" }
+  ],
+  "constants": [
+    { "name": "Rows", "type": "float4", "arrayLength": 3 },
+    { "name": "Basis", "type": "float3x3" },
+    { "name": "Flags", "type": "bool3" },
+    { "name": "Scale", "type": "float" }
+  ],
+  "kernels": [
+    { "name": "First", "threads": [ 64, 1, 1 ] },
+    { "name": "Second", "threads": [ 64, 1, 1 ] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "godot": { "path": "Fixture/DialectCompute.h", "cppNamespace": "libera_fixture", "cppSymbol": "dialect" }
+      }
+    },
+    "material": {
+      "outputs": {
+        "godot": { "path": "Fixture/DialectMaterial.h", "cppNamespace": "libera_fixture", "cppSymbol": "dialectMaterial" }
+      }
+    }
+  }
+}

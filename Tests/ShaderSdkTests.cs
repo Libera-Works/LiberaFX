@@ -6,7 +6,7 @@ using LiberaFx.Shaders.Backends;
 namespace LiberaFx.Tests;
 
 /// <summary>Libera Shader SDK: portable source rules, built-in backends, and freshness of committed outputs.</summary>
-internal static class ShaderSdkTests
+internal static partial class ShaderSdkTests
 {
     private static readonly Regex Leftover = new(@"\bLIBERA_(LOAD|STORE|SAMPLE_LEVEL|CONST|SPLAT4|INSERT|DECLARATIONS|KERNELS|CONTEXT_PARAMS|CONTEXT_ARGS|UNROLL|LOOP)\b");
 
@@ -17,6 +17,7 @@ internal static class ShaderSdkTests
         Registry();
 
         var root = RepositoryRoot();
+        Dialect(root);
         var modules = ShaderModule.LoadAll(Path.Combine(root, "Runtime/Shared/Shaders"));
         var shaders = ShaderGenerator.Generate(modules, BuiltInShaderBackends.CreateRegistry());
         Require(shaders.Count(item => item.Module.Id == "procedural") == 6, "The procedural module has 6 outputs.");
@@ -151,7 +152,8 @@ internal static class ShaderSdkTests
     {
         var root = RepositoryRoot();
         var modules = ShaderModule.LoadAll(Path.Combine(root, "Runtime/Shared/Shaders"))
-            .Append(ShaderModule.Load(Path.Combine(root, "Tests/Fixtures/ShaderSdk/Raster/Raster.shader.json")));
+            .Append(ShaderModule.Load(Path.Combine(root, "Tests/Fixtures/ShaderSdk/Raster/Raster.shader.json")))
+            .Append(ShaderModule.Load(Path.Combine(root, DialectFixture)));
         var shaders = ShaderGenerator.Generate(modules, BuiltInShaderBackends.CreateRegistry()).Where(item => item.Backend.Id == "godot");
         var project = Path.Combine(Path.GetTempPath(), "libera-shader-sdk-godot-" + Environment.ProcessId);
         var sources = Path.Combine(project, "sources");
@@ -173,6 +175,12 @@ internal static class ShaderSdkTests
                             "fluid-2d-shading" => "\nvoid vertex()\n{\n    vec2 s=LiberaFluid2DSlope(0.0,1.0,0.0,1.0,vec2(0.01),vec2(1.0));\n    NORMAL=normalize(vec3(-s.x,1.0,-s.y));\n}\n" +
                                 "void fragment()\n{\n    vec4 c=LiberaFluid2DShade(vec4(1.0),vec4(0.0),uint(1),0.5,normalize(NORMAL),VIEW,vec3(0.0,1.0,0.0));\n    ALBEDO=c.rgb; ALPHA=c.a;\n}\n",
                             // The GPU topology strip geometry (Godot's topology material places the corners in vertex()).
+                            // The Distortion Renderer's offset (ring and normal map) and the sprite flipbook, as their HLSL checks call them.
+                            "distortion" => "\nvoid fragment()\n{\n    vec2 o=LiberaDistortionOffset(UV,vec2(1.0,0.0),vec2(0.0,1.0),vec2(0.5),false,0.03,1.0,0.65,0.25)+\n" +
+                                "        LiberaDistortionOffset(UV,vec2(1.0,0.0),vec2(0.0,1.0),vec2(0.5),true,0.03,0.5,0.65,0.25);\n    ALBEDO=vec3(o,0.0);\n}\n",
+                            "sprite-material" => "\nvoid fragment()\n{\n    vec2 uvA; vec2 uvB; float blend;\n    vec4 a=vec4(0.0,0.0,0.5,0.5); vec4 b=vec4(0.5,0.0,0.5,0.5);\n" +
+                                "    LiberaFlipbookUV(UV,LiberaFlipbookRect(a),b,a.x,uvA,uvB,blend);\n    ALBEDO=LiberaFlipbookMix(vec4(uvA,0.0,1.0),vec4(uvB,0.0,1.0),blend).rgb;\n}\n",
+                            "sdk-dialect-fixture" => "\nvoid fragment()\n{\n    ALBEDO=LiberaDialectShape(vec3(UV,0.0));\n}\n",
                             "gpu-topology-strip" => "\nvoid vertex()\n{\n    uint segment; uint plane; uint smoothing; uint end; uint right;\n" +
                                 "    LiberaTopologyStripCorner(uint(VERTEX_ID),uint(1),uint(1),segment,plane,smoothing,end,right);\n    vec3 d;\n" +
                                 "    vec3 p=LiberaTopologyStripCurve(vec3(0.0),vec3(1.0),vec3(2.0),vec3(3.0),0.5,d);\n" +

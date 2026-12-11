@@ -77,15 +77,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -242,7 +272,8 @@ float ParticleCustomDecodeBits(uint bits, uint kind)
     return asfloat(bits);
 }
 float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(asuint(raw),kind); }
-float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
+)LFX"
+R"LFX(float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
 {
     if(channel>=16u) return 0.0;
     vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
@@ -265,8 +296,7 @@ vec4 ParticleSpriteRect(vec4 rect) { return rect.z>0.0 && rect.w>0.0?rect:vec4(0
 vec2 ParticleSpriteCellUv(vec2 uv, vec4 rect)
 {
     vec4 r=ParticleSpriteRect(rect);
-)LFX"
-R"LFX(    return r.xy+saturate(uv)*r.zw;
+    return r.xy+saturate(uv)*r.zw;
 }
 float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind)
 {
@@ -515,7 +545,8 @@ layout(location=7) flat out uint libera_valid;
 void main()
 {
     SpriteVaryings o=SpriteVertexMain(uint(gl_VertexIndex));
-    gl_Position=o.position;
+)LFX"
+R"LFX(    gl_Position=o.position;
     libera_uv=o.uv;
     libera_color=o.color;
     libera_current=o.current;
@@ -548,8 +579,7 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
         ivec2 texel = ivec2(int((varyings.index % 256u) * 6u), int(varyings.index / 256u));
         particle.custom0 = texelFetch(_Values, texel + ivec2(2, 0), 0);
         particle.custom1 = texelFetch(_Values, texel + ivec2(3, 0), 0);
-)LFX"
-R"LFX(        particle.custom2 = texelFetch(_Values, texel + ivec2(4, 0), 0);
+        particle.custom2 = texelFetch(_Values, texel + ivec2(4, 0), 0);
         particle.custom3 = texelFetch(_Values, texel + ivec2(5, 0), 0);
     }
     vec4 value = EvaluatePixel(varyings.uv, particle);
@@ -634,15 +664,45 @@ vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
 vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
 vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
 float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
 vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
 uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
 uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
 uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
 int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
 int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
 float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
 vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
 float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
 bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
 bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
@@ -799,7 +859,8 @@ float ParticleCustomDecodeBits(uint bits, uint kind)
     return asfloat(bits);
 }
 float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(asuint(raw),kind); }
-float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
+)LFX"
+R"LFX(float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
 {
     if(channel>=16u) return 0.0;
     vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
@@ -822,8 +883,7 @@ vec4 ParticleSpriteRect(vec4 rect) { return rect.z>0.0 && rect.w>0.0?rect:vec4(0
 vec2 ParticleSpriteCellUv(vec2 uv, vec4 rect)
 {
     vec4 r=ParticleSpriteRect(rect);
-)LFX"
-R"LFX(    return r.xy+saturate(uv)*r.zw;
+    return r.xy+saturate(uv)*r.zw;
 }
 float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind)
 {
@@ -1073,7 +1133,8 @@ layout(location=0) out vec4 libera_target;
 void main()
 {
     SpriteVaryings i;
-    i.position=gl_FragCoord;
+)LFX"
+R"LFX(    i.position=gl_FragCoord;
     i.uv=libera_uv;
     i.color=libera_color;
     i.current=libera_current;
@@ -1106,8 +1167,7 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     {
         ivec2 texel = ivec2(int((varyings.index % 256u) * 6u), int(varyings.index / 256u));
         particle.custom0 = texelFetch(_Values, texel + ivec2(2, 0), 0);
-)LFX"
-R"LFX(        particle.custom1 = texelFetch(_Values, texel + ivec2(3, 0), 0);
+        particle.custom1 = texelFetch(_Values, texel + ivec2(3, 0), 0);
         particle.custom2 = texelFetch(_Values, texel + ivec2(4, 0), 0);
         particle.custom3 = texelFetch(_Values, texel + ivec2(5, 0), 0);
     }

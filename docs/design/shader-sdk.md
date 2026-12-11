@@ -76,13 +76,13 @@
 ```
 
 - **resources**: `buffer` / `rwBuffer`（`type` が要素型）、`texture2D`（`sampler` で使うサンプラー）、`rwTexture2D`（`format`）、`texture3D`（`sampler` を付けるとフィルター付きで読める）、`rwTexture3D`（`format`）、`sampler`。3D テクスチャは Fluid 専用ではない一般の種類で、HLSL は `Texture3D<float4>` / `RWTexture3D<float4>`、GLSL は `sampler3D` / `image3D`（`imageLoad` / `imageStore` は `ivec3`）、Godot のマテリアルは `sampler3D`。読むだけのバッファは `buffer`（SRV、GLSL は `readonly`）、書くものだけを `rwBuffer` にする（UAV の上限が Unity の D3D11 で 8 本のため）。`bindingName` はエンジン側の名前を固定したいとき（Unity のインラインサンプラーなど）。
-- **constants**: 並び順が Godot の定数ブロックの配置になる。std430 で 128 バイト（Vulkan が保証する push constant の大きさ）以内なら push constant、超えたらリソースの次の番号の std140 の uniform buffer `Parameters`（一覧に番号を書く）。配列は 4 成分の型だけ（std140 と std430 で配置が同じになるため）。
+- **constants**: 並び順が Godot の定数ブロックの配置になる。std430 で 128 バイト（Vulkan が保証する push constant の大きさ）以内なら push constant、超えたらリソースの次の番号の std140 の uniform buffer `Parameters`（一覧に番号を書く）。大きさは `bool` が 4 バイト（`bool2` は 8 バイト境界、`bool3` / `bool4` は 16 バイト境界）、`float3x3` は vec4 に詰めた 3 列で 48 バイト（16 バイト境界）。配列は 16 バイトの倍数の型だけ（`float4` / `int4` / `uint4` / `bool4` / `float3x3` / `float4x4`。std140 と std430 で配置が同じになるため）。`material` では `uniform` の配列として長さ付きで宣言する。
 - **kernels**: ソースの `void <Name>Main(uint3 id)` を呼ぶ入口（`[numthreads]` / `local_size` / `#pragma kernel`）をバックエンドが作る。`formats` で、そのカーネルだけイメージ（`rwTexture2D` / `rwTexture3D`）の形式を変えられる（GLSL のイメージは形式を宣言するため。例: Fluid 2D の RenderFields は rgba32f）。
 - **profiles**: プロファイルごとに、出力先（`outputs`、バックエンドのプラグインルートからの相対パス）と、バックエンドごとの使い方（`backends`）を書く。
   - `compute`: 計算カーネル。リソースは全部宣言する。
   - `material`: 関数だけを、エンジンのマテリアル / シェーダーから使うライブラリとして出す。書き込みリソースは宣言しない。
   - `backends.<id>`: `declareResources`（false ならリソース宣言をバックエンドの断片に任せる）、`contextParams` / `contextArgs`、`before` / `after`（エンジンのコードの断片。宣言の直後 / ファイルの最後）、`inserts`（`LIBERA_INSERT(name)` の差し替え）、`loads` / `samples` / `constants`（組み込みの展開を、`{0}`, `{1}` を引数にしたテンプレートで置き換える。`material` だけ）。
-  - 断片（snippets）はエンジンの言語で書く。ポータブル規則の検査は、ソースと全バックエンド共通の `inserts` にだけかける。
+  - 断片（snippets）はエンジンの言語で書く。ポータブル規則の検査は、ソース、全バックエンド共通の `inserts`、バックエンドごとの `imports`（`.lsl`）にかける。
 - **imports**: 共有する `.lsl` を差し込む（シェーダーのルート `Runtime/Shared/Shaders/` からの相対パスでもよい。例 `"../GpuShared/GpuSupport.lsl"`）。差し込む側のモジュールのリソースと定数を使って書く。各ファイルの `LIBERA_DECLARATIONS` より前（構造体など）は宣言の前に、後ろは宣言の後に、`imports` の順で入る。差し込むファイルに `LIBERA_KERNELS` は書けない。バックエンドごとの `backends.<id>.imports` も同じ規則で、そのバックエンドの出力にだけ入る（例：`RenderTargetSprite` の godot 出力は `Procedural/PixelInterpreter.lsl` を差し込み、そのリソースと定数をバックエンドの `loads` / `constants` テンプレートで自分のものに読み替える。#131）。
 - **passes**（`raster` プロファイル）: 頂点 + ピクセルのパス。例は `Tests/Fixtures/ShaderSdk/Raster/`。
   ```json
@@ -115,7 +115,9 @@ HLSL の書き方を基本に、GLSL / gdshader と共通に書ける範囲に�
 | 捨てる | `LIBERA_DISCARD;`（ピクセルのコード） | GLSL の頂点の段では空（使われないピクセル関数もコンパイルされるため） |
 | 置き場所 | `LIBERA_DECLARATIONS`（ここにリソース宣言）、`LIBERA_INSERT(name)`（断片の差し込み）、`LIBERA_KERNELS`（以降は compute だけ） | — |
 
-GLSL 系に無い HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`、`isfinite`）は、バックエンドの前置きが HLSL と同じ意味で定義する。
+GLSL 系に無い HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`asfloat`、`isfinite`）は、バックエンドの前置きが HLSL と同じ意味で定義する。`fmod` は float の 1〜4 成分、`asuint` / `asint` / `asfloat` は float / int / uint の 1〜4 成分のどれからでも使える。
+
+`LIBERA_*` の展開は、`MapCode` と同じくコメントを飛ばす。コメントの中に書いた呼び出しはそのまま残り、呼び出しの引数の中のコメントは消える。
 
 検査（生成のたびに実行し、違反があれば生成しない）:
 
@@ -131,6 +133,8 @@ GLSL 系に無い HLSL の関数（`saturate`、`fmod`、`asuint`、`asint`、`a
 | unreal | `LiberaProceduralOperations` | UE の定数バッファの解析は、先頭が英字の名前を求める |
 | unity | `_Operations` | Unity の慣習 |
 | godot | `binding = 0`（GLSL の名前は `_Operations`） | RenderingDevice は番号でつなぐ |
+
+1 つの出力が複数のパスやカーネルを持つとき（Unity の ShaderLab、Godot のカーネルごと・段ごとの GLSL）、一覧はその全部をまとめたもの。同じ名前が別のパスやカーネルで違う名前や番号になるモジュールは生成しない（エンジンは名前を 1 ファイルに 1 回だけつなぐため）。
 
 ## 4. バックエンドの契約
 
@@ -167,8 +171,9 @@ public interface IShaderBackend
   - 規則の検査
   - 生成が毎回同じになること
   - 生成済みファイルが最新であること（`--verify`）
-  - HLSL の出力（unreal / unity）を DXC（Windows SDK の `dxc.exe`）でコンパイルすること（DXC が無ければ省略と表示）。HLSL 2018 と、Unreal の SM6 が使う HLSL 2021 の両方で通す（2021 を知らない古い DXC なら 2018 だけ）。2021 では `?:` の条件にベクトルを使えない
-- GLSL / gdshader の出力: `--shader-sdk-godot <Godot の実行ファイル>`。Godot（Vulkan）を起動し、GLSL は `RenderingDevice.shader_compile_spirv_from_source`、gdshader は `Shader.code` でコンパイルする。わざと壊した canary がエラーになることも確かめる（エンジンの起動なので、実行は許可を取ってから。CI では動かさない）。
+  - HLSL の出力（unreal / unity）を DXC（Windows SDK の `dxc.exe`。いちばん新しい Windows Kit のもの、または `LIBERAFX_DXC`）でコンパイルすること。手元で DXC が無ければ省略と表示する。CI は `LIBERAFX_REQUIRE_DXC=1` を付けて動かし、DXC が無い（または HLSL 2021 を知らない）と失敗にする。HLSL 2018 と、Unreal の SM6 が使う HLSL 2021 の両方で通す（2021 を知らない古い DXC なら 2018 だけ）。2021 では `?:` の条件にベクトルを使えない
+- GLSL / gdshader の出力: `--shader-sdk-godot <Godot の実行ファイル>`。Godot（Vulkan）を起動し、GLSL は `RenderingDevice.shader_compile_spirv_from_source`、gdshader は `Shader.code` でコンパイルする。わざと壊した canary がエラーになることも確かめる。手元ではエンジンの起動なので、実行は許可を取ってから。CI は別のジョブ（`shader-sdk-godot`、ubuntu-24.04）で Godot 4.7.2 の Linux 版を取ってきてキャッシュし、GPU の無いランナーでは Mesa のソフトウェア Vulkan（lavapipe）と仮想ディスプレイ（xvfb）で動かす。
+  - 試験用モジュール `Tests/Fixtures/ShaderSdk/Dialect/`（Godot だけ）: コメントの中の呼び出し、material の定数配列、`float3x3` と `bool3` の定数、2 / 3 成分の `fmod` と型の読み替え、2 つのカーネルで 1 つにまとまるバインドを、`--shader-sdk` で生成結果を、`--shader-sdk-godot` で実際のコンパイルを確かめる。
   - Godot は、動的なベクトルの添字（`v[c]` など）を含むマテリアルで `OpVectorExtractDynamic is not supported yet.` を出す。SDK 以前の手書きの版でも同じ数だけ出るもので、エラーではない。
 - エンジンのテスト: 移したモジュールは、そのモジュールを使う既存の自動テストで確かめる（Unreal を先に）。
 
@@ -217,3 +222,4 @@ public interface IShaderBackend
   - Unity のつなぎ: エフェクトごとの compute とメタデータをやめ、共通インタープリターの `Resources/LiberaGpuParticle.compute`（`Simulate`）と `LiberaGpuRenderGraph.compute`（`Render`）をランタイムごとに複製して使う。プログラムは配信の JSON（`LiberaGpuProgram.Parse`）。Unity の HLSL ダイアレクトはインラインのサンプラー（`_linear_clamp` 付きの名前）を使う。`Tools/GpuFixtureGenerator` は削除し、低レベルの確認の配信は `Tests -- --unity-gpu-fixtures`、数学 / ノイズ / FlowMap は `LiberaGpuInterpreterProbe` で `.lgpk` を実行する。前から壊れていた点も直した: 受け取り確認のカーネル名（`Seal`）、選んだフレームの描画の登録、D3D12 で `_Operations` が空だと描画が飛ばされる件、古いフィクスチャ。
   - CPU パーティクル: Unity（C ABI の `libera_render_graph_*`）と Godot（Core の `RenderGraphEvaluator`）とも、ペイロードの `renderGraph` を評価して四角形の角（中心、右、上、大きさ、色）を作る。`billboard` フラグは廃止。Godot は MultiMesh の各インスタンスの変換に角を入れ、エンジンの Billboard とシェーダーの owner 行列をやめた。
   - 確認: Unity 7000.0.0a16 の `LiberaGpuVerification`（D3D11 / D3D12）、Scoped、PlayMode（選んだフレームの確認は D3D12）、MathNoise、ParticleSprite カメラ 5 件、Fluid2D 全部、ParticleMaterial（CPU / GPU）。Godot の `particle_material_smoke`（Forward+ / Mobile）、`cpu_render_submission_smoke`（停止後の確認を、常に入る `simulation_*` キーに合わせて直した）、`sprite_smoke`。未実行: Unity の `LiberaFxSpawnableGpuIntegrationVerification` と Godot の `nested_cpu_render_smoke`（フィクスチャを作る手段が今はない）。
+- **#143（2026-12-11、レビューの指摘の修正）:** `ExpandCalls` がコメントを飛ばす。GLSL の material の定数配列、`float3x3` と `bool2..4` の定数ブロックの大きさ、前置きの `fmod`（2 / 3 成分）と `asuint` / `asint` / `asfloat`（全成分数）。Unity の ShaderLab と Godot の出力で、パス・カーネルごとのバインドを上書きせずにまとめる（食い違えば失敗）。バックエンドの `imports` もポータブル規則で検査する。CI は DXC を必須にし、`--shader-sdk-godot` を別ジョブで動かす。`--shader-sdk-godot` は Distortion と Sprite material の gdshader を呼ぶ段の関数が無く失敗していたので、HLSL の検査と同じ呼び出しを足した。
