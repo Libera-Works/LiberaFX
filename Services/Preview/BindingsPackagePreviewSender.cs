@@ -7,7 +7,9 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Preview;
 
-internal sealed class UnityPackagePreviewSender
+// Package preview for the "packageWithBindings" framing (EnginePreview): "LFXU", the resource bindings JSON, then
+// the LFXP package; Editor Send goes out as the engine's signal control.
+internal sealed class BindingsPackagePreviewSender(string signalControl = "unity_preview_signals")
 {
     private const int MaxFrameBytes = 16 * 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -27,18 +29,18 @@ internal sealed class UnityPackagePreviewSender
             if (publication.SignalRequestSequence != _signalSequence)
             {
                 if (!_loaded)
-                    throw new NotSupportedException("Unity WSS package preview has no loaded program for Editor Send.");
+                    throw new NotSupportedException("Package preview has no loaded program for Editor Send.");
                 var requests = publication.SignalRequests
                     .Where(request => request.Sequence > _signalSequence).ToArray();
                 if (publication.SignalRequestSequence < _signalSequence ||
                     publication.SignalRequestSequence - _signalSequence != requests.Length ||
                     requests.Length > 32 ||
                     requests.Where((request, index) => request.Sequence != _signalSequence + index + 1).Any())
-                    throw new InvalidDataException("Preview Send history exceeded its bounded window; reconnect the Unity preview before sending again.");
+                    throw new InvalidDataException("Preview Send history exceeded its bounded window; reconnect the preview before sending again.");
                 _signalSequence = publication.SignalRequestSequence;
                 var signalPayload = JsonSerializer.SerializeToUtf8Bytes(new
                 {
-                    type = "unity_preview_signals",
+                    type = signalControl,
                     requests = requests.Select(request => new { nodeId = request.NodeId.ToString("D") })
                 }, JsonOptions);
                 return new(CompiledPreviewProtocol.CreateControl(signalPayload), CompiledPreviewKind.Control, publication);
@@ -51,7 +53,7 @@ internal sealed class UnityPackagePreviewSender
 
         if (SkeletalPoseSchema.ContainsSource(publication.Graph))
         {
-            throw new NotSupportedException("Unity WSS package preview does not support SOURCE skeletal poses.");
+            throw new NotSupportedException("Package preview does not support SOURCE skeletal poses.");
         }
         if (!force && _loaded && _last is { } prev &&
             prev.DocumentId == publication.DocumentId &&
@@ -79,7 +81,7 @@ internal sealed class UnityPackagePreviewSender
         if (metadata.Length > CompiledPreviewProtocol.MaxSceneBytes ||
             (long)metadata.Length + bytes.Length + 8 + CompiledPreviewProtocol.HeaderSize > MaxFrameBytes)
         {
-            throw new InvalidDataException("Unity preview package exceeds the transport limit.");
+            throw new InvalidDataException("The preview package exceeds the transport limit.");
         }
         var payload = new byte[8 + metadata.Length + bytes.Length];
         "LFXU"u8.CopyTo(payload);

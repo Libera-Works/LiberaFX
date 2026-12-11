@@ -2460,7 +2460,7 @@
       "paths": [
         "Services/Preview/CompiledPreviewProtocol.cs",
         "Services/Preview/EditorNativeHostSession.cs",
-        "Services/Preview/GodotPackagePreviewSender.cs",
+        "Services/Preview/PackagePreviewSender.cs",
         "Services/Preview/NativeSpawnableSession.cs",
         "Services/Preview/PackageParameterDelta.cs",
         "Services/Preview/PreviewConnectionInvitation.cs",
@@ -2468,7 +2468,7 @@
         "Services/Preview/PreviewHost.cs",
         "Services/Preview/PreviewNativeLibrary.cs",
         "Services/Preview/PreviewProtocol.cs",
-        "Services/Preview/UnityPackagePreviewSender.cs",
+        "Services/Preview/BindingsPackagePreviewSender.cs",
         "Services/Preview/ViewerDiscovery.cs",
         "ViewModels/Panels/PreviewPaneViewModel.cs",
         "Views/Panels/PreviewPaneView*",

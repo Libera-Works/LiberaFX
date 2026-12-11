@@ -283,7 +283,7 @@ internal static class PreviewProtocolTests
                 throw new InvalidOperationException("FCurve delta does not match the Core wire contract.");
             }
         }
-        var curveSender = new GodotPackagePreviewSender();
+        var curveSender = new PackagePreviewSender();
         var curveInitial = new PreviewPublication(1, "curve", curveBefore, GraphNodeDefinition.All);
         var curveFirst = curveSender.Prepare(curveInitial, false)!;
         curveSender.Sent(curveFirst);

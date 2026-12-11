@@ -8,8 +8,9 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Preview;
 
-// Per-connection package preview sender.
-internal sealed class GodotPackagePreviewSender
+// Per-connection package preview sender for the "package" framing (EnginePreview): each Program frame is the
+// LFXP package; Editor Send goes out as the engine's signal control.
+internal sealed class PackagePreviewSender(string signalControl = "godot_preview_signals")
 {
     private const int MaxPackageBytes = 16 * 1024 * 1024 - CompiledPreviewProtocol.HeaderSize;
     private const int MaxSignalRequests = 32;
@@ -30,7 +31,7 @@ internal sealed class GodotPackagePreviewSender
         if (sameSignalStream && _signalSequence != publication.SignalRequestSequence)
         {
             if (_good is null || !SameGraph(_good, publication))
-                return Error(publication, "Godot package preview has no successfully loaded program for Editor Send.");
+                return Error(publication, "Package preview has no successfully loaded program for Editor Send.");
             var requests = publication.SignalRequests
                 .Where(request => request.Sequence > _signalSequence).ToArray();
             if (publication.SignalRequestSequence < _signalSequence ||
@@ -38,13 +39,13 @@ internal sealed class GodotPackagePreviewSender
                 requests.Length > MaxSignalRequests ||
                 requests.Where((request, index) => request.Sequence != _signalSequence + index + 1).Any())
                 return Error(publication,
-                    "Preview Send history exceeded its bounded window; reconnect the Godot preview before sending again.");
+                    "Preview Send history exceeded its bounded window; reconnect the preview before sending again.");
 
             try
             {
                 var payload = JsonSerializer.SerializeToUtf8Bytes(new
                 {
-                    type = "godot_preview_signals",
+                    type = signalControl,
                     sequence = publication.Sequence.ToString(CultureInfo.InvariantCulture),
                     timeSeconds = PlaybackTime(publication),
                     baseSequence = _signalSequence.ToString(CultureInfo.InvariantCulture),
@@ -78,7 +79,7 @@ internal sealed class GodotPackagePreviewSender
         try
         {
             if (SkeletalPoseSchema.ContainsSource(publication.Graph))
-                throw new NotSupportedException("Godot package preview does not support SOURCE skeletal poses.");
+                throw new NotSupportedException("Package preview does not support SOURCE skeletal poses.");
             var hasCpuRibbon = ParticleTopology.DescribeDrafts(publication.Graph)
                 .Any(draft => draft.Backend == ParticleTopologyBackend.CPU &&
                               draft.Settings.Kind != ParticleTopologySettingsKind.Draft);
@@ -105,7 +106,7 @@ internal sealed class GodotPackagePreviewSender
                 }, resourceContext: resources);
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (bytes.Length > MaxPackageBytes)
-                throw new InvalidDataException("Godot preview package exceeds the 16 MiB packet limit.");
+                throw new InvalidDataException("The preview package exceeds the 16 MiB packet limit.");
             return CompiledPreviewProtocol.CreatePayload(publication, CompiledPreviewKind.Program, bytes, 0);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
@@ -137,10 +138,10 @@ internal sealed class GodotPackagePreviewSender
         var playback = publication.Playback;
         if (playback is null) return 0;
         if (!double.IsFinite(playback.FramesPerSecond) || playback.FramesPerSecond <= 0)
-            throw new InvalidDataException("Godot package preview needs a positive finite playback frame rate.");
+            throw new InvalidDataException("Package preview needs a positive finite playback frame rate.");
         var time = playback.Frame / playback.FramesPerSecond;
         if (!double.IsFinite(time) || time < 0)
-            throw new InvalidDataException("Godot package preview needs a finite non-negative playback time.");
+            throw new InvalidDataException("Package preview needs a finite non-negative playback time.");
         return time;
     }
 

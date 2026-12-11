@@ -439,10 +439,11 @@ To exchange values and Signals with the game without code inside the effect, see
 
 ```json
 { "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
-  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/" }
+  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/",
+  "preview": { "capability": "myenginePackagePreview", "framing": "package", "signalControl": "myengine_preview_signals" } }
 ```
 
-`id` matches the engine name reported by the plugin, `fileSuffix` names its exported packages (`Fire.myengine.lfxp`), and `binding` is `path` or `engine`. Project node JSON definitions can also mark parameters with `"advanced": true` to keep them in the Inspector's advanced section.
+`id` matches the engine name reported by the plugin, `fileSuffix` names its exported packages (`Fire.myengine.lfxp`), `binding` is `path` or `engine`, and the optional `preview` tells the editor how to send live package preview to it ([details](custom-engine.md#engine-definition)). Project node JSON definitions can also mark parameters with `"advanced": true` to keep them in the Inspector's advanced section.
 
 See the [SDK distribution reference](https://github.com/Libera-Works/LiberaFX/blob/main/docs/sdk-distribution.md#project-defined-nodes-in-spawnable-packages)
 for registration steps, working code examples, and the supported verification

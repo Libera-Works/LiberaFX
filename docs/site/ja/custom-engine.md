@@ -55,18 +55,26 @@ ctest --test-dir build -C Release
 - エンジンが CMake を使わないときは、CMake のリスト（`Runtime/CMakeLists.txt` と、そこから読み込む `*.cmake`）にあるソースを自分のビルドでコンパイルします。Unreal のプラグインは Core のファイル 1 つにつきラッパーの `.cpp` を 1 つ置いてこれをしています。C++17 以上でそれらのファイルをコンパイルできるビルドシステムなら何でもかまいません。
 - 新しいコンパイラーやプラットフォームでは、まずネイティブテスト（`Runtime/tests`、約 80 本）を流してください。エンジンは要りません。
 
-## ステップ 2：エディターにエンジンを登録する
+## ステップ 2：エディターにエンジンを登録する {#engine-definition}
 
 エディターは JSON ファイルでエンジンを知ります。組み込みは `Assets/Engines/unreal.json`、`unity.json`、`godot.json` です。自分のエンジンは `%LOCALAPPDATA%\LiberaFx\Engines\`（または `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines\`）に置きます。
 
 ```json
 { "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
-  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/" }
+  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/",
+  "preview": { "capability": "myenginePackagePreview", "framing": "package", "signalControl": "myengine_preview_signals" } }
 ```
 
 - `id` は、アダプターが接続するときに名乗るエンジン名です（[ライブプレビュー](#live-preview) を参照）。
 - `fileSuffix` は書き出すパッケージの名前になります：`Fire.myengine.lfxp`。パッケージは対象エンジンを記録しているので、インポーターはほかのエンジン向けのパッケージを拒否してください。組み込みの 3 つのインポーターもそうしています。対象エンジンは `libera_package_read_info`（`LbInteropPackage.h`：対象エンジン、パッケージの版、テンプレートと Game I/O のポートの数、フラグ）か、C++ なら `loadSpawnablePackage` の `targetEngine` で読みます。ヘッダーを自分で読まないでください。
 - `binding` は `path`（アセットをパス文字列で参照し、`pathPrefix` を付ける）か `engine`（エンジンが不透明な識別子を解決する）です。
+- `preview`（任意）は、[ライブプレビュー](#live-preview) があなたのエンジンへどう届くかを決めます。
+  - `capability`：パッケージプレビューを求める hello の機能名。
+  - `framing`：`package` なら Program フレームの中身はパッケージ。`packageWithBindings` なら `LFXU`、リソースのバインディング JSON、パッケージの順。
+  - `signalControl`：Editor Send を運ぶ制御メッセージの名前。
+  - `projectResources: false`：プロジェクト単位のリソースを解決できないエンジン。
+  - `parameterDeltaCapability`：パラメーターの差分を、この機能も名乗ったクライアントにだけ送る。
+  - これがなければ、エディターはパッケージを送りません。
 
 パッケージはエディターの書き出しかコンバーターで作ります（[一括変換](batch-conversion.md)）。エフェクトはエンジンのアセット（マテリアル、メッシュ、テクスチャ）を **識別子の文字列** で参照し、パッケージはその中身を解釈しません。解決するのはアダプターです。リポジトリの `docs/design/engine-resources.md` と `docs/asset-references.md` を参照してください。
 
@@ -178,5 +186,5 @@ GPU パーティクルは、エフェクトごとにシェーダーをコンパ�
 
 - **GPU プログラムの JSON**（GPU レンダラーの割り当てとトポロジーの描画）は、まだアダプターごとにパースしています。レンダー設定は Core が記述します。組み込みの 3 つのアダプターは、`describeRender` へ移る途中なので、まだ自前のレンダー設定の読み取りを持っています。
 - **描画順とバウンズをエンジンの並べ替えとカリングに渡す部分** は、各アダプターのエンジン側のコードです。その元になる規則（並べるためのずらし、バウンズの箱）、カメラのビュー、持ち主の不連続、`QueueRejected` の再試行、発生の時間窓は Core にあり（`FrameInputs`、`LbDrawPlacement.h`）、組み込みの 3 つのアダプターもそれを使っています。
-- **ライブプレビュー** は、エディターが組み込み 3 エンジンのパッケージプレビューの機能名を名指ししています。4 つ目のエンジンは、エディターを変えないとパッケージプレビューを使えません。**Live Game**（動いているゲームのデバッグ）は Unity と Unreal にだけあり、Core に共通の通信路はありません。
+- **Live Game**（動いているゲームのデバッグ）は Unity と Unreal にだけあり、Core に共通の通信路はありません。
 - Unreal のビルドは、ファイルごとのラッパーで Core をコンパイルします。Core に `.cpp` を足したらラッパーも足してください（CMake のビルドだけでは足りないことに気づけません）。`-DLIBERAFX_CXX_STANDARD=20` でビルドすると、C++20 でだけ壊れる箇所を Unreal のビルドより先に見つけられます。

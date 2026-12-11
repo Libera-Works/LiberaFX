@@ -26,7 +26,7 @@ internal static class CompiledPreviewProtocolTests
         var snapshot = graph.CreateSnapshot();
         PreviewPublication Publication(long sequence, GraphSnapshot value) =>
             new(sequence, "package", value, GraphNodeDefinition.All, new(true, 30, 60, 0, 120, true));
-        var sender = new GodotPackagePreviewSender();
+        var sender = new PackagePreviewSender();
         var first = sender.Prepare(Publication(1, snapshot), false)!;
         Require(first.Kind == CompiledPreviewKind.Program && first.Bytes.AsSpan(48, 4).SequenceEqual("LFXP"u8),
             "Program must contain an LFXP package.");

@@ -419,10 +419,11 @@ Godot と Unity は、ブロックのすべてを Libera 共通の合成シェ�
 
 ```json
 { "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
-  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/" }
+  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/",
+  "preview": { "capability": "myenginePackagePreview", "framing": "package", "signalControl": "myengine_preview_signals" } }
 ```
 
-`id` はプラグインが接続時に名乗るエンジン名、`fileSuffix` は出力パッケージ名（`Fire.myengine.lfxp`）、`binding` は `path` または `engine` です。また、プロジェクト固有ノードの JSON 定義ではパラメーターに `"advanced": true` を設定すると Inspector の詳細欄へ分けられます。
+`id` はプラグインが接続時に名乗るエンジン名、`fileSuffix` は出力パッケージ名（`Fire.myengine.lfxp`）、`binding` は `path` または `engine` です。省略できる `preview` は、ライブのパッケージプレビューをどう送るかをエディターに伝えます（[詳細](custom-engine.md#engine-definition)）。また、プロジェクト固有ノードの JSON 定義ではパラメーターに `"advanced": true` を設定すると Inspector の詳細欄へ分けられます。
 
 登録手順、コード例、検証範囲は
 [SDK 配布リファレンス（英語）](https://github.com/Libera-Works/LiberaFX/blob/main/docs/sdk-distribution.md#project-defined-nodes-in-spawnable-packages)

@@ -1,3 +1,4 @@
+using LiberaFx.Models.Graph;
 using System.Globalization;
 using System.Text.Json;
 
@@ -320,28 +321,53 @@ public sealed class PreviewTelemetryStore
                 var ids = Array(root, "nodeIds", 64).EnumerateArray().Select(GuidValue).ToArray();
                 if (ids.Distinct().Count() != ids.Length) throw new InvalidOperationException("Duplicate watch IDs.");
                 break;
-            case "godot_preview_signals":
-                if (root.EnumerateObject().Count() != 5)
-                    throw new InvalidOperationException("Invalid Godot signal control.");
-                var sequence = NonnegativeSequence(root.GetProperty("sequence"));
-                var baseSequence = NonnegativeSequence(root.GetProperty("baseSequence"));
-                var timeSeconds = Finite(root.GetProperty("timeSeconds"));
-                var requests = Array(root, "requests", 32).EnumerateArray().ToArray();
-                if (sequence < 0 || baseSequence < 0 || baseSequence > long.MaxValue - requests.Length ||
-                    !double.IsFinite(timeSeconds) || timeSeconds < 0 || requests.Length is < 1 or > 32)
-                    throw new InvalidOperationException("Invalid Godot signal control values.");
-                foreach (var request in requests)
-                {
-                    ValidateObject(request);
-                    if (request.EnumerateObject().Count() != 2 ||
-                        NonnegativeSequence(request.GetProperty("sequence")) != ++baseSequence)
-                        throw new InvalidOperationException("Invalid Godot signal request sequence.");
-                    _ = GuidValue(request.GetProperty("nodeId"));
-                }
-                if (baseSequence > sequence)
-                    throw new InvalidOperationException("Godot signal requests exceed their publication sequence.");
+            default:
+                // Editor Send: each engine definition names its signal control; its framing fixes the shape.
+                var type = root.GetProperty("type").GetString();
+                var preview = EngineTargets.Definitions.Select(engine => engine.Preview)
+                    .FirstOrDefault(item => item?.SignalControl == type) ??
+                    throw new InvalidOperationException("Unknown preview control.");
+                if (preview.Framing == EnginePreview.PackageWithBindings) ValidateBindingsSignals(root);
+                else ValidatePackageSignals(root);
                 break;
-            default: throw new InvalidOperationException("Unknown preview control.");
+        }
+    }
+
+    // Editor Send of the "package" framing: sequence, playback time, base sequence and numbered requests.
+    private static void ValidatePackageSignals(JsonElement root)
+    {
+        if (root.EnumerateObject().Count() != 5)
+            throw new InvalidOperationException("Invalid signal control.");
+        var sequence = NonnegativeSequence(root.GetProperty("sequence"));
+        var baseSequence = NonnegativeSequence(root.GetProperty("baseSequence"));
+        var timeSeconds = Finite(root.GetProperty("timeSeconds"));
+        var requests = Array(root, "requests", 32).EnumerateArray().ToArray();
+        if (sequence < 0 || baseSequence < 0 || baseSequence > long.MaxValue - requests.Length ||
+            !double.IsFinite(timeSeconds) || timeSeconds < 0 || requests.Length is < 1 or > 32)
+            throw new InvalidOperationException("Invalid signal control values.");
+        foreach (var request in requests)
+        {
+            ValidateObject(request);
+            if (request.EnumerateObject().Count() != 2 ||
+                NonnegativeSequence(request.GetProperty("sequence")) != ++baseSequence)
+                throw new InvalidOperationException("Invalid signal request sequence.");
+            _ = GuidValue(request.GetProperty("nodeId"));
+        }
+        if (baseSequence > sequence)
+            throw new InvalidOperationException("Signal requests exceed their publication sequence.");
+    }
+
+    // Editor Send of the "packageWithBindings" framing: the requests only.
+    private static void ValidateBindingsSignals(JsonElement root)
+    {
+        if (root.EnumerateObject().Count() != 2) throw new InvalidOperationException("Invalid signal control.");
+        var requests = Array(root, "requests", 32).EnumerateArray().ToArray();
+        if (requests.Length is < 1 or > 32) throw new InvalidOperationException("Invalid signal control values.");
+        foreach (var request in requests)
+        {
+            ValidateObject(request);
+            if (request.EnumerateObject().Count() != 1) throw new InvalidOperationException("Invalid signal request.");
+            _ = GuidValue(request.GetProperty("nodeId"));
         }
     }
 

@@ -4,5 +4,11 @@
   "fileSuffix": "godot",
   "bindingFormat": "godot.res-path.v1",
   "binding": "path",
-  "pathPrefix": "res://"
+  "pathPrefix": "res://",
+  "preview": {
+    "capability": "godotPackagePreview",
+    "framing": "package",
+    "signalControl": "godot_preview_signals",
+    "projectResources": false
+  }
 }

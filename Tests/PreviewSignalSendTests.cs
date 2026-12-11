@@ -257,7 +257,8 @@ internal static class PreviewSignalSendTests
         object AddClient(bool packagePreview)
         {
             var type = typeof(PreviewHost).GetNestedType("PreviewClient", BindingFlags.NonPublic)!;
-            var client = Activator.CreateInstance(type, [packagePreview])!;
+            // The query flag of an engine's package preview (here Godot's), as PreviewHost reads it.
+            var client = Activator.CreateInstance(type, [packagePreview ? EngineTargets.Require("Godot") : null])!;
             clients.Add(Guid.NewGuid(), client);
             return client;
         }

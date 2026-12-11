@@ -4,5 +4,11 @@
   "fileSuffix": "unreal",
   "bindingFormat": "unreal.object-path",
   "binding": "path",
-  "pathPrefix": "/"
+  "pathPrefix": "/",
+  "preview": {
+    "capability": "unrealPackagePreview",
+    "framing": "package",
+    "signalControl": "godot_preview_signals",
+    "parameterDeltaCapability": "parameterDeltaV1"
+  }
 }

@@ -207,10 +207,7 @@ public sealed class PreviewHost : IDisposable
         }
         lock (_sync)
         {
-            if (!_clients.Any(entry => entry.Value.PackagePreview ||
-                    _assets?.Supports(entry.Key, "godotPackagePreview") == true ||
-                    _assets?.Supports(entry.Key, "unityPackagePreview") == true ||
-                    _assets?.Supports(entry.Key, "unrealPackagePreview") == true) ||
+            if (!_clients.Any(entry => PreviewEngine(entry.Key, entry.Value) is not null) ||
                 _latest is null || _latest.DocumentId != _model.ActiveDocument?.Id)
             {
                 SetSignalStatus("Editor.SignalSend.CompiledClientRequired");
@@ -293,7 +290,8 @@ public sealed class PreviewHost : IDisposable
             return;
         }
         var id = Guid.NewGuid();
-        var client = new PreviewClient(context.Request.Query["godotPackagePreview"] == "1");
+        // A client may ask for package preview before its hello with the query flag <capability>=1.
+        var client = new PreviewClient(EngineTargets.FindPreview(capability => context.Request.Query[capability] == "1"));
         try
         {
             using var socket = await context.WebSockets.AcceptWebSocketAsync();
@@ -301,7 +299,7 @@ public sealed class PreviewHost : IDisposable
             lock (_sync)
             {
                 _clients.Add(id, client);
-                if (_latest is not null && client.PackagePreview)
+                if (_latest is not null && client.QueryPreview is not null)
                     client.Channel.Writer.TryWrite(_latest);
             }
             UpdateClientCount();
@@ -342,8 +340,9 @@ public sealed class PreviewHost : IDisposable
 
     private async Task SendAsync(WebSocket socket, Guid id, PreviewClient client, CancellationToken cancellation)
     {
-        var godotPackage = new GodotPackagePreviewSender();
-        var unityPackage = new UnityPackagePreviewSender();
+        EngineDefinition? senderEngine = null;
+        var package = new PackagePreviewSender();
+        var bindingsPackage = new BindingsPackagePreviewSender();
         GraphSnapshot? resourceGraph = null;
         ResourceIdentityRenderContext? resourceContext = null;
         var resourceFailed = false;
@@ -354,10 +353,9 @@ public sealed class PreviewHost : IDisposable
         string? lastLoggedError = null;
         await foreach (var publication in client.Channel.Reader.ReadAllAsync(cancellation))
         {
-            var godotPreview = client.PackagePreview || _assets?.Supports(id, "godotPackagePreview") == true;
-            var unityPreview = !godotPreview && _assets?.Supports(id, "unityPackagePreview") == true;
-            var unrealPreview = !godotPreview && !unityPreview && _assets?.Supports(id, "unrealPackagePreview") == true;
-            if (!godotPreview && !unityPreview && !unrealPreview)
+            // The engine definition JSON says how this client takes package preview (EnginePreview).
+            var engineDefinition = PreviewEngine(id, client);
+            if (engineDefinition?.Preview is not { } preview)
             {
                 if (!unsupportedReported && (_assets?.Supports(id, "rendering") == true ||
                     _assets?.Supports(id, "gpuParticles") == true))
@@ -370,6 +368,13 @@ public sealed class PreviewHost : IDisposable
                 continue;
             }
             unsupportedReported = false;
+            if (!ReferenceEquals(senderEngine, engineDefinition))
+            {
+                senderEngine = engineDefinition;
+                package = new PackagePreviewSender(preview.SignalControl);
+                bindingsPackage = new BindingsPackagePreviewSender(preview.SignalControl);
+            }
+            var withBindings = preview.Framing == EnginePreview.PackageWithBindings;
             var force = Interlocked.Exchange(ref client.ForceSnapshot, 0) != 0;
             if (displayedDocument is not null && displayedDocument != publication.DocumentId)
             {
@@ -392,16 +397,14 @@ public sealed class PreviewHost : IDisposable
                                       draft.Settings.Kind != ParticleTopologySettingsKind.Draft);
                     if (hasRibbon)
                     {
-                        if (godotPreview)
+                        if (!preview.ProjectResources)
                             throw new InvalidDataException("This package preview backend does not resolve project-scoped resources.");
                         resourceContext = await PreviewResourceBindings.ResolveUnrealRibbonEffectAsync(publication.Graph, _assets!, id, cancellation);
                     }
                     else if (PreviewResourceBindings.HasMappings(publication.Graph))
                     {
                         // #97: the assets recorded for this peer's engine; slots without one keep their value.
-                        var engine = (godotPreview ? "Godot" : unityPreview ? "Unity" : unrealPreview ? "Unreal" : null) ??
-                            _telemetry?.Clients().FirstOrDefault(peer => peer.ClientId == id)?.Engine ??
-                            throw new InvalidDataException("The preview peer did not report its engine.");
+                        var engine = engineDefinition.Id;
                         resourceContext = EnginePackageExport.PreviewContext(publication.Graph, engine,
                             _assets?.CachedProject(id)?.Project);
                     }
@@ -411,9 +414,10 @@ public sealed class PreviewHost : IDisposable
                     continue;
                 }
                 var supportsCurveDelta = _assets?.Supports(id, "fcurveDeltaV1") == true;
-                var supportsParameterDelta = !unrealPreview || _assets?.Supports(id, "parameterDeltaV1") == true;
-                message = unityPreview ? unityPackage.Prepare(publication, force, resourceContext, supportsCurveDelta) :
-                    godotPackage.Prepare(publication, force, resourceContext, supportsCurveDelta, supportsParameterDelta);
+                var supportsParameterDelta = preview.ParameterDeltaCapability is not { } deltaCapability ||
+                    _assets?.Supports(id, deltaCapability) == true;
+                message = withBindings ? bindingsPackage.Prepare(publication, force, resourceContext, supportsCurveDelta) :
+                    package.Prepare(publication, force, resourceContext, supportsCurveDelta, supportsParameterDelta);
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or
                 TimeoutException or JsonException or ArgumentException or NotSupportedException)
@@ -440,14 +444,8 @@ public sealed class PreviewHost : IDisposable
                     }
                 }
                 await SendSerializedAsync(socket, client, message.Bytes, WebSocketMessageType.Binary, cancellation);
-                if (unityPreview)
-                {
-                    unityPackage.Sent(message);
-                }
-                else
-                {
-                    godotPackage.Sent(message);
-                }
+                if (withBindings) bindingsPackage.Sent(message);
+                else package.Sent(message);
             }
             if (publication.Playback is { } tierPlayback && (tierPlayback.QualityTier != lastQuality ||
                     message?.Kind == CompiledPreviewKind.Program && tierPlayback.QualityTier >= 0))
@@ -517,9 +515,7 @@ public sealed class PreviewHost : IDisposable
                 if (type.GetString() != "resync")
                 {
                     if (type.GetString() == "package_preview_ack" &&
-                        (client.PackagePreview || _assets?.Supports(id, "godotPackagePreview") == true ||
-                         _assets?.Supports(id, "unityPackagePreview") == true ||
-                         _assets?.Supports(id, "unrealPackagePreview") == true) &&
+                        PreviewEngine(id, client) is not null &&
                         request.RootElement.EnumerateObject().Count() == 2 &&
                         request.RootElement.TryGetProperty("programSequence", out var sequence) &&
                         sequence.TryGetInt64(out var acknowledged) && acknowledged >= 0)
@@ -533,9 +529,7 @@ public sealed class PreviewHost : IDisposable
                     UpdateClientCount();
                     if (type.GetString() == "hello" &&
                         (_assets?.Supports(id, "rendering") == true || _assets?.Supports(id, "gpuParticles") == true ||
-                         !client.PackagePreview && (_assets?.Supports(id, "godotPackagePreview") == true ||
-                            _assets?.Supports(id, "unityPackagePreview") == true ||
-                            _assets?.Supports(id, "unrealPackagePreview") == true)))
+                         client.QueryPreview is null && PreviewEngine(id, client) is not null))
                     {
                         lock (_sync)
                         {
@@ -557,9 +551,13 @@ public sealed class PreviewHost : IDisposable
         }
     }
 
-    private sealed class PreviewClient(bool packagePreview)
+    // The engine whose package preview this client takes: asked for with the query flag, or announced in its hello.
+    private EngineDefinition? PreviewEngine(Guid id, PreviewClient client) =>
+        client.QueryPreview ?? EngineTargets.FindPreview(capability => _assets?.Supports(id, capability) == true);
+
+    private sealed class PreviewClient(EngineDefinition? queryPreview)
     {
-        public bool PackagePreview { get; } = packagePreview;
+        public EngineDefinition? QueryPreview { get; } = queryPreview;
         public int ForceSnapshot;
         public SemaphoreSlim SendGate { get; } = new(1, 1);
         public SemaphoreSlim ControlSlots { get; } = new(16, 16);

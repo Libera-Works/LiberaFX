@@ -3,5 +3,10 @@
   "displayName": "Unity",
   "fileSuffix": "unity",
   "bindingFormat": "unity.asset-guid-local-id.v1",
-  "binding": "engine"
+  "binding": "engine",
+  "preview": {
+    "capability": "unityPackagePreview",
+    "framing": "packageWithBindings",
+    "signalControl": "unity_preview_signals"
+  }
 }

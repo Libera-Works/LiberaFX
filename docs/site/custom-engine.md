@@ -55,18 +55,20 @@ ctest --test-dir build -C Release
 - If your engine does not use CMake, compile the sources the CMake lists name (`Runtime/CMakeLists.txt` and the `*.cmake` files it includes) in your own build. The Unreal plugin does this with one wrapper `.cpp` per Core file; any build system that compiles those files with C++17 or later works.
 - Run the native tests (`Runtime/tests`, about 80 programs) on every new compiler and platform before anything else. They need no engine.
 
-## Step 2: register the engine in the editor
+## Step 2: register the engine in the editor {#engine-definition}
 
 The editor learns about engines from JSON files. The built-in ones are `Assets/Engines/unreal.json`, `unity.json` and `godot.json`; add yours to `%LOCALAPPDATA%\LiberaFx\Engines\` (or `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines\`):
 
 ```json
 { "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
-  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/" }
+  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/",
+  "preview": { "capability": "myenginePackagePreview", "framing": "package", "signalControl": "myengine_preview_signals" } }
 ```
 
 - `id` is the engine name your adapter reports when it connects (see [Live preview](#live-preview)).
 - `fileSuffix` names exported packages: `Fire.myengine.lfxp`. A package records its target engine; your importer should refuse packages made for another engine, as the three built-in importers do. Read it with `libera_package_read_info` (`LbInteropPackage.h`: target engine, package version, template and Game I/O port counts, flags) or, in C++, from `loadSpawnablePackage`'s `targetEngine`; do not parse the header yourself.
 - `binding` is `path` (assets are referenced by a path string, with `pathPrefix`) or `engine` (the engine resolves an opaque identity).
+- `preview` (optional) is how [live preview](#live-preview) reaches your engine: `capability` is the hello capability that asks for package preview; `framing` is `package` (each Program frame is the package) or `packageWithBindings` (`LFXU`, then the resource bindings JSON, then the package); `signalControl` names the Editor Send control message; `projectResources: false` says your engine cannot resolve project-scoped resources; `parameterDeltaCapability` limits parameter deltas to clients that also announce it. Without it, the editor sends your engine no packages.
 
 Packages are made with the editor's export or the converter ([Batch conversion](batch-conversion.md)). Effects reference engine assets (materials, meshes, textures) by **identity strings** the package keeps opaque; your adapter resolves them. See `docs/design/engine-resources.md` and `docs/asset-references.md` in the repository.
 
@@ -178,5 +180,5 @@ These parts are not yet shared through Core, so a new adapter has to write them 
 
 - **GPU program JSON** (GPU renderer bindings and topology draws) is still parsed by each adapter; render configurations are described by Core. The three built-in adapters still carry their own render configuration readers while they move to `describeRender`.
 - **Handing draw order and bounds to the engine's sorter and culler** is engine code in each adapter. The rules behind them (the sort stack offset, the bounds box), camera views, owner discontinuities, the `QueueRejected` retry and the emission window are in Core (`FrameInputs`, `LbDrawPlacement.h`), and the three built-in adapters use them.
-- **Live preview** names the three built-in engines' package-preview capabilities in the editor; a fourth engine cannot use package preview without an editor change. **Live Game** (debugging a running game) exists for Unity and Unreal only, with no shared transport in Core.
+- **Live Game** (debugging a running game) exists for Unity and Unreal only, with no shared transport in Core.
 - The Unreal build compiles Core through per-file wrappers. When you add a Core `.cpp`, add its wrapper too (the CMake build alone does not show a missing one); build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only breakage before the Unreal build does.

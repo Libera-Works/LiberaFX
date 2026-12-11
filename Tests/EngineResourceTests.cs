@@ -111,7 +111,7 @@ public static class EngineResourceTests
         try
         {
             File.WriteAllText(Path.Combine(root, "LiberaFx", "Engines", "re.json"),
-                """{ "id": "ReEngine", "displayName": "RE ENGINE", "fileSuffix": "re", "bindingFormat": "re.path.v1", "pathPrefix": "natives/" }""");
+                """{ "id": "ReEngine", "displayName": "RE ENGINE", "fileSuffix": "re", "bindingFormat": "re.path.v1", "pathPrefix": "natives/", "preview": { "capability": "rePackagePreview", "framing": "packageWithBindings", "signalControl": "re_preview_signals" } }""");
             Environment.SetEnvironmentVariable("LIBERAFX_DATA_ROOT", root);
             EngineTargets.Reset();
             Require(EngineTargets.All.SequenceEqual(["Unreal", "Unity", "Godot", "ReEngine"]), "The engine file was not loaded.");
@@ -119,6 +119,22 @@ public static class EngineResourceTests
             Require(EngineResourceBindings.BindingFor(new EngineAsset("natives/fx/rock.mesh", "Rock", "model", "ReEngine")).Format ==
                 "re.path.v1", "The added engine's binding format is not used.");
             Require(EnginePackageExport.FileName("Fire", re) == "Fire.re.lfxp", "The added engine's file name is wrong.");
+            // #139: package preview comes from the definition; the editor names no engine.
+            Require(EngineTargets.FindPreview(capability => capability == "rePackagePreview") == re &&
+                EngineTargets.FindPreview(capability => capability == "unityPackagePreview")?.Id == "Unity" &&
+                EngineTargets.FindPreview(_ => false) is null, "Package preview is not found by its capability.");
+            var node = Guid.NewGuid().ToString("D");
+            foreach (var control in new[] { "re_preview_signals", "unity_preview_signals" })
+                _ = LiberaFx.Services.Preview.CompiledPreviewProtocol.CreateControl(System.Text.Encoding.UTF8.GetBytes(
+                    $$"""{"type":"{{control}}","requests":[{"nodeId":"{{node}}"}]}"""));
+            var unknown = false;
+            try
+            {
+                _ = LiberaFx.Services.Preview.CompiledPreviewProtocol.CreateControl(
+                    System.Text.Encoding.UTF8.GetBytes("""{"type":"nobody_preview_signals","requests":[]}"""));
+            }
+            catch (ArgumentException) { unknown = true; }
+            Require(unknown, "A signal control no engine declares was accepted.");
             Require(EnginePackageExport.BaseName("Fire.re.lfxp") == "Fire" && EnginePackageExport.BaseName("Fire.lfxp") == "Fire",
                 "Engine suffixes are not removed from chosen names.");
 

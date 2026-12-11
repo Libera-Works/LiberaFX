@@ -19,7 +19,9 @@ holds one `ProjectResourceBinding` per engine project; a `ResourceUse` ties a no
   A definition gives `id` (the name the engine's plugin reports when it connects), `displayName`, `fileSuffix`
   (package file names), `bindingFormat` (how its asset references are stored), `binding` (`path`: the asset path
   is the reference; `engine`: the engine sends its own reference with `asset_details`) and an optional
-  `pathPrefix` checked on picked paths. Duplicate ids or suffixes are refused. Browsing and reading assets are the
+  `pathPrefix` checked on picked paths, and an optional `preview` (#139: package preview capability, framing,
+  Editor Send control name, whether project resources resolve, the parameter-delta capability), so the preview
+  host names no engine. Duplicate ids or suffixes are refused. Browsing and reading assets are the
   engine plugin's side (the `assets` / `resourceIdentity` peer protocol), so adding an engine to the editor needs
   only its file; Core takes the engine id as a string.
 - The inspector shows a row for every target engine, connected or not, so a missing asset is visible.
