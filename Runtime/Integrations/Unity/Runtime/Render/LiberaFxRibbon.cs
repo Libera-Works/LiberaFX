@@ -211,9 +211,9 @@ namespace LiberaFx.Unity
                     }
                     if (definition.useProceduralShader && activeMaterial != null)
                     {
-                        activeMaterial.SetFloat("_DstBlend", producer.definition.recipe.blend == "additive" ? 1 : 10);
-                        activeMaterial.SetFloat("_Cull", producer.definition.recipe.doubleSided ? 0 : 2);
-                        activeMaterial.SetFloat("_Emission", producer.definition.recipe.emission);
+                        activeMaterial.SetFloat("_DstBlend", producer.definition.additive ? 1 : 10);
+                        activeMaterial.SetFloat("_Cull", producer.definition.doubleSided ? 0 : 2);
+                        activeMaterial.SetFloat("_Emission", producer.definition.emission);
                     }
                 }
                 else if (!string.IsNullOrEmpty(definition.proceduralTexture))

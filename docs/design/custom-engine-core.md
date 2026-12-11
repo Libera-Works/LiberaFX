@@ -53,8 +53,9 @@ with the library lock held and must not call back into the library; the others (
 run on the caller's thread without it. Unity uses the prepared cache (shared simulation), sprite animation, the
 World Field consumer matrix, the ribbon adapter (`libera_ribbon_adapter_*`: history, topology and Render Graph per
 adapter), the Fluid 2D / 3D plans, frames and constants, the fluid grid pool (engine callbacks allocate and destroy
-the textures), the Render View rules and the live preview client (decode, cursor, dispatch, clock, invitation)
-through the C ABI since 2026-12-11. Unity keeps only engine work: dispatching the fluid passes, the program frame's
+the textures), the Render View rules, the live preview client (decode, cursor, dispatch, clock, invitation) and the
+procedural resources (Core's description and `libera_procedural_adapter_*`) through the C ABI since 2026-12-11.
+Unity keeps only engine work: dispatching the fluid passes, the program frame's
 binding metadata ("LFXU" prefix in the payload Core hands to `loadPackage`), and the control and compile-error
 frames. Item 10 was not a bug in Unity: it already wrote the
 consumer matrix for GPU particles (with a float inverse); it now calls Core's.
@@ -143,11 +144,17 @@ name is malformed JSON.
    takes its descriptions (CPU Sprite / Model / Metaball renderers, Ribbon Draws, targets, Sort Groups, Render View,
    bounds) and only resolves meshes, materials and textures, checks shader uniforms and rejects what Godot cannot
    draw; its GPU sprite materials and models reach the same resolvers as Core's types (`sprites::MaterialSource`,
-   `draw::Model`), so Godot parses no render configuration JSON except procedural resource definitions. Unreal reads
+   `draw::Model`), so Godot parses no render configuration JSON. Unreal reads
    both through Core since 2026-12-11: `ReadDraws` takes `describeRender`'s descriptions, and the Spawnable, package
    import, resource keys, fluid prewarm and the GPU effect asset (`readGpuProgram`) take `readGpuPayload`'s programs;
-   Unreal only resolves assets, checks material parameters and picks engine materials. Procedural resources
-   (`LiberaProcedural::Prepare`) are still read from the JSON in all three adapters.
+   Unreal only resolves assets, checks material parameters and picks engine materials. Procedural resources moved into
+   `describeRender` 2026-12-11 (`Core/LbDrawDescriptionProcedural.cpp`, `RenderDescription::procedural`): Core
+   decodes each definition (PFX1), checks its inputs (ids 1..128 bytes and unique, one input per modifier or pixel
+   operation block, finite defaults within 1e6, canonical source ids), material texture slots (Procedural Texture
+   producers in the same configuration) and every draw reference (`proceduralModel` only on Model renderers, each
+   naming a resource of its kind), and computes the constant identity and retained bytes (64 MiB per configuration,
+   else InsufficientWork; `proceduralVersion` above 1 is UnsupportedBinary). The `proceduralModel` scene node the
+   compiler no longer emits is rejected. Unreal, Godot and Unity build from it and read no procedural JSON.
 2. Done 2026-12-11: Unreal, Godot and Unity use `FrameInputs`, `scopeEmissionWindow` and Core's sort stack; Godot uses `resolveBounds` (Unreal and Unity keep their engine-space bounds code on the same rule).
 3. Done 2026-12-11: `Runtime/examples/MinimalAdapter` (C, C ABI only) plays fixtures and compares its log with
    `expected/*.log`; `advanceFrame` / `libera_frame_inputs_advance` run publish → advance → drain in one call, with

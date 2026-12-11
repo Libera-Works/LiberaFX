@@ -19,8 +19,6 @@ namespace LiberaFx.Unity
         // may carry the card's Engine Material (else the procedural shader draws it).
         private LiberaFxPreparedRenderNode ResolveRenderNode(LiberaFxRenderNodePayload node, bool requireTint, bool proceduralModel = false)
         {
-            if (node.kind == "proceduralModel")
-                return new LiberaFxPreparedRenderNode { nodeId = node.nodeId, inputs = node.inputs, proceduralDraw = node };
             var generated = node.generatedTextures ?? Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
             var generatedMain = generated.Any(binding => binding.mainTexture);
             LiberaFxUnityRenderAssetBinding builtIn = null;

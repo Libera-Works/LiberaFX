@@ -67,9 +67,9 @@ namespace LiberaFx.Unity
                 owns = true;
                 if (procedural.texture) material.SetTexture(MainTexId, procedural.texture);
                 procedural.BindFragment(material);
-                material.SetFloat("_DstBlend", procedural.definition.recipe.blend == "additive" ? 1 : 10);
-                material.SetFloat("_Cull", procedural.definition.recipe.doubleSided ? 0 : 2);
-                material.SetFloat("_Emission", procedural.definition.recipe.emission);
+                material.SetFloat("_DstBlend", procedural.definition.additive ? 1 : 10);
+                material.SetFloat("_Cull", procedural.definition.doubleSided ? 0 : 2);
+                material.SetFloat("_Emission", procedural.definition.emission);
                 return;
             }
             var lit = Resources.Load<Shader>("LiberaMetaball");

@@ -4,26 +4,8 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LiberaProceduralDescriptor
-    {
-        public uint version, shape, segmentsU, segmentsV;
-        public Vector3 size;
-        public float innerRadius, sweepDegrees, turns, tubeRadius;
-        public uint pivotMode, flags;
-        public Vector3 pivot;
-        public uint maxVertices, maxTriangles, pivotVertex, reserved;
-    }
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LiberaProceduralModifier
-    {
-        public uint kind, axis, flags, count, seed, reserved0, reserved1, reserved2;
-        public Vector4 a, b, c, d;
-        internal void Set(int block, Vector4 value)
-        {
-            switch (block) { case 0: a = value; break; case 1: b = value; break; case 2: c = value; break; default: d = value; break; }
-        }
-    }
+    // #139: procedural resources through the C ABI (liberafx/LbInteropAdapters.h). Core reads and checks them with the
+    // render configuration (libera_render_describe) and evaluates them (libera_procedural_adapter_*); Unity uploads.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct LiberaProceduralVertex
     {
@@ -45,82 +27,157 @@ namespace LiberaFx.Unity
     {
         public uint kind, inputA, inputB, seed;
         public Vector4 a, b, c;
-        internal void Set(int block, Vector4 value)
-        {
-            switch (block) { case 0: a = value; break; case 1: b = value; break; default: c = value; break; }
-        }
     }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct LiberaPixelProgram { public uint version, operationCount, outputRegister, domain; }
+
+    // LiberaProceduralResource.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LiberaProceduralCounts { public uint vertices, indices; public ulong retainedBytes; }
-    internal static class LiberaProceduralNative
+    internal unsafe struct NativeProceduralResource
+    {
+        public uint structSize, kind;
+        public fixed byte nodeId[16];
+        public uint resolution, blend, doubleSided;
+        public float emission;
+        public uint textureMask, inputCount;
+        public fixed byte textureProducers[64];
+        public uint constant, reserved;
+        public ulong retainedBytes;
+    }
+
+    internal static unsafe class LiberaProceduralNative
     {
 #if UNITY_IOS && !UNITY_EDITOR
         private const string Library = "__Internal";
 #else
         private const string Library = "liberafx_native";
 #endif
+        internal const uint KindModel = 0, KindTexture = 1, KindMaterial = 2;
+
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_procedural_model_predict(ref LiberaProceduralDescriptor descriptor,
-            [In] LiberaProceduralModifier[] modifiers, uint count, out LiberaProceduralCounts counts);
+        internal static extern int libera_render_description_procedural_count(IntPtr description, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_procedural_model_create(ref LiberaProceduralDescriptor descriptor,
-            [In] LiberaProceduralModifier[] modifiers, uint count, out IntPtr instance);
+        internal static extern int libera_render_description_procedural(IntPtr description, uint index,
+            ref NativeProceduralResource resource);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_procedural_model_evaluate(IntPtr instance, ref LiberaProceduralDescriptor descriptor,
-            [In] LiberaProceduralModifier[] modifiers, uint count, double time, out uint changed);
+        internal static extern int libera_render_description_procedural_identity(IntPtr description, uint index,
+            byte* destination, ulong capacity, out ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_procedural_model_view(IntPtr instance, out LiberaProceduralView view);
+        internal static extern int libera_procedural_adapter_create(IntPtr description, uint index, out IntPtr adapter);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_procedural_model_copy_vertices(IntPtr instance,
-            [Out] LiberaProceduralVertex[] vertices, uint capacity);
+        internal static extern void libera_procedural_adapter_destroy(IntPtr adapter);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_procedural_model_copy_indices(IntPtr instance,
-            [Out] uint[] indices, uint capacity);
+        internal static extern int libera_procedural_adapter_update(IntPtr adapter, ulong host, ref NativeAdapterScope scope,
+            double time, out uint dirty);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void libera_procedural_model_release(IntPtr instance);
+        internal static extern int libera_procedural_adapter_model(IntPtr adapter, out LiberaProceduralView view);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_procedural_pixel_validate(ref LiberaPixelProgram program,
-            [In] LiberaPixelOperation[] operations, uint count, out uint usesTime);
+        internal static extern int libera_procedural_adapter_pixel(IntPtr adapter, out LiberaPixelProgram* program,
+            out LiberaPixelOperation* operations, out uint operationCount);
+
+        internal static void Check(int result, string call)
+        {
+            if (result != 0) throw new InvalidOperationException("Procedural " + call + " failed: " + (NativeResult)result);
+        }
+
+        internal static void ValidateLayout()
+        {
+            if (sizeof(NativeProceduralResource) != 128 || sizeof(NativeAdapterScope) != 32 ||
+                sizeof(LiberaPixelOperation) != 64 || sizeof(LiberaProceduralVertex) != 72)
+                throw new InvalidOperationException("Procedural C ABI layout mismatch.");
+        }
     }
-    [Serializable] internal sealed class LiberaFxProceduralModifierPayload
+
+    /// <summary>A procedural resource as Core describes it (libera_render_description_procedural).</summary>
+    internal sealed class LiberaFxProceduralDefinition
     {
-        public string id;
-        public int kind, axis;
-        public uint flags, count, seed;
-        public float[] values;
+        internal uint index;
+        internal string nodeId, kind; // kind: "ProceduralModel", "ProceduralTexture" or "ProceduralMaterial"
+        internal int resolution;
+        internal bool additive, doubleSided;
+        internal float emission;
+        internal string[] textures = new string[4]; // material slots: the Procedural Texture feeding each, or null
+        internal string identity;                    // constant resources only (textures included), else null
+        internal ulong retainedBytes;
     }
-    [Serializable] internal sealed class LiberaFxProceduralPixelPayload
+
+    /// <summary>
+    /// The procedural resources of one prepared scope. Keeps Core's render description alive: each spawned scope
+    /// creates its own adapters (libera_procedural_adapter_create) from it.
+    /// </summary>
+    internal sealed unsafe class LiberaFxProceduralDescription : IDisposable
     {
-        public string id;
-        public uint kind, inputA, inputB, seed;
-        public float[] values;
-    }
-    [Serializable] internal sealed class LiberaFxProceduralRecipePayload
-    {
-        public int version, shape;
-        public uint segmentsU, segmentsV, pivotMode, pivotVertex;
-        public float[] size, pivot;
-        public float innerRadius, sweepDegrees, turns, tubeRadius;
-        public bool capped, animatedBase, doubleSided;
-        public LiberaFxProceduralModifierPayload[] modifiers;
-        public LiberaFxProceduralPixelPayload[] operations;
-        public int resolution;
-        public uint outputRegister;
-        public string blend;
-        public float emission;
-    }
-    [Serializable] internal sealed class LiberaFxProceduralTextureReference
-    {
-        public int slot;
-        public string producerNodeId;
-    }
-    [Serializable] internal sealed class LiberaFxProceduralResourcePayload
-    {
-        public string nodeId, kind;
-        public LiberaFxProceduralRecipePayload recipe;
-        public LiberaFxRenderInputPayload[] inputs;
-        public LiberaFxProceduralTextureReference[] textures;
+        private NativeRenderDescription description;
+        internal readonly LiberaFxProceduralDefinition[] resources;
+
+        private LiberaFxProceduralDescription(NativeRenderDescription description, LiberaFxProceduralDefinition[] resources)
+        {
+            this.description = description;
+            this.resources = resources;
+        }
+
+        ~LiberaFxProceduralDescription() => description?.Dispose();
+
+        public void Dispose()
+        {
+            description?.Dispose();
+            description = null;
+            GC.SuppressFinalize(this);
+        }
+
+        internal IntPtr Handle => description != null ? description.Handle : throw new ObjectDisposedException(nameof(LiberaFxProceduralDescription));
+
+        /// <summary>The render configuration's procedural resources; null when it has none.</summary>
+        internal static LiberaFxProceduralDescription Read(byte[] renderBytes)
+        {
+            if (renderBytes == null || renderBytes.Length == 0) return null;
+            LiberaProceduralNative.ValidateLayout();
+            var description = NativeRenderDescription.Describe(renderBytes, false);
+            try
+            {
+                LiberaProceduralNative.Check(LiberaProceduralNative.libera_render_description_procedural_count(description.Handle,
+                    out var count), "description");
+                if (count == 0)
+                {
+                    description.Dispose();
+                    return null;
+                }
+                var resources = new LiberaFxProceduralDefinition[count];
+                for (var index = 0u; index < count; ++index)
+                {
+                    var info = new NativeProceduralResource { structSize = (uint)sizeof(NativeProceduralResource) };
+                    LiberaProceduralNative.Check(LiberaProceduralNative.libera_render_description_procedural(description.Handle,
+                        index, ref info), "description");
+                    var definition = new LiberaFxProceduralDefinition
+                    {
+                        index = index, nodeId = NativeDescriptions.Guid(info.nodeId),
+                        kind = info.kind == LiberaProceduralNative.KindModel ? "ProceduralModel"
+                            : info.kind == LiberaProceduralNative.KindTexture ? "ProceduralTexture" : "ProceduralMaterial",
+                        resolution = (int)info.resolution, additive = info.blend == 1, doubleSided = info.doubleSided != 0,
+                        emission = info.emission, retainedBytes = info.retainedBytes
+                    };
+                    for (var slot = 0; slot < 4; ++slot)
+                        if ((info.textureMask & (1u << slot)) != 0)
+                            definition.textures[slot] = NativeDescriptions.Guid(info.textureProducers + slot * 16);
+                    if (info.constant != 0)
+                    {
+                        LiberaProceduralNative.Check(LiberaProceduralNative.libera_render_description_procedural_identity(
+                            description.Handle, index, null, 0, out var bytes), "identity");
+                        var identity = new byte[bytes];
+                        fixed (byte* destination = identity)
+                            LiberaProceduralNative.Check(LiberaProceduralNative.libera_render_description_procedural_identity(
+                                description.Handle, index, destination, bytes, out bytes), "identity");
+                        definition.identity = Convert.ToBase64String(identity);
+                    }
+                    resources[index] = definition;
+                }
+                return new LiberaFxProceduralDescription(description, resources);
+            }
+            catch
+            {
+                description.Dispose();
+                throw;
+            }
+        }
     }
 }

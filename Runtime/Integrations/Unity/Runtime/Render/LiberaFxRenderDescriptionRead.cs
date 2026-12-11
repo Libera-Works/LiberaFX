@@ -8,8 +8,8 @@ namespace LiberaFx.Unity
 {
     // #139: a scope's render configuration as Core describes it (libera_render_describe): every engine-neutral rule
     // (ids, inputs, targets, bounds, Render Graph outputs, ribbon settings, the Material pin merge) is Core's. Unity
-    // only resolves the identity strings into its assets. Procedural resources and their Procedural Model draws are
-    // not part of the description yet and are still read here (docs/site/custom-engine.md, Known gaps).
+    // only resolves the identity strings into its assets. Procedural resources come from the same description
+    // (LiberaFxProceduralDescription).
     internal sealed partial class LiberaFxUnityBindingLookup
     {
         // A draw read from Core: its info and the lists every kind shares.
@@ -275,88 +275,6 @@ namespace LiberaFx.Unity
                 materials = draw.materials,
                 textures = draw.textures
             };
-
-        // Procedural resources and Procedural Model draws (not in Core's description yet).
-        [Serializable] private sealed class ProceduralPayload
-        {
-            public int proceduralVersion;
-            public LiberaFxProceduralResourcePayload[] proceduralResources;
-            public LiberaFxRenderNodePayload[] nodes;
-        }
-
-        private static LiberaFxProceduralResourcePayload[] ReadProcedural(byte[] bytes, List<LiberaFxRenderNodePayload> nodes)
-        {
-            if (bytes == null || bytes.Length == 0) return Array.Empty<LiberaFxProceduralResourcePayload>();
-            ProceduralPayload payload;
-            try { payload = JsonUtility.FromJson<ProceduralPayload>(Encoding.UTF8.GetString(bytes)); }
-            catch (Exception error) { throw new InvalidOperationException("Render configuration JSON is malformed.", error); }
-            var resources = payload?.proceduralResources ?? Array.Empty<LiberaFxProceduralResourcePayload>();
-            if (payload == null || payload.proceduralVersion != 1 && (payload.proceduralVersion != 0 || resources.Length != 0) ||
-                resources.Length > 64)
-                throw new NotSupportedException("Unsupported procedural resource metadata version or count.");
-            var resourceIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var resource in resources)
-            {
-                var recipe = resource?.recipe;
-                if (resource == null || !TryCanonicalGuid(resource.nodeId, out var resourceId) || !resourceIds.Add(resourceId) ||
-                    recipe == null || recipe.version != 1 ||
-                    resource.kind != "ProceduralModel" && resource.kind != "ProceduralTexture" && resource.kind != "ProceduralMaterial" ||
-                    recipe.modifiers == null || recipe.modifiers.Length > 16 || recipe.operations == null || recipe.operations.Length > 32 ||
-                    recipe.resolution < 16 || recipe.resolution > 1024 || (recipe.resolution & (recipe.resolution - 1)) != 0 ||
-                    recipe.blend != "alpha" && recipe.blend != "additive" || !IsFiniteFloat(recipe.emission) || recipe.emission < 0 || recipe.emission > 64 ||
-                    recipe.modifiers.Any(m => m == null) || recipe.operations.Any(op => op == null))
-                    throw new InvalidOperationException("Invalid procedural resource recipe.");
-                resource.nodeId = resourceId;
-                ProceduralInputs(resource.inputs);
-                var textureSlots = new HashSet<int>();
-                foreach (var reference in resource.textures ?? Array.Empty<LiberaFxProceduralTextureReference>())
-                {
-                    if (reference == null || resource.kind != "ProceduralMaterial" || reference.slot < 0 || reference.slot > 3 ||
-                        !textureSlots.Add(reference.slot) || !TryCanonicalGuid(reference.producerNodeId, out var source))
-                        throw new InvalidOperationException("Invalid procedural texture binding.");
-                    reference.producerNodeId = source;
-                }
-            }
-            foreach (var draw in payload.nodes ?? Array.Empty<LiberaFxRenderNodePayload>())
-            {
-                if (draw?.kind != "proceduralModel") continue;
-                if (!TryCanonicalGuid(draw.nodeId, out var id) || !TryCanonicalGuid(draw.proceduralModel, out var source) ||
-                    !resourceIds.Contains(source))
-                    throw new InvalidOperationException("Procedural draw is missing its scoped producer.");
-                draw.nodeId = id;
-                draw.proceduralModel = source;
-                foreach (var key in new[] { "texture", "material" })
-                {
-                    var value = key == "texture" ? draw.proceduralTexture : draw.proceduralMaterial;
-                    if (string.IsNullOrEmpty(value)) continue;
-                    if (!TryCanonicalGuid(value, out var producer) || !resourceIds.Contains(producer))
-                        throw new InvalidOperationException("Procedural draw " + key + " is missing its scoped producer.");
-                    if (key == "texture") draw.proceduralTexture = producer; else draw.proceduralMaterial = producer;
-                }
-                ProceduralInputs(draw.inputs);
-                nodes.Add(draw);
-            }
-            return resources;
-        }
-
-        // JsonUtility materializes an absent material parameter as an empty one; sources become Core's id bytes.
-        private static void ProceduralInputs(LiberaFxRenderInputPayload[] inputs)
-        {
-            if (inputs == null || inputs.Length > 256) throw new InvalidOperationException("Procedural input count is invalid.");
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var input in inputs)
-            {
-                if (input == null || string.IsNullOrWhiteSpace(input.id) || !ids.Add(input.id) || input.width < 1 || input.width > 4 ||
-                    input.defaults == null || input.defaults.Length != input.width || input.sourceComponent < 0 ||
-                    input.sourceComponent + input.width > 4 || input.defaults.Any(lane => !IsFiniteFloat(lane)))
-                    throw new InvalidOperationException("Invalid procedural input.");
-                if (input.materialParameter != null && string.IsNullOrEmpty(input.materialParameter.name)) input.materialParameter = null;
-                if (string.IsNullOrEmpty(input.sourceNodeId)) continue;
-                if (!TryCanonicalGuid(input.sourceNodeId, out var source)) throw new InvalidOperationException("Invalid procedural input source.");
-                input.sourceNodeId = source;
-                input.sourceNodeBytes = new NativeSignal(source).Id;
-            }
-        }
 
         internal static bool IsFiniteFloat(double value) =>
             !double.IsNaN(value) && !double.IsInfinity(value) &&

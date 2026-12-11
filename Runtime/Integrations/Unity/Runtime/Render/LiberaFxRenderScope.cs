@@ -41,7 +41,6 @@ namespace LiberaFx.Unity
         private readonly List<LiberaFxDebugDrawInstance> debugDraws = new List<LiberaFxDebugDrawInstance>();
         private readonly Dictionary<string, LiberaFxProceduralResource> proceduralResources = new Dictionary<string, LiberaFxProceduralResource>(StringComparer.Ordinal);
         private readonly List<LiberaFxProceduralResource> proceduralOrder = new List<LiberaFxProceduralResource>();
-        private readonly List<LiberaFxProceduralDraw> proceduralDraws = new List<LiberaFxProceduralDraw>();
         private readonly List<LiberaGpuParticleRuntime> gpuPrograms = new List<LiberaGpuParticleRuntime>();
         private readonly List<LiberaFluid2DInstance> fluidPrograms = new List<LiberaFluid2DInstance>();
         internal IReadOnlyList<LiberaFluid2DInstance> FluidsForDiagnostics => fluidPrograms;
@@ -115,9 +114,11 @@ namespace LiberaFx.Unity
                 }
                 var renderParent = scope.scopeObject
                     ? scope.scopeObject.transform : owner;
-                foreach (var resource in (prepared.proceduralResources ?? Array.Empty<LiberaFxProceduralResourcePayload>()).OrderBy(p => p.kind == "ProceduralModel" ? 0 : p.kind == "ProceduralTexture" ? 1 : 2))
+                // Models, then textures, then the materials that read them.
+                var procedural = prepared.procedural;
+                foreach (var resource in (procedural?.resources ?? Array.Empty<LiberaFxProceduralDefinition>()).OrderBy(p => p.kind == "ProceduralModel" ? 0 : p.kind == "ProceduralTexture" ? 1 : 2))
                 {
-                    var producer = LiberaFxProceduralResource.Acquire(resource, scope.proceduralResources, statistics);
+                    var producer = LiberaFxProceduralResource.Acquire(procedural, resource, scope.proceduralResources, statistics);
                     scope.proceduralResources.Add(resource.nodeId, producer);
                 }
                 foreach (var producer in scope.proceduralResources.Values)
@@ -136,11 +137,7 @@ namespace LiberaFx.Unity
                     catch (LiberaFluidGridDroppedException) { }
                 foreach (var node in prepared.renderNodes)
                 {
-                    if (node.proceduralDraw != null)
-                    {
-                        scope.proceduralDraws.Add(new LiberaFxProceduralDraw(renderParent, node.proceduralDraw, scope.proceduralResources, statistics));
-                    }
-                    else if (node.ribbon != null)
+                    if (node.ribbon != null)
                     {
                         scope.ribbons.Add(new LiberaFxRibbonRenderer(
                             renderParent, node.ribbon, statistics,
@@ -289,7 +286,6 @@ namespace LiberaFx.Unity
                 scopeObject.layer = owner.gameObject.layer;
             }
             foreach (var producer in proceduralOrder) producer.Update(host, rootScope, containerId, instanceId, localTime);
-            foreach (var draw in proceduralDraws) draw.Update(host, rootScope, containerId, instanceId);
             foreach (var plane in ribbons)
             {
                 plane.Update(host, rootScope, containerId, instanceId, localTime);
@@ -694,8 +690,6 @@ namespace LiberaFx.Unity
                 gpu.StopSimulation();
                 gpu.Dispose();
             }
-            foreach (var draw in proceduralDraws) draw.Dispose();
-            proceduralDraws.Clear();
             foreach (var producer in proceduralResources.Values) producer.Dispose();
             proceduralResources.Clear();
             proceduralOrder.Clear();

@@ -63,9 +63,9 @@ namespace LiberaFx.Unity
                             throw new InvalidOperationException("CPU model procedural material is outside this resource scope.");
                         if (pixelMaterial.texture) ownedMaterial.SetTexture("_MainTex", pixelMaterial.texture);
                         pixelMaterial.BindFragment(ownedMaterial);
-                        ownedMaterial.SetFloat("_DstBlend", pixelMaterial.definition.recipe.blend == "additive" ? 1 : 10);
-                        ownedMaterial.SetFloat("_Cull", pixelMaterial.definition.recipe.doubleSided ? 0 : 2);
-                        ownedMaterial.SetFloat("_Emission", pixelMaterial.definition.recipe.emission);
+                        ownedMaterial.SetFloat("_DstBlend", pixelMaterial.definition.additive ? 1 : 10);
+                        ownedMaterial.SetFloat("_Cull", pixelMaterial.definition.doubleSided ? 0 : 2);
+                        ownedMaterial.SetFloat("_Emission", pixelMaterial.definition.emission);
                     }
                     materials = new[] { ownedMaterial };
                 }

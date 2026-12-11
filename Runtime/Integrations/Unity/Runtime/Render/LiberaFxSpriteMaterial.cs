@@ -70,7 +70,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Sprite procedural material is outside this resource scope.");
                 }
                 procedural = producer;
-                additive = producer.definition.recipe.blend == "additive";
+                additive = producer.definition.additive;
                 if (producer.texture) material.SetTexture(MainTexId, producer.texture);
                 producer.BindFragment(material);
             }

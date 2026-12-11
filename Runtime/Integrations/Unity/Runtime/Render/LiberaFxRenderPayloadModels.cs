@@ -10,13 +10,12 @@ using UnityEngine.Rendering;
 namespace LiberaFx.Unity
 {
     // A draw of a scope as Unity resolves it: a Ribbon Draw or preview Debug draw from Core's description
-    // (LiberaFxRenderDescriptionRead.cs), a model draw of a CPU or GPU Model renderer, or a Procedural Model draw read
-    // with the procedural resources (JsonUtility: the serialized fields are the render configuration's).
+    // (LiberaFxRenderDescriptionRead.cs), or a model draw of a CPU or GPU Model renderer.
     [Serializable] internal sealed class LiberaFxRenderNodePayload
     {
         public string nodeId;
         public string kind;
-        public string proceduralModel, proceduralTexture, proceduralMaterial;
+        public string proceduralTexture, proceduralMaterial;
         public string assetPath;
         public LiberaFxRenderMaterialPayload[] materials;
         public LiberaFxRenderInputPayload[] inputs;
@@ -82,7 +81,6 @@ namespace LiberaFx.Unity
 
     internal sealed class LiberaFxPreparedRenderNode
     {
-        public LiberaFxRenderNodePayload proceduralDraw;
         public LiberaFxPreparedRibbon ribbon;
         public LiberaFxRenderNodePayload debugDraw;
         public string nodeId;
@@ -150,7 +148,8 @@ namespace LiberaFx.Unity
 
     internal sealed class LiberaFxPreparedScope
     {
-        public LiberaFxProceduralResourcePayload[] proceduralResources;
+        // The scope's procedural resources as Core described them; null without any.
+        internal LiberaFxProceduralDescription procedural;
         public string templateId;
         // The scope's GPU container snapshots (GPU particle programs and fluids).
         public int gpuContainerCount;
