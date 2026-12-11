@@ -129,8 +129,11 @@ an error with the JSON path (the only optional default: a renderer's `sizeScale`
 
 ## Open
 
-1. Draw descriptions: move Unity onto `readGpuPayload` (GPU program JSON; Godot and Unreal done 2026-12-11) and
-   onto `describeRender`, and delete its readers. Godot moved onto `describeRender` 2026-12-11: `readDraws`
+1. Draw descriptions: done for all three adapters. Unity reads both through the C ABI since 2026-12-11:
+   `libera_gpu_payload_read` (scope programs, fluids, topology draws, generated draw bindings) and
+   `libera_gpu_payload_read_program` (a single delivery) replace its C# GPU program reader, manifest checks and
+   hashing, and `libera_render_describe` replaces its render configuration reader; Unity only resolves identity
+   strings into assets and rejects what it cannot draw. Godot moved onto `describeRender` 2026-12-11: `readDraws`
    takes its descriptions (CPU Sprite / Model / Metaball renderers, Ribbon Draws, targets, Sort Groups, Render View,
    bounds) and only resolves meshes, materials and textures, checks shader uniforms and rejects what Godot cannot
    draw; its GPU sprite materials and models reach the same resolvers as Core's types (`sprites::MaterialSource`,
@@ -138,7 +141,7 @@ an error with the JSON path (the only optional default: a renderer's `sizeScale`
    both through Core since 2026-12-11: `ReadDraws` takes `describeRender`'s descriptions, and the Spawnable, package
    import, resource keys, fluid prewarm and the GPU effect asset (`readGpuProgram`) take `readGpuPayload`'s programs;
    Unreal only resolves assets, checks material parameters and picks engine materials. Procedural resources
-   (`LiberaProcedural::Prepare`) are still read from the JSON in Unreal and Godot.
+   (`LiberaProcedural::Prepare`) are still read from the JSON in all three adapters.
 2. Done 2026-12-11: Unreal, Godot and Unity use `FrameInputs`, `scopeEmissionWindow` and Core's sort stack; Godot uses `resolveBounds` (Unreal and Unity keep their engine-space bounds code on the same rule).
 3. Done 2026-12-11: `Runtime/examples/MinimalAdapter` (C, C ABI only) plays fixtures and compares its log with
    `expected/*.log`; `advanceFrame` / `libera_frame_inputs_advance` run publish → advance → drain in one call, with
