@@ -293,7 +293,6 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
             return;
         }
         const auto canonicalRoot = FTransform(Impl->Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale());
-        if (instance->Procedural) instance->Procedural->SetPresentation(canonicalRoot, visible);
         const auto transformChanged = !instance->bHasPresentationRootTransform ||
             !instance->PresentationRootTransform.Equals(rootTransform);
         const auto ownerMatrix = FMatrix44f((Impl->Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale()).GetTransposed());
@@ -387,7 +386,7 @@ int32 FLiberaSpawnableRenderState::DrawCount() const
     auto count = 0;
     for (const auto& instance : Impl->Instances)
     {
-        count += (instance->Procedural ? instance->Procedural->DrawCount() : 0) + instance->CpuDraws.Num() + instance->Ribbons.Num() +
+        count += instance->CpuDraws.Num() + instance->Ribbons.Num() +
             (instance->Debug ? instance->Debug->Count() : 0);
     }
     return count;
@@ -413,9 +412,6 @@ void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalR
     for (const auto& instance : Impl->Instances)
     {
         logicalRenderObjects += instance->Definition->CpuParticles.Num() + instance->Definition->Ribbons.Num();
-        const auto proceduralDraws = instance->Procedural ? instance->Procedural->DrawCount() : 0;
-        logicalRenderObjects += proceduralDraws;
-        nativePrimitives += proceduralDraws;
         for (const auto& batch : instance->CpuDraws)
         {
             LiberaCpuParticleRendering::ForEach(batch, [&](const auto& frameBatch) {

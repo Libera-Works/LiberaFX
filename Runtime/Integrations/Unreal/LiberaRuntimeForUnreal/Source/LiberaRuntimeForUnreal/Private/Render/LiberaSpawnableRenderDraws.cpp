@@ -66,16 +66,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     auto describeError = draw::DescribeError{};
     if (draw::describeRender(bytes.data(), bytes.size(), description, true, &describeError) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid render configuration: ") + Text(describeError.message));
-    // Procedural resources are not part of the draw descriptions yet; the GPU bindings of the render configuration
-    // (Draw / Emitter Matrix rows, spawn rates, bursts) arrive with the GPU payload (ReadGpu).
-    auto root = TSharedPtr<FJsonObject>{};
-    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text(bytes)), root) || !root)
-        return Fail(TEXT("Invalid render configuration."));
-    auto proceduralError = FString{};
-    if (!LiberaProcedural::Prepare(root, definition.Procedural, proceduralError))
-    {
-        return Fail(proceduralError);
-    }
+    // The GPU bindings of the render configuration (Draw / Emitter Matrix rows, spawn rates, bursts) arrive with the
+    // GPU payload (ReadGpu).
+    LiberaProcedural::Prepare(description, definition.Procedural);
     definition.GpuBytes += LiberaProcedural::Bytes(definition.Procedural);
     definition.SortGroups = TArray<int32>(description.sortGroups.data(), static_cast<int32>(description.sortGroups.size()));
     definition.RenderView = LiberaDrawPlacement::RenderView(Text(description.renderView));

@@ -86,10 +86,6 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     {
         if (instance->Procedural)
         {
-            auto* actor = Owner.GetOwner();
-            auto* root = actor ? actor->GetRootComponent() : nullptr;
-            // Effect world -> host world is the effect basis only; the owner actor is never applied implicitly.
-            const auto transform = FTransform(Owner.EffectToHostMatrix());
             auto error = FString{};
             if (!instance->Procedural->Update([this, &instance](const liberafx::ribbon_adapter::Id& id,
                 double* output, uint8& width) -> LiberaResult
@@ -108,7 +104,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                         output[i] = value[i];
                     }
                     return LIBERA_OK;
-                }, time - instance->Started, transform, actor && !actor->IsHidden() && (!root || root->IsVisible()), error))
+                }, time - instance->Started, error))
             {
                 return Fail(error);
             }

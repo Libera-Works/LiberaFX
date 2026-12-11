@@ -47,11 +47,9 @@ struct FLiberaProceduralScope::FImpl
     {
         TUniquePtr<FLiberaNativeRibbonPrimitive> Primitive;
         TStrongObjectPtr<UMaterialInstanceDynamic> Material;
-        FTransform Local = FTransform::Identity;
     };
     TSharedPtr<FLiberaProceduralDefinition> Definition;
     std::map<FString, std::shared_ptr<FResource>> Resources;
-    std::vector<FDraw> Draws;
     // Model Renderer instances drawing a Procedural Model, by renderer node identity.
     struct FModelUse
     {
@@ -134,7 +132,7 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
     const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error)
 {
     Impl->Definition = definition;
-    if (!definition || (definition->Draws.empty() && definition->Resources.empty() && definition->ModelUses.empty()))
+    if (!definition || (definition->Resources.empty() && definition->ModelUses.empty()))
     {
         return true;
     }
@@ -152,13 +150,9 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
                 continue;
             }
             static auto cache = liberafx::procedural_adapter::StaticResourceCache<FImpl::FResource>{};
-            auto key = liberafx::procedural_adapter::staticIdentity(data.Native);
+            // Core's identity (textures included) is per output; GPU outputs are also per feature level.
+            auto key = data.Identity;
             if (!key.empty()) key.push_back(static_cast<uint8>(owner.GetWorld()->GetFeatureLevel()));
-            for (auto slot = 0; slot < 4 && !key.empty(); ++slot)
-            {
-                if (!data.Textures[slot].IsEmpty())
-                    liberafx::procedural_adapter::appendDependency(key, Impl->Resources.at(data.Textures[slot])->Key);
-            }
             if (auto shared = cache.find(key))
             {
                 Impl->Resources.emplace(id, std::move(shared));
@@ -228,35 +222,9 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
         modelUse.Emission = material ? format.emission : 1;
         Impl->ModelUses.emplace(system, MoveTemp(modelUse));
     }
-    for (const auto& data : definition->Draws)
-    {
-        const auto* material = data.Material.IsEmpty() ? nullptr : Impl->Resources.at(data.Material).get();
-        const auto format = material ? material->Native->definition() : liberafx::procedural_adapter::Definition{};
-        auto* master = LiberaProceduralMaterial::Resolve(format.blend == 1, format.doubleSided, error);
-        if (!master)
-        {
-            return false;
-        }
-        auto draw = FImpl::FDraw{};
-        draw.Material.Reset(UMaterialInstanceDynamic::Create(master, &owner));
-        auto* texture = material ? material->Gpu->GetTexture() : LiberaProceduralMaterial::WhiteTexture();
-        draw.Material->SetTextureParameterValue(TEXT("Texture"), texture);
-        draw.Material->SetScalarParameterValue(TEXT("Emission"), material ? format.emission : 1);
-        draw.Primitive = MakeUnique<FLiberaNativeRibbonPrimitive>();
-        auto& model = *Impl->Resources.at(data.Model);
-        draw.Primitive->SetLocalBounds(model.Bounds);
-        if (!draw.Primitive->Create(owner, draw.Material.Get(), FTransform::Identity, model.Geometry))
-        {
-            error = TEXT("Cannot create procedural native draw primitive.");
-            return false;
-        }
-        draw.Primitive->SetVisible(false);
-        Impl->Draws.push_back(MoveTemp(draw));
-    }
     return true;
 }
-bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& read, double time,
-    const FTransform& ownerTransform, bool visible, FString& error)
+bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& read, double time, FString& error)
 {
     if (!Impl->Definition)
     {
@@ -307,40 +275,8 @@ bool FLiberaProceduralScope::Update(const liberafx::procedural_adapter::Read& re
             }
         }
     }
-    for (auto i = std::size_t{}; i < Impl->Draws.size(); ++i)
-    {
-        const auto& data = Impl->Definition->Draws[i]; auto& draw = Impl->Draws[i];
-        float values[4][4]{};
-        for (auto c = 0u; c < 4; ++c)
-        {
-            if (liberafx::procedural_adapter::read(data.Inputs[c], read, values[c]) != LIBERA_OK)
-            {
-                error = TEXT("Cannot read procedural draw input.");
-                return false;
-            }
-        }
-        draw.Local = FTransform(FRotator(values[1][1], values[1][2], values[1][0]),
-            FVector(values[0][0], values[0][1], values[0][2]), FVector(values[2][0], values[2][1], values[2][2]));
-        const auto& model = *Impl->Resources.at(data.Model);
-        draw.Local.SetTranslation(draw.Local.GetTranslation() - draw.Local.TransformVector(model.Pivot));
-        draw.Primitive->SetLocalBounds(model.Bounds);
-        draw.Material->SetVectorParameterValue(TEXT("Tint"), FLinearColor(values[3][0], values[3][1], values[3][2], values[3][3]));
-        if (!data.Material.IsEmpty())
-        {
-            BindMaterial(data.Material, draw.Material.Get());
-        }
-    }
-    SetPresentation(ownerTransform, visible);
     return true;
 }
-void FLiberaProceduralScope::SetPresentation(const FTransform& transform, bool visible)
-{
-    for (auto& draw : Impl->Draws)
-    {
-        draw.Primitive->SetTransform(draw.Local * transform); draw.Primitive->SetVisible(visible);
-    }
-}
-int32 FLiberaProceduralScope::DrawCount() const { return Impl->Draws.size(); }
 bool FLiberaProceduralScope::PresentModel(const FString& system, TConstArrayView<FTransform> transforms,
     TConstArrayView<FLinearColor> colors, bool visible, FString& error, const FLiberaDrawPlacement* placement)
 {

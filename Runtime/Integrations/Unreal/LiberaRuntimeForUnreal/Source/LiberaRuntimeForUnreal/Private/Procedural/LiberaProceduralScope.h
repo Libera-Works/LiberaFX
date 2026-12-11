@@ -1,8 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "liberafx/host/LbProceduralAdapter.h"
+#include "liberafx/LbDrawDescription.h"
 
-class FJsonObject;
 class UTexture;
 class ULiberaSpawnableComponent;
 struct FLiberaProceduralDefinition;
@@ -11,9 +10,9 @@ struct FLiberaDrawPlacement;
 class UMaterialInstanceDynamic;
 namespace LiberaProcedural
 {
-bool Prepare(const TSharedPtr<FJsonObject>& config, TSharedPtr<FLiberaProceduralDefinition>& output, FString& error);
+// The procedural resources of a described render configuration, and the Model renderers drawing them.
+void Prepare(const liberafx::draw::RenderDescription& description, TSharedPtr<FLiberaProceduralDefinition>& output);
 uint64 Bytes(const TSharedPtr<FLiberaProceduralDefinition>& definition);
-int32 DrawCount(const TSharedPtr<FLiberaProceduralDefinition>& definition);
 }
 class FLiberaProceduralScope final
 {
@@ -21,10 +20,7 @@ public:
     FLiberaProceduralScope();
     ~FLiberaProceduralScope();
     bool Create(ULiberaSpawnableComponent& owner, const TSharedPtr<FLiberaProceduralDefinition>& definition, FString& error);
-    bool Update(const liberafx::procedural_adapter::Read& read, double time,
-        const FTransform& ownerTransform, bool visible, FString& error);
-    void SetPresentation(const FTransform& transform, bool visible);
-    int32 DrawCount() const;
+    bool Update(const liberafx::procedural_adapter::Read& read, double time, FString& error);
     // A Model Renderer drawing a Procedural Model: one procedural mesh per instance, at these host-world transforms.
     bool PresentModel(const FString& system, TConstArrayView<FTransform> transforms,
         TConstArrayView<FLinearColor> colors, bool visible, FString& error, const FLiberaDrawPlacement* placement = nullptr);
