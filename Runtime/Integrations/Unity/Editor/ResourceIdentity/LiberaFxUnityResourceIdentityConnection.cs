@@ -40,17 +40,6 @@ namespace LiberaFx.Unity
         internal GameObject PreviewObject => preview?.PreviewObject;
         internal string Status => status;
 
-        [Serializable]
-        private sealed class ManualConnectionInvitation
-        {
-            public string type;
-            public int version;
-            public string host;
-            public int port;
-            public string accessToken;
-            public string certificateFingerprint;
-        }
-
         [MenuItem("Tools/LiberaFx/Preview/Connect to LIBERA FX")]
         [MenuItem("Tools/LiberaFx/Resources/Connect to LIBERA FX")]
         private static void Open()
@@ -101,15 +90,12 @@ namespace LiberaFx.Unity
                 Repaint();
                 return;
             }
-            ManualConnectionInvitation invitation = null;
-            try { invitation = JsonUtility.FromJson<ManualConnectionInvitation>(json.Trim()); }
-            catch (ArgumentException) { }
-            if (invitation == null || invitation.type != "liberafx_preview_connection" ||
-                invitation.version != 1 || string.IsNullOrWhiteSpace(invitation.host) ||
-                invitation.port < 1 || invitation.port > 65535 ||
-                string.IsNullOrEmpty(invitation.accessToken) || string.IsNullOrEmpty(invitation.certificateFingerprint))
+            // Core reads the invitation (libera_preview_parse_invitation).
+            var invitation = NativePreview.ParseInvitation(json.Trim(), out var reason);
+            if (invitation == null)
             {
-                status = "Clipboard does not contain a valid LIBERA FX manual connection invitation.";
+                status = "Clipboard does not contain a valid LIBERA FX manual connection invitation" +
+                    (string.IsNullOrEmpty(reason) ? "." : ": " + reason);
                 Repaint();
                 return;
             }
@@ -221,8 +207,7 @@ namespace LiberaFx.Unity
                         }
                         requests.Enqueue(payload);
                     }
-                    else if (showLivePreview && messageType == WebSocketMessageType.Binary &&
-                        IsPreviewFrame(buffer.AsSpan(0, length)))
+                    else if (showLivePreview && messageType == WebSocketMessageType.Binary && length >= HeaderSize)
                     {
                         if (queuedPreviewBytes + length > MaxPreviewFrame * 2 || previewFrames.Count >= 128)
                         {
@@ -248,43 +233,21 @@ namespace LiberaFx.Unity
             }
         }
 
-        private static bool IsPreviewFrame(ReadOnlySpan<byte> frame)
-        {
-            if (frame.Length < HeaderSize || frame[0] != 'L' || frame[1] != 'F' ||
-                frame[2] != 'X' || frame[3] != 'P' || frame[4] != 1 || frame[5] != 0 ||
-                frame[7] != 0 || BinaryPrimitives.ReadUInt32LittleEndian(frame.Slice(44)) != frame.Length - HeaderSize)
-            {
-                return false;
-            }
-            return frame[6] switch
-            {
-                1 => frame.Length > 56 && frame[48] == 'L' && frame[49] == 'F' && frame[50] == 'X' && frame[51] == 'U',
-                2 => frame.Length == HeaderSize,
-                3 => frame.Length <= HeaderSize + 4096,
-                4 => frame.Length > HeaderSize && frame.Length <= HeaderSize + 4096,
-                _ => false
-            };
-        }
-
+        // A resource identity request: a scene frame (Core decodes it, libera_preview_decode_frame) whose JSON type starts
+        // with resource_identity_. Other preview frames go to the preview.
         private static bool TryGetIdentityRequest(byte[] frame, int length, out byte[] payload)
         {
             payload = null;
-            if (length < HeaderSize || frame[0] != (byte)'L' || frame[1] != (byte)'F' ||
-                frame[2] != (byte)'X' || frame[3] != (byte)'P' ||
-                frame[4] != 1 || frame[5] != 0 || frame[6] != 5 || frame[7] != 0)
+            if (!NativePreview.Decode(frame, length, out var decoded, out var bytes) || decoded.kind != NativePreview.FrameScene ||
+                bytes.Length > MaxPayload)
                 return false;
-            var payloadLength = frame[44] | frame[45] << 8 | frame[46] << 16 | frame[47] << 24;
-            if (payloadLength <= 0 || payloadLength > MaxPayload || payloadLength != length - HeaderSize)
-                return false;
-            var json = Encoding.UTF8.GetString(frame, HeaderSize, payloadLength);
             UnityResourceIdentityRequest command;
-            try { command = JsonUtility.FromJson<UnityResourceIdentityRequest>(json); }
+            try { command = JsonUtility.FromJson<UnityResourceIdentityRequest>(Encoding.UTF8.GetString(bytes)); }
             catch (ArgumentException) { return false; }
             if (command == null || string.IsNullOrEmpty(command.type) ||
                 !command.type.StartsWith("resource_identity_", StringComparison.Ordinal))
                 return false;
-            payload = new byte[payloadLength];
-            Buffer.BlockCopy(frame, HeaderSize, payload, 0, payloadLength);
+            payload = bytes;
             return true;
         }
 

@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    internal sealed class LiberaFxUnityWssPreview : IDisposable
+    internal sealed class LiberaFxUnityWssPreview : IDisposable, ILiberaFxPreviewTarget
     {
         private const int MaxCatchupStepsPerFrame = 60;
         private const double MaxCatchupMilliseconds = 8.0;
@@ -16,7 +16,7 @@ namespace LiberaFx.Unity
         private LiberaFxSpawnableAsset package;
         private LiberaFxUnityBindingAsset bindings;
         private LiberaFxSpawnableComponent effect;
-        private ulong sequence;
+        private readonly LiberaFxPreviewClient client = new LiberaFxPreviewClient();
         private double time;
         private double targetTime;
 
@@ -33,111 +33,118 @@ namespace LiberaFx.Unity
             camera.backgroundColor = new Color(.13f, .13f, .13f);
         }
 
+        /// <summary>
+        /// One preview message. Core decodes it, its sequence cursor drops stale frames, and libera_preview_dispatch
+        /// hands program, playback and scene frames to this preview (ILiberaFxPreviewTarget); control frames are Unity's.
+        /// </summary>
         internal bool Apply(byte[] frame, out ulong acknowledgement, out string diagnostic)
         {
             acknowledgement = 0;
             diagnostic = null;
-            var header = frame.AsSpan();
-            var kind = header[6];
-            if (kind == 4)
+            switch (client.Handle(frame, this, out var message))
             {
-                var control = JsonUtility.FromJson<PreviewControl>(Encoding.UTF8.GetString(frame, 48, frame.Length - 48));
-                if (control?.type == "preview_motion")
-                {
-                    if (control.offset == null || control.offset.Length != 3 ||
-                        Array.Exists(control.offset, lane => double.IsNaN(lane) || double.IsInfinity(lane) || Math.Abs(lane) > 1000))
-                        return false;
-                    if (effect)
-                    {
-                        effect.transform.localPosition = new Vector3((float)control.offset[0], (float)control.offset[1], (float)control.offset[2]);
-                        effect.SynchronizeOwnerTransform();
-                    }
-                    return true;
-                }
-                if (control?.type == "preview_quality")
-                {
-                    // #109 editor tier preview: -1 returns to the project's quality mapping.
-                    if (control.tier < -1 || control.tier > 4) return false;
-                    UnityHostQuality.Override = control.tier;
-                    return true;
-                }
-                if (control?.type == "unity_preview_signals")
-                {
-                    if (effect && control.requests != null)
-                    {
-                        foreach (var req in control.requests)
-                        {
-                            if (req != null && !string.IsNullOrEmpty(req.nodeId))
-                                effect.DispatchSignal(req.nodeId);
-                        }
-                    }
-                    return true;
-                }
-                if (control?.type != "preview_reset") return false;
-                Clear();
-                sequence = 0;
-                return true;
+                case LiberaFxPreviewOutcome.Control:
+                    return ApplyControl(message.text);
+                case LiberaFxPreviewOutcome.CompileError:
+                    Clear();
+                    diagnostic = message.text;
+                    return false;
+                case LiberaFxPreviewOutcome.Applied:
+                    break;
+                default:
+                    return false;
             }
-            var next = BinaryPrimitives.ReadUInt64LittleEndian(header.Slice(8));
-            if (next == 0 || next <= sequence)
-            {
-                return false;
-            }
-            if (kind == 3)
-            {
-                Clear();
-                diagnostic = Encoding.UTF8.GetString(frame, 48, frame.Length - 48);
-                return false;
-            }
-            if (kind == 5)
-            {
-                if (!effect || next == 0 || next <= sequence) return false;
-                var jsonBytes = new byte[frame.Length - 48];
-                Buffer.BlockCopy(frame, 48, jsonBytes, 0, jsonBytes.Length);
-                var delta = JsonUtility.FromJson<ParameterDeltaHeader>(Encoding.UTF8.GetString(jsonBytes));
-                if (delta == null || delta.type != "parameter_delta" || delta.sequence < 1 ||
-                    (ulong)delta.sequence != next) return false;
-                if (effect.ApplyParameterDelta(jsonBytes) != NativeResult.Ok) return false;
-                var refresh = effect.RefreshPreview();
-                if (refresh != NativeResult.Ok)
-                    throw new InvalidOperationException("Could not refresh paused Unity preview after parameter delta: " + refresh);
-                sequence = next;
-                return true;
-            }
-            if (kind == 2 && (!effect || BinaryPrimitives.ReadUInt64LittleEndian(header.Slice(16)) != sequence))
-            {
-                return false;
-            }
-            var target = BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(header.Slice(24)));
-            if (double.IsNaN(target) || double.IsInfinity(target) || target < 0)
+            if (message.kind == NativePreview.FrameScene) return true;
+            var target = message.timeSeconds;
+            if (target < 0)
             {
                 throw new InvalidOperationException("Unity preview requires a finite non-negative playback time.");
             }
-            if (kind == 1)
-            {
-                var size = BinaryPrimitives.ReadInt32LittleEndian(header.Slice(52));
-                if (size <= 0 || size > 1024 * 1024 || size >= frame.Length - 56)
-                {
-                    throw new InvalidOperationException("Invalid Unity preview binding metadata.");
-                }
-                Clear();
-                bindings = LiberaFxUnityResourceIdentityAdapter.CreatePreviewBindings(
-                    Encoding.UTF8.GetString(frame, 56, size));
-                package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
-                package.hideFlags = HideFlags.HideAndDontSave;
-                package.SetPackageBytes(header.Slice(56 + size).ToArray());
-                Restart();
-            }
-            else if (target < time)
+            // The preview clock: the editor went back in time, so the host restarts before stepping toward it.
+            if (client.NeedsRestart(target, effect ? effect.ElapsedTime : 0, message.playing) &&
+                message.kind != NativePreview.FrameProgram)
             {
                 Restart();
             }
-
             targetTime = target;
             StepTowardTarget();
-            sequence = next;
-            acknowledgement = kind == 1 ? next : 0;
+            acknowledgement = message.kind == NativePreview.FrameProgram ? message.sequence : 0;
             return true;
+        }
+
+        private bool ApplyControl(string json)
+        {
+            var control = JsonUtility.FromJson<PreviewControl>(json);
+            if (control?.type == "preview_motion")
+            {
+                if (control.offset == null || control.offset.Length != 3 ||
+                    Array.Exists(control.offset, lane => double.IsNaN(lane) || double.IsInfinity(lane) || Math.Abs(lane) > 1000))
+                    return false;
+                if (effect)
+                {
+                    effect.transform.localPosition = new Vector3((float)control.offset[0], (float)control.offset[1], (float)control.offset[2]);
+                    effect.SynchronizeOwnerTransform();
+                }
+                return true;
+            }
+            if (control?.type == "preview_quality")
+            {
+                // #109 editor tier preview: -1 returns to the project's quality mapping.
+                if (control.tier < -1 || control.tier > 4) return false;
+                UnityHostQuality.Override = control.tier;
+                return true;
+            }
+            if (control?.type == "unity_preview_signals")
+            {
+                if (effect && control.requests != null)
+                {
+                    foreach (var req in control.requests)
+                    {
+                        if (req != null && !string.IsNullOrEmpty(req.nodeId))
+                            effect.DispatchSignal(req.nodeId);
+                    }
+                }
+                return true;
+            }
+            if (control?.type != "preview_reset") return false;
+            Clear();
+            client.Reset();
+            return true;
+        }
+
+        // A Unity program frame's payload: "LFXU", the binding metadata's byte count (int32), the metadata (UTF-8 JSON)
+        // and the package bytes.
+        NativeResult ILiberaFxPreviewTarget.LoadPackage(byte[] payload, bool playing, double playbackRate)
+        {
+            if (payload.Length <= 8 || payload[0] != 'L' || payload[1] != 'F' || payload[2] != 'X' || payload[3] != 'U')
+                return NativeResult.InvalidBinary;
+            var size = BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(4));
+            if (size <= 0 || size > 1024 * 1024 || size >= payload.Length - 8)
+            {
+                throw new InvalidOperationException("Invalid Unity preview binding metadata.");
+            }
+            Clear();
+            bindings = LiberaFxUnityResourceIdentityAdapter.CreatePreviewBindings(Encoding.UTF8.GetString(payload, 8, size));
+            package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            package.hideFlags = HideFlags.HideAndDontSave;
+            package.SetPackageBytes(payload.AsSpan(8 + size).ToArray());
+            Restart();
+            client.ResetClock();
+            return NativeResult.Ok;
+        }
+
+        NativeResult ILiberaFxPreviewTarget.SetPlayback(bool playing, double playbackRate) =>
+            effect ? NativeResult.Ok : NativeResult.NotReady;
+
+        NativeResult ILiberaFxPreviewTarget.ApplyParameterDelta(byte[] json)
+        {
+            if (!effect) return NativeResult.NotReady;
+            var result = effect.ApplyParameterDelta(json);
+            if (result != NativeResult.Ok) return result;
+            var refresh = effect.RefreshPreview();
+            if (refresh != NativeResult.Ok)
+                throw new InvalidOperationException("Could not refresh paused Unity preview after parameter delta: " + refresh);
+            return NativeResult.Ok;
         }
 
         internal void StepTowardTarget()
@@ -228,11 +235,11 @@ namespace LiberaFx.Unity
         public void Dispose()
         {
             Clear();
+            client.Dispose();
             viewport.Cleanup();
         }
         [Serializable] private sealed class SignalRequest { public string nodeId; }
         [Serializable] private sealed class PreviewControl { public string type; public double[] offset; public SignalRequest[] requests; public int tier = -1; }
-        [Serializable] private sealed class ParameterDeltaHeader { public string type; public long sequence; }
     }
 }
 #endif
