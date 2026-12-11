@@ -65,6 +65,34 @@ std::size_t SpawnableHost::simulationWorkEstimate() const noexcept
     }
     return work;
 }
+// #145: what the last user handed this host (its Field sources, Owner Matrix, curve edits, Point Set meshes and the
+// Field frame it advanced alone with) goes, so a reused host starts as a fresh one. Between frames only: a source
+// removed here is no different from one the engine removes with tagCount 0.
+Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
+{
+    auto& host = *this;
+    host.rootCurveOverrides.items.clear();
+    host.rootCurveOverrides.views.clear();
+    host.gpuFieldSources.clear();
+    host.fluidFieldSources.clear();
+    host.particleFieldSources.clear();
+    host.ownerMatrix = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    host.selfFieldFrame.reset();
+    host.selfLinger.reset();
+    if (!host.pointSetMeshes->sets.empty())
+    {
+        try
+        {
+            // A new, empty set with a newer revision: CPU worlds that built from the old one rebuild.
+            auto empty = std::make_shared<PointSetMeshes>();
+            empty->revision = host.pointSetMeshes->revision + 1;
+            host.pointSetMeshes = std::move(empty);
+        }
+        catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+    }
+    return Result::Ok;
+}
+
 Result SpawnableHost::resetForPoolReuse() noexcept
 {
     auto& host=*impl_;
@@ -116,7 +144,13 @@ Result SpawnableHost::resetForPoolReuse() noexcept
         {
             return Result::InsufficientWork;
         }
+        // #145: the last user's parameter and curve edits for children spawned later.
+        state->parameterOverrides.clear();
+        state->curveOverrides.items.clear();
+        state->curveOverrides.views.clear();
     }
+    status = host.resetUserInputsForPoolReuse();
+    if (status != Result::Ok) { host.failure = status; return status; }
     // The lifecycle detaches borrowed deferred storage before reinitialization.
     host.lifecycle.reset();
     status=host.rootInstance->setDebugHooks({});

@@ -608,6 +608,8 @@ if(LIBERAFX_BUILD_TESTS)
         if(LIBERAFX_BUILD_INTEROP)
             set_tests_properties(liberafx_instance_game_io_tests PROPERTIES ENVIRONMENT "LIBERAFX_INSTANCE_GAMEIO_FIXTURES=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/gameio")
             set_tests_properties(liberafx_interop_scoped_termination_tests PROPERTIES ENVIRONMENT "LIBERAFX_FORCE_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fireworks")
+            # #145: a reused pooled host equals a fresh one (wf/, cpu/ and point-set/ fixtures).
+            set_tests_properties(liberafx_interop_host_pool_tests PROPERTIES ENVIRONMENT "LIBERAFX_POOL_REUSE_FIXTURE_ROOT=${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
         endif()
     endif()
     add_executable(liberafx_draw_description_tests tests/DrawDescriptionTests.cpp)

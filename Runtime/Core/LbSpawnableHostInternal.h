@@ -293,6 +293,8 @@ struct SpawnableHost::Impl final {
   std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)> engineCounts{};
   std::uint64_t advanceCount = 0, advanceLastNs = 0, advanceMaxNs = 0, advanceTotalNs = 0;
   void resetStatistics() noexcept;
+  // #145: drops what the last user handed the host (LbSpawnableHostPool.cpp).
+  Result resetUserInputsForPoolReuse() noexcept;
   std::vector<SpawnContextEntry> spawnContexts;
   std::vector<SignalInputContext> signalInputs;
   std::vector<CustomNodeDescriptor> parentDescriptors;
