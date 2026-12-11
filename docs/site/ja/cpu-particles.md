@@ -78,6 +78,8 @@ Sprite・Model・Metaball のカードの **グラフを編集** で、そのレ
 - **Initial Burst**：Emitter の開始時に **Emission Start** から一度だけ発火する **Burst**。
 - **Spawn requests**：パーティクルにいくつ作るかを伝える出力。
 
+生まれる数を決めるのは Emission だけで、CPU と GPU のパーティクルで同じです。スクリプトやツールが Emission グラフなしで作ったパーティクルは、エフェクトを開くときと書き出すときに既定の Emission を受け取ります。中身はそのパーティクルに保存されていた放出レートと Initial Burst から作るので、エンジンでもエディタと同じように再生されます。
+
 このグラフで使えるほかのノード：
 
 - **Burst**：Signal を受け取るたびに **Count** を足します。

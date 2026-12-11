@@ -77,6 +77,8 @@ The **Emission** card opens a graph shared by CPU and GPU particles. A new parti
 - **Initial Burst**: a **Burst** that fires once from **Emission Start** when the emitter starts.
 - **Spawn requests**: the output that tells the particle how many to create.
 
+Emission is the only place that sets how many particles are born, for CPU and GPU particles alike. A particle built by a script or tool without an Emission graph gets the default one when the effect is opened or exported, filled in from the particle's stored rate and initial burst, so the engines play what the editor shows.
+
 Other nodes for this graph:
 
 - **Burst**: adds its **Count** each time it receives a Signal.

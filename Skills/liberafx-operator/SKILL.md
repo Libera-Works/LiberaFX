@@ -620,6 +620,11 @@ and refreshes the graph context before the next shared message.
 GPU Particles are authored as typed kernels (Spawn, Update, renderers) in their
 own Flow and workspace, not as CPU Spawn/Update graphs.
 
+- How many particles are born comes only from the particle's **Emission**
+  child graph (CPU and GPU alike). A GPU program has no initial burst of its
+  own: when building a graph by hand, give the GPU Particle an Emission child
+  (Initial Burst / Emitter Rate). One without it gets the default Emission,
+  filled from the state's rate and initial burst, when opened or compiled.
 - A GPU Particle reads at most 4 textures (compile error `TextureSlots`,
   limit `gpu-texture-slots`): authored textures, Flow Map and Fluid 2D fields,
   Fluid 3D volume fields and Scene Depth each take one. Read fewer fields or
