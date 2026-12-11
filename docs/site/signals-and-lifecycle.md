@@ -27,7 +27,7 @@ Values say *what* an effect looks like; **Signals** say *when* something happens
 | **On Start** | Once when the effect starts. Inside a Spawnable Group, once when that instance starts. A new document already has one; if you delete it, add it again from the Node List. One per scope, directly in it (not inside a Graph Group). |
 | **Signal** with timeline keys | At the times of its keys (below). |
 | **Input Signal** | When the game fires it ([Game I/O](game-io.md)). |
-| **Emission Start** | Once when a particle emitter starts, inside its Emission graph ([CPU particles](cpu-particles.md)). |
+| **Emission Start** | Once when a particle emitter starts, inside its Emission graph. Its **Then** fires the particle's **Initial Burst**; a burst at the particle's start goes there, not on the Effect Graph's On Start ([Continuous, one-shot or on a Signal](cpu-particles.md#continuous-or-burst)). |
 | **Spawnable Group → Then (immediate)** | Each time the group spawns an instance ([Groups](groups.md)). |
 
 ### Timeline keys

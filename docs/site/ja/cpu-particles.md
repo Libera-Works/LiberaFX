@@ -87,6 +87,22 @@ Sprite・Model・Metaball のカードの **グラフを編集** で、そのレ
 - **Previous Value**：前回のシミュレーションステップの値を覚えます。
 - **Group Input**：ここに置いた Group Input は、外側の CPU／GPU Particle の入力ピンになります。Group Input Signal と **Burst** を使うと、親グラフからバーストを発火できます。
 
+<a id="continuous-or-burst"></a>
+
+### 連続・一度だけ・Signal ごと
+
+同梱サンプルの放出は、次の 3 通りのどれかで、どれも Emission グラフの中で決めています。
+
+| したいこと | Emission での設定 | サンプル |
+| --- | --- | --- |
+| 途切れずに出し続ける | **連続放出 Emitter** を 0 より大きくし、**Initial Burst** の Count は 0 のままにします。 | `CpuFountain`（毎秒 300 個） |
+| パーティクルの開始時に一度だけまとめて出す | **Emission Start → Then →** **Initial Burst** の **Emit** で、Count に出したい数を入れます。**連続放出 Emitter** は 0 です。 | `CpuRadial`（一度に 256 個） |
+| 何かが起きるたびに出す | **Group Input（Signal）** と **Burst**（Count は別に設定）を足してつなぎます。パーティクルにピンができるので、親グラフの Signal（**開始時（On Start）**、**遅延**、**入力 Signal**、Event モードの **数値比較** など）をつなぎます。 | `CameraSnowFollow`（持ち主が遠くへ跳ぶと雪を補充） |
+
+パーティクルの開始時に出す分は **Initial Burst** に入れます。Effect Graph の **開始時（On Start）** を Burst のピンにつなぐ形にはしません。Effect Graph の **開始時（On Start）→ Then** は、Spawnable Group などもっと大きな部分を始めたり順番を付けたりするのに使います（`Fireworks`、`Afterimage Gate`）。
+
+Emission グラフが連続放出 Emitter と Initial Burst だけなら、パーティクルはもう出すものがないと分かります。**連続放出 Emitter** が 0 なら、粒が消えたあとエフェクトは[自動で終われます](signals-and-lifecycle.md)。それ以外の Emission グラフ（Burst のピンがあるものなど）は、まだ出すかもしれないと扱われるので、それを持つエフェクトのルートは自動では終わりません。寿命を付けた Spawnable Group に入れるか、ゲームから終わらせます。
+
 ## 放出の形を作る
 
 生成・更新ステージでは次のノードを使えます。

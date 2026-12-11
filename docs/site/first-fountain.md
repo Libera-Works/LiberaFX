@@ -32,6 +32,10 @@ The Effect Graph contains `Fountain` (a CPU Particle), `Glow texture`, `Glow mat
 **Check:** fewer particles are born and individual paths become easier to follow.
 The particle's **Particle capacity** is a limit, not an emission rate; raising it alone does not create more particles.
 
+The same graph has **Emission Start → Then → Initial Burst**, with Count `0`: the fountain is continuous and never emits a batch at once.
+For one burst when the particle starts, set **Particles / second** to `0` and the Initial Burst **Count** to, say, `200`, or open `CpuRadial`, which is built that way.
+See [Continuous, one-shot or on a Signal](cpu-particles.md#continuous-or-burst).
+
 ### 3. Change the upward speed
 
 1. Use the breadcrumb to return to the Flow, and choose **Spawn → Edit Graph**.

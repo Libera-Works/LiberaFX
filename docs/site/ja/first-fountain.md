@@ -32,6 +32,10 @@ Effect Graph には `Fountain`（CPU Particle）、`Glow texture`、`Glow materi
 **確認：** 生まれるパーティクルが減り、一本ずつの動きを追いやすくなります。
 CPU パーティクルの **パーティクル上限** は放出量ではありません。上限だけを増やしても数は増えません。
 
+同じグラフに **Emission Start → Then → Initial Burst** もあり、Count は `0` です。噴水は連続放出だけで、まとめて一度に出すことはありません。
+パーティクルの開始時に一度だけ出したいときは、**Particles / second** を `0`、Initial Burst の **Count** を `200` などにします。その形で作ったサンプルが `CpuRadial` です。
+[連続・一度だけ・Signal ごと](cpu-particles.md#continuous-or-burst) も参照してください。
+
 ### 3. 上向きの勢いを変える
 
 1. 階層バーで Flow に戻り、**生成（Spawn）→ グラフを編集** を押します。

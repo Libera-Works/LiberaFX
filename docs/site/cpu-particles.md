@@ -86,6 +86,22 @@ Other nodes for this graph:
 - **Previous Value**: remembers a value from the previous simulation step.
 - **Group Input**: a Group Input placed here becomes an input pin on the outer CPU or GPU Particle. Use a Group Input Signal and a **Burst** to fire bursts from the parent graph.
 
+<a id="continuous-or-burst"></a>
+
+### Continuous, one-shot or on a Signal
+
+The bundled samples set emission in one of three ways, always inside the Emission graph:
+
+| You want | Set in Emission | Sample |
+| --- | --- | --- |
+| A steady stream | **Emitter Rate** above 0; leave the **Initial Burst** Count at 0. | `CpuFountain` (300 per second) |
+| One burst when the particle starts | **Emission Start → Then → Emit** of **Initial Burst** with the Count you want; **Emitter Rate** 0. | `CpuRadial` (256 at once) |
+| A burst each time something happens | Add a **Group Input (Signal)** and a **Burst** (with its own Count) and connect them. The particle gets a pin; wire a Signal from the parent graph to it (**On Start**, **Delay**, **Input Signal**, **Compare** with Event…). | `CameraSnowFollow` (a far jump of the owner refills the snow) |
+
+A burst at the start of the particle belongs in **Initial Burst**, not in an **On Start** of the Effect Graph wired to a Burst pin. Use the Effect Graph's **On Start → Then** to start and order larger parts, such as Spawnable Groups (`Fireworks`, `Afterimage Gate`).
+
+A particle whose Emission graph is only Emitter Rate and Initial Burst knows when it has nothing left to emit: with **Emitter Rate** 0 the effect can [end by itself](signals-and-lifecycle.md#how-an-effect-ends) once the particles have died. Any other Emission graph, for example one with a Burst pin, counts as able to emit again, so an effect root that holds it does not end by itself. Put such a particle in a Spawnable Group with a **Life Time**, or end the effect from the game.
+
 ## Shape the emission
 
 Use these nodes in Spawn and Update:

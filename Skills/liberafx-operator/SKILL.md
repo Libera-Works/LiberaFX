@@ -634,6 +634,14 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
   own: when building a graph by hand, give the GPU Particle an Emission child
   (Initial Burst / Emitter Rate). One without it gets the default Emission,
   filled from the state's rate and initial burst, when opened or compiled.
+- Emission convention (as in the samples): continuous = Emitter Rate > 0,
+  Initial Burst Count 0 (CpuFountain); one shot at the particle's start =
+  Emission Start → Then → Initial Burst Count N, rate 0 (CpuRadial); on an
+  event = a Group Input (Signal) + Burst in the Emission graph, the parent's
+  Signal wired to the new particle pin (CameraSnowFollow). Do not wire the
+  Effect Graph's On Start to a Burst pin for a start burst; root On Start →
+  Then starts and orders Spawnable Groups. A custom Emission graph (e.g. a
+  Burst pin) counts as able to emit again, so its root does not end by itself.
 - A GPU Particle reads at most 4 textures (compile error `TextureSlots`,
   limit `gpu-texture-slots`): authored textures, Flow Map and Fluid 2D fields,
   Fluid 3D volume fields and Scene Depth each take one. Read fewer fields or

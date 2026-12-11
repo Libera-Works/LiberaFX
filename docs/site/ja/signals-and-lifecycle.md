@@ -27,7 +27,7 @@ title: Signal とライフサイクル
 | **開始時（On Start）** | エフェクトの開始時に 1 回。Spawnable Group の中では、そのインスタンスの開始時に 1 回。新規ドキュメントには最初から 1 つあります。削除した場合はノード一覧から追加し直します。スコープごとに 1 つ、そのスコープに直接置きます（Graph Group の中は不可）。 |
 | タイムラインのキーを持つ **Signal** | キーの時刻（下記）。 |
 | **入力 Signal** | ゲームが送ったとき（[ゲーム I/O](game-io.md)）。 |
-| **Emission Start** | パーティクルのエミッターの開始時に 1 回。Emission グラフの中で使います（[CPU パーティクル](cpu-particles.md)）。 |
+| **Emission Start** | パーティクルのエミッターの開始時に 1 回。Emission グラフの中で使います。**Then** がそのパーティクルの **Initial Burst** を発火します。パーティクルの開始時に出す分は、Effect Graph の開始時（On Start）ではなくここで出します（[連続・一度だけ・Signal ごと](cpu-particles.md#continuous-or-burst)）。 |
 | **Spawnable Group → Then (immediate)** | Group がインスタンスを生成するたび（[Group](groups.md)）。 |
 
 ### タイムラインのキー
