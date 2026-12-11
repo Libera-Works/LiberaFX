@@ -22,6 +22,7 @@ add_library(liberafx_runtime STATIC
     Core/LbDrawDescriptionRibbon.cpp
     Core/LbFrameInputs.cpp
     Core/LbDrawPlacement.cpp
+    Core/LbLiveGame.cpp
     Core/LbBuiltinNodes.cpp
     Core/LbBuiltinMathNodes.cpp
     Core/LbBuiltinMatrixNodes.cpp
@@ -480,6 +481,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_frame_inputs_tests tests/FrameInputsTests.cpp)
     target_link_libraries(liberafx_frame_inputs_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_frame_inputs_tests COMMAND liberafx_frame_inputs_tests)
+    add_executable(liberafx_live_game_tests tests/LiveGameTests.cpp)
+    target_link_libraries(liberafx_live_game_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_live_game_tests COMMAND liberafx_live_game_tests)
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         add_test(NAME liberafx_frame_inputs_fixture_tests
             COMMAND liberafx_frame_inputs_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CameraSnowFollow.lfxp")
