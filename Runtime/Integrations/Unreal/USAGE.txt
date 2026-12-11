@@ -204,6 +204,9 @@ Import and use
   ULiberaFieldSourceComponent and ULiberaFieldReceiverComponent exchange World
   Field data with the game (docs/site/fields.md). Engine Mesh and Skeletal Mesh
   Point Sets are supplied by the engine at playback (docs/site/point-sets.md).
+  Point Texture engine textures are bound like meshes; the editor reads the
+  texture's source and keeps it in PointSetTextureBakes for cooked builds
+  (Bake Point Set Meshes fills both).
 Package asset inspector
   Open the imported `.lfxp` package in the Content Browser. Under LIBERA FX
   Resource Overrides, choose a Static Mesh, Texture2D or Material for a key

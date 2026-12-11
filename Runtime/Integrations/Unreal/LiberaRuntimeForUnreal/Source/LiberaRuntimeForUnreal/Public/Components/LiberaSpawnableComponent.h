@@ -116,6 +116,30 @@ struct FLiberaPointSetMeshBake
     TArray<FString> SectionNames;
 };
 
+// #102 Point Texture (docs/design/morph-colors.md): a texture's pixels as Point Attributes read them, read in the
+// editor from the texture's source and saved with the component, so cooked builds need no source data.
+// RGBA8, rows top first (UV v = 0 at the top), at most 2048 a side.
+USTRUCT()
+struct FLiberaPointSetTextureBake
+{
+    GENERATED_BODY()
+
+    UPROPERTY(VisibleAnywhere, Category = "Libera Runtime")
+    FString Identity;
+
+    UPROPERTY()
+    int32 Width = 0;
+
+    UPROPERTY()
+    int32 Height = 0;
+
+    UPROPERTY()
+    bool bSRGB = true;
+
+    UPROPERTY()
+    TArray<uint8> Pixels;
+};
+
 // A Skeletal Mesh Point Set bound to the skinned mesh component whose pose it follows.
 struct FLiberaPointSetSkinBinding
 {
@@ -249,6 +273,11 @@ public:
     UPROPERTY(VisibleAnywhere, AdvancedDisplay, Category = "Libera Runtime|Rendering")
     TArray<FLiberaPointSetMeshBake> PointSetMeshBakes;
 
+    // Engine Textures read by Point Texture nodes (#102), baked from the bound textures whenever the effect plays in
+    // the editor (or with Bake Point Set Meshes). Cooked builds read these.
+    UPROPERTY(VisibleAnywhere, AdvancedDisplay, Category = "Libera Runtime|Rendering")
+    TArray<FLiberaPointSetTextureBake> PointSetTextureBakes;
+
     // Engine Spline Point Sets (#105): which Spline Components fill each slot. Splines are sent relative to this
     // component's owner and resent whenever they change, so moving splines work.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Point Sets")
@@ -259,7 +288,7 @@ public:
     void SetPointSetPoints(const FString& Slot, const TArray<FVector>& Positions, const TArray<FLinearColor>& Colors);
 
 #if WITH_EDITOR
-    // Plays the effect once to learn which Engine Meshes it needs, and bakes them (#103).
+    // Plays the effect once to learn which Engine Meshes (#103) and Point Texture textures (#102) it needs, and bakes them.
     UFUNCTION(CallInEditor, Category = "Libera Runtime|Rendering")
     void BakePointSetMeshes();
 #endif
@@ -597,6 +626,8 @@ private:
     // #103: gives the host every Engine Mesh its Point Sets need (bound mesh, or the baked copy).
     bool SupplyPointSetMeshes();
     bool SupplySkeletalPointSet(const FString& identity, const std::string& name);
+    // #102: gives the host every Engine Texture its Point Attributes read (bound texture, or the baked copy).
+    bool SupplyPointSetTextures();
     TArray<FLiberaPointSetSkinBinding> PointSetSkins;
     // #105: the knots last sent for each slot's splines (resent only when they change), and External Points.
     liberafx::Result PublishPointSetCurves(liberafx::SpawnableHost& host) const;

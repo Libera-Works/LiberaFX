@@ -23,7 +23,7 @@ public class LiberaRuntimeForUnreal : ModuleRules
             Path.Combine(ModuleDirectory, "Private", "Transport")
         });
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "DeveloperSettings", "LiberaRuntimeCore", "LiberaGpuRuntime" });
-        PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "Renderer", "RHI", "Json", "Projects", "MeshDescription", "StaticMeshDescription" });
+        PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "Renderer", "RHI", "Json", "Projects", "MeshDescription", "StaticMeshDescription", "ImageCore" });
         // #112: the project's render target slot definitions ship with the plugin (Resources/RenderTargets.json).
         RuntimeDependencies.Add("$(PluginDir)/Resources/RenderTargets.json");
         if (Target.bBuildEditor)

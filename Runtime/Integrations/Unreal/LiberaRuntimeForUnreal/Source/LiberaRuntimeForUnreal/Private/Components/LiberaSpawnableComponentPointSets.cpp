@@ -5,7 +5,9 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "StaticMeshResources.h"
+#include "Engine/Texture.h"
 #if WITH_EDITOR
+#include "ImageCore.h"
 #include "MeshDescription.h"
 #include "Rendering/SkeletalMeshLODModel.h"
 #include "Rendering/SkeletalMeshModel.h"
@@ -43,6 +45,43 @@ UStaticMesh* FindPointSetMesh(const ULiberaSpawnableComponent& owner, const FStr
         if (binding.Identity == identity) return Cast<UStaticMesh>(binding.Asset);
     return identity.StartsWith(TEXT("/")) ? LoadObject<UStaticMesh>(nullptr, *identity, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
 }
+
+// #102 Point Texture: the texture an identity names (Asset Bindings, then the identity as an asset path).
+UTexture* FindPointSetTexture(const ULiberaSpawnableComponent& owner, const FString& identity)
+{
+    for (const auto& binding : owner.AssetBindings)
+        if (binding.Identity == identity) return Cast<UTexture>(binding.Asset);
+    return identity.StartsWith(TEXT("/")) ? LoadObject<UTexture>(nullptr, *identity, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+}
+
+#if WITH_EDITOR
+// The source's largest mip at most 2048 a side, as RGBA8 (rows top first, as Unreal's UVs).
+bool ReadTextureSource(UTexture& texture, FLiberaPointSetTextureBake& out)
+{
+    auto& source = texture.Source;
+    if (!source.IsValid() || source.GetNumMips() == 0) return false;
+    auto mip = 0;
+    while (mip + 1 < source.GetNumMips() && FMath::Max(source.GetSizeX() >> mip, source.GetSizeY() >> mip) > 2048) ++mip;
+    FImage image;
+    if (!source.GetMipImage(image, mip) || image.SizeX > 2048 || image.SizeY > 2048 || image.SizeX <= 0 || image.SizeY <= 0) return false;
+    FImage bgra;
+    // Encoded as the texture says (sRGB colour textures stay sRGB; Core decodes them).
+    image.CopyTo(bgra, ERawImageFormat::BGRA8, texture.SRGB ? EGammaSpace::sRGB : EGammaSpace::Linear);
+    const auto pixels = bgra.AsBGRA8();
+    out.Width = bgra.SizeX;
+    out.Height = bgra.SizeY;
+    out.bSRGB = texture.SRGB;
+    out.Pixels.SetNumUninitialized(pixels.Num() * 4);
+    for (auto i = 0; i < pixels.Num(); ++i)
+    {
+        out.Pixels[i * 4] = pixels[i].R;
+        out.Pixels[i * 4 + 1] = pixels[i].G;
+        out.Pixels[i * 4 + 2] = pixels[i].B;
+        out.Pixels[i * 4 + 3] = pixels[i].A;
+    }
+    return true;
+}
+#endif
 
 void AddVertex(TArray<float>& out, const FVector3f& position, const FVector3f& normal, const FVector3f& tangent, float sign,
                const FVector2f& uv0, const FVector2f& uv1, const FLinearColor& color)
@@ -360,6 +399,46 @@ bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
         if (result != liberafx::Result::Ok)
         {
             LastError = FString::Printf(TEXT("Engine Mesh '%s' could not be used as a Point Set (%d)."), *identity, static_cast<int32>(result));
+            return false;
+        }
+    }
+    return SupplyPointSetTextures();
+}
+
+bool ULiberaSpawnableComponent::SupplyPointSetTextures()
+{
+    for (const auto& name : NativeHost->pointSetTextureIdentities())
+    {
+        const auto identity = FString(UTF8_TO_TCHAR(name.c_str()));
+        auto fresh = FLiberaPointSetTextureBake{};
+        fresh.Identity = identity;
+        auto read = false;
+#if WITH_EDITOR
+        if (auto* texture = FindPointSetTexture(*this, identity)) read = ReadTextureSource(*texture, fresh);
+#endif
+        auto* baked = PointSetTextureBakes.FindByPredicate([&](const FLiberaPointSetTextureBake& entry) { return entry.Identity == identity; });
+#if WITH_EDITOR
+        if (read && (!baked || baked->Width != fresh.Width || baked->Height != fresh.Height || baked->bSRGB != fresh.bSRGB ||
+                     baked->Pixels != fresh.Pixels))
+        {
+            Modify();
+            if (baked) *baked = fresh;
+            else PointSetTextureBakes.Add(fresh);
+            baked = PointSetTextureBakes.FindByPredicate([&](const FLiberaPointSetTextureBake& entry) { return entry.Identity == identity; });
+        }
+#endif
+        const auto* use = read ? &fresh : baked;
+        if (!use)
+        {
+            LastError = FString::Printf(TEXT("Engine Texture '%s' (Point Texture): bind it to a texture in Asset Bindings (or use the ")
+                                        TEXT("texture's asset path). In a cooked build, play the effect once in the editor (or Bake Point Set Meshes) first."), *identity);
+            return false;
+        }
+        if (const auto result = NativeHost->setPointSetTexture(name.c_str(), static_cast<uint32>(use->Width), static_cast<uint32>(use->Height),
+                use->Pixels.GetData(), use->bSRGB);
+            result != liberafx::Result::Ok)
+        {
+            LastError = FString::Printf(TEXT("Engine Texture '%s' could not be read by Point Texture (%d)."), *identity, static_cast<int32>(result));
             return false;
         }
     }
