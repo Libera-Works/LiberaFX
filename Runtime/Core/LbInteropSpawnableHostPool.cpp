@@ -46,7 +46,7 @@ static auto createSpawnableHostPool(const uint8_t* bytes,uint64_t byteCount,
     return guarded(
         [&]() -> LiberaResult
         {
-            const auto registry = liberafx::host::projectNodes();
+            const auto registry = customNodeRegistry();
             if (registry.policyCount && !registry.policies)
             {
                 return LIBERA_INVALID_ARGUMENT;

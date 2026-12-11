@@ -21,6 +21,7 @@
 #include "liberafx/LbSpawnableHostPool.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/LbVfxRuntime.h"
+#include "liberafx/host/LbProjectNodes.h"
 #include <cmath>
 
 #include <algorithm>
@@ -167,6 +168,8 @@ void reserveSpawnableHostHandles(std::size_t additionalPoolCapacity = 0);
 auto releasePooledSpawnableHost(LiberaSpawnableHostHandle handle) -> LiberaResult;
 
 auto toLiberaResult(liberafx::Result result) noexcept -> LiberaResult;
+// Project nodes plus nodes registered through libera_custom_nodes_register (immutable, never freed).
+auto customNodeRegistry() -> liberafx::host::ProjectNodeRegistry;
 auto findInstance(LiberaInstance handle) -> NativeInstance *;
 auto findSpawnableHost(LiberaSpawnableHostHandle handle)
     -> liberafx::SpawnableHost *;
