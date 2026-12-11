@@ -1,0 +1,138 @@
+{
+  "asset": "CpuRibbonFaceCamera",
+  "load": {
+    "problems": [],
+    "nodes": 35,
+    "connections": 23,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "nodes": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 43526,
+    "packageSha256": "8d0ff88a63f97cdcac81907637294dea55f47d15b02eafebbd1e011553212ae5"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Loop ribbon",
+            "count": 96,
+            "min": [
+              -2,
+              0.5,
+              -2
+            ],
+            "max": [
+              2,
+              1.5,
+              2
+            ],
+            "mean": [
+              0,
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Loop ribbon",
+            "count": 96,
+            "min": [
+              -2,
+              0.5,
+              -2
+            ],
+            "max": [
+              2,
+              1.5,
+              2
+            ],
+            "mean": [
+              0,
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Loop ribbon",
+            "count": 96,
+            "min": [
+              -2,
+              0.5,
+              -2
+            ],
+            "max": [
+              2,
+              1.5,
+              2
+            ],
+            "mean": [
+              0,
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Loop ribbon",
+            "count": 96,
+            "min": [
+              -2,
+              0.5,
+              -2
+            ],
+            "max": [
+              2,
+              1.5,
+              2
+            ],
+            "mean": [
+              0,
+              1,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

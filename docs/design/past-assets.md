@@ -29,6 +29,8 @@ Frozen on 2026-12-11 (commit ff5d1dae):
 Added later (each frozen at the commit that added the sample):
 - 2026-12-11: `DistortionShockwave` and `DistortionTrailFade` (#132; render targets: the Distortion slot, a Multiply
   fade quad first in the slot).
+- 2026-12-11: `CpuRibbonFaceCamera`, `CpuRibbonFaceTarget` and `CpuRibbonAlongGround` (#128; Ribbon Facing presets
+  on a CPU particle ribbon, frozen at 2cda0687).
 
 ## What one run does
 
