@@ -56,6 +56,8 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           dotnet run --project Tools/Converter/LiberaFx.Converter.csproj -c Release -- shaders --verify
+          # The runner's Windows Kit has DXC; without it the HLSL compile checks must fail here, not skip.
+          $env:LIBERAFX_REQUIRE_DXC = '1'
           dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --shader-sdk
           $env:LIBERAFX_DATA_ROOT = Join-Path $env:RUNNER_TEMP 'mcp-authoring-data'
           dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --mcp-authoring-transitions
@@ -137,6 +139,50 @@ jobs:
             (Join-Path $nested 'nested-capture-isolation.lfxp') `
             (Join-Path $nestedExtra 'same-parent-template-capture.lfxp') `
             (Join-Path $nestedExtra 'nested-cpu-only-retention.lfxp')
+
+  shader-sdk-godot:
+    # Compiles every generated GLSL / gdshader output in a real Godot (--shader-sdk-godot). Hosted runners have
+    # no GPU: Mesa's software Vulkan driver (lavapipe) under a virtual display stands in.
+    name: Shader SDK in Godot ${{ matrix.godot }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        godot: ['4.7.2-stable']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install software Vulkan and a virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-tools xvfb
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-${{ matrix.godot }}-linux-x86_64
+      - name: Download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        env:
+          GODOT_VERSION: ${{ matrix.godot }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          chmod +x "$RUNNER_TEMP/godot/godot"
+      - name: Compile the Godot shader outputs
+        env:
+          LIBERAFX_SHADER_SDK_GODOT_LOG: '1'
+        run: |
+          xvfb-run -a vulkaninfo --summary
+          xvfb-run -a dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --shader-sdk-godot "$RUNNER_TEMP/godot/godot"
 
   editor:
     name: ${{ matrix.name }}

@@ -30,7 +30,13 @@ and file format versions are independent and are not rewritten by the workflow.
 | LiberaSDK | Portable C++ Core sources, public headers, CMake files and compatibility manifest. CI builds Core with Clang and runs the Runtime tests on Linux. |
 | LiberaForUnreal | Copy-ready source plugin plus the source SDK. CI verifies packaging and update protections without running UnrealBuildTool or Unreal Editor. |
 | LiberaForUnity | Copy-ready embedded package with the Windows x64 native bridge, plus the source SDK. CI builds the native DLL; it does not run Unity. |
-| LiberaForGodot | Copy-ready Windows x64 Godot 4.7 GDExtension, plus the source SDK. CI builds against pinned `godot-cpp` sources; it does not run Godot. |
+| LiberaForGodot | Copy-ready Windows x64 Godot 4.7 GDExtension, plus the source SDK. CI builds against pinned `godot-cpp` sources; it does not run the GDExtension in Godot. |
+
+Generated shaders are checked on every run: the HLSL outputs compile with the
+Windows Kit DXC (the job fails when DXC is missing, through
+`LIBERAFX_REQUIRE_DXC=1`), and the `shader-sdk-godot` job compiles every GLSL
+and Godot shader output in Godot 4.7.2 for Linux, using Mesa's software Vulkan
+driver under a virtual display. Neither check loads an engine plugin.
 
 Engine artifacts keep the source export and its hash manifest in `Source`.
 `VERSION.json` is at the artifact root and records the distribution build and source revision.

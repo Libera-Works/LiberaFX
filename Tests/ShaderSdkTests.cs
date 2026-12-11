@@ -205,11 +205,19 @@ internal static partial class ShaderSdkTests
             File.WriteAllText(Path.Combine(project, "project.godot"), "config_version=5\n\n[application]\nconfig/name=\"LiberaShaderSdk\"\n");
             File.WriteAllText(Path.Combine(project, "check.gd"), GodotScript);
             // Godot prints shader errors on stderr: one pipe keeps them next to the marker of the source being compiled.
-            // ArgumentList would re-quote the command for cmd, so pass the raw line.
-            var start = new ProcessStartInfo("cmd.exe", $"/s /c \"\"{godot}\" --path \"{project}\" --rendering-driver vulkan --script res://check.gd 2>&1\"")
+            // ArgumentList would re-quote the command for cmd, so pass the raw line. Linux (CI: a software Vulkan
+            // driver under a virtual display) runs the same command through sh.
+            ProcessStartInfo start;
+            if (OperatingSystem.IsWindows())
+                start = new ProcessStartInfo("cmd.exe", $"/s /c \"\"{godot}\" --path \"{project}\" --rendering-driver vulkan --script res://check.gd 2>&1\"");
+            else
             {
-                RedirectStandardOutput = true, RedirectStandardError = true
-            };
+                start = new ProcessStartInfo("/bin/sh");
+                foreach (var argument in new[] { "-c", "\"$0\" --path \"$1\" --rendering-driver vulkan --script res://check.gd 2>&1", godot, project })
+                    start.ArgumentList.Add(argument);
+            }
+            start.RedirectStandardOutput = true;
+            start.RedirectStandardError = true;
             using var process = Process.Start(start)!;
             var stderr = process.StandardError.ReadToEndAsync();
             var log = process.StandardOutput.ReadToEnd() + "\n" + stderr.Result;
@@ -320,17 +328,23 @@ func check() -> void:
 
     private static void CompileHlsl(IReadOnlyList<GeneratedShader> shaders)
     {
+        // CI sets LIBERAFX_REQUIRE_DXC=1: there a missing compiler, or one without HLSL 2021, fails the suite
+        // instead of skipping the checks. Local runs without DXC still pass with a message.
+        var required = Environment.GetEnvironmentVariable("LIBERAFX_REQUIRE_DXC") == "1";
         var dxc = Environment.GetEnvironmentVariable("LIBERAFX_DXC");
         // The newest Windows Kit DXC: it also takes -HV 2021, the HLSL version Unreal SM6 compiles.
-        if (string.IsNullOrEmpty(dxc))
-            dxc = new[] { "10.0.26100.0", "10.0.22621.0", "10.0.19041.0" }
-                .Select(kit => $@"C:\Program Files (x86)\Windows Kits\10\bin\{kit}\x64\dxc.exe")
-                .FirstOrDefault(File.Exists) ?? "";
+        var kits = @"C:\Program Files (x86)\Windows Kits\10\bin";
+        if (string.IsNullOrEmpty(dxc) && Directory.Exists(kits))
+            dxc = Directory.EnumerateDirectories(kits, "10.*")
+                .Select(kit => (Version: Version.TryParse(Path.GetFileName(kit), out var version) ? version : new Version(), Path: Path.Combine(kit, "x64", "dxc.exe")))
+                .Where(kit => File.Exists(kit.Path)).OrderByDescending(kit => kit.Version).Select(kit => kit.Path).FirstOrDefault() ?? "";
         if (!File.Exists(dxc))
         {
+            Require(!required, "DXC not found, but LIBERAFX_REQUIRE_DXC=1 requires the HLSL compile checks (install a Windows Kit or set LIBERAFX_DXC).");
             Console.WriteLine("DXC not found (set LIBERAFX_DXC); HLSL compile checks skipped.");
             return;
         }
+        Console.WriteLine("DXC: " + dxc);
         var versions = new List<string> { "2018" };
         {
             var help = new ProcessStartInfo(dxc, "-help") { RedirectStandardOutput = true, RedirectStandardError = true };
@@ -338,7 +352,11 @@ func check() -> void:
             var text = process.StandardOutput.ReadToEnd();
             process.WaitForExit();
             if (text.Contains("2021", StringComparison.Ordinal)) versions.Add("2021");
-            else Console.WriteLine("DXC without HLSL 2021: the Unreal SM6 language version is not checked.");
+            else
+            {
+                Require(!required, $"{dxc} has no HLSL 2021, but LIBERAFX_REQUIRE_DXC=1 requires the Unreal SM6 language check.");
+                Console.WriteLine("DXC without HLSL 2021: the Unreal SM6 language version is not checked.");
+            }
         }
         var folder = Path.Combine(Path.GetTempPath(), "libera-shader-sdk-" + Environment.ProcessId);
         Directory.CreateDirectory(folder);
