@@ -264,10 +264,13 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         // #128: the Ribbon Draw's Render Graph rewrites the built points before the arguments and the image.
         if (draw.rendered()) recordTopologyRender(device, list, pipelines, frame, topology);
         dispatch(Args, 0);
-        device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[Publish]);
-        device.compute_list_bind_uniform_set(list, topology.uniforms[Publish], 0);
-        device.compute_list_set_push_constant(list, publishPush, publishPushBytes);
-        device.compute_list_dispatch(list, (topology.texels + 63u) / 64u, 1, 1);
+        if (!draw.publishOnly) // #140: a publish-only topology is never drawn, so its image is never read
+        {
+            device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[Publish]);
+            device.compute_list_bind_uniform_set(list, topology.uniforms[Publish], 0);
+            device.compute_list_set_push_constant(list, publishPush, publishPushBytes);
+            device.compute_list_dispatch(list, (topology.texels + 63u) / 64u, 1, 1);
+        }
         device.compute_list_end();
         topology.reset = false;
     }
@@ -281,6 +284,7 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
     {
         const auto& draw = draws[index];
         auto& topology = resources[index];
+        if (draw.publishOnly) continue; // #140: built only to publish GPU Topology Points, never drawn
         topology.texture.instantiate();
         topology.texture->set_texture_rd_rid(topology.output);
         topology.material.instantiate();

@@ -1,0 +1,96 @@
+// GPU particles and GPU topologies as Point Set sources in Godot (#140, docs/design/gpu-point-set-sources.md §4).
+// Each frame, between the World Field uploads and the simulation compute list, every publish of every GPU system runs
+// GpuPointSetParticles (or GpuPointSetTopology over its publish-only topology) Count -> Scan -> Write into its
+// persistent snapshot (region + scratch storage buffers): the source as it was at the end of the previous frame. Then
+// GpuPointSetInstall copies each snapshot's region into every GPU system of the same scope instance that has World
+// Field data. Only when a CPU reader reads the set (SpawnableHost::gpuPointSetReadBack) is the region downloaded
+// asynchronously (RenderingDevice::buffer_get_data_async, at most three in flight, a busy ring skips a frame and never
+// waits); the main thread hands the newest region to SpawnableHost::setGpuPointSet before the next advance.
+#pragma once
+
+#include "liberafx/LbSpawnableHost.h"
+
+#include <godot_cpp/classes/rendering_device.hpp>
+#include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/string.hpp>
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <vector>
+
+namespace liberafx::godot_adapter::gpu_detail {
+
+struct Emitter;
+struct EmitterTemplate;
+
+// GpuProgramDelivery.pointSetPublishes (liberafx::gpu::payload::PointSetPublish): Point Set table index `set` of the
+// system's scope, from its particles (topology = kLbNoTopologyDraw) or from topologyDraws[topology]; the region's
+// capacities and the sizes Core computed for the snapshot.
+struct GpuPointSetPublishConfig {
+    std::uint32_t set = 0, topology = 0xffffffffu, points = 0, primitives = 0;
+    std::uint32_t slots = 0, regionWords = 0, scratchWords = 0;
+    auto particles() const -> bool { return topology == 0xffffffffu; }
+};
+
+// One publish's snapshot, readback ring and install bindings. Render thread (record) and download callbacks under lock.
+struct GpuPointSetSnapshot {
+    static constexpr std::uint32_t Ring = 3;
+
+    GpuPointSetPublishConfig config;
+    godot::RID region, scratch;
+    std::array<godot::RID, 3> uniforms{}; // Count, Scan, Write
+    // One uniform set per reader World Field buffer (rebuilt when the reader's buffer grows); unused ones are freed.
+    struct Install {
+        godot::RID worldFields, uniforms;
+        bool used = false;
+    };
+    std::vector<Install> installs;
+    std::atomic<bool> readBack{false}; // main thread: a CPU reader reads the set
+    std::array<bool, Ring> pending{};
+    std::mutex lock;
+    std::vector<std::uint32_t> latest;
+    bool fresh = false;
+    // Diagnostics (verification hooks): downloads queued, regions handed to the host.
+    std::uint64_t queued = 0, handedOver = 0;
+
+    // A finished region; called from download callbacks.
+    void received(std::uint32_t slot, const std::uint32_t* words, std::size_t count);
+    // Main thread: the newest region, once.
+    auto consume(std::vector<std::uint32_t>& out) -> bool;
+};
+
+// The shared pipelines: particles Count / Scan / Write, topology Count / Scan / Write and Install.
+struct GpuPointSetPipelines {
+    static constexpr std::uint32_t count = 7, install = 6;
+    std::array<godot::RID, count> shaders{}, pipelines{};
+    auto ready() const -> bool { return pipelines[install].is_valid(); }
+    auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
+    void release(godot::RenderingDevice& device);
+};
+
+// Render thread: compiles the pipelines when an emitter or a template publishes a Point Set.
+auto preparePointSetPipelines(godot::RenderingDevice& device, GpuPointSetPipelines& pipelines,
+    const std::vector<Emitter>& emitters, const std::vector<EmitterTemplate>& templates, godot::String& error) -> Result;
+
+// Render thread, after setupTopologies: a zeroed snapshot and its uniform sets per publish of the emitter.
+auto setupPointSetPublishes(godot::RenderingDevice& device, const GpuPointSetPipelines& pipelines, Emitter& emitter,
+    godot::String& error) -> Result;
+
+// Render thread, between the World Field uploads and the simulation: every snapshot (queueing a download where a CPU
+// reader wants one), then every install.
+auto recordPointSetPublishes(godot::RenderingDevice& device, const GpuPointSetPipelines& pipelines,
+    std::vector<Emitter>& emitters) -> bool;
+
+// Render thread: Count -> Scan -> Write of one snapshot (also used by the verification hooks).
+auto recordPointSetSnapshot(godot::RenderingDevice& device, const GpuPointSetPipelines& pipelines,
+    GpuPointSetSnapshot& snapshot) -> bool;
+
+void releasePointSetPublishes(godot::RenderingDevice& device, std::vector<std::shared_ptr<GpuPointSetSnapshot>>& snapshots);
+
+// Main thread, each advance: which sets CPU readers read, and the newest read-back regions handed to the host.
+auto handOffPointSets(SpawnableHost& host, std::vector<Emitter>& emitters, godot::String& error) -> Result;
+
+} // namespace liberafx::godot_adapter::gpu_detail

@@ -35,6 +35,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     FluidFieldHandOff fluidFieldHandOff; // Fluid Field sources (field-kinds.md §7.1)
     GpuFieldGatherPipeline fieldGatherPipeline; // Created only when a program feeds a Particle Field (#120).
     ParticleFieldHandOff particleFieldHandOff; // Main thread: GPU Particle Field sources (#120)
+    GpuPointSetPipelines pointSetPipelines; // Created only when a program publishes a Point Set (#140).
     std::array<godot::RID, 3> standIns{}; // Zeroed VolumeFields, WorldFieldData and Trace buffers.
     godot::RID fieldSampler;
     godot::RID emptyField;
@@ -127,7 +128,8 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
 
     // Main thread, each advance (#82 W8-5, as Unreal's render update): registers every GPU Field
     // source, enables its reduction while a Field collects its tags, hands fresh points to the host
-    // and clears the points of sources nobody collects or whose instance is gone.
+    // and clears the points of sources nobody collects or whose instance is gone. Also hands read-back GPU Point Sets
+    // to their CPU readers (#140).
     auto handOffFieldSources(SpawnableHost& host, String& error) -> Result;
 
     void release(Emitter& emitter)

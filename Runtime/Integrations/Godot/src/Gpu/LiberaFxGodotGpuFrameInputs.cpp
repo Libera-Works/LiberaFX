@@ -1,6 +1,9 @@
 // Per-frame Effect Graph inputs of a GPU Particle, read on the main thread before the simulation is recorded:
-// burst triggers, the Emitter Matrix and the Owner Discontinuity rows (#128, FieldMappings rows 16-21).
+// burst triggers, the Emitter Matrix and the Owner Discontinuity rows (#128, FieldMappings rows 16-21), and the
+// Render Graph view rows of the current camera.
 #include "LiberaFxGodotGpuDetail.h"
+#include "LiberaFxGodotRenderViews.h"
+#include "LiberaFxGodotCameraProjection.h"
 
 namespace liberafx::godot_adapter::gpu_detail {
 
@@ -77,6 +80,42 @@ auto writeEffectValues(Emitter& emitter) -> bool
     for (auto lane = 0u; lane < emitter.effectValueRows.size(); ++lane)
         putFloat(bytes.ptrw() + kLbDiscontinuityRow * 16u + lane * 4u, emitter.effectValueRows[lane]);
     return true;
+}
+
+// Render Graph view rows: the current camera in effect world space (the space of the draw rows),
+// by the same basis conjugation as the CPU Render Graph. Effect world is the host scene under an
+// authored draw Matrix, else the GPU root's local space. Without a camera the rows stay as they were.
+auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D* root, double elapsed, String& error) -> Result
+{
+    emitter.renderTime = static_cast<float>(std::max(0.0, elapsed - emitter.startTime));
+    auto* viewport = root ? root->get_viewport() : nullptr;
+    auto* camera = render_views::cameraFor(emitter.sort.view, root, viewport ? viewport->get_camera_3d() : nullptr); // #128
+    if (!camera)
+    {
+        return Result::Ok;
+    }
+    auto local = camera->get_global_transform().orthonormalized();
+    auto lanes = std::array<double, 16>{};
+    for (auto row = 0; row < 3; ++row)
+    {
+        // Columns Right, Up, Forward (Godot cameras look down -z), Position: renderViewFromHost (#126).
+        for (auto column = 0; column < 3; ++column)
+            lanes[row * 4 + column] = column == 2 ? -local.basis.rows[row][column] : local.basis.rows[row][column];
+        lanes[row * 4 + 3] = local.origin[row];
+    }
+    lanes[15] = 1;
+    auto view = std::array<double, 16>{};
+    const auto converted = renderViewFromHost(host.coordinateBasis(), lanes.data(), view.data());
+    if (converted != Result::Ok) return fail(error, "GPU Render Graph camera conversion failed", converted);
+    for (auto index = 0u; index < 16; ++index) emitter.renderRows[index] = static_cast<float>(view[index]);
+    // #124: the camera's projection in effect space.
+    auto hostLens = defaultHostProjection();
+    hostProjection(camera, hostLens);
+    auto projection = std::array<double, 4>{};
+    const auto lens = renderProjectionFromHost(host.coordinateBasis(), hostLens.data(), projection.data());
+    if (lens != Result::Ok) return fail(error, "GPU Render Graph camera projection failed", lens);
+    for (auto lane = 0u; lane < 4u; ++lane) emitter.renderProjection[lane] = static_cast<float>(projection[lane]);
+    return Result::Ok;
 }
 
 } // namespace liberafx::godot_adapter::gpu_detail

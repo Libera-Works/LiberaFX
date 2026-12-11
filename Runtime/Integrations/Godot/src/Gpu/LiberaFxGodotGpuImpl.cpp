@@ -61,6 +61,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         releaseConstraints(*device, emitter.constraintSolver);
         releaseFieldReadback(*device, emitter.fieldReadback);
         releaseParticleFields(*device, emitter.particleGathers);
+        releasePointSetPublishes(*device, emitter.pointSetSnapshots);
         for (auto* resource : {&emitter.identityIds, &emitter.expectedBirths, &emitter.particleReceipt,
             &emitter.emptyIdentity, &emitter.emptyReceipt, &emitter.frameSelector})
         {
@@ -239,7 +240,8 @@ auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& 
     auto fluidItems = fluids ? fluids->fluidFieldSources() : std::vector<FluidFieldSource>{};
     if (volumes)
         for (auto& item : volumes->fluidFieldSources()) fluidItems.push_back(std::move(item));
-    return fluidFieldHandOff.handOff(host, fluidItems, error);
+    if (const auto fluid = fluidFieldHandOff.handOff(host, fluidItems, error); fluid != Result::Ok) return fluid;
+    return handOffPointSets(host, emitters, error); // #140: GPU Point Sets CPU readers read, a few frames late
 }
 
 void PackageGpuRenderer::Impl::stop()
@@ -293,6 +295,7 @@ PackageGpuRenderer::Impl::~Impl()
         constraintPipelines.release(*device);
         fieldReducePipeline.release(*device);
         fieldGatherPipeline.release(*device);
+        pointSetPipelines.release(*device);
         release(renderPipeline);
         release(renderShader);
         release(modelPipeline);

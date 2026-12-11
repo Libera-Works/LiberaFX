@@ -48,6 +48,8 @@ struct GpuTopologyDraw {
     std::array<float, 3> center{}, up{};
     std::array<float, 4> tint{};
     bool cameraFacing = true, crossRibbon = false, additive = false;
+    // #140: built only to publish GPU Topology Points; never drawn (no node, no image).
+    bool publishOnly = false;
     godot::Ref<godot::Texture2D> texture;
     // Custom Topology (rule 7): the rule graph's Render-stage register packet, its output row
     // (Link To, Width, Color offsets), wrap and per input (kind, pick, parameter, 0).

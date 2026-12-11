@@ -2,6 +2,7 @@
 // setup, and the recording of simulation, Render Graph and presentation passes.
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotGpuDetail.h"
+#include "liberafx/LbPointSet.h"
 
 namespace liberafx::godot_adapter {
 namespace gpu_runtime_detail {
@@ -324,6 +325,8 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
         resourceOwner.worldFieldCapacity = std::max({resourceOwner.worldFieldWords, resourceOwner.worldFieldCapacity * 2, 1024u});
         resourceOwner.worldFields = device.storage_buffer_create(resourceOwner.worldFieldCapacity * 4u);
         if (!resourceOwner.worldFields.is_valid()) { resourceOwner.worldFieldCapacity = 0; return false; }
+        // GPU-written Point Set regions (#140) start zeroed; the uploads below never reach them.
+        if (device.buffer_clear(resourceOwner.worldFields, 0, resourceOwner.worldFieldCapacity * 4u) != OK) return false;
         for (auto& kernel : resourceOwner.kernelResources)
         {
             if (!kernel.storage.is_valid()) continue;
@@ -331,7 +334,15 @@ auto uploadWorldFields(RenderingDevice& device, const RID& shader, const RID& fi
             if (!kernel.uniforms.is_valid()) return false;
         }
     }
-    return device.buffer_update(resourceOwner.worldFields, 0, resourceOwner.worldFieldWords * 4u, resourceOwner.worldFieldBytes) == OK;
+    // #140: header word 27 is the first GPU-written word (0 = none); only the words before it come from the CPU.
+    auto upload = resourceOwner.worldFieldWords;
+    if (upload > liberafx::point_set::kLbGpuTailWord)
+    {
+        auto tail = std::uint32_t{};
+        std::memcpy(&tail, resourceOwner.worldFieldBytes.ptr() + liberafx::point_set::kLbGpuTailWord * 4u, 4);
+        if (tail != 0 && tail < upload) upload = tail;
+    }
+    return device.buffer_update(resourceOwner.worldFields, 0, upload * 4u, resourceOwner.worldFieldBytes) == OK;
 }
 
 auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publishShader,

@@ -6,6 +6,7 @@
 #include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotGpuParticleField.h"
+#include "LiberaFxGodotGpuPointSets.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "liberafx/LbParticleSprite.h"
 #include "LiberaFxGodotSprites.h"
@@ -122,6 +123,8 @@ struct EmitterConfig {
     GpuFieldSourceConfig fieldSource;
     // Particle Fields this system feeds (#120, GPU gather + readback); empty: none.
     std::vector<GpuParticleFieldConfig> particleFields;
+    // Point Sets these particles or their publish-only topologies publish (#140); at most 8.
+    std::vector<GpuPointSetPublishConfig> pointSetPublishes;
     // Field2D slots (#82, Sample Field / Field Inside): each samples its producer's FieldOutput on the
     // producer plane. The texture is resolved per scope; the mapping rows are refreshed every frame.
     std::array<bool, kLbMaxFlowResources> fieldSlots{};
@@ -258,6 +261,7 @@ struct EmitterResources {
         swap(constraintSolver, other.constraintSolver);
         swap(fieldReadback, other.fieldReadback);
         swap(particleGathers, other.particleGathers);
+        swap(pointSetSnapshots, other.pointSetSnapshots);
     }
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
@@ -305,6 +309,7 @@ struct EmitterResources {
     GpuConstraintResources constraintSolver;
     std::shared_ptr<GpuFieldReadbackState> fieldReadback; // When EmitterConfig::fieldSource has tags.
     std::vector<std::shared_ptr<GpuParticleGatherState>> particleGathers; // One per EmitterConfig::particleFields.
+    std::vector<std::shared_ptr<GpuPointSetSnapshot>> pointSetSnapshots; // One per EmitterConfig::pointSetPublishes (#140).
     godot::RID executionTrace;
     std::uint32_t executionPasses = 0;
     // Physical owner and logical scope have independent revocation domains.
@@ -411,6 +416,9 @@ auto readFrameInputs(Emitter& emitter, SpawnableHost& host, godot::String& error
 // kLbDiscontinuityRow the six #128 Owner Discontinuity rows (LiberaGpuDiscontinuityRow() in GpuParticle.lsl).
 inline constexpr auto kLbDiscontinuityRow = liberafx::gpu::kLbGpuDiscontinuityRow;
 inline constexpr auto kLbFieldMappingBytes = liberafx::gpu::kLbGpuFieldMappingRowCount * 16u;
+// The Render Graph view rows and projection of the current camera, in effect world space (LiberaFxGodotGpuFrameInputs.cpp).
+auto updateRenderView(Emitter& emitter, SpawnableHost& host, const godot::Node3D* root, double elapsed, godot::String& error)
+    -> Result;
 // #128: copy the emitter's current discontinuity rows (zeros, identity Delta Matrix when unused) into its staged
 // FieldMappings bytes; false when they are not allocated.
 auto writeEffectValues(Emitter& emitter) -> bool;
