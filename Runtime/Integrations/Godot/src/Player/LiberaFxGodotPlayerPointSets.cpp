@@ -6,11 +6,13 @@
 #include <algorithm>
 
 #include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
 #include <godot_cpp/classes/skin.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -226,6 +228,35 @@ Result LiberaEffectPlayer::supplyPointSetMeshes(SpawnableHost& host) const
                                           names.data(), static_cast<std::uint32_t>(names.size()));
         if (result != Result::Ok) return result;
         pointSetSkins_.push_back(PointSetSkin{identity, godot::ObjectID(instance->get_instance_id()), boneCount, morphCount});
+    }
+    return supplyPointSetTextures(host);
+}
+
+// #102 Point Texture (docs/design/morph-colors.md): each Engine Texture the Point Attributes read resolves through the
+// player's texture bindings and is sent once as RGBA8 (decompressed, at most 2048 a side), rows top first as Godot's
+// UVs, and always sRGB (Godot colour textures are sRGB).
+Result LiberaEffectPlayer::supplyPointSetTextures(SpawnableHost& host) const
+{
+    for (const auto& identity : host.pointSetTextureIdentities()) {
+        const auto found = textureBindings_.find(identity);
+        auto image = found != textureBindings_.end() && found->second.is_valid() ? found->second->get_image() : godot::Ref<godot::Image>{};
+        if (image.is_null() || image->is_empty()) {
+            godot::UtilityFunctions::push_error(godot::String("Libera: Engine Texture '") + godot::String::utf8(identity.c_str()) +
+                                                "' (Point Texture) needs set_texture_binding to a readable Texture2D before play.");
+            return Result::NodeNotFound;
+        }
+        image = image->duplicate();
+        if (image->is_compressed() && image->decompress() != godot::OK) return Result::InvalidArgument;
+        if (image->has_mipmaps()) image->clear_mipmaps();
+        const auto largest = std::max(image->get_width(), image->get_height());
+        if (largest > 2048)
+            image->resize(std::max(1, image->get_width() * 2048 / largest), std::max(1, image->get_height() * 2048 / largest), godot::Image::INTERPOLATE_BILINEAR);
+        image->convert(godot::Image::FORMAT_RGBA8);
+        const auto pixels = image->get_data();
+        if (const auto result = host.setPointSetTexture(identity.c_str(), static_cast<std::uint32_t>(image->get_width()),
+                static_cast<std::uint32_t>(image->get_height()), pixels.ptr(), true);
+            result != Result::Ok)
+            return result;
     }
     return Result::Ok;
 }

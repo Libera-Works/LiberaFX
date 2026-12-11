@@ -150,6 +150,10 @@ Named Game I/O is available for packages:
   and bytes count the entire capacity-sized submitted buffers, including
   padding (16 floats per record). These counters do not imply a speedup.
 
+A Point Texture that names an engine texture reads the Texture2D bound to that
+identity with set_texture_binding; its image is sent once (RGBA8, sRGB, at most
+2048 a side) when the effect plays (docs/site/point-sets.md).
+
 Direct Draw models and ribbons are supported by the CPU package renderer using
 explicit in-memory Godot resource bindings:
 

@@ -1063,6 +1063,44 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "point_set_texture_smoke": {
+      "files": [
+        {
+          "from": "morph/point-set-texture.lfxp",
+          "to": "point-set-texture.lfxp"
+        },
+        {
+          "from": "morph/point-set-texture.node.txt",
+          "to": "point-set-texture.node.txt"
+        },
+        {
+          "from": "morph/gpu-point-set-texture.lfxp",
+          "to": "gpu-point-set-texture.lfxp"
+        },
+        {
+          "from": "morph/logo-morph.lfxp",
+          "to": "logo-morph.lfxp"
+        },
+        {
+          "from": "morph/logo-morph.node.txt",
+          "to": "logo-morph.node.txt"
+        },
+        {
+          "from": "morph/gpu-logo-morph.lfxp",
+          "to": "gpu-logo-morph.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "point_set_engine_spline_smoke": {
       "files": [
         {
