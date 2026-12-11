@@ -27,7 +27,34 @@ public static class EngineResourceTests
         EngineDefinitionFiles();
         EngineTexture();
         PackagesPerEngine();
+        ParameterOfItsMaterial();
         Console.WriteLine("Engine resource tests passed.");
+    }
+
+    // #145: two materials both have a parameter bound as "_Tint", a Float on one and a Color on the other. The export's
+    // recorded kinds must come from the material the parameter belongs to.
+    private static void ParameterOfItsMaterial()
+    {
+        Guid materialA = Guid.NewGuid(), materialB = Guid.NewGuid(), tintA = Guid.NewGuid(), tintB = Guid.NewGuid();
+        var tint = new OpaqueBinding("unreal.material-parameter", "_Tint");
+        var document = new ResourceIdentityDocument(1,
+            [
+                new(materialA, "material", "A", [new(tintA, "scalar", "Tint", JsonSerializer.SerializeToElement(1d))]),
+                new(materialB, "material", "B", [new(tintB, "vector", "Tint", JsonSerializer.SerializeToElement(new[] { 1d, 1d, 1d, 1d }))])
+            ],
+            [
+                new(UnrealProject, materialA, "material", new OpaqueBinding("unreal.object-path", "/Game/A.A")),
+                new(UnrealProject, materialB, "material", new OpaqueBinding("unreal.object-path", "/Game/B.B"))
+            ],
+            [new(UnrealProject, materialA, tintA, "scalar", tint), new(UnrealProject, materialB, tintB, "vector", tint)],
+            [], []);
+        var resolver = new ResourceIdentityResolver(document, UnrealProject, new EnginePackageExport.StoredProbe(document, UnrealProject));
+        foreach (var (material, parameter, kind) in new[] { (materialA, tintA, "scalar"), (materialB, tintB, "vector") })
+        {
+            var resolution = resolver.ResolveParameter(material, parameter, kind);
+            Require(resolution.Status == ResourceResolutionStatus.Resolved,
+                $"The {kind} parameter took the kind of another material's same-named parameter: {resolution.Status} {resolution.Detail}");
+        }
     }
 
     private static GraphWorkspaceViewModel Workspace(GraphSnapshot graph)

@@ -107,7 +107,7 @@ public static class EnginePackageExport
         nodes.TryGetValue((ResourceIdentityScope.Key(path), id), out var node) ? $"'{node.Name}'" : id.ToString("D");
 
     // Bindings were checked against the engine when they were picked; the export trusts the recorded kinds.
-    private sealed class StoredProbe(ResourceIdentityDocument document, EngineProjectIdentity project) : IResourceBindingProbe
+    internal sealed class StoredProbe(ResourceIdentityDocument document, EngineProjectIdentity project) : IResourceBindingProbe
     {
         public bool IsOnline(EngineProjectIdentity selected) => selected == project;
 
@@ -115,8 +115,11 @@ public static class EnginePackageExport
             document.ResourceBindings.FirstOrDefault(item => item.Project == selected && item.Binding == binding) is { } found
                 ? new(ResourceResolutionStatus.Resolved, found.Kind) : new(ResourceResolutionStatus.Missing);
 
+        // #145: a parameter is the material's: another material with a same-named parameter must not answer.
         public ResourceProbeResult QueryParameter(EngineProjectIdentity selected, OpaqueBinding material, OpaqueBinding binding) =>
-            document.ParameterBindings.FirstOrDefault(item => item.Project == selected && item.Binding == binding) is { } found
+            document.ParameterBindings.FirstOrDefault(item => item.Project == selected && item.Binding == binding &&
+                document.ResourceBindings.Any(resource => resource.Project == selected &&
+                    resource.ResourceId == item.ResourceId && resource.Binding == material)) is { } found
                 ? new(ResourceResolutionStatus.Resolved, found.Kind) : new(ResourceResolutionStatus.Missing);
     }
 }
