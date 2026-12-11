@@ -125,7 +125,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/LbInteropGpuVerification.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp Core/LbInteropDrawDescription.cpp Core/LbInteropGpuPayload.cpp Core/LbInteropFrameInputs.cpp Core/LbInteropLiveGame.cpp
         Core/LbInteropCustomNodes.cpp Core/LbInteropPlayback.cpp
-        Core/LbInteropAdapters.cpp)
+        Core/LbInteropAdapters.cpp Core/LbInteropPreview.cpp)
     target_sources(liberafx_native PRIVATE Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp)
     target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralModel.cpp)
     target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralPixel.cpp)
@@ -442,6 +442,16 @@ if(LIBERAFX_BUILD_TESTS)
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuRibbonFaceCamera.lfxp"
             "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/Beam.render.json")
         set_tests_properties(liberafx_interop_adapters_tests PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(liberafx_interop_preview_tests tests/InteropPreviewTests.cpp)
+        target_link_libraries(liberafx_interop_preview_tests PRIVATE liberafx_native)
+        target_compile_features(liberafx_interop_preview_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+        if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+            add_test(NAME liberafx_interop_preview_tests COMMAND liberafx_interop_preview_tests
+                "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/live/Live.before.lfxp"
+                "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/live/Live.unsupported.lfxp")
+        else()
+            add_test(NAME liberafx_interop_preview_tests COMMAND liberafx_interop_preview_tests)
+        endif()
         add_executable(liberafx_interop_live_game_tests tests/InteropLiveGameTests.cpp)
         target_link_libraries(liberafx_interop_live_game_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_live_game_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
