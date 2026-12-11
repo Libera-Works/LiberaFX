@@ -435,16 +435,20 @@ if(LIBERAFX_BUILD_TESTS)
         add_executable(liberafx_interop_playback_tests tests/InteropPlaybackTests.cpp)
         target_link_libraries(liberafx_interop_playback_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_playback_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
-        add_test(NAME liberafx_interop_playback_tests COMMAND liberafx_interop_playback_tests
-            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuFountain.lfxp")
-        set_tests_properties(liberafx_interop_playback_tests PROPERTIES SKIP_RETURN_CODE 77)
+        if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+            add_test(NAME liberafx_interop_playback_tests COMMAND liberafx_interop_playback_tests
+                "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuFountain.lfxp")
+            set_tests_properties(liberafx_interop_playback_tests PROPERTIES SKIP_RETURN_CODE 77)
+        endif()
         add_executable(liberafx_interop_adapters_tests tests/InteropAdaptersTests.cpp)
         target_link_libraries(liberafx_interop_adapters_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_adapters_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
-        add_test(NAME liberafx_interop_adapters_tests COMMAND liberafx_interop_adapters_tests
-            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuRibbonFaceCamera.lfxp"
-            "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/Beam.render.json")
-        set_tests_properties(liberafx_interop_adapters_tests PROPERTIES SKIP_RETURN_CODE 77)
+        if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+            add_test(NAME liberafx_interop_adapters_tests COMMAND liberafx_interop_adapters_tests
+                "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuRibbonFaceCamera.lfxp"
+                "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/Beam.render.json")
+            set_tests_properties(liberafx_interop_adapters_tests PROPERTIES SKIP_RETURN_CODE 77)
+        endif()
         add_executable(liberafx_interop_draw_rules_tests tests/InteropDrawRulesTests.cpp)
         target_link_libraries(liberafx_interop_draw_rules_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_draw_rules_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})

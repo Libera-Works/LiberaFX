@@ -4,11 +4,12 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Runtime\Integrations\Unity\Runtime\Render\LiberaFxParticleSpriteAnimation.cs" Link="Contracts\LiberaFxParticleSpriteAnimation.cs" />
-    <Compile Include="..\Runtime\Integrations\Unity\Runtime\LiveGame\LiveGameDebugLease.cs"
-             Link="Contracts\LiveGameDebugLease.cs" />
+    <!-- #139: the Unity sprite timeline samples through Core (liberafx_native); its P/Invoke declarations come along. -->
+    <Compile Include="..\Runtime\Integrations\Unity\Runtime\Interop\LiberaFxNativeParticleSprite.cs" Link="Contracts\LiberaFxNativeParticleSprite.cs" />
     <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- #117 past assets: read from the repository when run there, else from this copy (docs/design/past-assets.md). -->
     <None Update="PastAssets\**\*" CopyToOutputDirectory="PreserveNewest" />
