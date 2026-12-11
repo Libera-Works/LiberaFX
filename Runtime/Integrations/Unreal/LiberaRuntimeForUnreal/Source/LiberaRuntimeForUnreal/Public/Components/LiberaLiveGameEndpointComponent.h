@@ -35,13 +35,7 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type reason) override;
     virtual void OnComponentDestroyed(bool destroyingHierarchy) override;
 private:
-    void Publish(const FString& name, const FString& text);
-    void Reply(const FString& sequence, liberafx::Result result, const FString& error, const FString& target = {});
     TUniquePtr<FLiberaLiveGameSession> session;
-    FString identity, waitingSequence;
-    FString debugOwner;
-    bool debugOwnerRequired = false;
-    liberafx::RequestId waitingRequest{};
-    uint64 lastSequence = 0;
-    bool hasWaiting = false;
+    // The spool protocol is Core's (#139).
+    TUniquePtr<liberafx::host::LiveGameEndpoint> endpoint;
 };
