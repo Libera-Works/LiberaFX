@@ -50,9 +50,13 @@ The audit below found 17 C++-only features. Each now has a C ABI with a native c
 
 Callbacks that run inside evaluation (custom nodes, debug and profiling hooks, the effect world's enqueue) are called
 with the library lock held and must not call back into the library; the others (preview dispatch, fluid grid pool)
-run on the caller's thread without it. Unity uses the prepared cache (shared simulation), sprite animation and the
-World Field consumer matrix through the C ABI. Its other C# copies (ribbon adapter, procedural, preview client,
-fluids, grid pool, Render View rules) are still to move. Item 10 was not a bug in Unity: it already wrote the
+run on the caller's thread without it. Unity uses the prepared cache (shared simulation), sprite animation, the
+World Field consumer matrix, the ribbon adapter (`libera_ribbon_adapter_*`: history, topology and Render Graph per
+adapter), the Fluid 2D / 3D plans, frames and constants, the fluid grid pool (engine callbacks allocate and destroy
+the textures), the Render View rules and the live preview client (decode, cursor, dispatch, clock, invitation)
+through the C ABI since 2026-12-11. Unity keeps only engine work: dispatching the fluid passes, the program frame's
+binding metadata ("LFXU" prefix in the payload Core hands to `loadPackage`), and the control and compile-error
+frames. Item 10 was not a bug in Unity: it already wrote the
 consumer matrix for GPU particles (with a float inverse); it now calls Core's.
 
 ## C++ hooks without a C ABI (audit 2026-12-11)
