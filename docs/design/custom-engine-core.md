@@ -125,7 +125,11 @@ an error with the JSON path (the only optional default: a renderer's `sizeScale`
 ## Open
 
 1. Draw descriptions: move Unreal and Unity onto `readGpuPayload` (GPU program JSON; Godot done 2026-12-11) and
-   Unity and Godot onto `describeRender`, and delete their readers. Unreal moved onto `describeRender` 2026-12-11:
+   Unity onto `describeRender`, and delete their readers. Godot moved onto `describeRender` 2026-12-11: `readDraws`
+   takes its descriptions (CPU Sprite / Model / Metaball renderers, Ribbon Draws, targets, Sort Groups, Render View,
+   bounds) and only resolves meshes, materials and textures, checks shader uniforms and rejects what Godot cannot
+   draw; its GPU sprite materials and models reach the same resolvers as Core's types (`sprites::MaterialSource`,
+   `draw::Model`), so Godot parses no render configuration JSON except procedural resource definitions. Unreal moved onto `describeRender` 2026-12-11:
    `ReadDraws` takes its descriptions and only resolves assets, checks material parameters and picks engine materials;
    its GPU renderer bindings go through `LiberaSpawnableRenderJsonBindings.cpp` (JSON to Core's types) until it reads
    `readGpuPayload`. Procedural resources (`LiberaProcedural::Prepare`) and the GPU-only root fields

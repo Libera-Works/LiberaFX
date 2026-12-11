@@ -11,7 +11,8 @@ renderer entry (CPU particle and Direct Draw entries, Ribbon draws, GPU renderer
 particles it must be Fixed (compile error otherwise); one added to a GPU particle in the editor starts Fixed with no
 padding.
 
-Godot (2026-12-11): `Render/LiberaFxGodotBounds.{h,cpp}` reads `bounds` (absent or malformed = the engine's own box)
+Godot (2026-12-11): `Render/LiberaFxGodotBounds.{h,cpp}` takes Core's `bounds` (`bounds::fromCore`; since #139 a CPU
+renderer or ribbon without them is Auto with 0.5 padding, a GPU renderer without them keeps the engine's own box)
 and resolves it into the instance's space (the draw basis at the sort anchor): Fixed = the 8 corners of centre ±
 half size, converted with the coordinate basis and placed by the owner Node3D's global transform; Auto = the measured
 box; both grown by the padding along the instance axes. CPU sprites, models and Direct Draw (MultiMesh custom AABB,
