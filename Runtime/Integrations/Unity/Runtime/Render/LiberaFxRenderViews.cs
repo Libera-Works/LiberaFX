@@ -11,6 +11,8 @@ namespace LiberaFx.Unity
     /// scope names its Render View ("renderView", Game by default); its renderers draw only into cameras that draw it.
     /// </summary>
     [AddComponentMenu("LIBERA FX/Libera Render Views")]
+    // Edit mode too: editor previews and batch captures draw per view, and OnEnable registers the tag only when it runs.
+    [ExecuteAlways]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Camera))]
     public sealed class LiberaFxRenderViews : MonoBehaviour
@@ -21,10 +23,15 @@ namespace LiberaFx.Unity
         public string[] Views
         {
             get => views;
-            set => views = value ?? Array.Empty<string>();
+            set
+            {
+                views = value ?? Array.Empty<string>();
+                LiberaFxRenderViewFilter.Changed();
+            }
         }
 
         private void OnEnable() => LiberaFxRenderViewFilter.Register(this);
+        private void OnValidate() => LiberaFxRenderViewFilter.Changed();
         private void OnDisable() => LiberaFxRenderViewFilter.Unregister(this);
     }
 
@@ -64,6 +71,9 @@ namespace LiberaFx.Unity
             if (!tagged.Contains(views)) tagged.Add(views);
             builtFrame = -1;
         }
+
+        /// <summary>A tag's list changed: rebuild the camera names on the next query.</summary>
+        internal static void Changed() => builtFrame = -1;
 
         internal static void Unregister(LiberaFxRenderViews views)
         {
