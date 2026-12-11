@@ -1,0 +1,31 @@
+{
+  // GPU Point Set sources (#140, docs/design/gpu-point-set-sources.md): copies a source's region (GpuPointSetParticles,
+  // GpuPointSetTopology) into a reader's World Field data. The reader's block (World Field word 26) reserved the region:
+  // its set header's word 2 is the region's first column, 8 words after the region's header. Install also writes the
+  // set header's counts (0 points, 1 primitives) and total length (10) from region words 0..2.
+  "schemaVersion": 1,
+  "id": "gpu-point-set-install",
+  "version": 1,
+  "prefix": "LiberaGpuPointSetInstall",
+  "source": "GpuPointSetInstall.lsl",
+  "resources": [
+    { "name": "Region", "kind": "buffer", "type": "uint" },
+    { "name": "WorldField", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    // x the set's index in the scope's table, y region words (8 + 18 points + 4 segments).
+    { "name": "Install", "type": "uint4" }
+  ],
+  "kernels": [
+    { "name": "Install", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuPointSetInstall.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuPointSetInstall.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuPointSetInstall.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuPointSetInstall" }
+      }
+    }
+  }
+}

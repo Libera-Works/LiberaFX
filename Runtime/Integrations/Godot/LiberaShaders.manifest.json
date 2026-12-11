@@ -870,6 +870,104 @@
       ]
     },
     {
+      "module": "gpu-point-set-install",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuPointSetInstall.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuPointSetInstall.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Region",
+          "engineName": "_Region",
+          "slot": 0
+        },
+        {
+          "name": "WorldField",
+          "engineName": "_WorldField",
+          "slot": 1
+        },
+        {
+          "name": "Install",
+          "engineName": "pc.Install",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-point-set-particles",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuPointSetParticles.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuPointSetParticles.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "Region",
+          "engineName": "_Region",
+          "slot": 1
+        },
+        {
+          "name": "Scratch",
+          "engineName": "_Scratch",
+          "slot": 2
+        },
+        {
+          "name": "Source",
+          "engineName": "pc.Source",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-point-set-topology",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuPointSetTopology.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuPointSetTopology.cpp"
+      ],
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "_Points",
+          "slot": 0
+        },
+        {
+          "name": "Segments",
+          "engineName": "_Segments",
+          "slot": 1
+        },
+        {
+          "name": "Counters",
+          "engineName": "_Counters",
+          "slot": 2
+        },
+        {
+          "name": "Region",
+          "engineName": "_Region",
+          "slot": 3
+        },
+        {
+          "name": "Scratch",
+          "engineName": "_Scratch",
+          "slot": 4
+        },
+        {
+          "name": "Source",
+          "engineName": "pc.Source",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-recorded-receipt",
       "moduleVersion": 1,
       "profile": "compute",

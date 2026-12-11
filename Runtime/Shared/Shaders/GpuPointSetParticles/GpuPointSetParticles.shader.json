@@ -1,0 +1,37 @@
+{
+  // GPU particles as a Point Set source (#140, docs/design/gpu-point-set-sources.md). Count, Scan and Write turn the live
+  // particles of one system into a Point Set region (no readback): live slots in slot order, at most Source.y points.
+  // Count and Write run one thread per chunk of 64 slots and Scan runs on one thread, so the order never depends on
+  // the order threads run in. liberafx::gpu_point_set::publishParticles (LbGpuPointSetSource.cpp) is the C++ reference.
+  // Region: words 0 points, 1 primitives (0), 2 total length (0), 3 capacity, 4 0, 5 kind (0); then the columns
+  // Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 words a point, each Source.y points long.
+  // Scratch: chunk counts, then chunk offsets (Source.z words each).
+  "schemaVersion": 1,
+  "id": "gpu-point-set-particles",
+  "version": 1,
+  "prefix": "LiberaGpuPointSetParticles",
+  "source": "GpuPointSetParticles.lsl",
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LiberaPointSetParticle" },
+    { "name": "Region", "kind": "rwBuffer", "type": "uint" },
+    { "name": "Scratch", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    // x particle slots (the capacity), y region points (min(capacity, 65536)), z chunks of 64 slots.
+    { "name": "Source", "type": "uint4" }
+  ],
+  "kernels": [
+    { "name": "Count", "threads": [64, 1, 1] },
+    { "name": "Scan", "threads": [1, 1, 1] },
+    { "name": "Write", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuPointSetParticles.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuPointSetParticles.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuPointSetParticles.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuPointSetParticles" }
+      }
+    }
+  }
+}

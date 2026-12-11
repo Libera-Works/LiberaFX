@@ -1,0 +1,43 @@
+{
+  // A GPU topology as a Point Set source (#140, docs/design/gpu-point-set-sources.md): the points and segments GpuTopology
+  // built (a publish-only topology draw) written as a line Point Set region, with no readback. Count, Scan and Write run
+  // per chunk of 64 points and segments (Scan on one thread), so the result never depends on the order threads run in.
+  // liberafx::gpu_point_set::publishTopology (LbGpuPointSetSource.cpp) is the C++ reference.
+  // Region: words 0 points, 1 segments, 2 total length (float bits), 3 Source.y, 4 Source.z, 5 kind (1); the point
+  // columns (18 words a point, Source.y points), then 3 corner words a segment (a, a + 1, a + 1) and the running
+  // length table (Source.z each).
+  // Scratch (Source.w = chunks of the point capacity): strip starts per chunk, their offsets, kept segments per chunk,
+  // their lengths (float bits), their offsets, their running lengths (float bits).
+  "schemaVersion": 1,
+  "id": "gpu-point-set-topology",
+  "version": 1,
+  "prefix": "LiberaGpuPointSetTopology",
+  "source": "GpuPointSetTopology.lsl",
+  "resources": [
+    // GpuTopology's buffers: 3 float4 a point (position + width, color, (u, normal, first, last as bits)),
+    // segment start indices (0xffffffff dropped), counters (0 points, 1 segments).
+    { "name": "Points", "kind": "buffer", "type": "float4" },
+    { "name": "Segments", "kind": "buffer", "type": "uint" },
+    { "name": "Counters", "kind": "buffer", "type": "uint" },
+    { "name": "Region", "kind": "rwBuffer", "type": "uint" },
+    { "name": "Scratch", "kind": "rwBuffer", "type": "uint" }
+  ],
+  "constants": [
+    // x the topology's point capacity (= its segment capacity), y region points, z region segments, w chunks of x.
+    { "name": "Source", "type": "uint4" }
+  ],
+  "kernels": [
+    { "name": "Count", "threads": [64, 1, 1] },
+    { "name": "Scan", "threads": [1, 1, 1] },
+    { "name": "Write", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuPointSetTopology.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuPointSetTopology.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuPointSetTopology.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuPointSetTopology" }
+      }
+    }
+  }
+}

@@ -907,6 +907,95 @@
       ]
     },
     {
+      "module": "gpu-point-set-install",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuPointSetInstall.usf",
+      "bindings": [
+        {
+          "name": "Region",
+          "engineName": "LiberaGpuPointSetInstallRegion",
+          "slot": -1
+        },
+        {
+          "name": "WorldField",
+          "engineName": "LiberaGpuPointSetInstallWorldField",
+          "slot": -1
+        },
+        {
+          "name": "Install",
+          "engineName": "LiberaGpuPointSetInstallInstall",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-point-set-particles",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuPointSetParticles.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuPointSetParticlesParticles",
+          "slot": -1
+        },
+        {
+          "name": "Region",
+          "engineName": "LiberaGpuPointSetParticlesRegion",
+          "slot": -1
+        },
+        {
+          "name": "Scratch",
+          "engineName": "LiberaGpuPointSetParticlesScratch",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "LiberaGpuPointSetParticlesSource",
+          "slot": -1
+        }
+      ]
+    },
+    {
+      "module": "gpu-point-set-topology",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuPointSetTopology.usf",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "LiberaGpuPointSetTopologyPoints",
+          "slot": -1
+        },
+        {
+          "name": "Segments",
+          "engineName": "LiberaGpuPointSetTopologySegments",
+          "slot": -1
+        },
+        {
+          "name": "Counters",
+          "engineName": "LiberaGpuPointSetTopologyCounters",
+          "slot": -1
+        },
+        {
+          "name": "Region",
+          "engineName": "LiberaGpuPointSetTopologyRegion",
+          "slot": -1
+        },
+        {
+          "name": "Scratch",
+          "engineName": "LiberaGpuPointSetTopologyScratch",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "LiberaGpuPointSetTopologySource",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-recorded-receipt",
       "moduleVersion": 1,
       "profile": "compute",
