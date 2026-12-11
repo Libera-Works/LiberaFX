@@ -166,8 +166,8 @@ the view is evaluated again.
   Wrap, Camera bounds) evaluate for the camera that draws its view: for `Game` the effect's Game camera, for another
   view the camera mapped to it, else the first tagged camera.
 
-**Tagging a camera.** Unreal: the **Libera Render Views** component (`Views`) on the camera's actor; a Scene Capture is
-matched by its location. Unity: `LiberaFxRenderViews` (`Views`) on the `Camera`. Godot: the camera joins the group
+**Tagging a camera.** Unreal: the **Libera Render Views** component (`Views`) on the camera's actor; a player view
+finds it through the view's `ViewActor`, a Scene Capture view through its render target (below). Unity: `LiberaFxRenderViews` (`Views`) on the `Camera`. Godot: the camera joins the group
 `libera_view_<Name>`. In all three, `SetCameraView` / `MenuCamera` also tag the camera.
 
 **Per engine.**
@@ -177,6 +177,17 @@ matched by its location. Unity: `LiberaFxRenderViews` (`Views`) on the `Camera`.
 | Unreal | One `FPrimitiveComponentId` token per view name; the world view extension's `SetupView` adds the tokens of every view a `FSceneView` does not draw to `HiddenPrimitives`; CPU proxies test it in `GetViewRelevance`, the GPU pass and Post Process skip the view | GPU particles (sprites, models, metaballs, topology ribbons: the render-graph pass runs per `FSceneView`), Post Process | CPU sprites, models, metaballs, ribbons; GPU model writes |
 | Unity | `LiberaFxRenderViewFilter.Draws(camera, view)` in the per-camera submission (`IsVisibleTo`), the GPU per-camera hook, Render Texture slot passes and Post Process | GPU sprites, models, metaballs (`DrawBillboards` per camera), Post Process | CPU sprites, models, metaballs, ribbons, GPU ribbons |
 | Godot | Visibility layers: a Framebuffer draw of a non-`Game` view carries only that view's layer (bits 29–32, after the slot layers); tagged and mapped cameras get the bit in their cull mask | Post Process (root view's camera) | everything else (one bake per advance) |
+
+**Unreal: which Scene Capture a view is.** A Scene Capture's `FSceneView` has no `ViewActor` in 5.7
+(`USceneCaptureComponent::GetViewOwner` returns null) and its `State` is null unless the capture keeps rendering
+state (`bCaptureEveryFrame` / `bAlwaysPersistRenderingState`), so neither identifies it. Its view family's
+`RenderTarget` does: every capture path passes the capture's `TextureTarget` resource (2D, main-view resolution,
+orthographic tiling, per-face cube), and two captures that write one target would overwrite each other anyway. So
+`SetupView` takes the tagged actor whose capture renders into `View.Family->RenderTarget`. Location is no identity:
+two captures at one place (split screen, a mirror or minimap at the camera) would both match the first tagged one, so
+an untagged capture would draw the tagged one's views. It only breaks ties between tagged captures that share a
+target, and picks the cube capture for the cube path that renders faces into a temporary target (when no capture in
+the world owns the family's target). `Libera.Runtime.RenderViews` places both captures at the same point on purpose.
 
 Sort / draw order needs nothing per view: every engine sorts translucent draws per camera already (#130).
 

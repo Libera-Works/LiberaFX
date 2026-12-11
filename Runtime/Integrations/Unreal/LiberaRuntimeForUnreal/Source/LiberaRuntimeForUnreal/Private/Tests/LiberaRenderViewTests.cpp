@@ -29,7 +29,8 @@
 //    Render View "Minimap") play at one owner. Each effect reports its root Render View.
 //  - With -LiberaDrawOrderPixels on a real RHI, two scene captures look at both from the same place: an untagged one
 //    sees only red / green, one whose actor has a Libera Render Views component listing Minimap sees only blue /
-//    yellow. -LiberaRenderViewOutput=<dir> saves the captures.
+//    yellow. Same place on purpose: a capture is identified by its render target, not its location.
+//    -LiberaRenderViewOutput=<dir> saves the captures.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaRenderViewTest, "Libera.Runtime.RenderViews",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -226,8 +227,9 @@ bool FLiberaRenderViewTest::RunTest(const FString&)
     };
     const auto untagged = read(untaggedView, TEXT("untagged"));
     TestTrue(TEXT("The untagged capture draws the Game effect"), untagged.FindRef(TEXT("red")) + untagged.FindRef(TEXT("green")) > 20);
-    TestEqual(TEXT("The untagged capture draws nothing of the Minimap effect"),
-        untagged.FindRef(TEXT("blue")) + untagged.FindRef(TEXT("yellow")), 0);
+    // Blue only: the soft red and green sprites blend to yellow where their edges overlap, so yellow pixels here do not
+    // mean the Minimap effect drew (blue and yellow blend to white, so the Minimap capture's check below can use both).
+    TestEqual(TEXT("The untagged capture draws nothing of the Minimap effect"), untagged.FindRef(TEXT("blue")), 0);
     const auto tagged = read(minimapView, TEXT("minimap"));
     TestTrue(TEXT("The Minimap capture draws the Minimap effect"), tagged.FindRef(TEXT("blue")) + tagged.FindRef(TEXT("yellow")) > 20);
     TestEqual(TEXT("The Minimap capture draws nothing of the Game effect"),

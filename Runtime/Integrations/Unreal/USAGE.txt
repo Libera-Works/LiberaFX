@@ -275,7 +275,8 @@ Effect package playback
   camera, else (editor worlds) the active level viewport.
   Render views (#128): a scope draws only into views whose camera draws its
   renderView. A camera or Scene Capture actor without a Libera Render Views
-  component draws Game only; with one it draws exactly its Views. SetCameraView
+  component draws Game only; with one it draws exactly its Views (a Scene
+  Capture is found by its TextureTarget: give each capture its own). SetCameraView
   and MenuCamera also tag their camera. A scope in another view evaluates for
   that view's camera (SetCameraView / MenuCamera, else a tagged camera or Scene
   Capture). VR: camera-facing GPU particles face the centre of the eyes;

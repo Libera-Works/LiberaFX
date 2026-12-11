@@ -3,11 +3,16 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/SceneCaptureComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SceneCaptureComponentCube.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/TextureRenderTargetCube.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableComponent.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "SceneView.h"
+#include "TextureResource.h"
 #include "UObject/UObjectIterator.h"
 
 #include "liberafx/LbRenderViews.h"
@@ -45,8 +50,37 @@ void Append(FString& list, FName name)
     list += name.ToString();
 }
 
-// The tagged component of the actor a view looks through: its view actor, or for a scene capture (which has no view
-// actor) the tagged actor whose capture component sits at the view's location.
+// The render target a scene capture renders into (the view family's RenderTarget when it captures), or null.
+const FRenderTarget* TargetOf(const USceneCaptureComponent* capture)
+{
+    UTextureRenderTarget* texture = nullptr;
+    if (const auto* flat = Cast<USceneCaptureComponent2D>(capture)) texture = flat->TextureTarget.Get();
+    else if (const auto* cube = Cast<USceneCaptureComponentCube>(capture)) texture = cube->TextureTarget.Get();
+    return texture ? texture->GameThread_GetRenderTargetResource() : nullptr;
+}
+
+// True when a scene capture of World (tagged or not) renders into Target.
+bool IsCaptureTarget(const UWorld* world, const FRenderTarget* target)
+{
+    if (!target) return false;
+    for (TObjectIterator<USceneCaptureComponent> it; it; ++it)
+        if (it->GetWorld() == world && it->IsRegistered() && TargetOf(*it) == target) return true;
+    return false;
+}
+
+bool AtViewLocation(const USceneCaptureComponent* capture, const FSceneView& view)
+{
+    return FVector::DistSquared(capture->GetComponentLocation(), view.ViewLocation) < 1.0;
+}
+
+// The tagged component of the actor a view looks through: its view actor, or for a scene capture the tagged actor
+// whose capture component renders into the view family's render target.
+// Scene captures carry no view actor in 5.7 (USceneCaptureComponent::GetViewOwner returns null) and their view state
+// is null unless they capture every frame, so the identity of a capture view is its render target: the capture passes
+// its TextureTarget's resource as the family's RenderTarget (2D, main-view resolution, orthographic tiling and the
+// per-face cube path). Location is no identity (two captures at one place, a mirror at the camera): it is used only to
+// tell apart tagged captures that share one render target, and for the cube path that renders the faces into a
+// temporary target first.
 const ULiberaRenderViewsComponent* TagOf(const UWorld* world, const FSceneView& view, const AActor*& actor)
 {
 #if !WITH_STATE_STREAM
@@ -54,6 +88,12 @@ const ULiberaRenderViewsComponent* TagOf(const UWorld* world, const FSceneView& 
 #else
     actor = nullptr;
 #endif
+    const auto* target = view.bIsSceneCapture && view.Family ? view.Family->RenderTarget : nullptr;
+    const ULiberaRenderViewsComponent* byTarget = nullptr;
+    const AActor* byTargetOwner = nullptr;
+    auto byTargetAtLocation = false;
+    const ULiberaRenderViewsComponent* cubeAtLocation = nullptr;
+    const AActor* cubeOwner = nullptr;
     for (const auto& weak : Tagged())
     {
         const auto* tag = weak.Get();
@@ -63,11 +103,37 @@ const ULiberaRenderViewsComponent* TagOf(const UWorld* world, const FSceneView& 
         if (!view.bIsSceneCapture) continue;
         TInlineComponentArray<USceneCaptureComponent*> captures(owner);
         for (const auto* capture : captures)
-            if (capture && FVector::DistSquared(capture->GetComponentLocation(), view.ViewLocation) < 1.0)
+        {
+            if (!capture) continue;
+            if (target && TargetOf(capture) == target)
             {
-                actor = owner;
-                return tag;
+                // Tagged captures sharing one target: prefer the one at the view's location.
+                const auto atLocation = AtViewLocation(capture, view);
+                if (!byTarget || (atLocation && !byTargetAtLocation))
+                {
+                    byTarget = tag;
+                    byTargetOwner = owner;
+                    byTargetAtLocation = atLocation;
+                }
             }
+            else if (view.bIsSceneCaptureCube && !cubeAtLocation && capture->IsA<USceneCaptureComponentCube>()
+                && AtViewLocation(capture, view))
+            {
+                cubeAtLocation = tag;
+                cubeOwner = owner;
+            }
+        }
+    }
+    if (byTarget)
+    {
+        actor = byTargetOwner;
+        return byTarget;
+    }
+    // The cube path that renders into a temporary face target: no capture of the world owns the family's target.
+    if (cubeAtLocation && !IsCaptureTarget(world, target))
+    {
+        actor = cubeOwner;
+        return cubeAtLocation;
     }
     return nullptr;
 }
