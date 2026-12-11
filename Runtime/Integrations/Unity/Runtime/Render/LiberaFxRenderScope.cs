@@ -205,6 +205,7 @@ namespace LiberaFx.Unity
                     else runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyTextures);
+                    runtime.ConfigurePointSetPublishes(gpu.pointSetPublishes); // #140, after its topologies
                     runtime.ConfigureDrawSort(gpu.sort);
                     runtime.ConfigureRenderTarget(gpu.sort);
                     runtime.ConfigureFieldSource(gpu.fieldSource);
@@ -352,6 +353,8 @@ namespace LiberaFx.Unity
                         }
                         gpu.SetWorldFieldData(consumerFieldWords, fieldWords);
                     }
+                    // #140: GPU Point Set sources: snapshot, install into every reader, read back for CPU readers.
+                    PublishGpuPointSets(host);
                 }
             }
             ApplyVolumes(host);

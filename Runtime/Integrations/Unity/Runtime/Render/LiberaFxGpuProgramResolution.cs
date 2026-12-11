@@ -100,7 +100,8 @@ namespace LiberaFx.Unity
                 // A Ribbon Draw under a Render Texture target draws into its slot (LiberaGpuParticleRuntime.Topology.cs).
                 var topology = TopologyDraw(payload, index, draw, renderView);
                 topologyDraws[draw] = topology;
-                if (topology.texture == "builtin:white") continue;
+                // #140: a publish-only topology is built for Topology Points and never drawn: it samples no texture.
+                if (topology.publishOnly || topology.texture == "builtin:white") continue;
                 if (!renderAssets.TryGetValue(topology.texture, out var asset) || !asset.texture)
                     throw new InvalidOperationException("No Unity Texture binding exists for GPU topology texture '" + topology.texture + "'.");
                 topologyTextures[draw] = asset.texture;
@@ -125,11 +126,17 @@ namespace LiberaFx.Unity
                     dims = new[] { (int)value.dims[0], (int)value.dims[1], (int)value.dims[2] }
                 };
             }
+            // #140: the Point Sets this program publishes (particles or a publish-only topology), checked by Core.
+            var pointSetPublishes = new LiberaGpuPointSetPublishPayload[info.pointSetPublishCount];
+            for (var publish = 0u; publish < pointSetPublishes.Length; ++publish)
+                pointSetPublishes[publish] = LiberaGpuPointSetPublishPayload.FromCore(payload.PointSetPublish(index, publish),
+                    topologyDraws.Length);
             static byte[] OptionalId(uint flags, uint flag, byte* id) => (flags & flag) != 0 ? NativeDescriptions.Bytes(id) : null;
             return new LiberaFxPreparedGpuProgram
             {
                 fieldSource = fieldSource,
                 particleFields = particleFields,
+                pointSetPublishes = pointSetPublishes,
                 sort = Sort(renderer.targetKind, renderer.slotBlend, renderer.sortGroup, renderer.globalOrder, renderer.order,
                     payload.String(NativeDescriptions.StringRendererTargetSlot, index, 0),
                     (renderer.flags & NativeDescriptions.RendererHasBounds) != 0, renderer.boundsMode, renderer.boundsPadding,
@@ -241,6 +248,7 @@ namespace LiberaFx.Unity
                 cameraFacing = (info.flags & NativeDescriptions.TopologyCameraFacing) != 0,
                 crossRibbon = (info.flags & NativeDescriptions.TopologyCrossRibbon) != 0,
                 additive = (info.flags & NativeDescriptions.TopologyAdditive) != 0,
+                publishOnly = (info.flags & NativeDescriptions.TopologyPublishOnly) != 0,
                 DrawRowBytes = (info.flags & NativeDescriptions.TopologyHasDrawMatrix) != 0 ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
                 sort = Sort(info.targetKind, info.slotBlend, info.sortGroup, info.globalOrder, info.order,
                     payload.String(NativeDescriptions.StringTopologyTargetSlot, program, index),

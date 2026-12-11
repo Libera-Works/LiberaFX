@@ -35,6 +35,7 @@ namespace LiberaFx.Unity
         public fixed byte emitterMatrixRows[64];
         public fixed byte discontinuityRows[96];
         public fixed byte burstCountNode[16], burstValueNode[16];
+        public uint pointSetPublishCount, reserved1; // #140
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -99,6 +100,13 @@ namespace LiberaFx.Unity
         public uint order, boundsMode;
         public double boundsPadding;
         public fixed double boundsCenter[3], boundsExtent[3];
+    }
+
+    // #140 (docs/design/gpu-point-set-sources.md §3): one Point Set this program publishes; topology 0xffffffff = particles.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeGpuPointSetPublish
+    {
+        public uint structSize, set, topology, points, primitives, slots, regionWords, scratchWords;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -257,7 +265,8 @@ namespace LiberaFx.Unity
             RendererModelBillboard = 1u << 5, RendererHasBounds = 1u << 6;
         internal const uint TopologyIncludeSelf = 1u << 0, TopologyCameraFacing = 1u << 1, TopologyCrossRibbon = 1u << 2,
             TopologyAdditive = 1u << 3, TopologyHasCustom = 1u << 4, TopologyCustomWrap = 1u << 5,
-            TopologyHasRenderGraph = 1u << 6, TopologyHasDrawMatrix = 1u << 7, TopologyHasBounds = 1u << 8;
+            TopologyHasRenderGraph = 1u << 6, TopologyHasDrawMatrix = 1u << 7, TopologyHasBounds = 1u << 8,
+            TopologyPublishOnly = 1u << 9;
         internal const uint FluidHasDrawMatrix = 1u << 0, FluidAutomaticPlane = 1u << 1, FluidHasFieldSource = 1u << 2;
         internal const uint StringRenderView = 0, StringProgramId = 1, StringContentHash = 2, StringKernelId = 4,
             StringResourceId = 6, StringResourcePath = 7, StringRendererMaterial = 10, StringRendererTargetSlot = 11,
@@ -314,6 +323,8 @@ namespace LiberaFx.Unity
         internal static extern int libera_gpu_payload_topology(IntPtr payload, uint program, uint draw, ref NativeGpuTopologyInfo info);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_particle_field(IntPtr payload, uint program, uint index, ref NativeGpuParticleField field);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_gpu_payload_point_set_publish(IntPtr payload, uint program, uint index, ref NativeGpuPointSetPublish publish);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_fluid(IntPtr payload, uint volume, uint fluid, ref NativeGpuFluidInfo info);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -373,9 +384,9 @@ namespace LiberaFx.Unity
         internal static void ValidateLayout()
         {
             if (layoutChecked) return;
-            Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(352); Check<NativeGpuConstraints>(64);
+            Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(360); Check<NativeGpuConstraints>(64);
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(224);
-            Check<NativeGpuTopologyInfo>(344); Check<NativeGpuParticleField>(64); Check<NativeGpuFluid2DSettings>(572);
+            Check<NativeGpuTopologyInfo>(344); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(32); Check<NativeGpuFluid2DSettings>(572);
             Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(296);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(280);
@@ -576,6 +587,14 @@ namespace LiberaFx.Unity
             NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_particle_field(Handle, program, index, ref field),
                 "libera_gpu_payload_particle_field");
             return field;
+        }
+
+        internal NativeGpuPointSetPublish PointSetPublish(uint program, uint index)
+        {
+            var publish = new NativeGpuPointSetPublish { structSize = (uint)sizeof(NativeGpuPointSetPublish) };
+            NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_point_set_publish(Handle, program, index, ref publish),
+                "libera_gpu_payload_point_set_publish");
+            return publish;
         }
 
         /// <summary>volume 0: a Fluid 2D, 1: a Fluid 3D.</summary>

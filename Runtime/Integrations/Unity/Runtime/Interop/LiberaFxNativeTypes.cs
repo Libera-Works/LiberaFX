@@ -543,6 +543,15 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_particle_field_source_collected(ulong host, uint source, out uint collected);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_gpu_point_set_read_back(ulong host, byte* containerId, ulong instance, uint set, out uint wanted);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_set_gpu_point_set(ulong host, byte* containerId, ulong instance, uint set, uint* words, ulong count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_point_set_reference_particles(void* particles, uint slots, uint points, uint* output, ulong capacity, out ulong words);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_gpu_point_set_reference_topology(float* points, uint built, uint pointCapacity, uint* segments,
+            uint segmentCount, uint pointLimit, uint primitiveLimit, uint* output, ulong capacity, out ulong words);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_post_process_entries(ulong host, double* cameraToWorld, double* projection,
             NativePostProcessEntry* entries, uint capacity, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

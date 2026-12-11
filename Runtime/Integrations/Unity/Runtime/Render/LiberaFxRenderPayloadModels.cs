@@ -136,6 +136,7 @@ namespace LiberaFx.Unity
         public Texture[] topologyTextures = Array.Empty<Texture>();
         public LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source
         public LiberaGpuParticleFieldPayload[] particleFields = Array.Empty<LiberaGpuParticleFieldPayload>(); // #120
+        public LiberaGpuPointSetPublishPayload[] pointSetPublishes = Array.Empty<LiberaGpuPointSetPublishPayload>(); // #140
     }
 
     internal sealed class LiberaFxPreparedFluidProgram

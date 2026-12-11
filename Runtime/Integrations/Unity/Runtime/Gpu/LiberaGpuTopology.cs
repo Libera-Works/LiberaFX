@@ -13,6 +13,8 @@ namespace LiberaFx.Unity
         public float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
         public float[] center, tint, up;
         public bool cameraFacing, crossRibbon, additive, includeSelf;
+        // #140: built only to publish Topology Points (LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY); never drawn.
+        public bool publishOnly;
         // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and the shader's Uv
         // constant (GpuShared/GpuRibbonUv.lsl): Tile (repeat length, 0, 0, 0); 3-Slice (head, tail, head U, tail U).
         public uint uvMode;
@@ -293,6 +295,12 @@ namespace LiberaFx.Unity
         }
 
         internal bool Built => built;
+        internal bool PublishOnly => draw.publishOnly;
+        // #140: the last build's buffers, read by the Topology Points snapshot (LiberaGpuPointSetPublish).
+        internal GraphicsBuffer PointsBuffer => points;
+        internal GraphicsBuffer SegmentsBuffer => segments;
+        internal GraphicsBuffer CountersBuffer => counters;
+        internal uint PointCapacity => points == null ? 0u : (uint)(points.count / 3);
 
         /// <summary>
         /// Under a Render Texture target (#132): the indirect draw into the bound slot texture with drawMaterial (the
@@ -339,6 +347,21 @@ namespace LiberaFx.Unity
             var shown = Math.Min(Math.Min((int)counterValues[0], maxPoints), points.count / 3);
             pointValues = new Vector4[shown * 3];
             if (shown > 0) points.GetData(pointValues, 0, 0, shown * 3);
+            return true;
+        }
+
+        /// <summary>Tests only (#140): the whole point buffer (12 floats a point), the segment buffer and the counters.</summary>
+        internal bool ReadBuffersForTest(out float[] pointValues, out uint[] segmentValues, out uint[] counterValues)
+        {
+            pointValues = Array.Empty<float>();
+            segmentValues = Array.Empty<uint>();
+            counterValues = new uint[8];
+            if (!built) return false;
+            counters.GetData(counterValues, 0, 0, counterValues.Length);
+            pointValues = new float[points.count * 4];
+            points.GetData(pointValues);
+            segmentValues = new uint[segments.count];
+            segments.GetData(segmentValues);
             return true;
         }
 

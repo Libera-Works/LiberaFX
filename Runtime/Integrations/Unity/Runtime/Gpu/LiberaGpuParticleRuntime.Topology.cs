@@ -26,7 +26,7 @@ namespace LiberaFx.Unity
                     var topology = new LiberaGpuTopology(draws[index], textures?[index]);
                     topologies.Add(topology);
                     // A Ribbon Draw under a Render Texture target draws into its slot instead of the scene (#132).
-                    if (!string.IsNullOrEmpty(topology.Sort.slot))
+                    if (!topology.PublishOnly && !string.IsNullOrEmpty(topology.Sort.slot))
                         topologySlots[topology] = new LiberaFxRenderTargetMeshDraw(topology.Sort, transform,
                             _ => IsConfigured && selectedFrame == null && topology.Built,
                             (commands, draw) => topology.Record(commands, draw.Camera, effectToWorld, draw.ViewProjection,
@@ -42,6 +42,7 @@ namespace LiberaFx.Unity
         }
 
         public int TopologyCount => topologies.Count;
+        internal LiberaGpuTopology Topology(int index) => topologies[index];
 
         /// <summary>#92: topology draw index's own Draw Matrix (effect space; identity unconnected).</summary>
         internal void SetTopologyDrawMatrix(int index, Matrix4x4 matrix)
@@ -75,7 +76,7 @@ namespace LiberaFx.Unity
             if (topologies.Count == 0 || !camera) return;
             foreach (var topology in topologies)
             {
-                if (topologySlots.ContainsKey(topology)) continue;
+                if (topology.PublishOnly || topologySlots.ContainsKey(topology)) continue; // #140: publish-only is never drawn
                 var placed = drawTransformConnected || !topology.OwnDraw.isIdentity;
                 var bounds = placed
                     ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * topology.OwnDraw * drawRows)
