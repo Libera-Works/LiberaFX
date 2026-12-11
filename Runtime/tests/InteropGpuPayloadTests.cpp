@@ -3,6 +3,7 @@
 #include "liberafx/LbInteropGpuPayload.h"
 #include "liberafx/LbInteropPackage.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

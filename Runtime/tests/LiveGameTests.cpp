@@ -2,6 +2,7 @@
 #include "liberafx/detail/LbJson.h"
 #include "liberafx/host/LbLiveGame.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>

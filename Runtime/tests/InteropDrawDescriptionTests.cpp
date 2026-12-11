@@ -3,6 +3,7 @@
 #include "liberafx/LbInteropDrawDescription.h"
 #include "liberafx/LbInteropPackage.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
