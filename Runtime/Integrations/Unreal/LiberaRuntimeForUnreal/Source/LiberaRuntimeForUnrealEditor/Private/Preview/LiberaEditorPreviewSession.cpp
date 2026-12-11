@@ -351,13 +351,12 @@ TSharedRef<SWidget> FLiberaEditorPreviewSession::BuildPreviewContent()
                         auto bounds = FBox(ForceInit);
                         if (effect.IsValid())
                         {
-                            auto transforms = TArray<FTransform>{};
-                            auto snapshotBounds = TArray<FBoxSphereBounds>{};
-                            auto drawIds = TArray<FGuid>{};
-                            auto containerIds = TArray<FGuid>{};
-                            auto instanceIds = TArray<int64>{};
-                            effect->GetDrawSnapshots(transforms, snapshotBounds, drawIds, containerIds, instanceIds);
-                            for (const auto& item : snapshotBounds) bounds += item.GetBox();
+                            // The measured boxes of the drawn primitives; GPU draws measure the whole world.
+                            auto primitives = TArray<FLiberaNativePrimitiveSortInfo>{};
+                            effect->GetNativePrimitiveSortInfo(primitives);
+                            for (const auto& item : primitives)
+                                if (!item.Kind.StartsWith(TEXT("gpu")) && !item.MeasuredBounds.ContainsNaN())
+                                    bounds += item.MeasuredBounds.GetBox();
                         }
                         if (viewportClient.IsValid() && bounds.IsValid)
                             viewportClient->FocusViewportOnBox(bounds);

@@ -268,8 +268,8 @@ Effect package playback
   the bounds origin, so its scene bounds are the smallest box centred on the
   effect owner's root component that holds its real box (Auto: measured +
   padding; Fixed: the authored box in the owner's effect space + padding).
-  GetDrawSnapshots and the primitives' WorldBounds stay the measured box;
-  GetNativePrimitiveSortInfo reports what the scene got. GPU Ribbon Draws
+  The primitives' WorldBounds stay the measured box; GetNativePrimitiveSortInfo
+  reports what the scene got and the measured box (editor preview Frame). GPU Ribbon Draws
   draw after translucency and are not ordered.
   CPU Sprite Render Graphs use EffectCameraOverride, else the first player
   camera, else (editor worlds) the active level viewport.
@@ -284,10 +284,10 @@ Effect package playback
   about a view no camera draws. Test: Libera.Runtime.RenderViews. The native descriptor
   implementation is verified against the public Scene APIs in UE 5.7.4;
   other engine versions still require their own build/automation validation.
-  GetRenderObjectCount reports logical render objects;
-  GetNativeDrawPrimitiveCount reports ordinary Draw scene primitives; opaque
-  batches report actual compatible instance groups. GetDrawSnapshots exposes
-  ordinary Draw transforms and bounds. GetNativeRenderSubmissionStats separates
+  GetRenderObjectCount reports logical render objects. A Spawnable draws only
+  through its renderer cards; GetNativeDraws lists each drawn model of a CPU or
+  Direct Draw Model card (draw id, scope, instance, world transform).
+  GetNativeRenderSubmissionStats separates
   logical objects, native primitives, opaque batches, CPU batches, live CPU
   particles, allocated instance capacity and submitted payload bytes. Capacity
   is the latest observed minimum capacity of the render-thread transform and
@@ -349,10 +349,11 @@ Effect package playback
   "Automation RunTests Libera.Runtime.Spawnable.ComponentFixture" in Output Log.
   Fireworks.lfxp was imported through Content Browser and the resulting
   LiberaSpawnableAsset and source import data were confirmed in the asset editor.
-  The ordinary Draw fixture was run in the isolated UE 5.7.4 Editor with
-  NullRHI; it verifies zero per-Draw UStaticMeshComponents, native primitive
-  counts, evaluated transform/bounds snapshots, overlapping scopes, paused
-  transform presentation, Stop and natural cleanup. NullRHI does not verify
+  With that fixture the test also checks the Direct Draw models it draws
+  (GetNativeDraws): no per-Draw UStaticMeshComponents, the Launch model at its
+  evaluated height, the twelve Burst models, overlapping scopes (the
+  Fireworks.persistent.lfxp beside it), paused presentation, Stop and natural
+  cleanup. NullRHI does not verify
   visible pixels, GPU rendering, or console SDK behavior. The native primitive
   automation verifies CPU instance data/custom RGBA staging, bounds, capacity,
   payload accounting, Ribbon geometry and no ISM Components.

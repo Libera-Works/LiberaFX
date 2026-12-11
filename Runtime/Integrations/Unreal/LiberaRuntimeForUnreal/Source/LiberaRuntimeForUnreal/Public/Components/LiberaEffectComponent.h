@@ -187,16 +187,13 @@ public:
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
     int32 GetRenderObjectCount() const;
 
-    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
-    int32 GetNativeDrawPrimitiveCount() const;
-
     void GetNativeRenderSubmissionStats(int32& logicalRenderObjects, int32& nativePrimitives,
         int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;
 
-    void GetDrawSnapshots(TArray<FTransform>& transforms, TArray<FBoxSphereBounds>& bounds,
-        TArray<FGuid>& drawIds, TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const;
     void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
+    /** Every native scene primitive's draw order and bounds (#130, #133): inspection, tests and editor framing. */
+    void GetNativePrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const;
 
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
     int32 GetGpuInstanceCount() const;

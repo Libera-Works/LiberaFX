@@ -341,11 +341,6 @@ int32 ULiberaEffectComponent::GetRenderObjectCount() const
     return PackagePlayback ? PackagePlayback->GetRenderObjectCount() : 0;
 }
 
-int32 ULiberaEffectComponent::GetNativeDrawPrimitiveCount() const
-{
-    return PackagePlayback ? PackagePlayback->GetNativeDrawPrimitiveCount() : 0;
-}
-
 void ULiberaEffectComponent::GetNativeRenderSubmissionStats(int32& logicalRenderObjects,
     int32& nativePrimitives, int32& opaqueBatches, int32& cpuParticleBatches,
     int32& liveCpuParticles, int32& allocatedInstanceCapacity, uint64& submittedBytes) const
@@ -365,20 +360,6 @@ void ULiberaEffectComponent::GetNativeRenderSubmissionStats(int32& logicalRender
     }
 }
 
-void ULiberaEffectComponent::GetDrawSnapshots(TArray<FTransform>& transforms,
-    TArray<FBoxSphereBounds>& bounds, TArray<FGuid>& drawIds,
-    TArray<FGuid>& containerIds, TArray<int64>& instanceIds) const
-{
-    transforms.Reset();
-    bounds.Reset();
-    drawIds.Reset();
-    containerIds.Reset();
-    instanceIds.Reset();
-    if (PackagePlayback)
-    {
-        PackagePlayback->GetDrawSnapshots(transforms, bounds, drawIds, containerIds, instanceIds);
-    }
-}
 
 void ULiberaEffectComponent::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const
 {
@@ -386,6 +367,15 @@ void ULiberaEffectComponent::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws
     if (PackagePlayback)
     {
         PackagePlayback->GetNativeDraws(draws);
+    }
+}
+
+void ULiberaEffectComponent::GetNativePrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const
+{
+    primitives.Reset();
+    if (PackagePlayback)
+    {
+        PackagePlayback->GetNativePrimitiveSortInfo(primitives);
     }
 }
 

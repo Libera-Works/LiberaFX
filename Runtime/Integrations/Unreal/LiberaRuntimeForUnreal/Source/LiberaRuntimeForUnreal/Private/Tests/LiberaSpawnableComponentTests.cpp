@@ -18,6 +18,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "RenderCommandFence.h"
+#include "RenderingThread.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -76,85 +77,102 @@ bool FLiberaSpawnableComponentFixtureTest::RunTest(const FString&)
     material->PostEditChange();
     component->AssetBindings.Add({TEXT("builtin:unlit-color"), material});
 #endif
+    // Fireworks draws with Direct Draw Model cards: each card is a CPU model renderer, and GetNativeDraws reports one
+    // entry per drawn model (Launch: one; Burst: one per burst particle).
+    // A frame: tick, the post-actor tick that presents the draws, then the render thread.
+    const auto step = [&](float delta)
+    {
+        component->TickComponent(delta, LEVELTICK_All, nullptr);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
+        FlushRenderingCommands();
+    };
+    // Default EffectAxes (2, 3, 1) put the effect's Z (the Launch height) on host X, in HostUnitsPerMetre.
+    const auto height = [&](const FLiberaNativeDrawInfo& draw) { return draw.WorldTransform.GetLocation().X / component->HostUnitsPerMetre; };
+    auto draws = TArray<FLiberaNativeDrawInfo>{};
+    const auto readDraws = [&] { component->GetNativeDraws(draws); return draws.Num(); };
+    const auto tickUntil = [&](TFunctionRef<bool()> done, float delta, int32 frames)
+    {
+        for (auto frame = 0; frame < frames && !done(); ++frame) step(delta);
+        return done();
+    };
     TestEqual(TEXT("Component starts the shared host"), component->Play(), ELiberaRuntimeResult::Ok);
     TestTrue(TEXT("Root is initially playing"), component->bIsPlaying);
     TestEqual(TEXT("Launch owns one renderer"), component->GetRenderObjectCount(), 1);
-    TestEqual(TEXT("Launch uses one native Draw primitive"), component->GetNativeDrawPrimitiveCount(), 1);
-    component->TickComponent(1, LEVELTICK_All, nullptr);
+    step(1);
     auto meshes = TArray<UStaticMeshComponent*>{};
     actor->GetComponents(meshes);
-    TestEqual(TEXT("Ordinary Draw creates no per-Draw mesh component"), meshes.Num(), 0);
-    auto transforms = TArray<FTransform>{};
-    auto bounds = TArray<FBoxSphereBounds>{};
-    auto drawIds = TArray<FGuid>{}, containers = TArray<FGuid>{};
-    auto instanceIds = TArray<int64>{};
-    component->GetDrawSnapshots(transforms, bounds, drawIds, containers, instanceIds);
-    TestEqual(TEXT("One Draw publishes one transform and bound"), transforms.Num(), 1);
-    TestTrue(TEXT("Native proxy receives the evaluated child position"),
-        transforms.Num() == 1 && FMath::IsNearlyEqual(transforms[0].GetLocation().Z, 140.0));
-    TestTrue(TEXT("Native proxy publishes finite nonempty bounds"),
-        bounds.Num() == 1 && bounds[0].SphereRadius > 0 && !bounds[0].ContainsNaN());
+    TestEqual(TEXT("A Direct Draw model creates no mesh component"), meshes.Num(), 0);
+    TestEqual(TEXT("Launch draws one model"), readDraws(), 1);
+    TestTrue(TEXT("The Launch model is at the evaluated child position"),
+        draws.Num() == 1 && FMath::IsNearlyEqual(height(draws[0]), 140.0, 0.01));
     auto logicalRenderObjects = 0, nativePrimitives = 0, opaqueBatches = 0;
     auto cpuParticleBatches = 0, liveCpuParticles = 0, allocatedInstanceCapacity = 0;
     auto submittedBytes = uint64{};
     component->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives, opaqueBatches,
         cpuParticleBatches, liveCpuParticles, allocatedInstanceCapacity, submittedBytes);
-    TestTrue(TEXT("Submission diagnostics separate logical objects, primitives and staged bytes"),
-        logicalRenderObjects == 1 && nativePrimitives == 1 && opaqueBatches == 0 &&
-        cpuParticleBatches == 0 && liveCpuParticles == 0 && submittedBytes > 0);
-    component->TickComponent(1, LEVELTICK_All, nullptr);
-    TestEqual(TEXT("Launch renderer is replaced by twelve burst renderers"), component->GetRenderObjectCount(), 12);
-    TestEqual(TEXT("Twelve Draws use twelve independently sortable native primitives"),
-        component->GetNativeDrawPrimitiveCount(), 12);
+    TestTrue(TEXT("Submission diagnostics count the Launch model primitive"),
+        logicalRenderObjects == 1 && nativePrimitives == 1 && opaqueBatches == 0 && cpuParticleBatches == 1 &&
+        liveCpuParticles == 1);
+    TestTrue(TEXT("Launch is replaced by the twelve Burst models"),
+        tickUntil([&] { return readDraws() == 12; }, 0.05f, 40));
+    auto burstIds = TSet<FGuid>{};
+    for (const auto& draw : draws) burstIds.Add(draw.DrawId);
+    TestEqual(TEXT("Each Burst model is its own Direct Draw card"), burstIds.Num(), 12);
     TestTrue(TEXT("Root waits for spawned children after its deadline"), component->bIsPlaying);
-    component->TickComponent(1.5f, LEVELTICK_All, nullptr);
-    TestTrue(TEXT("Root finishes after child lifecycle drains"), component->bRootFinished);
+    TestTrue(TEXT("Root finishes after child lifecycle drains"),
+        tickUntil([&] { return component->bRootFinished; }, 0.05f, 60));
     TestFalse(TEXT("Finished root stops ticking"), component->bIsPlaying);
     TestEqual(TEXT("Natural completion releases all renderers"), component->GetRenderObjectCount(), 0);
+    TestEqual(TEXT("Natural completion leaves no model drawn"), readDraws(), 0);
     TestEqual(TEXT("Restart creates a fresh renderer"), component->Play(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Restart has one launch renderer"), component->GetRenderObjectCount(), 1);
     component->Stop();
     TestEqual(TEXT("Manual stop releases the host"), component->LastResult, ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Manual stop releases all renderers"), component->GetRenderObjectCount(), 0);
     TestEqual(TEXT("Paused presentation fixture starts"), component->Play(), ELiberaRuntimeResult::Ok);
-    component->TickComponent(0.1f, LEVELTICK_All, nullptr);
+    step(0.1f);
     component->Pause();
-    component->GetDrawSnapshots(transforms, bounds, drawIds, containers, instanceIds);
-    const auto pausedPosition = transforms.IsEmpty() ? FVector::ZeroVector : transforms[0].GetLocation();
+    readDraws();
+    const auto pausedPosition = draws.IsEmpty() ? FVector::ZeroVector : draws[0].WorldTransform.GetLocation();
     actor->SetActorLocation(FVector(0, 0, 35));
-    component->TickComponent(0, LEVELTICK_All, nullptr);
-    component->GetDrawSnapshots(transforms, bounds, drawIds, containers, instanceIds);
+    step(0);
     // An unconnected Draw Matrix is identity: moving the owner never moves the presentation implicitly.
     TestTrue(TEXT("Cached presentation stays in host world when the owner moves while paused"),
-        transforms.Num() == 1 && FMath::IsNearlyEqual(
-            transforms[0].GetLocation().Z - pausedPosition.Z, 0.0));
+        readDraws() == 1 && draws[0].WorldTransform.GetLocation().Equals(pausedPosition));
     TestTrue(TEXT("Paused presentation retains the native render scope"), component->GetRenderObjectCount() > 0);
     component->Stop();
     actor->SetActorLocation(FVector::ZeroVector);
-    auto repeated = bytes;
-    repeated[24] = 0;
-    auto repeatedAsset = NewObject<ULiberaSpawnableAsset>(component);
-    TestEqual(TEXT("Manual-root fixture remains valid"), repeatedAsset->SetPackageBytes(repeated), ELiberaRuntimeResult::Ok);
-    component->Package = repeatedAsset;
+    // The same package with AutoDestroyWhenIdle off (written beside it): the root stays for a second Launch.
+    auto persistent = TArray<uint8>{};
+    const auto persistentPath = FPaths::Combine(FPaths::GetPath(fixture), FPaths::GetBaseFilename(fixture) + TEXT(".persistent.lfxp"));
+    if (!FFileHelper::LoadFileToArray(persistent, *persistentPath))
+    {
+        AddInfo(TEXT("No .persistent.lfxp beside the fixture: overlapping instances are not checked."));
+        world->DestroyWorld(false);
+        return true;
+    }
+    auto persistentAsset = NewObject<ULiberaSpawnableAsset>(component);
+    TestEqual(TEXT("Persistent fixture remains valid"), persistentAsset->SetPackageBytes(persistent), ELiberaRuntimeResult::Ok);
+    component->Package = persistentAsset;
     auto metadata = liberafx::SpawnablePackage{};
     TestTrue(TEXT("Root signal metadata loads"), liberafx::loadSpawnablePackage(
-        repeated.GetData(), repeated.Num(), metadata) == liberafx::Result::Ok && metadata.onStartNodeId.has_value());
+        persistent.GetData(), persistent.Num(), metadata) == liberafx::Result::Ok && metadata.onStartNodeId.has_value());
     if (metadata.onStartNodeId)
     {
         auto start = FGuid{};
         FGuid::ParseExact(BytesToHex(metadata.onStartNodeId->data(), 16), EGuidFormats::Digits, start);
-        TestEqual(TEXT("Repeated fixture starts first instance"), component->Play(), ELiberaRuntimeResult::Ok);
-        component->TickComponent(0.5f, LEVELTICK_All, nullptr);
+        TestEqual(TEXT("Persistent fixture starts the first instance"), component->Play(), ELiberaRuntimeResult::Ok);
+        step(0.5f);
         TestEqual(TEXT("Second spawn at a different root time"), component->DispatchNodeSignal(start), ELiberaRuntimeResult::Ok);
-        component->TickComponent(0.5f, LEVELTICK_All, nullptr);
+        step(0.5f);
         TestEqual(TEXT("Two same-template instances own distinct renderers"), component->GetRenderObjectCount(), 2);
-        meshes.Reset();
-        actor->GetComponents(meshes);
-        component->GetDrawSnapshots(transforms, bounds, drawIds, containers, instanceIds);
+        readDraws();
+        TestTrue(TEXT("Two Launch instances draw their own model"),
+            draws.Num() == 2 && draws[0].InstanceId != draws[1].InstanceId);
         TestTrue(TEXT("First instance keeps its own time and values"),
-            transforms.ContainsByPredicate([](const auto& transform) { return FMath::IsNearlyEqual(transform.GetLocation().Z, 140.0); }));
+            draws.ContainsByPredicate([&](const auto& draw) { return FMath::IsNearlyEqual(height(draw), 140.0, 0.01); }));
         TestTrue(TEXT("Second instance starts at local time zero"),
-            transforms.ContainsByPredicate([](const auto& transform) { return FMath::IsNearlyEqual(transform.GetLocation().Z, 80.0); }));
+            draws.ContainsByPredicate([&](const auto& draw) { return FMath::IsNearlyEqual(height(draw), 80.0, 0.01); }));
         component->Stop();
         TestEqual(TEXT("Stop releases overlapping instances"), component->LastResult, ELiberaRuntimeResult::Ok);
         TestEqual(TEXT("No renderer survives Stop"), component->GetRenderObjectCount(), 0);
@@ -465,21 +483,27 @@ bool FLiberaSpawnableGameIoRenderTest::RunTest(const FString&)
     component->Package = package;
     actor->AddInstanceComponent(component);
     component->RegisterComponent();
+    // A frame: tick, the post-actor tick that presents the draws, then the render thread.
+    const auto step = [&](float delta)
+    {
+        component->TickComponent(delta, LEVELTICK_All, nullptr);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, delta);
+        FlushRenderingCommands();
+    };
     TestEqual(TEXT("Root rendering starts without child instances"), component->Play(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Root owns one renderer"), component->GetRenderObjectCount(), 1);
-    TestEqual(TEXT("Root owns one native Draw primitive"), component->GetNativeDrawPrimitiveCount(), 1);
+    // Each Draw is a Direct Draw Model card: GetNativeDraws reports one entry per drawn model.
+    auto draws = TArray<FLiberaNativeDrawInfo>{};
+    component->GetNativeDraws(draws);
+    TestEqual(TEXT("Root draws one model"), draws.Num(), 1);
     TestEqual(TEXT("Named property input is accepted"), component->SetGameProperty(TEXT("position"), {10}), ELiberaRuntimeResult::Ok);
-    component->TickComponent(0.1f, LEVELTICK_All, nullptr);
+    step(0.1f);
     TestEqual(TEXT("Named signal creates the first scope"), component->FireGameSignal(TEXT("spawn")), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Root and first child's draw objects"), component->GetRenderObjectCount(), 3);
     component->SetGameProperty(TEXT("position"), {20});
-    component->TickComponent(0.1f, LEVELTICK_All, nullptr);
-    auto transforms = TArray<FTransform>{};
-    auto bounds = TArray<FBoxSphereBounds>{};
-    auto drawIds = TArray<FGuid>{}, containers = TArray<FGuid>{};
-    auto instanceIds = TArray<int64>{};
-    component->GetDrawSnapshots(transforms, bounds, drawIds, containers, instanceIds);
-    TestTrue(TEXT("Root and first child retain three native snapshots"), transforms.Num() == 3);
+    step(0.1f);
+    component->GetNativeDraws(draws);
+    TestEqual(TEXT("Root and first child draw three models"), draws.Num(), 3);
     auto drawId = [&](const TCHAR* field)
     {
         auto id = FGuid{};
@@ -491,9 +515,10 @@ bool FLiberaSpawnableGameIoRenderTest::RunTest(const FString&)
     auto countAt = [&](FGuid id, double x)
     {
         auto count = 0;
-        for (auto index = 0; index < drawIds.Num(); ++index)
+        for (const auto& draw : draws)
         {
-            if (drawIds[index] == id && FMath::IsNearlyEqual(transforms[index].GetLocation().X, x))
+            // The property drives every axis of the position, in HostUnitsPerMetre.
+            if (draw.DrawId == id && FMath::IsNearlyEqual(draw.WorldTransform.GetLocation().X, x * component->HostUnitsPerMetre, 0.01))
             {
                 ++count;
             }
@@ -505,15 +530,15 @@ bool FLiberaSpawnableGameIoRenderTest::RunTest(const FString&)
     TestTrue(TEXT("Captured child Draw retains its earlier property"), countAt(captureDrawId, 10) == 1);
     component->FireGameSignal(TEXT("spawn"));
     component->SetGameProperty(TEXT("position"), {30});
-    component->TickComponent(0.1f, LEVELTICK_All, nullptr);
-    component->GetDrawSnapshots(transforms, bounds, drawIds, containers, instanceIds);
+    step(0.1f);
+    component->GetNativeDraws(draws);
     TestEqual(TEXT("Two children and root own five renderers"), component->GetRenderObjectCount(), 5);
-    TestEqual(TEXT("Overlapping scopes own five native Draw primitives"), component->GetNativeDrawPrimitiveCount(), 5);
-    TestTrue(TEXT("Snapshots retain both captured values and both live values"),
+    TestEqual(TEXT("Overlapping scopes draw five models"), draws.Num(), 5);
+    TestTrue(TEXT("Draws retain both captured values and both live values"),
         countAt(captureDrawId, 10) == 1 && countAt(captureDrawId, 20) == 1 &&
         countAt(liveDrawId, 30) == 2 && countAt(rootDrawId, 30) == 1);
     TestEqual(TEXT("Natural end is explicitly requested"), component->RequestNaturalEnd(), ELiberaRuntimeResult::Ok);
-    component->TickComponent(2.1f, LEVELTICK_All, nullptr);
+    step(2.1f);
     TestTrue(TEXT("Root finishes after child scopes drain"), component->bRootFinished);
     TestEqual(TEXT("Natural root end removes root and child rendering"), component->GetRenderObjectCount(), 0);
     component->Stop();

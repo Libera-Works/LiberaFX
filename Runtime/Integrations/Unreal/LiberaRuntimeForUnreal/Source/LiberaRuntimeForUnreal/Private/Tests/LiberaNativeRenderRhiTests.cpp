@@ -190,16 +190,13 @@ auto RunOpaqueAcceptance(FAutomationTestBase& test, const FString& fixture,
         component->Stop();
         return false;
     }
-    auto transforms = TArray<FTransform>{};
-    auto bounds = TArray<FBoxSphereBounds>{};
-    auto drawIds = TArray<FGuid>{};
-    auto containerIds = TArray<FGuid>{};
-    auto instanceIds = TArray<int64>{};
-    component->GetDrawSnapshots(transforms, bounds, drawIds, containerIds, instanceIds);
+    // Frame the drawn models (Direct Draw Model cards: one native draw per model instance).
+    auto draws = TArray<FLiberaNativeDrawInfo>{};
+    component->GetNativeDraws(draws);
     auto combinedBounds = FBox(ForceInit);
-    for (const auto& bound : bounds)
+    for (const auto& draw : draws)
     {
-        combinedBounds += bound.GetBox();
+        combinedBounds += draw.WorldTransform.GetLocation();
     }
     const auto center = combinedBounds.IsValid ? combinedBounds.GetCenter() : FVector::ZeroVector;
     const auto radius = combinedBounds.IsValid ? combinedBounds.GetExtent().Size() : 100.0;
@@ -886,8 +883,7 @@ bool FLiberaProceduralRealRhiTest::RunTest(const FString&)
             FlushRenderingCommands();
             FPlatformProcess::Sleep(.01f);
         }
-        AddInfo(FString::Printf(TEXT("Procedural %s render objects=%d primitives=%d"), sample,
-            component->GetRenderObjectCount(), component->GetNativeDrawPrimitiveCount()));
+        AddInfo(FString::Printf(TEXT("Procedural %s render objects=%d"), sample, component->GetRenderObjectCount()));
         AddInfo(FString::Printf(TEXT("Procedural playing=%d error=%s"), component->bIsPlaying, *component->LastError));
         auto first = TArray<FColor>{};
         if (!TestTrue(TEXT("Procedural capture succeeds"), CapturePixels(*world, capture, first)))
