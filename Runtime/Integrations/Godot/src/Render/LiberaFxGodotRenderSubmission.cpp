@@ -152,10 +152,6 @@ void PackageRenderRenderer::synchronizePresentation(bool exiting)
             root_->set_global_transform(coordinateFrame_);
         }
     }
-    if (procedural_)
-    {
-        procedural_->synchronize(ownerVisible_, exiting);
-    }
     synchronizeScope(*root_, rootRenderables_, ownerVisible_ && !rootRibbonHidden_, exiting);
     synchronizeCpuScope(*root_, rootCpuRenderables_, ownerVisible_ && !rootRibbonHidden_, exiting);
     for (auto& child : children_) {

@@ -96,8 +96,7 @@ auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& co
     coordinates_ = coordinates;
     auto anyChildDraws = std::any_of(templates_.begin(), templates_.end(),
         [](const auto& item) { return !item.draws.empty() || !item.cpuParticles.empty(); });
-    if (rootDraws_.empty() && rootCpuParticles_.empty() && !anyChildDraws && !procedural_->hasDraws() &&
-        !procedural_->hasResources()) {
+    if (rootDraws_.empty() && rootCpuParticles_.empty() && !anyChildDraws && !procedural_->hasResources()) {
         return Result::Ok;
     }
     root_ = memnew(LiberaRenderScopeNode);
@@ -240,7 +239,7 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
 
 auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
 {
-    auto renderInstances = static_cast<std::uint64_t>(procedural_ ? procedural_->drawCount() : 0);
+    auto renderInstances = std::uint64_t{};
     auto ribbonUpdates = std::uint64_t{};
     auto ribbonVertices = std::uint64_t{};
     auto ribbonBounds = godot::AABB{};
