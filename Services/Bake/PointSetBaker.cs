@@ -26,6 +26,10 @@ public static class PointSetBaker
             throw new InvalidDataException($"Point Set '{name}' is a curve: curves stay live (they are already cheap).");
         if (set.EngineMesh is not null || set.PointSlot is not null)
             throw new InvalidDataException($"Point Set '{name}' comes from the engine, which the editor cannot read while baking. Freeze a Procedural Model, Particle Points or Topology Points.");
+        // #140: GPU particles run in the engine; the editor's native host has no GPU to read them from.
+        if (set.TopologyRoute is { Gpu: true } || set.ParticleSystem is { } system &&
+            WorldFieldTable.ScopeParticleSystems(live).Any(node => node.Name == system && LiberaFx.Services.Gpu.GpuPointSetSources.IsGpuSystem(node)))
+            throw new InvalidDataException($"Point Set '{name}' comes from GPU particles, which run only in the engine. Freeze a Procedural Model, or Particle Points / Topology Points of CPU particles.");
         var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(live));
         using var native = new BakeHost(nativeLibrary);
         var host = native.Create(package);

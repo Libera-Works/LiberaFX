@@ -35,6 +35,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `cpu-particle-signal-queue` | 本当の制約 | システムのシグナルキューの容量 |
 | `field-max-sources` | 本当の制約 | Field の Max Sources |
 | `particle-field-points` | 本当の制約 | Particle Field 1 つにつき 65536 パーティクル |
+| `gpu-point-set-points` | 本当の制約 | GPU のパーティクルの点 / Topology Points 1 つにつき 65536 点・65536 線分 |
 | `field-grid-cells` | 本当の制約 | 1 軸 64 セル、全体で 32768 セル |
 | `fields-per-effect` | 本当の制約 | 256 Field |
 | `fluid-memory-cap` | 本当の制約 | プラットフォームプロファイルの `fluidMemoryMiB`（[品質とプラットフォームの上限](scalability.md)） |

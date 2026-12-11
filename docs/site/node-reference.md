@@ -3799,7 +3799,7 @@ This reference covers 369 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Field name `fieldName` (`string`): `"Lines"`
   - From `source` (`WorldFieldDerivedSource`): Ribbon (particles) (0) — Options: Ribbon (particles) / Topology / Curve (Point Set)
-  - CPU Particle system `system` (`string`): `""`
+  - Particle system `system` (`string`): `""`
   - Topology `topology` (`string`): `""`
   - Curve Point Set `pointSet` (`string`): `""`
   - Radius `radius` (`float`): `1`
@@ -4076,13 +4076,13 @@ This reference covers 369 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetparticles"></span>
 #### Particle Points
 
-`PointSetParticles` — The live particles of a CPU particle system in this effect, as a Point Set with no triangles: Position, Normal (the direction of travel), Color and UV0 (age 0 to 1, then the particle's random value). Readers see the particles of the previous frame. Example: Particle Points "Sparks" → Point Set Output "Trail", then emit smoke from Trail.
+`PointSetParticles` — The live particles of a CPU or GPU particle system in this effect, as a Point Set with no triangles: Position, Normal (the direction of travel), Color, UV0 (age 0 to 1, then the particle's random value) and UV1 (size). Readers see the particles of the previous frame. A GPU system publishes them on the GPU (in slot order, at most 65536): GPU particles read them directly, CPU readers through a GPU readback 2 to 3 frames late; Point Set Weight and Point Attributes do not work on it. Example: Particle Points "Sparks" → Point Set Output "Trail", then emit smoke from Trail.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
 - **Usable in:** Attribute
 - **Settings and defaults:**
-  - CPU Particle system `system` (`string`): `""`
+  - Particle system `system` (`string`): `""`
 
 <span id="node-pointsetproceduralspline"></span>
 #### Procedural Spline
@@ -4111,7 +4111,7 @@ This reference covers 369 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsettopology"></span>
 #### Topology Points
 
-`PointSetTopology` — The lines of a topology from the Topology graph, as a Point Set: every strip point is a point (Position, Color, Tangent along the line, UV0 = (along the strip 0 to 1, strip index), UV1 = (width, strip index)) and every segment a primitive, so Surface sampling spreads particles evenly along the lines. The topology's Source may be particles, a remembering Field or another Point Set. Readers see the lines of the previous frame. Example: Point Set "Shell" → Topology Source "Shell" → Spatial → Topology Output "Web"; Topology Points "Web" → Point Set Output "Web Lines", then emit sparks from Web Lines.
+`PointSetTopology` — The lines of a topology from the Topology graph, as a Point Set: every strip point is a point (Position, Color, Tangent along the line, UV0 = (along the strip 0 to 1, strip index), UV1 = (width, strip index)) and every segment a primitive, so Surface sampling spreads particles evenly along the lines. The topology's Source may be CPU or GPU particles, a remembering Field or another Point Set. Readers see the lines of the previous frame. A topology of GPU particles is published on the GPU (at most 65536 points): GPU particles read it directly, CPU readers through a GPU readback 2 to 3 frames late. Example: Point Set "Shell" → Topology Source "Shell" → Spatial → Topology Output "Web"; Topology Points "Web" → Point Set Output "Web Lines", then emit sparks from Web Lines.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`

@@ -379,6 +379,13 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   and `floor(particleId * countB / countA)` by hand. Read Point Attributes has
   BoneIndices / BoneWeights (Skeletal Mesh; GPU `pointSetRead("BoneIndices", l)`).
   Samples: `CpuPointSetMorph`, `GpuPointSetMorph`.
+- Particles as points: **Particle Points** (`PointSetParticles`, `system` = a CPU
+  or GPU particle system's name) and **Topology Points** (`PointSetTopology`,
+  `topology` = a ◆ name, CPU or GPU particles) in the Attribute graph. Readers
+  see the previous frame. A GPU source is written on the GPU: GPU readers read it
+  directly, CPU readers (CPU particles, Point Set Count, tags, topologies from it)
+  get a readback 2-3 frames late; at most 65536 points; no Point Set Weight or
+  Point Attributes on a GPU source; source and readers in the same scope.
 - Texture colour per point (#102): inside a Point Attributes graph,
   **Point Texture** (`PointSetTexture`; a Procedural Texture wired into its
   `proceduralTexture` pin, or an engine texture identity in `texture`, not

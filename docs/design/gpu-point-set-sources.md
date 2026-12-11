@@ -79,7 +79,7 @@ Point Set table source kinds (after kind 8 Baked Points):
 
 Then the usual tags, the weighting byte (must be 0) and the Point Attributes length (must be 0).
 
-The GPU program delivery of the source system carries `pointSetPublishes` (at most 8): `{ set, topology, points, primitives, regionWords, scratchWords }` — the set's index in the scope table, the index of the `topologyDraws` entry it publishes (−1 for particles), P, S and the snapshot's word counts. A topology that only feeds Topology Points is a `topologyDraws` entry with `publishOnly: true`: the engine builds it and never draws it.
+The GPU program delivery of the source system carries `pointSetPublishes` (at most 8): `{ set, topology, points, primitives }` — the set's index in the scope table, the index of the `topologyDraws` entry it publishes (−1 for particles), P and S. Core's payload parser adds `slots`, `regionWords` and `scratchWords` (`gpu_point_set::scratchWords(slots, segments)` = 2·chunks(slots) + 4·chunks(segments) + 4) and checks P and S against the capacity. A topology that only feeds Topology Points is a `topologyDraws` entry with `publishOnly: true`: the engine builds it and never draws it.
 
 ## 4. Engines carry out
 

@@ -3799,7 +3799,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Field 名 `fieldName` (`string`): `"Lines"`
   - 元 `source` (`WorldFieldDerivedSource`): リボン（パーティクル） (0) — 選択肢: リボン（パーティクル） / トポロジー / 曲線（Point Set）
-  - CPU パーティクルシステム `system` (`string`): `""`
+  - パーティクルシステム `system` (`string`): `""`
   - トポロジー `topology` (`string`): `""`
   - 曲線の Point Set `pointSet` (`string`): `""`
   - 半径 `radius` (`float`): `1`
@@ -4076,13 +4076,13 @@ title: 標準ノード図鑑
 <span id="node-pointsetparticles"></span>
 #### パーティクルの点
 
-`PointSetParticles` — このエフェクトの CPU パーティクルシステムの生きているパーティクルを、三角形のない Point Set にします。Position、Normal（進む向き）、Color、UV0（年齢 0〜1 と、パーティクルの乱数）を持ちます。読む側には 1 フレーム前のパーティクルが見えます。例：パーティクルの点「Sparks」→ Point Set Output「Trail」で、Trail から煙を出します。
+`PointSetParticles` — このエフェクトの CPU または GPU パーティクルシステムの生きているパーティクルを、三角形のない Point Set にします。Position、Normal（進む向き）、Color、UV0（年齢 0〜1 と、パーティクルの乱数）、UV1（大きさ）を持ちます。読む側には 1 フレーム前のパーティクルが見えます。GPU のシステムは GPU 上で公開します（スロット順、最大 65536 個）。GPU パーティクルはそのまま読み、CPU の読み手は GPU の読み戻しで 2〜3 フレーム遅れて読みます。Point Set Weight と Point Attributes は使えません。例：パーティクルの点「Sparks」→ Point Set Output「Trail」で、Trail から煙を出します。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
 - **使える場所:** Attribute
 - **設定と既定値:**
-  - CPU パーティクルシステム `system` (`string`): `""`
+  - パーティクルシステム `system` (`string`): `""`
 
 <span id="node-pointsetproceduralspline"></span>
 #### Procedural Spline
@@ -4111,7 +4111,7 @@ title: 標準ノード図鑑
 <span id="node-pointsettopology"></span>
 #### Topology Points
 
-`PointSetTopology` — Topology グラフのトポロジーの線を Point Set にします。各ストリップの点が点になり（Position、Color、線に沿った Tangent、UV0 = (ストリップ上の位置 0〜1, ストリップ番号)、UV1 = (幅, ストリップ番号)）、各線分がプリミティブになるので、Surface サンプリングで線に沿って均等にパーティクルを出せます。トポロジーの Source にはパーティクル、記憶する Field、別の Point Set を使えます。読む側には 1 フレーム前の線が見えます。例: Point Set「Shell」→ Topology Source「Shell」→ Spatial → Topology Output「Web」、Topology Points「Web」→ Point Set Output「Web Lines」、そして Web Lines から火花を出す。
+`PointSetTopology` — Topology グラフのトポロジーの線を Point Set にします。各ストリップの点が点になり（Position、Color、線に沿った Tangent、UV0 = (ストリップ上の位置 0〜1, ストリップ番号)、UV1 = (幅, ストリップ番号)）、各線分がプリミティブになるので、Surface サンプリングで線に沿って均等にパーティクルを出せます。トポロジーの Source には CPU / GPU のパーティクル、記憶する Field、別の Point Set を使えます。読む側には 1 フレーム前の線が見えます。GPU パーティクルのトポロジーは GPU 上で公開します（最大 65536 点）。GPU パーティクルはそのまま読み、CPU の読み手は GPU の読み戻しで 2〜3 フレーム遅れて読みます。例: Point Set「Shell」→ Topology Source「Shell」→ Spatial → Topology Output「Web」、Topology Points「Web」→ Point Set Output「Web Lines」、そして Web Lines から火花を出す。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`

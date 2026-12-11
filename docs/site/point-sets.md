@@ -31,8 +31,8 @@ The points come from the node wired into the Point Set Output's **Source**:
 | **Engine Mesh** / **Skeletal Mesh** | A static or skinned mesh of the game engine; see [Use engine meshes](#use-engine-meshes). |
 | **Engine Spline** | Splines of the game engine, by slot; see [Curves from the engine](#curves-from-the-engine). |
 | **External Points** | Any list of points the game sends, by slot (enemies, hits, waypoints), without triangles; see [Points from the game](#points-from-the-game). |
-| **Particle Points** | The live particles of a CPU particle system in this effect, without triangles. Readers see the previous frame. |
-| **Topology Points** | The lines of a ◆ topology: every strip point is a point and every segment a primitive, so Surface sampling spreads particles evenly along the lines. Readers see the previous frame. |
+| **Particle Points** | The live particles of a CPU or GPU particle system in this effect, without triangles. Readers see the previous frame; see [GPU particles as a source](#gpu-particles-as-a-source). |
+| **Topology Points** | The lines of a ◆ topology (of CPU or GPU particles, a Field or a Point Set): every strip point is a point and every segment a primitive, so Surface sampling spreads particles evenly along the lines. Readers see the previous frame. |
 
 Point Sets live in the **Attribute Graph**, one of the cards of a new document. Like World Field and World Topology, it is a flow of cards from top to bottom: a source at the top, then optional **Point Attributes** (a colour for every point) and **Point Set Weight**, then a **Point Set Output** at the bottom. The Output gives the Point Set its name, which must be unique in the file. Other graphs refer to it by that name:
 
@@ -105,7 +105,7 @@ In Spawn, wire **Particle ID** into **Point Set Sample → Index** with **Pick**
 
 [![The Attribute Graph as a card flow: sphere, Point Attributes, Point Set Weight and the Patches output with its thumbnail](images/editor/point-set-attributes-en.png)](images/editor/point-set-attributes-en.png)
 
-Inside a Point Attributes graph, **Point Set Point** gives the point's **Position**, **Normal**, **Color**, **U** and **V** (UV0), **Index**, the point **Count** and **Fraction** (Index ÷ (Count − 1)); the ordinary math nodes work as everywhere. A Point Set has at most one Point Attributes card, before or after its Point Set Weight; the weight always reads the new colours. On a Skeletal Mesh the colours come from the reference pose; on Particle Points and Topology Points they are computed again every frame.
+Inside a Point Attributes graph, **Point Set Point** gives the point's **Position**, **Normal**, **Color**, **U** and **V** (UV0), **Index**, the point **Count** and **Fraction** (Index ÷ (Count − 1)); the ordinary math nodes work as everywhere. A Point Set has at most one Point Attributes card, before or after its Point Set Weight; the weight always reads the new colours. On a Skeletal Mesh the colours come from the reference pose; on Particle Points and Topology Points of CPU particles they are computed again every frame.
 
 ### Your own attributes
 
@@ -146,6 +146,23 @@ The shorter routes have their own samples:
 * `CpuPointSetField.lfxproj`: Attribute → Field. Sparks glow while they cross a sphere's shell.
 * `CpuPointSetTopology.lfxproj`: Attribute → Topology. A sphere's points joined to their neighbours; sparks born along the lines.
 * `CpuParticlePoints.lfxproj`: **Particle Points**. One system's live particles become a Point Set for another.
+
+## GPU particles as a source {#gpu-particles-as-a-source}
+
+**Particle Points** can name a GPU particle system, and **Topology Points** can name a topology built by GPU particles. The GPU writes the Point Set itself every frame, so nothing is copied to the CPU unless something on the CPU needs it.
+
+| Who reads the set | What it sees |
+| --- | --- |
+| GPU particles (Point Set Sample, Read Point Attributes in the GPU graph) | The particles or lines of the **previous frame**, as with CPU sources. |
+| CPU particles, Point Set Count in an Emission graph, a Field that collects the set (tags), a topology built from it | A copy read back from the GPU, **2–3 frames late**. The copy is made only while such a reader exists. |
+
+The source card says which case applies: **GPU · readers see the previous frame**, or **GPU · CPU readers read it back 2–3 frames late · ~N KB/frame** with the bytes the readback moves each frame.
+
+* The points are the live particles in slot order (Particle Points) or the built points in buffer order (Topology Points), at most 65536 per set (`gpu-point-set-points` in [Limits and costs](limits-and-costs.md)); the rest is left out. Each point carries Position, Normal (the direction of travel; up for topology points), Color, UV0 (age 0 to 1 and the particle's random value; along the strip and the strip number for lines) and UV1 (size; width and strip number for lines).
+* GPU topology points are where the ribbon would be drawn (the effect's world); CPU topology points are in the simulation's space.
+* **Point Set Weight** and **Point Attributes** run on the CPU, so a GPU source cannot have them (the compiler says so). Weigh or colour in the reader instead.
+* The source and its readers must be in the same execution scope (the same effect or the same Spawnable Group).
+* A GPU source has no viewer and cannot be frozen: GPU particles run only in the engine.
 
 ## Use a curve
 
@@ -249,4 +266,6 @@ A Point Set whose points are expensive to build (a detailed Procedural Model, Po
 * **"Connect a Procedural Model or an Engine Mesh…" in the status bar when you double-click:** the Point Set Output has no Procedural Model, Engine Mesh or Skeletal Mesh wired into **Source** (Particle Points and Topology Points have no viewer).
 * **"…names both a Field and a Point Set":** a Topology Source looks names up in both; rename one of them.
 * **No particles from an Engine Mesh:** check that the asset is bound in the engine and, for a Skeletal Mesh, that a skinned mesh with that asset is where the engine looks for it (see above).
-* **Topology Points errors:** Topology Points read CPU particles, a remembering Field or a mesh Point Set. They cannot read a topology built by GPU particles, a Ribbon Point List / Point History topology, a topology with a Merge, or a topology built from another Topology Points set.
+* **Topology Points errors:** Topology Points read a topology of CPU or GPU particles, a remembering Field or a mesh Point Set. They cannot read a Ribbon Point List / Point History topology, a topology with a Merge, or a topology built from another Topology Points set.
+* **"…comes from GPU particles: Point Set Weight runs on the CPU…" (or Point Attributes):** remove the card from a GPU source; see [GPU particles as a source](#gpu-particles-as-a-source).
+* **CPU particles on a GPU source lag behind:** expected. CPU readers see a readback 2–3 frames old; read the set from GPU particles if they must follow exactly.

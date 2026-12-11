@@ -31,8 +31,8 @@ title: Point Set
 | **Engine Mesh** / **Skeletal Mesh** | ゲームエンジンのスタティックメッシュ / スキンメッシュ。[エンジンのメッシュを使う](#use-engine-meshes)を参照してください。 |
 | **Engine Spline** | ゲームエンジンのスプライン（スロットで受け取る）。[エンジンの曲線](#curves-from-the-engine)を参照してください。 |
 | **External Points** | ゲームが送る任意の点のリスト（敵・着弾点・経由地など）。スロットで受け取り、三角形はありません。[ゲームからの点](#points-from-the-game)を参照してください。 |
-| **パーティクルの点**（Particle Points） | このエフェクト内の CPU パーティクルシステムの生きているパーティクル。三角形はありません。読む側には 1 フレーム前の値が見えます。 |
-| **Topology Points** | ◆ トポロジーの線。線上の各点が点に、各線分がプリミティブになるので、表面で選ぶと線に沿って均等にパーティクルが散らばります。読む側には 1 フレーム前の値が見えます。 |
+| **パーティクルの点**（Particle Points） | このエフェクト内の CPU または GPU パーティクルシステムの生きているパーティクル。三角形はありません。読む側には 1 フレーム前の値が見えます。[GPU パーティクルを元にする](#gpu-particles-as-a-source) も参照。 |
+| **Topology Points** | ◆ トポロジー（CPU / GPU パーティクル、Field、Point Set から作ったもの）の線。線上の各点が点に、各線分がプリミティブになるので、表面で選ぶと線に沿って均等にパーティクルが散らばります。読む側には 1 フレーム前の値が見えます。 |
 
 Point Set は新規ドキュメントのカードの 1 つ、**Attribute Graph** に置きます。World Field や World Topology と同じく、上から下へ流れるカードの画面です。上に元、間に必要なら **Point Attributes**（点ごとの色）と **Point Set Weight**、下に **Point Set Output** を置きます。Output が Point Set に名前（ファイル内で重複不可）を付け、ほかのグラフはその名前で参照します。
 
@@ -105,7 +105,7 @@ Spawn では **パーティクル ID** を **Point Set Sample → インデッ�
 
 [![カードの流れになった Attribute Graph：球、Point Attributes、Point Set Weight、サムネイル付きの Output「Patches」](../images/editor/point-set-attributes-ja.png)](../images/editor/point-set-attributes-ja.png)
 
-Point Attributes のグラフの中では、**Point Set Point** で点の **Position**・**Normal**・**Color**・**U** と **V**（UV0）・**Index**・点の数 **Count**・**Fraction**（Index ÷ (Count − 1)）が取れます。ふつうの計算ノードもそのまま使えます。Point Attributes は 1 つの Point Set に 1 つまでで、Point Set Weight の前でも後ろでもかまいません。重みは常に新しい色を読みます。Skeletal Mesh では基本ポーズで色を決め、パーティクルの点と Topology Points では毎フレーム計算し直します。
+Point Attributes のグラフの中では、**Point Set Point** で点の **Position**・**Normal**・**Color**・**U** と **V**（UV0）・**Index**・点の数 **Count**・**Fraction**（Index ÷ (Count − 1)）が取れます。ふつうの計算ノードもそのまま使えます。Point Attributes は 1 つの Point Set に 1 つまでで、Point Set Weight の前でも後ろでもかまいません。重みは常に新しい色を読みます。Skeletal Mesh では基本ポーズで色を決め、CPU パーティクルのパーティクルの点と Topology Points では毎フレーム計算し直します。
 
 ### 自分のアトリビュート
 
@@ -148,6 +148,23 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 * `CpuParticlePoints.lfxproj`：**パーティクルの点**（Particle Points）。あるシステムの生きているパーティクルを、別のシステムの Point Set にします。
 
 <a id="use-a-curve"></a>
+## GPU パーティクルを元にする {#gpu-particles-as-a-source}
+
+**パーティクルの点**（Particle Points）には GPU パーティクルシステムも、**Topology Points** には GPU パーティクルが作るトポロジーも指定できます。Point Set は毎フレーム GPU が自分で書くので、CPU 側で必要にならない限り CPU へのコピーは起きません。
+
+| 読む側 | 見えるもの |
+| --- | --- |
+| GPU パーティクル（GPU グラフの Point Set Sample、Read Point Attributes） | **1 フレーム前**のパーティクルや線。CPU の元と同じです。 |
+| CPU パーティクル、Emission グラフの Point Set Count、Point Set を集める Field（タグ）、Point Set から作るトポロジー | GPU から読み戻したコピーで、**2〜3 フレーム遅れ**ます。コピーはこうした読み手があるときだけ作ります。 |
+
+元のカードにどちらかが表示されます：**GPU · 読む側には 1 フレーム前が見えます**、または **GPU · CPU の読み手は 2〜3 フレーム遅れの読み戻し · 約 N KB/フレーム**（毎フレーム読み戻す量）。
+
+* 点は生きているパーティクルのスロット順（パーティクルの点）、または作られた点のバッファ順（Topology Points）で、1 つの Point Set に最大 65536 個です（[上限とコスト](limits-and-costs.md) の `gpu-point-set-points`）。それより後は含まれません。各点は Position、Normal（進む向き。トポロジーの点では上）、Color、UV0（年齢 0〜1 とパーティクルの乱数。線ではストリップ上の位置とストリップ番号）、UV1（大きさ。線では幅とストリップ番号）を持ちます。
+* GPU トポロジーの点はリボンが描かれる位置（エフェクトのワールド）にあります。CPU トポロジーの点はシミュレーションの空間です。
+* **Point Set Weight** と **Point Attributes** は CPU で動くので、GPU の元には付けられません（コンパイル時にエラーになります）。重み付けや色付けは読む側で行ってください。
+* 元と読み手は同じ実行スコープ（同じエフェクト、または同じ Spawnable Group）に置きます。
+* GPU の元にはビューアーがなく、固定（Bake）もできません。GPU パーティクルはエンジンの中でだけ動くためです。
+
 ## 曲線を使う
 
 **Procedural Spline** は、エンジンなしで曲線を作ります。点は曲線の knot、プリミティブは knot の間のセグメントです。
@@ -255,4 +272,6 @@ GPU パーティクルでも、GPU グラフで同じ選び方と値が使えま
 * **ダブルクリックするとステータスバーに「…Procedural Model か Engine Mesh をつないでください」と出る**：Point Set Output の **ソース** に Procedural Model・Engine Mesh・Skeletal Mesh がつながっていません（パーティクルの点と Topology Points にはビューアーがありません）。
 * **「…names both a Field and a Point Set」**：Topology のソースは両方から名前を探します。どちらかの名前を変えてください。
 * **Engine Mesh からパーティクルが出ない**：エンジン側でアセットがバインドされているか確認します。Skeletal Mesh の場合は、そのアセットのスキンメッシュが、エンジンが探す場所（上記）にあるか確認します。
-* **Topology Points のエラー**：Topology Points が読めるのは、CPU パーティクル・覚える Field・メッシュの Point Set から作ったトポロジーです。GPU パーティクルのトポロジー、リボン点リスト / 点履歴のトポロジー、合成を含むトポロジー、別の Topology Points から作ったトポロジーは読めません。
+* **Topology Points のエラー**：Topology Points が読めるのは、CPU / GPU パーティクル・覚える Field・メッシュの Point Set から作ったトポロジーです。リボン点リスト / 点履歴のトポロジー、合成を含むトポロジー、別の Topology Points から作ったトポロジーは読めません。
+* **「…comes from GPU particles: Point Set Weight runs on the CPU…」（または Point Attributes）**：GPU の元からそのカードを外してください。[GPU パーティクルを元にする](#gpu-particles-as-a-source) を参照。
+* **GPU の元を読む CPU パーティクルが遅れて見える**：仕様です。CPU の読み手には 2〜3 フレーム前の読み戻しが見えます。ぴったり追従させたいときは GPU パーティクルで読んでください。

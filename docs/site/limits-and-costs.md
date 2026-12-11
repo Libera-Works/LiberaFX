@@ -35,6 +35,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `cpu-particle-signal-queue` | real constraint | The system's signal queue capacity |
 | `field-max-sources` | real constraint | Max Sources of the Field |
 | `particle-field-points` | real constraint | 65536 particles per Particle Field |
+| `gpu-point-set-points` | real constraint | 65536 points and 65536 segments per GPU Particle Points / Topology Points |
 | `field-grid-cells` | real constraint | 64 cells along an axis, 32768 in all |
 | `fields-per-effect` | real constraint | 256 Fields |
 | `fluid-memory-cap` | real constraint | `fluidMemoryMiB` of the platform profile ([Quality and platform limits](scalability.md)) |
