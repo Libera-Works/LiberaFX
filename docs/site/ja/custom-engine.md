@@ -151,7 +151,7 @@ GPU パーティクルは、エフェクトごとにシェーダーをコンパ�
 - 64 スレッド単位のディスパッチ：Spawn（ステージ 0）、Update（ステージ 1）、Render Graph とインスタンスのカーネル、描画の順。
 - GPU パーティクルが書く Field のための、必要に応じた読み戻し。
 
-段階（Admit、Advance、Submit、Retire）、リソースの寿命、基準となるテストは `docs/gpu-backends.md` と `Runtime/Integrations/GPU-PARTICLE-RESOURCES.txt` にあります。いちばん短い完全な例は Godot のアダプター（`PackageGpuRenderer::advance`）です。まず CPU パーティクルを出してください。CPU パーティクルだけのエフェクトなら、ここは要りません。
+GPU プログラムの JSON は自分でパースしないでください。`readGpuPayload` / `libera_gpu_payload_read` が、プログラムごとのカーネルのパケット、リソース（フローマップ、Field とシーン深度のスロット）、レンダラー（Render Graph のパケット、Target、バウンズつき）、トポロジーの描画、流体を、検査済みの状態で返します。段階（Admit、Advance、Submit、Retire）、リソースの寿命、基準となるテストは `docs/gpu-backends.md` と `Runtime/Integrations/GPU-PARTICLE-RESOURCES.txt` にあります。いちばん短い完全な例は Godot のアダプター（`PackageGpuRenderer::advance`）です。まず CPU パーティクルを出してください。CPU パーティクルだけのエフェクトなら、ここは要りません。
 
 ## ステップ 7：エンジンのデータ
 
@@ -195,6 +195,6 @@ GPU パーティクルは、エフェクトごとにシェーダーをコンパ�
 
 次の部分はまだ Core で共通化されていないので、新しいアダプターでも書き直す必要があります。Core へ移す最初の候補です。
 
-- **GPU プログラムの JSON**（GPU レンダラーの割り当てとトポロジーの描画）は、まだアダプターごとにパースしています。レンダー設定は Core が記述します。Unreal はレンダー設定を `describeRender` だけで読みます（GPU のペイロードが Core へ移るまでは、GPU レンダラーの割り当てを小さな JSON の変換に通して、同じエンジン側の読み取りを使います）。Unity と Godot は、`describeRender` へ移る途中なので、まだ自前のレンダー設定の読み取りを持っています。
+- **GPU プログラムの JSON**（スコープごとの GPU コンテナー、プログラムのマニフェスト、レンダー設定。カーネル、リソース、レンダラーの割り当て、トポロジーの描画、流体、生成テクスチャの割り当て）は Core が読み取って検査します。**`readGpuPayload`**（`liberafx/gpu/LbGpuPayload.h`）か **`libera_gpu_payload_read`**（`LbInteropGpuPayload.h`）を使ってください。テクスチャ、マテリアル、メッシュは識別子の文字列のままで、エンジン側で解決します。Godot はこれを使っています。Unreal と Unity のアダプターは、まだ自前の GPU プログラムの読み取りを持っていて、移行中です。レンダー設定は Core が記述します（`describeRender`）。Unreal はこれだけで読み、Unity と Godot は移行の途中なので、まだ自前のレンダー設定の読み取りを持っています。
 - **描画順とバウンズをエンジンの並べ替えとカリングに渡す部分** は、各アダプターのエンジン側のコードです。その元になる規則（並べるためのずらし、バウンズの箱）、カメラのビュー、持ち主の不連続、`QueueRejected` の再試行、発生の時間窓は Core にあり（`FrameInputs`、`LbDrawPlacement.h`）、組み込みの 3 つのアダプターもそれを使っています。
 - Unreal のビルドは、ファイルごとのラッパーで Core をコンパイルします。Core に `.cpp` を足したらラッパーも足してください（CMake のビルドだけでは足りないことに気づけません）。`-DLIBERAFX_CXX_STANDARD=20` でビルドすると、C++20 でだけ壊れる箇所を Unreal のビルドより先に見つけられます。

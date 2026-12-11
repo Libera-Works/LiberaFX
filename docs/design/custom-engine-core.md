@@ -29,6 +29,7 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 | Core JSON reader (strict, escapes, depth 64) | `liberafx/detail/LbJson.h` |
 | Render configuration → draw descriptions, C++ and C ABI | `LbDrawDescription.h`, `LbInteropDrawDescription.h`; 313 fixture configurations pass |
 | Camera views, Owner Matrix, owner discontinuities, QueueRejected retry, emission window | `host/LbFrameInputs.h`, `LbInteropFrameInputs.h` |
+| GPU program JSON (one scope: containers, manifest, render configuration) → checked payload, C++ and C ABI; Godot uses it | `gpu/LbGpuPayload.h`, `LbInteropGpuPayload.h`; `Core/LbGpuPayload*.cpp`; 316 fixture GPU scopes pass |
 
 ## C++ hooks without a C ABI (audit 2026-12-11)
 
@@ -75,14 +76,35 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
   NodeNotFound are tolerated.
 - Emission window in effect time: births in [max(stepStart, scopeStart), min(now, end)]; a released child has ended.
 
+## Rules Core applies to GPU payloads (decided 2026-12-11)
+
+Where the engines' readers differed, Core takes the stricter rule. Unknown keys are ignored; values out of range are
+an error with the JSON path (the only optional default: a renderer's `sizeScale`, 1).
+
+- A program has exactly two kernels (Spawn, Update) and one or more RenderSprite steps; Core returns every renderer.
+  An engine that draws one renderer per program rejects more itself (Godot does).
+- Kernel packets: the shared interpreter's opcode table (including Ease, 48); `flowMapResourceIds` must equal the
+  flow maps the packets sample; a program reads at most one Fluid 3D volume.
+- Resources: Texture2D (path or `builtin:white`, or a generated fluid output), FlowMap2D (axes and bounds required,
+  never generated), Field2D (generated, Field or Volume output; the producer must be a local or ancestor fluid of the
+  matching kind), SceneDepth (`builtin:sceneDepth`). Identities are 1..1024 bytes.
+- Render Graph packets: output ids unique; every contract output of the renderer kind required; metaball and ribbon
+  packets allow no extra outputs.
+- Targets and bounds use the draw description rules; topology draws in one program have unique node ids.
+- Render configuration bindings (draw and emitter matrices, discontinuity rows, burst triggers, spawn rates) must
+  name scope containers, be unique, and each must be consumed by a program or fluid.
+- Fluid Field grids must equal the grid the fluid's settings give. Ancestor producers come with `parentScopes`
+  (1..128, only the last may be null).
+- Textures, materials and meshes stay identity strings; the engine resolves them.
+
 ## Open
 
-1. Draw descriptions: GPU program JSON (renderer bindings, topology draws); move Unity and Godot onto
-   `describeRender` and delete their readers. Unreal moved 2026-12-11: `ReadDraws` takes `describeRender`'s
-   descriptions and only resolves assets, checks material parameters and picks engine materials; its GPU renderer
-   bindings go through `LiberaSpawnableRenderJsonBindings.cpp` (JSON to Core's types, same engine readers) until the
-   GPU payload is in Core. Procedural resources (`LiberaProcedural::Prepare`) and the GPU-only root fields
-   (`gpuEmitterPositions`, `gpuBurstTriggers`, `gpuSpawnRates`) are still read from the JSON.
+1. Draw descriptions: move Unreal and Unity onto `readGpuPayload` (GPU program JSON; Godot done 2026-12-11) and
+   Unity and Godot onto `describeRender`, and delete their readers. Unreal moved onto `describeRender` 2026-12-11:
+   `ReadDraws` takes its descriptions and only resolves assets, checks material parameters and picks engine materials;
+   its GPU renderer bindings go through `LiberaSpawnableRenderJsonBindings.cpp` (JSON to Core's types) until it reads
+   `readGpuPayload`. Procedural resources (`LiberaProcedural::Prepare`) and the GPU-only root fields
+   (`gpuEmitterPositions`, `gpuBurstTriggers`, `gpuSpawnRates`) are still read from the JSON there.
 2. Done 2026-12-11: Unreal, Godot and Unity use `FrameInputs`, `scopeEmissionWindow` and Core's sort stack; Godot uses `resolveBounds` (Unreal and Unity keep their engine-space bounds code on the same rule).
 3. Done 2026-12-11: `Runtime/examples/MinimalAdapter` (C, C ABI only) plays fixtures and compares its log with
    `expected/*.log`; `advanceFrame` / `libera_frame_inputs_advance` run publish → advance → drain in one call, with
