@@ -16,7 +16,7 @@ title: エンジンごとの違い
 | [カメラごとの向き](render-graph.md#engine-support)（GPU レンダラー、複数カメラの同時描画） | ✓ | ✓ | △ |
 | [Scene Depth](fields.md#collide-with-the-scene-scene-depth) | ✓ | ? | ✓ |
 | [Fluid 2D](fluid-2d.md) の面と [Fluid 3D](fluid-3d.md) のボリューム：トーンマッピングと並べ替え | △ | ✓ | ✓ |
-| Godot の Compatibility レンダラーでの GPU パーティクル・流体・Scene Depth | — | — | ✗ |
+| Godot の Compatibility レンダラーでの GPU パーティクル・流体・Scene Depth・ComputeOnly のトポロジーバックエンド | — | — | ✗ |
 | Metaball Renderer の組み込みの面：ライティングと影 | △ | △ | ✓ |
 | Engine Material を付けた GPU Metaball Renderer | ? | ? | △ |
 | [GPU パーティクルのコンストレイント](gpu-particles.md#ropes-and-cloth-constraints)（ロープと布） | ✓ | △ | △ |
@@ -46,7 +46,7 @@ title: エンジンごとの違い
   Game 以外のビューは 4 つまでです。5 つ目は警告を出して Game に描きます。
 * **Scene Depth（Unity）：** ビルトインのレンダーパイプラインで確認済みです。URP はまだ確認していません。
 * **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームはトーンマッピングの後に描きます。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
-* **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility やヘッドレス実行では GPU パーティクルと流体が拒否され、Scene Depth も取り込めません。
+* **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility やヘッドレス実行では GPU パーティクルと流体が拒否され、Scene Depth も取り込めません。ComputeOnly の [トポロジーバックエンド](engine-integration.md#topology-backend) でも、そこでは CPU パーティクルのトポロジーを CPU で作ります（線は同じです）。
 * **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描き、メタボールの面は影を落としません。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。
 * **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置き、原点をエフェクトの持ち主の位置（描画順の基準点）へ移します。
 * **Engine Material を付けた GPU Metaball（Godot）：** Godot ではメッシュの頂点を GPU から書けないため、面は頂点シェーダーで読み出します。Engine Material は、`libera_metaball.gdshaderinc` を include して `LIBERA_METABALL_VERTEX` を呼ぶシェーダーの `ShaderMaterial` にしてください（[エンジンのマテリアル](engine-integration.md#engine-materials)を参照）。`StandardMaterial3D` などそれ以外のマテリアルでは組み込みの面で描き、Godot が 1 回警告を出します。Procedural Material と CPU Metaball Renderer では、マテリアルをふつうに使えます。

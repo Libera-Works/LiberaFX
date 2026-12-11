@@ -427,6 +427,25 @@ libera_post_process_merge(entries, used, block, &active);  // active == 0: skip 
 
 Godot and Unity apply every part of the block with the shared Libera composite shader (`Runtime/Shared/Shaders/PostProcess`). Unreal uses the same shader for the radial blur. Orthographic cameras get Screens too: the screen falloff and the blur centre follow the orthographic view height. The **HitFlash** sample (`Assets/Samples/HitFlash.lfxproj`) shows a flash, radial blur, chromatic aberration and vignette on a timed pulse. Distortion from particles goes through [render targets](render-targets.md): renderers under a Render Texture target write into a slot, and the slot's consumer (`builtin:distortion-composite`) bends the image. Packages carry each renderer's `target` and the scope's `renderTargetSlots`. All three engines draw into slots and run the Distortion composite: the game binds slots with **Libera Render Target Subsystem** in Unreal ([Slots in Unreal](render-targets.md#slots-in-unreal)), `LiberaFxRenderTargetSlots` in Unity and `LiberaRenderTargets` in Godot ([Engine differences](engine-differences.md) lists what each engine draws).
 
+## Topology backend {#topology-backend}
+
+Where CPU particle topologies are built is chosen when an effect starts playing (see
+[Build CPU particle topologies on the GPU](particle-topology.md#topology-backend)). **Parent** is the default;
+**ComputeOnly** runs them on the GPU's compute shaders and draws the same lines. GPU particles are not affected.
+
+| Engine | Project setting | Per effect |
+| --- | --- | --- |
+| Unreal | **Project Settings > Plugins > Libera Topology > Topology Backend** | **Topology Backend** on the Libera Spawnable component (`Libera Runtime\|Performance`; Project Default, Parent, ComputeOnly). `GetTopologyBackendInUse()` reports the playing host's value. |
+| Godot | `libera_fx/runtime/topology_backend` (Parent, ComputeOnly) | `topology_backend` on `LiberaEffectPlayer` (-1 follows the project setting). `get_topology_ribbons()` reports what each Ribbon Draw used. |
+| Unity | `LiberaFxTopology.DefaultBackend`, set from start-up code before effects play | **Topology Backend** on the Spawnable component (`TopologyBackend` in scripts). `TopologyBackendInUse` reports the playing host's value. |
+
+A change applies to effects started afterwards. With ComputeOnly each Ribbon Draw of CPU particles dispatches the
+topology kernels and waits for their result in the same frame: one GPU round trip per Ribbon Draw and update. When
+the GPU cannot give the same lines the CPU builds them and the engine logs the reason once (Godot's Compatibility
+renderer has no compute and always uses the CPU). A custom host passes `topologyBackend` in
+`LiberaSpawnableHostOptions` and gives each ribbon adapter an executor
+([custom engines](custom-engine.md#topology-backend)).
+
 ## Ribbon geometry in a custom host
 
 The packaged renderers above draw ribbons for you. A custom host can generate the same geometry with the portable C API in `Runtime/include/liberafx/LbRibbonDraw.h`:

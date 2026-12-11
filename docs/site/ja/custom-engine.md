@@ -166,6 +166,10 @@ GPU パーティクルは、エフェクトごとにシェーダーをコンパ�
 
 GPU プログラムの JSON は自分でパースしないでください。`readGpuPayload` / `libera_gpu_payload_read` が、プログラムごとのカーネルのパケット、リソース（フローマップ、Field とシーン深度のスロット）、レンダラー（Render Graph のパケット、Target、バウンズつき）、トポロジーの描画、流体を、検査済みの状態で返します。段階（Admit、Advance、Submit、Retire）、リソースの寿命、基準となるテストは `docs/gpu-backends.md` と `Runtime/Integrations/GPU-PARTICLE-RESOURCES.txt` にあります。いちばん短い完全な例は Godot のアダプター（`PackageGpuRenderer::advance`）です。まず CPU パーティクルを出してください。CPU パーティクルだけのエフェクトなら、ここは要りません。
 
+### CPU パーティクルのトポロジーを compute で作る（任意） {#topology-backend}
+
+`LiberaSpawnableHostOptions::topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY`（C++ では `SpawnableHostOptions::topologyBackend`）で作ったホストは、リボンのアダプターごとに実行役を渡すと、CPU パーティクルのトポロジーを GPU パーティクルと同じ compute カーネル（`GpuTopology` モジュール）で作ります。渡し方は `libera_ribbon_adapter_set_topology_compute` に `LiberaTopologyComputeExecutor`（`LbTopologyCompute.h`）を渡します。Core はアダプターの更新の中でそれを呼び、`LiberaTopologyComputeFrame` を渡します。中身は、アップロードする粒、バッファの大きさ、128 バイトの定数ブロック、ディスパッチの並び（カーネル、ルールのワード、回数。それぞれ `ceil(capacity / 64)` グループ）です。`keepState` が 1 なら History と Meta を前回から残し、先に Counters を 0 にしてから並びを実行し、戻る前に Counters と使われた Points を `LiberaTopologyComputeReadback` に入れて返します。Core はそこから、CPU と同じ帯を作ります。実行役がないときや失敗したときは CPU で作ります。どちらで作ったかと理由は `libera_ribbon_adapter_topology_status`（`libera_topology_fallback_name`）でわかります。
+
 ## ステップ 7：エンジンのデータ
 
 エフェクトは、エンジンだけが知っているものを読めます。どれも、Core が求めたときにホストに対して呼びます。

@@ -66,6 +66,24 @@ Every rule runs on CPU particles, on what a World Field remembers, on [Point Set
 * On the GPU, a particle using Spatial, Shortest Path, Neighbor Propagation or Custom Topology can hold at most 8192 particles, and Shortest Path connects particles up to 32 links away from the start.
 * On the GPU, capacity × **Points per trail** of a Trail must be at most 2,097,152.
 
+### Build CPU particle topologies on the GPU {#topology-backend}
+
+A CPU particle's topology is built on the CPU by default. The game can have it built by the GPU's compute shaders
+instead, with the **Topology Backend** setting of the runtime (it is not part of the effect):
+
+* **Parent** (default): follow the particle type. CPU particles build their topology on the CPU, GPU particles on the GPU.
+* **ComputeOnly**: CPU particle topologies run the same compute kernels as GPU particles. The particles stay on the
+  CPU; each update sends them to the GPU and reads the built lines back in the same frame, so the Ribbon Draw shows
+  the same lines as with Parent, with no frame of delay.
+
+GPU particles always build their topology on the GPU, whichever value is set. Where to set it in each engine:
+[Topology backend](engine-integration.md#topology-backend).
+
+With ComputeOnly the CPU still builds a topology when the GPU cannot give the same lines. The engine logs the reason
+once: Custom Topology, more than 8192 live particles in Spatial, Shortest Path or Neighbor Propagation, a Trail whose
+capacity × **Points per trail** is over 1,048,576 (or whose particles outnumber its GPU history), no compute shaders
+(for example Godot's Compatibility renderer), or a GPU error. Point Set topologies always run on the CPU.
+
 ## Custom Topology
 
 When none of the rules fits, write your own. Add **Custom Topology** and click **Edit Graph** on its card. Its graph runs once for every live point and says which point it connects to:

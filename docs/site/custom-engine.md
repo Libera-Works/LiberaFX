@@ -160,6 +160,19 @@ GPU particles do not compile a shader per effect. Every GPU program runs in **on
 
 Do not parse the GPU program JSON yourself: `readGpuPayload` / `libera_gpu_payload_read` hand you each program's kernel packets, resources (flow maps, Field and scene depth slots), renderers (with their Render Graph packets, targets and bounds), topology draws and fluids, already checked. The phases (Admit, Advance, Submit, Retire), resource lifetimes and the canonical fixtures are in `docs/gpu-backends.md` and `Runtime/Integrations/GPU-PARTICLE-RESOURCES.txt`. The Godot adapter (`PackageGpuRenderer::advance`) is the shortest complete example. Ship CPU particles first; an effect with only CPU particles needs none of this.
 
+### CPU particle topologies on compute (optional) {#topology-backend}
+
+A host created with `LiberaSpawnableHostOptions::topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY`
+(C++ `SpawnableHostOptions::topologyBackend`) builds CPU particle topologies with the same compute kernels as GPU
+particles (`GpuTopology` module), if you give each ribbon adapter an executor:
+`libera_ribbon_adapter_set_topology_compute` with a `LiberaTopologyComputeExecutor` (`LbTopologyCompute.h`). Core
+calls it inside the adapter's update with a `LiberaTopologyComputeFrame`: the particles to upload, the buffer sizes,
+the 128-byte constant block and the dispatch list (kernel, rule word, repeat; `ceil(capacity / 64)` groups each).
+Keep History and Meta between calls when `keepState` is 1, zero Counters first, run the list, then return Counters
+and the used Points in the `LiberaTopologyComputeReadback` before you return. Core builds the strips from them, the
+same as the CPU would. Without an executor, or when it fails, the CPU builds them;
+`libera_ribbon_adapter_topology_status` says which and why (`libera_topology_fallback_name`).
+
 ## Step 7: engine data
 
 Effects can read what only your engine knows. Each is a call on the host, made when Core asks for it:

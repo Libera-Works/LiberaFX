@@ -1,0 +1,141 @@
+# Topology backend: CPU particle topology on GPU compute (#88)
+
+Status: implemented in Core, the C ABI and the three engines (see Progress at the end).
+
+## What the user chose (2026-12-12)
+
+- The choice is made once, at runtime initialization: a host creation option in C++ and the C ABI, fed by a
+  per-engine project setting. It is not part of the package (`.lfxp`) or the authoring graph; both stay unchanged.
+- **GPU particles always build their topology on the GPU**, as before. The option is only about **CPU particles**.
+- Two values:
+  - **Parent** (default): follow the particle type. CPU particles build their topology on the CPU, GPU particles on
+    the GPU. This is the behaviour before #88.
+  - **ComputeOnly**: CPU particles build their topology with the same compute kernels GPU particles use
+    (`Runtime/Shared/Shaders/GpuTopology/GpuTopology.lsl`).
+- The issue's third value, **Hybrid**, is not shipped: with GPU particles always on the GPU it would mean the same
+  thing as ComputeOnly, and two names for one behaviour only confuse. The issue text predates this decision.
+- When compute is not available, the CPU path runs and a diagnostic says why (below).
+
+## Core guarantees the meaning
+
+**ComputeOnly gives the same strips as Parent for the same particles.** Same strips, same order, same points
+(position, width, colour), same splits. Ribbon Draw and every later stage (Width/Tint, the Render Graph, Profile,
+geometry) run on that result unchanged, so a Ribbon Draw looks the same under both settings.
+
+How Core keeps that promise:
+
+1. **The GPU decides only the relations.** Core turns the live CPU particles into the GPU particle records the kernels
+   read (`LiberaTopologyComputeParticle`, the shader's `LiberaTopologyParticle`), picks the kernel constants and the
+   dispatch list (`libera_ribbon_topology_compute_prepare`). The kernels find which particles connect, in which order,
+   the Trail history, the propagated colours and the Shortest Path reach. The kernels run with Tint 1, Width Scale 1,
+   no taper and no Filter. Core reads the points back (`libera_ribbon_topology_compute_complete`) and applies the
+   Filter, Subdivisions and the tail taper with the same CPU code as Parent (`addStyledStrip`).
+2. **Particle order is spawn order.** CPU particles have no GPU slot. Core packs the live particles in id order
+   (spawn order) into slots 0..n-1 and gives slot k the age n-1-k, so the kernels' "older" (larger age, ties: lower
+   slot) is the CPU's "lower id". Chain links the next slot (all slots are live), Shortest Path seeds at slot 0, the
+   oldest, as the CPU seeds at the lowest id.
+3. **Trail keeps a stable slot per particle.** Trail history lives on the GPU per slot, so a particle keeps its slot
+   for as long as its trail is drawn, also after it died (its trail shrinks from the tail, as on the CPU). A slot is
+   free again once every point of the dead particle's trail is older than Max Age. Core gives each occupancy its own
+   seed, so a reused slot starts a new trail.
+4. **Trail time is exact.** Instead of seconds (float on the GPU, double on the CPU) Core sends frame ordinals: Time is
+   the ordinal of this update and Max Age the distance in ordinals to the oldest update whose time is still within
+   Max Age (double comparison on the CPU side). The kernel's `w >= Time - MaxAge` then keeps exactly the points the CPU
+   keeps. The same time twice replaces the last point; a time that goes back resets, as on the CPU.
+5. **Strip order is canonical.** The Build kernel allocates strips with atomics, so their order on the GPU is not
+   fixed. With rule bit 15 ("identify") set, Build writes each point's source slot into the point's spare lane; Core
+   sorts the strips the way the CPU emits them: Chain / Sequential / Radial by the first slot, Trail by particle id,
+   Spatial / Propagation by (lower slot, higher slot), Shortest Path by the head's slot.
+6. **Shortest Path converges.** Relax runs n-1 times (n live particles), enough for any path, so the reach equals the
+   CPU's Dijkstra distance. Only the last pass records the farthest distance (rule passes field 2, relax pass 0 for
+   every dispatch but the last, which has relax pass 1). Propagation runs its Passes (1..4) as on the CPU.
+
+Limits of "the same":
+
+- **Precision.** The kernels compare float distances; the CPU compares double distances of the same positions. A
+  distance within a float rounding of a limit (Radius, Max Segment, Min Distance) or of another candidate (nearest
+  neighbour ties) can decide differently. Propagated colours and Shortest Path alpha are float sums (a few ulps).
+  Nothing else differs.
+- **Custom Topology stays on the CPU.** A CPU particle package carries the custom rule as CPU bytecode (LFTP); the
+  GPU kernel needs the interpreter packet the compiler only writes for GPU particles. ComputeOnly reports
+  `RuleNotOnCompute` and runs the rule on the CPU. Adding the packet changes the package format, so it is not part
+  of #88.
+- **Topology Points (#103) inside the simulation stay on the CPU.** Point Sets read a topology's strips while the
+  CPU particle simulation steps (`LbCpuParticlePointSets.cpp`), where no engine dispatch is possible. The option
+  applies to the topologies the engines draw (Ribbon Draw, through the ribbon adapter).
+
+### Limits where ComputeOnly uses the CPU
+
+The CPU path runs when compute cannot give the same result. For the rules without history (all but Trail) this is
+decided per update, and the result is the same either way. Trail has its history on the GPU, so it decides once and
+only switches to the CPU for good (and restarts its trails) when it has to.
+
+| Reason (`LIBERA_TOPOLOGY_FALLBACK_*`) | When | Lasts |
+| --- | --- | --- |
+| `NO_COMPUTE` | The engine gave no compute executor (no compute shaders, Godot Compatibility renderer, a custom engine without one). | Until an executor is set |
+| `RULE_NOT_ON_COMPUTE` | Custom Topology. | Always |
+| `TOO_MANY_PARTICLES` | A neighbour rule (Spatial, Shortest Path, Propagation) with more than `LIBERA_TOPOLOGY_COMPUTE_MAX_NEIGHBOUR_PARTICLES` (8192) live particles, the GPU neighbour limit. | That update |
+| `TRAIL_TOO_LARGE` | Trail whose Max Particles x Trail Points is over `LIBERA_TOPOLOGY_COMPUTE_MAX_TRAIL_POINTS` (2^20 history points, 48 MiB). | Always |
+| `TRAIL_SLOTS_FULL` | More live and still-drawn dead Trail particles than the slots (twice Max Particles, within the history budget). Trails restart on the CPU. | Until reset |
+| `COMPUTE_FAILED` | The executor failed (device lost, out of memory) or returned a malformed readback. Trails restart on the CPU. | Until reset |
+
+The adapter keeps the last reason and counts updates per backend (`libera_ribbon_adapter_topology_status`,
+`ribbon_adapter::Geometry::topologyStatus`). Engines log the reason once when it changes.
+
+## Engines carry out the execution
+
+- **The setting.** Unreal: Project Settings > Plugins > Libera Topology > `Topology Backend`
+  (`ULiberaTopologySettings`) and the component's `Topology Backend` (Project Default, Parent, ComputeOnly).
+  Godot: project setting `libera_fx/runtime/topology_backend` (Parent, ComputeOnly) and the player's
+  `topology_backend` (-1 = the project setting). Unity: `LiberaFxTopology.DefaultBackend` (set it from start-up code
+  before effects play) and the component's `Topology Backend` (Project Default, Parent, ComputeOnly). Each one fills
+  the host option
+  (`SpawnableHostOptions::topologyBackend`, C `LiberaSpawnableHostOptions::topologyBackend`) when the host is
+  created. Changing it applies to hosts created afterwards.
+- **The executor.** Each Ribbon Draw of a CPU particle (or Field) topology gets an executor from its engine when the
+  host's option is ComputeOnly and the engine can run compute. The executor owns the GPU buffers of that draw
+  (Particles, History, Meta, Points, Segments, Counters, PointRows), keeps History and Meta between updates when the
+  frame asks (`keepState`), zeroes Counters before the first dispatch, runs the dispatch list
+  (`ceil(capacity / 64)` groups each, rule word per dispatch) and reads Counters and the used Points back.
+- **Timing: the same frame, no latency.** The executor waits for its readback inside the update, so the strips of
+  frame N are drawn in frame N, as on the CPU. The cost is a GPU round trip per Ribbon Draw and update; nothing is a
+  frame late. (A one-frame-late, non-blocking mode would change what is drawn, so it is not offered.)
+- **Thread.** The update and the executor run on the engine's owner thread (game thread / main thread). Unreal
+  (`FLiberaGpuTopologyCompute`) enqueues the RDG passes and waits for the render thread; Godot
+  (`TopologyCompute`) uses a local RenderingDevice on the main thread (`submit`/`sync`), so the Compatibility
+  renderer has none and reports `NO_COMPUTE`; Unity (`LiberaFxTopologyCompute`) dispatches `LiberaGpuTopology.compute`
+  and reads back with `ComputeBuffer.GetData`.
+- **Diagnostics.** Unreal and Godot log a warning, Unity a `Debug.LogWarning`, once each time a Ribbon Draw's
+  fallback reason changes. Unreal `ULiberaSpawnableComponent::GetTopologyBackendInUse` / `GetTopologyRibbons`, Godot
+  `LiberaEffectPlayer.get_topology_ribbons()` and Unity `LiberaFxSpawnableComponent.TopologyBackendInUse` report
+  what is used.
+
+## C ABI (extensible)
+
+- `LiberaSpawnableHostOptions::topologyBackend` (the former reserved field; 0 Parent, 1 ComputeOnly; other values are
+  invalid). `libera_spawnable_host_topology_backend` reads it back.
+- `liberafx/LbTopologyCompute.h`: the frame (`LiberaTopologyComputeFrame`), constants (the shader's constant block,
+  128 bytes, in its order), particle record (80 bytes), dispatch entries, readback, executor (`structSize` first in
+  every struct passed in or out) and `libera_ribbon_topology_compute_prepare` / `_complete` / `_abandon`.
+- `liberafx/LbInteropAdapters.h`: `libera_ribbon_adapter_set_topology_compute` (the engine's executor) and
+  `libera_ribbon_adapter_topology_status` (backend used, last fallback reason, counts).
+
+## Tests
+
+- `liberafx_topology_compute_parity_tests` (ctest): compiles `GpuTopology.lsl` as C++ through an HLSL shim (as the
+  constraint parity test does), plays the frames Core prepares like an engine and compares every update's strips
+  with the CPU path for Chain (with Max Segment and long strips), Sequential, Radial, Trail (Min Distance, deaths,
+  slot reuse, same time twice, time going back), Spatial, Shortest Path (both metrics, falloff, Max Distance),
+  Propagation (every aggregate, Include Self) and the Filter, Subdivisions and taper; plus the fallbacks.
+- `liberafx_interop_topology_backend_tests` (ctest): three players of `CpuTopologyRibbons.lfxp` through the C ABI
+  (Parent, ComputeOnly with the emulated kernels, ComputeOnly without an executor) draw the same geometry for 120
+  frames; the statuses and an invalid backend value are checked.
+- Engines run the same comparison on a real GPU: a CPU particle topology fixture drawn with Parent and with
+  ComputeOnly must give the same strips (Unreal `Libera.Runtime.TopologyCompute`, Godot `topology_compute_smoke.gd`,
+  Unity `LiberaTopologyComputeVerification.Run`).
+
+## Progress
+
+- Core, C ABI, parity and interop ctests: done.
+- Unreal (D3D12), Godot (Forward+ and Mobile) and Unity: executors, settings and the comparison tests are done; see
+  `docs/ENGINE_PARITY_MATRIX.md`.

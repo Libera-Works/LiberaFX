@@ -57,6 +57,7 @@ flowchart LR
     point_sets["Point Sets and Attributes"]
     splines_curves["Splines and Curves"]
     topology["Topology"]
+    topology_backend["Topology Backend"]
   end
   subgraph render_group ["Rendering"]
     render_graph["Render Graph"]
@@ -177,6 +178,8 @@ flowchart LR
   ribbon --> render_graph
   ribbon --> cpu_particles
   ribbon --> topology
+  topology_backend --> topology
+  topology_backend --> ribbon
   direct_draw --> render_graph
   direct_draw --> sprite_material
   direct_draw --> model_renderers
@@ -778,7 +781,7 @@ Bezier/Catmull-Rom spline Point Sets (engine and procedural splines) with fixed-
 Topology graphs over points (chain, radial, spatial, shortest path, propagation, custom Link To) on CPU and GPU, plus topology events.
 
 - Depends on: `runtime-host`, `cpu-particles`, `gpu-particles`, `point-sets`
-- Used by: `past-assets`, `ribbon`
+- Used by: `past-assets`, `ribbon`, `topology-backend`
 - Files: `Models/Graph/ParticleTopology.cs`, `Models/Graph/ParticleTopologyGraph.cs`, `Models/Graph/TopologyLayer.cs`, `Models/Graph/CpuSpriteTopology.cs`, `Services/Compilation/CustomTopologyCompilation.cs`, `Runtime/Core/LbTopology*.cpp`, `Runtime/Core/Topology.txt`, `Runtime/Core/LbCpuTopologyEvents.cpp`, `Runtime/Core/LbCpuTopologyContinuationInternal.h`, `Runtime/Core/LbRibbonTopologyCustom.*`, `Runtime/include/liberafx/LbTopology.h`, `Runtime/include/liberafx/LbTopologyComponents.h`, `Runtime/include/liberafx/LbTopologyPaths.h`, `Runtime/include/liberafx/LbTopologySequential.h`, `Runtime/include/liberafx/LbCpuTopologyEvents.h`, `Runtime/include/liberafx/internal/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealTopology*.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuTopologyEvents.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonTopologyCustom.cpp`, `Runtime/Shared/Shaders/GpuTopology/**`, `Runtime/Shared/Shaders/GpuTopologyCustom/**`, `Runtime/Shared/Shaders/GpuTopologyPublish/**`, `Runtime/Shared/Shaders/GpuTopologyStrip/**`, `Views/Graph/ParticleTopologyEditorView.cs`, `Views/Graph/LayerFlowView.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Layers.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuTopology.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyBuild.usf`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyCustom.usf`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuTopology*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopology.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologyCustom.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologyPublish.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologyStrip.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LgpkPublish.glsl.inc`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LgpkTopology.gdshader.inc`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuTopology.cs`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Topology.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopology.compute`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopologyCustom.compute`, `Tests/TopologyLayerTests.cs`, `Tests/CustomTopologyTests.cs`, `Tests/TopologyDrawMatrixTests.cs`, `Runtime/tests/TopologyTests.cpp`, `Runtime/tests/TopologyPathsTests.cpp`, `Runtime/tests/TopologySequentialTests.cpp`, `Runtime/tests/CpuTopologyEventsTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuTopologyTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_topology_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuTopologyVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFxTopologyInteropVerification.cs`, `Assets/Nodes/CpuParticleNeighbor*.json`, `Assets/Nodes/CpuParticlePath*.json`, `Assets/Nodes/Topology*.json`, `Assets/Nodes/ParticleTopologyLayer.json`, `Assets/Nodes/PointSetTopology.json`
 
 | Engine | Tests |
@@ -788,6 +791,21 @@ Topology graphs over points (chain, radial, spatial, shortest path, propagation,
 | Unreal | `Libera.Runtime.GpuTopology` (smoke), `Libera.Runtime.AkiraField` |
 | Godot | `gpu_topology_smoke` (smoke) |
 | Unity | `LiberaFx.Unity.Editor.LiberaGpuTopologyVerification.Run` (smoke), `LiberaFx.Unity.Editor.LiberaFxTopologyInteropVerification.Run` |
+
+#### Topology Backend (`topology-backend`)
+
+Runtime choice (Parent / ComputeOnly) of where CPU particle topologies are built: the GPU topology kernels run through each engine's compute executor with the same strips as the CPU.
+
+- Depends on: `topology`, `ribbon`
+- Used by: nothing
+- Files: `docs/design/topology-backend.md`, `Runtime/include/liberafx/LbTopologyCompute.h`, `Runtime/Core/LbRibbonTopologyCompute.cpp`, `Runtime/Core/LbRibbonTopologyInternal.h`, `Runtime/Core/LbInteropAdapters.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonTopologyCompute.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuTopologyCompute.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuTopologyCompute.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaTopologySettings.h`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotTopologyCompute.*`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxTopologyCompute.cs`, `Runtime/tests/TopologyComputeEmulator.h`, `Runtime/tests/TopologyComputeParityTests.cpp`, `Runtime/tests/InteropTopologyBackendTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaTopologyComputeTests.cpp`, `Runtime/Integrations/Godot/Tests/topology_compute_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaTopologyComputeVerification.cs`
+
+| Engine | Tests |
+| --- | --- |
+| ctest | `liberafx_topology_compute_parity_tests` (smoke), `liberafx_interop_topology_backend_tests` (smoke) |
+| Unreal | `Libera.Runtime.TopologyCompute` (smoke) |
+| Godot | `topology_compute_smoke` (smoke) |
+| Unity | `LiberaFx.Unity.Editor.LiberaTopologyComputeVerification.Run` (smoke) |
 
 ### Rendering
 
@@ -858,7 +876,7 @@ CPU particle model draw and the GPU mesh renderer: per-instance custom data, mat
 Ribbon Draw from point lists, histories and topology: width profiles, frames, UVs and the engine ribbon renderers.
 
 - Depends on: `render-graph`, `cpu-particles`, `topology`
-- Used by: `direct-draw`, `samples`
+- Used by: `direct-draw`, `samples`, `topology-backend`
 - Files: `Models/Graph/CpuRibbonWidthProfile.cs`, `Services/Compilation/RibbonDrawSchema.cs`, `Runtime/Core/LbRibbonDraw.cpp`, `Runtime/Core/LbRibbonProfile.cpp`, `Runtime/Core/LbRibbonTopology.cpp`, `Runtime/Core/LbRibbonFrame.h`, `Runtime/Core/LbRibbonCountsInternal.h`, `Runtime/include/liberafx/LbRibbonDraw.h`, `Runtime/include/liberafx/LbRibbonProfile.h`, `Runtime/include/liberafx/LbRibbonUv.h`, `Runtime/include/liberafx/LbTopologyRibbon.h`, `Runtime/include/liberafx/host/LbRibbonAdapter.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonDraw.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonProfile.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonTopology.cpp`, `Runtime/Shared/Shaders/GpuTopologyDraw/**`, `Runtime/Shared/Shaders/GpuTopologyRender/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyDraw.usf`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuTopologyRender.usf`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologyRender.*`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopologyRender.compute`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologyDraw.*`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopologyDraw.shader`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRibbonRenderer.*`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRibbon.*`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRibbon.cs`, `Tests/RibbonDrawSchemaTests.cs`, `Runtime/tests/RibbonDrawTests.cpp`, `Runtime/tests/RibbonProfileTests.cpp`, `Runtime/tests/RibbonTopologyTests.cpp`, `Runtime/tests/RibbonAdapterTests.cpp`, `Runtime/tests/RibbonTopologyDrawMatrixTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaTopologyRibbonTests.cpp`, `Runtime/Integrations/Godot/Tests/topology_ribbon_smoke.gd`, `Runtime/Integrations/Godot/Tests/ribbon_render_submission_smoke.gd`, `Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.ps1`, `Runtime/Integrations/Unity/Editor/Tests/LiberaTopologyRibbonVerification.cs`, `Assets/Nodes/Ribbon*.json`
 
 | Engine | Tests |

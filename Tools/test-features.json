@@ -2074,6 +2074,44 @@
       }
     },
     {
+      "id": "topology-backend",
+      "title": "Topology Backend",
+      "group": "geometry",
+      "summary": "Runtime choice (Parent / ComputeOnly) of where CPU particle topologies are built: the GPU topology kernels run through each engine's compute executor with the same strips as the CPU.",
+      "paths": [
+        "docs/design/topology-backend.md",
+        "Runtime/include/liberafx/LbTopologyCompute.h",
+        "Runtime/Core/LbRibbonTopologyCompute.cpp",
+        "Runtime/Core/LbRibbonTopologyInternal.h",
+        "Runtime/Core/LbInteropAdapters.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealRibbonTopologyCompute.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuTopologyCompute.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuTopologyCompute.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaTopologySettings.h",
+        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotTopologyCompute.*",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxTopologyCompute.cs",
+        "Runtime/tests/TopologyComputeEmulator.h",
+        "Runtime/tests/TopologyComputeParityTests.cpp",
+        "Runtime/tests/InteropTopologyBackendTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaTopologyComputeTests.cpp",
+        "Runtime/Integrations/Godot/Tests/topology_compute_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaTopologyComputeVerification.cs"
+      ],
+      "dependsOn": ["topology", "ribbon"],
+      "tests": {
+        "ctest": ["liberafx_topology_compute_parity_tests", "liberafx_interop_topology_backend_tests"],
+        "unreal": ["Libera.Runtime.TopologyCompute"],
+        "godot": ["topology_compute_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaTopologyComputeVerification.Run"]
+      },
+      "smoke": {
+        "ctest": ["liberafx_topology_compute_parity_tests", "liberafx_interop_topology_backend_tests"],
+        "unreal": ["Libera.Runtime.TopologyCompute"],
+        "godot": ["topology_compute_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaTopologyComputeVerification.Run"]
+      }
+    },
+    {
       "id": "direct-draw",
       "title": "Direct Draw",
       "group": "render",

@@ -405,6 +405,18 @@ libera_post_process_merge(entries, used, block, &active);  // active == 0 なら
 
 Godot と Unity は、ブロックのすべてを Libera 共通の合成シェーダー（`Runtime/Shared/Shaders/PostProcess`）でかけます。Unreal も、放射ブラーには同じシェーダーを使います。平行投影のカメラにも反映します。画面の外の判定とブラーの中心は、平行投影の高さで計算します。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。パーティクルによるゆがみは[レンダーターゲット](render-targets.md)で作ります。Render Texture ターゲットの下のレンダラーがスロットに書き、スロットの読み手（`builtin:distortion-composite`）が映像をゆがめます。パッケージには各レンダラーの `target` とスコープの `renderTargetSlots` が入ります。3 つのエンジンとも、スロットへ描き、ディストーション合成を実行します。スロットはゲームが割り当てます。Unreal は **Libera Render Target Subsystem**（[Unreal でのスロット](render-targets.md#slots-in-unreal)）、Unity は `LiberaFxRenderTargetSlots`、Godot は `LiberaRenderTargets` を使います（各エンジンが描けるものは[エンジンごとの違い](engine-differences.md)を参照してください）。
 
+## トポロジーのバックエンド {#topology-backend}
+
+CPU パーティクルのトポロジーをどこで作るかは、エフェクトの再生を始めるときに決まります（[CPU パーティクルのトポロジーを GPU で作る](particle-topology.md#topology-backend)）。既定は **Parent** です。**ComputeOnly** にすると GPU の compute shader で作り、同じ線を描きます。GPU パーティクルには影響しません。
+
+| エンジン | プロジェクトの設定 | エフェクトごと |
+| --- | --- | --- |
+| Unreal | **Project Settings > Plugins > Libera Topology > Topology Backend** | Libera Spawnable コンポーネントの **Topology Backend**（`Libera Runtime\|Performance`。Project Default、Parent、ComputeOnly）。`GetTopologyBackendInUse()` で再生中のホストの値がわかります。 |
+| Godot | `libera_fx/runtime/topology_backend`（Parent、ComputeOnly） | `LiberaEffectPlayer` の `topology_backend`（-1 でプロジェクトの設定に従う）。`get_topology_ribbons()` で各 Ribbon Draw がどちらで作られたかがわかります。 |
+| Unity | `LiberaFxTopology.DefaultBackend`。エフェクトが再生される前に、起動時のコードで設定します | Spawnable コンポーネントの **Topology Backend**（スクリプトからは `TopologyBackend`）。`TopologyBackendInUse` で再生中のホストの値がわかります。 |
+
+変更は、そのあとで始めたエフェクトから効きます。ComputeOnly では、CPU パーティクルの Ribbon Draw ごとにトポロジーのカーネルをディスパッチし、同じフレームのうちに結果を待ちます。Ribbon Draw と更新ごとに GPU との往復が 1 回かかります。GPU では同じ線にならないときは CPU で作り、エンジンが理由を一度だけログに出します（Godot の Compatibility レンダラーには compute がないので、常に CPU です）。独自ホストでは `LiberaSpawnableHostOptions` の `topologyBackend` を渡し、リボンのアダプターごとに実行役を渡します（[独自エンジン](custom-engine.md#topology-backend)）。
+
 ## 独自ホストでのリボンの頂点生成 {#ribbon-geometry-in-a-custom-host}
 
 上の各エンジン向けレンダラーはリボンを自動で描きます。独自のホストでは、`Runtime/include/liberafx/LbRibbonDraw.h` の C API で同じジオメトリを作れます。
