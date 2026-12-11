@@ -217,12 +217,12 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         else if (op == 54)
         {
             // World Field: a Float3 effect-space position; aux = Field index, Integer0 = output selector
-            // (4, 7, 10, 14, 20 Float3; 23 carried colour Float4).
+            // (4, 7, 10, 14, 20 Float3; 23 carried colour and 27 external shape channels (#100) Float4).
             const auto selector = word(instruction + 48);
             const auto vector = selector == 4 || selector == 7 || selector == 10 || selector == 14 || selector == 20;
-            valid = aux < 4096u && argType(0) == 5 && type == (selector == 23 ? 6u : vector ? 5u : 0u) &&
+            valid = aux < 4096u && argType(0) == 5 && type == (selector == 23 || selector == 27 ? 6u : vector ? 5u : 0u) &&
                 (selector <= 4 || selector == 7 || selector == 10 || selector == 13 || selector == 14 ||
-                    (selector >= 17 && selector <= 20) || selector == 23);
+                    (selector >= 17 && selector <= 20) || selector == 23 || selector == 27);
         }
         else if (op >= 57 && op <= 59)
         {

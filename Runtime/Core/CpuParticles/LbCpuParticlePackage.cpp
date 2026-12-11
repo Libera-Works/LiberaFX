@@ -421,7 +421,9 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                     !std::isfinite(field.duration) || field.duration < 0 || field.duration > 1e6 || !reader.u8(combine) ||
                     combine > 2 || !reader.u8(physics) || physics > 1 || !reader.number(field.linger) ||
                     !std::isfinite(field.linger) || field.linger < 0 || field.linger > 1e6 ||
-                    (field.linger > 0 && field.kind != world_field::Kind::PublishAttractor))
+                    (field.linger > 0 && field.kind != world_field::Kind::PublishAttractor) ||
+                    // #100: Collect External Shapes pushes out (0) or around the shape's axis (2, Vortex).
+                    (field.kind == world_field::Kind::CollectExternal && forceMode == 1))
                     return Result::InvalidBinary;
                 field.publishShape = static_cast<world_field::PublishShape>(publishShape);
                 field.forceMode = static_cast<world_field::ForceMode>(forceMode);

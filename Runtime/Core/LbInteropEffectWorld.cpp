@@ -173,7 +173,7 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle 
         });
 }
 
-static_assert(sizeof(LiberaExternalFieldShape) == 152 && sizeof(LiberaFieldQueryResult) == 104 && sizeof(LiberaFieldPhysicsEvent) == 72);
+static_assert(sizeof(LiberaExternalFieldShape) == 192 && sizeof(LiberaFieldQueryResult) == 104 && sizeof(LiberaFieldPhysicsEvent) == 72);
 namespace interop_effect_world_detail
 {
 // The owner-thread world for a handle, or the error to return.
@@ -194,9 +194,13 @@ using namespace interop_effect_world_detail;
 int32_t LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(LiberaEffectWorldHandle handle, uint64_t id,
                                                                  const char *const *tags, uint32_t tagCount,
                                                                  const LiberaExternalFieldShape *shape,
-                                                                 const LiberaCoordinateBasis *basis)
+                                                                 const LiberaCoordinateBasis *basis,
+                                                                 const LiberaSpawnableHostHandle *ignoredHosts,
+                                                                 uint32_t ignoredHostCount)
 {
-    if (!shape || !basis || shape->reserved) return LIBERA_INVALID_ARGUMENT;
+    if (!shape || !basis || shape->reserved || ignoredHostCount > liberafx::kLbMaxIgnoredEffects ||
+        (ignoredHostCount && !ignoredHosts))
+        return LIBERA_INVALID_ARGUMENT;
     return guarded(
         [&]() -> LiberaResult
         {
@@ -211,6 +215,17 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(LiberaEffectW
                 native.velocity[k] = shape->velocity[k];
                 for (auto axis = 0; axis < 3; ++axis) native.axes[axis][k] = shape->axes[axis * 3 + k];
             }
+            native.strength = shape->strength;
+            for (auto k = 0; k < 4; ++k) native.channels[k] = shape->channels[k];
+            // #100: Ignored effects, by live host handle (any thread's host: only its address is kept).
+            const liberafx::SpawnableHost *ignored[liberafx::kLbMaxIgnoredEffects]{};
+            for (auto i = 0u; i < ignoredHostCount; ++i)
+            {
+                ignored[i] = findSpawnableHost(ignoredHosts[i]);
+                if (!ignored[i]) return LIBERA_INVALID_HANDLE;
+            }
+            native.ignoredEffects = ignored;
+            native.ignoredEffectCount = ignoredHostCount;
             return toLiberaResult(owner->world->setExternalShape(id, tags, tagCount, native, basisOf(*basis)));
         });
 }

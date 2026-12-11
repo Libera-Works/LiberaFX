@@ -342,12 +342,17 @@ inline constexpr std::uint32_t kLbMaxFluidsPerField = 8;
 inline constexpr std::int64_t kLbMaxFluidCells = 32768, kLbMaxFluidAxisCells = 64;
 
 // A shape the engine registered (W7a), in world space. axes are unit vectors.
+// #100 (actor-field.md): strength multiplies the reader's; channels go to readers from the nearest
+// shape; ignored lists the effect instances (host addresses) that never collect it.
 struct External final
 {
     const std::vector<std::string> *tags = nullptr;
+    const std::vector<std::uintptr_t> *ignored = nullptr;
     ExternalType type = ExternalType::Sphere;
     std::array<double, 3> center{}, extent{}, velocity{};
     std::array<std::array<double, 3>, 3> axes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+    double strength = 1;
+    std::array<double, 4> channels{};
 };
 
 // What a published Field with physics sends to the engine (§8, part 3), world space.
@@ -394,8 +399,9 @@ struct Binding final
     double lingerCell = 1;
     std::array<std::int64_t, 3> lingerDims{};
     std::vector<float> linger; // xyz per cell, x fastest
-    // CollectExternal.
+    // CollectExternal. forceMode: Attract = out along the normal, Vortex = around the shape's axis (#100).
     std::vector<External> externals;
+    ForceMode forceMode = ForceMode::Attract;
     double strength = 1;
     Combine combine = Combine::Add;
     // Derived Field (selfOnly Collect Libera Particles): Force pulls toward the nearest point / line,
@@ -490,8 +496,9 @@ struct Sample final
     bool overBudget = false;
     // Memory, Points shape: the nearest particle's capture state.
     double captured = 0, sinceCaptured = 0, captureOrder = 0;
-    // CollectExternal: the velocity of the nearest shape.
+    // CollectExternal: the velocity and the channels (#100) of the nearest shape.
     double velocity[3]{};
+    double channels[4]{};
     // CollectParticles, Points shape: the nearest point's carried colour (8 bits a lane, as on the GPU).
     double color[4]{};
 };
@@ -516,17 +523,18 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //   Procedural: 1 pattern, 3 radius, 4..6 end, 8..10 origin, 11 frequency, 12 octaves, 13 seed,
 //     14 speed, 15 falloff, 17 time, 19 strength.
 //   Simulation: 19 strength, 20 the velocity grid as a lingering wind block.
+//   CollectExternal: 4 shape count, 5 shapes, 19 strength, 21 force mode (0 out, 2 around the shape axis).
 //   Gather (Particle Field) packs as CollectFluids (kind word 8) with its one grid.
 //   CollectFluids: 4 fluid count, 5 fluid headers (16 words each: world-to-grid rows 0..2 as 12 floats,
 //     dims.xyz, cells offset), 19 strength; cells 4 floats each (world velocity xyz, density).
 //   Data: points 4 words (xyz, carried colour RGBA8); segments 8 floats (a.xyz, start length,
 //   b.xyz, 0); attractors 24 floats (xyz, radius, axis0.xyz, strength,
 //   axis1.xyz, shape, axis2.xyz, force mode, extent.xyz, shell, direction.xyz, 0
-//   — strength already scaled by time, radius already grown); externals 20 floats (center.xyz, type,
+//   — strength already scaled by time, radius already grown); externals 24 floats (center.xyz, type,
 //   axis0.xyz, extent.x, axis1.xyz, extent.y, axis2.xyz, extent.z,
-//   velocity.xyz, 0); capture 2 words per point (rank or kLbNotCaptured, time).
+//   velocity.xyz, strength, channels.xyzw); capture 2 words per point (rank or kLbNotCaptured, time).
 inline constexpr std::uint32_t kLbPackMagic = 0x3146574Cu; // "LWF1"
-inline constexpr std::uint32_t kLbPackHeaderWords = 32, kLbPackFieldWords = 24, kLbPackAttractorWords = 24, kLbPackShapeWords = 20;
+inline constexpr std::uint32_t kLbPackHeaderWords = 32, kLbPackFieldWords = 24, kLbPackAttractorWords = 24, kLbPackShapeWords = 24;
 void pack(const View &view, std::vector<std::uint32_t> &out);
 
 // Samples at a position in the consumer's effect space. Directions, points and

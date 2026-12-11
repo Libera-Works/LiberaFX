@@ -200,13 +200,66 @@ void externals()
     s = wf::sample(*view, 0, gone);
     assert(s.count == 0 && s.inside == 0 && s.velocity[2] == 0);
 
-    // Packed for the GPU: kind 4, combine and strength in the header, 20 floats per shape.
+    // Packed for the GPU: kind 4, combine and strength in the header, 24 floats per shape.
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
     const auto *e = &words[wf::kLbPackHeaderWords];
     assert(e[0] == 4 && e[4] == 1 && e[18] == 0 && asFloat(e[19]) == 2);
     assert(asFloat(words[e[5]]) == 5 && asFloat(words[e[5] + 3]) == 0 && asFloat(words[e[5] + 7]) == 1 &&
-           asFloat(words[e[5] + 18]) == 4);
+           asFloat(words[e[5] + 18]) == 4 && asFloat(words[e[5] + 19]) == 1 && e[21] == 0);
+}
+
+// #100 (actor-field.md §2): per-shape strength and channels, Around, ignored effect instances.
+void actorShapes()
+{
+    auto hand = wf::External{};
+    hand.extent = {1, 0, 0};
+    hand.center = {5, 0, 0};
+    hand.strength = 0.5;
+    hand.channels = {0.25, 1, 2, 3};
+    const auto ignored = std::vector<std::uintptr_t>{7};
+    hand.ignored = &ignored;
+    auto weak = hand;
+    weak.center = {5, 3, 0};
+    weak.strength = 4;
+    weak.channels = {9, 9, 9, 9};
+    weak.ignored = nullptr;
+    auto frame = wf::Frame{};
+    frame.addExternal(kHand, hand);
+    frame.addExternal(kHand, weak);
+    auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectExternal, kHand)};
+    definitions[0].radius = 2;
+    const double at[3] = {6.5, 0, 0}; // 0.5 outside the hand: weight 0.75; 2.35 from the other surface: out of reach
+    // Out: node strength 2 x shape strength 0.5 x weight 0.75 along +x; Channels of the nearest shape.
+    auto *view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity);
+    auto s = wf::sample(*view, 0, at);
+    assert(s.count == 1 && near(s.force[0], 0.75) && near(s.influence, 0.75) && s.channels[0] == 0.25 && s.channels[3] == 3);
+    // Around: axis z x normal +x = +y, same size; Direction stays the normal.
+    definitions[0].forceMode = wf::ForceMode::Vortex;
+    view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity);
+    s = wf::sample(*view, 0, at);
+    assert(near(s.force[0], 0) && near(s.force[1], 0.75) && near(s.direction[0], 1));
+    // On the axis (the sphere's pole) Around does not push.
+    const double pole[3] = {5, 0, 1.5};
+    s = wf::sample(*view, 0, pole);
+    assert(s.count == 1 && near(s.force[0], 0) && near(s.force[1], 0) && near(s.force[2], 0));
+    auto words = std::vector<std::uint32_t>{};
+    wf::pack(*view, words);
+    const auto *e = &words[wf::kLbPackHeaderWords];
+    assert(e[4] == 2 && e[21] == 2 && asFloat(words[e[5] + 19]) == 0.5f && asFloat(words[e[5] + 20]) == 0.25f &&
+           asFloat(words[e[5] + 23]) == 3 && asFloat(words[e[5] + 24 + 19]) == 4);
+    // Instance 7 is ignored by the hand: it collects only the other shape.
+    view = frame.bind(&frame, 7, definitions, wf::kLbIdentity);
+    assert((*view->bindings)[0].externals.size() == 1 && (*view->bindings)[0].externals[0].strength == 4);
+    s = wf::sample(*view, 0, at);
+    assert(s.count == 0 && s.channels[0] == 0);
+    // Strongest: the measure is weight x |node x shape strength|.
+    definitions[0].forceMode = wf::ForceMode::Attract;
+    definitions[0].combine = wf::Combine::Max;
+    definitions[0].radius = 4;
+    view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity);
+    s = wf::sample(*view, 0, at); // hand: weight 0.875, |1|; weak: 2.35 out, weight 0.41, |8| -> weak wins
+    assert(s.count == 2 && near(s.influence, 1 - (std::sqrt(11.25) - 1) / 4) && s.channels[0] == 0.25);
 }
 void linger()
 {
@@ -335,6 +388,7 @@ int main()
     combine();
     physics();
     externals();
+    actorShapes();
     linger();
     return 0;
 }

@@ -141,6 +141,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -405,6 +407,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -534,10 +537,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -596,12 +599,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -651,7 +657,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -659,6 +673,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -764,7 +779,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -779,8 +795,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -829,6 +844,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -866,6 +882,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -876,7 +893,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -919,6 +936,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -1057,7 +1075,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -1074,8 +1093,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -1319,7 +1337,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -1332,8 +1351,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -1631,6 +1649,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -1895,6 +1915,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -2024,10 +2045,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -2086,12 +2107,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -2141,7 +2165,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -2149,6 +2181,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -2254,7 +2287,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -2269,8 +2303,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -2319,6 +2352,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -2356,6 +2390,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -2366,7 +2401,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -2409,6 +2444,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -2547,7 +2583,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -2564,8 +2601,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -2809,7 +2845,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -2822,8 +2859,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -3121,6 +3157,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -3385,6 +3423,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -3514,10 +3553,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -3576,12 +3615,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -3631,7 +3673,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -3639,6 +3689,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -3744,7 +3795,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -3759,8 +3811,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -3809,6 +3860,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -3846,6 +3898,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -3856,7 +3909,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -3899,6 +3952,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -4037,7 +4091,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -4054,8 +4109,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -4299,7 +4353,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -4312,8 +4367,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -4611,6 +4665,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -4875,6 +4931,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -5004,10 +5061,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -5066,12 +5123,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -5121,7 +5181,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -5129,6 +5197,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -5234,7 +5303,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -5249,8 +5319,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -5299,6 +5368,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -5336,6 +5406,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -5346,7 +5417,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -5389,6 +5460,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -5527,7 +5599,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -5544,8 +5617,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -5789,7 +5861,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -5802,8 +5875,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -6101,6 +6173,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -6365,6 +6439,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -6494,10 +6569,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -6556,12 +6631,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -6611,7 +6689,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -6619,6 +6705,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -6724,7 +6811,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -6739,8 +6827,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -6789,6 +6876,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -6826,6 +6914,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -6836,7 +6925,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -6879,6 +6968,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -7017,7 +7107,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -7034,8 +7125,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -7279,7 +7369,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -7292,8 +7383,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -7591,6 +7681,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -7855,6 +7947,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -7984,10 +8077,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -8046,12 +8139,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -8101,7 +8197,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -8109,6 +8213,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -8214,7 +8319,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -8229,8 +8335,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -8279,6 +8384,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -8316,6 +8422,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -8326,7 +8433,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -8369,6 +8476,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -8507,7 +8615,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -8524,8 +8633,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -8769,7 +8877,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -8782,8 +8891,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -9081,6 +9189,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -9345,6 +9455,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -9474,10 +9585,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -9536,12 +9647,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -9591,7 +9705,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -9599,6 +9721,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -9704,7 +9827,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -9719,8 +9843,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -9769,6 +9892,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -9806,6 +9930,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -9816,7 +9941,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -9859,6 +9984,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -9997,7 +10123,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -10014,8 +10141,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -10259,7 +10385,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -10272,8 +10399,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -10571,6 +10697,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -10835,6 +10963,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -10964,10 +11093,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -11026,12 +11155,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -11081,7 +11213,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -11089,6 +11229,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -11194,7 +11335,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -11209,8 +11351,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -11259,6 +11400,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -11296,6 +11438,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -11306,7 +11449,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -11349,6 +11492,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -11487,7 +11631,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -11504,8 +11649,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -11749,7 +11893,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -11762,8 +11907,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -12061,6 +12205,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -12325,6 +12471,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -12454,10 +12601,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -12516,12 +12663,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -12571,7 +12721,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -12579,6 +12737,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -12684,7 +12843,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -12699,8 +12859,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -12749,6 +12908,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -12786,6 +12946,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -12796,7 +12957,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -12839,6 +13000,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -12977,7 +13139,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -12994,8 +13157,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -13239,7 +13401,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -13252,8 +13415,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -13551,6 +13713,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -13815,6 +13979,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -13944,10 +14109,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -14006,12 +14171,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -14061,7 +14229,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -14069,6 +14245,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -14174,7 +14351,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -14189,8 +14367,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -14239,6 +14416,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -14276,6 +14454,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -14286,7 +14465,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -14329,6 +14508,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -14467,7 +14647,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -14484,8 +14665,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -14729,7 +14909,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -14742,8 +14923,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -15041,6 +15221,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -15305,6 +15487,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -15434,10 +15617,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -15496,12 +15679,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -15551,7 +15737,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -15559,6 +15753,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -15664,7 +15859,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -15679,8 +15875,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -15729,6 +15924,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -15766,6 +15962,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -15776,7 +15973,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -15819,6 +16016,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -15957,7 +16155,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -15974,8 +16173,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -16219,7 +16417,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -16232,8 +16431,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;
@@ -16531,6 +16729,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -16795,6 +16995,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -16924,10 +17125,10 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
                 }
             }
             if (gap > 0.0) worldDirection = (worldNearest - p) / gap;
-        }
-    }
 )LFX"
-R"LFX(    else if (kind == 2u || kind == 3u)
+R"LFX(        }
+    }
+    else if (kind == 2u || kind == 3u)
     {
         // Published Fields (24 floats each): core distance, nearest core point, combined force.
         for (uint i = 0u; i < count && i < 4096u; ++i)
@@ -16986,12 +17187,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -17041,7 +17245,15 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -17049,6 +17261,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -17154,7 +17367,8 @@ R"LFX(    else if (kind == 2u || kind == 3u)
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+)LFX"
+R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -17169,8 +17383,7 @@ R"LFX(    else if (kind == 2u || kind == 3u)
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -17219,6 +17432,7 @@ R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -17256,6 +17470,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -17266,7 +17481,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -17309,6 +17524,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -17447,7 +17663,8 @@ float LiberaFluid3DCorner(ivec3 cell, uint seed)
 vec4 LiberaFluid3DNoise(vec3 position, uint seed)
 {
     if (max(max(abs(position.x), abs(position.y)), abs(position.z)) > 1048576.0) return vec4(0.0, 0.0, 0.0, 0.0);
-    vec3 lower = floor(position);
+)LFX"
+R"LFX(    vec3 lower = floor(position);
     vec3 f = position - lower;
     ivec3 c = ivec3(lower);
     vec3 t = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -17464,8 +17681,7 @@ vec4 LiberaFluid3DNoise(vec3 position, uint seed)
     float k5 = a - cc - e + h, k6 = a - b - e + g, k7 = -a + b + cc - d + e - g - h + k;
     float value = a + k1 * t.x + k2 * t.y + k3 * t.z + k4 * t.x * t.y + k5 * t.y * t.z + k6 * t.z * t.x + k7 * t.x * t.y * t.z;
     vec3 gradient = dt * vec3(
-)LFX"
-R"LFX(        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
+        k1 + k4 * t.y + k6 * t.z + k7 * t.y * t.z,
         k2 + k5 * t.z + k4 * t.x + k7 * t.z * t.x,
         k3 + k6 * t.x + k5 * t.y + k7 * t.x * t.y);
     return vec4(value, gradient);
@@ -17709,7 +17925,8 @@ void ProjectVelocityMain(uvec3 id)
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
     float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+)LFX"
+R"LFX(    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
     float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
@@ -17722,8 +17939,7 @@ void ProjectVelocityMain(uvec3 id)
 }
 
 // Read0 state, Read1 projected velocity. Transport, reaction and the source.
-)LFX"
-R"LFX(void AdvectStateMain(uvec3 id)
+void AdvectStateMain(uvec3 id)
 {
     ivec3 cell = ivec3(id);
     if (!LiberaFluid3DInside(cell)) return;

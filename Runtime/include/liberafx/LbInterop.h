@@ -105,10 +105,14 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_coordinate_convert(
    removed (type 0 sphere: extent[0] radius; 1 capsule: extent[0] radius,
    extent[2] half length along axes[6..8]; 2 box: half size per axis). W7b: read
    the published Fields of the last advance (mode 0 any/1 all/2 none, combine
-   0 add/1 max/2 min). §8 part 3: the physics events of the last advance. */
+   0 add/1 max/2 min). §8 part 3: the physics events of the last advance.
+   #100 (actor-field.md): strength multiplies the reader's push strength (1 = as
+   the node says); channels are four values readers get from the nearest shape;
+   ignoredHosts (at most 64, live host handles) are effects that never see it. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaExternalFieldShape {
     uint32_t type, reserved;
     double center[3], axes[9], extent[3], velocity[3];
+    double strength, channels[4];
 } LiberaExternalFieldShape;
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFieldQueryResult {
     double influence, inside, distance, count;
@@ -121,7 +125,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFieldPhysicsEvent {
 } LiberaFieldPhysicsEvent;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(
     LiberaEffectWorldHandle world, uint64_t id, const char* const* tags, uint32_t tagCount,
-    const LiberaExternalFieldShape* shape, const LiberaCoordinateBasis* basis);
+    const LiberaExternalFieldShape* shape, const LiberaCoordinateBasis* basis,
+    const LiberaSpawnableHostHandle* ignoredHosts, uint32_t ignoredHostCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_remove_external_shape(
     LiberaEffectWorldHandle world, uint64_t id);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_query_fields(

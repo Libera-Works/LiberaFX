@@ -72,6 +72,8 @@ struct LiberaWorldFieldSample
     float3 tangent;
     float3 velocity;
     float4 color;
+    // #100: the nearest external shape's channels.
+    float4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -335,6 +337,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     float4 carried = float4(0.0, 0.0, 0.0, 0.0);
+    float4 channels = float4(0.0, 0.0, 0.0, 0.0);
     float3 worldDirection = float3(0.0, 0.0, 0.0);
     float3 worldForce = float3(0.0, 0.0, 0.0);
     float3 worldNearest = p;
@@ -525,12 +528,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         [loop] for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             float3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             float3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -580,7 +586,15 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            float3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            float3 pushDirection = normal;
+            if (around)
+            {
+                float3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : float3(0.0, 0.0, 0.0);
+            }
+            float3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -588,6 +602,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = float4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -757,6 +772,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -794,6 +810,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = lerp(a.distance, b.distance, t);
         result.along = lerp(a.along, b.along, t);
         result.color = lerp(a.color, b.color, t);
+        result.channels = lerp(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -804,7 +821,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
 {
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
@@ -847,6 +864,7 @@ float4 LiberaWorldFieldRead(uint field, uint selector, float3 effectPosition)
     if (selector == 19u) return float4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return float4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 

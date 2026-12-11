@@ -2,7 +2,7 @@
   // World Fields read by GPU particles (#82 W6-1). docs/design/world-layers.md §14.1
   "schemaVersion": 1,
   "id": "world-field",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaWorldField",
   "source": "WorldField.lsl",
   // The packed bindings (world_field::pack in Runtime/Core/LbWorldField.h), one uint per word.

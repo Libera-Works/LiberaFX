@@ -25,6 +25,9 @@ struct EffectFrame final
 };
 // World Field glue (world-layers.md §8), all in the host's coordinates (basis).
 // W7a: a shape the engine registers (Libera Field Source). axes are unit vectors.
+// #100 (actor-field.md): strength multiplies the reader's push strength; channels are
+// four values the readers get from the nearest shape; the listed effect instances never
+// see the shape (at most 64, no null entries).
 struct ExternalFieldShape final
 {
     std::uint8_t type = 0; // 0 sphere (extent[0] = radius), 1 capsule (extent[0] = radius,
@@ -33,7 +36,12 @@ struct ExternalFieldShape final
     double axes[3][3]{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
     double extent[3]{};
     double velocity[3]{};
+    double strength = 1;
+    double channels[4]{};
+    const SpawnableHost *const *ignoredEffects = nullptr;
+    std::size_t ignoredEffectCount = 0;
 };
+inline constexpr std::size_t kLbMaxIgnoredEffects = 64;
 // W7b: published Fields read at a position (Libera Field Receiver).
 struct FieldQueryResult final
 {

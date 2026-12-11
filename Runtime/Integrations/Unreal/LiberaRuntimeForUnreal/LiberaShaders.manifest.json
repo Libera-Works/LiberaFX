@@ -1827,7 +1827,7 @@
     },
     {
       "module": "world-field",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "material",
       "path": "Shaders/Private/LiberaWorldField.ush",
       "bindings": []

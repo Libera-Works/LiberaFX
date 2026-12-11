@@ -475,15 +475,16 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         // External shapes (W7a): 20-22 velocity of the nearest shape.
         // 0x72 (Vector3) takes the first of three: 4, 7, 10, 14 or 20.
         // #103: 23-26 the nearest point's carried colour (Points shape); 0x75 (Color) reads 23.
+        // #100: 27-30 the nearest external shape's channels; 0x75 reads 27 too.
         const auto width = operation == 0x75 ? 4 : operation == 0x72 ? 3 : 1;
         for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = 0.0;
         const auto selector = call.inputs[0];
         const auto field = call.inputs[4];
-        if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 23 ||
+        if (!std::isfinite(selector) || std::floor(selector) != selector || selector < 0 || selector > 27 ||
             !std::isfinite(field) || std::floor(field) != field || field < 0 || !system.worldFields ||
             field >= static_cast<double>(system.worldFields->size()) ||
             (width == 3 && selector != 4 && selector != 7 && selector != 10 && selector != 14 && selector != 20) ||
-            (width == 4 && selector != 23) || (width == 1 && selector > 19))
+            (width == 4 && selector != 23 && selector != 27) || (width == 1 && selector > 19))
         {
             return Result::InvalidArgument;
         }
@@ -494,7 +495,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         const auto sample = system.worldView ? liberafx::world_field::sample(*system.worldView, index, position)
             : liberafx::world_field::Sample{};
         if (sample.overBudget) return Result::InstructionBudgetExceeded;
-        const double values[27] = {sample.influence, sample.inside,
+        const double values[31] = {sample.influence, sample.inside,
             system.worldView ? sample.distance : (*system.worldFields)[index].radius, sample.count,
             sample.direction[0], sample.direction[1], sample.direction[2],
             system.worldView ? sample.nearest[0] : position[0], system.worldView ? sample.nearest[1] : position[1],
@@ -502,7 +503,8 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             sample.force[0], sample.force[1], sample.force[2], sample.along,
             sample.tangent[0], sample.tangent[1], sample.tangent[2], sample.captured, sample.sinceCaptured,
             sample.captureOrder, sample.velocity[0], sample.velocity[1], sample.velocity[2],
-            sample.color[0], sample.color[1], sample.color[2], sample.color[3]};
+            sample.color[0], sample.color[1], sample.color[2], sample.color[3],
+            sample.channels[0], sample.channels[1], sample.channels[2], sample.channels[3]};
         for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = values[static_cast<int>(selector) + lane];
         return Result::Ok;
     }

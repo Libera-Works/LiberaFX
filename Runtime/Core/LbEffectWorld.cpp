@@ -38,6 +38,7 @@ struct EffectWorld::Impl final
     struct ExternalEntry final
     {
         std::vector<std::string> tags;
+        std::vector<std::uintptr_t> ignored; // #100: effect instances (host addresses) that never see it
         world_field::External shape;
     };
     std::map<std::uint64_t, ExternalEntry> externals;
@@ -363,7 +364,25 @@ Result EffectWorld::setExternalShape(std::uint64_t id, const char *const *tags, 
             out.extent[axis] = shape.extent[axis] / basis.unitsPerMetre;
             if (!std::isfinite(out.extent[axis]) || out.extent[axis] < 0) return Result::InvalidArgument;
         }
-        impl_->externals[id] = std::move(entry);
+        // #100: per-shape strength and channels (plain numbers, no units), ignored effect instances.
+        if (!std::isfinite(shape.strength)) return Result::InvalidArgument;
+        out.strength = shape.strength;
+        for (auto k = 0; k < 4; ++k)
+        {
+            if (!std::isfinite(shape.channels[k])) return Result::InvalidArgument;
+            out.channels[k] = shape.channels[k];
+        }
+        if (shape.ignoredEffectCount > kLbMaxIgnoredEffects || (shape.ignoredEffectCount && !shape.ignoredEffects))
+            return Result::InvalidArgument;
+        for (std::size_t i = 0; i < shape.ignoredEffectCount; ++i)
+        {
+            if (!shape.ignoredEffects[i]) return Result::InvalidArgument;
+            entry.ignored.push_back(reinterpret_cast<std::uintptr_t>(shape.ignoredEffects[i]));
+        }
+        // std::map nodes keep their address, so the shape can point at its entry's ignored list.
+        auto &stored = impl_->externals[id];
+        stored = std::move(entry);
+        stored.shape.ignored = &stored.ignored;
         return Result::Ok;
     }
     catch (...)

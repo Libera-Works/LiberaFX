@@ -3,8 +3,8 @@ namespace LiberaGpu.Core;
 /// <summary>
 /// World Field reads in GPU programs (#82 W6-1). <c>worldField("Pull:force", position)</c> reads an
 /// output of a Field from the effect's Field Graph, like the CPU World Field node. The output
-/// selectors match the native op (influence 0 … capture order 19); Direction, Nearest Point, Force
-/// and Tangent are Float3, the rest Float. Positions and results are in simulation space.
+/// selectors match the native op (influence 0 … capture order 19, velocity 20, color 23, channels 27); Direction,
+/// Nearest Point, Force, Tangent and Velocity are Float3, Color and Channels Float4, the rest Float. Positions and results are in simulation space.
 /// </summary>
 public static class GpuWorldFields
 {
@@ -12,12 +12,12 @@ public static class GpuWorldFields
     {
         ["influence"] = 0, ["inside"] = 1, ["distance"] = 2, ["count"] = 3, ["direction"] = 4, ["nearest"] = 7,
         ["force"] = 10, ["along"] = 13, ["tangent"] = 14, ["captured"] = 17, ["sinceCaptured"] = 18, ["captureOrder"] = 19,
-        ["velocity"] = 20, ["color"] = 23
+        ["velocity"] = 20, ["color"] = 23, ["channels"] = 27
     };
 
     public static bool IsVector(int selector) => selector is 4 or 7 or 10 or 14 or 20;
-    // color (#103): the nearest point's carried colour, Float4.
-    public static GpuType Type(int selector) => selector == 23 ? GpuType.Float4 : IsVector(selector) ? GpuType.Float3 : GpuType.Float;
+    // color (#103): the nearest point's carried colour; channels (#100): the nearest external shape's channels. Float4.
+    public static GpuType Type(int selector) => selector is 23 or 27 ? GpuType.Float4 : IsVector(selector) ? GpuType.Float3 : GpuType.Float;
 
     /// <summary>Splits "Field:output" (output defaults to influence).</summary>
     public static bool TryParse(string text, out string field, out int selector)

@@ -218,55 +218,6 @@ void Frame::addFluid(std::shared_ptr<const Fluid> fluid)
     if (fluid) fluids_.push_back(std::move(fluid));
 }
 
-double signedDistance(const External &shape, const double p[3], double normal[3], double nearest[3]) noexcept
-{
-    const double d[3] = {p[0] - shape.center[0], p[1] - shape.center[1], p[2] - shape.center[2]};
-    auto local = [&](int axis) { return d[0] * shape.axes[axis][0] + d[1] * shape.axes[axis][1] + d[2] * shape.axes[axis][2]; };
-    auto fromLocal = [&](const double l[3], double out[3], bool point) {
-        for (auto k = 0; k < 3; ++k)
-            out[k] = (point ? shape.center[k] : 0.0) + l[0] * shape.axes[0][k] + l[1] * shape.axes[1][k] + l[2] * shape.axes[2][k];
-    };
-    if (shape.type == ExternalType::Box)
-    {
-        const double l[3] = {local(0), local(1), local(2)};
-        double q[3], gap[3];
-        for (auto axis = 0; axis < 3; ++axis)
-        {
-            q[axis] = std::clamp(l[axis], -shape.extent[axis], shape.extent[axis]);
-            gap[axis] = l[axis] - q[axis];
-        }
-        const auto outside = std::sqrt(gap[0] * gap[0] + gap[1] * gap[1] + gap[2] * gap[2]);
-        if (outside > 0)
-        {
-            const double n[3] = {gap[0] / outside, gap[1] / outside, gap[2] / outside};
-            fromLocal(n, normal, false);
-            fromLocal(q, nearest, true);
-            return outside;
-        }
-        // Inside: the nearest face.
-        auto best = 0;
-        for (auto axis = 1; axis < 3; ++axis)
-            if (shape.extent[axis] - std::abs(l[axis]) < shape.extent[best] - std::abs(l[best])) best = axis;
-        double n[3] = {0, 0, 0}, s[3] = {l[0], l[1], l[2]};
-        n[best] = l[best] < 0 ? -1.0 : 1.0;
-        s[best] = n[best] * shape.extent[best];
-        fromLocal(n, normal, false);
-        fromLocal(s, nearest, true);
-        return -(shape.extent[best] - std::abs(l[best]));
-    }
-    double core[3] = {shape.center[0], shape.center[1], shape.center[2]};
-    if (shape.type == ExternalType::Capsule)
-    {
-        const auto t = std::clamp(local(2), -shape.extent[2], shape.extent[2]);
-        for (auto k = 0; k < 3; ++k) core[k] += shape.axes[2][k] * t;
-    }
-    const double r[3] = {p[0] - core[0], p[1] - core[1], p[2] - core[2]};
-    const auto length = std::sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
-    for (auto k = 0; k < 3; ++k) normal[k] = length > 0 ? r[k] / length : shape.axes[2][k];
-    for (auto k = 0; k < 3; ++k) nearest[k] = core[k] + normal[k] * shape.extent[0];
-    return length - shape.extent[0];
-}
-
 namespace world_field_detail
 {
 void normalize(double v[3]) noexcept
@@ -528,19 +479,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
             transformPoint(world, offset, center);
             for (auto k = 0; k < 3; ++k) binding.origin[k] = center[k];
         }
-        else if (definition.kind == Kind::CollectExternal)
-        {
-            for (const auto &shape : externals_)
-            {
-                if (!queryMatches(definition.mode, definition.queryTags, *shape.tags)) continue;
-                if (binding.externals.size() >= definition.maxSources)
-                {
-                    binding.truncated = true;
-                    break;
-                }
-                binding.externals.push_back(shape);
-            }
-        }
+        else if (definition.kind == Kind::CollectExternal) detail::bindExternals(definition, externals_, instance, binding);
     }
     state.view.bindings = &state.bindings;
     state.view.world = world;
@@ -700,45 +639,12 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         }
         else if (binding.kind == Kind::CollectFluids || binding.kind == Kind::Gather) detail::packFluids(binding, out, base);
         else if (binding.kind == Kind::Sdf) detail::packSdf(binding, out, base);
-        else if (binding.kind == Kind::CollectExternal)
-        {
-            auto shapes = std::vector<float>{};
-            for (const auto &e : binding.externals)
-                shapes.insert(shapes.end(), {float(e.center[0]), float(e.center[1]), float(e.center[2]), float(static_cast<int>(e.type)),
-                    float(e.axes[0][0]), float(e.axes[0][1]), float(e.axes[0][2]), float(e.extent[0]),
-                    float(e.axes[1][0]), float(e.axes[1][1]), float(e.axes[1][2]), float(e.extent[1]),
-                    float(e.axes[2][0]), float(e.axes[2][1]), float(e.axes[2][2]), float(e.extent[2]),
-                    float(e.velocity[0]), float(e.velocity[1]), float(e.velocity[2]), 0.0f});
-            out[base + 4] = static_cast<std::uint32_t>(binding.externals.size());
-            out[base + 5] = append(shapes);
-        }
+        else if (binding.kind == Kind::CollectExternal) detail::packExternals(binding, out, base);
     }
 }
 
 namespace detail
 {
-// Combines one contribution (weight, force) into the result by the reader's rule.
-struct Combiner final
-{
-    Combine rule = Combine::Add;
-    double chosen = 0;
-    bool any = false;
-    void add(double weight, double magnitude, const double force[3], Sample &result, double worldForce[3]) noexcept
-    {
-        if (rule == Combine::Add)
-        {
-            result.influence = std::max(result.influence, weight);
-            for (auto k = 0; k < 3; ++k) worldForce[k] += force[k];
-            return;
-        }
-        const auto measure = weight * magnitude;
-        if (any && (rule == Combine::Max ? !(measure > chosen) : !(measure < chosen))) return;
-        any = true;
-        chosen = measure;
-        result.influence = weight;
-        for (auto k = 0; k < 3; ++k) worldForce[k] = force[k];
-    }
-};
 
 // Published Fields at world position p: core distance, nearest core point, and force.
 void sampleAttractors(const std::vector<Attractor> &attractors, Combine combine, const double p[3], Sample &result,
@@ -804,40 +710,6 @@ void sampleAttractors(const std::vector<Attractor> &attractors, Combine combine,
         for (auto axis = 0; axis < 3; ++axis) worldDirection[axis] = (worldNearest[axis] - p[axis]) / result.distance;
 }
 
-// External shapes (W7a): signed distance to the nearest surface (negative inside),
-// Inside = within a shape, Direction = its outward normal, Force pushes out.
-void sampleExternals(const Binding &binding, const double p[3], Sample &result, double worldDirection[3], double worldForce[3],
-                     double worldNearest[3], double worldVelocity[3]) noexcept
-{
-    auto combiner = Combiner{binding.combine};
-    auto best = std::numeric_limits<double>::infinity();
-    for (const auto &shape : binding.externals)
-    {
-        double normal[3], nearest[3];
-        const auto distance = signedDistance(shape, p, normal, nearest);
-        if (!(distance < binding.radius)) continue;
-        const auto weight = distance <= 0 ? 1.0 : 1.0 - distance / binding.radius;
-        double force[3];
-        for (auto k = 0; k < 3; ++k) force[k] = normal[k] * binding.strength * weight;
-        result.count += 1;
-        if (distance < best)
-        {
-            best = distance;
-            for (auto k = 0; k < 3; ++k)
-            {
-                worldNearest[k] = nearest[k];
-                worldDirection[k] = normal[k];
-                worldVelocity[k] = shape.velocity[k];
-            }
-        }
-        combiner.add(weight, std::abs(binding.strength), force, result, worldForce);
-    }
-    if (result.count > 0)
-    {
-        result.distance = best;
-        result.inside = best <= 0 ? 1 : 0;
-    }
-}
 // Trilinear lookup of a binding's lingering wind block at world position p, added to out.
 void lingerLookup(const Binding &binding, const double p[3], double out[3]) noexcept
 {

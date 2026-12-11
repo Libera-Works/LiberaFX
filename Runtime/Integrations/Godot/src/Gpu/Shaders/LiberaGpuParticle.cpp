@@ -632,6 +632,8 @@ struct LiberaWorldFieldSample
     vec3 tangent;
     vec3 velocity;
     vec4 color;
+    // #100: the nearest external shape's channels.
+    vec4 channels;
 };
 
 // Procedural Field noise: GpuSupport.lsl's gradient / FBM / curl noise, copied so the Fluid shaders (which import
@@ -748,9 +750,9 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
         {
             ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
             vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
-                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
 )LFX"
-R"LFX(            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
+R"LFX(                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+            if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
             uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
             sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
         }
@@ -896,6 +898,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
     float sinceCaptured = 0.0;
     float captureOrder = 0.0;
     vec4 carried = vec4(0.0, 0.0, 0.0, 0.0);
+    vec4 channels = vec4(0.0, 0.0, 0.0, 0.0);
     vec3 worldDirection = vec3(0.0, 0.0, 0.0);
     vec3 worldForce = vec3(0.0, 0.0, 0.0);
     vec3 worldNearest = p;
@@ -1010,9 +1013,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
-            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
 )LFX"
-R"LFX(            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
+R"LFX(            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
             if ((flags & 1u) != 0u)
@@ -1087,12 +1090,15 @@ R"LFX(            carried = vec4(float(packedColor & 255u), float((packedColor >
     }
     else if (kind == 4u)
     {
-        // External shapes (20 floats each): signed distance to the nearest surface, outward normal, push out.
-        float strength = LiberaWorldFieldFloat(d + 19u);
+        // External shapes (24 floats each, actor-field.md §2.5): signed distance to the nearest surface, outward
+        // normal; the push goes out along the normal (word 21 = 0) or around the shape's axis (2), scaled by the
+        // node's strength x the shape's (word 19 of the shape). The nearest shape gives Velocity and Channels.
+        float nodeStrength = LiberaWorldFieldFloat(d + 19u);
+        bool around = LiberaWorldFieldWord(d + 21u) == 2u;
         float best = 3.402823e38;
         for (uint i = 0u; i < count && i < 4096u; ++i)
         {
-            uint e = data + i * 20u;
+            uint e = data + i * 24u;
             vec3 center = LiberaWorldFieldFloat3(e);
             float type = LiberaWorldFieldFloat(e + 3u);
             vec3 axis0 = LiberaWorldFieldFloat3(e + 4u);
@@ -1142,7 +1148,15 @@ R"LFX(            carried = vec4(float(packedColor & 255u), float((packedColor >
             }
             if (!(gap < radius)) continue;
             float weight = gap <= 0.0 ? 1.0 : 1.0 - gap / radius;
-            vec3 push = normal * strength * weight;
+            float strength = nodeStrength * LiberaWorldFieldFloat(e + 19u);
+            vec3 pushDirection = normal;
+            if (around)
+            {
+                vec3 turn = cross(axis2, normal);
+                float turnLength = length(turn);
+                pushDirection = turnLength > 0.000001 ? turn / turnLength : vec3(0.0, 0.0, 0.0);
+            }
+            vec3 push = pushDirection * strength * weight;
             found += 1.0;
             if (gap < best)
             {
@@ -1150,6 +1164,7 @@ R"LFX(            carried = vec4(float(packedColor & 255u), float((packedColor >
                 worldNearest = surface;
                 worldDirection = normal;
                 worldVelocity = LiberaWorldFieldFloat3(e + 16u);
+                channels = vec4(LiberaWorldFieldFloat3(e + 20u), LiberaWorldFieldFloat(e + 23u));
             }
             float measure = weight * abs(strength);
             if (combine == 0u) { influence = max(influence, weight); worldForce += push; }
@@ -1245,7 +1260,8 @@ R"LFX(            carried = vec4(float(packedColor & 255u), float((packedColor >
         vec3 gradient = vec3(
             LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(step, 0.0, 0.0)) -
                 LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(step, 0.0, 0.0)),
-            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(0.0, step, 0.0)) -
+)LFX"
+R"LFX(            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(0.0, step, 0.0)) -
                 LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(0.0, step, 0.0)),
             LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(0.0, 0.0, step)) -
                 LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(0.0, 0.0, step)));
@@ -1255,8 +1271,7 @@ R"LFX(            carried = vec4(float(packedColor & 255u), float((packedColor >
         float normalLength = length(normal);
         normal = normalLength > 1e-12 ? normal / normalLength : vec3(0.0, 1.0, 0.0);
         float signedDistance = local * LiberaWorldFieldFloat(d + 11u);
-)LFX"
-R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
+        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDistance / radius);
         inside = signedDistance <= 0.0 ? 1.0 : 0.0;
         found = influence > 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
@@ -1320,6 +1335,7 @@ R"LFX(        influence = signedDistance <= 0.0 ? 1.0 : max(0.0, 1.0 - signedDis
     result.tangent = worldTangent;
     result.velocity = worldVelocity;
     result.color = carried;
+    result.channels = channels;
     return result;
 }
 
@@ -1357,6 +1373,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
         result.distance = mix(a.distance, b.distance, t);
         result.along = mix(a.along, b.along, t);
         result.color = mix(a.color, b.color, t);
+        result.channels = mix(a.channels, b.channels, t);
     }
     else if (op == 3u) { if (b.influence > a.influence) result = b; }
     else if (op == 4u) { if (b.influence < a.influence) result = b; }
@@ -1367,7 +1384,7 @@ LiberaWorldFieldSample LiberaWorldFieldCombine(LiberaWorldFieldSample a, LiberaW
 // 1 inside, 2 distance, 3 count, 4 direction, 7 nearest, 10 force, 13 along,
 // 14 tangent, 17 captured, 18 since captured, 19 capture order, 20 velocity
 // (external shapes, Simulation), 23 the nearest point's carried colour (RGBA8 in the point's
-// fourth word, #103). Scalars are in x.
+// fourth word, #103), 27 the nearest external shape's channels (#100). Scalars are in x.
 vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
 {
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
@@ -1410,6 +1427,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     if (selector == 19u) return vec4(s.captureOrder, 0.0, 0.0, 0.0);
     if (selector == 20u) return vec4(LiberaWorldFieldVector(14u, s.velocity), 0.0);
     if (selector == 23u) return s.color;
+    if (selector == 27u) return s.channels;
     return zero;
 }
 
@@ -1496,7 +1514,8 @@ vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float s
     }
     float u = 0.0;
     float v = 0.0;
-    // Lines (header word 11 bit 1, Topology Points): uniform along the segment (a, b, b).
+)LFX"
+R"LFX(    // Lines (header word 11 bit 1, Topology Points): uniform along the segment (a, b, b).
     if (domain == 1u && (LiberaPointSetWord(header + 11u) & 1u) != 0u) u = r1;
     else if (domain == 1u)
     {
@@ -1520,8 +1539,7 @@ vec4 LiberaPointSetLanes(uint column, uint index, uint width)
 
 // One point's attribute; skinned sets (header word 11 bit 2) skin Position (as a point) and Normal and
 // Tangent (as directions) with the point's four bones: sum of weight * pose matrix (3x4, row-major).
-)LFX"
-R"LFX(vec4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, uint width)
+vec4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, uint width)
 {
     uint values = block + LiberaPointSetWord(header + 2u + column);
     vec4 value = LiberaPointSetLanes(values, index, width);
@@ -1743,7 +1761,8 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
             vec3 face = cross(LiberaPointSetCorner(block, header, 0u, b, 3u).xyz - pa,
                 LiberaPointSetCorner(block, header, 0u, c, 3u).xyz - pa);
             float faceLength = length(face);
-            value.xyz = faceLength > 0.0 ? face / faceLength : vec3(0.0, 1.0, 0.0);
+)LFX"
+R"LFX(            value.xyz = faceLength > 0.0 ? face / faceLength : vec3(0.0, 1.0, 0.0);
         }
         value.w = 0.0;
     }
@@ -1765,8 +1784,7 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
     uint table = LiberaPointSetWord(header + 24u);
     if (table == 0u) return zero;
     uint offset = LiberaPointSetWord(block + table + column);
-)LFX"
-R"LFX(    uint index = uint(location.y);
+    uint index = uint(location.y);
     if (offset == 0u || index >= LiberaPointSetWord(header + domain)) return zero;
     uint values = block + offset;
     if (domain == 0u) return LiberaPointSetLanes(values + index * 4u, 0u, 4u);
@@ -1996,7 +2014,8 @@ uvec4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uvec4 immediate, vec4 a
 }
 
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
-// rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
+)LFX"
+R"LFX(// rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
 // (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth.
 struct LiberaSceneHit
 {
@@ -2021,8 +2040,7 @@ vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
 {
     vec2 size = 1.0 / texel;
     vec2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
-)LFX"
-R"LFX(    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
+    float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
     vec2 ndc = vec2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
     return vec3(ndc.x * depth / projection.x, ndc.y * depth / projection.y, depth);
 }
@@ -2219,7 +2237,8 @@ void SimulateMain(uvec3 id)
     uint capacity = pc.Capacity;
     bool tracing = pc.TraceCount != 0u;
     if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
-    LiberaGpuRunParticle(id.x, tracing);
+)LFX"
+R"LFX(    LiberaGpuRunParticle(id.x, tracing);
     if (tracing) LiberaGpuTraceComplete(id.x, capacity);
 }
 void main()
