@@ -321,7 +321,7 @@ Every VM value is one of the types below. Sizes are in 4-byte words.
 
 ### Operations and edge cases
 
-These definitions are the contract for CPU and GPU. Every one has a CPU reference implementation in Core (`Runtime/Core/math`, float), and the GPU `.lsl` module computes the same formulas in the same order.
+These definitions are the contract for CPU and GPU. Every one has a CPU reference implementation in Core (`LbTypedMath.cpp`, `LbTypedRotation.cpp`, float; `liberafx::vm::evaluateReference` runs any table operation), and the GPU `.lsl` module computes the same formulas in the same order.
 
 **Arithmetic (Add / Subtract / Multiply / Divide, Float1..4, Int32)**
 - Results are per component, IEEE binary32, round to nearest. There is no flush-to-zero promise; denormals follow the platform.
@@ -341,7 +341,8 @@ These definitions are the contract for CPU and GPU. Every one has a CPU referenc
 **Inverse (one instruction, outputs Matrix and Valid)**
 - 3x3: adjugate / determinant.
 - 3x4: inverse of the linear part `L⁻¹` with `t' = −L⁻¹·t`.
-- 4x4: Gauss-Jordan with partial pivoting in a fixed row order, or the cofactor form. Stage 1 picks one, and the GPU uses the same.
+- 4x4: the cofactor form, chosen in stage 1 because it has no branches (the GPU uses the same). The 2x2 sub-determinants `s0..s5` of rows 0-1 and `c0..c5` of rows 2-3 give the determinant `((((s0·c5 − s1·c4) + s2·c3) + s3·c2) − s4·c1) + s5·c0` and the adjugate.
+- Every inverse first scales the input by the power of two `2⁻ᵉ` of its largest magnitude (exact), so products cannot overflow or underflow, and unscales the result.
 - **Singular:** when `|det(L)| ≤ ε_inv · ‖row0‖‖row1‖‖row2‖` (the Hadamard bound, so the test does not depend on scale), the output is the zero matrix with `valid = 0`. This keeps today's "zero on failure" port meaning.
   - ε_inv = 2⁻²⁰ for float. Today's 1e-12 is an absolute tolerance in double.
   - For 4x4 the same rule uses the 4×4 determinant and four rows.
@@ -349,7 +350,7 @@ These definitions are the contract for CPU and GPU. Every one has a CPU referenc
 
 **Compose / Transform (TRS + order → 3x4)**
 - Euler angles are in degrees (X roll, Y pitch, Z yaw) with today's rotation convention. The order enum stays TRS..SRT.
-- Degrees become radians with one multiply by `π/180` as a float constant.
+- Angles are reduced in degrees (`fmod 360`, then the nearest multiple of 90°) before one conversion to radians in double, so multiples of 90° give exact 0 and ±1 (`sinCosDegrees`).
 
 **Decompose (3x4, or 4x4 that passes the affine check; outputs position, rotation, scale, valid in one instruction)**
 - Position is column 3.
@@ -361,12 +362,13 @@ These definitions are the contract for CPU and GPU. Every one has a CPU referenc
   - the input is not finite;
   - the input is a 4x4 that is not affine.
 
-  ε_dec and ε_shear are stated in float: 2⁻²⁰ and 2⁻¹⁰. Today they are 1e-10 and 4e-10 in double. Stage 1 checks them against the shipped samples.
+  Stage 1 values (`LbTypedMath.h`): ε_dec = 2⁻²⁰ and ε_shear = 2⁻¹²; |det| of the normalised columns must be within 4·ε_shear of 1, and the matrix rebuilt from the result must match each column within ε_shear·|scale|. Today they are 1e-10 and 4e-10 in double. Stage 2 checks them against the shipped samples once they compile to the typed VM.
+- The gimbal branch is taken when cos(pitch) ≤ 2⁻¹², and gives roll 0.
 
 **Quaternions (Float4 xyzw)**
 - Multiply is `a ∘ b` (b applied first, as the port names say today). Conjugate is exact.
 - Rotate Vector, To Euler, Slerp and Quaternion-to-matrix normalise their input first.
-- A quaternion of length ≤ 2⁻⁶⁰, or one that is not finite, counts as identity `(0,0,0,1)`.
+- A quaternion of length 0, or one that is not finite, counts as identity `(0,0,0,1)`, and the operation reports `valid = 0`. Normalisation scales by a power of two first, so very small and very large quaternions still normalise.
 - Normalize on such an input outputs identity.
 - Slerp takes the shorter arc and uses nlerp when `dot > 1 − 2⁻¹²`.
 
@@ -436,14 +438,14 @@ The promise (decision 1): the same package, the same inputs and the same step se
 
 **1. No contraction, no fast-math, in every Core translation unit.**
 - `liberafx/math/LbFloatPolicy.h` is included first by every math and VM source.
-  - It turns contraction off with `#pragma float_control(precise, on)` and `#pragma fp_contract(off)` on MSVC, and `#pragma clang fp contract(off)` on clang, which is also how clang-cl builds Core. GCC is covered by the `-ffp-contract=off` flag below.
+  - It turns contraction off with `#pragma float_control(precise, on)` and `#pragma fp_contract(off)` on MSVC, and `#pragma float_control(precise, on)` then `#pragma clang fp contract(off)` on clang, which is also how clang-cl builds Core (the order matters: clang's `float_control(precise, on)` turns contraction back on). GCC is covered by the `-ffp-contract=off` flag below.
   - It asserts `FLT_EVAL_METHOD == 0`, so there is no x87 extended precision, and asserts IEEE binary32 and binary64.
   - The pragmas hold even when an engine compiles Core with its own flags.
 - Build flags as the second line of defence:
 
   | Build | Flags |
   |---|---|
-  | `Runtime/CMakeLists.txt` (`liberafx_runtime`, and through it Godot and the Unity native plugin) | MSVC `/fp:precise`; clang and gcc `-ffp-contract=off -fno-fast-math` |
+  | `Runtime/CMakeLists.txt` (`liberafx_runtime`, and through it Godot and the Unity native plugin) | MSVC `/fp:precise`; clang-cl `/fp:precise /clang:-ffp-contract=off`; clang and gcc `-ffp-contract=off -fno-fast-math` |
   | Unreal `LiberaRuntimeCore.Build.cs` | `FPSemantics = FPSemanticsMode.Precise`. UBT's MSVC default is `/fp:fast` (`VCToolChain.cs`, "Default is imprecise FP semantics"). Precise gives `/fp:precise` on MSVC and `-ffp-contract=off` on clang (`ClangToolChain.cs`). The module already uses `NoPCHs`, which the override requires. |
 
 **2. Fixed operation order.**
@@ -470,6 +472,7 @@ The promise (decision 1): the same package, the same inputs and the same step se
   - It also checks accuracy against a double reference within a stated ulp bound, so the stored bits are known to be correct and not merely stable.
 - **Typed math** (`liberafx_typed_math_tests`) does the same for matrix, quaternion and TRS operations: edge cases plus golden hashes of the outputs.
 - **Contraction probe:** a Core function computes `a·b + c` for values where fused and unfused results differ. The tests require the unfused bits.
+- **Cross-compiler check (stage 1):** MSVC 14.52 x64 (SSE2) and clang-cl 22.1 with `-mavx2 -mfma` give the same golden bits. The Swift toolchain's clang 19.1.5 (an asserts build) does not: its SLP vectoriser merges two different cofactors of the 4x4 inverse (`s1` with `s3`), so `InverseM44` differs and the test fails, as it should. clang 22 and `-fno-slp-vectorize` are correct. The golden test is the guard against such compilers; no code works around them.
 - **The same checks through the C ABI:** `libera_math_determinism_check` lets each engine's own Core build (Unreal module, Godot, Unity plugin) report a drift from its build flags. The engine tests call it when engines are next run (stage 5).
 
 **5. The GPU is not bit-identical to the CPU.**
@@ -720,3 +723,10 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
 ## Progress
 
 - 2026-12-12: stage 0. Baseline measured and design drafted. The user answered the four open questions (Decisions).
+- 2026-12-12: stage 1 done. Not used by the VM yet (stage 3).
+  - `LbFloatPolicy.h`; CMake FP flags; Unreal `FPSemantics = Precise`.
+  - `LbDeterministicMath` (`LbDeterministicMath.h/.cpp`): every function within 1 ulp of the correctly rounded float result on the sampled ranges (0 ulp measured against the double C library); signed zero, NaN, infinity and `pow` special cases as C. `sinCosDegrees` reduces in degrees, so multiples of 90° are exact and sin 30° is exactly 0.5.
+  - `LbTypedMath` (`LbTypedMath.h`, `LbTypedMath.cpp`, `LbTypedRotation.cpp`, `LbTypedMathInternal.h`).
+  - `Assets/Vm/Operations.json` (70 operations) → `Tools/Write-VmOperations.py` → `LbVmOperations.generated.h` (`LbVmType`, `LbVmOp`, `kLbVmOperations` with input/output types and result offsets). `LbVmReference` evaluates any operation by id; Int32 overflow and division by zero are errors.
+  - `LbMathDeterminism` (golden digests: 4096 inputs per function, 256 per operation, from splitmix64) and the C ABI `libera_math_determinism_check` (`LbInteropMath.h`).
+  - Tests: `liberafx_deterministic_math_tests`, `liberafx_typed_math_tests`, `liberafx_vm_operations_generated`; feature `vm-typed-math` in `Tools/test-features.json`. Golden bits are equal for MSVC x64 and clang-cl 22 with AVX2+FMA. Not yet run: ARM64, gcc, and the Unreal module build (engine runs need the user's go-ahead).

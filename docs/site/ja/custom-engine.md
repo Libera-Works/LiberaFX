@@ -49,6 +49,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 | `LbInteropPreview.h` | ライブプレビューのプロトコル。フレーム、シーケンス、コールバックへの振り分け、プレビューの時計、招待、ライブ再起動の判定（`libera_preview_*`） |
 | `LbInteropParticleSprite.h` | スプライトアニメーションのサンプル。マテリアルのフリップブックのチャンネルも含む（`libera_particle_sprite_animation_*`） |
 | `LbInteropRenderViews.h` | Render View の規則（名前、カメラの一覧、ステレオの中心、同じビューの判定）と、World Field を使う側の行列（`libera_world_field_set_consumer_matrix`） |
+| `LbInteropMath.h` | 決定性の確認（`libera_math_determinism_check`）。ビルドのテストで一度呼んでください。Core の CPU の結果は、fast-math も融合積和（FMA）も使わないときだけ全プラットフォームでビット単位で一致します。一致しないときは、コンパイラのフラグが `Runtime/CMakeLists.txt` と違っています |
 | `LbInteropFluid.h` | Fluid 2D / 3D のパスの計画、サブステップ、シェーダーの定数、Fluid Field の格子、Fluid のグリッドプール |
 | `LbInteropGpuLayout.h` | GPU パーティクルのレイアウトの定数と、Particle Field の格子 |
 | `LbInteropHooks.h` | どのプラットフォームでも使える実行デバッグのフックと、プロファイラーのマーカー |

@@ -49,6 +49,7 @@ The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Po
 | `LbInteropPreview.h` | the live preview protocol: frames, sequence cursor, dispatch to your callbacks, preview clock, invitations, live restart check (`libera_preview_*`) |
 | `LbInteropParticleSprite.h` | sprite animation sampling, including the material flipbook channels (`libera_particle_sprite_animation_*`) |
 | `LbInteropRenderViews.h` | Render View rules (names, camera lists, stereo centre, same view) and the World Field consumer matrix (`libera_world_field_set_consumer_matrix`) |
+| `LbInteropMath.h` | the determinism check (`libera_math_determinism_check`): call it once in a test of your build. Core's CPU results are bit-identical on every platform only without fast-math and without fused multiply-add; a mismatch means your compiler flags differ from those in `Runtime/CMakeLists.txt` |
 | `LbInteropFluid.h` | Fluid 2D / 3D plans, substeps, shader constants, the Fluid Field grid and the fluid grid pool |
 | `LbInteropGpuLayout.h` | GPU particle layout constants and the Particle Field grid |
 | `LbInteropHooks.h` | execution debug hooks on every platform and profiling markers |
