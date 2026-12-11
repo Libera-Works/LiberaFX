@@ -44,6 +44,36 @@ namespace LiberaFx.Unity
             }
         }
 
+        // #141: whether an engine asset (LIBERA_ENGINE_ASSET_* kind) resolves, and adding one a transferred package
+        // names that the effect asset's own bindings never saw (LiberaFxAssetOverride.AddMissingBindings).
+        internal bool Has(uint kind, string identity) =>
+            kind == LiberaFxAssetOverride.MaterialKind
+                ? materials.TryGetValue(identity, out var material) && material.material
+                : renderAssets.TryGetValue(identity, out var asset) &&
+                  (kind == LiberaFxAssetOverride.ModelKind ? (bool)asset.mesh : (bool)asset.texture);
+
+        internal void AddResolved(uint kind, string identity, UnityEngine.Object value)
+        {
+            if (kind == LiberaFxAssetOverride.MaterialKind)
+            {
+                if (value is Material material)
+                    AddMaterials(new[] { new LiberaFxUnityMaterialBinding { assetIdentity = identity, material = material } },
+                        allowOverride: true, skipMissingMaterial: true);
+                return;
+            }
+            renderAssets.TryGetValue(identity, out var existing);
+            var binding = new LiberaFxUnityRenderAssetBinding
+            {
+                assetIdentity = identity, mesh = existing?.mesh, texture = existing?.texture,
+                defaultMaterials = existing?.defaultMaterials ?? Array.Empty<Material>(),
+                defaultTintPropertyNames = existing?.defaultTintPropertyNames ?? Array.Empty<string>()
+            };
+            if (kind == LiberaFxAssetOverride.ModelKind && value is Mesh mesh) binding.mesh = mesh;
+            else if (kind == LiberaFxAssetOverride.TextureKind && value is Texture texture) binding.texture = texture;
+            else return;
+            renderAssets[identity] = binding;
+        }
+
         private void AddRenderAssets(LiberaFxUnityRenderAssetBinding[] items, bool allowOverride,
             bool skipEmptyAsset, bool rejectDuplicatesInBatch = false)
         {

@@ -47,6 +47,16 @@ namespace LiberaFx.Unity
         public const int MaximumPackageBytes = 16 * 1024 * 1024;
         public SessionId Id { get; }
         internal IntPtr Handle => handle;
+        /// <summary>#141: the engine's answer to an asset override's engine asset check (what Core asks).</summary>
+        internal bool HasAsset(uint kind, string identity)
+        {
+            var text = Encoding.UTF8.GetBytes(identity ?? string.Empty);
+            var pinned = GCHandle.Alloc(text, GCHandleType.Pinned);
+            try { return HasAssetCallback(GCHandle.ToIntPtr(self), kind, pinned.AddrOfPinnedObject(), (ulong)text.LongLength) != 0; }
+            finally { pinned.Free(); }
+        }
+        internal static int EngineTableSize => Marshal.SizeOf<NativeEngine>();
+        internal static int EngineHasAssetOffset => (int)Marshal.OffsetOf<NativeEngine>(nameof(NativeEngine.HasAsset));
 
         private readonly Transform parent;
         private readonly LiberaFxUnityBindingAsset bindings;
@@ -77,7 +87,7 @@ namespace LiberaFx.Unity
             var engine = new NativeEngine { StructSize = (uint)Marshal.SizeOf<NativeEngine>(), User = GCHandle.ToIntPtr(self),
                 Create = CreateDelegate, Commit = CommitDelegate, NaturalEnd = NaturalEndDelegate, Finished = FinishedDelegate,
                 RenderCount = RenderCountDelegate, ClearDebugDraw = ClearDebugDrawDelegate, Release = ReleaseDelegate,
-                Ready = ReadyDelegate };
+                Ready = ReadyDelegate, HasAsset = HasAssetDelegate };
             var created = libera_live_game_create(ref limits, ref engine, out handle);
             if (created != NativeResult.Ok)
             {
@@ -336,6 +346,22 @@ namespace LiberaFx.Unity
             catch (Exception) { return 0u; }
         }
 
+        // #141: an asset override (editor transfer) is refused when it names an engine asset the game cannot
+        // resolve the way its renderers do (LiberaFxAssetOverride.GameHasAsset). kind: LIBERA_ENGINE_ASSET_*.
+        [AOT.MonoPInvokeCallback(typeof(HasAssetFunction))]
+        private static uint HasAssetCallback(IntPtr user, uint kind, IntPtr utf8, ulong length)
+        {
+            try
+            {
+                if (!(From(user) is LiberaFxLiveGameSession session) || (utf8 == IntPtr.Zero && length != 0) ||
+                    length > int.MaxValue) return 0u;
+                var bytes = new byte[(int)length];
+                if (length != 0) Marshal.Copy(utf8, bytes, 0, bytes.Length);
+                return LiberaFxAssetOverride.GameHasAsset(kind, Encoding.UTF8.GetString(bytes), session.bindings) ? 1u : 0u;
+            }
+            catch (Exception exception) { Debug.LogException(exception); return 0u; }
+        }
+
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate NativeResult CreateFunction(IntPtr user, IntPtr bytes, ulong count, uint debugDraw, out ulong playback,
             IntPtr error, ulong errorCapacity);
@@ -343,6 +369,8 @@ namespace LiberaFx.Unity
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate NativeResult PlaybackResult(IntPtr user, ulong playback);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint PlaybackValue(IntPtr user, ulong playback);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint ReadyFunction(IntPtr user);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate uint HasAssetFunction(IntPtr user, uint kind, IntPtr utf8, ulong length);
         // Static delegates stay reachable for the whole domain, so Core never calls a collected thunk.
         private static readonly CreateFunction CreateDelegate = CreateCallback;
         private static readonly PlaybackAction CommitDelegate = CommitCallback, ClearDebugDrawDelegate = ClearDebugDrawCallback,
@@ -350,6 +378,7 @@ namespace LiberaFx.Unity
         private static readonly PlaybackResult NaturalEndDelegate = NaturalEndCallback;
         private static readonly PlaybackValue FinishedDelegate = FinishedCallback, RenderCountDelegate = RenderCountCallback;
         private static readonly ReadyFunction ReadyDelegate = ReadyCallback;
+        private static readonly HasAssetFunction HasAssetDelegate = HasAssetCallback;
 
         [StructLayout(LayoutKind.Sequential, Pack = 8)]
         private struct NativeLimits { public uint StructSize, InstanceCapacity, RequestCapacity, Reserved; public ulong MaxOwnedBytes; }
@@ -364,6 +393,7 @@ namespace LiberaFx.Unity
             public PlaybackValue Finished, RenderCount;
             public PlaybackAction ClearDebugDraw, Release;
             public ReadyFunction Ready;
+            public HasAssetFunction HasAsset; // #141, appended: structSize covers it
         }
         [StructLayout(LayoutKind.Sequential, Pack = 8)]
         private struct NativeTarget { public ulong Generation, Slot; }

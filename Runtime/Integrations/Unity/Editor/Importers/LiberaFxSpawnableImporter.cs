@@ -17,13 +17,6 @@ namespace LiberaFx.Unity.Editor
         [SerializeField] private LiberaFxUnityMaterialBinding[] materialOverrides = Array.Empty<LiberaFxUnityMaterialBinding>();
 
         [Serializable]
-        private sealed class GuidLocalIdBinding
-        {
-            public string guid;
-            public long localId;
-        }
-
-        [Serializable]
         private sealed class ImportRenderMaterial
         {
             public string path;
@@ -146,31 +139,7 @@ namespace LiberaFx.Unity.Editor
 
         private static UnityEngine.Object LoadEngineObject(string identity, AssetImportContext context, out string assetPath)
         {
-            assetPath = null;
-            if (identity.StartsWith("Assets/", StringComparison.Ordinal) ||
-                identity.StartsWith("Packages/", StringComparison.Ordinal))
-            {
-                assetPath = identity;
-            }
-            else if (identity.StartsWith("{", StringComparison.Ordinal))
-            {
-                try
-                {
-                    var parsed = JsonUtility.FromJson<GuidLocalIdBinding>(identity);
-                    if (parsed != null && !string.IsNullOrEmpty(parsed.guid))
-                        assetPath = AssetDatabase.GUIDToAssetPath(parsed.guid);
-                }
-                catch (ArgumentException) { }
-            }
-            else
-            {
-                var colon = identity.IndexOf(':');
-                var guidPart = colon > 0 ? identity.Substring(0, colon) : identity;
-                if (Guid.TryParse(guidPart, out var parsedGuid) && parsedGuid != Guid.Empty)
-                    assetPath = AssetDatabase.GUIDToAssetPath(parsedGuid.ToString("N"));
-            }
-            if (string.IsNullOrEmpty(assetPath)) return null;
-            var obj = AssetDatabase.LoadMainAssetAtPath(assetPath);
+            var obj = LiberaFxEngineAssetIdentity.LoadInEditor(identity, out assetPath);
             if (obj != null && context != null) context.DependsOnSourceAsset(assetPath);
             return obj;
         }

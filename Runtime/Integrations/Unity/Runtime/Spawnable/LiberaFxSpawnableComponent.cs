@@ -128,6 +128,8 @@ namespace LiberaFx.Unity
         public bool IsRootFinished => rootFinished;
         public bool IsForceTerminated => effectForced;
         public bool IsPaused => paused && host != null && !rootFinished && !effectForced;
+        /// <summary>#141: this playback plays its asset's transferred package (development builds).</summary>
+        public bool IsPlayingAssetOverride { get; private set; }
         private bool paused;
         public double ElapsedTime => elapsed;
         public double RealElapsedTime => realElapsed;
@@ -298,7 +300,8 @@ namespace LiberaFx.Unity
         {
             UnityInstanceSession.RequireMainThread();
             if (!Application.isPlaying || manualPreviewTime || !effect || effect.PackageBytes == null) return NativeResult.NotReady;
-            return LiberaFxSharedSimulation.Prewarm(effect.PackageBytes, PreparedOptions);
+            // #141: warm what the next Play will create (the transferred package while the editor sent one).
+            return LiberaFxSharedSimulation.Prewarm(LiberaFxAssetOverride.PlayedPackage(effect.PackageBytes), PreparedOptions);
         }
         private void Awake()
         {
@@ -577,17 +580,19 @@ namespace LiberaFx.Unity
             }
 
             NativeSpawnableHost candidate = null;
+            // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
+            var packageBytes = LiberaFxAssetOverride.PlayedPackage(effect.PackageBytes, out var overridden);
             try
             {
                 var acquired = usePreparedHosts && Application.isPlaying && !manualPreviewTime
-                    ? LiberaFxSharedSimulation.Acquire(effect.PackageBytes, PreparedOptions, out candidate) : NativeResult.NotReady;
+                    ? LiberaFxSharedSimulation.Acquire(packageBytes, PreparedOptions, out candidate) : NativeResult.NotReady;
                 if (acquired == NativeResult.InsufficientWork) return Report(acquired, "Prepared host pool is full; increase its loading-time capacity.");
                 if (acquired != NativeResult.Ok && acquired != NativeResult.NotReady && acquired != NativeResult.UnsupportedBinary)
                     return Report(acquired, "Prepared host acquisition failed.");
                 if (runtimeProfile != null && !LiberaFxRuntimeProfile.SetText(runtimeProfile.text, out var profileError))
                     Debug.LogError("LIBERA FX profile " + runtimeProfile.name + ": " + profileError, this);
                 var profileTier = LiberaFxRuntimeProfile.Tier(UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount));
-                if (candidate == null) candidate = new NativeSpawnableHost(effect.PackageBytes,
+                if (candidate == null) candidate = new NativeSpawnableHost(packageBytes,
                     (uint)Math.Min(uint.MaxValue, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MaxActivePerTemplate, profileTier, (ulong)Math.Max(1, maxActivePerTemplate))),
                     LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MemoryPerTemplateKiB, profileTier, ulong.MaxValue) is var kib && kib != ulong.MaxValue
                         ? Math.Min(ulong.MaxValue / 1024, kib) * 1024 : (ulong)Math.Max(1024, memoryBudgetBytesPerTemplate),
@@ -596,9 +601,10 @@ namespace LiberaFx.Unity
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
                 SupplyPointSetMeshes(candidate);
-                var plan = Preflight(candidate, effect.PackageBytes);
+                var plan = Preflight(candidate, packageBytes, overridden);
 
                 host = candidate;
+                IsPlayingAssetOverride = overridden;
                 ownerThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
                 elapsed = 0;
                 realElapsed = 0;
@@ -717,10 +723,12 @@ namespace LiberaFx.Unity
             return NativeResult.Ok;
         }
 
-        private PlaybackPlan Preflight(NativeSpawnableHost candidate, byte[] packageBytes)
+        private PlaybackPlan Preflight(NativeSpawnableHost candidate, byte[] packageBytes, bool overridden)
         {
             var autoDestroyWhenIdle = ReadAutoDestroyWhenIdle(packageBytes);
             var bindings = new LiberaFxUnityBindingLookup(engineBindings, effect);
+            // A transferred package may name engine assets the asset's import never resolved.
+            if (overridden) LiberaFxAssetOverride.AddMissingBindings(bindings, packageBytes, engineBindings);
             var renderResult = candidate.GetRootPayload(
                 SpawnableTemplatePayloadKind.RenderConfiguration, out var render);
             var rootRender = GetPayload(renderResult, render);

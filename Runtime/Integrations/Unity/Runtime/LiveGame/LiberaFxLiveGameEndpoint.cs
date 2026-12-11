@@ -26,6 +26,13 @@ namespace LiberaFx.Unity
         {
             public int protocol = 1;
             public string session, sequence, operation, target, packageBase64, label, policy, debugOwner;
+            public string asset; // #141 asset-revoke: the asset GUID text
+        }
+        // #141: one transferred asset override the game holds (every response lists them).
+        [Serializable] public sealed class AssetOverride
+        {
+            public string asset, label;
+            public long bytes, revision;
         }
         [Serializable] public sealed class Instance
         {
@@ -38,6 +45,8 @@ namespace LiberaFx.Unity
             public int protocol = 1;
             public string session, sequence, result, error, target;
             public Instance[] instances;
+            public string asset; // #141: the asset an accepted asset-override or asset-revoke names
+            public AssetOverride[] overrides;
         }
 
         // Explicit setup for NEW inactive isolated test owner only.
@@ -65,6 +74,8 @@ namespace LiberaFx.Unity
                     engine, (ulong)engine.Length, (uint)Process.GetCurrentProcess().Id);
                 EndpointDirectory = Session.EndpointText(0);
                 if (opened != NativeResult.Ok) throw new InvalidOperationException(Session.EndpointText(1));
+                // #141: transferred asset overrides outlive this endpoint; the marker shows them until the game exits.
+                LiberaFxAssetOverride.StartMarker();
             }
             catch (Exception error) { LastError = error.Message; Teardown(); }
         }

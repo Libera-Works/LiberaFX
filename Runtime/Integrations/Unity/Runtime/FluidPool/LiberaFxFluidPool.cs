@@ -43,7 +43,7 @@ namespace LiberaFx.Unity
         {
             if (package == null) throw new ArgumentNullException(nameof(package));
             if (package.PackageBytes == null || package.PackageBytes.Length == 0) throw new ArgumentException("The package has no bytes.", nameof(package));
-            var keys = ReadKeys(package.PackageBytes);
+            var keys = ReadKeys(LiberaFxAssetOverride.PlayedPackage(package.PackageBytes)); // #141: what the next effect plays
             if (keys.Count == 0) return 0;
             Hook();
             RefreshCapacity();
