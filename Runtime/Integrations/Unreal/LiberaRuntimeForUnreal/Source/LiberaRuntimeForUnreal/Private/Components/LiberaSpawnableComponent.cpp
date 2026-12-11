@@ -85,6 +85,19 @@ int64 ULiberaSpawnableComponent::GetDebuggerGeneration() const
     return NativeHost && !DebugJobPending() ? static_cast<int64>(NativeHost->debugGeneration()) : 0;
 }
 
+namespace
+{
+// #88: the component's choice, else the project's Topology Backend.
+liberafx::TopologyBackend HostTopologyBackend(ELiberaTopologyBackendChoice choice)
+{
+    auto backend = GetDefault<ULiberaTopologySettings>()->TopologyBackend;
+    if (choice == ELiberaTopologyBackendChoice::Parent) backend = ELiberaTopologyBackend::Parent;
+    if (choice == ELiberaTopologyBackendChoice::ComputeOnly) backend = ELiberaTopologyBackend::ComputeOnly;
+    return backend == ELiberaTopologyBackend::ComputeOnly ? liberafx::TopologyBackend::ComputeOnly
+                                                          : liberafx::TopologyBackend::Parent;
+}
+}
+
 auto ULiberaSpawnableComponent::AttachExecutionDebugger(int64 generation, FGuid containerId,
     int64 instanceId, const FString& invitation) -> ELiberaRuntimeResult
 {
@@ -228,13 +241,7 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     options.eventCapacity = static_cast<std::size_t>(FMath::Max(1, EventCapacity));
     options.instructionBudget = static_cast<std::size_t>(FMath::Max(1, InstructionBudget));
     ApplyLiberaRuntimeProfile(options);
-    {
-        auto backend = GetDefault<ULiberaTopologySettings>()->TopologyBackend;
-        if (TopologyBackend == ELiberaTopologyBackendChoice::Parent) backend = ELiberaTopologyBackend::Parent;
-        if (TopologyBackend == ELiberaTopologyBackendChoice::ComputeOnly) backend = ELiberaTopologyBackend::ComputeOnly;
-        options.topologyBackend = backend == ELiberaTopologyBackend::ComputeOnly ? liberafx::TopologyBackend::ComputeOnly
-                                                                                 : liberafx::TopologyBackend::Parent;
-    }
+    options.topologyBackend = HostTopologyBackend(TopologyBackend);
     auto host = liberafx::host::PlaybackHost{};
     const auto registry = LiberaNativeNodeSnapshot();
     const auto projectNodes = registry->ProjectDescriptors();
@@ -704,6 +711,7 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
     options.host.memoryBudgetBytesPerTemplate =
         static_cast<std::size_t>(FMath::Max<int64>(1024, MemoryBudgetBytesPerTemplate));
     ApplyLiberaRuntimeProfile(options.host);
+    options.host.topologyBackend = HostTopologyBackend(TopologyBackend);
     if (!registry->policies.IsEmpty())
     {
         options.host.customNodePolicies.assign(registry->policies.GetData(),

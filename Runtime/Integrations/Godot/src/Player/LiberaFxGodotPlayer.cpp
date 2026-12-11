@@ -112,15 +112,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         liberafx::profile::apply(*runtimeProfile_, qualityTier_ >= 0 ? static_cast<liberafx::HostQualityTier>(qualityTier_)
             : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High), options);
     }
-    {
-        auto backend = static_cast<std::int64_t>(topologyBackend_);
-        if (backend < 0)
-        {
-            auto* settings = godot::ProjectSettings::get_singleton();
-            backend = settings ? static_cast<std::int64_t>(settings->get_setting(kLbTopologyBackendSetting, 0)) : 0;
-        }
-        options.topologyBackend = backend == 1 ? liberafx::TopologyBackend::ComputeOnly : liberafx::TopologyBackend::Parent;
-    }
+    options.topologyBackend = hostTopologyBackend();
     const auto projectNodes = liberafx::host::projectNodes();
     if (projectNodes.policyCount && !projectNodes.policies)
     {
@@ -208,6 +200,17 @@ LiberaSharedEffectWorld* LiberaSharedEffectWorld::of(Node& node)
     return found;
 }
 
+liberafx::TopologyBackend LiberaEffectPlayer::hostTopologyBackend() const
+{
+    auto backend = static_cast<std::int64_t>(topologyBackend_);
+    if (backend < 0)
+    {
+        auto* settings = godot::ProjectSettings::get_singleton();
+        backend = settings ? static_cast<std::int64_t>(settings->get_setting(kLbTopologyBackendSetting, 0)) : 0;
+    }
+    return backend == 1 ? liberafx::TopologyBackend::ComputeOnly : liberafx::TopologyBackend::Parent;
+}
+
 int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capacity, int workers)
 {
     if (!Thread::is_main_thread() || !is_inside_tree()) { return code(Result::InvalidArgument); }
@@ -225,6 +228,7 @@ int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capaci
         options.host.customNodePolicies.assign(registry.policies, registry.policies + registry.policyCount);
     }
     options.capacity = static_cast<std::size_t>(capacity); options.preparationWorkers = static_cast<std::size_t>(workers);
+    options.host.topologyBackend = hostTopologyBackend();
     const auto played = playedPackage(bytes); // #141: warm what the next play will create
     const auto result = shared_world()->prepared.prepare(played.bytes, played.count, options);
     return code(result);

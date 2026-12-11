@@ -430,6 +430,7 @@ private:
     mutable uint64_t hostQualitySerial_ = 0;
     int qualityTier_ = -1;
     int topologyBackend_ = -1;
+    liberafx::TopologyBackend hostTopologyBackend() const; // the player's choice, else the project setting
     bool skipUnseenDraws_ = true;
     uint8_t reportedDrops_ = 0; // #109/#128: counters (LbStatistics.h) already warned about
     // #128 (LiberaFxGodotPlayerStatistics.cpp): report the engine's costs and counts to the host, warn once per counter.
