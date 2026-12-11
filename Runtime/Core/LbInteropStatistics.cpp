@@ -12,9 +12,9 @@ using namespace liberafx::interop_detail;
 static_assert(LIBERA_STATISTICS_COUNTER_COUNT == liberafx::limits::kCounterCount,
     "LIBERA_STATISTICS_* must follow the counters of Assets/Limits/Limits.json");
 static_assert(LIBERA_STATISTICS_COUNTER_COUNT <= LIBERA_STATISTICS_COUNTER_SLOTS, "grow the counter slots");
-static_assert(sizeof(LiberaEffectStatistics) == 248, "LiberaEffectStatistics layout is ABI");
+static_assert(sizeof(LiberaEffectStatistics) == 256, "LiberaEffectStatistics layout is ABI");
 static_assert(sizeof(LiberaSystemStatistics) == 72, "LiberaSystemStatistics layout is ABI");
-static_assert(sizeof(LiberaEngineStatistics) == 48, "LiberaEngineStatistics layout is ABI");
+static_assert(sizeof(LiberaEngineStatistics) == 56, "LiberaEngineStatistics layout is ABI");
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statistics(
     LiberaSpawnableHostHandle host, LiberaEffectStatistics* statistics) {
@@ -41,6 +41,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statistics(
     out.gpuTimeNs = values.engine.gpuTimeNs;
     out.vertices = values.engine.vertices;
     out.renderBytes = values.engine.renderBytes;
+    out.instances = values.engine.instances;
     out.gpuTimeValid = values.engine.gpuTimeValid ? 1u : 0u;
     std::copy(values.counters.begin(), values.counters.end(), out.counters);
     const auto bytes = std::min<uint32_t>(statistics->structSize, sizeof(out));
@@ -94,6 +95,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_report_engine_statistics(
     report.gpuTimeNs = in.gpuTimeNs;
     report.vertices = in.vertices;
     report.renderBytes = in.renderBytes;
+    report.instances = in.instances;
     report.gpuTimeValid = in.gpuTimeValid != 0;
     native->reportEngineStatistics(report);
     return LIBERA_OK;

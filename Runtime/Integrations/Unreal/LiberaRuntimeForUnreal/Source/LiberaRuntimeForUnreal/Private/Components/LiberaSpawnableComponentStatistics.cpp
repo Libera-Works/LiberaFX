@@ -1,0 +1,104 @@
+// ULiberaSpawnableComponent limits and costs (#128, docs/design/limits-and-costs.md). After each frame the component
+// reports what only Unreal knows to the host (GPU particle slots, CPU instances and render bytes) and the render data
+// builds skipped as not visible, warns once per counter with the limit behind it, and feeds the LiberaFX stat group
+// ("stat LiberaFX"). GPU time is engine-wide ("stat gpu": LiberaFX GPU Simulate, Render Graph, Fluid 3D); per effect
+// GPU time is not measured (limit gpu-time-per-effect).
+#include "LiberaSpawnableComponentPrivate.h"
+
+#include "Stats/Stats.h"
+#include "liberafx/LbStatistics.h"
+#include "liberafx/gpu/LbGpuParticleLayout.h"
+
+DECLARE_STATS_GROUP(TEXT("LiberaFX"), STATGROUP_LiberaFX, STATCAT_Advanced);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Effects"), STAT_LiberaFxEffects, STATGROUP_LiberaFX);
+DECLARE_FLOAT_COUNTER_STAT(TEXT("CPU advance (ms)"), STAT_LiberaFxCpuMs, STATGROUP_LiberaFX);
+DECLARE_DWORD_COUNTER_STAT(TEXT("CPU particles"), STAT_LiberaFxCpuParticles, STATGROUP_LiberaFX);
+DECLARE_DWORD_COUNTER_STAT(TEXT("CPU particle KiB"), STAT_LiberaFxCpuKiB, STATGROUP_LiberaFX);
+DECLARE_DWORD_COUNTER_STAT(TEXT("GPU particle slots"), STAT_LiberaFxGpuCapacity, STATGROUP_LiberaFX);
+DECLARE_DWORD_COUNTER_STAT(TEXT("GPU particle KiB"), STAT_LiberaFxGpuKiB, STATGROUP_LiberaFX);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Instances submitted"), STAT_LiberaFxInstances, STATGROUP_LiberaFX);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Work dropped or skipped"), STAT_LiberaFxDrops, STATGROUP_LiberaFX);
+
+void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
+{
+    auto engine = liberafx::EngineStatistics{};
+    auto visibilitySkips = uint64{};
+    if (RenderState)
+    {
+        auto logical = 0, primitives = 0, opaque = 0, cpuBatches = 0, liveCpu = 0, allocated = 0;
+        auto submitted = uint64{};
+        RenderState->GetNativeRenderSubmissionStats(logical, primitives, opaque, cpuBatches, liveCpu, allocated, submitted);
+        engine.instances = uint64(FMath::Max(liveCpu, 0));
+        engine.renderBytes = submitted;
+        RenderState->GpuCapacity(engine.gpuCapacity);
+        engine.gpuBytes = engine.gpuCapacity * liberafx::gpu::kGpuParticleStrideBytes;
+        auto built = int64{}, skipped = int64{};
+        auto skipping = 0;
+        RenderState->GetDrawVisibility(built, skipped, skipping);
+        visibilitySkips = uint64(FMath::Max<int64>(skipped, 0));
+    }
+    host.reportEngineStatistics(engine);
+    // The render state counts since playback began; the host keeps the sum, so add only what is new.
+    if (visibilitySkips < ReportedVisibilitySkips) ReportedVisibilitySkips = 0;
+    static_cast<void>(host.addEngineCount(liberafx::StatisticsCounter::VisibilitySkips, visibilitySkips - ReportedVisibilitySkips));
+    ReportedVisibilitySkips = visibilitySkips;
+
+    auto statistics = liberafx::EffectStatistics{};
+    if (host.statistics(statistics) != liberafx::Result::Ok) return;
+    auto drops = uint64{};
+    for (auto index = size_t{}; index < statistics.counters.size(); ++index)
+    {
+        const auto& entry = liberafx::limits::kCounters[index];
+        drops += statistics.counters[index];
+        // #109: warn once per counter when this effect first drops or truncates work; it keeps running.
+        if (statistics.counters[index] == 0 || FCStringAnsi::Strcmp(entry.kind, "skip") == 0 || index >= 8 ||
+            (ReportedDrops & (1u << index)))
+            continue;
+        ReportedDrops |= uint8(1u << index);
+        const auto* limit = liberafx::findLimit(entry.limit);
+        UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: %s: %llu [limit %s: %s]"), *GetPathName(), ANSI_TO_TCHAR(entry.title),
+            statistics.counters[index], ANSI_TO_TCHAR(entry.limit),
+            limit ? ANSI_TO_TCHAR(liberafx::limitClassName(limit->limitClass)) : TEXT(""));
+    }
+    INC_DWORD_STAT(STAT_LiberaFxEffects);
+    INC_FLOAT_STAT_BY(STAT_LiberaFxCpuMs, float(double(statistics.advanceLastNs) / 1e6));
+    INC_DWORD_STAT_BY(STAT_LiberaFxCpuParticles, uint32(statistics.cpuParticles));
+    INC_DWORD_STAT_BY(STAT_LiberaFxCpuKiB, uint32(statistics.cpuBytes / 1024));
+    INC_DWORD_STAT_BY(STAT_LiberaFxGpuCapacity, uint32(engine.gpuCapacity));
+    INC_DWORD_STAT_BY(STAT_LiberaFxGpuKiB, uint32(engine.gpuBytes / 1024));
+    INC_DWORD_STAT_BY(STAT_LiberaFxInstances, uint32(engine.instances));
+    INC_DWORD_STAT_BY(STAT_LiberaFxDrops, uint32(drops));
+}
+
+bool ULiberaSpawnableComponent::GetEffectStatistics(FLiberaEffectStatistics& Out) const
+{
+    Out = FLiberaEffectStatistics{};
+    if (!NativeHost) return false;
+    auto statistics = liberafx::EffectStatistics{};
+    if (NativeHost->statistics(statistics) != liberafx::Result::Ok) return false;
+    const auto milliseconds = [](uint64 ns) { return double(ns) / 1e6; };
+    Out.AdvanceCount = int64(statistics.advanceCount);
+    Out.CpuMsLast = milliseconds(statistics.advanceLastNs);
+    Out.CpuMsMax = milliseconds(statistics.advanceMaxNs);
+    Out.CpuMsAverage = statistics.advanceCount ? milliseconds(statistics.advanceTotalNs) / double(statistics.advanceCount) : 0.0;
+    Out.Systems = int32(statistics.systems);
+    Out.CpuParticles = int64(statistics.cpuParticles);
+    Out.CpuCapacity = int64(statistics.cpuCapacity);
+    Out.CpuBytes = int64(statistics.cpuBytes);
+    Out.GpuCapacity = int64(statistics.engine.gpuCapacity);
+    Out.GpuBytes = int64(statistics.engine.gpuBytes);
+    Out.Instances = int64(statistics.engine.instances);
+    Out.RenderBytes = int64(statistics.engine.renderBytes);
+    for (auto index = size_t{}; index < statistics.counters.size(); ++index)
+    {
+        const auto& entry = liberafx::limits::kCounters[index];
+        auto& counter = Out.Counters.AddDefaulted_GetRef();
+        counter.Id = ANSI_TO_TCHAR(entry.id);
+        counter.Value = int64(statistics.counters[index]);
+        counter.Kind = ANSI_TO_TCHAR(entry.kind);
+        counter.Limit = ANSI_TO_TCHAR(entry.limit);
+        const auto* limit = liberafx::findLimit(entry.limit);
+        counter.LimitClass = limit ? ANSI_TO_TCHAR(liberafx::limitClassName(limit->limitClass)) : TEXT("");
+    }
+    return true;
+}

@@ -40,8 +40,9 @@ struct EngineStatistics final {
     std::uint64_t gpuCapacity = 0;   // GPU particle slots allocated
     std::uint64_t gpuBytes = 0;      // GPU buffers and textures owned by the effect (particles, fluids)
     std::uint64_t gpuTimeNs = 0;     // GPU time of the last frame (valid only when gpuTimeValid)
-    std::uint64_t vertices = 0;      // vertices submitted for drawing in the last frame
+    std::uint64_t vertices = 0;      // vertices Libera built in the last frame (ribbons, metaballs)
     std::uint64_t renderBytes = 0;   // CPU-side render data (instance buffers, meshes)
+    std::uint64_t instances = 0;     // sprite and model instances submitted in the last frame
     bool gpuTimeValid = false;
 };
 

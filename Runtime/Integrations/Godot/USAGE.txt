@@ -125,6 +125,13 @@ Named Game I/O is available for packages:
   through the matching container's port table, never through root indices.
 * read_value(node_uuid) reads root-program node values for either playback
   mode. Spawned child instance values are not currently exposed by this node.
+* get_effect_statistics() (#128, docs/site/limits-and-costs.md) returns the
+  effect's costs: cpu_ms_last/max/average, cpu_particles, cpu_capacity,
+  cpu_bytes, gpu_capacity, gpu_bytes (GPU particle buffers and fluid grids),
+  vertices (ribbons), instances, systems (per CPU Particle system) and
+  counters (id -> value, kind, limit, limit_class). The first drop or
+  truncation of each counter logs one warning naming its limit. Add
+  liberafx_statistics_overlay.gd to a CanvasLayer for an on-screen list.
 * get_render_stats() reports this player's current CPU package submissions:
   render_server_instances, cpu_multimesh_batches, cpu_mirrored_model_batches,
   cpu_mirrored_model_members, effect_scope_nodes and

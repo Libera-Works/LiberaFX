@@ -192,6 +192,8 @@ void LiberaEffectPlayer::_bind_methods()
 #endif
     godot::ClassDB::bind_method(godot::D_METHOD("get_render_stats"),
         &LiberaEffectPlayer::get_render_stats);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_effect_statistics"),
+        &LiberaEffectPlayer::get_effect_statistics);
     godot::ClassDB::bind_method(godot::D_METHOD("get_playback_generation"),
         &LiberaEffectPlayer::get_playback_generation);
     godot::ClassDB::bind_method(godot::D_METHOD("set_gpu_spawn_per_second", "value"),

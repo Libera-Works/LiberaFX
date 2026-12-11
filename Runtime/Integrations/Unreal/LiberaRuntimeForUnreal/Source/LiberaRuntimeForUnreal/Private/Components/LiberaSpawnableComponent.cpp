@@ -645,21 +645,7 @@ void ULiberaSpawnableComponent::CompleteSharedFrame(liberafx::SpawnableHost* cur
     DrainEvents();
     if (HostGeneration != generation) return;
     if (bForceTerminated) return;
-    {
-        // #109 counted drops: warn once per kind when an effect first drops work, then keep running.
-        const auto Drops = current->cpuParticleDrops();
-        const uint64 Counts[3] = { Drops.spawns, Drops.events, Drops.signals };
-        static const TCHAR* Kinds[3] = { TEXT("particle spawns (capacity)"), TEXT("particle events (queue)"), TEXT("particle signals (queue)") };
-        for (int32 Kind = 0; Kind < 3; ++Kind)
-        {
-            if (Counts[Kind] != 0 && !(ReportedDrops & (1u << Kind)))
-            {
-                ReportedDrops |= 1u << Kind;
-                UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: dropped %llu %s. Raise the capacity or lower the rate."),
-                    *GetPathName(), Counts[Kind], Kinds[Kind]);
-            }
-        }
-    }
+    ReportStatistics(*current); // #128: engine costs, counted drops and the LiberaFX stat group
     for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
     {
         result = current->advance(RealTimeSeconds, deltaTime);

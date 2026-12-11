@@ -61,6 +61,13 @@ void FLiberaSpawnableRenderState::GetDrawVisibility(int64& built, int64& skipped
     skippingDraws = int32(Impl->Visibility.skippingDraws());
 }
 
+void FLiberaSpawnableRenderState::GpuCapacity(uint64& capacity) const
+{
+    for (const auto& instance : Impl->Instances)
+        for (const auto& gpu : instance->Gpu)
+            if (gpu) capacity += uint64(FMath::Max(gpu->GetParticleCapacity(), 0));
+}
+
 void FLiberaSpawnableRenderState::FImpl::FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind,
     FLiberaNativePrimitiveSortInfo& info) const
 {

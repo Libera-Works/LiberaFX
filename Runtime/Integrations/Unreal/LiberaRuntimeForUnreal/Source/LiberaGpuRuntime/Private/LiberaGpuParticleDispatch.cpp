@@ -2,6 +2,9 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuConstraints.h"
 
+// #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
+DECLARE_GPU_STAT_NAMED(LiberaFxGpuSimulate, TEXT("LiberaFX GPU Simulate"));
+
 auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
     const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner,
     const FLiberaGpuParticleResources* copySource) -> bool
@@ -228,6 +231,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         auto dispatch = [&](uint32 start, uint32 count)
         {
             RDG_EVENT_SCOPE(graph, "LiberaGpu.Simulate");
+            RDG_GPU_STAT_SCOPE(graph, LiberaFxGpuSimulate);
             auto parameters = graph.AllocParameters<FLiberaGpuInterpreterCS::FParameters>();
             auto fieldMappings = TArray<FVector4f>{};
             fieldMappings.Init(FVector4f(0, 0, 0, 0), FLiberaGpuEffectValues::FieldMappingsRowCount);

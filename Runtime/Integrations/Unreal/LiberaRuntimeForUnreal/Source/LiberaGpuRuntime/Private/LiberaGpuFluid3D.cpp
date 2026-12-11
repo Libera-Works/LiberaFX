@@ -2,6 +2,9 @@
 #include "LiberaGpuFluid3D.h"
 #include "LiberaGpuState.h"
 
+// #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
+DECLARE_GPU_STAT_NAMED(LiberaFxGpuFluid3D, TEXT("LiberaFX GPU Fluid 3D"));
+
 void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double delta, const TArray<uint32>* worldFieldWords,
     FLiberaGpuFieldReadback* readback, const TCHAR* profileName, FLiberaGpuFluidFieldReadback* fluidField)
 {
@@ -36,6 +39,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
 {
     using namespace liberafx::gpu;
     RDG_EVENT_SCOPE(graph, "LiberaFluid3D");
+    RDG_GPU_STAT_SCOPE(graph, LiberaFxGpuFluid3D);
     // The first step after Play: the pooled grids are cleared (a reused set holds the last play).
     const auto first = !Started;
     Started = true;

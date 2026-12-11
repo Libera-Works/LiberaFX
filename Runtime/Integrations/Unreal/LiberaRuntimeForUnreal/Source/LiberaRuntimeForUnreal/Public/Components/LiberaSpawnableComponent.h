@@ -522,6 +522,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
     int32 GetGpuInstanceCount() const;
 
+    /** #128 limits and costs: CPU time, particles, memory and every counter with the limit behind it
+        (docs/site/limits-and-costs.md). False when nothing plays. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
+    bool GetEffectStatistics(FLiberaEffectStatistics& Statistics) const;
+
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Debugger")
     int64 GetDebuggerGeneration() const;
 
@@ -589,7 +594,10 @@ private:
     FLiberaSkeletalPoseRuntimePtr SkeletalPoseState;
     uint64 DebugPackageIdentity = 0;
     uint64 HostGeneration = 0;
-    uint8 ReportedDrops = 0; // #109: kinds of counted drops already reported for this component
+    uint8 ReportedDrops = 0; // #109/#128: counters (LbStatistics.h) already warned about for this component
+    uint64 ReportedVisibilitySkips = 0;
+    // #128 (LiberaSpawnableComponentStatistics.cpp): engine report to the host, once-per-counter warnings, stat group.
+    void ReportStatistics(liberafx::SpawnableHost& host);
     bool bStopping = false;
     bool bSourceInitialAdvancePending = false;
     bool bForceTerminated = false;

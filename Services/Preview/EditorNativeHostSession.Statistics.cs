@@ -9,7 +9,7 @@ public sealed record NativeSystemStatistics(Guid SystemId, uint Scopes, ulong Pa
 /// <summary>One effect's statistics (LiberaEffectStatistics); Counters follow Assets/Limits/Limits.json "counters".</summary>
 public sealed record NativeEffectStatistics(uint Systems, uint Scopes, ulong CpuParticles, ulong CpuCapacity, ulong CpuBytes,
     ulong AdvanceCount, ulong AdvanceLastNs, ulong AdvanceMaxNs, ulong AdvanceTotalNs,
-    ulong GpuCapacity, ulong GpuBytes, ulong GpuTimeNs, bool GpuTimeValid, ulong Vertices, ulong RenderBytes,
+    ulong GpuCapacity, ulong GpuBytes, ulong GpuTimeNs, bool GpuTimeValid, ulong Vertices, ulong RenderBytes, ulong Instances,
     IReadOnlyList<ulong> Counters, IReadOnlyList<NativeSystemStatistics> SystemList);
 
 // #128 limits and costs: the statistics C ABI of the editor's native host (docs/design/limits-and-costs.md).
@@ -31,7 +31,7 @@ public sealed partial class EditorNativeHostSession
             system.DroppedSpawns, system.DroppedEvents, system.DroppedSignals)).ToArray();
         return new(effect.Systems, effect.Scopes, effect.CpuParticles, effect.CpuCapacity, effect.CpuBytes,
             effect.AdvanceCount, effect.AdvanceLastNs, effect.AdvanceMaxNs, effect.AdvanceTotalNs,
-            effect.GpuCapacity, effect.GpuBytes, effect.GpuTimeNs, effect.GpuTimeValid != 0, effect.Vertices, effect.RenderBytes,
+            effect.GpuCapacity, effect.GpuBytes, effect.GpuTimeNs, effect.GpuTimeValid != 0, effect.Vertices, effect.RenderBytes, effect.Instances,
             effect.Counters.Take((int)Math.Min(effect.CounterCount, (uint)effect.Counters.Length)).ToArray(), list);
     }
 
@@ -41,7 +41,7 @@ public sealed partial class EditorNativeHostSession
         public uint StructSize, Systems, Scopes, CounterCount;
         public ulong CpuParticles, CpuCapacity, CpuBytes;
         public ulong AdvanceCount, AdvanceLastNs, AdvanceMaxNs, AdvanceTotalNs;
-        public ulong GpuCapacity, GpuBytes, GpuTimeNs, Vertices, RenderBytes;
+        public ulong GpuCapacity, GpuBytes, GpuTimeNs, Vertices, RenderBytes, Instances;
         public uint GpuTimeValid, Reserved;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public ulong[] Counters;
     }

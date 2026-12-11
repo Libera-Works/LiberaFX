@@ -1,0 +1,119 @@
+// LiberaEffectPlayer limits and costs (#128, docs/design/limits-and-costs.md). After each frame the player reports
+// what only Godot knows to the host (GPU particle slots and bytes, fluid bytes, ribbon vertices, CPU instances) and
+// adds the counts it makes itself (fluids dropped by the memory cap, render data builds skipped as not visible).
+// get_effect_statistics() returns the host's statistics with every counter and the limit behind it. Godot reports
+// no GPU time per effect: RenderingDevice timestamps cover whole frames (limit gpu-time-per-effect).
+#include "LiberaFxGodotPlayer.h"
+
+#include "liberafx/LbStatistics.h"
+
+#include <godot_cpp/variant/utility_functions.hpp>
+#include <string_view>
+
+namespace liberafx::godot_adapter {
+
+namespace {
+auto integer(const godot::Dictionary& stats, const char* key) -> std::uint64_t
+{
+    const auto value = stats.get(key, 0);
+    const auto number = static_cast<std::int64_t>(value);
+    return number > 0 ? static_cast<std::uint64_t>(number) : 0u;
+}
+} // namespace
+
+void LiberaEffectPlayer::report_statistics(liberafx::SpawnableHost& host)
+{
+    auto engine = EngineStatistics{};
+    auto visibilitySkips = std::uint64_t{}, fluidDrops = std::uint64_t{};
+    if (playback_ && playback_->renderer)
+    {
+        const auto stats = playback_->renderer->renderStats();
+        engine.vertices = integer(stats, "ribbon_vertices");
+        engine.instances = integer(stats, "cpu_particle_active_records");
+        visibilitySkips += integer(stats, "draw_skips");
+    }
+    if (playback_ && playback_->gpu)
+    {
+        playback_->gpu->costs(engine.gpuCapacity, engine.gpuBytes, fluidDrops);
+        auto built = std::int64_t{}, skipped = std::int64_t{}, skipping = std::int64_t{};
+        playback_->gpu->drawVisibilityTotals(built, skipped, skipping);
+        visibilitySkips += skipped > 0 ? static_cast<std::uint64_t>(skipped) : 0u;
+    }
+    host.reportEngineStatistics(engine);
+    // The renderers count since this playback began; the host keeps the sum, so add only what is new.
+    if (visibilitySkips < reportedVisibilitySkips_) reportedVisibilitySkips_ = 0;
+    if (fluidDrops < reportedFluidDrops_) reportedFluidDrops_ = 0;
+    static_cast<void>(host.addEngineCount(StatisticsCounter::VisibilitySkips, visibilitySkips - reportedVisibilitySkips_));
+    static_cast<void>(host.addEngineCount(StatisticsCounter::FluidDrops, fluidDrops - reportedFluidDrops_));
+    reportedVisibilitySkips_ = visibilitySkips;
+    reportedFluidDrops_ = fluidDrops;
+
+    // #109: warn once per counter when this effect first drops work; it keeps running. The warning names the limit.
+    auto statistics = EffectStatistics{};
+    if (host.statistics(statistics) != Result::Ok) return;
+    for (auto index = std::size_t{}; index < statistics.counters.size(); ++index)
+    {
+        const auto& entry = limits::kCounters[index];
+        if (statistics.counters[index] == 0 || std::string_view(entry.kind) == "skip" || index >= 8 ||
+            (reportedDrops_ & (1u << index)))
+            continue;
+        reportedDrops_ |= static_cast<uint8_t>(1u << index);
+        const auto* limit = findLimit(entry.limit);
+        godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": ", entry.title, ": ",
+            static_cast<int64_t>(statistics.counters[index]),
+            limit ? godot::String(" [limit ") + limit->id + ": " + limitClassName(limit->limitClass) + "]" : godot::String());
+    }
+}
+
+godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const
+{
+    auto result = godot::Dictionary{};
+    if (!playback_ || !playback_->packageHost) return result;
+    auto statistics = EffectStatistics{};
+    auto systems = std::vector<SystemStatistics>{};
+    if (playback_->packageHost->statistics(statistics, &systems) != Result::Ok) return result;
+    const auto milliseconds = [](std::uint64_t ns) { return static_cast<double>(ns) / 1e6; };
+    result["advance_count"] = static_cast<int64_t>(statistics.advanceCount);
+    result["cpu_ms_last"] = milliseconds(statistics.advanceLastNs);
+    result["cpu_ms_max"] = milliseconds(statistics.advanceMaxNs);
+    result["cpu_ms_average"] = statistics.advanceCount ? milliseconds(statistics.advanceTotalNs) / statistics.advanceCount : 0.0;
+    result["cpu_particles"] = static_cast<int64_t>(statistics.cpuParticles);
+    result["cpu_capacity"] = static_cast<int64_t>(statistics.cpuCapacity);
+    result["cpu_bytes"] = static_cast<int64_t>(statistics.cpuBytes);
+    result["gpu_capacity"] = static_cast<int64_t>(statistics.engine.gpuCapacity);
+    result["gpu_bytes"] = static_cast<int64_t>(statistics.engine.gpuBytes);
+    result["gpu_time_ms"] = statistics.engine.gpuTimeValid ? milliseconds(statistics.engine.gpuTimeNs) : -1.0;
+    result["vertices"] = static_cast<int64_t>(statistics.engine.vertices);
+    result["instances"] = static_cast<int64_t>(statistics.engine.instances);
+    auto list = godot::Array{};
+    for (const auto& system : systems)
+    {
+        auto item = godot::Dictionary{};
+        item["system_id"] = uuidString(system.id.data());
+        item["scopes"] = static_cast<int64_t>(system.scopes);
+        item["particles"] = static_cast<int64_t>(system.particles);
+        item["capacity"] = static_cast<int64_t>(system.capacity);
+        item["bytes"] = static_cast<int64_t>(system.bytes);
+        item["dropped_spawns"] = static_cast<int64_t>(system.droppedSpawns);
+        item["dropped_events"] = static_cast<int64_t>(system.droppedEvents);
+        item["dropped_signals"] = static_cast<int64_t>(system.droppedSignals);
+        list.append(item);
+    }
+    result["systems"] = list;
+    auto counters = godot::Dictionary{};
+    for (auto index = std::size_t{}; index < statistics.counters.size(); ++index)
+    {
+        const auto& entry = limits::kCounters[index];
+        auto item = godot::Dictionary{};
+        item["value"] = static_cast<int64_t>(statistics.counters[index]);
+        item["kind"] = entry.kind;
+        item["limit"] = entry.limit;
+        const auto* limit = findLimit(entry.limit);
+        item["limit_class"] = limit ? limitClassName(limit->limitClass) : "";
+        counters[entry.id] = item;
+    }
+    result["counters"] = counters;
+    return result;
+}
+
+} // namespace liberafx::godot_adapter

@@ -65,6 +65,12 @@ func run() -> void:
 	check(int(away.draw_skips) - int(stats.draw_skips) >= 8, "out of view: the skip count increases")
 	check(int(away.draws_skipping) == 2, "out of view: both cards skipping")
 	check(states(player).has("skipped (not visible)"), "out of view: state skipped (not visible)")
+	# #128: the skips reach the effect statistics, with no limit (a skip is not a loss).
+	var effect: Dictionary = player.get_effect_statistics()
+	var skips: Dictionary = effect.counters.visibilitySkips
+	check(int(skips.value) >= 8 and String(skips.limit).is_empty(), "statistics count the skips (%s)" % skips)
+	check(int(effect.advance_count) > 0 and float(effect.cpu_ms_max) >= 0.0, "statistics time the advances (%s)" % effect)
+	check(int(effect.counters.cpuSpawns.value) == 0, "statistics: nothing dropped")
 
 	# Back in view: built again in the first frame.
 	camera.look_at_from_position(Vector3(0, 0.3, 10), Vector3.ZERO)

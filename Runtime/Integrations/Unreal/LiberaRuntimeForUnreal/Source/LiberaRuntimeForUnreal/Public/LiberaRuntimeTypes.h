@@ -124,6 +124,79 @@ struct FLiberaGameIoEvent
     TArray<double> Values;
 };
 
+/** #128 one counter of an effect (drops, truncations, skips) and the limit that caused it. */
+USTRUCT(BlueprintType)
+struct FLiberaStatisticsCounter
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    FString Id;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 Value = 0;
+
+    /** "drop", "truncation" or "skip". */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    FString Kind;
+
+    /** The limit id in Limits.json, and its class: temporary limit, feature not available yet or real constraint. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    FString Limit;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    FString LimitClass;
+};
+
+/** #128 limits and costs of one playing effect (docs/site/limits-and-costs.md). */
+USTRUCT(BlueprintType)
+struct FLiberaEffectStatistics
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 AdvanceCount = 0;
+
+    /** Core CPU time of the last advance, the slowest and the average, in milliseconds. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    double CpuMsLast = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    double CpuMsMax = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    double CpuMsAverage = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int32 Systems = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 CpuParticles = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 CpuCapacity = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 CpuBytes = 0;
+
+    /** GPU particle slots (the live GPU count is not read back: limit gpu-particle-counts). */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 GpuCapacity = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 GpuBytes = 0;
+
+    /** Sprite and model instances and CPU-side render bytes submitted in the last frame. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 Instances = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 RenderBytes = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    TArray<FLiberaStatisticsCounter> Counters;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLiberaEvaluationCompleted,
     ELiberaRuntimeResult, Result, double, TimeSeconds);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLiberaSpawnableHostEvent,

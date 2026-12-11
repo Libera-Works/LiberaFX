@@ -72,6 +72,8 @@ public:
     auto advance(SpawnableHost& host, double elapsed, double delta, godot::String& error) -> Result;
     void synchronizePresentation(bool exiting = false);
     auto isEmpty() const noexcept -> bool;
+    // #128: grid bytes of the running fluids (added to bytes) and every fluid the pool cap dropped (added to dropped).
+    void costs(std::uint64_t& bytes, std::uint64_t& dropped) const noexcept;
     auto outputTexture(const FluidNodeId& node, const FluidNodeId& container,
         GeneratorInstanceId instance, bool fields = false, bool straight = false) const -> godot::Ref<godot::Texture2D>;
     auto fieldMapping(const FluidNodeId& node, const FluidNodeId& container, GeneratorInstanceId instance,

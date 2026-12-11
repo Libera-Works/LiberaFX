@@ -309,6 +309,9 @@ public:
     bool get_detect_camera_cut() const { return detectCameraCut_; }
 
     godot::Dictionary get_render_stats() const;
+    // #128 limits and costs: CPU time, particles, bytes, GPU capacity and bytes, vertices, instances, per system and
+    // every counter with the limit that caused it (docs/site/limits-and-costs.md).
+    godot::Dictionary get_effect_statistics() const;
 
     void _process(double delta) override;
     void _exit_tree() override
@@ -414,8 +417,10 @@ private:
     uint64_t hostQualitySerial_ = 0;
     int qualityTier_ = -1;
     bool skipUnseenDraws_ = true;
-    uint8_t reportedDrops_ = 0; // #109: kinds of counted drops already reported
-    void report_drops(const liberafx::SpawnableHost& host);
+    uint8_t reportedDrops_ = 0; // #109/#128: counters (LbStatistics.h) already warned about
+    // #128 (LiberaFxGodotPlayerStatistics.cpp): report the engine's costs and counts to the host, warn once per counter.
+    void report_statistics(liberafx::SpawnableHost& host);
+    std::uint64_t reportedVisibilitySkips_ = 0, reportedFluidDrops_ = 0;
     String runtimeProfilePath_;
     std::optional<liberafx::profile::RuntimeProfile> runtimeProfile_;
     NodePath menuCameraPath_;

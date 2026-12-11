@@ -82,7 +82,7 @@ void hostStatistics()
 
     // The engine's report replaces the previous one; engine counters add up; runtime counters cannot be faked.
     auto report = EngineStatistics{};
-    report.gpuCapacity = 4096; report.gpuBytes = 1 << 20; report.vertices = 400; report.gpuTimeNs = 12000;
+    report.gpuCapacity = 4096; report.gpuBytes = 1 << 20; report.vertices = 400; report.gpuTimeNs = 12000; report.instances = 9;
     report.gpuTimeValid = true;
     host->reportEngineStatistics(report);
     assert(host->addEngineCount(StatisticsCounter::FluidDrops, 2) == Result::Ok);
@@ -91,7 +91,7 @@ void hostStatistics()
     assert(host->addEngineCount(StatisticsCounter::CpuSpawns, 1) == Result::InvalidArgument);
     assert(host->addEngineCount(StatisticsCounter::Count, 1) == Result::InvalidArgument);
     assert(host->statistics(stats) == Result::Ok);
-    assert(stats.engine.gpuCapacity == 4096 && stats.engine.vertices == 400 && stats.engine.gpuTimeValid);
+    assert(stats.engine.gpuCapacity == 4096 && stats.engine.vertices == 400 && stats.engine.instances == 9 && stats.engine.gpuTimeValid);
     assert(stats.counters[static_cast<std::size_t>(StatisticsCounter::FluidDrops)] == 2);
     assert(stats.counters[static_cast<std::size_t>(StatisticsCounter::VisibilitySkips)] == 6);
     assert(stats.counters[static_cast<std::size_t>(StatisticsCounter::CpuSpawns)] == 0);

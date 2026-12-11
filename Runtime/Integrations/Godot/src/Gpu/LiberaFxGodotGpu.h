@@ -73,6 +73,9 @@ public:
     void setSkipUnseenDraws(bool skip) noexcept;
     auto drawVisibility() const -> godot::Array;
     void drawVisibilityTotals(std::int64_t& built, std::int64_t& skipped, std::int64_t& skipping) const;
+    // #128 (LiberaFxGodotGpuStatistics.cpp): GPU particle slots and buffer bytes of the live emitters and fluids
+    // (added to capacity and bytes) and every fluid the pool cap dropped (added to fluidDrops).
+    void costs(std::uint64_t& capacity, std::uint64_t& bytes, std::uint64_t& fluidDrops) const noexcept;
     auto bindProceduralMaterials(ProceduralPackageRenderer& procedural) -> Result;
     // #131, main thread after advance: every GPU sprite renderer under a Render Texture target submits its instance
     // buffers and material to its slot (LiberaFxGodotGpuRenderTargets.cpp); hidden or stopped ones draw nothing.

@@ -52,6 +52,8 @@ public:
     // #135 (LiberaSpawnableRenderVisibility.cpp): render data builds and skips summed over every renderer card.
     void GetDrawVisibility(int64& built, int64& skipped, int32& skippingDraws) const;
     int32 GpuCount() const;
+    // #128 (LiberaSpawnableRenderVisibility.cpp): GPU particle slots of every GPU effect (added to capacity).
+    void GpuCapacity(uint64& capacity) const;
     void ClearPreviewDebugDraw();
 
 private:

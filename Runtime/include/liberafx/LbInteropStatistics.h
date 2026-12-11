@@ -49,8 +49,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectStatistics {
     uint64_t gpuCapacity;   /* engine report: GPU particle slots */
     uint64_t gpuBytes;      /* engine report: GPU buffers and textures of the effect */
     uint64_t gpuTimeNs;     /* engine report: GPU time of the last frame, when gpuTimeValid */
-    uint64_t vertices;      /* engine report: vertices submitted in the last frame */
+    uint64_t vertices;      /* engine report: vertices Libera built in the last frame (ribbons, metaballs) */
     uint64_t renderBytes;   /* engine report: CPU-side render data */
+    uint64_t instances;     /* engine report: sprite and model instances submitted in the last frame */
     uint32_t gpuTimeValid;
     uint32_t reserved;
     uint64_t counters[LIBERA_STATISTICS_COUNTER_SLOTS];
@@ -76,6 +77,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEngineStatistics {
     uint64_t gpuTimeNs;
     uint64_t vertices;
     uint64_t renderBytes;
+    uint64_t instances;
 } LiberaEngineStatistics;
 
 /* statistics->structSize must be at least 8. */

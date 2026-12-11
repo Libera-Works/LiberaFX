@@ -70,6 +70,8 @@ public:
     auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;
     auto advance(SpawnableHost& host, double elapsed, double delta, godot::String& error) -> Result;
     auto isEmpty() const noexcept -> bool;
+    // #128: grid bytes of the running fluids (added to bytes) and every fluid the pool cap dropped (added to dropped).
+    void costs(std::uint64_t& bytes, std::uint64_t& dropped) const noexcept;
     // GPU particle volume fields: the producer's Published grid and the consumer mapping rows
     // (rows 0-2: consumer simulation space to the normalized domain; row 3: W, H, D, cells).
     auto published(const Fluid3DNodeId& node, const Fluid3DNodeId& container, GeneratorInstanceId instance) const -> godot::RID;

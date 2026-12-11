@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
+namespace LiberaFx.Unity
+{
+    // #128 limits and costs (docs/design/limits-and-costs.md, liberafx/LbInteropStatistics.h).
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeEffectStatistics
+    {
+        public uint structSize, systems, scopes, counterCount;
+        public ulong cpuParticles, cpuCapacity, cpuBytes;
+        public ulong advanceCount, advanceLastNs, advanceMaxNs, advanceTotalNs;
+        public ulong gpuCapacity, gpuBytes, gpuTimeNs, vertices, renderBytes, instances;
+        public uint gpuTimeValid, reserved;
+        public fixed ulong counters[16];
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct NativeEngineStatistics
+    {
+        public uint structSize, gpuTimeValid;
+        public ulong gpuCapacity, gpuBytes, gpuTimeNs, vertices, renderBytes, instances;
+    }
+
+    /// <summary>One counter of an effect (drops, truncations, skips) and the limit that caused it.</summary>
+    public readonly struct LiberaFxStatisticsCounter
+    {
+        public LiberaFxStatisticsCounter(string id, ulong value, string kind, string limit, string limitClass)
+        {
+            Id = id; Value = value; Kind = kind; Limit = limit; LimitClass = limitClass;
+        }
+
+        public string Id { get; }
+        public ulong Value { get; }
+        /// <summary>drop, truncation or skip.</summary>
+        public string Kind { get; }
+        /// <summary>The limit id in Limits.json ("" when none).</summary>
+        public string Limit { get; }
+        /// <summary>temporary limit, feature not available yet or real constraint.</summary>
+        public string LimitClass { get; }
+    }
+
+    /// <summary>#128 limits and costs of one playing effect (docs/site/limits-and-costs.md).</summary>
+    public sealed class LiberaFxEffectStatistics
+    {
+        public ulong AdvanceCount { get; internal set; }
+        /// <summary>Core CPU time of the last advance, the slowest and the average, in milliseconds.</summary>
+        public double CpuMsLast { get; internal set; }
+        public double CpuMsMax { get; internal set; }
+        public double CpuMsAverage { get; internal set; }
+        public uint Systems { get; internal set; }
+        public ulong CpuParticles { get; internal set; }
+        public ulong CpuCapacity { get; internal set; }
+        public ulong CpuBytes { get; internal set; }
+        /// <summary>Sprite and model instances submitted in the last frame.</summary>
+        public ulong Instances { get; internal set; }
+        public ulong RenderBytes { get; internal set; }
+        public IReadOnlyList<LiberaFxStatisticsCounter> Counters { get; internal set; } = Array.Empty<LiberaFxStatisticsCounter>();
+    }
+
+    /// <summary>One entry of the limit registry (Assets/Limits/Limits.json in the editor).</summary>
+    public readonly struct LiberaFxLimit
+    {
+        public LiberaFxLimit(string id, string limitClass, string title, string value)
+        {
+            Id = id; LimitClass = limitClass; Title = title; Value = value;
+        }
+
+        public string Id { get; }
+        public string LimitClass { get; }
+        public string Title { get; }
+        public string Value { get; }
+    }
+
+    public static unsafe class LiberaFxLimits
+    {
+        public static string ClassName(uint value) => value switch
+        {
+            0 => "temporary limit",
+            1 => "feature not available yet",
+            _ => "real constraint"
+        };
+
+        /// <summary>Every limit of the runtime's registry.</summary>
+        public static IReadOnlyList<LiberaFxLimit> All()
+        {
+            var count = StatisticsInterop.libera_limit_count();
+            var list = new List<LiberaFxLimit>((int)count);
+            for (var index = 0u; index < count; ++index)
+            {
+                if (StatisticsInterop.libera_limit_info(index, out var id, out var limitClass, out var title, out var value) != NativeResult.Ok)
+                    continue;
+                list.Add(new LiberaFxLimit(Marshal.PtrToStringAnsi(id), ClassName(limitClass), Marshal.PtrToStringAnsi(title),
+                    Marshal.PtrToStringAnsi(value)));
+            }
+            return list;
+        }
+
+        internal static LiberaFxStatisticsCounter Counter(uint index, ulong value)
+        {
+            if (StatisticsInterop.libera_statistics_counter_info(index, out var id, out var kind, out var limit, out _) != NativeResult.Ok)
+                return new LiberaFxStatisticsCounter(index.ToString(), value, "", "", "");
+            var limitId = Marshal.PtrToStringAnsi(limit) ?? "";
+            var limitClass = "";
+            if (limitId.Length != 0)
+                foreach (var entry in All())
+                    if (entry.Id == limitId) { limitClass = entry.LimitClass; break; }
+            return new LiberaFxStatisticsCounter(Marshal.PtrToStringAnsi(id), value, Marshal.PtrToStringAnsi(kind), limitId, limitClass);
+        }
+    }
+
+    internal static unsafe class StatisticsInterop
+    {
+#if UNITY_IOS && !UNITY_EDITOR
+        private const string Library = "__Internal";
+#else
+        private const string Library = "liberafx_native";
+#endif
+        public const uint VisibilitySkips = 6;
+        public const uint FluidDrops = 5;
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_statistics(ulong host, NativeEffectStatistics* statistics);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_report_engine_statistics(ulong host, NativeEngineStatistics* values);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_add_engine_count(ulong host, uint counter, ulong count);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern uint libera_limit_count();
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_limit_info(uint index, out IntPtr id, out uint limitClass, out IntPtr title, out IntPtr value);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_statistics_counter_info(uint counter, out IntPtr id, out IntPtr kind, out IntPtr limit, out byte engine);
+    }
+
+    public sealed unsafe partial class NativeInstance
+    {
+        public partial class NativeSpawnableHostBase
+        {
+            internal NativeResult ReadStatistics(out NativeEffectStatistics statistics)
+            {
+                var values = new NativeEffectStatistics { structSize = (uint)sizeof(NativeEffectStatistics) };
+                var result = StatisticsInterop.libera_spawnable_host_statistics(Alive, &values);
+                statistics = values;
+                return result;
+            }
+
+            internal NativeResult ReportEngineStatistics(NativeEngineStatistics values)
+            {
+                values.structSize = (uint)sizeof(NativeEngineStatistics);
+                return StatisticsInterop.libera_spawnable_host_report_engine_statistics(Alive, &values);
+            }
+
+            internal NativeResult AddEngineCount(uint counter, ulong count) =>
+                StatisticsInterop.libera_spawnable_host_add_engine_count(Alive, counter, count);
+        }
+    }
+}

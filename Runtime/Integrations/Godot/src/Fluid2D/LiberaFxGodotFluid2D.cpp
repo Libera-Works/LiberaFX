@@ -150,6 +150,7 @@ struct PackageFluid2DRenderer::Impl {
     RenderingServer* server = nullptr;
     std::uint64_t reservedBytes = 0;
     bool reportedDrop = false;
+    std::uint64_t droppedCount = 0; // #128: every dropped fluid, for the effect statistics
 
     // A grid set refused by the pool cap (#123): output stays null and the fluid does not run.
     auto createState(const Fluid2DProgram& program, std::unique_ptr<FluidState>& output,
@@ -172,6 +173,7 @@ struct PackageFluid2DRenderer::Impl {
                     ". Raise fluidMemoryMiB or use smaller grids.");
             }
             reportedDrop = true;
+            ++droppedCount;
             detail = String{};
             return Result::Ok;
         }
@@ -644,6 +646,12 @@ void PackageFluid2DRenderer::synchronizePresentation(bool exiting)
         impl_->server->instance_set_visible(state->drawItem,
             world.is_valid() && ownerVisible && scope->is_visible_in_tree());
     }
+}
+
+void PackageFluid2DRenderer::costs(std::uint64_t& bytes, std::uint64_t& dropped) const noexcept
+{
+    bytes += impl_->reservedBytes;
+    dropped += impl_->droppedCount;
 }
 
 auto PackageFluid2DRenderer::isEmpty() const noexcept -> bool
