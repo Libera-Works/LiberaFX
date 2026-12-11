@@ -109,7 +109,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 
 Core は描画コールを渡しません。渡すのは **データと規則** です。
 
-- スコープごとの **レンダー設定**（レンダラーごとの種類、ブレンド、マテリアルの識別子、テクスチャ、Render Graph、スプライトアニメーション、モデル、リボンの設定）は、パッケージから UTF-8 の JSON で取れます（C ABI では `copy_root_payload` / `copy_template_payload`、C++ では `renderConfiguration`）。いまは各アダプターが自分でパースしています。
+- スコープごとの **レンダー設定**（レンダラーごとの種類、ブレンド、マテリアルの識別子、テクスチャ、Render Graph、スプライトアニメーション、モデル、リボンの設定）は、パッケージから UTF-8 の JSON で取れます（C ABI では `copy_root_payload` / `copy_template_payload`、C++ では `renderConfiguration`）。自分でパースせず、**`describeRender`**（`LbDrawDescription.h`）か **`libera_render_describe`**（`LbInteropDrawDescription.h`）に渡してください。レンダラーごとの記述が、共通の規則を適用した状態で返ります。Target とその Sort Group の Global Order、順番、検査済みのバウンズ、ブレンド、メタボールの設定、Render Graph（読み込み済み。レンダラーの種類が必要とする出力の位置つき）、マテリアルのスロット・テクスチャ・入力、Model レンダラーでは Material ピンを合成したあとのモデル。壊れた値や範囲外の値は、JSON の場所を示すメッセージつきのエラーになり、黙って既定値に戻ることはありません。
 - **粒**：`cpuParticleRead` / `libera_spawnable_host_scoped_cpu_particle_read` で、生きている粒（位置、色、サイズ、回転、カスタムデータ）をページ単位で読みます。
 - **Render Graph**：レンダラーごとに評価器を作り（`LbRenderGraph.h`、`libera_render_graph_*`）、ビューとコンテキストを設定して、粒ごとに評価します。マテリアルが読むインスタンスごとの値（向き、サイズ、色、最大 32 のカスタムチャンネル）ができます。
 
@@ -175,7 +175,7 @@ GPU パーティクルは、エフェクトごとにシェーダーをコンパ�
 
 次の部分はまだ Core で共通化されていないので、新しいアダプターでも書き直す必要があります。Core へ移す最初の候補です。
 
-- **レンダー設定と GPU プログラムの JSON** は、アダプターごとに別々にパースしています。描画の記述を返す Core のパーサーや C ABI はありません。
+- **GPU プログラムの JSON**（GPU レンダラーの割り当てとトポロジーの描画）は、まだアダプターごとにパースしています。レンダー設定は Core が記述します。組み込みの 3 つのアダプターは、`describeRender` へ移る途中なので、まだ自前のレンダー設定の読み取りを持っています。
 - **カメラのビュー**（ビューごとのプロパティの約束とカメラカットの判定）、**発生終了の切り詰め**、**持ち主の不連続**、**`QueueRejected` の再試行**、**描画順とバウンズ** の発行は、同じ規則で各アダプターに実装されています。
 - **ライブプレビュー** は、エディターが組み込み 3 エンジンのパッケージプレビューの機能名を名指ししています。4 つ目のエンジンは、エディターを変えないとパッケージプレビューを使えません。**Live Game**（動いているゲームのデバッグ）は Unity と Unreal にだけあり、Core に共通の通信路はありません。
 - Unreal のビルドは、ファイルごとのラッパーで Core をコンパイルします。Core に `.cpp` を足したらラッパーも足してください（CMake のビルドだけでは足りないことに気づけません）。`-DLIBERAFX_CXX_STANDARD=20` でビルドすると、C++20 でだけ壊れる箇所を Unreal のビルドより先に見つけられます。

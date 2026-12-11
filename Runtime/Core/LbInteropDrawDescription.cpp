@@ -1,0 +1,338 @@
+// #139 draw descriptions through the C ABI (liberafx/LbInteropDrawDescription.h).
+#if defined(LIBERA_INTEROP_BUILD)
+#include "liberafx/LbInteropDrawDescription.h"
+#include "liberafx/LbDrawDescription.h"
+
+#include <algorithm>
+#include <cstring>
+#include <new>
+#include <string>
+#include <vector>
+
+struct LiberaRenderDescription final {
+    liberafx::draw::RenderDescription description;
+};
+
+namespace {
+using namespace liberafx::draw;
+
+template <typename T>
+auto copyOut(const T& full, T* out) -> LiberaResult
+{
+    if (!out || out->structSize < sizeof(std::uint32_t)) return LIBERA_INVALID_ARGUMENT;
+    const auto size = std::min<std::uint32_t>(out->structSize, sizeof(T));
+    std::memcpy(out, &full, size);
+    out->structSize = size;
+    return LIBERA_OK;
+}
+
+auto copyBytes(const void* data, std::size_t size, std::size_t element, void* destination, std::uint64_t capacity,
+    std::uint64_t* outCount) -> LiberaResult
+{
+    if (!outCount) return LIBERA_INVALID_ARGUMENT;
+    *outCount = size;
+    if (size == 0) return LIBERA_OK;
+    if (!destination || capacity < size) return LIBERA_INSUFFICIENT_WORK;
+    std::memcpy(destination, data, size * element);
+    return LIBERA_OK;
+}
+
+auto copyText(const std::string& text, std::uint8_t* destination, std::uint64_t capacity, std::uint64_t* outCount)
+    -> LiberaResult
+{
+    return copyBytes(text.data(), text.size(), 1, destination, capacity, outCount);
+}
+
+auto find(LiberaRenderDescriptionHandle handle, std::uint32_t index) -> const Draw*
+{
+    return handle && index < handle->description.draws.size() ? &handle->description.draws[index] : nullptr;
+}
+
+auto inputs(const Draw& draw, std::uint32_t list) -> const std::vector<Input>*
+{
+    if (list == LIBERA_DRAW_LIST_INPUTS) return &draw.inputs;
+    if (list == LIBERA_DRAW_LIST_MODEL_INPUTS && draw.model) return &draw.model->inputs;
+    return nullptr;
+}
+auto materials(const Draw& draw, std::uint32_t list) -> const std::vector<MaterialSlot>*
+{
+    if (list == LIBERA_DRAW_LIST_MATERIALS) return &draw.materials;
+    if (list == LIBERA_DRAW_LIST_MODEL_MATERIALS && draw.model) return &draw.model->materials;
+    return nullptr;
+}
+auto textures(const Draw& draw, std::uint32_t list) -> const std::vector<Texture>*
+{
+    if (list == LIBERA_DRAW_LIST_TEXTURES) return &draw.textures;
+    if (list == LIBERA_DRAW_LIST_MODEL_TEXTURES && draw.model) return &draw.model->textures;
+    return nullptr;
+}
+} // namespace
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_describe(const uint8_t* json, uint64_t byteCount, uint32_t includePreview,
+    LiberaRenderDescriptionHandle* outDescription, char* message, uint64_t messageCapacity)
+{
+    if (!outDescription) return LIBERA_INVALID_ARGUMENT;
+    *outDescription = nullptr;
+    if (message && messageCapacity) message[0] = '\0';
+    if (!json || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    auto* handle = new (std::nothrow) LiberaRenderDescription{};
+    if (!handle) return LIBERA_OUT_OF_MEMORY;
+    auto error = DescribeError{};
+    const auto result = describeRender(json, static_cast<std::size_t>(byteCount), handle->description,
+        includePreview != 0, &error);
+    if (result != liberafx::Result::Ok)
+    {
+        delete handle;
+        if (message && messageCapacity)
+        {
+            const auto length = std::min<std::size_t>(error.message.size(), static_cast<std::size_t>(messageCapacity - 1));
+            std::memcpy(message, error.message.data(), length);
+            message[length] = '\0';
+        }
+        return static_cast<LiberaResult>(result);
+    }
+    *outDescription = handle;
+    return LIBERA_OK;
+}
+
+void LIBERA_INTEROP_CALL libera_render_description_destroy(LiberaRenderDescriptionHandle description)
+{
+    delete description;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_info(
+    LiberaRenderDescriptionHandle description, LiberaRenderDescriptionInfo* info)
+{
+    if (!description) return LIBERA_INVALID_HANDLE;
+    auto full = LiberaRenderDescriptionInfo{};
+    full.structSize = sizeof(full);
+    full.drawCount = static_cast<std::uint32_t>(description->description.draws.size());
+    full.sortGroupCount = static_cast<std::uint32_t>(std::min<std::size_t>(description->description.sortGroups.size(), 16));
+    for (auto index = 0u; index < full.sortGroupCount; ++index)
+        full.sortGroupGlobalOrder[index] = description->description.sortGroups[index];
+    return copyOut(full, info);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_render_view(
+    LiberaRenderDescriptionHandle description, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount)
+{
+    if (!description) return LIBERA_INVALID_HANDLE;
+    return copyText(description->description.renderView, destination, capacity, outByteCount);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
+    LiberaRenderDescriptionHandle description, uint32_t index, LiberaDrawInfo* info)
+{
+    const auto* draw = find(description, index);
+    if (!draw) return description ? LIBERA_INVALID_ARGUMENT : LIBERA_INVALID_HANDLE;
+    auto full = LiberaDrawInfo{};
+    full.structSize = sizeof(full);
+    full.kind = static_cast<std::uint32_t>(draw->kind);
+    std::memcpy(full.nodeId, draw->nodeId.data(), 16);
+    full.flags = (draw->drawMatrix ? LIBERA_DRAW_HAS_DRAW_MATRIX : 0u) |
+        (draw->spriteAnimation ? LIBERA_DRAW_HAS_SPRITE_ANIMATION : 0u) |
+        (draw->proceduralTexture ? LIBERA_DRAW_HAS_PROCEDURAL_TEXTURE : 0u) |
+        (draw->proceduralMaterial ? LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL : 0u) |
+        (draw->proceduralModel ? LIBERA_DRAW_HAS_PROCEDURAL_MODEL : 0u) |
+        (draw->frameBlend ? LIBERA_DRAW_FRAME_BLEND : 0u) |
+        (draw->model && draw->model->billboard ? LIBERA_DRAW_MODEL_BILLBOARD : 0u) |
+        (draw->renderGraph ? LIBERA_DRAW_HAS_RENDER_GRAPH : 0u);
+    full.targetKind = static_cast<std::uint32_t>(draw->target.kind);
+    full.slotBlend = static_cast<std::uint32_t>(draw->target.blend);
+    full.sortGroup = draw->target.group;
+    full.globalOrder = draw->target.globalOrder;
+    full.order = draw->target.order;
+    full.boundsMode = static_cast<std::uint32_t>(draw->bounds.mode);
+    full.boundsPadding = draw->bounds.padding;
+    for (auto lane = 0u; lane < 3; ++lane)
+    {
+        full.boundsCenter[lane] = draw->bounds.center[lane];
+        full.boundsExtent[lane] = draw->bounds.extent[lane];
+    }
+    full.blend = static_cast<std::uint32_t>(draw->blend);
+    if (draw->spriteAnimation)
+    {
+        full.spriteAnimationVersion = draw->spriteAnimation->version;
+        full.spriteAnimationPartCount = draw->spriteAnimation->partCount;
+    }
+    for (auto slot = 0u; slot < 6; ++slot) full.renderSlots[slot] = draw->renderSlots[slot];
+    full.drawScale = draw->drawScale;
+    full.textSize = draw->textSize;
+    full.metaballIsoLevel = static_cast<float>(draw->metaball.isoLevel);
+    full.metaballVoxelSize = static_cast<float>(draw->metaball.voxelSize);
+    full.metaballMaxGridResolution = draw->metaball.maxGridResolution;
+    if (draw->drawMatrix)
+        for (auto row = 0u; row < 4; ++row) std::memcpy(full.drawMatrixRows[row], (*draw->drawMatrix)[row].data(), 16);
+    if (draw->proceduralTexture) std::memcpy(full.proceduralTexture, draw->proceduralTexture->data(), 16);
+    if (draw->proceduralMaterial) std::memcpy(full.proceduralMaterial, draw->proceduralMaterial->data(), 16);
+    if (draw->proceduralModel) std::memcpy(full.proceduralModel, draw->proceduralModel->data(), 16);
+    return copyOut(full, info);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_string(LiberaRenderDescriptionHandle description,
+    uint32_t index, uint32_t which, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount)
+{
+    const auto* draw = find(description, index);
+    if (!draw) return description ? LIBERA_INVALID_ARGUMENT : LIBERA_INVALID_HANDLE;
+    static const std::string empty;
+    const auto& text = which == LIBERA_DRAW_STRING_MATERIAL ? draw->material
+        : which == LIBERA_DRAW_STRING_TARGET_SLOT ? draw->target.slot
+        : which == LIBERA_DRAW_STRING_TEXT ? draw->text
+        : which == LIBERA_DRAW_STRING_MODEL_ASSET && draw->model ? draw->model->assetPath : empty;
+    if (which > LIBERA_DRAW_STRING_MODEL_ASSET) return LIBERA_INVALID_ARGUMENT;
+    return copyText(text, destination, capacity, outByteCount);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_render_graph(LiberaRenderDescriptionHandle description,
+    uint32_t index, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount)
+{
+    const auto* draw = find(description, index);
+    if (!draw) return description ? LIBERA_INVALID_ARGUMENT : LIBERA_INVALID_HANDLE;
+    return copyBytes(draw->renderGraphBytes.data(), draw->renderGraphBytes.size(), 1, destination, capacity, outByteCount);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_list_count(
+    LiberaRenderDescriptionHandle description, uint32_t index, uint32_t list, uint32_t* outCount)
+{
+    const auto* draw = find(description, index);
+    if (!draw || !outCount) return description ? LIBERA_INVALID_ARGUMENT : LIBERA_INVALID_HANDLE;
+    auto count = std::size_t{};
+    if (const auto* items = inputs(*draw, list)) count = items->size();
+    else if (const auto* slots = materials(*draw, list)) count = slots->size();
+    else if (const auto* maps = textures(*draw, list)) count = maps->size();
+    else if (list == LIBERA_DRAW_LIST_SPRITE_ANIMATION) count = draw->spriteAnimation ? draw->spriteAnimation->values.size() : 0;
+    else if (list == LIBERA_DRAW_LIST_MATERIAL_CUSTOM_SLOTS) count = draw->materialCustomSlots.size();
+    else if (list == LIBERA_DRAW_LIST_RIBBON_POINTS) count = draw->ribbon ? draw->ribbon->points.size() : 0;
+    else if (list == LIBERA_DRAW_LIST_RIBBON_PROGRAM) count = draw->ribbon ? draw->ribbon->program.size() : 0;
+    else if (list > LIBERA_DRAW_LIST_RIBBON_PROGRAM) return LIBERA_INVALID_ARGUMENT;
+    *outCount = static_cast<std::uint32_t>(count);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_input(LiberaRenderDescriptionHandle description,
+    uint32_t index, uint32_t list, uint32_t item, LiberaDrawInput* input)
+{
+    const auto* draw = find(description, index);
+    const auto* items = draw ? inputs(*draw, list) : nullptr;
+    if (!items || item >= items->size()) return description ? LIBERA_INVALID_ARGUMENT : LIBERA_INVALID_HANDLE;
+    const auto& value = (*items)[item];
+    auto full = LiberaDrawInput{};
+    full.structSize = sizeof(full);
+    full.width = value.width;
+    full.sourceComponent = value.sourceComponent;
+    full.hasSource = value.source ? 1u : 0u;
+    if (value.source) std::memcpy(full.source, value.source->data(), 16);
+    for (auto lane = 0u; lane < 4; ++lane) full.defaults[lane] = value.defaults[lane];
+    full.parameterIndex = -1;
+    if (value.parameter)
+    {
+        full.hasParameter = 1;
+        full.parameterVector = value.parameter->vector ? 1u : 0u;
+        full.parameterSlot = value.parameter->slot;
+        full.parameterAssociation = value.parameter->association;
+        full.parameterIndex = value.parameter->index;
+    }
+    return copyOut(full, input);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_resource(LiberaRenderDescriptionHandle description,
+    uint32_t index, uint32_t list, uint32_t item, LiberaDrawResource* resource)
+{
+    const auto* draw = find(description, index);
+    if (!draw) return description ? LIBERA_INVALID_ARGUMENT : LIBERA_INVALID_HANDLE;
+    auto full = LiberaDrawResource{};
+    full.structSize = sizeof(full);
+    full.index = -1;
+    if (const auto* slots = materials(*draw, list))
+    {
+        if (item >= slots->size()) return LIBERA_INVALID_ARGUMENT;
+        full.slot = (*slots)[item].slot;
+    }
+    else if (const auto* maps = textures(*draw, list))
+    {
+        if (item >= maps->size()) return LIBERA_INVALID_ARGUMENT;
+        full.slot = (*maps)[item].slot;
+        full.association = (*maps)[item].association;
+        full.index = (*maps)[item].index;
+    }
+    else return LIBERA_INVALID_ARGUMENT;
+    return copyOut(full, resource);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_list_string(LiberaRenderDescriptionHandle description,
+    uint32_t index, uint32_t list, uint32_t item, uint32_t part, uint8_t* destination, uint64_t capacity,
+    uint64_t* outByteCount)
+{
+    const auto* draw = find(description, index);
+    if (!draw) return description ? LIBERA_INVALID_ARGUMENT : LIBERA_INVALID_HANDLE;
+    if (const auto* items = inputs(*draw, list))
+    {
+        if (item >= items->size() || part > 1) return LIBERA_INVALID_ARGUMENT;
+        const auto& value = (*items)[item];
+        static const std::string empty;
+        return copyText(part == 0 ? value.id : value.parameter ? value.parameter->name : empty, destination, capacity,
+            outByteCount);
+    }
+    if (const auto* slots = materials(*draw, list))
+    {
+        if (item >= slots->size() || part != 0) return LIBERA_INVALID_ARGUMENT;
+        return copyText((*slots)[item].path, destination, capacity, outByteCount);
+    }
+    if (const auto* maps = textures(*draw, list))
+    {
+        if (item >= maps->size() || part > 1) return LIBERA_INVALID_ARGUMENT;
+        return copyText(part == 0 ? (*maps)[item].name : (*maps)[item].path, destination, capacity, outByteCount);
+    }
+    return LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_values(LiberaRenderDescriptionHandle description,
+    uint32_t index, uint32_t list, void* destination, uint64_t capacity, uint64_t* outCount)
+{
+    const auto* draw = find(description, index);
+    if (!draw) return description ? LIBERA_INVALID_ARGUMENT : LIBERA_INVALID_HANDLE;
+    switch (list)
+    {
+    case LIBERA_DRAW_LIST_SPRITE_ANIMATION:
+    {
+        static const std::vector<double> none;
+        const auto& values = draw->spriteAnimation ? draw->spriteAnimation->values : none;
+        return copyBytes(values.data(), values.size(), sizeof(double), destination, capacity, outCount);
+    }
+    case LIBERA_DRAW_LIST_MATERIAL_CUSTOM_SLOTS:
+        return copyBytes(draw->materialCustomSlots.data(), draw->materialCustomSlots.size(), sizeof(std::int32_t),
+            destination, capacity, outCount);
+    case LIBERA_DRAW_LIST_RIBBON_POINTS:
+        if (!draw->ribbon) return copyBytes(nullptr, 0, 1, destination, capacity, outCount);
+        return copyBytes(draw->ribbon->points.data(), draw->ribbon->points.size(), sizeof(LiberaRibbonPoint),
+            destination, capacity, outCount);
+    case LIBERA_DRAW_LIST_RIBBON_PROGRAM:
+        if (!draw->ribbon) return copyBytes(nullptr, 0, 1, destination, capacity, outCount);
+        return copyBytes(draw->ribbon->program.data(), draw->ribbon->program.size(), 1, destination, capacity, outCount);
+    default:
+        return LIBERA_INVALID_ARGUMENT;
+    }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_ribbon(
+    LiberaRenderDescriptionHandle description, uint32_t index, LiberaDrawRibbon* ribbon)
+{
+    const auto* draw = find(description, index);
+    if (!draw || !draw->ribbon) return description ? LIBERA_INVALID_ARGUMENT : LIBERA_INVALID_HANDLE;
+    const auto& definition = *draw->ribbon;
+    auto full = LiberaDrawRibbon{};
+    full.structSize = sizeof(full);
+    full.history = definition.history ? 1u : 0u;
+    full.particles = definition.particles ? 1u : 0u;
+    full.crossRibbon = definition.crossRibbon ? 1u : 0u;
+    full.capacity = definition.capacity;
+    full.hasSourceDrawRows = definition.hasSourceDrawRows ? 1u : 0u;
+    full.field = definition.field;
+    full.maxAge = definition.maxAge;
+    std::memcpy(full.source, definition.source.data(), 16);
+    for (auto row = 0u; row < 4; ++row) std::memcpy(full.sourceDrawRows[row], definition.sourceDrawRows[row].data(), 16);
+    full.options = definition.options;
+    full.topology = definition.topology;
+    return copyOut(full, ribbon);
+}
+#endif

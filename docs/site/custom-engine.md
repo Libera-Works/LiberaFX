@@ -109,7 +109,7 @@ Ownership: ordinary calls are owner-thread only and never concurrent. A host may
 
 Core does not hand you draw calls; it hands you **data and rules**:
 
-- Each scope's **render configuration** (per renderer: kind, blend mode, material identity, textures, Render Graph, sprite animation, model, ribbon settings) comes from the package as UTF-8 JSON (`copy_root_payload` / `copy_template_payload` in the C ABI; `renderConfiguration` in C++). The adapters parse it themselves today.
+- Each scope's **render configuration** (per renderer: kind, blend mode, material identity, textures, Render Graph, sprite animation, model, ribbon settings) comes from the package as UTF-8 JSON (`copy_root_payload` / `copy_template_payload` in the C ABI; `renderConfiguration` in C++). Do not parse it: hand it to **`describeRender`** (`LbDrawDescription.h`) or **`libera_render_describe`** (`LbInteropDrawDescription.h`). You get one description per renderer with the shared rules already applied: the Target and its Sort Group's Global Order, the order rank, checked bounds, blend, metaball settings, the Render Graph (loaded, with the offsets of the outputs the renderer kind needs), material slots, textures and inputs, and for Model renderers the model after the Material pin merge. Malformed or out-of-range data is an error with a message naming the JSON path, never a silent fallback.
 - **Particles**: `cpuParticleRead` / `libera_spawnable_host_scoped_cpu_particle_read` pages through the live particles (position, colour, size, rotation, custom data).
 - **Render Graph**: create one evaluator per renderer (`LbRenderGraph.h`, `libera_render_graph_*`), set the view and context, and evaluate per particle. It produces the per-instance values your material reads: facing, size, colour and up to 32 custom channels.
 
@@ -175,7 +175,7 @@ A practical bring-up order: Core tests → play a CPU sprite fixture → owner m
 
 These parts are not yet shared through Core, so a new adapter has to write them again. They are the first candidates to move into Core:
 
-- **Render configuration and GPU program JSON** are parsed separately by each adapter; there is no Core parser or C ABI that returns draw descriptions.
+- **GPU program JSON** (GPU renderer bindings and topology draws) is still parsed by each adapter; render configurations are described by Core. The three built-in adapters still carry their own render configuration readers while they move to `describeRender`.
 - **Camera views** (the per-view property convention and camera-cut detection), **emission-end clamping**, **owner discontinuity**, the **`QueueRejected` retry**, and **draw order and bounds** submission are implemented in each adapter by the same rules.
 - **Live preview** names the three built-in engines' package-preview capabilities in the editor; a fourth engine cannot use package preview without an editor change. **Live Game** (debugging a running game) exists for Unity and Unreal only, with no shared transport in Core.
 - The Unreal build compiles Core through per-file wrappers. When you add a Core `.cpp`, add its wrapper too (the CMake build alone does not show a missing one); build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only breakage before the Unreal build does.

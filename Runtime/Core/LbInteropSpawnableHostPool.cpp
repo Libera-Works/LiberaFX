@@ -68,6 +68,16 @@ static auto createSpawnableHostPool(const uint8_t* bytes,uint64_t byteCount,
                 options.preparationWorkers = configuration->preparationWorkers;
                 options.host.eventCapacity = configuration->eventCapacity;
                 options.host.instructionBudget = configuration->instructionBudget;
+                if (configuration->reserved) return LIBERA_INVALID_ARGUMENT;
+                if (configuration->maxActivePerTemplate)
+                    options.host.maxActivePerTemplate = configuration->maxActivePerTemplate;
+                if (configuration->memoryBudgetBytesPerTemplate)
+                {
+                    if (configuration->memoryBudgetBytesPerTemplate > std::numeric_limits<std::size_t>::max())
+                        return LIBERA_INVALID_ARGUMENT;
+                    options.host.memoryBudgetBytesPerTemplate =
+                        static_cast<std::size_t>(configuration->memoryBudgetBytesPerTemplate);
+                }
             }
             if (journal)
             {

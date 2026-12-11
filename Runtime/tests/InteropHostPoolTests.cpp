@@ -29,6 +29,13 @@ void fixture(const char* path) {
     auto package=SpawnablePackage{};
     require(loadSpawnablePackage(bytes.data(),bytes.size(),package)==Result::Ok && package.cpuPrograms.size()>24,"Invalid CPU fixture.");
     std::array<std::uint8_t,16> id{}; std::copy_n(package.cpuPrograms.data()+8,16,id.data());
+    auto limited=LiberaSpawnableHostPoolOptions{1,1,128,10000,4,1,1024*1024};
+    LiberaSpawnableHostPoolHandle limitedPool=0;
+    require(libera_spawnable_host_pool_create(bytes.data(),bytes.size(),&limited,&limitedPool)==LIBERA_INVALID_ARGUMENT && !limitedPool,
+        "Pool accepted reserved options.");
+    limited.reserved=0;
+    check(libera_spawnable_host_pool_create(bytes.data(),bytes.size(),&limited,&limitedPool));
+    check(libera_spawnable_host_pool_release(limitedPool));
     auto options=LiberaSpawnableHostPoolOptions{3,2,128,10000};
     LiberaSpawnableHostPoolHandle pool=0; check(libera_spawnable_host_pool_create(bytes.data(),bytes.size(),&options,&pool));
     LiberaSpawnableHostPoolStats stats{}; check(libera_spawnable_host_pool_stats(pool,&stats));

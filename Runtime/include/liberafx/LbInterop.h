@@ -32,8 +32,12 @@ typedef uint64_t LiberaGeneratorPool;
 typedef uint64_t LiberaGeneratorInstance;
 typedef uint64_t LiberaSpawnableHostHandle;
 typedef uint64_t LiberaSpawnableHostPoolHandle;
-typedef struct LIBERA_INTEROP_ALIGN(4) LiberaSpawnableHostPoolOptions {
+/* maxActivePerTemplate and memoryBudgetBytesPerTemplate are the per-host limits libera_spawnable_host_create takes;
+   0 keeps the C++ defaults (32 and 4 MiB). */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostPoolOptions {
     uint32_t capacity, preparationWorkers, eventCapacity, instructionBudget;
+    uint32_t maxActivePerTemplate, reserved;
+    uint64_t memoryBudgetBytesPerTemplate;
 } LiberaSpawnableHostPoolOptions;
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaSpawnableHostPoolStats {
     uint32_t capacity, active, available, preparationWorkers;

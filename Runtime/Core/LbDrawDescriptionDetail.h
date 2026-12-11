@@ -1,0 +1,46 @@
+#pragma once
+
+// Internal to the draw description reader (LbDrawDescription.cpp, LbDrawDescriptionRibbon.cpp).
+
+#include "liberafx/LbDrawDescription.h"
+#include "liberafx/detail/LbJson.h"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace liberafx::draw::detail {
+
+struct Reader final {
+    DescribeError error;
+    std::vector<std::int32_t> sortGroups;
+
+    // Records the first failure; always returns false.
+    auto fail(std::string where, std::string what, Result result = Result::InvalidBinary) -> bool;
+
+    auto id(const json::Value& value, Id& out) const noexcept -> bool;
+    auto finite(const json::Value& value, double& out) const noexcept -> bool;
+    auto whole(const json::Value& value, std::int64_t low, std::int64_t high, std::int64_t& out) const noexcept -> bool;
+    auto decodeBase64(std::string_view text, std::vector<std::uint8_t>& out) const -> bool;
+
+    auto rows(const json::Value& value, std::string_view where, std::optional<std::array<Id, 4>>& out) -> bool;
+    auto optionalId(const json::Value& value, std::string_view where, std::optional<Id>& out) -> bool;
+    auto target(const json::Value& value, std::string_view where, Target& out) -> bool;
+    auto bounds(const json::Value& value, std::string_view where, Bounds fallback, Bounds& out) -> bool;
+    auto input(const json::Value& value, std::string_view where, Input& out) -> bool;
+    auto resources(const json::Value& item, std::string_view where, std::vector<MaterialSlot>& materials,
+        std::vector<Texture>& textures, std::vector<Input>& inputs) -> bool;
+    auto renderGraph(const json::Value& value, std::string_view where, Kind kind, Draw& draw) -> bool;
+    auto metaball(const json::Value& item, std::string_view where, Metaball& out) -> bool;
+};
+
+// The CPU Model Renderer's Material pin merge (see Model in LbDrawDescription.h).
+void mergeMaterialPin(Model& model, std::vector<MaterialSlot> materials, std::vector<Texture> textures,
+    std::vector<Input> inputs);
+
+// A Ribbon Draw scene node (LbDrawDescriptionRibbon.cpp).
+auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
+
+} // namespace liberafx::draw::detail

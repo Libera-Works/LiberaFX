@@ -1,0 +1,64 @@
+# Custom engine integration: what Core owns (#139)
+
+Status: in progress. User-facing page: `docs/site/custom-engine.md` (EN/JA); its "Known gaps" section lists what is
+still open and shrinks as items land.
+
+Goal: a fourth engine (an in-house engine, a console framework, a tool) integrates by writing glue only. Logic that
+the Unreal, Unity and Godot adapters each re-implement moves into Core, reachable from both the C++ API and the C ABI.
+
+## Rules
+
+- `liberafx_native` is built from Core sources only. No file under `Runtime/Integrations/` is compiled into it.
+- Core comments and headers describe engines as examples ("Unity today"), never as the owner of an API.
+- Every new C ABI struct that may grow starts with `uint32_t structSize` (set by the caller to `sizeof`); Core
+  writes only the fields that fit, so a host built against an older, shorter struct keeps working. C++ uses the same
+  struct where a struct is shared (decided 2026-12-11: one flat versioned POD per description, C++ and C ABI alike).
+- `LIBERAFX_CXX_STANDARD=20` builds Core and its tests as C++20, the way the Unreal plugin compiles it. Both 17 and 20
+  must stay green.
+
+## Done
+
+| Item | Where |
+|---|---|
+| GPU verification host interop moved from `Integrations/Unity/Native` into Core | `Core/LbInteropGpuVerification.cpp` |
+| Package metadata (target engine, version, template / Game I/O port counts, flags) | `libera_package_read_info`, `LbInteropPackage.h`; Unity importer uses it |
+| Pool options carry the per-host limits (`maxActivePerTemplate`, `memoryBudgetBytesPerTemplate`; 0 = default) | `LiberaSpawnableHostPoolOptions` |
+| C++20 build option | `Runtime/CMakeLists.txt` |
+| Core JSON reader (strict, escapes, depth 64) | `liberafx/detail/LbJson.h` |
+| Render configuration → draw descriptions, C++ and C ABI | `LbDrawDescription.h`, `LbInteropDrawDescription.h`; 313 fixture configurations pass |
+
+## C++ hooks without a C ABI (audit 2026-12-11)
+
+Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
+
+- Covered: quality (`set_quality`), parameter deltas (`apply_parameter_delta`), node parameters, Point Set freeze,
+  CPU particle events (root and scoped), Game I/O events and port names (root and instance), world Field sample /
+  grid / GPU data, worker safety and execution capabilities, execution debugging (`libera_spawnable_debug_*`),
+  effect worlds, pools, CPU topology journals.
+- Gap closed: pool creation could not set the per-host limits (above).
+- Not exposed on purpose: `simulationWorkEstimate` (used inside the effect world's scheduler), the coordinator and
+  journal internals behind `libera_spawnable_host_*_cpu_topology_*`, and the private `*Impl` methods.
+- Custom node registries reach the C ABI at build time (`LIBERAFX_PROJECT_NODE_SOURCES`), not through a call.
+
+## Rules Core applies to draw descriptions (decided 2026-12-11, posted on #139)
+
+- Global Order −128..127 from the Sort Group the framebuffer target names (sort-order.md §3); out of range or a
+  missing group is an error.
+- Target order 0..2^20, always applied. A missing kind is the framebuffer; an unknown kind is an error. A render
+  texture names its slot; its blend override is Add, Max, Alpha or Multiply.
+- Bounds: auto / fixed / camera; padding 0..1e6, center and extent lanes within ±1e7, extent >= 0; fixed and camera
+  need an extent. Malformed bounds are an error (no silent fallback). Missing bounds: auto, padding 0.5.
+- Metaball: missing settings take the defaults 0.5 / 0.1 / 48; out-of-range values are an error.
+- Sprite blend from blendMode; without it, from the material name. Render Graph outputs required per kind (sprite 5,
+  model 6, metaball 4), with their offsets returned.
+- Model Material pin: the card's Engine Material slots replace the model's slots of the same number, with the
+  model's textures and material parameters for those slots; placement inputs stay last.
+- Ribbons are read into `ribbon_adapter::Definition` and checked by `ribbon_adapter::validate`.
+
+## Open
+
+1. Draw descriptions: GPU program JSON (renderer bindings, topology draws); move the three adapters onto
+   `describeRender` and delete their readers.
+2. Shared adapter rules and a frame-loop helper in `liberafx/host/`.
+3. A minimal engine-less adapter as the reference integration and test.
+4. Live preview selected by the engine definition JSON; Live Game transport in Core.

@@ -17,6 +17,9 @@ add_library(liberafx_runtime STATIC
     Core/LbVfxInstanceEvaluation.cpp
     Core/LbVfxInstanceParameters.cpp
     Core/LbLivePreview.cpp
+    Core/LbJson.cpp
+    Core/LbDrawDescription.cpp
+    Core/LbDrawDescriptionRibbon.cpp
     Core/LbBuiltinNodes.cpp
     Core/LbBuiltinMathNodes.cpp
     Core/LbBuiltinMatrixNodes.cpp
@@ -111,7 +114,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/LbInteropParticleFields.cpp)
     target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropGpuVerification.cpp)
-    target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp)
+    target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp Core/LbInteropDrawDescription.cpp)
     target_sources(liberafx_native PRIVATE Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp)
     target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralModel.cpp)
     target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralPixel.cpp)
@@ -381,6 +384,14 @@ if(LIBERAFX_BUILD_TESTS)
         target_compile_features(liberafx_interop_scoped_termination_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
         add_test(NAME liberafx_interop_scoped_termination_tests COMMAND liberafx_interop_scoped_termination_tests)
         set_tests_properties(liberafx_interop_scoped_termination_tests PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(liberafx_interop_draw_description_tests tests/InteropDrawDescriptionTests.cpp)
+        target_link_libraries(liberafx_interop_draw_description_tests PRIVATE liberafx_native)
+        target_compile_features(liberafx_interop_draw_description_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+        add_test(NAME liberafx_interop_draw_description_tests COMMAND liberafx_interop_draw_description_tests)
+        if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+            add_test(NAME liberafx_interop_draw_description_fixture_tests
+                COMMAND liberafx_interop_draw_description_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
+        endif()
         add_executable(liberafx_interop_package_info_tests tests/InteropPackageInfoTests.cpp)
         target_link_libraries(liberafx_interop_package_info_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_package_info_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
@@ -429,6 +440,16 @@ if(LIBERAFX_BUILD_TESTS)
             set_tests_properties(liberafx_interop_scoped_termination_tests PROPERTIES ENVIRONMENT "LIBERAFX_FORCE_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/fireworks")
         endif()
     endif()
+    add_executable(liberafx_draw_description_tests tests/DrawDescriptionTests.cpp)
+    target_link_libraries(liberafx_draw_description_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_draw_description_tests COMMAND liberafx_draw_description_tests)
+    if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+        add_test(NAME liberafx_draw_description_fixture_tests
+            COMMAND liberafx_draw_description_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
+    endif()
+    add_executable(liberafx_json_tests tests/JsonTests.cpp)
+    target_link_libraries(liberafx_json_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_json_tests COMMAND liberafx_json_tests)
     add_executable(liberafx_spawnable_package_version_tests tests/SpawnablePackageVersionTests.cpp)
     target_link_libraries(liberafx_spawnable_package_version_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_spawnable_package_version_tests COMMAND liberafx_spawnable_package_version_tests)

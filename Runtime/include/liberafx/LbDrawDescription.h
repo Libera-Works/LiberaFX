@@ -1,0 +1,177 @@
+#pragma once
+
+// #139 draw descriptions: Core reads a scope's render configuration (the package's render_config JSON) once and
+// returns what to draw, with every engine-neutral rule applied (Target and Sort Group resolution, bounds, metaball
+// settings, blend, the Material pin merge on model renderers). Adapters turn a DrawDescription into engine draw
+// calls; they do not parse the JSON. docs/design/custom-engine-core.md lists the rules.
+//
+// The C ABI view of the same data is liberafx/LbInteropDrawDescription.h.
+
+#include "liberafx/LbRenderGraph.h"
+#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/host/LbRibbonAdapter.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
+#endif
+
+namespace liberafx::draw {
+
+using Id = std::array<std::uint8_t, 16>; // compiler big-endian GUID bytes, as everywhere in packages
+
+enum class Kind : std::uint32_t {
+    Sprite = 0,     // CPU Sprite Renderer
+    Model = 1,      // CPU Model Renderer
+    Metaball = 2,   // CPU Metaball Renderer
+    Ribbon = 3,     // Ribbon Draw (scene node)
+    DebugText = 4,  // preview-only text (scene node)
+    DebugModel = 5, // preview-only model (scene node)
+};
+
+enum class TargetKind : std::uint32_t { Framebuffer = 0, RenderTexture = 1 };
+// A renderer's override of its slot's blend; Slot = use the slot's own blend.
+enum class SlotBlend : std::uint32_t { Slot = 0, Add = 1, Max = 2, Alpha = 3, Multiply = 4 };
+enum class Blend : std::uint32_t { Alpha = 0, Additive = 1 };
+enum class BoundsMode : std::uint32_t { Auto = 0, Fixed = 1, Camera = 2 };
+
+// Draw order rules (docs/design/sort-order.md): Global Order −128..127 comes from the scope's Sort Group the renderer
+// names; order is the dense rank inside the section, 0..2^20. A render-texture target has no group (globalOrder 0).
+inline constexpr std::int32_t minGlobalOrder = -128, maxGlobalOrder = 127;
+inline constexpr std::uint32_t maxOrder = 1u << 20;
+// Bounds limits (docs/design/bounds.md): padding 0..1e6, center and extent lanes within ±1e7.
+inline constexpr double maxBoundsPadding = 1e6, maxBoundsLane = 1e7;
+
+struct Target final {
+    TargetKind kind = TargetKind::Framebuffer;
+    std::string slot;  // RenderTexture: the project slot name
+    SlotBlend blend = SlotBlend::Slot;
+    std::uint32_t group = 0; // Framebuffer: the scope's Sort Group index
+    std::int32_t globalOrder = 0; // resolved from the Sort Group
+    std::uint32_t order = 0;
+};
+
+struct Bounds final {
+    BoundsMode mode = BoundsMode::Auto;
+    double padding = 0.5;
+    std::array<double, 3> center{};
+    std::array<double, 3> extent{};
+};
+
+struct MaterialParameter final {
+    std::string name;
+    bool vector = false; // false: scalar
+    std::int32_t slot = 0, association = 0, index = -1;
+};
+
+// A renderer input: a value the adapter reads each frame (a graph node's output when source is set, else defaults)
+// and, when parameter is set, writes into that material parameter.
+struct Input final {
+    std::string id;
+    std::uint32_t width = 1; // 1..4
+    std::optional<Id> source;
+    std::uint32_t sourceComponent = 0;
+    std::array<double, 4> defaults{};
+    std::optional<MaterialParameter> parameter;
+};
+
+struct MaterialSlot final {
+    std::int32_t slot = 0;
+    std::string path; // engine material path or binding
+};
+
+struct Texture final {
+    std::string name;
+    std::int32_t slot = 0;
+    std::string path;
+    std::int32_t association = 0, index = -1;
+};
+
+struct SpriteAnimation final {
+    std::uint32_t version = 0, partCount = 0;
+    std::vector<double> values;
+};
+
+struct Metaball final {
+    double isoLevel = 0.5, voxelSize = 0.1;
+    std::uint32_t maxGridResolution = 48;
+};
+
+// The model a Model renderer draws, after the Material pin merge: when the card's Material pin carries an Engine
+// Material, its slots replace the model's slots of the same number, and the model's textures and material
+// parameters for those slots are replaced by the card's.
+struct Model final {
+    std::string assetPath; // empty for a Procedural Model
+    std::vector<MaterialSlot> materials;
+    std::vector<Texture> textures;
+    std::vector<Input> inputs; // material parameters, then the placement inputs position, rotation, scale, tint
+    bool billboard = false;
+};
+
+struct Draw final {
+    Kind kind = Kind::Sprite;
+    Id nodeId{};
+    Target target;
+    Bounds bounds;
+    // Sprite: the material ("builtin:default-sprite-alpha", "builtin:default-sprite-additive",
+    // "builtin:procedural-material", "builtin:engine-material" or an engine path); Ribbon: its asset path;
+    // DebugModel: the model asset.
+    std::string material;
+    Blend blend = Blend::Alpha;
+    double drawScale = 1;
+    bool frameBlend = false;
+    // The Render Graph each particle (or ribbon point) is evaluated with; null when the renderer has none.
+    std::shared_ptr<const RenderGraphProgram> renderGraph;
+    std::vector<std::uint8_t> renderGraphBytes; // the same program as LFRG bytes (C ABI hosts load it themselves)
+    // Offsets (in the Render Graph's output floats) of the outputs this kind requires, in this order; -1 past them.
+    //   Sprite:   position 3, right 3, up 3, size 2, color 4
+    //   Model:    position 3, xAxis 3, yAxis 3, zAxis 3, scale 3, color 4
+    //   Metaball: position 3, radius 1, weight 1, color 4
+    // Ribbon graphs are checked by ribbon_adapter::loadRenderGraph (ribbon->renderGraph).
+    std::array<std::int32_t, 6> renderSlots{-1, -1, -1, -1, -1, -1};
+    std::optional<std::array<Id, 4>> drawMatrix;
+    std::optional<SpriteAnimation> spriteAnimation;
+    std::optional<Id> proceduralTexture, proceduralMaterial, proceduralModel;
+    std::vector<MaterialSlot> materials;
+    std::vector<Texture> textures;
+    std::vector<Input> inputs;
+    std::vector<std::int32_t> materialCustomSlots;
+    Metaball metaball;           // Metaball
+    std::optional<Model> model;  // Model
+    std::optional<ribbon_adapter::Definition> ribbon; // Ribbon
+    std::string text;            // DebugText
+    double textSize = 0;         // DebugText / DebugModel
+};
+
+// A GPU draw transform binding: the node whose matrix rows (graph outputs) place a GPU system.
+struct RowBinding final {
+    Id nodeId{};
+    std::vector<Id> rows;
+};
+
+struct RenderDescription final {
+    std::string renderView = "Game";
+    std::vector<std::int32_t> sortGroups; // Global Order per Sort Group
+    std::vector<Draw> draws;              // scene nodes first, then CPU particle renderers, in package order
+    std::vector<RowBinding> gpuDrawTransforms, gpuEmitterTransforms, gpuDiscontinuity;
+};
+
+struct DescribeError final {
+    Result result = Result::Ok;
+    std::string message; // what was wrong and where (a JSON path); empty on success
+};
+
+// Reads a render configuration (UTF-8 JSON). previewOnly debug draws are kept only with includePreview. On failure
+// out is unchanged and error (when given) says why: InvalidBinary for malformed or out-of-range data,
+// UnsupportedBinary for a newer cpuParticleVersion / ribbon version than this runtime knows.
+LIBERA_RUNTIME_CORE_API auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescription& out,
+    bool includePreview = false, DescribeError* error = nullptr) -> Result;
+
+} // namespace liberafx::draw
