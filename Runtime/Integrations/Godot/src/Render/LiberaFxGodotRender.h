@@ -73,6 +73,8 @@ public:
         godot::String& gpuError) -> Result;
     auto updateValues(SpawnableHost& host, double effectTime) -> Result;
     auto renderStats() const -> godot::Dictionary;
+    // #88: the particle-topology Ribbon Draws (LiberaEffectPlayer::get_topology_ribbons).
+    auto topologyRibbons() const -> godot::Dictionary;
     // #135: skip render data of draws outside the camera's frustum (false = always build, debugging); per-draw state.
     void setSkipUnseenDraws(bool skip) noexcept { skipUnseen_ = skip; }
     auto drawVisibility() const -> godot::Array { return visibility_.list(); }

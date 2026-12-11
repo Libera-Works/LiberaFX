@@ -4,6 +4,7 @@
 #include "LiberaFxGodotRenderServer.h"
 #include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotDrawOrder.h"
+#include "LiberaFxGodotTopologyCompute.h"
 #include "liberafx/LbSpawnableHost.h"
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
@@ -15,6 +16,7 @@
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
+#include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
@@ -55,6 +57,10 @@ public:
     auto surfaceUpdates() const -> std::uint64_t { return surfaceUpdates_; }
     // Vertices of the last generated geometry (0 while hidden).
     auto vertexCount() const -> std::uint32_t { return hasGeometry_ ? geometry_.counts().vertices : 0; }
+    // #88 (tests): where the last update built a particle topology, and the generated vertices as floats.
+    auto topologyStatus() const -> const ribbon_adapter::TopologyStatus& { return geometry_.topologyStatus(); }
+    auto usesParticles() const -> bool { return definition_.particles; }
+    void appendVertexFloats(godot::PackedFloat32Array& output) const;
     // Local bounds of the last generated geometry (meaningful while vertexCount() > 0).
     // The custom AABB Godot culls with (bounds.md) and the instance transform it is in.
     auto cullBounds() const -> godot::AABB { return mesh_.is_valid() ? mesh_->get_custom_aabb() : godot::AABB{}; }
@@ -72,6 +78,11 @@ private:
 
     ribbon_adapter::Definition definition_;
     ribbon_adapter::Geometry geometry_;
+    // #88: the host's topology backend, set on the first update; ComputeOnly runs on topologyCompute_ when it can.
+    void configureTopology(const SpawnableHost& host);
+    bool topologyConfigured_ = false;
+    std::unique_ptr<TopologyCompute> topologyCompute_;
+    std::uint32_t lastTopologyFallback_ = LIBERA_TOPOLOGY_FALLBACK_NONE;
     OwnedRenderingRid instance_;
     godot::Ref<godot::ArrayMesh> mesh_;
     godot::Ref<godot::StandardMaterial3D> material_;

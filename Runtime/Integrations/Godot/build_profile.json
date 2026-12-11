@@ -25,6 +25,7 @@
     "PhysicsBody3D",
     "PhysicsDirectSpaceState3D",
     "PhysicsShapeQueryParameters3D",
+    "ProjectSettings",
     "QuadMesh",
     "RDPipelineColorBlendState",
     "RDPipelineColorBlendStateAttachment",

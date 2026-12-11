@@ -1446,6 +1446,24 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "topology_compute_smoke": {
+      "files": [
+        {"from": "topo/trail.lfxp", "to": "trail.lfxp"},
+        {"from": "topo/chain.lfxp", "to": "chain.lfxp"},
+        {"from": "topo/spatial.lfxp", "to": "spatial.lfxp"},
+        {"from": "topo/shortest-path.lfxp", "to": "shortest-path.lfxp"},
+        {"from": "topo/propagation.lfxp", "to": "propagation.lfxp"},
+        {"from": "topo/sequential.lfxp", "to": "sequential.lfxp"},
+        {"from": "topo/merged.lfxp", "to": "merged.lfxp"},
+        {"from": "topo/chain-placed.lfxp", "to": "chain-placed.lfxp"}
+      ],
+      "repoFiles": [],
+      "renderers": ["mobile", "forward_plus"],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 240
+    },
     "topology_ribbon_smoke": {
       "files": [
         {

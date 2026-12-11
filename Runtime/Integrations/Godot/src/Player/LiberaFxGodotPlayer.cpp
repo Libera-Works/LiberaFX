@@ -6,6 +6,7 @@
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotAssetOverride.h"
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
 namespace liberafx::godot_adapter {
@@ -110,6 +111,15 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     if (runtimeProfile_) {
         liberafx::profile::apply(*runtimeProfile_, qualityTier_ >= 0 ? static_cast<liberafx::HostQualityTier>(qualityTier_)
             : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High), options);
+    }
+    {
+        auto backend = static_cast<std::int64_t>(topologyBackend_);
+        if (backend < 0)
+        {
+            auto* settings = godot::ProjectSettings::get_singleton();
+            backend = settings ? static_cast<std::int64_t>(settings->get_setting(kLbTopologyBackendSetting, 0)) : 0;
+        }
+        options.topologyBackend = backend == 1 ? liberafx::TopologyBackend::ComputeOnly : liberafx::TopologyBackend::Parent;
     }
     const auto projectNodes = liberafx::host::projectNodes();
     if (projectNodes.policyCount && !projectNodes.policies)
@@ -434,6 +444,11 @@ Result LiberaEffectPlayer::publishHostQuality(SpawnableHost& host) const
         liberafx::HostQualitySource::HostPolicy,
         ++hostQualitySerial_
     });
+}
+
+godot::Dictionary LiberaEffectPlayer::get_topology_ribbons() const
+{
+    return playback_ && playback_->renderer ? playback_->renderer->topologyRibbons() : godot::Dictionary{};
 }
 
 godot::Dictionary LiberaEffectPlayer::get_render_stats() const

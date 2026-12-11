@@ -229,6 +229,11 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("get_quality_tier"), &LiberaEffectPlayer::get_quality_tier);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "quality_tier", godot::PROPERTY_HINT_RANGE, "-1,4,1"),
         "set_quality_tier", "get_quality_tier");
+    godot::ClassDB::bind_method(godot::D_METHOD("set_topology_backend", "backend"), &LiberaEffectPlayer::set_topology_backend);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_topology_backend"), &LiberaEffectPlayer::get_topology_backend);
+    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::INT, "topology_backend", godot::PROPERTY_HINT_ENUM,
+        "Project Default:-1,Parent:0,ComputeOnly:1"), "set_topology_backend", "get_topology_backend");
+    godot::ClassDB::bind_method(godot::D_METHOD("get_topology_ribbons"), &LiberaEffectPlayer::get_topology_ribbons);
     godot::ClassDB::bind_method(godot::D_METHOD("set_skip_unseen_draws", "skip"), &LiberaEffectPlayer::set_skip_unseen_draws);
     godot::ClassDB::bind_method(godot::D_METHOD("get_skip_unseen_draws"), &LiberaEffectPlayer::get_skip_unseen_draws);
     ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "skip_unseen_draws"), "set_skip_unseen_draws", "get_skip_unseen_draws");

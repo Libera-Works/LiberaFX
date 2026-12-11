@@ -299,6 +299,31 @@ void RibbonRenderer::synchronize(godot::Node3D& scope, bool enabled, bool exitin
     server->instance_set_visible(instance_.get(), enabled && hasGeometry_ && scope.is_visible_in_tree());
 }
 
+void RibbonRenderer::configureTopology(const SpawnableHost& host)
+{
+    topologyConfigured_ = true;
+    if (!definition_.particles || host.topologyBackend() != TopologyBackend::ComputeOnly) return;
+    geometry_.setTopologyBackend(LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY);
+    auto compute = std::make_unique<TopologyCompute>();
+    if (!compute->available()) return; // Compatibility renderer: the CPU, reported as NoCompute
+    auto* executor = compute.get();
+    topologyCompute_ = std::move(compute);
+    geometry_.setTopologyCompute([executor](const LiberaTopologyComputeFrame& frame, LiberaTopologyComputeReadback& readback) {
+        return executor->run(frame, readback);
+    });
+}
+
+void RibbonRenderer::appendVertexFloats(godot::PackedFloat32Array& output) const
+{
+    if (!hasGeometry_) return;
+    const auto count = geometry_.counts().vertices;
+    const auto* floats = reinterpret_cast<const float*>(geometry_.vertices().data());
+    const auto total = static_cast<std::int64_t>(count) * static_cast<std::int64_t>(sizeof(geometry_.vertices()[0]) / sizeof(float));
+    const auto start = output.size();
+    output.resize(start + total);
+    for (auto index = std::int64_t{}; index < total; ++index) output.set(start + index, floats[index]);
+}
+
 auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std::uint8_t* container,
     std::uint64_t instance, double time, godot::Camera3D* camera,
     ribbon_adapter::HistoryScope& history, godot::String& error) -> bool
@@ -393,7 +418,16 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         : ribbon_adapter::ReadParticles{};
     // #109: Scalability in the ribbon's Render Graph follows the player's quality_tier (High when not set).
     geometry_.setQuality(host.hostQuality());
+    if (!topologyConfigured_) configureTopology(host);
     const auto result = geometry_.update(definition_, history, read, time, ribbonCamera, readParticles);
+    // #88: say once when a ComputeOnly topology runs on the CPU, and why.
+    if (const auto fallback = geometry_.topologyStatus().fallback; fallback != lastTopologyFallback_)
+    {
+        lastTopologyFallback_ = fallback;
+        if (fallback != LIBERA_TOPOLOGY_FALLBACK_NONE)
+            godot::UtilityFunctions::push_warning(godot::String("Libera Ribbon Draw: ComputeOnly topology runs on the CPU (") +
+                libera_topology_fallback_name(fallback) + ").");
+    }
     if (result != LIBERA_OK)
     {
         error = godot::String("Ribbon native evaluation failed: ") + godot::String::num_int64(result);

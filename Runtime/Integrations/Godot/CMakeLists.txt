@@ -48,6 +48,7 @@ add_library(liberafx_godot SHARED
     src/Render/LiberaFxGodotRenderSubmission.cpp
     src/Render/LiberaFxGodotDrawVisibility.cpp
     src/Render/LiberaFxGodotRibbon.cpp
+    src/Render/LiberaFxGodotTopologyCompute.cpp
     src/Gpu/LiberaFxGodotGpu.cpp
     src/Gpu/LiberaFxGodotGpuModelInputs.cpp
     src/Gpu/LiberaFxGodotSceneDepth.cpp

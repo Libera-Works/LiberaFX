@@ -237,6 +237,36 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
     return Result::Ok;
 }
 
+auto PackageRenderRenderer::topologyRibbons() const -> godot::Dictionary
+{
+    auto vertices = godot::PackedFloat32Array{};
+    auto computeUpdates = std::uint64_t{}, cpuUpdates = std::uint64_t{};
+    auto fallback = std::uint32_t{LIBERA_TOPOLOGY_FALLBACK_NONE};
+    auto backend = std::uint32_t{LIBERA_TOPOLOGY_BACKEND_PARENT};
+    const auto add = [&](const RibbonRenderer& ribbon) {
+        if (!ribbon.usesParticles()) return;
+        const auto& status = ribbon.topologyStatus();
+        computeUpdates += status.computeUpdates;
+        cpuUpdates += status.cpuUpdates;
+        if (status.fallback != LIBERA_TOPOLOGY_FALLBACK_NONE) fallback = status.fallback;
+        backend = status.backend;
+        ribbon.appendVertexFloats(vertices);
+    };
+    for (const auto& renderable : rootRenderables_)
+        if (renderable.ribbon) add(*renderable.ribbon);
+    for (const auto& child : children_)
+        for (const auto& renderable : child.renderables)
+            if (renderable.ribbon) add(*renderable.ribbon);
+    auto result = godot::Dictionary{};
+    result["backend"] = static_cast<std::int64_t>(backend);
+    result["compute_updates"] = static_cast<std::int64_t>(computeUpdates);
+    result["cpu_updates"] = static_cast<std::int64_t>(cpuUpdates);
+    result["fallback"] = static_cast<std::int64_t>(fallback);
+    result["fallback_name"] = godot::String(libera_topology_fallback_name(fallback));
+    result["vertices"] = vertices;
+    return result;
+}
+
 auto PackageRenderRenderer::renderStats() const -> godot::Dictionary
 {
     auto renderInstances = std::uint64_t{};

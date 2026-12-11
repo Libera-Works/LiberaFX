@@ -9,6 +9,13 @@ another host. See source SDK docs/runtime-shared-simulation.md for limits.
 prewarm_package(bytes) defaults to 256 hosts and 4 preparation workers;
 explicit capacity/worker arguments retain their requested values.
 
+Topology backend (#88): Project Settings libera_fx/runtime/topology_backend
+(Parent, ComputeOnly) or the player's topology_backend (-1 = the project setting)
+choose where CPU particle topologies are built when play_package starts.
+ComputeOnly runs them on a local RenderingDevice (Forward+ / Mobile) and draws
+the same lines; Compatibility has no compute and stays on the CPU (NoCompute).
+get_topology_ribbons() reports what each Ribbon Draw used.
+
 Sprites draw through materials (source SDK docs/design/sprite-materials.md).
 CPU and GPU sprites are MultiMesh instances of a 1 m unit QuadMesh drawn with
 the sprite's material: the built-in default sprite material (its Texture,

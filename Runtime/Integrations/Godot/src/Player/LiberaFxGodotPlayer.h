@@ -66,6 +66,9 @@ using liberafx::SpawnableHost;
 using liberafx::SpawnableHostOptions;
 using liberafx::SpawnablePackage;
 
+// #88: the project setting LiberaEffectPlayer.topology_backend = -1 follows (0 Parent, 1 ComputeOnly).
+inline constexpr auto kLbTopologyBackendSetting = "libera_fx/runtime/topology_backend";
+
 class LiberaEffectPlayer;
 // LiberaFieldSource / LiberaFieldReceiver (LiberaFxGodotFieldNodes.cpp).
 void registerFieldNodes();
@@ -293,6 +296,13 @@ public:
     // #109: Godot has no engine-wide effects quality, so the game sets the tier (0 Low … 4 Cinematic; -1 = not provided).
     void set_quality_tier(int64_t tier) { qualityTier_ = tier < -1 ? -1 : tier > 4 ? 4 : static_cast<int>(tier); }
     int64_t get_quality_tier() const { return qualityTier_; }
+    // #88: where CPU particle topologies are built (-1 = the project's libera_fx/runtime/topology_backend, 0 Parent,
+    // 1 ComputeOnly); applies to the next play.
+    void set_topology_backend(int64_t backend) { topologyBackend_ = backend < -1 ? -1 : backend > 1 ? 1 : static_cast<int>(backend); }
+    int64_t get_topology_backend() const { return topologyBackend_; }
+    // #88: the playing effect's particle-topology Ribbon Draws: backend, compute_updates, cpu_updates, fallback,
+    // fallback_name and vertices (their generated vertices as floats; diagnostics and tests).
+    godot::Dictionary get_topology_ribbons() const;
     // #135: skip render data of draws outside the camera's view (false = always build, debugging).
     void set_skip_unseen_draws(bool skip) { skipUnseenDraws_ = skip; }
     bool get_skip_unseen_draws() const { return skipUnseenDraws_; }
@@ -419,6 +429,7 @@ private:
     String gpuError_;
     mutable uint64_t hostQualitySerial_ = 0;
     int qualityTier_ = -1;
+    int topologyBackend_ = -1;
     bool skipUnseenDraws_ = true;
     uint8_t reportedDrops_ = 0; // #109/#128: counters (LbStatistics.h) already warned about
     // #128 (LiberaFxGodotPlayerStatistics.cpp): report the engine's costs and counts to the host, warn once per counter.

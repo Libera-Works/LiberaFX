@@ -1,5 +1,6 @@
 // The shared effect world and the GDExtension entry point.
 #include "LiberaFxGodotPlayer.h"
+#include <godot_cpp/classes/project_settings.hpp>
 #include "LiberaFxGodotLiveGame.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotSceneDepth.h"
@@ -72,6 +73,18 @@ void initialize(godot::ModuleInitializationLevel level)
         registerPostProcessClasses();
         registerGodotDebugPlayback();
         registerLiveGameClasses();
+        // #88: Project Settings > Libera Fx > Runtime > Topology Backend (read when an effect starts playing).
+        if (auto* settings = godot::ProjectSettings::get_singleton())
+        {
+            if (!settings->has_setting(kLbTopologyBackendSetting)) settings->set_setting(kLbTopologyBackendSetting, 0);
+            settings->set_initial_value(kLbTopologyBackendSetting, 0);
+            auto info = godot::Dictionary{};
+            info["name"] = kLbTopologyBackendSetting;
+            info["type"] = godot::Variant::INT;
+            info["hint"] = godot::PROPERTY_HINT_ENUM;
+            info["hint_string"] = "Parent,ComputeOnly";
+            settings->add_property_info(info);
+        }
     }
 }
 
