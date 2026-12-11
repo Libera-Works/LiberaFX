@@ -49,7 +49,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     }
     if (count + (*definition)->Draws.Num() + (*definition)->CpuParticles.Num() +
         (*definition)->Ribbons.Num() +
-        (Owner.IsPreviewDebugDrawSuppressed() ? 0 : (*definition)->DebugCount) > 4096 ||
+        (Owner.IsPreviewDebugDrawSuppressed() ? 0 : static_cast<int32>((*definition)->DebugDraws.size())) > 4096 ||
         (*definition)->GpuBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - GpuBytes)
         return Fail(TEXT("Active renderer or aggregate GPU memory budget exceeded."));
     auto actor = Owner.GetOwner();
@@ -194,11 +194,11 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         }
         if (!SpawnCpuSprite(system, batch)) return false;
     }
-    if (instance->Definition->DebugConfiguration && !Owner.IsPreviewDebugDrawSuppressed())
+    if (!instance->Definition->DebugDraws.empty() && !Owner.IsPreviewDebugDrawSuppressed())
     {
         instance->Debug = MakeUnique<FLiberaDebugDrawScope>();
         auto error = FString{};
-        if (!instance->Debug->Configure(*instance->Definition->DebugConfiguration, *actor,
+        if (!instance->Debug->Configure(instance->Definition->DebugDraws, *actor,
             [this, container, id](FGuid source, FVector4& value, int32& width)
             {
                 return container.IsValid() ? Owner.ReadChildValue(container, id, source, value, width) :

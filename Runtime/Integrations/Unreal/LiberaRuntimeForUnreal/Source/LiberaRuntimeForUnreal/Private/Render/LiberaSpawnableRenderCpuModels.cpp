@@ -5,137 +5,29 @@
 #include "liberafx/LbCoordinateBasis.h"
 #include "Render/LiberaCameraProjection.h"
 
-namespace
+bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
 {
-FString CanonicalModelId(const FString& text)
-{
-    auto parsed = FGuid{};
-    return FGuid::Parse(text, parsed) ? parsed.ToString(EGuidFormats::DigitsWithHyphens).ToLower() : text;
-}
-}
-
-bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw)
-{
-    auto id = FString{}, renderGraph = FString{};
-    auto graphBytes = TArray<uint8>{};
-    if (!object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, draw.Id) || !draw.Id.IsValid() ||
-        !object->TryGetStringField(TEXT("renderGraph"), renderGraph) || renderGraph.IsEmpty() ||
-        !FBase64::Decode(renderGraph, graphBytes) ||
-        liberafx::RenderGraphProgram::load(graphBytes.GetData(), graphBytes.Num(), draw.RenderGraph) != liberafx::Result::Ok)
-        return Fail(TEXT("CPU model renderer has no valid Render Graph."));
-    const char* ids[] = {"position", "xAxis", "yAxis", "zAxis", "scale", "color"};
-    const uint8 widths[] = {3, 3, 3, 3, 3, 4};
-    for (auto slot = 0; slot < 6; ++slot)
-    {
-        const auto found = draw.RenderGraph->find(ids[slot]);
-        if (found < 0 || draw.RenderGraph->output(static_cast<std::size_t>(found))->width != widths[slot])
-            return Fail(TEXT("CPU model Render Graph lacks an output: ") + FString(ids[slot]));
-        draw.ModelSlots[slot] = static_cast<int32>(draw.RenderGraph->output(static_cast<std::size_t>(found))->offset);
-    }
-    const auto rowValue = object->TryGetField(TEXT("drawMatrixRowNodeIds"));
-    if (rowValue.IsValid() && rowValue->Type != EJson::Null)
-    {
-        const TArray<TSharedPtr<FJsonValue>>* rows = nullptr;
-        if (!object->TryGetArrayField(TEXT("drawMatrixRowNodeIds"), rows) || rows->Num() != 4)
-            return Fail(TEXT("CPU Draw Matrix requires four row IDs."));
-        for (const auto& value : *rows)
-        {
-            auto text = FString{};
-            auto row = FGuid{};
-            if (!value.IsValid() || !value->TryGetString(text) || !FGuid::Parse(text, row) || !row.IsValid())
-                return Fail(TEXT("Invalid CPU Draw Matrix row identity."));
-            draw.DrawRows.Add(row);
-        }
-    }
-    auto procedural = FString{};
-    if (object->TryGetStringField(TEXT("proceduralModel"), procedural))
+    // Core checked the Render Graph's outputs (position, xAxis, yAxis, zAxis, scale, color) and merged the card's
+    // Material pin (an Engine Material) into the model's slots, textures and parameters.
+    draw.Id = Guid(description.nodeId);
+    draw.RenderGraph = description.renderGraph;
+    for (auto slot = 0; slot < 6; ++slot) draw.ModelSlots[slot] = description.renderSlots[slot];
+    if (description.drawMatrix)
+        for (const auto& row : *description.drawMatrix) draw.DrawRows.Add(Guid(row));
+    if (description.proceduralModel)
     {
         // The procedural scope draws the generated mesh with its Procedural Material (or white).
-        if (procedural.IsEmpty() || object->HasField(TEXT("materials")))
+        if (description.model && !description.model->materials.empty())
             return Fail(TEXT("A Procedural Model takes a Procedural Material, not an Engine Material."));
-        draw.ProceduralModel = CanonicalModelId(procedural);
+        draw.ProceduralModel = Guid(*description.proceduralModel).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
         draw.bModel = true;
         return true;
     }
-    if (object->HasField(TEXT("proceduralMaterial")))
+    if (description.proceduralMaterial)
         return Fail(TEXT("A Procedural Material on an Engine Model is not supported by the Unreal runtime yet."));
-    // The renderer's Material pin (an Engine Material) replaces the model's slots, textures and parameters.
-    if (!ReadModelMaterialOverride(object, draw.ModelDraw)) return false;
+    if (!description.model || !ReadModel(*description.model, draw.Id, draw.ModelDraw)) return false;
     draw.bModel = true;
     draw.Mesh.Reset(draw.ModelDraw.Mesh.Get());
-    return true;
-}
-
-bool FLiberaSpawnableRenderState::FImpl::ReadModelMaterialOverride(const TSharedPtr<FJsonObject>& object, FDraw& draw)
-{
-    using EKind = ELiberaPackageResourceKind;
-    const TArray<TSharedPtr<FJsonValue>>* materials = nullptr;
-    if (!object->TryGetArrayField(TEXT("materials"), materials)) return true;
-    auto slots = TSet<int32>{};
-    for (const auto& value : *materials)
-    {
-        const auto entry = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-        auto slot = double{};
-        auto identity = FString{};
-        if (!entry || !entry->TryGetNumberField(TEXT("slot"), slot) || slot != FMath::FloorToDouble(slot) ||
-            !draw.Materials.IsValidIndex(static_cast<int32>(slot)) || slots.Contains(static_cast<int32>(slot)) ||
-            !entry->TryGetStringField(TEXT("path"), identity))
-            return Fail(TEXT("Invalid CPU model Material pin slot."));
-        auto* material = Resolve<UMaterialInterface>(identity, EKind::Material);
-        if (!material) return Fail(TEXT("Missing CPU model Material pin binding: ") + identity);
-        slots.Add(static_cast<int32>(slot));
-        draw.Materials[static_cast<int32>(slot)].Reset(material);
-    }
-    // Parameters and textures of replaced slots now belong to the pin's material.
-    draw.Textures.RemoveAll([&](const auto& texture) { return slots.Contains(texture.Slot); });
-    draw.Inputs.RemoveAll([&](const auto& input) { return input.bMaterial && slots.Contains(input.Slot); });
-    const TArray<TSharedPtr<FJsonValue>>* textures = nullptr;
-    if (object->TryGetArrayField(TEXT("textures"), textures))
-    {
-        for (const auto& value : *textures)
-        {
-            const auto textureObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto texture = FDraw::FTexture{};
-            auto path = FString{};
-            if (!textureObject || !ReadParameter(textureObject, texture.Parameter, texture.Slot) || !slots.Contains(texture.Slot) ||
-                !textureObject->TryGetStringField(TEXT("path"), path) ||
-                !HasParameter(draw.Materials[texture.Slot].Get(), texture.Parameter, TEXT("texture")))
-                return Fail(TEXT("Requested CPU model Material pin texture parameter is unavailable."));
-            if (path.IsEmpty()) continue;
-            texture.Texture.Reset(Resolve<UTexture>(path, EKind::Texture));
-            if (!texture.Texture.IsValid()) return Fail(TEXT("Missing Texture binding: ") + path);
-            draw.Textures.Add(MoveTemp(texture));
-        }
-    }
-    const TArray<TSharedPtr<FJsonValue>>* inputs = nullptr;
-    if (object->TryGetArrayField(TEXT("inputs"), inputs))
-    {
-        for (const auto& value : *inputs)
-        {
-            const auto inputObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            const TSharedPtr<FJsonObject>* parameter = nullptr;
-            const TArray<TSharedPtr<FJsonValue>>* defaults = nullptr;
-            auto input = FInput{};
-            if (!inputObject || !inputObject->TryGetStringField(TEXT("id"), input.Id) ||
-                !inputObject->TryGetObjectField(TEXT("materialParameter"), parameter) ||
-                !ReadParameter(*parameter, input.Parameter, input.Slot) || !slots.Contains(input.Slot) ||
-                !inputObject->TryGetArrayField(TEXT("defaults"), defaults) || defaults->Num() < 1 || defaults->Num() > 4)
-                return Fail(TEXT("Invalid CPU model Material pin input."));
-            input.bMaterial = true;
-            input.Width = defaults->Num();
-            input.Kind = input.Width == 1 ? TEXT("scalar") : TEXT("vector");
-            for (auto lane = 0; lane < input.Width; ++lane)
-                if (!(*defaults)[lane].IsValid() || !(*defaults)[lane]->TryGetNumber(input.Defaults[lane]))
-                    return Fail(TEXT("CPU model Material pin defaults must be numeric."));
-            if (!Finite(input.Defaults) || !HasParameter(draw.Materials[input.Slot].Get(), input.Parameter, input.Kind))
-                return Fail(TEXT("Requested CPU model Material pin parameter is unavailable."));
-            auto source = FString{};
-            if (inputObject->TryGetStringField(TEXT("sourceNodeId"), source) &&
-                (!FGuid::Parse(source, input.Source) || !input.Source.IsValid()))
-                return Fail(TEXT("Invalid CPU model Material pin source."));
-            draw.Inputs.Add(MoveTemp(input));
-        }
-    }
     return true;
 }
 

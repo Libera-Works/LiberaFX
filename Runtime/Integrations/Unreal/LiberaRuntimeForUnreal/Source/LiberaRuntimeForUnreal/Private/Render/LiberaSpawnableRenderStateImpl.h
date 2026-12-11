@@ -19,6 +19,7 @@
 #include "LiberaRenderTargetRegistry.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "liberafx/LbDrawVisibility.h"
+#include "liberafx/LbDrawDescription.h"
 #include "Misc/Base64.h"
 #include "Materials/Material.h"
 
@@ -195,6 +196,13 @@ inline auto Text(const std::vector<std::uint8_t>& bytes) -> FString
 {
     if (bytes.empty()) return {};
     auto converted = FUTF8ToTCHAR(reinterpret_cast<const ANSICHAR*>(bytes.data()), bytes.size());
+    return FString(converted.Length(), converted.Get());
+}
+
+inline auto Text(const std::string& text) -> FString
+{
+    if (text.empty()) return {};
+    auto converted = FUTF8ToTCHAR(text.data(), static_cast<int32>(text.size()));
     return FString(converted.Length(), converted.Get());
 }
 
@@ -461,8 +469,8 @@ struct FDefinition
     TSharedPtr<FLiberaProceduralDefinition> Procedural;
     FGuid ParentContainer; // invalid = the effect root (or this is the root)
     TArray<FAncestorProducer> AncestorProducers;
-    TSharedPtr<FJsonObject> DebugConfiguration;
-    int32 DebugCount = 0;
+    // Preview-only debug draws of the render configuration (Core's descriptions, configured per instance).
+    std::vector<liberafx::draw::Draw> DebugDraws;
     TArray<FDraw> Draws;
     TArray<FCpuParticleDraw> CpuParticles;
     TArray<FRibbonDraw> Ribbons;
@@ -632,14 +640,27 @@ struct FLiberaSpawnableRenderState::FImpl
         return LoadObject<T>(nullptr, *identity);
     }
 
-    bool ReadParameter(const TSharedPtr<FJsonObject>& object, FMaterialParameterInfo& info, int32& slot);
-
-
     TStrongObjectPtr<UTexture2D> RadialGlow;
     UTexture2D* MakeWhiteTexture(bool radial = false);
 
+    // #139: a scope's render configuration arrives as Core's draw descriptions (liberafx::draw::describeRender); the
+    // readers below only resolve engine assets, check material parameters and pick engine materials.
     bool ReadDraws(const std::vector<std::uint8_t>& bytes, FDefinition& definition);
+    // A model a renderer draws: its StaticMesh, slot materials, parameter inputs and textures.
+    bool ReadModel(const liberafx::draw::Model& model, const FGuid& id, FDraw& draw);
+    // The Engine Material of a sprite (instanced-mesh usage, built-in default fallback) or a metaball: slot 0, its
+    // textures and parameter inputs.
+    bool ReadEngineMaterial(const std::vector<liberafx::draw::MaterialSlot>& materials,
+        const std::vector<liberafx::draw::Texture>& textures, const std::vector<liberafx::draw::Input>& inputs,
+        bool sprite, FDraw& material);
+
+    // GPU renderer bindings still arrive as GPU program JSON until the GPU payload moves to Core
+    // (LiberaSpawnableRenderJsonBindings.cpp): their entries become Core's types and go through the readers above.
     bool ReadDrawNode(const TSharedPtr<FJsonObject>& object, FDraw& draw, TSet<FGuid>& ids);
+    bool ReadSpriteMaterialChoice(const TSharedPtr<FJsonObject>& object, const FString& material, FCpuParticleDraw& draw);
+    bool ReadMetaballMaterial(const TSharedPtr<FJsonObject>& object, FDraw& material);
+    bool ReadRenderTarget(const TSharedPtr<FJsonObject>& object, FName& slot, int8* blend = nullptr);
+    bool ReadPlacement(const TSharedPtr<FJsonObject>& object, const FDefinition& definition, FLiberaDrawPlacement& placement);
 
     bool ReadGpu(const std::vector<std::uint8_t>& snapshots, const std::vector<std::uint8_t>& bytes,
         FDefinition& definition, FGuid container);
@@ -657,14 +678,15 @@ struct FLiberaSpawnableRenderState::FImpl
 
     bool UpdateOpaqueDrawBatches(FInstance* instance);
 
-    bool ReadCpuModel(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw);
-    bool ReadModelMaterialOverride(const TSharedPtr<FJsonObject>& object, FDraw& draw);
+    bool ReadCpuModel(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
     bool SpawnCpuModel(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool MakeModelMaterials(const FDraw& draw, TArray<TStrongObjectPtr<UMaterialInterface>>& materials);
     // CPU Sprite Renderer: quad instances drawn with its material (LiberaSpawnableRenderCpuSprites.cpp).
-    bool ReadCpuSprite(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw);
-    bool ReadSpriteMaterial(const TSharedPtr<FJsonObject>& object, FDraw& material);
-    bool ReadSpriteMaterialChoice(const TSharedPtr<FJsonObject>& object, const FString& material, FCpuParticleDraw& draw);
+    bool ReadCpuSprite(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
+    // The material a sprite quad draws with (CPU and GPU sprites); procedural: the Procedural Material id or empty.
+    bool ReadSpriteMaterialChoice(const FString& material, const FString& procedural,
+        const std::vector<liberafx::draw::MaterialSlot>& materials, const std::vector<liberafx::draw::Texture>& textures,
+        const std::vector<liberafx::draw::Input>& inputs, FCpuParticleDraw& draw);
     UMaterialInstanceDynamic* MakeSpriteMaterial(const FCpuParticleDraw& system);
     bool SpawnCpuSprite(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     bool UpdateCpuSprite(FInstance& instance, const FCpuParticleDraw& system,
@@ -684,20 +706,19 @@ struct FLiberaSpawnableRenderState::FImpl
     bool UpdateCpuModel(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
     // CPU Metaball Renderer (LiberaSpawnableRenderCpuMetaballs.cpp).
-    bool ReadCpuMetaball(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw);
-    bool ReadMetaballMaterial(const TSharedPtr<FJsonObject>& object, FDraw& material);
+    bool ReadCpuMetaball(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
     bool SpawnCpuMetaball(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     UMaterialInstanceDynamic* MakeMetaballMaterial(const FCpuParticleDraw& system);
     bool UpdateCpuMetaball(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
 
-    // #112 render targets (LiberaSpawnableRenderTargets.cpp): the renderer entry's "target" (None = Framebuffer; an
-    // unknown slot fails the load), whether a renderer kind under a Render Texture target is skipped for now (R4:
-    // models, ribbons, metaballs, Engine Material sprites; logged once), the world's handle for a slot, and the
-    // per-frame submissions of CPU and GPU sprites.
-    bool ReadRenderTarget(const TSharedPtr<FJsonObject>& object, FName& slot, int8* blend = nullptr);
-    // #130 / #133: a renderer entry's target.order / target.group and bounds against the scope's Sort Groups.
-    bool ReadPlacement(const TSharedPtr<FJsonObject>& object, const FDefinition& definition, FLiberaDrawPlacement& placement);
+    // #112 render targets (LiberaSpawnableRenderTargets.cpp): the renderer's Target slot (None = Framebuffer; a slot
+    // the project does not define fails the load), whether a renderer kind under a Render Texture target is skipped
+    // for now (GPU Ribbon Draws; logged once), the world's handle for a slot, and the per-frame submissions of CPU and
+    // GPU sprites.
+    bool ReadRenderTarget(const liberafx::draw::Target& target, FName& slot, int8* blend = nullptr);
+    // #130 / #133: a renderer's draw order and bounds, in the scope's Render View.
+    bool ReadPlacement(const liberafx::draw::Draw& description, const FDefinition& definition, FLiberaDrawPlacement& placement);
     static bool SkipRenderTarget(FName slot, const TCHAR* renderer);
     TUniquePtr<FLiberaRenderTargetHandle> MakeRenderTargetHandle(FName slot, int8 blend = -1, int32 order = 0) const;
     void SubmitCpuSpriteTarget(FInstance& instance, const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch,

@@ -4,6 +4,7 @@
 #include "Dom/JsonObject.h"
 #include "PrimitiveComponentId.h"
 #include "liberafx/host/LbDrawPlacement.h"
+#include "liberafx/LbDrawDescription.h"
 
 // Draw order (#130, docs/design/sort-order.md §2) and bounds (#133, docs/design/bounds.md) of one renderer entry.
 // Unreal sorts translucent primitives by TranslucencySortPriority, then by the distance from the view origin to the
@@ -14,7 +15,7 @@
 // priority. Culling stays correct (the anchor box contains the true box) but is looser far from the owner.
 enum class ELiberaBoundsMode : uint8
 {
-    // No "bounds" in the entry (older packages): the measured bounds as before #133.
+    // No "bounds" in a GPU renderer binding: the measured bounds as before #133.
     Legacy,
     // The measured bounds of the drawn geometry, grown by the padding.
     Auto,
@@ -63,13 +64,17 @@ struct FLiberaDrawPlacement
 
 namespace LiberaDrawPlacement
 {
-// The Global Order of each Sort Group of a scope ("sortGroups" of its render configuration); empty when absent.
-TArray<int32> ReadSortGroups(const TSharedPtr<FJsonObject>& renderConfiguration);
-// #127/#128: the Render View a scope draws into ("renderView", absent or invalid = Game; an invalid name is logged
-// once). Views draw it when their camera carries the name (LiberaRenderViewSubsystem.h).
-FName ReadRenderView(const TSharedPtr<FJsonObject>& renderConfiguration);
-// A renderer entry's target.order / target.group (absent: 0, unsorted) and bounds (absent: Legacy). Malformed
-// bounds fail with error.
+// #127/#128: the Render View a scope draws into (Core's renderView; an invalid name is logged once and draws into
+// Game). Views draw it when their camera carries the name (LiberaRenderViewSubsystem.h).
+FName RenderView(const FString& name);
+// A renderer's placement from Core's draw description (#139): Framebuffer targets sort by their order with their
+// Sort Group's Global Order as priority; Render Texture targets draw into their slot (blend override or -1).
+void FromDescription(const liberafx::draw::Target& target, const liberafx::draw::Bounds& bounds,
+    FLiberaDrawPlacement& placement);
+// A Render Texture target's blend override as ELiberaRenderTargetBlend (-1: the slot's own blend).
+int8 SlotBlendIndex(liberafx::draw::SlotBlend blend);
+// A GPU renderer binding's target.order / target.group (absent: 0, unsorted) and bounds (absent: Legacy), read from
+// the GPU program JSON until the GPU payload moves to Core. Malformed bounds fail with error.
 bool Read(const TSharedPtr<FJsonObject>& renderer, const TArray<int32>& groups, FLiberaDrawPlacement& placement,
     FString& error);
 // The anchor (scope owner's position, host world) and the effect space -> host world matrix of an effect component.

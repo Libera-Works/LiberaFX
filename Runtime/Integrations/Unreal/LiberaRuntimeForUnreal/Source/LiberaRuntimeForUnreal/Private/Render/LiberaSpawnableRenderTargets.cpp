@@ -32,27 +32,14 @@ void BindMaterial(const FLiberaProceduralMaterialBinding& binding, FLiberaRender
 }
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadRenderTarget(const TSharedPtr<FJsonObject>& object, FName& slot, int8* blend)
+bool FLiberaSpawnableRenderState::FImpl::ReadRenderTarget(const liberafx::draw::Target& target, FName& slot, int8* blend)
 {
     slot = NAME_None;
     if (blend) *blend = -1;
-    const TSharedPtr<FJsonObject>* target = nullptr;
-    if (!object || !object->HasField(TEXT("target"))) return true;
-    auto kind = FString{}, name = FString{};
-    if (!object->TryGetObjectField(TEXT("target"), target) || !(*target)->TryGetStringField(TEXT("kind"), kind) ||
-        (kind != TEXT("framebuffer") && kind != TEXT("renderTexture")))
-        return Fail(TEXT("A renderer's target is framebuffer or renderTexture."));
-    if (kind == TEXT("framebuffer")) return true;
-    if (!(*target)->TryGetStringField(TEXT("slot"), name) || name.IsEmpty())
-        return Fail(TEXT("A renderTexture target needs its slot name."));
+    if (target.kind != liberafx::draw::TargetKind::RenderTexture) return true;
+    const auto name = Text(target.slot);
     slot = FName(*name);
-    auto blendName = FString{};
-    if ((*target)->TryGetStringField(TEXT("blend"), blendName))
-    {
-        const auto index = LiberaRenderTargetBlendIndex(blendName);
-        if (index < 0) return Fail(TEXT("A renderer's target blend is Add, Max, Alpha or Multiply."));
-        if (blend) *blend = index;
-    }
+    if (blend) *blend = LiberaDrawPlacement::SlotBlendIndex(target.blend);
     if (!GetLiberaRenderTargetSlots().ContainsByPredicate([&](const auto& item) { return item.Name == slot; }))
         return Fail(FString::Printf(TEXT("This project has no render target slot '%s' (Resources/RenderTargets.json or Project "
             "Settings > Libera Render Targets): define it as in the editor's project settings."), *name));

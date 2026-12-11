@@ -20,6 +20,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
+#include "Render/LiberaRenderTargets.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "ShaderCompiler.h"
@@ -90,12 +91,29 @@ bool FLiberaDrawOrderTest::RunTest(const FString&)
     using namespace LiberaDrawOrderTest;
     // Package reading.
     {
-        const auto groups = LiberaDrawPlacement::ReadSortGroups(Json(
-            TEXT("{\"sortGroups\":[{\"name\":\"Default\",\"globalOrder\":0},{\"name\":\"Front\",\"globalOrder\":10}]}")));
-        TestTrue(TEXT("Sort Groups give their Global Orders"), groups == TArray<int32>{0, 10});
-        TestTrue(TEXT("No sortGroups: no groups"), LiberaDrawPlacement::ReadSortGroups(Json(TEXT("{}"))).IsEmpty());
+        // #139: Core resolves the Sort Group's Global Order; the placement takes it from the description.
+        const auto groups = TArray<int32>{0, 10};
         auto placement = FLiberaDrawPlacement{};
         auto error = FString{};
+        auto target = liberafx::draw::Target{};
+        target.group = 1;
+        target.globalOrder = 10;
+        target.order = 3;
+        LiberaDrawPlacement::FromDescription(target, liberafx::draw::Bounds{}, placement);
+        TestTrue(TEXT("A described Framebuffer target sorts"), placement.bSorted && placement.Order == 3 &&
+            placement.SortPriority() == 10 && placement.BoundsMode == ELiberaBoundsMode::Auto && placement.Padding == 0.5);
+        target = liberafx::draw::Target{};
+        target.kind = liberafx::draw::TargetKind::RenderTexture;
+        target.slot = "Distortion";
+        target.blend = liberafx::draw::SlotBlend::Max;
+        auto fixed = liberafx::draw::Bounds{};
+        fixed.mode = liberafx::draw::BoundsMode::Fixed;
+        fixed.extent = {5, 5, 5};
+        LiberaDrawPlacement::FromDescription(target, fixed, placement);
+        TestTrue(TEXT("A described Render Texture target draws into its slot"), !placement.bSorted &&
+            placement.Slot == FName(TEXT("Distortion")) && placement.SlotBlend == LiberaRenderTargetBlendIndex(TEXT("Max")) &&
+            placement.BoundsMode == ELiberaBoundsMode::Fixed && placement.Extent == FVector(5, 5, 5));
+        // GPU renderer bindings still read their placement from the GPU program JSON.
         TestTrue(TEXT("A Framebuffer entry reads"), LiberaDrawPlacement::Read(Json(
             TEXT("{\"target\":{\"kind\":\"framebuffer\",\"group\":1,\"order\":3},\"bounds\":{\"mode\":\"auto\",\"padding\":0.5}}")),
             groups, placement, error));

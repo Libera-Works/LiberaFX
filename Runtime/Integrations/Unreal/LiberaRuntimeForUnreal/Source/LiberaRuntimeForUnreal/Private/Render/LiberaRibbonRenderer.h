@@ -5,6 +5,7 @@
 #include "RenderCommandFence.h"
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/host/LbRibbonAdapter.h"
+#include "liberafx/LbDrawDescription.h"
 #include "LiberaDrawPlacement.h"
 
 class AActor;
@@ -13,7 +14,6 @@ class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class ULiberaSpawnableComponent;
 class FLiberaNativeRibbonPrimitive;
-class FJsonObject;
 struct FLiberaNativePrimitiveSortInfo;
 
 using FLiberaRibbonHistoryScope = liberafx::ribbon_adapter::HistoryScope;
@@ -57,8 +57,8 @@ struct FLiberaRibbonDefinition
 class FLiberaRibbonRenderer final
 {
 public:
-    static bool Prepare(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output,
-        FString& error);
+    // A Ribbon Draw from Core's draw description (kind Ribbon).
+    static bool Prepare(const liberafx::draw::Draw& node, FLiberaRibbonDefinition& output, FString& error);
     static bool Create(ULiberaSpawnableComponent& owner, const FLiberaRibbonDefinition& definition,
         UTexture* texture, UMaterialInterface* material, const FTransform& worldTransform,
         FName textureParameter,

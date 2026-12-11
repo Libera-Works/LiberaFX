@@ -1,4 +1,4 @@
-// Draw order (#130) and bounds (#133) of renderer entries: package reading and the scene bounds of a draw.
+// Draw order (#130) and bounds (#133) of renderers: Core's descriptions (GPU bindings: JSON) and the scene bounds of a draw.
 #include "LiberaDrawPlacement.h"
 
 #include "Components/SceneComponent.h"
@@ -40,25 +40,9 @@ bool Vector(const TSharedPtr<FJsonObject>& object, const TCHAR* name, FVector& v
 }
 }
 
-TArray<int32> LiberaDrawPlacement::ReadSortGroups(const TSharedPtr<FJsonObject>& renderConfiguration)
+FName LiberaDrawPlacement::RenderView(const FString& view)
 {
-    auto out = TArray<int32>{};
-    const TArray<TSharedPtr<FJsonValue>>* groups = nullptr;
-    if (!renderConfiguration || !renderConfiguration->TryGetArrayField(TEXT("sortGroups"), groups)) return out;
-    for (auto index = 0; index < groups->Num() && index < 256; ++index)
-    {
-        const auto& value = (*groups)[index];
-        const auto group = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-        out.Add(Whole(group, TEXT("globalOrder"), MIN_int16, MAX_int16, 0));
-    }
-    return out;
-}
-
-FName LiberaDrawPlacement::ReadRenderView(const TSharedPtr<FJsonObject>& renderConfiguration)
-{
-    auto name = FString(TEXT("Game"));
-    if (!renderConfiguration || !renderConfiguration->TryGetStringField(TEXT("renderView"), name) || name.IsEmpty())
-        name = TEXT("Game");
+    auto name = view.IsEmpty() ? FString(TEXT("Game")) : view;
     const auto utf8 = FTCHARToUTF8(*name);
     if (!liberafx::render_views::validName(std::string_view(utf8.Get(), utf8.Length())))
     {
@@ -73,6 +57,44 @@ FName LiberaDrawPlacement::ReadRenderView(const TSharedPtr<FJsonObject>& renderC
         name = TEXT("Game");
     }
     return FName(*name);
+}
+
+int8 LiberaDrawPlacement::SlotBlendIndex(liberafx::draw::SlotBlend blend)
+{
+    using liberafx::draw::SlotBlend;
+    switch (blend)
+    {
+    case SlotBlend::Add: return LiberaRenderTargetBlendIndex(TEXT("Add"));
+    case SlotBlend::Max: return LiberaRenderTargetBlendIndex(TEXT("Max"));
+    case SlotBlend::Alpha: return LiberaRenderTargetBlendIndex(TEXT("Alpha"));
+    case SlotBlend::Multiply: return LiberaRenderTargetBlendIndex(TEXT("Multiply"));
+    default: return -1;
+    }
+}
+
+void LiberaDrawPlacement::FromDescription(const liberafx::draw::Target& target, const liberafx::draw::Bounds& bounds,
+    FLiberaDrawPlacement& placement)
+{
+    using namespace liberafx::draw;
+    placement = FLiberaDrawPlacement{};
+    placement.Order = static_cast<int32>(target.order);
+    if (target.kind == TargetKind::Framebuffer)
+    {
+        // Render Texture slots are drawn by Libera's own pass in stack order; only Framebuffer draws sort here.
+        placement.bSorted = true;
+        placement.Group = static_cast<int32>(target.group);
+        placement.Priority = target.globalOrder;
+    }
+    else
+    {
+        placement.Slot = FName(*FString(UTF8_TO_TCHAR(target.slot.c_str())));
+        placement.SlotBlend = SlotBlendIndex(target.blend);
+    }
+    placement.Padding = bounds.padding;
+    placement.BoundsMode = bounds.mode == BoundsMode::Fixed ? ELiberaBoundsMode::Fixed
+        : bounds.mode == BoundsMode::Camera ? ELiberaBoundsMode::Camera : ELiberaBoundsMode::Auto;
+    placement.Center = FVector(bounds.center[0], bounds.center[1], bounds.center[2]);
+    placement.Extent = FVector(bounds.extent[0], bounds.extent[1], bounds.extent[2]);
 }
 
 bool LiberaDrawPlacement::Read(const TSharedPtr<FJsonObject>& renderer, const TArray<int32>& groups,

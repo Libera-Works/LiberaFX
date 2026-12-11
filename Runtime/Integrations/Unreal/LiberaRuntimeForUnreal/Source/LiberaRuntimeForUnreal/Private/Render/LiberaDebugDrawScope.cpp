@@ -2,7 +2,6 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
-#include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "Misc/PackageName.h"
@@ -42,84 +41,46 @@ void FLiberaDebugDrawScope::Clear()
     readValue = {};
 }
 
-bool FLiberaDebugDrawScope::Configure(const FJsonObject& root, AActor& actor,
+bool FLiberaDebugDrawScope::Configure(const std::vector<liberafx::draw::Draw>& draws, AActor& actor,
     FReadValue read, FResolveModel resolve, int64 sequence, FString& error)
 {
     Clear(); // A transfer is a new complete scope, not an accumulating draw list.
-    const TArray<TSharedPtr<FJsonValue>>* nodes = nullptr;
-    if (!root.TryGetArrayField(TEXT("nodes"), nodes) || nodes->Num() > 128)
-    { error = TEXT("Debug preview scope exceeds 128 draws."); return false; }
-    auto ids = TSet<FGuid>{};
-    for (const auto& value : *nodes)
+    // Core checked the debug draws (version, size, text and asset lengths, the five inputs, unique node ids).
+    for (const auto& draw : draws)
     {
-        auto object = value.IsValid() ? value->AsObject() : nullptr;
-        auto kind = FString{};
-        if (!object || !object->TryGetStringField(TEXT("kind"), kind) ||
-            (kind != TEXT("debugText") && kind != TEXT("debugModel"))) continue;
+        if (draw.kind != liberafx::draw::Kind::DebugText && draw.kind != liberafx::draw::Kind::DebugModel) continue;
         auto fail = [&]() { error = TEXT("Invalid preview-only Debug draw descriptor or unavailable input/asset."); Clear(); return false; };
+        if (static_cast<SIZE_T>(entries.Num()) >= liberafx::DebugDrawQueue::maximumDraws)
+        { error = TEXT("Debug preview scope exceeds 128 draws."); Clear(); return false; }
         auto entry = FEntry{};
-        auto idText = FString{}, text = FString{}, path = FString{};
-        auto id = FGuid{};
-        auto previewOnly = false;
-        auto version = 0;
-        auto size = 0.0;
-        if (!object->TryGetBoolField(TEXT("previewOnly"), previewOnly) || !previewOnly ||
-            !object->TryGetNumberField(TEXT("debugVersion"), version) || version != 1 ||
-            !object->TryGetStringField(TEXT("nodeId"), idText) || !FGuid::Parse(idText, id) ||
-            !id.IsValid() || ids.Contains(id) ||
-            !object->TryGetNumberField(TEXT("size"), size) || !FMath::IsFinite(size) || size <= 0 || size > 10000)
-            return fail();
-        ids.Add(id);
-        // FGuid memory order is local only; identity is never serialized from here.
-        FMemory::Memcpy(entry.command.nodeId, &id, 16);
-        entry.command.size = static_cast<float>(size);
-        entry.command.kind = kind == TEXT("debugText") ? liberafx::DebugDrawKind::Text : liberafx::DebugDrawKind::Model;
-        if (entry.command.kind == liberafx::DebugDrawKind::Text)
+        FMemory::Memcpy(entry.command.nodeId, draw.nodeId.data(), 16);
+        entry.command.size = static_cast<float>(draw.textSize);
+        entry.command.kind = draw.kind == liberafx::draw::Kind::DebugText ? liberafx::DebugDrawKind::Text
+            : liberafx::DebugDrawKind::Model;
+        // The label text or the model asset path, UTF-8 in the command's fixed buffer.
+        const auto isText = entry.command.kind == liberafx::DebugDrawKind::Text;
+        const auto& bytes = isText ? draw.text : draw.material;
+        if (bytes.size() >= (isText ? sizeof(entry.command.text) : sizeof(entry.command.asset))) return fail();
+        FMemory::Memcpy(isText ? entry.command.text : entry.command.asset, bytes.data(), bytes.size());
+        const auto converted = FUTF8ToTCHAR(bytes.data(), static_cast<int32>(bytes.size()));
+        const auto text = FString(converted.Length(), converted.Get());
+        for (const auto& source : draw.inputs)
         {
-            if (!object->TryGetStringField(TEXT("text"), text)) return fail();
-            auto utf8 = FTCHARToUTF8(*text);
-            if (utf8.Length() > 1024) return fail();
-            for (auto index = 0; index < text.Len(); ++index) if (text[index] == 0) return fail();
-            FMemory::Memcpy(entry.command.text, utf8.Get(), utf8.Length());
-        }
-        else
-        {
-            if (!object->TryGetStringField(TEXT("assetPath"), path) || path.IsEmpty())
-                return fail();
-            auto utf8 = FTCHARToUTF8(*path);
-            if (utf8.Length() > 512) return fail();
-            FMemory::Memcpy(entry.command.asset, utf8.Get(), utf8.Length());
-        }
-        const TArray<TSharedPtr<FJsonValue>>* inputs = nullptr;
-        if (!object->TryGetArrayField(TEXT("inputs"), inputs) || inputs->Num() != 5) return fail();
-        auto inputIds = TSet<FString>{};
-        for (const auto& inputValue : *inputs)
-        {
-            auto inputObject = inputValue.IsValid() ? inputValue->AsObject() : nullptr;
             auto input = FInput{};
-            const TArray<TSharedPtr<FJsonValue>>* defaults = nullptr;
-            auto source = FString{};
-            if (!inputObject || !inputObject->TryGetStringField(TEXT("id"), input.id) ||
-                inputIds.Contains(input.id) ||
-                !inputObject->TryGetNumberField(TEXT("width"), input.width) ||
-                !inputObject->TryGetNumberField(TEXT("sourceComponent"), input.component) ||
-                !inputObject->TryGetArrayField(TEXT("defaults"), defaults)) return fail();
-            inputIds.Add(input.id);
-            auto row = input.id == TEXT("row0") || input.id == TEXT("row1") ||
-                input.id == TEXT("row2") || input.id == TEXT("row3");
-            if ((!row && input.id != TEXT("visible")) || input.width != (row ? 4 : 1) ||
-                defaults->Num() != input.width || input.component < 0 || input.component + input.width > 4)
-                return fail();
+            input.id = FString(UTF8_TO_TCHAR(source.id.c_str()));
+            input.width = static_cast<int32>(source.width);
+            input.component = static_cast<int32>(source.sourceComponent);
             for (auto lane = 0; lane < input.width; ++lane)
             {
-                auto number = 0.0;
-                if (!(*defaults)[lane].IsValid() || !(*defaults)[lane]->TryGetNumber(number) ||
-                    !FMath::IsFinite(number) || FMath::Abs(number) > MAX_flt) return fail();
-                input.value[lane] = number;
+                if (FMath::Abs(source.defaults[lane]) > MAX_flt) return fail();
+                input.value[lane] = source.defaults[lane];
             }
-            if (inputObject->TryGetStringField(TEXT("sourceNodeId"), source) && !source.IsEmpty())
+            if (source.source)
             {
-                if (!FGuid::Parse(source, input.source) || !input.source.IsValid() || !read) return fail();
+                if (!read) return fail();
+                auto words = std::array<uint32, 4>{};
+                for (auto index = 0; index < 16; ++index) words[index / 4] = (words[index / 4] << 8) | (*source.source)[index];
+                input.source = FGuid(words[0], words[1], words[2], words[3]);
             }
             entry.inputs.Add(MoveTemp(input));
         }
@@ -134,7 +95,7 @@ bool FLiberaDebugDrawScope::Configure(const FJsonObject& root, AActor& actor,
         }
         else
         {
-            auto mesh = resolve ? resolve(path) : nullptr;
+            auto mesh = resolve ? resolve(text) : nullptr;
             if (!mesh) return fail(); // No engine basic-shape substitution.
             auto model = NewObject<UStaticMeshComponent>(&actor);
             model->SetStaticMesh(mesh);

@@ -16,12 +16,6 @@ namespace
 {
 constexpr int32 SpriteExtraStride = LiberaSpriteMaterials::kLbSystemChannels + 1;
 
-FString CanonicalId(const FString& text)
-{
-    auto parsed = FGuid{};
-    return FGuid::Parse(text, parsed) ? parsed.ToString(EGuidFormats::DigitsWithHyphens).ToLower() : text;
-}
-
 float Random01(std::uint64_t id)
 {
     // Stable per particle when the material values do not carry the seed.
@@ -56,154 +50,53 @@ bool FLiberaSpawnableRenderState::FImpl::ReadRenderGraphView(double view[16], do
         liberafx::renderProjectionFromHost(basis, lens, projection) == liberafx::Result::Ok;
 }
 
-// A renderer's Engine Material (slot 0), its textures and parameter defaults, in the model draw format.
-bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterial(const TSharedPtr<FJsonObject>& object, FDraw& material)
+bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
 {
-    using EKind = ELiberaPackageResourceKind;
-    const TArray<TSharedPtr<FJsonValue>>* materials = nullptr;
-    if (!object->TryGetArrayField(TEXT("materials"), materials) || materials->Num() != 1)
-        return Fail(TEXT("A sprite Engine Material needs exactly one material slot."));
-    const auto entry = (*materials)[0].IsValid() && (*materials)[0]->Type == EJson::Object ? (*materials)[0]->AsObject() : nullptr;
-    auto identity = FString{};
-    auto slot = double{};
-    if (!entry || !entry->TryGetNumberField(TEXT("slot"), slot) || slot != 0 || !entry->TryGetStringField(TEXT("path"), identity))
-        return Fail(TEXT("Invalid sprite Engine Material slot."));
-    auto additive = false;
-    auto* resolved = Resolve<UMaterialInterface>(identity, EKind::Material);
-    if (!resolved && LiberaSpriteMaterials::IsDefault(identity, additive))
+    // Core checked the Render Graph's Sprite outputs, the blend, drawScale and the sprite timeline's shape.
+    draw.Id = Guid(description.nodeId);
+    draw.RenderGraph = description.renderGraph;
+    draw.DrawScale = static_cast<float>(description.drawScale);
+    draw.bAdditive = description.blend == liberafx::draw::Blend::Additive;
+    draw.bFrameBlend = description.frameBlend;
+    for (const auto slot : description.materialCustomSlots)
     {
-        auto error = FString{};
-        resolved = LiberaSpriteMaterials::Default(additive, error);
-        if (!resolved) return Fail(error);
+        if (slot < 0 || slot >= 1000000) return Fail(TEXT("CPU material custom source slot is invalid."));
+        draw.MaterialCustomSlots.Add(static_cast<uint32>(slot));
     }
-    if (!resolved) return Fail(TEXT("Missing sprite Material binding: ") + identity);
-    if (!resolved->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes))
-        return Fail(TEXT("Sprite material must support instanced static meshes: ") + identity);
-    material.Materials.Emplace(resolved);
-    const TArray<TSharedPtr<FJsonValue>>* textures = nullptr;
-    if (object->TryGetArrayField(TEXT("textures"), textures))
+    if (const auto& animation = description.spriteAnimation)
     {
-        for (const auto& value : *textures)
-        {
-            const auto textureObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto texture = FDraw::FTexture{};
-            auto path = FString{};
-            if (!textureObject || !ReadParameter(textureObject, texture.Parameter, texture.Slot) || texture.Slot != 0 ||
-                !textureObject->TryGetStringField(TEXT("path"), path) ||
-                !HasParameter(resolved, texture.Parameter, TEXT("texture")))
-                return Fail(TEXT("Requested sprite material texture parameter is unavailable."));
-            if (path.IsEmpty()) continue;
-            texture.Texture.Reset(Resolve<UTexture>(path, EKind::Texture));
-            if (!texture.Texture.IsValid()) return Fail(TEXT("Missing Texture binding: ") + path);
-            material.Textures.Add(MoveTemp(texture));
-        }
+        draw.HasSpriteAnimation = true;
+        if (animation->partCount > 32 || animation->values.size() > 1'200'000 ||
+            draw.SpriteAnimation.configure(animation->values.data(), animation->values.size(), animation->partCount) !=
+                liberafx::Result::Ok)
+            return Fail(TEXT("Invalid CPU Sprite editor animation."));
     }
-    const TArray<TSharedPtr<FJsonValue>>* inputs = nullptr;
-    if (object->TryGetArrayField(TEXT("inputs"), inputs))
-    {
-        for (const auto& value : *inputs)
-        {
-            const auto inputObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            const TSharedPtr<FJsonObject>* parameter = nullptr;
-            const TArray<TSharedPtr<FJsonValue>>* defaults = nullptr;
-            auto input = FInput{};
-            if (!inputObject || !inputObject->TryGetObjectField(TEXT("materialParameter"), parameter) ||
-                !ReadParameter(*parameter, input.Parameter, input.Slot) || input.Slot != 0 ||
-                !inputObject->TryGetArrayField(TEXT("defaults"), defaults) || defaults->Num() < 1 || defaults->Num() > 4)
-                return Fail(TEXT("Invalid sprite material input."));
-            input.bMaterial = true;
-            input.Width = defaults->Num();
-            input.Kind = input.Width == 1 ? TEXT("scalar") : TEXT("vector");
-            for (auto lane = 0; lane < input.Width; ++lane)
-                if (!(*defaults)[lane].IsValid() || !(*defaults)[lane]->TryGetNumber(input.Defaults[lane]))
-                    return Fail(TEXT("Sprite material input defaults must be numeric."));
-            if (!Finite(input.Defaults) || !HasParameter(resolved, input.Parameter, input.Kind))
-                return Fail(TEXT("Requested sprite material parameter is unavailable."));
-            material.Inputs.Add(MoveTemp(input));
-        }
-    }
-    return true;
-}
-
-bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw)
-{
-    auto id = FString{}, material = FString{}, blendMode = FString{}, renderGraph = FString{};
-    auto drawScale = double{};
-    if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, draw.Id) || !draw.Id.IsValid() ||
-        !object->TryGetStringField(TEXT("material"), material) ||
-        !object->TryGetStringField(TEXT("blendMode"), blendMode) ||
-        (blendMode != TEXT("Alpha") && blendMode != TEXT("Additive")) ||
-        !object->TryGetNumberField(TEXT("drawScale"), drawScale) ||
-        !FMath::IsFinite(drawScale) || drawScale <= 0 || drawScale > MAX_flt ||
-        !object->TryGetStringField(TEXT("renderGraph"), renderGraph) || renderGraph.IsEmpty())
-        return Fail(TEXT("CPU Sprite descriptor is invalid or has no Render Graph."));
-    auto graphBytes = TArray<uint8>{};
-    if (!FBase64::Decode(renderGraph, graphBytes) ||
-        liberafx::RenderGraphProgram::load(graphBytes.GetData(), graphBytes.Num(), draw.RenderGraph) != liberafx::Result::Ok)
-        return Fail(TEXT("CPU Sprite Render Graph is invalid or unsupported by this runtime."));
-    draw.DrawScale = static_cast<float>(drawScale);
-    draw.bAdditive = blendMode == TEXT("Additive");
-    object->TryGetBoolField(TEXT("frameBlend"), draw.bFrameBlend);
-    if (object->HasField(TEXT("materialCustomSlots")))
-    {
-        const TArray<TSharedPtr<FJsonValue>>* slots = nullptr;
-        if (!object->TryGetArrayField(TEXT("materialCustomSlots"), slots) || slots->Num() < 16 || slots->Num() > 1000000)
-            return Fail(TEXT("CPU material custom slot mapping is invalid."));
-        for (const auto& value : *slots)
-        {
-            auto slot = double{};
-            if (!value.IsValid() || !value->TryGetNumber(slot) || !FMath::IsFinite(slot) || slot < 0 || slot >= 1000000 ||
-                slot != FMath::FloorToDouble(slot))
-                return Fail(TEXT("CPU material custom source slot is invalid."));
-            draw.MaterialCustomSlots.Add(static_cast<uint32>(slot));
-        }
-    }
-    if (!LiberaParticleSpriteData::Read(object, draw.HasSpriteAnimation, draw.SpriteAnimation))
-        return Fail(TEXT("Invalid CPU Sprite editor animation."));
-    const auto rowValue = object->TryGetField(TEXT("drawMatrixRowNodeIds"));
-    if (rowValue.IsValid() && rowValue->Type != EJson::Null)
-    {
-        const TArray<TSharedPtr<FJsonValue>>* rows = nullptr;
-        if (!object->TryGetArrayField(TEXT("drawMatrixRowNodeIds"), rows) || rows->Num() != 4)
-            return Fail(TEXT("CPU Draw Matrix requires four row IDs."));
-        for (const auto& value : *rows)
-        {
-            auto text = FString{};
-            auto row = FGuid{};
-            if (!value.IsValid() || !value->TryGetString(text) || !FGuid::Parse(text, row) || !row.IsValid())
-                return Fail(TEXT("Invalid CPU Draw Matrix row identity."));
-            draw.DrawRows.Add(row);
-        }
-    }
-    const auto* program = draw.RenderGraph.get();
-    for (const auto* output : {"position", "right", "up"})
-    {
-        const auto found = program->find(output);
-        if (found < 0 || program->output(static_cast<std::size_t>(found))->width != 3)
-            return Fail(TEXT("The CPU Sprite Render Graph lacks the Sprite output: ") + FString(output));
-    }
-    return ReadSpriteMaterialChoice(object, material, draw);
+    if (description.drawMatrix)
+        for (const auto& row : *description.drawMatrix) draw.DrawRows.Add(Guid(row));
+    const auto procedural = description.proceduralMaterial
+        ? Guid(*description.proceduralMaterial).ToString(EGuidFormats::DigitsWithHyphens).ToLower() : FString{};
+    return ReadSpriteMaterialChoice(Text(description.material), procedural, description.materials, description.textures,
+        description.inputs, draw);
 }
 
 // The material a sprite quad draws with (CPU and GPU sprites): the procedural sprite master, an Engine
 // Material with its textures and inputs, or the built-in default sprite material of the blend mode.
-bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterialChoice(const TSharedPtr<FJsonObject>& object,
-    const FString& material, FCpuParticleDraw& draw)
+bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterialChoice(const FString& material, const FString& procedural,
+    const std::vector<liberafx::draw::MaterialSlot>& materials, const std::vector<liberafx::draw::Texture>& textures,
+    const std::vector<liberafx::draw::Input>& inputs, FCpuParticleDraw& draw)
 {
     auto error = FString{};
     if (material == TEXT("builtin:procedural-material"))
     {
-        auto procedural = FString{};
-        if (!object->TryGetStringField(TEXT("proceduralMaterial"), procedural) || procedural.IsEmpty())
-            return Fail(TEXT("A procedural CPU Sprite needs its Procedural Material."));
-        draw.ProceduralMaterial = CanonicalId(procedural);
+        if (procedural.IsEmpty()) return Fail(TEXT("A procedural CPU Sprite needs its Procedural Material."));
+        draw.ProceduralMaterial = procedural;
         auto* master = LiberaProceduralMaterial::ResolveSprite(draw.bAdditive, error);
         if (!master) return Fail(error);
         draw.Material.Reset(master);
     }
     else if (material == TEXT("builtin:engine-material"))
     {
-        if (!ReadSpriteMaterial(object, draw.SpriteMaterial)) return false;
+        if (!ReadEngineMaterial(materials, textures, inputs, true, draw.SpriteMaterial)) return false;
         draw.Material.Reset(draw.SpriteMaterial.Materials[0].Get());
         draw.bCustomMaterial = true;
     }

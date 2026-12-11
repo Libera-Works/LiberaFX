@@ -178,7 +178,7 @@ bool FLiberaSpawnableRenderState::PrepareMixedGpu(const liberafx::SpawnablePacka
                 ELiberaRuntimeResult::UnsupportedBinary);
         }
         if (!definition.CpuParticles.IsEmpty() || !definition.Draws.IsEmpty() ||
-            !definition.Ribbons.IsEmpty() || definition.DebugCount != 0 ||
+            !definition.Ribbons.IsEmpty() || !definition.DebugDraws.empty() ||
             LiberaProcedural::Bytes(definition.Procedural) != 0)
         {
             return Impl->Fail(TEXT("Mixed GPU render state must not create another CPU/generic draw or early procedural GPU producer."),

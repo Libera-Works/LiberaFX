@@ -5,7 +5,6 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
-#include "Dom/JsonObject.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
@@ -20,8 +19,6 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
-#include "Serialization/JsonReader.h"
-#include "Serialization/JsonSerializer.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaDebugDrawCleanupTest, "Libera.Editor.DebugDraw.WorldAndCleanup",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -36,19 +33,23 @@ bool FLiberaDebugDrawCleanupTest::RunTest(const FString&)
     ON_SCOPE_EXIT { world->DestroyWorld(false); };
     auto actor = world->SpawnActor<AActor>();
     if (!TestNotNull(TEXT("Isolated scope owner"), actor)) return false;
-    auto json = FString(TEXT("{\"nodes\":[{\"nodeId\":\"65000000-0000-0000-0000-000000000001\",")
-        TEXT("\"kind\":\"debugText\",\"previewOnly\":true,\"debugVersion\":1,\"text\":\"World label\",\"size\":2,")
-        TEXT("\"inputs\":[")
-        TEXT("{\"id\":\"row0\",\"width\":4,\"sourceComponent\":0,\"defaults\":[1,0,0,17]},")
-        TEXT("{\"id\":\"row1\",\"width\":4,\"sourceComponent\":0,\"defaults\":[0,1,0,23]},")
-        TEXT("{\"id\":\"row2\",\"width\":4,\"sourceComponent\":0,\"defaults\":[0,0,1,31]},")
-        TEXT("{\"id\":\"row3\",\"width\":4,\"sourceComponent\":0,\"defaults\":[0,0,0,1]},")
-        TEXT("{\"id\":\"visible\",\"width\":1,\"sourceComponent\":0,\"defaults\":[1]}]}]}"));
-    auto root = TSharedPtr<FJsonObject>{};
-    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(json), root)) return false;
+    auto json = std::string("{\"type\":\"render_config\",\"nodes\":[{\"nodeId\":\"65000000-0000-0000-0000-000000000001\","
+        "\"kind\":\"debugText\",\"previewOnly\":true,\"debugVersion\":1,\"text\":\"World label\",\"size\":2,"
+        "\"inputs\":["
+        "{\"id\":\"row0\",\"width\":4,\"sourceComponent\":0,\"defaults\":[1,0,0,17]},"
+        "{\"id\":\"row1\",\"width\":4,\"sourceComponent\":0,\"defaults\":[0,1,0,23]},"
+        "{\"id\":\"row2\",\"width\":4,\"sourceComponent\":0,\"defaults\":[0,0,1,31]},"
+        "{\"id\":\"row3\",\"width\":4,\"sourceComponent\":0,\"defaults\":[0,0,0,1]},"
+        "{\"id\":\"visible\",\"width\":1,\"sourceComponent\":0,\"defaults\":[1]}]}]}");
+    // #139: the scope configures from Core's draw descriptions of the render configuration.
+    auto description = liberafx::draw::RenderDescription{};
+    if (!TestTrue(TEXT("Core describes the preview render configuration"), liberafx::draw::describeRender(
+            reinterpret_cast<const std::uint8_t*>(json.data()), json.size(), description, true) == liberafx::Result::Ok))
+        return false;
+    const auto& root = description.draws;
     auto scope = FLiberaDebugDrawScope{};
     auto error = FString{};
-    TestTrue(TEXT("Explicit preview text is prepared"), scope.Configure(*root, *actor, {}, {}, 1, error));
+    TestTrue(TEXT("Explicit preview text is prepared"), scope.Configure(root, *actor, {}, {}, 1, error));
     TestTrue(TEXT("Core queued snapshot reaches real world component"), scope.Update(1, error));
     auto labels = TArray<UTextRenderComponent*>{};
     actor->GetComponents(labels);
@@ -59,12 +60,12 @@ bool FLiberaDebugDrawCleanupTest::RunTest(const FString&)
     scope.Clear(); // Used for stop, disconnect and retransfer.
     TestEqual(TEXT("Scope ownership released"), scope.Count(), 0);
     TestTrue(TEXT("Old component is not retained/rendered"), !old.IsValid() || !old->IsRegistered());
-    TestTrue(TEXT("Retransfer creates a fresh bounded scope"), scope.Configure(*root, *actor, {}, {}, 2, error));
+    TestTrue(TEXT("Retransfer creates a fresh bounded scope"), scope.Configure(root, *actor, {}, {}, 2, error));
     TestTrue(TEXT("Stale program clears instead of retaining old debug pixels"), scope.Update(1, error));
     TestEqual(TEXT("Stale scope cleared"), scope.Count(), 0);
     {
         auto temporary = FLiberaDebugDrawScope{};
-        TestTrue(TEXT("Owned destructor scope configured"), temporary.Configure(*root, *actor, {}, {}, 3, error));
+        TestTrue(TEXT("Owned destructor scope configured"), temporary.Configure(root, *actor, {}, {}, 3, error));
         TestTrue(TEXT("Owned destructor scope rendered"), temporary.Update(3, error));
     }
     labels.Reset();

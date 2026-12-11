@@ -1,5 +1,7 @@
-// Draw definitions of a template: draws, sprite animation and batch keys.
+// Draw definitions of a template (#139): Core describes the scope's render configuration
+// (liberafx::draw::describeRender); this file turns the descriptions into engine draws and keeps the batch keys.
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaSpriteMaterials.h"
 
 FString FLiberaSpawnableRenderState::FImpl::DrawBatchKey(const FDraw& draw) const
 {
@@ -50,18 +52,6 @@ FString FLiberaSpawnableRenderState::FImpl::DrawBatchKey(const FDraw& draw) cons
     return key;
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadParameter(const TSharedPtr<FJsonObject>& object, FMaterialParameterInfo& info, int32& slot)
-{
-    auto name = FString{};
-    auto association = int32{2}, index = int32{-1};
-    if (!object->TryGetStringField(TEXT("name"), name) || name.IsEmpty() ||
-        !Integer(object, TEXT("slot"), slot) || slot < 0 ||
-        !Integer(object, TEXT("association"), association) || association < 0 || association > 2 ||
-        !Integer(object, TEXT("index"), index) || index < -1) return Fail(TEXT("Invalid material parameter identity."));
-    info = FMaterialParameterInfo(FName(*name), static_cast<EMaterialParameterAssociation>(association), index);
-    return true;
-}
-
 UTexture2D* FLiberaSpawnableRenderState::FImpl::MakeWhiteTexture(bool radial)
 {
     if (radial && RadialGlow.IsValid()) return RadialGlow.Get();
@@ -87,16 +77,56 @@ UTexture2D* FLiberaSpawnableRenderState::FImpl::MakeWhiteTexture(bool radial)
     return texture;
 }
 
+namespace
+{
+// A renderer input as the engine draws read it: lanes, graph source and (when set) its material parameter.
+FInput DescribedInput(const liberafx::draw::Input& input)
+{
+    auto out = FInput{};
+    out.Id = Text(input.id);
+    out.Width = static_cast<int32>(input.width);
+    out.Component = static_cast<int32>(input.sourceComponent);
+    for (auto lane = 0; lane < 4; ++lane) out.Defaults[lane] = input.defaults[lane];
+    if (input.source) out.Source = Guid(*input.source);
+    if (input.parameter)
+    {
+        const auto& parameter = *input.parameter;
+        out.bMaterial = true;
+        out.Slot = parameter.slot;
+        out.Kind = parameter.vector ? TEXT("vector") : TEXT("scalar");
+        out.Parameter = FMaterialParameterInfo(FName(*Text(parameter.name)),
+            static_cast<EMaterialParameterAssociation>(parameter.association), parameter.index);
+    }
+    return out;
+}
+
+FMaterialParameterInfo DescribedTextureParameter(const liberafx::draw::Texture& texture)
+{
+    return FMaterialParameterInfo(FName(*Text(texture.name)), static_cast<EMaterialParameterAssociation>(texture.association),
+        texture.index);
+}
+
+void ReadRowBindings(const std::vector<liberafx::draw::RowBinding>& bindings, TMap<FGuid, TArray<FGuid>>& out)
+{
+    for (const auto& binding : bindings)
+    {
+        auto& rows = out.Add(Guid(binding.nodeId));
+        for (const auto& row : binding.rows) rows.Add(Guid(row));
+    }
+}
+}
+
 bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_t>& bytes, FDefinition& definition)
 {
+    namespace draw = liberafx::draw;
     if (bytes.empty()) return true;
+    auto description = draw::RenderDescription{};
+    auto describeError = draw::DescribeError{};
+    if (draw::describeRender(bytes.data(), bytes.size(), description, true, &describeError) != liberafx::Result::Ok)
+        return Fail(TEXT("Invalid render configuration: ") + Text(describeError.message));
+    // Procedural resources and the GPU program bindings below are not part of the draw descriptions yet.
     auto root = TSharedPtr<FJsonObject>{};
-    auto reader = TJsonReaderFactory<>::Create(Text(bytes));
-    auto type = FString{};
-    const TArray<TSharedPtr<FJsonValue>>* nodes = nullptr;
-    if (!FJsonSerializer::Deserialize(reader, root) || !root ||
-        !root->TryGetStringField(TEXT("type"), type) || type != TEXT("render_config") ||
-        !root->TryGetArrayField(TEXT("nodes"), nodes) || nodes->Num() > 128)
+    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text(bytes)), root) || !root)
         return Fail(TEXT("Invalid render configuration."));
     auto proceduralError = FString{};
     if (!LiberaProcedural::Prepare(root, definition.Procedural, proceduralError))
@@ -104,27 +134,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
         return Fail(proceduralError);
     }
     definition.GpuBytes += LiberaProcedural::Bytes(definition.Procedural);
-    definition.SortGroups = LiberaDrawPlacement::ReadSortGroups(root);
-    definition.RenderView = LiberaDrawPlacement::ReadRenderView(root);
+    definition.SortGroups = TArray<int32>(description.sortGroups.data(), static_cast<int32>(description.sortGroups.size()));
+    definition.RenderView = LiberaDrawPlacement::RenderView(Text(description.renderView));
     definition.RenderViewToken = LiberaRenderViews::Token(definition.RenderView);
-    const TArray<TSharedPtr<FJsonValue>>* cpuParticles = nullptr;
-    if (root->HasField(TEXT("cpuParticles")) &&
-        !root->TryGetArrayField(TEXT("cpuParticles"), cpuParticles))
-    {
-        return Fail(TEXT("CPU particle renderer metadata must be an array."));
-    }
-    if (cpuParticles && cpuParticles->Num() > 128)
-    {
-        return Fail(TEXT("CPU particle renderer count exceeds 128."));
-    }
-    auto cpuVersion = double{};
-    if ((root->HasField(TEXT("cpuParticleVersion")) || (cpuParticles && !cpuParticles->IsEmpty())) &&
-        (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
-         // Sprites are quads drawn with a material; only version 1 is read (docs/design/format-versions.md).
-         cpuVersion != 1))
-    {
-        return Fail(TEXT("Unsupported CPU particle scene metadata version."));
-    }
     if (root->HasField(TEXT("gpuEmitterPositions")))
     {
         const TArray<TSharedPtr<FJsonValue>>* positions = nullptr;
@@ -151,51 +163,10 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             definition.GpuEmitterPositions.Add(system, source);
         }
     }
-    // 0 Draw Matrix, 1 Emitter Matrix (four rows each), 2 #128 Owner Discontinuity (six rows, EffectValues).
-    for (const auto binding : {0, 1, 2})
-    {
-    const auto emitterBinding = binding == 1;
-    const auto rowCount = binding == 2 ? FLiberaGpuEffectValues::RowCount : 4;
-    auto& transformMap = binding == 2 ? definition.GpuDiscontinuity
-        : emitterBinding ? definition.GpuEmitterTransforms : definition.GpuDrawTransforms;
-    const TArray<TSharedPtr<FJsonValue>>* gpuDrawTransforms = nullptr;
-    const auto field = binding == 2 ? TEXT("gpuDiscontinuity")
-        : emitterBinding ? TEXT("gpuEmitterTransforms") : TEXT("gpuDrawTransforms");
-    if (root->HasField(field))
-    {
-        if (!root->TryGetArrayField(field, gpuDrawTransforms))
-        {
-            return Fail(TEXT("GPU Matrix bindings must be an array."));
-        }
-        if (gpuDrawTransforms->Num() > 16)
-            return Fail(TEXT("Render configuration exceeds the 16 GPU draw Matrix binding limit."));
-        for (const auto& value : *gpuDrawTransforms)
-        {
-            auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto id = FString{};
-            auto nodeId = FGuid{};
-            const TArray<TSharedPtr<FJsonValue>>* rowIds = nullptr;
-            if (!object || !object->TryGetStringField(TEXT("nodeId"), id) ||
-                !FGuid::Parse(id, nodeId) || !nodeId.IsValid() ||
-                transformMap.Contains(nodeId) ||
-                !object->TryGetArrayField(TEXT("rowNodeIds"), rowIds) || rowIds->Num() != rowCount)
-                return Fail(binding == 2 ? TEXT("Invalid or duplicate GPU Owner Discontinuity binding.")
-                    : TEXT("Invalid or duplicate GPU draw Matrix binding."));
-            auto rows = TArray<FGuid>{};
-            rows.Reserve(rowCount);
-            for (const auto& rowValue : *rowIds)
-            {
-                auto rowIdText = FString{};
-                auto rowId = FGuid{};
-                if (!rowValue.IsValid() || !rowValue->TryGetString(rowIdText) ||
-                    !FGuid::Parse(rowIdText, rowId) || !rowId.IsValid())
-                    return Fail(TEXT("GPU draw Matrix contains an invalid FloatX4 row identity."));
-                rows.Add(rowId);
-            }
-            transformMap.Add(nodeId, MoveTemp(rows));
-        }
-    }
-    }
+    // Draw Matrix and Emitter Matrix (four rows each) and the #128 Owner Discontinuity (six rows, EffectValues).
+    ReadRowBindings(description.gpuDrawTransforms, definition.GpuDrawTransforms);
+    ReadRowBindings(description.gpuEmitterTransforms, definition.GpuEmitterTransforms);
+    ReadRowBindings(description.gpuDiscontinuity, definition.GpuDiscontinuity);
     const TArray<TSharedPtr<FJsonValue>>* gpuBurstTriggers = nullptr;
     if (root->TryGetArrayField(TEXT("gpuBurstTriggers"), gpuBurstTriggers))
     {
@@ -237,54 +208,23 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             definition.GpuSpawnRates.Add(nodeId, TPair<FGuid, int32>(sourceId, static_cast<int32>(component)));
         }
     }
-    auto ids = TSet<FGuid>{};
     using EKind = ELiberaPackageResourceKind;
-    // A CPU Model Renderer carries an ordinary model draw: read it with the draws, then hand it over.
-    auto allNodes = *nodes;
-    auto modelIds = TArray<FGuid>{};
-    for (const auto& value : cpuParticles ? *cpuParticles : TArray<TSharedPtr<FJsonValue>>{})
+    for (auto& item : description.draws)
     {
-        const auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-        auto kind = FString{}, id = FString{};
-        const TSharedPtr<FJsonObject>* model = nullptr;
-        auto modelId = FGuid{};
-        if (!object || !object->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("model")) continue;
-        if (object->HasField(TEXT("proceduralModel")))
+        if (item.kind == draw::Kind::DebugText || item.kind == draw::Kind::DebugModel)
         {
-            // Drawn by the procedural scope: no engine model draw to read.
-            modelIds.Add(FGuid{});
+            definition.DebugDraws.push_back(std::move(item));
             continue;
         }
-        if (!object->TryGetObjectField(TEXT("model"), model) ||
-            !(*model)->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("model") ||
-            !(*model)->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, modelId) || !modelId.IsValid())
-            return Fail(TEXT("CPU model renderer has no valid model draw."));
-        allNodes.Add(MakeShared<FJsonValueObject>(*model));
-        modelIds.Add(modelId);
-    }
-    for (const auto& item : allNodes)
-    {
-        auto object = item.IsValid() && item->Type == EJson::Object ? item->AsObject() : nullptr;
-        auto draw = FDraw{};
-        auto id = FString{}, kind = FString{}, asset = FString{};
-        if (object && object->TryGetStringField(TEXT("kind"), kind) && kind == TEXT("proceduralModel"))
-        {
-            continue;
-        }
-        if (object && object->TryGetStringField(TEXT("kind"), kind) &&
-            kind == TEXT("ribbon"))
+        if (item.kind == draw::Kind::Ribbon)
         {
             // #112/#132: under a Render Texture target the ribbon's primitive draws into the slot (its placement).
             auto targetSlot = FName{};
-            if (!ReadRenderTarget(object, targetSlot)) return false;
+            if (!ReadRenderTarget(item.target, targetSlot)) return false;
             auto plane = FRibbonDraw{};
             auto error = FString{};
-            if (!FLiberaRibbonRenderer::Prepare(object, plane.Definition, error) ||
-                ids.Contains(plane.Definition.nodeId))
-            {
-                return Fail(error.IsEmpty() ? TEXT("Duplicate Ribbon identity.") : error);
-            }
-            if (!ReadPlacement(object, definition, plane.Definition.placement)) return false;
+            if (!FLiberaRibbonRenderer::Prepare(item, plane.Definition, error)) return Fail(error);
+            if (!ReadPlacement(item, definition, plane.Definition.placement)) return false;
             const bool isProceduralPlane = plane.Definition.assetPath == TEXT("builtin:procedural-texture") ||
                 plane.Definition.assetPath == TEXT("builtin:procedural-material");
             if (isProceduralPlane)
@@ -315,135 +255,58 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
                 }
                 plane.HostTextures.Emplace(hostTex.Key, TStrongObjectPtr<UTexture>(resolvedTex));
             }
-            ids.Add(plane.Definition.nodeId);
             definition.Ribbons.Add(MoveTemp(plane));
             continue;
         }
-        if (object && object->TryGetStringField(TEXT("kind"), kind) &&
-            (kind == TEXT("debugText") || kind == TEXT("debugModel")))
-        {
-            if (!object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, draw.Id) ||
-                !draw.Id.IsValid() || ids.Contains(draw.Id)) return Fail(TEXT("Invalid Debug renderer identity."));
-            ids.Add(draw.Id);
-            definition.DebugConfiguration = root;
-            ++definition.DebugCount;
-            continue;
-        }
-        if (!ReadDrawNode(object, draw, ids) || !ReadPlacement(object, definition, draw.Placement)) return false;
-        definition.Draws.Add(MoveTemp(draw));
-    }
-    auto modelDraws = TArray<FDraw>{};
-    for (const auto& modelId : modelIds)
-    {
-        if (!modelId.IsValid())
-        {
-            modelDraws.AddDefaulted();
-            continue;
-        }
-        const auto found = definition.Draws.IndexOfByPredicate([&](const auto& draw) { return draw.Id == modelId; });
-        if (found == INDEX_NONE) return Fail(TEXT("CPU model renderer has no model draw."));
-        modelDraws.Add(MoveTemp(definition.Draws[found]));
-        definition.Draws.RemoveAt(found);
-    }
-    if (cpuParticles)
-    {
-        auto nextModel = 0;
-        for (const auto& value : *cpuParticles)
-        {
-            auto object = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto draw = FCpuParticleDraw{};
-            auto particleKind = FString{};
-            // #112: the renderer's Target. Sprites with Procedural or default materials draw into the slot as quads;
-            // models, metaballs and Engine Material sprites draw their primitive's meshes into it (#132, placement).
-            if (!ReadRenderTarget(object, draw.TargetSlot, &draw.TargetBlend) || !ReadPlacement(object, definition, draw.Placement))
-                return false;
-            if (object && object->TryGetStringField(TEXT("kind"), particleKind) && particleKind == TEXT("metaball"))
-            {
-                if (!ReadCpuMetaball(object, draw)) return false;
-                definition.CpuParticles.Add(MoveTemp(draw));
-                continue;
-            }
-            if (object && object->TryGetStringField(TEXT("kind"), particleKind) && particleKind == TEXT("model"))
-            {
-                draw.ModelDraw = MoveTemp(modelDraws[nextModel++]);
-                if (!ReadCpuModel(object, draw)) return false;
-                definition.CpuParticles.Add(MoveTemp(draw));
-                continue;
-            }
-            if (!ReadCpuSprite(object, draw)) return false;
-            definition.CpuParticles.Add(MoveTemp(draw));
-        }
+        // CPU particle renderers. #112: the renderer's Target. Sprites with Procedural or default materials draw into
+        // the slot as quads; models, metaballs and Engine Material sprites draw their primitive's meshes into it (#132).
+        auto particles = FCpuParticleDraw{};
+        if (!ReadRenderTarget(item.target, particles.TargetSlot, &particles.TargetBlend) ||
+            !ReadPlacement(item, definition, particles.Placement))
+            return false;
+        const auto ok = item.kind == draw::Kind::Metaball ? ReadCpuMetaball(item, particles)
+            : item.kind == draw::Kind::Model ? ReadCpuModel(item, particles)
+            : ReadCpuSprite(item, particles);
+        if (!ok) return false;
+        definition.CpuParticles.Add(MoveTemp(particles));
     }
     return true;
 }
 
-// One model draw node of a render configuration (also the model a particle model renderer carries).
-bool FLiberaSpawnableRenderState::FImpl::ReadDrawNode(const TSharedPtr<FJsonObject>& object, FDraw& draw, TSet<FGuid>& ids)
+// A model a renderer draws (a CPU Model Renderer's model after the Material pin merge, or a GPU Model Renderer's).
+bool FLiberaSpawnableRenderState::FImpl::ReadModel(const liberafx::draw::Model& model, const FGuid& id, FDraw& draw)
 {
     using EKind = ELiberaPackageResourceKind;
-    auto id = FString{}, kind = FString{}, asset = FString{};
-    if (!object || !object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, draw.Id) ||
-        !draw.Id.IsValid() || ids.Contains(draw.Id) ||
-        !object->TryGetStringField(TEXT("kind"), kind) || kind != TEXT("model") ||
-        !object->TryGetStringField(TEXT("assetPath"), asset))
-        return Fail(TEXT("Invalid or duplicate render node."));
-    ids.Add(draw.Id);
-    object->TryGetBoolField(TEXT("billboard"), draw.bBillboard);
+    draw.Id = id;
+    draw.bBillboard = model.billboard;
+    const auto asset = Text(model.assetPath);
     draw.Mesh.Reset(Resolve<UStaticMesh>(asset, EKind::Model, true));
     if (!draw.Mesh.IsValid() || draw.Mesh->GetStaticMaterials().Num() < 1 ||
         draw.Mesh->GetStaticMaterials().Num() > 256)
         return Fail(TEXT("Missing StaticMesh binding: ") + asset);
     for (const auto& slot : draw.Mesh->GetStaticMaterials()) draw.Materials.Emplace(slot.MaterialInterface.Get());
-    const TArray<TSharedPtr<FJsonValue>>* materials = nullptr;
-    if (!object->TryGetArrayField(TEXT("materials"), materials) || materials->Num() > 256)
-        return Fail(TEXT("Invalid material overrides."));
     auto slots = TSet<int32>{};
-    for (const auto& value : *materials)
+    for (const auto& material : model.materials)
     {
-        auto material = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-        auto slot = int32{};
-        auto identity = FString{};
-        if (!material || !Integer(material, TEXT("slot"), slot) || !draw.Materials.IsValidIndex(slot) ||
-            slots.Contains(slot) || !material->TryGetStringField(TEXT("path"), identity))
+        const auto identity = Text(material.path);
+        if (!draw.Materials.IsValidIndex(material.slot) || slots.Contains(material.slot))
             return Fail(TEXT("Invalid material slot or identity."));
-        slots.Add(slot);
-        draw.Materials[slot].Reset(Resolve<UMaterialInterface>(identity, EKind::Material));
-        if (!draw.Materials[slot].IsValid()) return Fail(TEXT("Missing Material binding: ") + identity);
+        slots.Add(material.slot);
+        draw.Materials[material.slot].Reset(Resolve<UMaterialInterface>(identity, EKind::Material));
+        if (!draw.Materials[material.slot].IsValid()) return Fail(TEXT("Missing Material binding: ") + identity);
     }
     for (const auto& material : draw.Materials)
         if (!material.IsValid()) return Fail(TEXT("A mesh material slot is unavailable."));
-    const TArray<TSharedPtr<FJsonValue>>* inputs = nullptr;
-    if (!object->TryGetArrayField(TEXT("inputs"), inputs) || inputs->Num() > 256)
-        return Fail(TEXT("Invalid render inputs."));
     auto inputIds = TSet<FString>{};
-    for (const auto& value : *inputs)
+    for (const auto& source : model.inputs)
     {
-        auto inputObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-        auto input = FInput{};
-        const TArray<TSharedPtr<FJsonValue>>* defaults = nullptr;
-        if (!inputObject || !inputObject->TryGetStringField(TEXT("id"), input.Id) ||
-            inputIds.Contains(input.Id) || !Integer(inputObject, TEXT("width"), input.Width) ||
-            input.Width < 1 || input.Width > 4 || !Integer(inputObject, TEXT("sourceComponent"), input.Component) ||
-            input.Component < 0 || input.Component > 4 - input.Width ||
-            !inputObject->TryGetArrayField(TEXT("defaults"), defaults) || defaults->Num() != input.Width)
-            return Fail(TEXT("Invalid render input shape."));
+        auto input = DescribedInput(source);
+        if (inputIds.Contains(input.Id)) return Fail(TEXT("Invalid render input shape."));
         inputIds.Add(input.Id);
-        for (auto lane = 0; lane < input.Width; ++lane)
-            if (!(*defaults)[lane].IsValid() || !(*defaults)[lane]->TryGetNumber(input.Defaults[lane]))
-                return Fail(TEXT("Render defaults must be numeric."));
         if (!Finite(input.Defaults)) return Fail(TEXT("Non-finite render defaults."));
-        auto source = FString{};
-        if (inputObject->TryGetStringField(TEXT("sourceNodeId"), source) &&
-            (!FGuid::Parse(source, input.Source) || !input.Source.IsValid()))
-            return Fail(TEXT("Invalid render source identity."));
-        const TSharedPtr<FJsonObject>* parameter = nullptr;
-        if (inputObject->TryGetObjectField(TEXT("materialParameter"), parameter))
+        if (input.bMaterial)
         {
-            input.bMaterial = true;
-            if (!ReadParameter(*parameter, input.Parameter, input.Slot) ||
-                !(*parameter)->TryGetStringField(TEXT("kind"), input.Kind) ||
-                (input.Kind != TEXT("scalar") && input.Kind != TEXT("vector")) ||
-                !draw.Materials.IsValidIndex(input.Slot) ||
+            if (!draw.Materials.IsValidIndex(input.Slot) ||
                 !HasParameter(draw.Materials[input.Slot].Get(), input.Parameter, input.Kind))
                 return Fail(TEXT("Requested material parameter is unavailable."));
         }
@@ -465,22 +328,14 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDrawNode(const TSharedPtr<FJsonObje
                 !draw.Inputs.ContainsByPredicate([&](const auto& input)
                     { return input.bMaterial && input.Slot == slot && input.Parameter.Name == FName(name); }))
                 draw.TintTargets.Emplace(slot, FName(name));
-    const TArray<TSharedPtr<FJsonValue>>* textures = nullptr;
-    if (!object->TryGetArrayField(TEXT("textures"), textures) || textures->Num() > 256)
-        return Fail(TEXT("Invalid texture overrides."));
-    for (const auto& value : *textures)
+    for (const auto& source : model.textures)
     {
-        auto textureObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-        auto texture = FDraw::FTexture{};
-        auto path = FString{};
-        if (!textureObject || !ReadParameter(textureObject, texture.Parameter, texture.Slot) ||
-            !textureObject->TryGetStringField(TEXT("path"), path) || !draw.Materials.IsValidIndex(texture.Slot) ||
+        auto texture = FDraw::FTexture{source.slot, DescribedTextureParameter(source), {}};
+        if (!draw.Materials.IsValidIndex(texture.Slot) ||
             !HasParameter(draw.Materials[texture.Slot].Get(), texture.Parameter, TEXT("texture")))
             return Fail(TEXT("Requested material texture parameter is unavailable."));
-        if (path.IsEmpty())
-        {
-            continue;
-        }
+        if (source.path.empty()) continue;
+        const auto path = Text(source.path);
         texture.Texture.Reset(Resolve<UTexture>(path, EKind::Texture));
         if (!texture.Texture.IsValid()) return Fail(TEXT("Missing Texture binding: ") + path);
         draw.Textures.Add(MoveTemp(texture));
@@ -495,6 +350,53 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDrawNode(const TSharedPtr<FJsonObje
             draw.bOpaqueBatchCandidate = false;
             break;
         }
+    }
+    return true;
+}
+
+// The Engine Material of a sprite or a metaball (slot 0), its textures and its parameter inputs (defaults and, for
+// metaballs, graph sources).
+bool FLiberaSpawnableRenderState::FImpl::ReadEngineMaterial(const std::vector<liberafx::draw::MaterialSlot>& materials,
+    const std::vector<liberafx::draw::Texture>& textures, const std::vector<liberafx::draw::Input>& inputs, bool sprite,
+    FDraw& material)
+{
+    using EKind = ELiberaPackageResourceKind;
+    const auto* what = sprite ? TEXT("sprite") : TEXT("metaball");
+    if (materials.size() != 1)
+        return Fail(FString::Printf(TEXT("A %s Engine Material needs exactly one material slot."), what));
+    if (materials[0].slot != 0) return Fail(FString::Printf(TEXT("Invalid %s Engine Material slot."), what));
+    const auto identity = Text(materials[0].path);
+    auto* resolved = Resolve<UMaterialInterface>(identity, EKind::Material);
+    auto additive = false;
+    if (!resolved && sprite && LiberaSpriteMaterials::IsDefault(identity, additive))
+    {
+        auto error = FString{};
+        resolved = LiberaSpriteMaterials::Default(additive, error);
+        if (!resolved) return Fail(error);
+    }
+    if (!resolved) return Fail(FString::Printf(TEXT("Missing %s Material binding: "), what) + identity);
+    if (sprite && !resolved->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes))
+        return Fail(TEXT("Sprite material must support instanced static meshes: ") + identity);
+    material.Materials.Reset();
+    material.Materials.Emplace(resolved);
+    for (const auto& source : textures)
+    {
+        auto texture = FDraw::FTexture{source.slot, DescribedTextureParameter(source), {}};
+        if (texture.Slot != 0 || !HasParameter(resolved, texture.Parameter, TEXT("texture")))
+            return Fail(FString::Printf(TEXT("Requested %s material texture parameter is unavailable."), what));
+        if (source.path.empty()) continue;
+        const auto path = Text(source.path);
+        texture.Texture.Reset(Resolve<UTexture>(path, EKind::Texture));
+        if (!texture.Texture.IsValid()) return Fail(TEXT("Missing Texture binding: ") + path);
+        material.Textures.Add(MoveTemp(texture));
+    }
+    for (const auto& source : inputs)
+    {
+        auto input = DescribedInput(source);
+        if (!input.bMaterial || input.Slot != 0) return Fail(FString::Printf(TEXT("Invalid %s material input."), what));
+        if (!Finite(input.Defaults) || !HasParameter(resolved, input.Parameter, input.Kind))
+            return Fail(FString::Printf(TEXT("Requested %s material parameter is unavailable."), what));
+        material.Inputs.Add(MoveTemp(input));
     }
     return true;
 }

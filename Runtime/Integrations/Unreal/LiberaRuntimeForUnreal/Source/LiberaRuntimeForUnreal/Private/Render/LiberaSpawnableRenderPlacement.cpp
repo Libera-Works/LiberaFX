@@ -1,12 +1,11 @@
-// Draw order (#130) and bounds (#133) of a Spawnable's renderers: reading each renderer entry's placement and the
-// sort keys and bounds its primitives got (LiberaDrawPlacement.h has the mechanism).
+// Draw order (#130) and bounds (#133) of a Spawnable's renderers: each renderer's placement from Core's draw
+// description and the sort keys and bounds its primitives got (LiberaDrawPlacement.h has the mechanism).
 #include "LiberaSpawnableRenderStateImpl.h"
 
-bool FLiberaSpawnableRenderState::FImpl::ReadPlacement(const TSharedPtr<FJsonObject>& object, const FDefinition& definition,
-    FLiberaDrawPlacement& placement)
+bool FLiberaSpawnableRenderState::FImpl::ReadPlacement(const liberafx::draw::Draw& description,
+    const FDefinition& definition, FLiberaDrawPlacement& placement)
 {
-    auto error = FString{};
-    if (!LiberaDrawPlacement::Read(object, definition.SortGroups, placement, error)) return Fail(error);
+    LiberaDrawPlacement::FromDescription(description.target, description.bounds, placement);
     placement.View = definition.RenderView;
     placement.ViewToken = definition.RenderViewToken;
     return true;

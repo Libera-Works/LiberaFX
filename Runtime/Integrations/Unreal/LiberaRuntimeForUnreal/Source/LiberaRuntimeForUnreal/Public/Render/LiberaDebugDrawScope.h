@@ -4,11 +4,12 @@
 #include "LiberaRuntimeTypes.h"
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/platform/LbDebugDrawQueue.h"
+#include "liberafx/LbDrawDescription.h"
+#include <vector>
 
 class AActor;
 class UStaticMesh;
 class USceneComponent;
-class FJsonObject;
 
 // Preview-only owner. Never installed on an exported effect or engine worker.
 class LIBERARUNTIMEFORUNREAL_API FLiberaDebugDrawScope final
@@ -17,7 +18,9 @@ public:
     using FReadValue = TFunction<ELiberaRuntimeResult(FGuid, FVector4&, int32&)>;
     using FResolveModel = TFunction<UStaticMesh*(const FString&)>;
     ~FLiberaDebugDrawScope();
-    bool Configure(const FJsonObject& root, AActor& actor, FReadValue read,
+    // The DebugText / DebugModel draws among Core's draw descriptions of a render configuration (describeRender with
+    // includePreview); other kinds are ignored.
+    bool Configure(const std::vector<liberafx::draw::Draw>& draws, AActor& actor, FReadValue read,
         FResolveModel resolve, int64 sequence, FString& error);
     bool Update(int64 sequence, FString& error);
     void Clear();

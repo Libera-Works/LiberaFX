@@ -8,138 +8,28 @@
 #include "LiberaProceduralMaterial.h"
 #include "liberafx/LbCoordinateBasis.h"
 
-namespace
+bool FLiberaSpawnableRenderState::FImpl::ReadCpuMetaball(const liberafx::draw::Draw& description, FCpuParticleDraw& draw)
 {
-FString CanonicalMetaballId(const FString& text)
-{
-    auto parsed = FGuid{};
-    return FGuid::Parse(text, parsed) ? parsed.ToString(EGuidFormats::DigitsWithHyphens).ToLower() : text;
-}
-}
-
-// The Material pin's Engine Material (slot 0), its textures and its inputs (defaults and graph sources).
-bool FLiberaSpawnableRenderState::FImpl::ReadMetaballMaterial(const TSharedPtr<FJsonObject>& object, FDraw& material)
-{
-    using EKind = ELiberaPackageResourceKind;
-    const TArray<TSharedPtr<FJsonValue>>* materials = nullptr;
-    if (!object->TryGetArrayField(TEXT("materials"), materials) || materials->Num() != 1)
-        return Fail(TEXT("A metaball Engine Material needs exactly one material slot."));
-    const auto entry = (*materials)[0].IsValid() && (*materials)[0]->Type == EJson::Object ? (*materials)[0]->AsObject() : nullptr;
-    auto identity = FString{};
-    auto slot = double{};
-    if (!entry || !entry->TryGetNumberField(TEXT("slot"), slot) || slot != 0 || !entry->TryGetStringField(TEXT("path"), identity))
-        return Fail(TEXT("Invalid metaball Engine Material slot."));
-    auto* resolved = Resolve<UMaterialInterface>(identity, EKind::Material);
-    if (!resolved) return Fail(TEXT("Missing metaball Material binding: ") + identity);
-    material.Materials.Reset();
-    material.Materials.Emplace(resolved);
-    const TArray<TSharedPtr<FJsonValue>>* textures = nullptr;
-    if (object->TryGetArrayField(TEXT("textures"), textures))
-    {
-        for (const auto& value : *textures)
-        {
-            const auto textureObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            auto texture = FDraw::FTexture{};
-            auto path = FString{};
-            if (!textureObject || !ReadParameter(textureObject, texture.Parameter, texture.Slot) || texture.Slot != 0 ||
-                !textureObject->TryGetStringField(TEXT("path"), path) ||
-                !HasParameter(resolved, texture.Parameter, TEXT("texture")))
-                return Fail(TEXT("Requested metaball material texture parameter is unavailable."));
-            if (path.IsEmpty()) continue;
-            texture.Texture.Reset(Resolve<UTexture>(path, EKind::Texture));
-            if (!texture.Texture.IsValid()) return Fail(TEXT("Missing Texture binding: ") + path);
-            material.Textures.Add(MoveTemp(texture));
-        }
-    }
-    const TArray<TSharedPtr<FJsonValue>>* inputs = nullptr;
-    if (object->TryGetArrayField(TEXT("inputs"), inputs))
-    {
-        for (const auto& value : *inputs)
-        {
-            const auto inputObject = value.IsValid() && value->Type == EJson::Object ? value->AsObject() : nullptr;
-            const TSharedPtr<FJsonObject>* parameter = nullptr;
-            const TArray<TSharedPtr<FJsonValue>>* defaults = nullptr;
-            auto input = FInput{};
-            if (!inputObject || !inputObject->TryGetObjectField(TEXT("materialParameter"), parameter) ||
-                !ReadParameter(*parameter, input.Parameter, input.Slot) || input.Slot != 0 ||
-                !inputObject->TryGetArrayField(TEXT("defaults"), defaults) || defaults->Num() < 1 || defaults->Num() > 4)
-                return Fail(TEXT("Invalid metaball material input."));
-            inputObject->TryGetStringField(TEXT("id"), input.Id);
-            input.bMaterial = true;
-            input.Width = defaults->Num();
-            input.Kind = input.Width == 1 ? TEXT("scalar") : TEXT("vector");
-            for (auto lane = 0; lane < input.Width; ++lane)
-                if (!(*defaults)[lane].IsValid() || !(*defaults)[lane]->TryGetNumber(input.Defaults[lane]))
-                    return Fail(TEXT("Metaball material input defaults must be numeric."));
-            if (!Finite(input.Defaults) || !HasParameter(resolved, input.Parameter, input.Kind))
-                return Fail(TEXT("Requested metaball material parameter is unavailable."));
-            auto source = FString{};
-            if (inputObject->TryGetStringField(TEXT("sourceNodeId"), source) &&
-                (!FGuid::Parse(source, input.Source) || !input.Source.IsValid()))
-                return Fail(TEXT("Invalid metaball material input source."));
-            material.Inputs.Add(MoveTemp(input));
-        }
-    }
-    return true;
-}
-
-bool FLiberaSpawnableRenderState::FImpl::ReadCpuMetaball(const TSharedPtr<FJsonObject>& object, FCpuParticleDraw& draw)
-{
-    auto id = FString{}, renderGraph = FString{};
-    auto graphBytes = TArray<uint8>{};
-    if (!object->TryGetStringField(TEXT("nodeId"), id) || !FGuid::Parse(id, draw.Id) || !draw.Id.IsValid() ||
-        !object->TryGetStringField(TEXT("renderGraph"), renderGraph) || renderGraph.IsEmpty() ||
-        !FBase64::Decode(renderGraph, graphBytes) ||
-        liberafx::RenderGraphProgram::load(graphBytes.GetData(), graphBytes.Num(), draw.RenderGraph) != liberafx::Result::Ok)
-        return Fail(TEXT("CPU metaball renderer has no valid Render Graph."));
-
-    const char* ids[] = {"position", "radius", "weight", "color"};
-    const uint8 widths[] = {3, 1, 1, 4};
-    for (auto slot = 0; slot < 4; ++slot)
-    {
-        const auto found = draw.RenderGraph->find(ids[slot]);
-        if (found < 0 || draw.RenderGraph->output(static_cast<std::size_t>(found))->width != widths[slot])
-            return Fail(TEXT("CPU metaball Render Graph lacks an output: ") + FString(ids[slot]));
-        draw.MetaballSlots[slot] = static_cast<int32>(draw.RenderGraph->output(static_cast<std::size_t>(found))->offset);
-    }
-
-    auto iso = 0.5, voxel = 0.1, maxRes = 48.0;
-    object->TryGetNumberField(TEXT("isoLevel"), iso);
-    object->TryGetNumberField(TEXT("voxelSize"), voxel);
-    object->TryGetNumberField(TEXT("maxGridResolution"), maxRes);
-    if (!FMath::IsFinite(iso) || !FMath::IsFinite(voxel) || !FMath::IsFinite(maxRes))
-        return Fail(TEXT("CPU metaball settings must be finite."));
-    draw.MetaballIsoLevel = FMath::Clamp(static_cast<float>(iso), 0.01f, 100.0f);
-    draw.MetaballVoxelSize = FMath::Clamp(static_cast<float>(voxel), 0.005f, 100.0f);
-    draw.MetaballMaxGridResolution = FMath::Clamp(static_cast<int32>(maxRes), 8, 96);
-
-    const auto rowValue = object->TryGetField(TEXT("drawMatrixRowNodeIds"));
-    if (rowValue.IsValid() && rowValue->Type != EJson::Null)
-    {
-        const TArray<TSharedPtr<FJsonValue>>* rows = nullptr;
-        if (!object->TryGetArrayField(TEXT("drawMatrixRowNodeIds"), rows) || rows->Num() != 4)
-            return Fail(TEXT("CPU Metaball Draw Matrix requires four row IDs."));
-        for (const auto& value : *rows)
-        {
-            auto text = FString{};
-            auto row = FGuid{};
-            if (!value.IsValid() || !value->TryGetString(text) || !FGuid::Parse(text, row) || !row.IsValid())
-                return Fail(TEXT("Invalid CPU Metaball Draw Matrix row identity."));
-            draw.DrawRows.Add(row);
-        }
-    }
-
+    // Core checked the Render Graph's outputs (position, radius, weight, color) and the surface settings.
+    draw.Id = Guid(description.nodeId);
+    draw.RenderGraph = description.renderGraph;
+    for (auto slot = 0; slot < 4; ++slot) draw.MetaballSlots[slot] = description.renderSlots[slot];
+    draw.MetaballIsoLevel = static_cast<float>(description.metaball.isoLevel);
+    draw.MetaballVoxelSize = static_cast<float>(description.metaball.voxelSize);
+    draw.MetaballMaxGridResolution = static_cast<int32>(description.metaball.maxGridResolution);
+    if (description.drawMatrix)
+        for (const auto& row : *description.drawMatrix) draw.DrawRows.Add(Guid(row));
     // The Material pin: a Procedural Material, or an Engine Material with its textures and inputs.
-    auto procedural = FString{};
-    if (object->TryGetStringField(TEXT("proceduralMaterial"), procedural))
+    if (description.proceduralMaterial)
     {
-        if (procedural.IsEmpty() || object->HasField(TEXT("materials")))
+        if (!description.materials.empty())
             return Fail(TEXT("A CPU metaball takes either a Procedural Material or an Engine Material."));
-        draw.ProceduralMaterial = CanonicalMetaballId(procedural);
+        draw.ProceduralMaterial = Guid(*description.proceduralMaterial).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
     }
-    else if (object->HasField(TEXT("materials")))
+    else if (!description.materials.empty())
     {
-        if (!ReadMetaballMaterial(object, draw.SpriteMaterial)) return false;
+        if (!ReadEngineMaterial(description.materials, description.textures, description.inputs, false, draw.SpriteMaterial))
+            return false;
         draw.Material.Reset(draw.SpriteMaterial.Materials[0].Get());
         draw.bCustomMaterial = true;
     }
