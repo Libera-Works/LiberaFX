@@ -183,9 +183,13 @@ public static partial class CpuParticleCompilation
             ValidateConstraints(stageGraphs[0].Flattened, stageGraphs[1].Flattened);
             // Particle Goal: Home records the Spawn position when a stage reads it and Spawn does not write it.
             var recordHome = stageGraphs.Any(item => GoalReadsHome(item.Flattened)) && !GoalWritesHome(stageGraphs[0].Flattened);
+            // #102 Source Color likewise records the colour Spawn leaves.
+            var recordSourceColor = stageGraphs.Any(item => GoalReadsSourceColor(item.Flattened)) && !GoalWritesSourceColor(stageGraphs[0].Flattened);
             var stageEntries = stageGraphs.Select((item, index) =>
             {
-                var goals = LowerGoalNodes(recordHome && index == 0 ? RecordGoalHome(item.Flattened) : item.Flattened);
+                var spawnGraph = recordHome && index == 0 ? RecordGoalHome(item.Flattened) : item.Flattened;
+                if (recordSourceColor && index == 0) spawnGraph = RecordGoalSourceColor(spawnGraph);
+                var goals = LowerGoalNodes(spawnGraph);
                 var loweredAttrs = LowerAttributeStageNodes(LowerPointSets(LowerWorldFields(goals, world), pointSetTable, pointSetsUsed));
                 return (item.Stage, item.StageGraph, item.Entry, LoweredAttrs: loweredAttrs);
             }).ToArray();
@@ -209,7 +213,7 @@ public static partial class CpuParticleCompilation
                 stageEntries = stageEntries.Select(entry => entry with { LoweredAttrs = AssignLocationSlots(entry.LoweredAttrs, customCount) }).ToArray();
                 customCount += 4;
             }
-            // Particle Goal channels follow the Location's (Target 3, Target Color 4, Home 3; only those used).
+            // Particle Goal channels follow the Location's (Target 3, Target Color 4, Home 3, Source Color 4; only those used).
             var goalGraphs = AssignGoalSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount);
             stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = goalGraphs[index] }).ToArray();
             // #127: Rotation and Orientation channels follow the goals' (Rotation 1, Orientation 4; only those used).

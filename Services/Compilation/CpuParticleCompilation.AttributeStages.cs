@@ -365,6 +365,7 @@ public static partial class CpuParticleCompilation
             ("target", GoalWriteKind, GoalTarget),
             ("targetColor", GoalWriteKind, GoalTargetColor),
             ("home", GoalWriteKind, GoalHome),
+            ("sourceColor", GoalWriteKind, GoalSourceColor),
             ("rotation", RenderAttributeWriteKind, RenderRotation),
             ("orientation", RenderAttributeWriteKind, RenderOrientation),
             ("invMass", InvMassWriteKind, -1)

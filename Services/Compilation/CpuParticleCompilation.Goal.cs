@@ -5,15 +5,17 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Compilation;
 
-// Particle Goal (#99, docs/design/particle-goal.md). Per-particle Target, Target Color and Home live in
+// Particle Goal (#99, docs/design/particle-goal.md). Per-particle Target, Target Color, Home and Source Color (#102,
+// docs/design/morph-colors.md) live in
 // custom channels placed after the user's custom channels and the Point Set Location, exactly as the
 // Location does, so the CPU particle format is unchanged. Spring and Arrive lower to ordinary math nodes.
 public static partial class CpuParticleCompilation
 {
     // Goal attributes: Stage Input / Output pin, width in custom channels.
-    internal const int GoalTarget = 0, GoalTargetColor = 1, GoalHome = 2;
-    private static readonly string[] GoalPorts = ["target", "targetColor", "home"];
-    private static readonly int[] GoalWidths = [3, 4, 3];
+    internal const int GoalTarget = 0, GoalTargetColor = 1, GoalHome = 2, GoalSourceColor = 3;
+    private static readonly string[] GoalPorts = ["target", "targetColor", "home", "sourceColor"];
+    private static readonly int[] GoalWidths = [3, 4, 3, 4];
+    private static bool IsColorGoal(int goal) => goal is GoalTargetColor or GoalSourceColor;
     // Compile-time placeholders (no node definition); AssignGoalSlots replaces them before the VM compiles.
     internal const string GoalReadKind = "CpuParticleGoalRead";
     internal const string GoalWriteKind = "CpuParticleGoalWrite";
@@ -27,7 +29,7 @@ public static partial class CpuParticleCompilation
 
     internal static GraphNodeSnapshot GoalPlaceholder(bool write, Guid id, GraphNodeSnapshot near, int goal) =>
         new(id, new GraphNodeKind(write ? GoalWriteKind : GoalReadKind), write ? "Goal write" : "Goal read", near.X, near.Y,
-            write ? "Signal" : GoalPorts[goal] == "targetColor" ? "Color" : "FloatX3",
+            write ? "Signal" : IsColorGoal(goal) ? "Color" : "FloatX3",
             write ? GraphPortCategory.Signal : GraphPortCategory.Parameter,
             Parameters: [new NodeParameterSnapshot("goal", "int", JsonSerializer.SerializeToElement(goal))]);
 
@@ -90,6 +92,42 @@ public static partial class CpuParticleCompilation
     internal static bool GoalWritesHome(GraphSnapshot graph) => graph.Nodes.Any(node =>
         CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput" && HasInput(graph, node, "home"));
 
+    /// <summary>#102: whether a stage reads Source Color (a Stage Input pin, or an Arrive Color with no Start Color).</summary>
+    internal static bool GoalReadsSourceColor(GraphSnapshot graph) => graph.Nodes.Any(node => CpuParticleSchema.Name(node.Kind) switch
+    {
+        "CpuParticleAttributesInput" => graph.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == "sourceColor"),
+        "CpuParticleArrive" => graph.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == "color") &&
+            !HasInput(graph, node, "startColor"),
+        _ => false
+    });
+
+    internal static bool GoalWritesSourceColor(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput" && HasInput(graph, node, "sourceColor"));
+
+    /// <summary>
+    /// #102 Source Color records the colour Spawn leaves: each Spawn Stage Output that writes Color also writes the same
+    /// value to Source Color; when none does, the first Spawn Stage Output records the particle's current Color.
+    /// </summary>
+    internal static GraphSnapshot RecordGoalSourceColor(GraphSnapshot spawn)
+    {
+        var outputs = spawn.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput").ToArray();
+        if (outputs.Length == 0)
+            throw new InvalidDataException("Source Color records the colour Spawn leaves; Spawn needs a Particle Stage Output.");
+        var writes = spawn.Connections.Where(edge => edge.TargetPortId == "color" && outputs.Any(node => node.Id == edge.TargetNodeId)).ToArray();
+        if (writes.Length != 0)
+            return spawn with { Connections = [.. spawn.Connections, .. writes.Select(edge => edge with { TargetPortId = "sourceColor" })] };
+        var first = outputs[0];
+        var definition = GraphNodeDefinition.Find(new GraphNodeKind("CpuParticleColor"))!;
+        var read = new GraphNodeSnapshot(GoalId(first.Id, "sourceColor-read"), definition.Kind, definition.Name, first.X, first.Y,
+            definition.PortType, definition.PortCategory);
+        return spawn with
+        {
+            Nodes = [.. spawn.Nodes, read],
+            Connections = [.. spawn.Connections, new GraphConnectionSnapshot(read.Id, first.Id, "sourceColor",
+                definition.OutputPorts?.FirstOrDefault()?.Id)]
+        };
+    }
+
     /// <summary>
     /// Home records the position Spawn writes: each Spawn Stage Output that writes Position also writes
     /// the same value to Home. Used when a stage reads Home and Spawn does not write it itself.
@@ -116,7 +154,8 @@ public static partial class CpuParticleCompilation
             var incoming = edges.Where(edge => edge.TargetNodeId == node.Id).ToArray();
             GoalBuilder.Source Input(string port, Func<GoalBuilder.Source> fallback) =>
                 incoming.FirstOrDefault(edge => edge.TargetPortId == port) is { } edge ? new(edge.SourceNodeId, edge.SourcePortId) : fallback();
-            var outputs = CpuParticleSchema.Name(node.Kind) == "CpuParticleSpring" ? LowerSpring(node, b, Input) : LowerArrive(node, b, Input);
+            var colorUsed = edges.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == "color");
+            var outputs = CpuParticleSchema.Name(node.Kind) == "CpuParticleSpring" ? LowerSpring(node, b, Input) : LowerArrive(node, b, Input, colorUsed);
             edges.RemoveAll(edge => edge.TargetNodeId == node.Id);
             for (var index = 0; index < edges.Count; index++)
             {
@@ -161,8 +200,9 @@ public static partial class CpuParticleCompilation
     }
 
     // Arrive: Progress = Ease(saturate(time / max(arrival, 1e-6) + (arrival < 1e-6))); Position = lerp(start, target, Progress).
+    // #102 Color = lerp(start colour, target colour, saturate(Progress)), built only when the Color output is used.
     private static Dictionary<string, GoalBuilder.Source> LowerArrive(GraphNodeSnapshot node, GoalBuilder b,
-        Func<string, Func<GoalBuilder.Source>, GoalBuilder.Source> input)
+        Func<string, Func<GoalBuilder.Source>, GoalBuilder.Source> input, bool colorUsed)
     {
         var start = input("start", () => b.Goal(GoalHome));
         var target = input("target", () => b.Goal(GoalTarget));
@@ -181,12 +221,19 @@ public static partial class CpuParticleCompilation
         b.Wire(linear, easeId, "t");
         var progress = GoalBuilder.Output(easeId, "Ease");
         var position = b.Op("LerpVector3", "position", ("a", start), ("b", target), ("c", progress));
-        return new(StringComparer.Ordinal) { ["position"] = position, ["progress"] = progress };
+        var result = new Dictionary<string, GoalBuilder.Source>(StringComparer.Ordinal) { ["position"] = position, ["progress"] = progress };
+        if (!colorUsed) return result;
+        var startColor = b.Op("ColorToVector4", "startColorVector", ("a", input("startColor", () => b.Goal(GoalSourceColor))));
+        var targetColor = b.Op("ColorToVector4", "targetColorVector", ("a", input("targetColor", () => b.Goal(GoalTargetColor))));
+        var colorProgress = b.Op("Saturate", "colorProgress", ("a", progress));
+        var blend = b.Op("LerpVector4", "color", ("a", startColor), ("b", targetColor), ("c", colorProgress));
+        result["color"] = b.Op("Vector4ToColor", "colorValue", ("a", blend));
+        return result;
     }
 
     /// <summary>
-    /// Places the goals both stages use after <paramref name="customCount"/> (Target 3, Target Color 4, Home 3
-    /// channels, in that order, only those used) and expands the placeholders into custom reads and writes.
+    /// Places the goals both stages use after <paramref name="customCount"/> (Target 3, Target Color 4, Home 3,
+    /// Source Color 4 channels, in that order, only those used) and expands the placeholders into custom reads and writes.
     /// </summary>
     private static GraphSnapshot[] AssignGoalSlots(GraphSnapshot[] stages, ref int customCount)
     {
@@ -212,7 +259,7 @@ public static partial class CpuParticleCompilation
         {
             var goal = GoalOf(placeholder);
             var width = GoalWidths[goal];
-            var color = goal == GoalTargetColor;
+            var color = IsColorGoal(goal);
             var b = new GoalBuilder(placeholder, nodes, edges);
             if (placeholder.Kind.Value == GoalReadKind)
             {

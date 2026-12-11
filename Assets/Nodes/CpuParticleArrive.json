@@ -15,11 +15,14 @@
     { "id": "start", "name": "Start", "displayNameKey": "Goal.Port.Start", "portType": "FloatX3", "category": "Parameter" },
     { "id": "target", "name": "Target", "displayNameKey": "Goal.Port.Target", "portType": "FloatX3", "category": "Parameter" },
     { "id": "arrivalTime", "name": "Arrival Time", "displayNameKey": "Goal.Port.ArrivalTime", "portType": "Float", "category": "Parameter" },
-    { "id": "time", "name": "Time", "displayNameKey": "Goal.Port.Time", "portType": "Float", "category": "Parameter", "advanced": true }
+    { "id": "time", "name": "Time", "displayNameKey": "Goal.Port.Time", "portType": "Float", "category": "Parameter", "advanced": true },
+    { "id": "startColor", "name": "Start Color", "displayNameKey": "Goal.Port.StartColor", "portType": "Color", "category": "Parameter", "advanced": true },
+    { "id": "targetColor", "name": "Target Color", "displayNameKey": "Goal.Port.TargetColor", "portType": "Color", "category": "Parameter", "advanced": true }
   ],
   "outputPorts": [
     { "id": "position", "name": "Position", "displayNameKey": "Goal.Port.Position", "portType": "FloatX3", "category": "Parameter" },
-    { "id": "progress", "name": "Progress", "displayNameKey": "Goal.Port.Progress", "portType": "Float", "category": "Parameter" }
+    { "id": "progress", "name": "Progress", "displayNameKey": "Goal.Port.Progress", "portType": "Float", "category": "Parameter" },
+    { "id": "color", "name": "Color", "displayNameKey": "Goal.Port.Color", "portType": "Color", "category": "Parameter" }
   ],
   "parameters": [
     { "id": "arrivalTime", "name": "Arrival Time", "displayNameKey": "Goal.Port.ArrivalTime", "type": "float", "defaultValue": 1 },

@@ -43,7 +43,10 @@ public enum GpuOp
     // Scalability (#109, docs/design/scalability.md): no inputs; Value = the five tier values (Low, Medium,
     // High, Ultra, Cinematic); the Float result follows the live quality tier. Lowered before packets
     // (GpuScalabilityLowering) to the qualityTier uniform and Selects, so no interpreter opcode exists for it.
-    Scalability = 63
+    Scalability = 63,
+    // Arrive Color (#102, docs/design/morph-colors.md): inputs start colour, target colour (Float4), time, arrival time,
+    // easing type; the Float4 lerp(start, target, saturate(eased progress)). Lowered by GpuGoalLowering like Arrive.
+    ArriveColor = 64
 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass }

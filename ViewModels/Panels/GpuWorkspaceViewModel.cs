@@ -268,6 +268,8 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         if (!GpuGoalLowering.IsGoalOp(node.Op)) return result;
         string? Declared(params string[] names) => names.FirstOrDefault(name =>
             State.Program.Attributes.Any(attribute => attribute.Id == name && attribute.Type == GpuType.Float3));
+        string? DeclaredColor(string name) =>
+            State.Program.Attributes.Any(attribute => attribute.Id == name && attribute.Type == GpuType.Float4) ? name : null;
         void Read(int input, string? attribute, GpuType type)
         {
             if (attribute is null) return;
@@ -288,6 +290,12 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
                 break;
             case GpuOp.ArriveProgress:
                 Read(0, "Age", GpuType.Float);
+                break;
+            case GpuOp.ArriveColor:
+                // #102: from the colour at birth to the stored target colour.
+                Read(0, DeclaredColor(GpuGoalLowering.SourceColorAttribute), GpuType.Float4);
+                Read(1, DeclaredColor(GpuGoalLowering.TargetColorAttribute), GpuType.Float4);
+                Read(2, "Age", GpuType.Float);
                 break;
         }
         return result;

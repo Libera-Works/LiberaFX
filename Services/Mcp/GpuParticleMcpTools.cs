@@ -22,7 +22,7 @@ public sealed class GpuParticleMcpTools
             catch (Exception e) when (e is ArgumentException or FormatException or JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException)
             { throw new McpException(e.Message); }
         });
-    [McpServerTool(Name = "gpu_describe"), Description("Discover GPU-only operation arities/type policies, fixed attributes/uniforms, limits, Particle Goal (Spring/Arrive, Home/Target attributes) Constraints (XPBD ropes/cloth) conventions, Scalability (value per quality tier) and source-export capability. No CPU Signal/host nodes.")]
+    [McpServerTool(Name = "gpu_describe"), Description("Discover GPU-only operation arities/type policies, fixed attributes/uniforms, limits, Particle Goal (Spring/Arrive/Arrive Color, Home/Target/SourceColor attributes) Constraints (XPBD ropes/cloth) conventions, Scalability (value per quality tier) and source-export capability. No CPU Signal/host nodes.")]
     public static string Describe() => Json(new
     {
         domain = "GpuParticle", purpose = "SourceExport", runtimeExecuted = false,
@@ -36,12 +36,16 @@ public sealed class GpuParticleMcpTools
         {
             summary = "Particle Goal (#99): per-particle targets with Spring and Arrive. Declare custom attributes with attribute-add: " +
                 $"{GpuGoalLowering.TargetAttribute} (Float3) and {GpuGoalLowering.TargetColorAttribute} (Float4) are written by your Spawn kernel from any value; " +
-                $"a declared {GpuGoalLowering.HomeAttribute} (Float3) records the Spawn position automatically unless Spawn writes it.",
+                $"a declared {GpuGoalLowering.HomeAttribute} (Float3) records the Spawn position automatically unless Spawn writes it, and (#102) a declared " +
+                $"{GpuGoalLowering.SourceColorAttribute} (Float4) records the colour Spawn leaves (its Color write, else white) unless Spawn writes it.",
             spring = "spring(position, velocity, target, stiffness, dampingRatio) -> Float3 acceleration (implicit damped spring; ratio 1 = critical). " +
                 "Add acceleration * deltaTime to Velocity with other forces (World Field, Local Field), then integrate Position.",
             arrive = "arrive(start, target, time, arrivalTime, ease) -> Float3 position reaching target exactly at arrivalTime; writing it to Position overrides forces. " +
-                "arriveProgress(time, arrivalTime, ease) -> eased 0..1 for colour blends. ease is an EasingType value (0 Linear .. 30 InOutBounce).",
-            unconnectedInputs = "Inputs left unconnected are their inline constants; the editor wires Position, Velocity, Age and Home/Target reads when a node is placed.",
+                "arriveProgress(time, arrivalTime, ease) -> eased 0..1. ease is an EasingType value (0 Linear .. 30 InOutBounce).",
+            arriveColor = "#102 arriveColor(startColor, targetColor, time, arrivalTime, ease) -> Float4 lerp(start, target, saturate(eased progress)): the morph colour " +
+                "(SourceColor -> TargetColor); progress is clamped so overshooting easings keep colours in range. Morph colours from textures: a Point Texture node " +
+                "inside a Point Attributes card writes the texture colour at each point's UV into the set's Color, which pointSetRead(\"Color\", location) reads.",
+            unconnectedInputs = "Inputs left unconnected are their inline constants; the editor wires Position, Velocity, Age and Home/Target/SourceColor/TargetColor reads when a node is placed.",
             lowering = "Compile-time: lowered to existing math, so engines run them on the shared interpreter without a new opcode."
         },
         scalability = "#109: the Scalability op (no inputs, value = five numbers Low, Medium, High, Ultra, Cinematic; Float) gives the value for the live quality tier; " +

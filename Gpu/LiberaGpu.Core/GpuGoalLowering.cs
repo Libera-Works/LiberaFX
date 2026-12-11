@@ -1,10 +1,11 @@
 namespace LiberaGpu.Core;
 
 /// <summary>
-/// Particle Goal (#99, docs/design/particle-goal.md). Spring, Arrive and Arrive Progress are authoring
-/// operations: the compiled snapshot replaces them with existing typed math, so the shared interpreter
-/// and the engines need no new opcode. A declared Float3 <c>Home</c> attribute records the Spawn
-/// position unless the Spawn kernel writes Home itself. The authoring JSON stays as written.
+/// Particle Goal (#99, docs/design/particle-goal.md). Spring, Arrive, Arrive Progress and Arrive Color (#102,
+/// docs/design/morph-colors.md) are authoring operations: the compiled snapshot replaces them with existing typed
+/// math, so the shared interpreter and the engines need no new opcode. A declared Float3 <c>Home</c> attribute
+/// records the Spawn position, and a declared Float4 <c>SourceColor</c> the Spawn colour, unless the Spawn kernel
+/// writes them itself. The authoring JSON stays as written.
 /// </summary>
 public static class GpuGoalLowering
 {
@@ -13,10 +14,12 @@ public static class GpuGoalLowering
     /// <summary>Conventional per-particle target position and colour; written by the user's Spawn kernel.</summary>
     public const string TargetAttribute = "Target";
     public const string TargetColorAttribute = "TargetColor";
+    /// <summary>#102: the colour a particle had when Spawn finished (written automatically in Spawn).</summary>
+    public const string SourceColorAttribute = "SourceColor";
     /// <summary>Arrival times are clamped to this so a zero time arrives at once instead of dividing by zero.</summary>
     public const double MinimumArrivalTime = 1e-6;
 
-    public static bool IsGoalOp(GpuOp op) => op is GpuOp.Spring or GpuOp.Arrive or GpuOp.ArriveProgress;
+    public static bool IsGoalOp(GpuOp op) => op is GpuOp.Spring or GpuOp.Arrive or GpuOp.ArriveProgress or GpuOp.ArriveColor;
 
     /// <summary>The input that takes an easing type (EasingType enum), or -1.</summary>
     public static int EaseInput(GpuOp op) => op switch
@@ -24,13 +27,14 @@ public static class GpuGoalLowering
         GpuOp.Ease => 1,
         GpuOp.Arrive => 4,
         GpuOp.ArriveProgress => 2,
+        GpuOp.ArriveColor => 4,
         _ => -1
     };
 
     /// <summary>Records Home and lowers the goal ops; GpuCompiler.Compile calls it after emitter shapes.</summary>
     public static GpuProgram Lower(GpuProgram program)
     {
-        program = RecordHome(program);
+        program = RecordSourceColor(RecordHome(program));
         if (!program.Kernels.Any(kernel => kernel.Nodes.Any(node => IsGoalOp(node.Op)))) return program;
         return program with { Kernels = program.Kernels.Select(LowerKernel).ToList() };
     }
@@ -86,6 +90,9 @@ public static class GpuGoalLowering
             {
                 GpuOp.Spring => Spring(builder, i[0], i[1], i[2], i[3], i[4], goal.Id),
                 GpuOp.Arrive => builder.Add(GpuOp.Lerp, GpuType.Float3, [i[0], i[1], Progress(builder, i[2], i[3], i[4])], goal.Id),
+                // #102: the progress is clamped for colour, so overshooting easings keep colours between the two ends.
+                GpuOp.ArriveColor => builder.Add(GpuOp.Lerp, GpuType.Float4, [i[0], i[1],
+                    builder.Add(GpuOp.Saturate, GpuType.Float, [Progress(builder, i[2], i[3], i[4])])], goal.Id),
                 _ => Progress(builder, i[0], i[1], i[2], goal.Id)
             };
         }
@@ -121,6 +128,30 @@ public static class GpuGoalLowering
         var instant = b.Add(GpuOp.LessThan, GpuType.Bool, [arrival, b.Constant(MinimumArrivalTime)]);
         var linear = b.Add(GpuOp.Select, GpuType.Float, [instant, b.Constant(1), ratio]);
         return b.Add(GpuOp.Ease, GpuType.Float, [linear, ease], id);
+    }
+
+    /// <summary>
+    /// #102: a declared Float4 SourceColor attribute that Spawn does not write records the colour Spawn leaves: the
+    /// value Spawn writes to Color, else the particle's Color as it is (read in Spawn).
+    /// </summary>
+    private static GpuProgram RecordSourceColor(GpuProgram program)
+    {
+        if (program.Attributes.FirstOrDefault(attribute => attribute.Id == SourceColorAttribute) is not { Type: GpuType.Float4 }) return program;
+        var spawn = program.Flow.FirstOrDefault(flow => flow.Kind == FlowKind.Spawn);
+        var index = spawn is null ? -1 : program.Kernels.FindIndex(kernel => kernel.Id == spawn.Kernel);
+        if (index < 0) return program;
+        var kernel = program.Kernels[index];
+        if (kernel.Writes.Any(write => write.Attribute == SourceColorAttribute)) return program;
+        var builder = new Builder(kernel);
+        var color = kernel.Writes.LastOrDefault(write => write.Attribute == "Color")?.Value
+            ?? builder.AddNode(new GpuNode { Id = builder.Id(), Op = GpuOp.ReadAttribute, Type = GpuType.Float4, Attribute = "Color" });
+        var kernels = program.Kernels.ToList();
+        kernels[index] = kernel with
+        {
+            Nodes = builder.Nodes,
+            Writes = [.. kernel.Writes, new AttributeWrite(builder.Id(), SourceColorAttribute, color)]
+        };
+        return program with { Kernels = kernels };
     }
 
     /// <summary>A declared Float3 Home attribute that Spawn does not write records the Spawn position.</summary>
