@@ -65,7 +65,7 @@ GPU パーティクルと流体には GPU の描画バックエンドが必要�
 
 </details>
 
-## 座標系と単位
+## 座標系と単位 {#coordinates-and-units}
 
 ![SDK とランタイムの構成：共通の C++ Core と Shader SDK を Unreal・Unity・Godot の各アダプターが利用](../images/diagrams/engine-architecture-layers.png)
 
@@ -389,7 +389,7 @@ libera_post_process_merge(entries, used, block, &active);  // active == 0 なら
 
 Godot と Unity は、ブロックのすべてを Libera 共通の合成シェーダー（`Runtime/Shared/Shaders/PostProcess`）でかけます。Unreal も、放射ブラーには同じシェーダーを使います。平行投影のカメラにも反映します。画面の外の判定とブラーの中心は、平行投影の高さで計算します。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。パーティクルによるゆがみは[レンダーターゲット](render-targets.md)で作ります。Render Texture ターゲットの下のレンダラーがスロットに書き、スロットの読み手（`builtin:distortion-composite`）が映像をゆがめます。パッケージには各レンダラーの `target` とスコープの `renderTargetSlots` が入ります。3 つのエンジンとも、スロットへ描き、ディストーション合成を実行します。スロットはゲームが割り当てます。Unreal は **Libera Render Target Subsystem**（[Unreal でのスロット](render-targets.md#slots-in-unreal)）、Unity は `LiberaFxRenderTargetSlots`、Godot は `LiberaRenderTargets` を使います（各エンジンが描けるものは[エンジンごとの違い](engine-differences.md)を参照してください）。
 
-## 独自ホストでのリボンの頂点生成
+## 独自ホストでのリボンの頂点生成 {#ribbon-geometry-in-a-custom-host}
 
 上の各エンジン向けレンダラーはリボンを自動で描きます。独自のホストでは、`Runtime/include/liberafx/LbRibbonDraw.h` の C API で同じジオメトリを作れます。
 

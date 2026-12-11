@@ -136,7 +136,7 @@ AI クライアントは `libera_draw_order`、`libera_draw_order_move`、
 
 エンジンごとの違いは[エンジンごとの違い](engine-differences.md)を参照してください。
 
-## バウンズ
+## バウンズ {#bounds}
 
 エンジンは描画のバウンズ（描画が収まる箱）でカリングと並べ替えをします。
 レンダラーカードはそれぞれ、この箱の決め方を Inspector の **Advanced**

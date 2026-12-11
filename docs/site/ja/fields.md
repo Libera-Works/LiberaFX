@@ -87,7 +87,7 @@ Fluid 2D・Fluid 3D は、**World Field に書き込む** をオンにすると 
 
 流体は Field が集めている間だけ、2〜3 フレーム遅れて読み戻されます（どの Field も集めていない流体は読み戻されません）。同じエフェクトの流体を読むときは **自分を除く**（既定でオン）をオフにします。エディターのプレビューは流体を World Field に渡さないので、そこでは Field が空になります。エンジンで再生してください。サンプルは **FieldFluidCarry** です。
 
-## Field の種類: 合成・式・線・動く空気・粒
+## Field の種類: 合成・式・線・動く空気・粒 {#field-kinds-combine-formulas-lines-moving-air-and-particles}
 
 集める・公開するだけでなく、World Field グラフの中で Field そのものを作れます。タグを持たず、そのエフェクトだけが同じ **World Field** の出力で読みます。
 
