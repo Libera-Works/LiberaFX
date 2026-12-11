@@ -648,8 +648,8 @@
       ],
       "repoFiles": [
         {
-          "from": "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuParticle.h",
-          "to": "LiberaGpuParticle.h"
+          "from": "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuParticle.cpp",
+          "to": "LiberaGpuParticle.cpp"
         }
       ],
       "renderers": [

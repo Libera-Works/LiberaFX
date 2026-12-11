@@ -22,9 +22,9 @@ func run() -> void:
 		fail("A Vulkan local RenderingDevice is required")
 		quit(1)
 		return
-	# The shader SDK's generated Godot header (gpu-particle); the GLSL sits in one raw string.
-	# The SDK splits long sources into adjacent raw string chunks (MSVC limits one literal's length).
-	var header_text := FileAccess.get_file_as_string("res://LiberaGpuParticle.h")
+	# The shader SDK's generated Godot source (gpu-particle): the header only declares it, the .cpp holds the
+	# GLSL in one raw string, split into adjacent raw string chunks (MSVC limits one literal's length).
+	var header_text := FileAccess.get_file_as_string("res://LiberaGpuParticle.cpp")
 	var source_text := ""
 	var begin := header_text.find("R\"LFX(")
 	while begin >= 0:
