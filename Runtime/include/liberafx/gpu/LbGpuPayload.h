@@ -140,8 +140,7 @@ struct Renderer final {
     std::optional<draw::Model> model; // Model: the model with its Material pin already applied by the compiler
     draw::Target target;              // Global Order resolved from the scope's Sort Groups
     std::optional<draw::Bounds> bounds; // absent: the engine's own bounds
-    // The binding object as UTF-8 JSON, for engines that read engine-material specifics themselves (the Godot adapter
-    // hands it to its sprite material and model readers, shared with its CPU renderers).
+    // The binding object as UTF-8 JSON, for engines that still read engine-material specifics themselves.
     std::string json;
 };
 
