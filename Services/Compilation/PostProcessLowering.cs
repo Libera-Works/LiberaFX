@@ -37,7 +37,7 @@ internal static class PostProcessLowering
         if (Nested(root))
             throw new InvalidDataException("Post Process Screen must be at the top of the Effect Graph, not inside a group, particle system or spawned group.");
         if (root.Nodes.Count(node => IsNode(node.Kind)) > MaxScreens)
-            throw new InvalidDataException($"An effect can contain at most {MaxScreens} Post Process Screen nodes.");
+            throw new InvalidDataException($"An effect can contain at most {MaxScreens} Post Process Screen nodes." + LimitRegistry.Cite("post-process-screens"));
     }
 
     public static (GraphSnapshot Graph, IReadOnlyList<GameIoPort> Ports) Lower(GraphSnapshot graph)
@@ -45,7 +45,7 @@ internal static class PostProcessLowering
         var screens = graph.Nodes.Where(node => IsNode(node.Kind)).ToArray();
         if (screens.Length == 0) return (graph, []);
         if (screens.Length > MaxScreens)
-            throw new InvalidDataException($"An effect can contain at most {MaxScreens} Post Process Screen nodes.");
+            throw new InvalidDataException($"An effect can contain at most {MaxScreens} Post Process Screen nodes." + LimitRegistry.Cite("post-process-screens"));
         var definition = GraphNodeDefinition.All.Single(item => item.Kind.Value == KindName);
         var compose = GraphNodeDefinition.All.Single(item => item.Kind.Value == "ComposeVector4");
         var screenIds = screens.Select(node => node.Id).ToHashSet();

@@ -53,6 +53,7 @@
     <None Update="Assets\Enums\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Tags\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\RenderTargets\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\Limits\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Modules\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Modules\*.lfxgroup" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\ColorSchemes\*.json" CopyToOutputDirectory="PreserveNewest" />

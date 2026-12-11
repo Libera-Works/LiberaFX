@@ -1,0 +1,61 @@
+using System.Runtime.InteropServices;
+
+namespace LiberaFx.Services.Preview;
+
+/// <summary>One CPU Particle system of the effect (liberafx/LbInteropStatistics.h LiberaSystemStatistics).</summary>
+public sealed record NativeSystemStatistics(Guid SystemId, uint Scopes, ulong Particles, ulong Capacity, ulong Bytes,
+    ulong DroppedSpawns, ulong DroppedEvents, ulong DroppedSignals);
+
+/// <summary>One effect's statistics (LiberaEffectStatistics); Counters follow Assets/Limits/Limits.json "counters".</summary>
+public sealed record NativeEffectStatistics(uint Systems, uint Scopes, ulong CpuParticles, ulong CpuCapacity, ulong CpuBytes,
+    ulong AdvanceCount, ulong AdvanceLastNs, ulong AdvanceMaxNs, ulong AdvanceTotalNs,
+    ulong GpuCapacity, ulong GpuBytes, ulong GpuTimeNs, bool GpuTimeValid, ulong Vertices, ulong RenderBytes,
+    IReadOnlyList<ulong> Counters, IReadOnlyList<NativeSystemStatistics> SystemList);
+
+// #128 limits and costs: the statistics C ABI of the editor's native host (docs/design/limits-and-costs.md).
+public sealed partial class EditorNativeHostSession
+{
+    public bool SupportsStatistics => NativeLibrary.TryGetExport(_library, "libera_spawnable_host_statistics", out _);
+
+    public NativeEffectStatistics ReadStatistics()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var effect = new EffectStatistics { StructSize = (uint)Marshal.SizeOf<EffectStatistics>(), Counters = new ulong[16] };
+        Check(Fn<ReadEffect>("libera_spawnable_host_statistics")(_handle, ref effect));
+        var read = Fn<ReadSystems>("libera_spawnable_host_system_statistics");
+        Check(read(_handle, null, (uint)Marshal.SizeOf<SystemStatistics>(), 0, out var count));
+        var systems = Enumerable.Range(0, (int)count).Select(_ => new SystemStatistics { SystemId = new byte[16] }).ToArray();
+        if (count > 0) Check(read(_handle, systems, (uint)Marshal.SizeOf<SystemStatistics>(), count, out count));
+        var list = systems.Take((int)count).Select(system => new NativeSystemStatistics(
+            new Guid(system.SystemId, bigEndian: true), system.Scopes, system.Particles, system.Capacity, system.Bytes,
+            system.DroppedSpawns, system.DroppedEvents, system.DroppedSignals)).ToArray();
+        return new(effect.Systems, effect.Scopes, effect.CpuParticles, effect.CpuCapacity, effect.CpuBytes,
+            effect.AdvanceCount, effect.AdvanceLastNs, effect.AdvanceMaxNs, effect.AdvanceTotalNs,
+            effect.GpuCapacity, effect.GpuBytes, effect.GpuTimeNs, effect.GpuTimeValid != 0, effect.Vertices, effect.RenderBytes,
+            effect.Counters.Take((int)Math.Min(effect.CounterCount, (uint)effect.Counters.Length)).ToArray(), list);
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    private struct EffectStatistics
+    {
+        public uint StructSize, Systems, Scopes, CounterCount;
+        public ulong CpuParticles, CpuCapacity, CpuBytes;
+        public ulong AdvanceCount, AdvanceLastNs, AdvanceMaxNs, AdvanceTotalNs;
+        public ulong GpuCapacity, GpuBytes, GpuTimeNs, Vertices, RenderBytes;
+        public uint GpuTimeValid, Reserved;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public ulong[] Counters;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    private struct SystemStatistics
+    {
+        public uint StructSize, Scopes;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public byte[] SystemId;
+        public ulong Particles, Capacity, Bytes, DroppedSpawns, DroppedEvents, DroppedSignals;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int ReadEffect(ulong handle, ref EffectStatistics statistics);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int ReadSystems(ulong handle, [In, Out] SystemStatistics[]? systems, uint stride, uint capacity, out uint count);
+}

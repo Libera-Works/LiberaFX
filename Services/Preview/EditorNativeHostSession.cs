@@ -11,7 +11,7 @@ public sealed class NativeHostException(int result) : InvalidOperationException(
     public int Result { get; } = result;
 }
 
-public sealed class EditorNativeHostSession : IDisposable
+public sealed partial class EditorNativeHostSession : IDisposable
 {
     private readonly nint _library;
     private readonly SpawnableGroupPackage _package;

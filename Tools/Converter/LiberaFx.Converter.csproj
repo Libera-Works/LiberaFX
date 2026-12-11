@@ -61,6 +61,7 @@
     <Compile Include="..\..\Models\Graph\GraphNodeDefinition.cs" Link="Models\GraphNodeDefinition.cs" />
     <Compile Include="..\..\Models\Graph\RendererCards.cs" Link="Models\RendererCards.cs" />
     <Compile Include="..\..\Models\Graph\RenderTargets.cs" Link="Models\RenderTargets.cs" />
+    <Compile Include="..\..\Models\Graph\LimitRegistry.cs" Link="Models\LimitRegistry.cs" />
     <Compile Include="..\..\Models\Graph\UnknownNodes.cs" Link="Models\UnknownNodes.cs" />
     <Compile Include="..\..\Models\Graph\GraphLayers.cs" Link="Models\GraphLayers.cs" />
     <Compile Include="..\..\Models\Graph\NodePlaces.cs" Link="Models\NodePlaces.cs" />
@@ -161,6 +162,7 @@
     <EmbeddedResource Include="..\..\Assets\Enums\*.json" LogicalName="LiberaFx.Assets.Enums.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\Engines\*.json" LogicalName="LiberaFx.Assets.Engines.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\RenderTargets\*.json" LogicalName="LiberaFx.Assets.RenderTargets.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Assets\Limits\*.json" LogicalName="LiberaFx.Assets.Limits.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Assets\Polymorphism\*.json" LogicalName="LiberaFx.Assets.Polymorphism.%(Filename)%(Extension)" />
     <None Include="..\..\Assets\Nodes\*.json" Link="Assets\Nodes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Assets\Enums\*.json" Link="Assets\Enums\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

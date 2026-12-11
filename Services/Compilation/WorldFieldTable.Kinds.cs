@@ -163,7 +163,7 @@ public sealed partial record WorldFieldTable
                 double Count(double half) => Math.Max(1, Math.Ceiling(2 * half / cell));
                 var cells = Count(extent.Item1) * Count(extent.Item2) * Count(extent.Item3);
                 if (Math.Max(Count(extent.Item1), Math.Max(Count(extent.Item2), Count(extent.Item3))) > 64 || cells > MaxSimulationCells)
-                    throw new InvalidDataException($"Simulation Field '{name}' would have {cells:0} cells; at most 64 along an axis and {MaxSimulationCells} in all. Make the cells larger or the box smaller.");
+                    throw new InvalidDataException($"Simulation Field '{name}' would have {cells:0} cells; at most 64 along an axis and {MaxSimulationCells} in all. Make the cells larger or the box smaller." + LimitRegistry.Cite("field-grid-cells"));
                 var decay = Number(node, "decay", 1);
                 if (!(decay >= 0 && decay <= 1e6)) throw new InvalidDataException($"Field '{name}' Decay must be 0 to 1000000 seconds.");
                 var diffusion = Number(node, "diffusion", 0.1);
@@ -192,7 +192,7 @@ public sealed partial record WorldFieldTable
         if (h.Kind != Bake.BakeFile.BakeKind.FieldSequence || h.Channels < 3 || h.CellsPerFrame > MaxSimulationCells ||
             h.Dims.Any(axis => axis > 64) || !(cell > 0) ||
             Enumerable.Range(0, 3).Any(k => Math.Abs(h.BoxSize[k] / h.Dims[k] - cell) > cell * 1e-6))
-            throw new InvalidDataException($"Simulation Field '{name}': the baked data must be a velocity Field Sequence with cubic cells, at most 64 a side and {MaxSimulationCells} cells.");
+            throw new InvalidDataException($"Simulation Field '{name}': the baked data must be a velocity Field Sequence with cubic cells, at most 64 a side and {MaxSimulationCells} cells." + LimitRegistry.Cite("field-grid-cells"));
         return (h, bytes);
     }
 
@@ -235,7 +235,7 @@ public sealed partial record WorldFieldTable
                 ? Resolve(a) is var inner ? new WorldFieldComposite(inner.First, [.. inner.Steps, own]) : null!
                 : new WorldFieldComposite(a, [own]);
             if (result.Steps.Count > MaxCompositeSteps)
-                throw new InvalidDataException($"Composite Field '{field.Name}' chains {result.Steps.Count} Composites; at most {MaxCompositeSteps}.");
+                throw new InvalidDataException($"Composite Field '{field.Name}' chains {result.Steps.Count} Composites; at most {MaxCompositeSteps}." + LimitRegistry.Cite("composite-field-steps"));
             visiting.Remove(row);
             resolved[row] = result;
             return result;

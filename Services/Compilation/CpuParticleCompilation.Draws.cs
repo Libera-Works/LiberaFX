@@ -410,7 +410,7 @@ public static partial class CpuParticleCompilation
         root["cpuParticleVersion"] = LiberaFx.Models.FormatVersions.CpuParticleRenderConfiguration;
         root["cpuParticles"] = draws;
         var result=JsonSerializer.SerializeToUtf8Bytes(root);
-        if (result.Length>4*1024*1024) throw new InvalidDataException("CPU particle render configuration exceeds 4 MiB.");
+        if (result.Length>4*1024*1024) throw new InvalidDataException("CPU particle render configuration exceeds 4 MiB." + LimitRegistry.Cite("render-config-size"));
         return result;
     }
 }

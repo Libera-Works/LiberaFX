@@ -314,6 +314,17 @@ internal static class Program
             LiberaFx.Tests.ScalabilityTests.Run();
             return;
         }
+        if (args is ["--limits"])
+        {
+            LiberaFx.Tests.StatisticsTests.Limits();
+            return;
+        }
+        if (args is ["--statistics"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.StatisticsTests.Statistics();
+            return;
+        }
         if (args is ["--visibility-skip"])
         {
             LiberaFx.Tests.VisibilitySkipTests.Run();

@@ -643,7 +643,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
             {
                 problems.Add(new GraphProblemViewModel(node,
                     $"GPU {node.Id} / {diagnostic.KernelId} / {diagnostic.NodeId} / {diagnostic.PinId}: " +
-                    $"{diagnostic.Code}: {diagnostic.Message}" +
+                    $"{diagnostic.Code}: {diagnostic.Message}" + LimitRegistry.CiteDiagnostic(diagnostic.Code) +
                     (diagnostic.Span is { } span ? $" [text {span.Start}:{span.Length}]" : "")));
             }
         }

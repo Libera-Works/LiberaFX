@@ -140,5 +140,14 @@
   "Panels.True": "True",
   "Panels.False": "False",
   "Panels.ScrubValueHelp": "Drag left or right to adjust the value.",
-  "Panels.DevelopmentBuild": "development build (not a release)"
+  "Panels.DevelopmentBuild": "development build (not a release)",
+  "Panels.Statistics": "Statistics and limits",
+  "Panels.StatisticsHelp": "Measure plays the effect from zero on the native runtime and shows its CPU time, particles, memory and every drop, truncation or skip with the limit behind it. GPU time, vertices and engine counters come from the engines (see Limits and costs in the docs).",
+  "Panels.StatisticsMeasure": "Measure",
+  "Panels.StatisticsSeconds": "Seconds",
+  "Panels.StatisticsMeasuring": "Measuring…",
+  "Panels.StatisticsNoDrops": "Nothing was dropped.",
+  "Panels.StatisticsDrops": "Some work was dropped: see the counters below.",
+  "Panels.Limits": "Limits",
+  "Panels.LimitsHelp": "Every limit, in three classes: real constraint (memory, API, index or capacity), temporary limit (to be lifted later) and feature not available yet."
 }

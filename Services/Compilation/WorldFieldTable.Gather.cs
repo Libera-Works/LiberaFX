@@ -63,7 +63,7 @@ public sealed partial record WorldFieldTable
         var dims = new[] { Cells(extent.Item1, cell), Cells(extent.Item2, cell), Cells(extent.Item3, cell) };
         var cells = (double)dims[0] * dims[1] * dims[2];
         if (dims.Max() > 64 || cells > MaxSimulationCells)
-            throw new InvalidDataException($"Particle Field '{name}' would have {cells:0} cells; at most 64 along an axis and {MaxSimulationCells} in all. Make the cells larger or the box smaller.");
+            throw new InvalidDataException($"Particle Field '{name}' would have {cells:0} cells; at most 64 along an axis and {MaxSimulationCells} in all. Make the cells larger or the box smaller." + LimitRegistry.Cite("field-grid-cells"));
         var full = Number(node, "fullDensity", 4);
         if (!(full > 0 && full <= 1e6)) throw new InvalidDataException($"Particle Field '{name}' Full density must be more than 0 and at most 1000000.");
         return Row(name, WorldFieldKind.Gather, 1, strength, offset) with

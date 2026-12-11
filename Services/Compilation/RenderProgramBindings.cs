@@ -205,7 +205,7 @@ public static class RenderProgramBindings
             {
                 if (renderNodes.Count >= 128)
                 {
-                    throw new InvalidDataException("A render scope supports at most 128 draws.");
+                    throw new InvalidDataException("A render scope supports at most 128 draws." + LimitRegistry.Cite("render-scope-draws"));
                 }
                 renderNodes.Add(RibbonDrawSchema.CreateDraw(node, nodes, connections, resourceContext, instancePath,
                     generatedByNode[node.Id].Any(binding => binding.MainTexture), instanceScopes));
@@ -214,7 +214,7 @@ public static class RenderProgramBindings
             if (PreviewDebugDraw.IsDebugNode(node.Kind))
             {
                 if (!PreviewDebugDraw.Enabled(node)) continue;
-                if (renderNodes.Count >= 128) throw new InvalidDataException("A render scope supports at most 128 draws.");
+                if (renderNodes.Count >= 128) throw new InvalidDataException("A render scope supports at most 128 draws." + LimitRegistry.Cite("render-scope-draws"));
                 renderNodes.Add(PreviewDebugDraw.CreateDraw(node, nodes, connections, resourceContext, instancePath));
                 continue;
             }
@@ -268,7 +268,7 @@ public static class RenderProgramBindings
                 bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
             }
             if (bytes.Length > 4 * 1024 * 1024)
-                throw new InvalidDataException("Render configuration exceeds the 4 MiB engine payload limit.");
+                throw new InvalidDataException("Render configuration exceeds the 4 MiB engine payload limit." + LimitRegistry.Cite("render-config-size"));
             return bytes;
         }
 

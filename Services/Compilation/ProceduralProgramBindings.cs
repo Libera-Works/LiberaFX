@@ -76,7 +76,7 @@ internal static class ProceduralProgramBindings
         }
         foreach (var node in nodes.Values.Where(n => used.Contains(n.Id)))
         {
-            if (result.Count >= 64) throw new InvalidDataException("A scope supports at most 64 procedural resources.");
+            if (result.Count >= 64) throw new InvalidDataException("A scope supports at most 64 procedural resources." + LimitRegistry.Cite("procedural-resources"));
             var definition = GraphNodeDefinition.All.Single(d => d.Kind == node.Kind);
             var kind = ProceduralResourceSchema.Name(node.Kind)!;
             var recipe = Recipe(node);

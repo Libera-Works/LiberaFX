@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewsControls="using:LiberaFx.Views.Controls"
              xmlns:vmPanels="using:LiberaFx.ViewModels.Panels"
+             xmlns:vmMain="using:LiberaFx.ViewModels.Main"
              x:Class="LiberaFx.Views.Panels.PreviewPaneView"
              Classes="editor-inspector"
              x:DataType="vmPanels:PreviewPaneViewModel">
@@ -99,6 +100,56 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                </StackPanel>
+            </Border>
+            <!-- #128 limits and costs (docs/design/limits-and-costs.md) -->
+            <Border Classes="editor-card">
+                <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Panels.Statistics}" />
+                        <Border Grid.Column="1" Background="Transparent" Padding="2"
+                                ToolTip.Tip="{DynamicResource Text.Panels.StatisticsHelp}">
+                            <viewsControls:EditorIconView Icon="Info" />
+                        </Border>
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,90,*,Auto" ColumnSpacing="6">
+                        <TextBlock Classes="editor-label" VerticalAlignment="Center"
+                                   Text="{DynamicResource Text.Panels.StatisticsSeconds}" />
+                        <NumericUpDown Grid.Column="1" Minimum="0.1" Maximum="60" Increment="0.5" FormatString="0.0"
+                                       Value="{Binding Main.StatisticsSeconds, Mode=TwoWay}" />
+                        <Button Grid.Column="3" Classes="editor-action" Command="{Binding Main.MeasureStatisticsCommand}"
+                                Content="{DynamicResource Text.Panels.StatisticsMeasure}" />
+                    </Grid>
+                    <TextBlock Classes="editor-label" Text="{Binding Main.StatisticsStatus}" TextWrapping="Wrap"
+                               IsVisible="{Binding Main.StatisticsStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <ItemsControl ItemsSource="{Binding Main.StatisticsLines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Expander Header="{DynamicResource Text.Panels.Limits}" IsExpanded="False"
+                              ToolTip.Tip="{DynamicResource Text.Panels.LimitsHelp}">
+                        <ItemsControl ItemsSource="{Binding Main.LimitRows}" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vmMain:LimitRowViewModel">
+                                    <StackPanel Margin="0,0,0,6" ToolTip.Tip="{Binding Description}">
+                                        <TextBlock TextWrapping="Wrap">
+                                            <Run Text="{Binding Title}" FontWeight="SemiBold" />
+                                            <Run Text=" — " />
+                                            <Run Text="{Binding Value}" />
+                                        </TextBlock>
+                                        <TextBlock Classes="editor-label" TextWrapping="Wrap">
+                                            <Run Text="{Binding ClassTitle}" />
+                                            <Run Text=" · " />
+                                            <Run Text="{Binding Id}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Expander>
                 </StackPanel>
             </Border>
             <Expander Header="{DynamicResource Text.Panels.PreviewEndpointHelp}" IsExpanded="False">

@@ -140,5 +140,14 @@
   "Panels.True": "はい",
   "Panels.False": "いいえ",
   "Panels.ScrubValueHelp": "左右にドラッグして値を調整します。",
-  "Panels.DevelopmentBuild": "開発ビルド（リリース版ではありません）"
+  "Panels.DevelopmentBuild": "開発ビルド（リリース版ではありません）",
+  "Panels.Statistics": "統計と制限",
+  "Panels.StatisticsHelp": "［計測］は、エフェクトを最初から native ランタイムで再生して、CPU 時間、粒子数、メモリ、そして捨てたり、打ち切ったり、飛ばしたりした数を、原因の制限と一緒に表示します。GPU 時間、頂点数、エンジンが数えるものは、エンジン側で見ます（ドキュメントの「制限とコスト」を見てください）。",
+  "Panels.StatisticsMeasure": "計測",
+  "Panels.StatisticsSeconds": "秒数",
+  "Panels.StatisticsMeasuring": "計測しています…",
+  "Panels.StatisticsNoDrops": "捨てたものはありません。",
+  "Panels.StatisticsDrops": "捨てたものがあります。下の数を見てください。",
+  "Panels.Limits": "制限",
+  "Panels.LimitsHelp": "すべての制限を、3 つに分けて示します。本当の制約（メモリ、API、インデックス、容量）、一時的な制限（あとで外すもの）、まだない機能です。"
 }

@@ -1,0 +1,127 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Preview;
+using LiberaFx.Services.Project;
+
+namespace LiberaFx.Tests;
+
+// #128 / #94 section 6 (docs/design/limits-and-costs.md): the limit registry (Assets/Limits/Limits.json) as the editor,
+// the MCP tools and the native runtime read it, and an effect's statistics through the C ABI the engines use.
+internal static class StatisticsTests
+{
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate uint LimitCount();
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int LimitInfo(uint index, out nint id, out uint limitClass, out nint title, out nint value);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int CounterInfo(uint counter, out nint id, out nint kind, out nint limit, out byte engine);
+
+    public static void Limits()
+    {
+        // Three classes, each with entries; every counter names a known limit (or none).
+        Require(LimitRegistry.Classes.Select(item => item.Id).SequenceEqual(["temporary", "guard", "constraint"]), "classes");
+        foreach (var klass in LimitRegistry.Classes)
+            Require(LimitRegistry.Limits.Any(limit => limit.Class == klass.Id), "no limit of class " + klass.Id);
+        Require(LimitRegistry.Get("unreal-srv-64").Class == LimitRegistry.Constraint &&
+                LimitRegistry.Get("unity-d3d11-uav-8").Class == LimitRegistry.Constraint &&
+                LimitRegistry.Get("field-grid-cells").Class == LimitRegistry.Constraint, "API and grid limits are real constraints");
+        Require(LimitRegistry.ForDiagnostic("BackendRegisters")?.Id == "gpu-registers" &&
+                LimitRegistry.ForDiagnostic("BackendOpcode")?.Class == LimitRegistry.Guard &&
+                LimitRegistry.ForDiagnostic("NoSuchCode") is null, "diagnostic codes map to limits");
+        Require(LimitRegistry.Cite("field-grid-cells") == " [limit field-grid-cells: real constraint]", "citation: " + LimitRegistry.Cite("field-grid-cells"));
+        Require(LimitRegistry.CiteDiagnostic("BackendBudget") == " [limit gpu-work-budget: temporary limit]", "diagnostic citation");
+
+        // A compile error cites its limit.
+        try
+        {
+            LimitRegistry.Get("no-such-limit");
+            throw new Exception("unknown limit must throw");
+        }
+        catch (KeyNotFoundException) { }
+
+        // The native runtime reads the same registry (LbLimits.generated.h).
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var count = Export<LimitCount>("libera_limit_count")();
+        Require(count == LimitRegistry.Limits.Count, $"native limit count {count} != {LimitRegistry.Limits.Count}: run python Tools/Write-LimitsHeader.py");
+        var info = Export<LimitInfo>("libera_limit_info");
+        string[] classes = ["temporary", "guard", "constraint"];
+        for (var index = 0u; index < count; ++index)
+        {
+            Require(info(index, out var id, out var klass, out _, out _) == 0, "limit_info");
+            var limit = LimitRegistry.Limits[(int)index];
+            Require(Marshal.PtrToStringUTF8(id) == limit.Id && classes[klass] == limit.Class, "native limit " + limit.Id + " differs");
+        }
+        Require(info(count, out _, out _, out _, out _) != 0, "limit_info past the end must fail");
+        var counter = Export<CounterInfo>("libera_statistics_counter_info");
+        foreach (var entry in LimitRegistry.Counters)
+        {
+            Require(counter((uint)entry.Index, out var id, out _, out var limit, out var engine) == 0, "counter_info");
+            Require(Marshal.PtrToStringUTF8(id) == entry.Id && Marshal.PtrToStringUTF8(limit) == entry.Limit &&
+                    (engine == 1) == (entry.Source == "engine"), "native counter " + entry.Id + " differs");
+        }
+        Console.WriteLine($"Limits: {count} limits, {LimitRegistry.Counters.Count} counters, native registry matches.");
+    }
+
+    public static void Statistics()
+    {
+        var library = PreviewNativeLibrary.ResolveLibraryPath();
+        var root = LoadSample("CpuFountain");
+
+        // The fountain within its capacity: particles, bytes and time, no drops.
+        var report = EffectStatisticsMeasurement.Measure(root, library, 1);
+        Require(report.Frames == 60 && report.Last.AdvanceCount >= 60 && report.AdvanceMaxMs > 0, "advance timing");
+        Require(report.Last.CpuParticles > 0 && report.PeakCpuParticles >= report.Last.CpuParticles &&
+                report.Last.CpuCapacity >= report.Last.CpuParticles && report.Last.CpuBytes > 0, "CPU particles and bytes");
+        Require(report.Systems.Count > 0 && report.Systems.All(system => system.Name.Length > 0 && !Guid.TryParse(system.Name, out _)),
+            "systems carry their node names");
+        Require(report.Systems.Sum(system => (long)system.Particles) == (long)report.Last.CpuParticles, "systems sum to the effect");
+        Require(!report.HasDrops, "the fountain must not drop: " + string.Join("; ", report.Lines()));
+
+        // Capacity 8: the spawns that do not fit are dropped and counted, per system and per effect, and cite the limit.
+        var small = SetCapacity(root, 8);
+        var dropped = EffectStatisticsMeasurement.Measure(small, library, 1);
+        var spawns = dropped.Counters.Single(counter => counter.Id == "cpuSpawns");
+        Require(spawns.Value > 0 && spawns.LimitId == "cpu-particle-capacity" && spawns.LimitClass == LimitRegistry.Constraint,
+            "capacity drops must be counted with their limit");
+        Require(dropped.Systems.Sum(system => (long)system.DroppedSpawns) == (long)spawns.Value, "per-system drops sum to the effect");
+        Require(dropped.Systems.All(system => system.Particles <= system.Capacity && system.Capacity == 8 * system.Scopes),
+            "capacity 8 per scope");
+        Require(dropped.Lines().Any(line => line.Contains("[limit cpu-particle-capacity: real constraint]")), "panel cites the limit");
+        Require(dropped.Counters.Single(counter => counter.Id == "fluidDrops").Value == 0, "engine counters read 0 in the editor");
+
+        // The MCP description of the same report.
+        var json = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(dropped));
+        Require(json.Contains("\"cpuSpawns\"") && json.Contains("cpu-particle-capacity"), "MCP report");
+        Require(LiberaFx.Services.Mcp.StatisticsMcpTools.Limits().Contains("\"unity-d3d11-uav-8\""), "MCP limits");
+        Console.WriteLine($"Statistics: {report.Last.CpuParticles} particles, {report.AdvanceAverageMs:0.000} ms a frame; " +
+                          $"capacity 8 dropped {spawns.Value} spawns.");
+    }
+
+    private static GraphSnapshot LoadSample(string name)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", name + ".lfxproj");
+        using var stream = new MemoryStream(File.ReadAllBytes(path));
+        RenderTargets.ResetCurrent();
+        return ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
+    }
+
+    private static GraphSnapshot SetCapacity(GraphSnapshot graph, int capacity) => graph with
+    {
+        Nodes = graph.Nodes.Select(node =>
+        {
+            var changed = node.ChildGraph is { } child ? node with { ChildGraph = SetCapacity(child, capacity) } : node;
+            if (!CpuParticleSchema.IsContainer(node.Kind)) return changed;
+            var parameters = (node.Parameters ?? []).Where(parameter => parameter.Id != "capacity").ToList();
+            parameters.Add(new("capacity", "int", JsonSerializer.SerializeToElement(capacity)));
+            return changed with { Parameters = parameters };
+        }).ToArray()
+    };
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new Exception("Statistics: " + message);
+    }
+}

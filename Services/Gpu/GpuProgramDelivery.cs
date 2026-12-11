@@ -262,7 +262,7 @@ public static class GpuProgramDeliveryService
             }
         }
         if (result.Count > 64)
-            errors.Add(new(Guid.Empty, new("GeneratedDrawBindingLimit", "A scope supports at most 64 generated draw texture bindings.")));
+            errors.Add(new(Guid.Empty, new("GeneratedDrawBindingLimit", "A scope supports at most 64 generated draw texture bindings." + LimitRegistry.Cite("generated-draw-bindings"))));
         bindings = result.ToArray();
         return errors;
     }
@@ -372,7 +372,7 @@ public static class GpuProgramDeliveryService
         var ancestors = context?.Fluids;
         var containers = Containers(graph).ToArray();
         if (containers.Length > MaximumProgramsPerScope)
-            throw new InvalidDataException($"A GPU program scope supports at most {MaximumProgramsPerScope} programs.");
+            throw new InvalidDataException($"A GPU program scope supports at most {MaximumProgramsPerScope} programs." + LimitRegistry.Cite("gpu-programs-per-scope"));
 
         var flat = GroupBoundaryLowering.Lower(graph);
         var flatNodes = flat.Nodes.ToDictionary(n => n.Id);
@@ -413,7 +413,7 @@ public static class GpuProgramDeliveryService
             }
         }
         if (ownedBytes > 256UL * 1024 * 1024)
-            throw new InvalidDataException("An execution scope exceeds the 256 MiB owned GPU resource budget.");
+            throw new InvalidDataException("An execution scope exceeds the 256 MiB owned GPU resource budget." + LimitRegistry.Cite("gpu-work-budget"));
         var generatedErrors = ValidateGeneratedResources(graph, ancestors);
         if (generatedErrors.Count != 0)
             throw new GpuValidationException(generatedErrors.Select(error => error.Diagnostic));
@@ -484,7 +484,7 @@ public static class GpuProgramDeliveryService
                 proceduralTexture, proceduralMaterial, drawMaterials, node.Parameters, resources);
             if (topologyDraws.TryGetValue(node.Id, out var draws))
             {
-                if (draws.Length > 8) throw new InvalidDataException($"GPU node '{node.Id:D}' supports at most 8 Ribbon Draws of its particles.");
+                if (draws.Length > 8) throw new InvalidDataException($"GPU node '{node.Id:D}' supports at most 8 Ribbon Draws of its particles." + LimitRegistry.Cite("gpu-ribbon-draws"));
                 RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
                 var sizeScale = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite)
                     .Select(flow => state.RendererSettings.GetValueOrDefault(flow.Id)?.SizeScale).FirstOrDefault(scale => scale is not null)

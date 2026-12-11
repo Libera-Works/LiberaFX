@@ -61,7 +61,7 @@ public sealed partial record WorldFieldTable
         var cell = h.BoxSize[0] / h.Dims[0];
         if (h.Kind != Bake.BakeFile.BakeKind.Sdf || h.Channels != 1 || h.Frames != 1 || h.Dims.Any(axis => axis > MaxSdfAxisCells) || !(cell > 0) ||
             Enumerable.Range(0, 3).Any(k => Math.Abs(h.BoxSize[k] / h.Dims[k] - cell) > cell * 1e-6))
-            throw new InvalidDataException($"SDF Field '{name}': the baked data must be a one-channel SDF grid with cubic cells, at most {MaxSdfAxisCells} a side.");
+            throw new InvalidDataException($"SDF Field '{name}': the baked data must be a one-channel SDF grid with cubic cells, at most {MaxSdfAxisCells} a side." + LimitRegistry.Cite("field-grid-cells"));
         return bytes;
     }
 

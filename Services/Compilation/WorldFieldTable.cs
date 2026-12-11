@@ -120,7 +120,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
         // Local Fields (#120) follow the World Field rows, scope by scope (root first, depth first).
         foreach (var scope in locals) ReadGraph(scope.Container!.ChildGraph!, fields, depths, ref derived, scope);
         ResolveGatherSources(root, fields);
-        if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields (World and Local together).");
+        if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields (World and Local together)." + LimitRegistry.Cite("fields-per-effect"));
         return new WorldFieldTable(effectTags, fields) { SceneDepths = depths };
     }
 
