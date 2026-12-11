@@ -252,6 +252,25 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_LIVE_FIXTURE_DIR": "{fixtures}/live",
+        "LIBERAFX_LIVE_SESSION_ROOT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
+    "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunPlayModeBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_LIVE_FIXTURE_DIR": "{fixtures}/live",
+        "LIBERAFX_LIVE_SESSION_ROOT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
     "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch": {
       "freshProject": true,
       "env": {
