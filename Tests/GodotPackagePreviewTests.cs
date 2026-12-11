@@ -327,9 +327,10 @@ internal static class GodotPackagePreviewTests
 
             await Dispatcher.UIThread.InvokeAsync(() => model.Playback.StepForwardCommand.Execute(null));
             var playback = await ReceiveAsync(CompiledPreviewKind.Playback, cancellation.Token);
+            // #145: Editor Send is a control frame outside the frame sequence; Playback still builds on the Program.
             Require(BinaryPrimitives.ReadInt64LittleEndian(playback.AsSpan(16)) ==
-                sendSequence,
-                "Godot playback did not use the Send publication as its next baseline.");
+                programSequence,
+                "Godot playback after Editor Send must build on the Program, not on the control frame.");
             await Dispatcher.UIThread.InvokeAsync(() => model.NewDocumentCommand.Execute(null));
             var reset = await ReceiveAsync(CompiledPreviewKind.Control, cancellation.Token);
             using (var resetDocument = JsonDocument.Parse(reset.AsMemory(48)))
