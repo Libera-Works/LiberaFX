@@ -12,28 +12,18 @@ The VM is rebuilt so that:
 
 The user set the goal: the cleanest and fastest model, whatever the effort. Prerelease policy applies. The format versions stay 1, there are no readers for the old format, and all samples and fixtures are regenerated. This includes the roughly 40 bundled samples that have drifted from `--write-authoring-samples`.
 
-## Open questions (need the user's decision)
+## Decisions (2026-12-12)
 
-1. **How far the bit-identical CPU promise reaches.** The decision says "deterministic CPU math (no FMA contraction, fixed operation order)". There are two levels:
-   - **(a) Same platform and compiler (proposed for this issue).** This is today's promise 1 in [time-determinism.md](time-determinism.md), now kept true for the float VM. Batch and interpreter stay bit-identical, and the contraction flags and pragmas below are enforced.
-   - **(b) Across x64/ARM64 and compilers.** This also needs Core's own `sin`/`cos`/`atan2`/`exp`/`pow`/`sqrt`-free code paths, because the C library differs per platform. It costs a math library and some speed in trigonometry-heavy graphs.
+The user answered the four open questions from stage 0:
 
-   Proposal: (a) now. Write Core's math entry points so that (b) only means replacing their bodies.
-2. **Origin rebasing for long-lived moving effects.**
-   - Proposal: the instance origin `O` is fixed when the instance starts. A long-lived effect attached to an actor that travels far from its start loses precision with distance. Float spacing is about 0.5 mm at 8 km and about 1 mm at 16 km from `O`.
-   - Option: rebase `O` when the Owner translation passes a threshold (for example 4 km). Core would shift every world-space particle, the Field data and the trails by the difference in double.
-
-   Is "fixed per instance" enough for the first version?
-3. **World positions in Game I/O properties.**
-   - A `Float3` Input Property that a game fills with a world position (a target, a hit point) would arrive as float after the origin decision, so it would lose precision far from the world origin.
-   - Proposal: add a property kind **World Position** (Float3). Core subtracts `O` in double on input and adds it back on Output Properties.
-   - Plain `Float3` stays a plain value.
-4. **What the VM's `Time` value is after long play.**
-   - Effect time is double, but VM values are float. `Time` read in a graph becomes `float(effectTime)`, so its spacing is about 8 ms after one day and about 1 ms after three hours.
-   - Proposal: keep `float(effectTime)` and document the limit. Phase Time and Age stay small.
-   - Alternative: expose time wrapped into a fixed period that the author picks.
-
-Everything else in this document is a proposal that follows from the decisions recorded in the issue. Review it as a whole.
+1. **Determinism reaches across platforms.** CPU results are bit-identical on x64 and ARM64 and across compilers, not just on one platform.
+   - Core has its own deterministic `sin`/`cos`/`tan`/`asin`/`acos`/`atan`/`atan2`/`exp`/`exp2`/`log`/`log2`/`log10`/`pow`/`cbrt`/`hypot`, and the C library is not used.
+   - No FMA contraction, fixed operation order, no fast-math.
+   - Every build follows these rules: CMake, Godot, the Unity plugin and the Unreal module.
+   - A golden-bits test compares the outputs with stored bits, so a new platform or compiler that drifts fails the test. The cost is in "Determinism rules" below.
+2. **The origin is fixed per instance.** `O` is set when the instance starts and is never rebased.
+3. **Game I/O gets a World Position property kind** (Float3). Core subtracts `O` in double on input and adds it back on Output Properties.
+4. **Time does not drift.** The user's words: "hold it as double, or as an unsigned 64-bit integer, and convert to float only at the point of use." Accumulated time is kept exactly, and the VM sees float only where a node reads it. Differences such as phase time or age since an event are taken in the exact type before conversion, so they stay precise after any length of play. The chosen representation is in "Time" below.
 
 ## Baseline (before the rebuild)
 
@@ -390,7 +380,7 @@ Inside an effect, every value is float and **relative to the instance origin `O`
 
 **Choosing `O`**
 - `O` is the translation of the Owner world matrix when the instance starts.
-- It stays fixed for the life of the instance (open question 2).
+- It stays fixed for the life of the instance (decision 2). It is never rebased.
 - Child Spawnables inherit their parent's `O`, so parent and child values need no conversion.
 
 **Crossings**
@@ -403,42 +393,84 @@ Inside an effect, every value is float and **relative to the instance origin `O`
 | **GPU simulation uniforms** | out | GPU particles simulate in the same effect-relative space. Emitter rows are the relative float 3x4. No world translation reaches the simulation kernel. |
 | **World Field** | both | The Field layer has its own origin `F` (double3), set by the EffectWorld (proposal: the first effect's `O`, or the camera, rebased by the world between frames). Sources and samples cross with the offset `(O − F)`, computed in double per effect per frame and applied as a float translation. The `LWF1` effect↔world rows become effect↔field rows with that offset folded in. |
 | **Point Sets** | in | Engine meshes, splines and external points arrive in host space with a double transform. Core converts them into effect-relative float with `(meshWorld − O)` in double. |
-| **Game I/O properties** | both | Values pass unchanged as floats. A World Position kind subtracts or adds `O` (open question 3). |
+| **Game I/O properties** | both | Values pass unchanged as floats, except the **World Position** kind (Float3, decision 3): Core subtracts `O` in double on input and adds it back on output. |
 | **Live Game** | — | It carries the same Game I/O values. The Owner Matrix is sent as double 3x4. |
 | **Custom node callbacks** | — | Time fields stay double. Value inputs and outputs are float and effect-relative. |
-| **Time** | — | Effect time is accumulated in double (`advance`). The VM receives `float(effectTime)`, `float(delta)` and Phase Time as float (open question 4). Per-particle Age and Life are float, accumulated as `age += float(delta)` in fixed order. |
+
+### Time
+
+**Representation: unsigned 64-bit ticks of 1/705,600,000 s.**
+
+Every clock that accumulates is a `uint64_t` tick count: effect time, real time, instance age, phase start, a particle's birth and the time of an event.
+
+**Why ticks, not double**
+
+- **Integer addition is exact and associative.** The sum of the deltas equals the end time minus the start time, whatever the step sequence was. With double, a run of 1/60 steps and the warmup's chunks round differently, so the effect clock depends on how the frames were split, and it drifts against the host clock by about one rounding per frame.
+- **This tick divides every common frame rate exactly:** 24, 25, 30, 48, 50, 60, 90, 100, 120 and 144 Hz, and the common audio rates. A 1/60 s step is exactly 11,760,000 ticks, so fixed steps add with no rounding at all.
+- **Range:** 2⁶⁴ ticks is about 830 years.
+- **One code path, CPU and GPU.** The GPU keeps ticks as `uint2` and does the 64-bit subtraction in two words, which every backend supports. It needs no `uint64_t` shader type.
+
+**Where conversion happens**
+
+1. **Host seconds → ticks.** The host still passes double seconds to `advance(time, delta)`. Core converts the **absolute** host time once (`round(time × 705,600,000)`) and takes deltas as differences of converted times, so conversion error never accumulates.
+2. **Time scale.** At scale 1 the scaled clock moves by exactly the real tick delta. Otherwise each frame adds `round(realDelta × scale)` ticks, which is deterministic. The scaled clock is then the exact sum of those rounded steps.
+3. **Ticks → float, only when a node reads.** The VM reads:
+   - **Time:** `float(ticks / 705,600,000.0)`. The division is in double, then one rounding to float.
+   - **Phase Time:** `float((now − phaseStart) / rate)`.
+   - **Particle Age:** `float((now − birth) / rate)`.
+   - **Delta:** `float(delta / rate)`.
+
+   Differences are taken in ticks first, so Phase Time and Age stay as precise after a day of play as after a second.
+4. **Per particle.** CPU particles store the birth tick (`uint64_t`, 8 bytes) instead of an accumulated float age. Set Age writes `birth = now − ticks(age)`. Lifetime stays float, because it is a duration that the author sets.
+   - GPU particles store birth as `uint2` in the declared layout.
+   - Age is computed per read, which is one 64-bit subtraction, one double-to-float conversion on the CPU and a float conversion of the difference on the GPU.
+5. **Custom nodes and the C ABI.** They receive the tick values and the seconds as double, both derived from the same ticks.
+
+`Time` read in a graph is still a float of the absolute effect time. That is a choice the author makes: periodic motion should use Phase Time or Age, and the docs say so.
 
 **Result:** an effect running at `O = (1e6, 0, 1e6)` m produces exactly the same particle state as the same effect at `O = 0`. This is a test in stage 5.
 
 ### Determinism rules
 
-**1. No contraction, no fast-math, in every Core translation unit.**
-- Core gets a header `LbFloatPolicy.h`, included first by every math and VM source. It contains:
-  - `#pragma float_control(precise, on)` and `#pragma fp_contract(off)` for MSVC;
-  - `#pragma clang fp contract(off)` for clang;
-  - `#pragma STDC FP_CONTRACT OFF` for others.
+The promise (decision 1): the same package, the same inputs and the same step sequence give bit-identical CPU results on every supported platform, CPU architecture (x64, ARM64) and compiler. Batch, interpreter and any SIMD width give identical bits too.
 
-  The pragmas hold even when an engine compiles Core with its own flags (UE builds Core inside `LiberaRuntimeCore`).
-- Build flags as a second line of defence:
+**1. No contraction, no fast-math, in every Core translation unit.**
+- `liberafx/math/LbFloatPolicy.h` is included first by every math and VM source.
+  - It turns contraction off with `#pragma float_control(precise, on)` and `#pragma fp_contract(off)` on MSVC, and `#pragma clang fp contract(off)` on clang, which is also how clang-cl builds Core. GCC is covered by the `-ffp-contract=off` flag below.
+  - It asserts `FLT_EVAL_METHOD == 0`, so there is no x87 extended precision, and asserts IEEE binary32 and binary64.
+  - The pragmas hold even when an engine compiles Core with its own flags.
+- Build flags as the second line of defence:
 
   | Build | Flags |
   |---|---|
-  | `Runtime/CMakeLists.txt` | MSVC `/fp:precise` and never `/fp:fast` or `/fp:contract`; clang and gcc `-ffp-contract=off -fno-fast-math` |
-  | UE `LiberaRuntimeCore.Build.cs` | Check what UBT passes for MSVC and clang on each target platform. If any of them enables fast math, set the module override (`bUseFastMathOptimizations`-style switch or `AdditionalCompilerArguments`) and record it here. Stage 1 verifies this by disassembly or by the contraction test below. |
-  | Godot (`Runtime/Integrations/Godot/CMakeLists.txt`) and the Unity native plugin (built from `Runtime/CMakeLists.txt`) | Inherit the Runtime flags |
+  | `Runtime/CMakeLists.txt` (`liberafx_runtime`, and through it Godot and the Unity native plugin) | MSVC `/fp:precise`; clang and gcc `-ffp-contract=off -fno-fast-math` |
+  | Unreal `LiberaRuntimeCore.Build.cs` | `FPSemantics = FPSemanticsMode.Precise`. UBT's MSVC default is `/fp:fast` (`VCToolChain.cs`, "Default is imprecise FP semantics"). Precise gives `/fp:precise` on MSVC and `-ffp-contract=off` on clang (`ClangToolChain.cs`). The module already uses `NoPCHs`, which the override requires. |
 
 **2. Fixed operation order.**
 - Every formula above names its summation order.
-- SIMD kernels vectorise **across particles** (one SoA column per component), never across the components of one value. Each particle sees the same scalar operations in the same order whether batched or not, so batch, interpreter and any SIMD width give identical bits.
+- SIMD kernels vectorise **across particles** (one SoA column per component), never across the components of one value.
 
-**3. Only correctly rounded basic operations in the VM.**
-- `+ − × ÷ sqrt` are allowed.
-- `rcp`/`rsqrt` approximations are not allowed.
-- Transcendental functions go through Core entry points (`math::sinf`, …), see open question 1.
+**3. Core's own math library; only IEEE operations underneath.**
+- `liberafx/math/LbDeterministicMath.h` provides `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `exp2`, `log`, `log2`, `log10`, `pow`, `cbrt` and `hypot` for float.
+- **How they are built:**
+  - They use only `+ − × ÷`, `sqrt`, comparisons and exact operations: `floor`, `ldexp`/`frexp` scaling, and conversions. IEEE 754 requires every one of these to be correctly rounded, so every conforming platform gives the same bits.
+  - Each function evaluates in double. Range reduction uses Cody-Waite constants in two or three parts, followed by fixed polynomials, and the result is rounded to float once. This is more accurate than a float polynomial (typically within 1 ulp of the float result), and on scalar code it costs about the same.
+- **Range reduction:** trigonometry is fully reduced for |x| ≤ 2²⁰·π/2. Beyond that it is still deterministic, but less accurate. VFX inputs are far below that.
+- **Special values** follow C where it matters: NaN in gives NaN out; `log(0) = −inf`; `log(x<0)` = NaN; `exp` overflows to inf and underflows to 0. For `pow(x, y)`:
+  - `pow(x, 0) = 1` and `pow(1, y) = 1`;
+  - a negative x with an integer y keeps its sign; a negative x with any other y gives NaN.
+- `sqrt` uses the hardware instruction (correctly rounded). `floor`, `ceil`, `trunc`, `round` and `fmod` are exact by definition and may use the standard library.
+- **Not allowed:** `rcp`/`rsqrt` approximations, `std::sin` and the rest of libm in VM paths, and `-march`-dependent intrinsics with other rounding.
+- **Cost:** a double-evaluated polynomial is about as fast as libm's float functions on scalar code. Batch kernels later run it across particles in double SIMD lanes, half the width of float lanes, only for transcendental functions. Arithmetic, matrix and quaternion operations stay pure float.
 
-**4. A contraction test (ctest).**
-- It evaluates `a·b + c` for chosen values where the fused and unfused results differ, through the interpreter and the batch path, and requires the unfused bits.
-- It runs in every engine's Core build as well: a UE automation test, a Godot smoke and a Unity verification each call it through the C ABI.
+**4. Tests that catch drift.**
+- **Golden bits** (`liberafx_deterministic_math_tests`):
+  - The test runs every function over a fixed set of inputs (edge cases and values spread across the range, generated from integer hashes).
+  - It hashes the float output bits with FNV-1a 64 per function, and compares each hash with a constant stored in the test.
+  - It also checks accuracy against a double reference within a stated ulp bound, so the stored bits are known to be correct and not merely stable.
+- **Typed math** (`liberafx_typed_math_tests`) does the same for matrix, quaternion and TRS operations: edge cases plus golden hashes of the outputs.
+- **Contraction probe:** a Core function computes `a·b + c` for values where fused and unfused results differ. The tests require the unfused bits.
+- **The same checks through the C ABI:** `libera_math_determinism_check` lets each engine's own Core build (Unreal module, Godot, Unity plugin) report a drift from its build flags. The engine tests call it when engines are next run (stage 5).
 
 **5. The GPU is not bit-identical to the CPU.**
 - GPU compilers contract and their transcendental functions differ.
@@ -548,13 +580,13 @@ Signals, branches and phases keep their current semantics but use the same opera
 
 **CPU particles**
 - Float SoA columns per declared attribute, in effect-relative space.
-- Age and life are float.
+- Birth is a u64 tick and life is float (see "Time"). Age is derived per read.
 - `CpuParticleSnapshot` becomes `{ u64 id; f32 position[3]; f32 color[4]; f32 size[2]; }` (48 bytes, padded to 16) plus a per-host `O`.
 - The bulk read API reports `O` once per call.
 
 **GPU particles: declared layout instead of the fixed 80 bytes and Custom0-2**
 - The compiler builds a **layout table** per system from every attribute that any stage, renderer, topology, Field or constraint reads or writes.
-- Required attributes are always present: Position (Float3), Age (Float), Lifetime (Float), Seed (UInt) and Alive (UInt).
+- Required attributes are always present: Position (Float3), Birth (two UInt words of ticks), Lifetime (Float), Seed (UInt) and Alive (UInt).
 - Velocity, Color, Size, Rotation and named attributes are present only when used. Custom0-2 disappear, and named attributes (today a separate `CustomData` buffer) join the record.
 - **Packing:**
   - Attributes are sorted by size, largest first: matrices, then Float4, Float3, Float2, Float.
@@ -677,7 +709,7 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
 | Stage | Content | Tests |
 |---|---|---|
 | **0. Baseline and design** | This document, `Tools/Measure-VmBaseline.ps1`, the `CpuMatrix` fixtures | Baseline recorded above |
-| **1. Core typed math and float policy** | `Runtime/Core/math` float kernels for every op in the table, scalar reference. `LbFloatPolicy.h`, CMake flags, the UE flag audit. `Assets/Vm/Operations.json` and its generator. | New ctest `liberafx_typed_math_tests`: edge cases (singular 3x3/3x4/4x4, near-singular scale invariance, non-finite, decompose failure and reflection, quaternion zero length and slerp near ±1, 4x4→3x4). Double-reference comparison within stated tolerance. The contraction test. |
+| **1. Core typed math, float policy, deterministic math** | `LbFloatPolicy.h`, CMake flags and Unreal `FPSemantics`. `LbDeterministicMath` (the float transcendental library) and `LbTypedMath` (Float2..4, Matrix3x3/3x4/4x4 and quaternion operations in float, with the edge cases above). `Assets/Vm/Operations.json` and `Tools/Write-VmOperations.py` (C++ header now; C# in stage 2; `.lsl` in stage 6). The C ABI `libera_math_determinism_check`. | New ctests: `liberafx_deterministic_math_tests` (golden bits, accuracy, special values, contraction probe) and `liberafx_typed_math_tests` (singular 3x3/3x4/4x4, near-singular scale invariance, non-finite input, decompose failure and reflection, quaternion zero length and slerp near ±1, 4x4→3x4, double-reference comparison, golden bits). `Write-VmOperations.py --check`. |
 | **2. Compiler** | `GraphValueType` gains Matrix3x3/3x4/4x4 (Quaternion stays Float4). Matrix port types in node JSON, conversion nodes, polymorphic matrix nodes. New LFXB (`CODE`/`CNST`/`VALS`/`NODE`/`SMAP`/`PMAP`), liveness allocation, opcode × type selection. `GraphMatrixLowering` is used only by the GPU path until stage 6. Live parameter delta via `PMAP`. | .NET: program shape tests, the type diagnostics VM test (#121 availability), `--cpu-particles`, `--int32`, `--game-io`, `--live-game-fixtures`, `--time-contract` |
 | **3. Interpreter and custom ABI v2** | `Program::load` and the work layout, `switch` dispatch, matrix ops, removal of `LbBuiltinMatrixNodes` descriptors, custom ABI v2 (C++ and C), debugger capture | ctest: interop package, int32, execution debugger runtime, instance Game I/O, interop custom nodes (#139 tests), math backend benchmark |
 | **4. Batch, float particle storage, snapshot** | SoA float columns, table-driven batch kernels incl. matrices, custom batch entry, `CpuParticleSnapshot` float, `CpuParticleBinaryOptimizer` | `liberafx_cpu_particle_batch_tests` (batch = interpreter bit for bit, all CI fixtures plus `CpuMatrix`). Benchmark against the baseline: CpuFountain automatic not slower, and `CpuMatrix` automatic must now take the batch path. |
@@ -687,4 +719,4 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
 
 ## Progress
 
-- 2026-12-12: stage 0. Baseline measured, design drafted, open questions above.
+- 2026-12-12: stage 0. Baseline measured and design drafted. The user answered the four open questions (Decisions).
