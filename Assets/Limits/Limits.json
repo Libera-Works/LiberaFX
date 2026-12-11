@@ -64,6 +64,15 @@
       "fix": "Gather fewer particles (tags, fewer systems) or use several Fields."
     },
     {
+      "id": "gpu-point-set-points",
+      "class": "constraint",
+      "title": "GPU Point Set source size",
+      "value": "65536 points and 65536 segments per GPU Particle Points or Topology Points",
+      "behavior": "truncate",
+      "description": "A GPU particle system or a topology of GPU particles publishes at most 65536 points (and segments) as a Point Set: the first live slots, or the first built points. Each GPU reader keeps that much reserved space (72 bytes a point, 16 a segment), and CPU readers read it back.",
+      "fix": "Lower the system's capacity, or sample fewer particles."
+    },
+    {
       "id": "field-grid-cells",
       "class": "constraint",
       "title": "Field grid size",

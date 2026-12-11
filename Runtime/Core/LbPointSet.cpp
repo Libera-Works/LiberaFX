@@ -1,4 +1,5 @@
 #include "liberafx/LbPointSet.h"
+#include "liberafx/LbGpuPointSetSource.h"
 #include "liberafx/LbProceduralModel.h"
 #include <algorithm>
 #include <cmath>
@@ -604,14 +605,32 @@ void PointSet::writeGpuPose(std::uint32_t* words) const noexcept {
     std::memcpy(words, pose_->data(), pose_->size() * sizeof(float));
 }
 
-auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::uint32_t>& out) -> std::uint32_t {
+auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::uint32_t>& out, const GpuReservation* reservations,
+    std::uint32_t* tail) -> std::uint32_t {
     const auto block = static_cast<std::uint32_t>(out.size());
     out.resize(out.size() + 1 + kLbGpuSetWords * count);
     out[block] = static_cast<std::uint32_t>(count);
+    const auto reserved = [&](std::size_t index) { return reservations && reservations[index].reserved; };
     for (auto index = std::size_t{}; index < count; ++index) {
         std::uint32_t header[kLbGpuSetWords] = {};
-        if (sets[index]) sets[index]->appendGpu(out, block, header);
+        if (sets[index] && !reserved(index)) sets[index]->appendGpu(out, block, header);
         std::copy_n(header, kLbGpuSetWords, out.begin() + block + 1 + kLbGpuSetWords * index);
+    }
+    // #140: the GPU-written regions come last, so engines upload only the words before them.
+    if (tail) *tail = static_cast<std::uint32_t>(out.size());
+    for (auto index = std::size_t{}; index < count; ++index) {
+        if (!reserved(index)) continue;
+        const auto& r = reservations[index];
+        const auto start = static_cast<std::uint32_t>(out.size() - block) + gpu_point_set::kLbRegionHeaderWords;
+        auto* header = out.data() + block + 1 + kLbGpuSetWords * index;
+        for (auto column = 0u; column < 6; ++column) header[2 + column] = start + gpu_point_set::kLbColumnStart[column] * r.points;
+        header[8] = start + gpu_point_set::kLbPointWords * r.points;
+        header[9] = header[8] + 3 * r.primitives;
+        header[11] = (r.lines ? 1u : 0u) | kLbGpuPublishedFlag;
+        out.resize(out.size() + gpu_point_set::regionWords(r.points, r.primitives));
+        out[block + start - gpu_point_set::kLbRegionHeaderWords + 3] = r.points;
+        out[block + start - gpu_point_set::kLbRegionHeaderWords + 4] = r.primitives;
+        out[block + start - gpu_point_set::kLbRegionHeaderWords + 5] = r.lines ? gpu_point_set::kLbKindTopology : gpu_point_set::kLbKindParticles;
     }
     return block;
 }

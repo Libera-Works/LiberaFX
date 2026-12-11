@@ -396,6 +396,11 @@ struct PointSetSource final {
     std::vector<CpuParticleSnapshot> topologyInput;
     std::vector<LiberaProceduralModelVertex> topologyVertices;
     std::vector<std::uint32_t> topologyIndices;
+    // #140 GPU sources (table kinds 9 particles, 10 topology): the GPU fills a reserved region of the block
+    // (gpuPoints x gpuPrimitives); `set` is the CPU copy the engine reads back while gpuReadBack (CPU readers exist).
+    std::uint8_t gpuSource = 0; // 0 none, 1 particles, 2 topology
+    bool gpuReadBack = false;
+    std::uint32_t gpuPoints = 0, gpuPrimitives = 0;
     // Engine Mesh (#103): the asset identity the host supplies a mesh for (empty until it does).
     bool engineMesh = false;
     bool skinned = false; // a Skeletal Mesh (table kind 4)

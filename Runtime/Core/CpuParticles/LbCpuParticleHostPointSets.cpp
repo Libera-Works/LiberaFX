@@ -370,4 +370,34 @@ auto SpawnableHost::setPointSetMeshPose(const char* identity, const float* matri
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
+// #140 GPU sources: the scope's world (the root, or an instance of a Spawnable Group template).
+auto SpawnableHost::gpuPointSetReadBack(const SpawnableScope& scope, std::uint32_t set, bool& wanted) const noexcept -> Result
+{
+    wanted = false;
+    if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    const CpuParticleWorld* world = nullptr;
+    if (scope.kind == SpawnableScopeKind::Effect) world = impl_->cpuParticles.get();
+    else if (const auto state = impl_->findTemplate(scope.containerId))
+        if (const auto instance = impl_->findInstance(*state, scope.instanceId)) world = instance->cpuParticles.get();
+    if (!world) return Result::InvalidHandle;
+    wanted = world->gpuPointSetReadBack(set);
+    return Result::Ok;
+}
+
+auto SpawnableHost::setGpuPointSet(const SpawnableScope& scope, std::uint32_t set, const std::uint32_t* words, std::uint64_t count) noexcept
+    -> Result
+{
+    if (!spawnable_host_detail::validScope(scope) || !words) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    if (impl_->failure != Result::Ok) return impl_->failure;
+    CpuParticleWorld* world = nullptr;
+    if (scope.kind == SpawnableScopeKind::Effect) world = impl_->cpuParticles.get();
+    else if (const auto state = impl_->findTemplate(scope.containerId))
+        if (const auto instance = impl_->findInstance(*state, scope.instanceId)) world = instance->cpuParticles.get();
+    if (!world) return Result::InvalidHandle;
+    try { return world->setGpuPointSet(set, words, count); }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
 }

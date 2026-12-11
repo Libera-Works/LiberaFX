@@ -48,6 +48,7 @@ add_library(liberafx_runtime STATIC
     Core/LbPostProcess.cpp
     Core/LbSpawnableHostPostProcess.cpp
     Core/LbPointSetFreeze.cpp
+    Core/LbGpuPointSetSource.cpp
     Core/LbWorldFieldFluids.cpp
     Core/LbWorldFieldGather.cpp
     Core/LbPointSet.cpp
@@ -150,6 +151,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/LbInteropStatistics.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropPostProcess.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropParticleFields.cpp)
+    target_sources(liberafx_native PRIVATE Core/LbInteropGpuPointSets.cpp)
     target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropGpuVerification.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp Core/LbInteropDrawDescription.cpp Core/LbInteropGpuPayload.cpp Core/LbInteropFrameInputs.cpp Core/LbInteropLiveGame.cpp
@@ -247,6 +249,9 @@ if(LIBERAFX_BUILD_TESTS)
         add_test(NAME liberafx_morph_color_tests COMMAND liberafx_morph_color_tests)
     endif()
     set_tests_properties(liberafx_morph_color_tests PROPERTIES SKIP_RETURN_CODE 77)
+    add_executable(liberafx_gpu_point_set_tests tests/GpuPointSetSourceTests.cpp)
+    target_link_libraries(liberafx_gpu_point_set_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_gpu_point_set_tests COMMAND liberafx_gpu_point_set_tests)
     add_executable(liberafx_point_set_curve_tests tests/PointSetCurveTests.cpp)
     target_link_libraries(liberafx_point_set_curve_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_point_set_curve_tests COMMAND liberafx_point_set_curve_tests)

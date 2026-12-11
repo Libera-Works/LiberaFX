@@ -456,6 +456,27 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_fi
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_gpu_data(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     uint32_t* out, uint32_t capacity, uint32_t* words);
+/* #140 GPU particles and GPU topologies as Point Set sources (docs/design/gpu-point-set-sources.md). gpu_point_set_read_back
+   sets *wanted to 1 when a CPU reader of the scope reads Point Set `set` (a GPU source): only then the engine reads its
+   snapshot region back. set_gpu_point_set hands over one read-back region (count = gpu_point_set::regionWords words,
+   liberafx/LbGpuPointSetSource.h); it becomes the set CPU readers see from the next advance. INVALID_ARGUMENT when the
+   set is not a GPU source or the region does not match it. A zero container UUID and instanceId=0 select the root
+   effect. Owner thread, between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_point_set_read_back(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, uint32_t set, uint32_t* wanted);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_gpu_point_set(
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, uint32_t set, const uint32_t* words,
+    uint64_t count);
+/* #140 reference regions: what GpuPointSetParticles / GpuPointSetTopology write for the same inputs (Core's
+   gpu_point_set::publishParticles / publishTopology), so engine tests compare the GPU's region with the CPU's word for word.
+   particles: `slots` particles of 80 bytes (the GPU particle layout); topology: GpuTopology's points (12 floats each,
+   pointCapacity of them), segment starts (segmentCount) and built point count. out receives regionWords(points,
+   primitives) words; *words is set to that count (call with out = NULL to size). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_point_set_reference_particles(
+    const void* particles, uint32_t slots, uint32_t points, uint32_t* out, uint64_t capacity, uint64_t* words);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_point_set_reference_topology(
+    const float* points, uint32_t built, uint32_t pointCapacity, const uint32_t* segments, uint32_t segmentCount,
+    uint32_t pointLimit, uint32_t primitiveLimit, uint32_t* out, uint64_t capacity, uint64_t* words);
 /* W6-3 / W8-5: GPU particle system `source` (engine-chosen id) as a World Field source with
    tagCount UTF-8 tags; points are count xyz triples in effect space (one per occupied cell of the
    engine's GPU reduction) and ids one stable cell key per point. tagCount 0 removes the source.

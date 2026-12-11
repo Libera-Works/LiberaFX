@@ -253,6 +253,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(LiberaGpuPayloadHand
     full.rendererCount = static_cast<std::uint32_t>(item->renderers.size());
     full.topologyDrawCount = static_cast<std::uint32_t>(item->topologyDraws.size());
     full.particleFieldCount = static_cast<std::uint32_t>(item->particleFields.size());
+    full.pointSetPublishCount = static_cast<std::uint32_t>(item->pointSetPublishes.size());
     if (item->fieldSource)
     {
         full.fieldSourceTagCount = static_cast<std::uint32_t>(item->fieldSource->tags.size());
@@ -457,7 +458,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
         (draw->crossRibbon ? LIBERA_GPU_TOPOLOGY_CROSS_RIBBON : 0u) | (draw->additive ? LIBERA_GPU_TOPOLOGY_ADDITIVE : 0u) |
         (draw->custom ? LIBERA_GPU_TOPOLOGY_HAS_CUSTOM : 0u) | (draw->custom && draw->custom->wrap ? LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP : 0u) |
         (draw->renderGraph ? LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH : 0u) | (draw->drawMatrix ? LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX : 0u) |
-        (draw->bounds ? LIBERA_GPU_TOPOLOGY_HAS_BOUNDS : 0u);
+        (draw->bounds ? LIBERA_GPU_TOPOLOGY_HAS_BOUNDS : 0u) | (draw->publishOnly ? LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY : 0u);
     std::memcpy(full.nodeId, draw->nodeId.data(), 16);
     full.trailPoints = draw->trailPoints;
     full.subdivisions = draw->subdivisions;
@@ -519,6 +520,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_particle_field(
     std::copy(row->boxMin.begin(), row->boxMin.end(), full.boxMin);
     full.cell = row->cell;
     return copyOut(full, field);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set_publish(
+    LiberaGpuPayloadHandle payload, uint32_t owner, uint32_t index, LiberaGpuPointSetPublish* publish)
+{
+    const auto* item = program(payload, owner);
+    const auto* row = item ? at(item->pointSetPublishes, index) : nullptr;
+    if (!row) return missing(payload);
+    auto full = LiberaGpuPointSetPublish{};
+    full.structSize = sizeof(full);
+    full.set = row->set;
+    full.topology = row->topology;
+    full.points = row->points;
+    full.primitives = row->primitives;
+    full.slots = row->slots;
+    full.regionWords = row->regionWords;
+    full.scratchWords = row->scratchWords;
+    return copyOut(full, publish);
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid(

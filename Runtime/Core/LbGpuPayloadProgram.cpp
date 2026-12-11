@@ -501,7 +501,8 @@ auto program(Reader& reader, const json::Value& delivery, const std::string& whe
     }
     return topologyDraws(reader, delivery, where + ".topologyDraws", out.capacity, out.topologyDraws) &&
         fieldSource(reader, delivery, where + ".fieldSource", out.fieldSource) &&
-        particleFields(reader, delivery, where + ".particleFields", out.customFloatStride, out.particleFields);
+        particleFields(reader, delivery, where + ".particleFields", out.customFloatStride, out.particleFields) &&
+        pointSetPublishes(reader, delivery, where + ".pointSetPublishes", out.capacity, out.topologyDraws, out.pointSetPublishes);
 }
 
 } // namespace liberafx::gpu_payload::detail

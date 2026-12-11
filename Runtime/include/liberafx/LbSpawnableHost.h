@@ -339,6 +339,10 @@ public:
     // layout) as of its last advance; empty when no Field is read by GPU
     // particles. The pointer is valid until the next advance, stop or release.
     Result worldFieldGpuData(const SpawnableScope& scope, const std::uint32_t*& data, std::size_t& words) const noexcept;
+    // #140 GPU sources (docs/design/gpu-point-set-sources.md): whether a CPU reader reads Point Set `set` of the scope (read
+    // its region back only then), and hand over a read-back region (owner thread, between advances).
+    Result gpuPointSetReadBack(const SpawnableScope& scope, std::uint32_t set, bool& wanted) const noexcept;
+    Result setGpuPointSet(const SpawnableScope& scope, std::uint32_t set, const std::uint32_t* words, std::uint64_t count) noexcept;
     // Owner-thread/job-boundary only. The target must still identify this
     // current host generation and an existing CPU scope/system. Like
     // cpuParticleRead, this can read a retained world before start, after root

@@ -124,6 +124,11 @@ public:
     // #110: Point Set `index` (package order) as it is now, in the frozen layout (point_set::freeze).
     Result freezePointSet(std::size_t index, std::vector<float>& points, std::vector<std::uint32_t>& indices,
         std::uint8_t& primitive) const;
+    // #140 GPU sources (docs/design/gpu-point-set-sources.md): whether CPU readers read Point Set `index` (the engine reads
+    // its region back only then), and a read-back region (gpu_point_set::decode) that becomes the set CPU readers see.
+    // InvalidArgument when `index` is not a GPU source or the region does not match it.
+    bool gpuPointSetReadBack(std::size_t index) const noexcept;
+    Result setGpuPointSet(std::size_t index, const std::uint32_t* words, std::uint64_t count);
     // W6-1: this world's Field bindings of the last bind, packed for the GPU
     // (world_field::pack). Empty unless a Field is read by GPU particles.
     const std::vector<std::uint32_t>& gpuFieldData() const noexcept;

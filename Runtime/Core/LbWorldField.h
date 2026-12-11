@@ -511,7 +511,8 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 // (WorldField shader module). All positions are world space; floats are stored
 // as their bits. Layout (word offsets):
 //   0 kLbPackMagic, 1 field count N, 2..13 effect-to-world rows 0..2,
-//   14..25 world-to-effect rows 0..2, 26..31 reserved,
+//   14..25 world-to-effect rows 0..2, 26 Point Set block (point_set::kLbGpuBlockWord), 27 first GPU-written word
+//   (#140, 0 = none), 28..31 reserved,
 //   32 + 24 * i: field i —
 //     0 kind, 1 shape, 2 flags (1 capture data, 2 truncated, 4 pulls: Derived Field), 3 radius,
 //     4 count (points / segments / attractors), 5 data offset,

@@ -63,6 +63,8 @@ auto fieldSource(Reader& reader, const json::Value& owner, const std::string& wh
     -> bool;
 auto particleFields(Reader& reader, const json::Value& delivery, const std::string& where, std::uint32_t customStride,
     std::vector<ParticleField>& out) -> bool;
+auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::string& where, std::uint32_t capacity,
+    const std::vector<TopologyDraw>& draws, std::vector<PointSetPublish>& out) -> bool;
 // A fluidPrograms / fluid3DPrograms entry (settings, renderer, World force lowering, fieldGrid, fieldSource).
 auto fluid2D(Reader& reader, const json::Value& entry, const std::string& where, Fluid2D& out) -> bool;
 auto fluid3D(Reader& reader, const json::Value& entry, const std::string& where, Fluid3D& out) -> bool;

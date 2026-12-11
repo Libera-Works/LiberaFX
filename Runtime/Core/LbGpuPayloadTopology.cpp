@@ -1,9 +1,11 @@
 // #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): a program's topology draws (GPU Ribbon Draws with their Custom
 // Topology and Ribbon Render Graph packets), World Field source and Particle Field rows.
 #include "LbGpuPayloadDetail.h"
+#include "liberafx/LbGpuPointSetSource.h"
 #include "liberafx/LbParticleField.h"
 #include "liberafx/LbRibbonUv.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace liberafx::gpu_payload::detail {
@@ -77,6 +79,7 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
         !flag("cameraFacing", draw.cameraFacing) || !flag("crossRibbon", draw.crossRibbon) || !flag("additive", draw.additive) ||
         !whole("uvMode", 3, draw.uvMode) || !vector("uvParams", draw.uv.data(), 4) || !ribbon::validGpuUv(draw.uvMode, draw.uv.data()))
         return reader.fail(where, "invalid ribbon settings");
+    if (entry.has("publishOnly") && !flag("publishOnly", draw.publishOnly)) return reader.fail(where + ".publishOnly", "expected a boolean");
     draw.texture = std::string(entry["texture"].string());
     if (!identity(draw.texture) || draw.texture.find_first_not_of(" \t\r\n") == std::string::npos)
         return reader.fail(where + ".texture", "expected builtin:white or an engine texture");
@@ -133,6 +136,55 @@ auto topologyDraws(Reader& reader, const json::Value& delivery, const std::strin
             if (other.nodeId == draw.nodeId) return reader.fail(path(where, index), "duplicate topology draw");
         out.push_back(std::move(draw));
     }
+    return true;
+}
+
+// #140 pointSetPublishes: { set, topology (-1: the particles), points, primitives }. The capacities must be what the
+// source can produce, capped at the region limits, so Core's reservation and the engine's snapshot agree.
+auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::string& where, std::uint32_t capacity,
+    const std::vector<TopologyDraw>& draws, std::vector<PointSetPublish>& out) -> bool
+{
+    out.clear();
+    const auto& entries = delivery["pointSetPublishes"];
+    if (entries.isNull()) return true;
+    if (!entries.isArray() || entries.size() > kLbMaxPointSetPublishes) return reader.fail(where, "at most 8 Point Sets");
+    for (auto index = 0u; index < entries.size(); ++index)
+    {
+        const auto& entry = entries.at(index);
+        auto set = std::int64_t{}, topology = std::int64_t{}, points = std::int64_t{}, primitives = std::int64_t{};
+        if (!entry.isObject() || !reader.whole(entry["set"], 0, 63, set) || !reader.whole(entry["topology"], -1, kLbMaxTopologyDraws - 1, topology) ||
+            !reader.whole(entry["points"], 1, gpu_point_set::kLbMaxPoints, points) ||
+            !reader.whole(entry["primitives"], 0, gpu_point_set::kLbMaxPrimitives, primitives))
+            return reader.fail(path(where, index), "needs a set below 64, a topology draw or -1, and 1..65536 points");
+        auto row = PointSetPublish{};
+        row.set = static_cast<std::uint32_t>(set);
+        row.points = static_cast<std::uint32_t>(points);
+        row.primitives = static_cast<std::uint32_t>(primitives);
+        if (topology < 0)
+        {
+            row.slots = capacity;
+            if (row.points != std::min(capacity, gpu_point_set::kLbMaxPoints) || row.primitives != 0)
+                return reader.fail(path(where, index), "particles publish min(capacity, 65536) points and no primitives");
+        }
+        else
+        {
+            if (static_cast<std::size_t>(topology) >= draws.size() || !draws[static_cast<std::size_t>(topology)].publishOnly)
+                return reader.fail(path(where, index), "names a topology draw that is not publish-only");
+            row.topology = static_cast<std::uint32_t>(topology);
+            row.slots = draws[row.topology].pointCapacity(capacity);
+            const auto kept = std::min(row.slots, gpu_point_set::kLbMaxPoints);
+            if (row.points != kept || row.primitives != std::min(row.slots, gpu_point_set::kLbMaxPrimitives))
+                return reader.fail(path(where, index), "a topology publishes min(point capacity, 65536) points and segments");
+        }
+        for (const auto& other : out)
+            if (other.set == row.set) return reader.fail(path(where, index), "publishes a Point Set twice");
+        row.regionWords = static_cast<std::uint32_t>(gpu_point_set::regionWords(row.points, row.primitives));
+        row.scratchWords = static_cast<std::uint32_t>(gpu_point_set::scratchWords(row.slots, row.topology == kLbNoTopologyDraw ? 0u : row.slots));
+        out.push_back(row);
+    }
+    for (const auto& draw : draws)
+        if (draw.publishOnly && std::none_of(out.begin(), out.end(), [&](const PointSetPublish& row) { return row.topology == static_cast<std::uint32_t>(&draw - draws.data()); }))
+            return reader.fail(where, "a publish-only topology draw needs a pointSetPublishes entry");
     return true;
 }
 

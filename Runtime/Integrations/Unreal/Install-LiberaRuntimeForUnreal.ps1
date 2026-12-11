@@ -229,7 +229,8 @@ try {
         'LbInteropPostProcess.cpp',
         'LbInteropRuntimeProfile.cpp',
         'LbInteropDrawVisibility.cpp',
-        'LbInteropParticleFields.cpp'
+        'LbInteropParticleFields.cpp',
+        'LbInteropGpuPointSets.cpp'
     )
     $sourcesWithHandwrittenWrappers = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $modulePrivate = Join-Path $stage 'Source\LiberaRuntimeCore\Private'

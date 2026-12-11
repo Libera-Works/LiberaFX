@@ -68,7 +68,8 @@ enum {
     LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP = 1u << 5,
     LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH = 1u << 6,
     LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX = 1u << 7,
-    LIBERA_GPU_TOPOLOGY_HAS_BOUNDS = 1u << 8
+    LIBERA_GPU_TOPOLOGY_HAS_BOUNDS = 1u << 8,
+    LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY = 1u << 9 /* #140: built for GPU Topology Points, never drawn */
 };
 enum {
     LIBERA_GPU_FLUID_HAS_DRAW_MATRIX = 1u << 0,
@@ -136,6 +137,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuProgramInfo {
     uint8_t emitterMatrixRows[4][16];
     uint8_t discontinuityRows[6][16];
     uint8_t burstCountNode[16], burstValueNode[16];
+    uint32_t pointSetPublishCount, reserved1; /* #140 */
 } LiberaGpuProgramInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuConstraints {
@@ -216,6 +218,14 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleField {
     uint32_t dims[3];
     double boxMin[3], cell;
 } LiberaGpuParticleField;
+
+/* #140 a Point Set the program publishes (docs/design/gpu-point-set-sources.md): scope table index `set`, from the
+   particles (topology = 0xffffffff) or topology draw `topology` (publish-only); the region's point and primitive
+   capacities, the element count the publish kernels walk (slots) and the snapshot's region and scratch words. */
+typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuPointSetPublish {
+    uint32_t structSize;
+    uint32_t set, topology, points, primitives, slots, regionWords, scratchWords;
+} LiberaGpuPointSetPublish;
 
 /* A force graph node of a fluid (z is 0 for Fluid 2D). */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluidForce {
@@ -327,6 +337,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, LiberaGpuTopologyInfo* info);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_particle_field(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, LiberaGpuParticleField* field);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set_publish(
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, LiberaGpuPointSetPublish* publish);
 /* volume 0: Fluid 2D, 1: Fluid 3D. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid(
     LiberaGpuPayloadHandle payload, uint32_t volume, uint32_t fluid, LiberaGpuFluidInfo* info);

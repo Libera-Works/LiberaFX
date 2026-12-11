@@ -256,5 +256,17 @@ LIBERA_RUNTIME_CORE_API Result freeze(const PointSet& set, std::vector<float>& p
     std::uint8_t& primitive);
 LIBERA_RUNTIME_CORE_API Result thaw(const float* points, std::uint32_t count, const std::uint32_t* indices,
     std::uint32_t indexCount, std::uint8_t primitive, PointSet& out);
-LIBERA_RUNTIME_CORE_API std::uint32_t packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::uint32_t>& out);
+// #140 GPU sources (docs/design/gpu-point-set-sources.md): a reserved set has no CPU data in the block. Its header points
+// into a zeroed region of gpu_point_set::regionWords(points, primitives) words placed after everything else, which the
+// GPU fills (counts in header words 0 and 1, total length in 10); flags bit 4 (16) marks it, bit 0 when it is lines.
+// `tail` (optional) receives the first word of those regions (out.size() when there is none).
+struct GpuReservation final {
+    bool reserved = false, lines = false;
+    std::uint32_t points = 0, primitives = 0;
+};
+inline constexpr std::uint32_t kLbGpuPublishedFlag = 16;
+// World Field pack header word 27 (#140): the first GPU-written word (0 = none); engines upload only the words before it.
+inline constexpr std::uint32_t kLbGpuTailWord = 27;
+LIBERA_RUNTIME_CORE_API std::uint32_t packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::uint32_t>& out,
+    const GpuReservation* reservations = nullptr, std::uint32_t* tail = nullptr);
 }

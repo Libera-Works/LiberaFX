@@ -1,0 +1,169 @@
+#include "liberafx/LbGpuPointSetSource.h"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <limits>
+#include <vector>
+
+// #140 (docs/design/gpu-point-set-sources.md): CPU and GPU sources give the same Point Set for the same particles and
+// the same strips. The GPU side is the C++ reference of the shader modules (publishParticles / publishTopology).
+using namespace liberafx;
+using namespace liberafx::gpu_point_set;
+
+namespace gpu_point_set_source_tests_detail {
+auto near(double a, double b) -> bool { return std::fabs(a - b) <= 1e-5 * std::max(1.0, std::fabs(a)); }
+
+auto real(std::uint32_t word) -> float {
+    float value;
+    std::memcpy(&value, &word, 4);
+    return value;
+}
+
+// Every point's six built-in columns of `a` equal the vertex list `b` (within float rounding), and the primitives.
+void same(const point_set::PointSet& a, const std::vector<LiberaProceduralModelVertex>& b, const std::vector<std::uint32_t>& indices) {
+    assert(a.count(point_set::Domain::Point) == b.size());
+    assert(a.count(point_set::Domain::Primitive) == indices.size() / 3);
+    for (auto index = 0u; index < b.size(); ++index) {
+        const float* expected[] = {b[index].position, b[index].normal, b[index].tangent, b[index].uv, b[index].uv2, b[index].color};
+        for (auto column = 0u; column < 6; ++column) {
+            double lanes[4] = {};
+            assert(a.read(point_set::Location{0, point_set::Domain::Point, index}, column, lanes) == Result::Ok);
+            for (auto lane = 0u; lane < a.width(column); ++lane) {
+                if (!near(lanes[lane], expected[column][lane]))
+                    std::printf("point %u column %u lane %u: %g vs %g\n", index, column, lane, lanes[lane], expected[column][lane]);
+                assert(near(lanes[lane], expected[column][lane]));
+            }
+        }
+    }
+    for (auto primitive = 0u; primitive < indices.size() / 3; ++primitive) {
+        std::uint32_t corners[3];
+        assert(a.corners(primitive, corners));
+        for (auto k = 0; k < 3; ++k) assert(corners[k] == indices[3 * primitive + k]);
+    }
+}
+
+auto gpuParticle(float x, float y, float z, std::uint32_t seed, bool alive) -> Particle {
+    auto p = Particle{};
+    const float values[16] = {x, y, z, 0.25f * seed, 0.5f, -1.0f, 2.0f, 2.0f + seed, 0.1f * seed, 0.2f, 0.3f, 1.0f, 0.05f, 0.07f, 0.0f, 0.0f};
+    std::memcpy(p.positionAge, values, sizeof values);
+    p.seedAlive[0] = seed * 7919u + 3u;
+    p.seedAlive[1] = alive ? 1u : 0u;
+    if (seed == 4) std::memset(p.velocityLifetime, 0, 12); // at rest: Normal +Y
+    return p;
+}
+} // namespace gpu_point_set_source_tests_detail
+using namespace gpu_point_set_source_tests_detail;
+
+int main() {
+    // The random value: the CPU id folded, or the GPU seed, through the same hash.
+    assert(particleRandom(0) == 0.0f && particleRandom(1) > 0 && particleRandom(1) < 1);
+    assert(regionWords(10, 0) == 8 + 180 && regionWords(4, 3) == 8 + 72 + 12 && chunks(65) == 2 && scratchWords(64, 0) == 6);
+
+    // Particles: slots 0..9, three dead and one with a non-finite colour; the live ones in slot order.
+    std::vector<Particle> slots;
+    for (auto slot = 0u; slot < 10; ++slot) slots.push_back(gpuParticle(1.0f + slot, -2.0f * slot, 0.5f, slot, slot % 4 != 1));
+    slots[6].color[2] = std::numeric_limits<float>::quiet_NaN();
+    std::vector<LiberaProceduralModelVertex> expected;
+    for (const auto& p : slots) {
+        if (p.seedAlive[1] == 0) continue;
+        const double position[3] = {p.positionAge[0], p.positionAge[1], p.positionAge[2]};
+        const double velocity[3] = {p.velocityLifetime[0], p.velocityLifetime[1], p.velocityLifetime[2]};
+        const double size[2] = {p.sizeRotation[0], p.sizeRotation[1]};
+        const double color[4] = {p.color[0], p.color[1], p.color[2], p.color[3]};
+        auto vertex = LiberaProceduralModelVertex{};
+        // The CPU capture's conversion (capturePointSetParticles) with the GPU particle's key.
+        if (particleVertex(position, velocity, p.positionAge[3], p.velocityLifetime[3], p.seedAlive[0], size, color, vertex))
+            expected.push_back(vertex);
+    }
+    assert(expected.size() == 6);
+    assert(expected[3].normal[1] == 1.0f && expected[3].normal[0] == 0.0f); // slot 4 rests
+    std::vector<std::uint32_t> region;
+    publishParticles(slots.data(), static_cast<std::uint32_t>(slots.size()), 16, region);
+    assert(region.size() == regionWords(16, 0) && region[0] == 6 && region[1] == 0 && region[3] == 16 && region[5] == kLbKindParticles);
+    auto set = point_set::PointSet{};
+    assert(decode(region.data(), region.size(), 16, 0, kLbKindParticles, set) == Result::Ok);
+    same(set, expected, {});
+    std::printf("CPU capture and GPU publish agree on %zu particles.\n", expected.size());
+
+    // Truncation: a region of 4 keeps the first 4 live slots.
+    publishParticles(slots.data(), static_cast<std::uint32_t>(slots.size()), 4, region);
+    assert(region[0] == 4 && decode(region.data(), region.size(), 4, 0, kLbKindParticles, set) == Result::Ok);
+    same(set, std::vector<LiberaProceduralModelVertex>(expected.begin(), expected.begin() + 4), {});
+
+    // Decode rejects regions that do not match the package or are damaged.
+    assert(decode(region.data(), region.size(), 5, 0, kLbKindParticles, set) == Result::InvalidArgument);
+    assert(decode(region.data(), region.size(), 4, 0, kLbKindTopology, set) == Result::InvalidArgument);
+    auto damaged = region;
+    damaged[0] = 5;
+    assert(decode(damaged.data(), damaged.size(), 4, 0, kLbKindParticles, set) == Result::InvalidArgument);
+    damaged = region;
+    damaged[kLbRegionHeaderWords] = 0x7fc00000u; // NaN position
+    assert(decode(damaged.data(), damaged.size(), 4, 0, kLbKindParticles, set) == Result::InvalidArgument);
+    assert(decode(nullptr, 0, 4, 0, kLbKindParticles, set) == Result::InvalidArgument);
+
+    // Topology: two strips (3 points, 2 points) as the CPU rule builds them, and the same strips as GpuTopology writes
+    // them (first / last per point, one segment per link, a dropped segment in between).
+    const LiberaRibbonPoint ribbon[5] = {
+        {0, 0, 0, 0.5f, 1, 0, 0, 1}, {1, 0, 0, 0.4f, 0, 1, 0, 1}, {1, 2, 0, 0.3f, 0, 0, 1, 1},
+        {5, 5, 5, 0.2f, 1, 1, 0, 1}, {5, 5, 8, 0.1f, 0, 1, 1, 1}};
+    const std::uint32_t starts[2] = {0, 3};
+    std::vector<LiberaProceduralModelVertex> lines;
+    std::vector<std::uint32_t> corners;
+    assert(topologyLines(ribbon, 5, starts, 2, lines, corners) == Result::Ok);
+    assert(lines.size() == 5 && corners.size() == 9);
+    std::vector<TopologyPoint> built(8);
+    for (auto index = 0u; index < 5; ++index) {
+        const auto& p = ribbon[index];
+        const std::uint32_t first = index < 3 ? 0 : 3, last = index < 3 ? 2 : 4;
+        built[index] = TopologyPoint{{p.x, p.y, p.z, p.width}, {p.r, p.g, p.b, p.a}, {0, 0, 0, 0}};
+        std::memcpy(&built[index].extra[2], &first, 4);
+        std::memcpy(&built[index].extra[3], &last, 4);
+    }
+    const std::uint32_t segments[8] = {0, 1, kLbDroppedSegment, 3, 4, 7, 0, 0};
+    publishTopology(built.data(), 5, segments, 4, 8, 8, 8, region);
+    assert(region.size() == regionWords(8, 8) && region[0] == 5 && region[1] == 3 && region[4] == 8 && region[5] == kLbKindTopology);
+    assert(near(real(region[2]), 1 + 2 + 3)); // total length of the kept segments
+    assert(decode(region.data(), region.size(), 8, 8, kLbKindTopology, set) == Result::Ok && set.lines());
+    same(set, lines, corners);
+    assert(std::fabs(set.area() - 6) < 1e-6);
+    std::printf("CPU and GPU Topology Points agree on 2 strips and 3 segments.\n");
+
+    // Limits: a region of 3 points keeps the first strip; segments past the kept points are dropped.
+    publishTopology(built.data(), 5, segments, 4, 8, 3, 1, region);
+    assert(region[0] == 3 && region[1] == 1 && near(real(region[2]), 1));
+    assert(decode(region.data(), region.size(), 3, 1, kLbKindTopology, set) == Result::Ok && set.count(point_set::Domain::Primitive) == 1);
+
+    // The GPU block: a reserved set points into a zeroed region after everything else; the tail marks it.
+    auto mesh = point_set::PointSet{};
+    std::vector<LiberaProceduralModelVertex> three(3);
+    three[1].position[0] = 1;
+    three[2].position[2] = 1;
+    const std::uint32_t triangle[3] = {0, 1, 2};
+    auto view = LiberaProceduralModelView{};
+    view.vertices = three.data();
+    view.vertexCount = 3;
+    view.indices = triangle;
+    view.indexCount = 3;
+    assert(mesh.configure(view) == Result::Ok);
+    const point_set::PointSet* sets[] = {&mesh, nullptr, &set};
+    point_set::GpuReservation reservations[3] = {};
+    reservations[2] = point_set::GpuReservation{true, true, 3, 1};
+    std::vector<std::uint32_t> words(32, 0u);
+    auto tail = std::uint32_t{};
+    const auto block = point_set::packGpu(sets, 3, words, reservations, &tail);
+    assert(block == 32 && words[block] == 3 && tail > block && words.size() == tail + regionWords(3, 1));
+    const auto header = block + 1 + 2 * point_set::kLbGpuSetWords;
+    assert(words[header] == 0 && words[header + 1] == 0 && words[header + 10] == 0);
+    assert((words[header + 11] & point_set::kLbGpuPublishedFlag) != 0 && (words[header + 11] & 1u) != 0);
+    assert(block + words[header + 2] == tail + kLbRegionHeaderWords && words[tail + 3] == 3 && words[tail + 4] == 1);
+    assert(words[header + 8] == words[header + 2] + kLbPointWords * 3 && words[header + 9] == words[header + 8] + 3);
+    // Copying a published region over the reservation (what GpuPointSetInstall does) reads as the set.
+    std::copy(region.begin(), region.end(), words.begin() + tail);
+    for (auto column = 0u; column < 3; ++column) assert(words[block + words[header + 2] + column] == region[kLbRegionHeaderWords + column]);
+    std::printf("GPU point set source tests passed.\n");
+    return 0;
+}

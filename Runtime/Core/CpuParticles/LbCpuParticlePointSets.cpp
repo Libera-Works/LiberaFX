@@ -1,5 +1,6 @@
 #include "LbCpuParticlesInternal.h"
 #include "liberafx/LbBake.h"
+#include "liberafx/LbGpuPointSetSource.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -153,10 +154,30 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
     }
     for (auto index = 0u; index < count; ++index) {
-        if (left < 1 || *cursor > 8) return Result::InvalidBinary;
+        if (left < 1 || *cursor > 10) return Result::InvalidBinary;
         const auto kind = *cursor;
         ++cursor;
         --left;
+        if (kind == 9 || kind == 10) {
+            // #140 GPU Particle Points (9): u32 points; GPU Topology Points (10): u32 points, u32 segments; then u8 flags
+            // (1: CPU readers, read back). The GPU fills a reserved region; `set` is the CPU copy the engine hands back.
+            auto source = std::make_unique<PointSetSource>();
+            source->gpuSource = kind == 9 ? 1 : 2;
+            if (!readU32(cursor, left, source->gpuPoints) || (kind == 10 && !readU32(cursor, left, source->gpuPrimitives)) ||
+                source->gpuPoints == 0 || source->gpuPoints > gpu_point_set::kLbMaxPoints ||
+                source->gpuPrimitives > gpu_point_set::kLbMaxPrimitives || (kind == 10 && source->gpuPrimitives == 0) ||
+                left < 1 || *cursor > 1)
+                return Result::InvalidBinary;
+            source->gpuReadBack = *cursor == 1;
+            ++cursor;
+            --left;
+            auto empty = std::make_shared<point_set::PointSet>();
+            if (const auto status = empty->configure(LiberaProceduralModelView{}, kind == 10); status != Result::Ok) return status;
+            source->set = std::move(empty);
+            if (!readSuffix(cursor, left, *source) || source->weighted || source->rule) return Result::InvalidBinary;
+            sources.push_back(std::move(source));
+            continue;
+        }
         if (kind == 8) {
             // #110 Baked Points: u32 length + a Point Set LFBK (bake.md §2.1), built once at load.
             auto length = std::uint32_t{};
@@ -349,7 +370,7 @@ auto PointSetLibrary::refresh(double time) -> Result {
         }
     if (time == lastTime) return Result::Ok;
     for (auto& source : sources) {
-        if (source->particles || source->topology || source->engineMesh || source->curve || source->frozen) continue;
+        if (source->particles || source->topology || source->engineMesh || source->curve || source->frozen || source->gpuSource) continue;
         auto changed = std::uint32_t{};
         auto status = libera_procedural_model_evaluate(source->model, &source->definition.model,
             source->definition.modifiers.data(), static_cast<std::uint32_t>(source->definition.modifiers.size()), time, &changed);
@@ -392,27 +413,14 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
         vertices.clear();
         for (const auto slot : system->activeIndices)
         {
+            // #140: the same point a GPU particle becomes (gpu_point_set::particleVertex, GpuPointSetParticles.lsl).
+            const double position[3] = {data.position[0][slot], data.position[1][slot], data.position[2][slot]};
+            const double velocity[3] = {data.velocity[0][slot], data.velocity[1][slot], data.velocity[2][slot]};
+            const double size[2] = {data.size[0][slot], data.size[1][slot]};
+            const double color[4] = {data.color[0][slot], data.color[1][slot], data.color[2][slot], data.color[3][slot]};
             auto vertex = LiberaProceduralModelVertex{};
-            auto finite = true;
-            double speed = 0;
-            for (auto lane = 0u; lane < 3; ++lane)
-            {
-                vertex.position[lane] = static_cast<float>(data.position[lane][slot]);
-                speed += data.velocity[lane][slot] * data.velocity[lane][slot];
-            }
-            speed = std::sqrt(speed);
-            for (auto lane = 0u; lane < 3; ++lane)
-                vertex.normal[lane] = speed > 0 ? static_cast<float>(data.velocity[lane][slot] / speed) : (lane == 1 ? 1.0f : 0.0f);
-            vertex.tangent[0] = 1; vertex.tangent[3] = 1;
-            const auto life = data.life[slot];
-            vertex.uv[0] = static_cast<float>(life > 0 ? std::clamp(data.age[slot] / life, 0.0, 1.0) : 0.0);
-            auto hash = static_cast<std::uint32_t>(data.id[slot] ^ (data.id[slot] >> 32)) * 0x9E3779B1u;
-            hash ^= hash >> 15;
-            vertex.uv[1] = static_cast<float>(hash >> 8) * (1.0f / 16777216.0f);
-            for (auto lane = 0u; lane < 2; ++lane) vertex.uv2[lane] = static_cast<float>(data.size[lane][slot]);
-            for (auto lane = 0u; lane < 4; ++lane) vertex.color[lane] = static_cast<float>(data.color[lane][slot]);
-            for (auto lane = 0u; lane < 3; ++lane) finite = finite && std::isfinite(vertex.position[lane]) && std::isfinite(vertex.normal[lane]);
-            for (auto lane = 0u; lane < 4; ++lane) finite = finite && std::isfinite(vertex.color[lane]) && (lane >= 2 || std::isfinite(vertex.uv2[lane]));
+            const auto finite = gpu_point_set::particleVertex(position, velocity, data.age[slot], data.life[slot],
+                static_cast<std::uint32_t>(data.id[slot] ^ (data.id[slot] >> 32)), size, color, vertex);
             if (finite) vertices.push_back(vertex);
             if (vertices.size() >= 1000000) break; // point_set's point limit
         }
@@ -466,40 +474,9 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
             return Result::InvalidArgument;
         auto& vertices = source->topologyVertices;
         auto& indices = source->topologyIndices;
-        vertices.clear();
-        indices.clear();
-        for (auto strip = 0u; strip < stripCount; ++strip)
-        {
-            const auto begin = starts[strip], end = strip + 1 < stripCount ? starts[strip + 1] : pointCount;
-            if (begin > end || end > pointCount) return Result::InvalidBinary;
-            const auto base = static_cast<std::uint32_t>(vertices.size());
-            for (auto index = begin; index < end; ++index)
-            {
-                const auto& p = points[index];
-                auto vertex = LiberaProceduralModelVertex{};
-                vertex.position[0] = p.x;
-                vertex.position[1] = p.y;
-                vertex.position[2] = p.z;
-                vertex.normal[1] = 1;
-                const auto& from = points[index + 1 < end ? index : (index > begin ? index - 1 : index)];
-                const auto& to = points[index + 1 < end ? index + 1 : index];
-                const double direction[3] = {double(to.x) - from.x, double(to.y) - from.y, double(to.z) - from.z};
-                const auto length = std::hypot(direction[0], direction[1], direction[2]);
-                for (auto lane = 0u; lane < 3; ++lane)
-                    vertex.tangent[lane] = length > 0 ? static_cast<float>(direction[lane] / length) : (lane == 0 ? 1.0f : 0.0f);
-                vertex.tangent[3] = 1;
-                vertex.uv[0] = end - begin > 1 ? static_cast<float>(index - begin) / static_cast<float>(end - begin - 1) : 0.0f;
-                vertex.uv[1] = static_cast<float>(strip);
-                vertex.uv2[0] = p.width;
-                vertex.uv2[1] = static_cast<float>(strip);
-                vertex.color[0] = p.r;
-                vertex.color[1] = p.g;
-                vertex.color[2] = p.b;
-                vertex.color[3] = p.a;
-                vertices.push_back(vertex);
-                if (index > begin) indices.insert(indices.end(), {base + (index - begin) - 1, base + (index - begin), base + (index - begin)});
-            }
-        }
+        // #140: the same rule GPU Topology Points follow (gpu_point_set::topologyLines, GpuPointSetTopology.lsl).
+        if (const auto result = gpu_point_set::topologyLines(points, pointCount, starts, stripCount, vertices, indices); result != Result::Ok)
+            return result;
         auto view = LiberaProceduralModelView{};
         view.vertices = vertices.data();
         view.vertexCount = static_cast<std::uint32_t>(vertices.size());
@@ -510,6 +487,28 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
         if (const auto result = source->adopt(std::move(set), pointSets.textures()); result != Result::Ok) return result;
         ++pointSets.revision;
     }
+    return Result::Ok;
+}
+
+// #140 GPU sources: CPU readers get the region the engine read back (2-3 frames late); the GPU block keeps its reservation.
+bool CpuParticleWorld::gpuPointSetReadBack(std::size_t index) const noexcept
+{
+    const auto& sources = impl_->pointSets.sources;
+    return index < sources.size() && sources[index]->gpuSource && sources[index]->gpuReadBack;
+}
+
+auto CpuParticleWorld::setGpuPointSet(std::size_t index, const std::uint32_t* words, std::uint64_t count) -> Result
+{
+    auto& library = impl_->pointSets;
+    if (index >= library.sources.size() || !library.sources[index]->gpuSource) return Result::InvalidArgument;
+    auto& source = *library.sources[index];
+    auto set = std::make_shared<point_set::PointSet>();
+    if (const auto status = gpu_point_set::decode(words, count, source.gpuPoints, source.gpuPrimitives,
+            source.gpuSource == 2 ? gpu_point_set::kLbKindTopology : gpu_point_set::kLbKindParticles, *set);
+        status != Result::Ok)
+        return status == Result::NonFinite ? Result::InvalidArgument : status;
+    if (const auto status = source.adopt(std::move(set), library.textures()); status != Result::Ok) return status;
+    ++library.revision;
     return Result::Ok;
 }
 
@@ -535,8 +534,20 @@ void CpuParticleWorld::Impl::rebuildGpuData()
         }
     }
     auto sets = std::vector<const point_set::PointSet*>{};
-    for (const auto& source : pointSets.sources) sets.push_back(source->set.get());
-    gpuFieldData[point_set::kLbGpuBlockWord] = point_set::packGpu(sets.data(), sets.size(), gpuFieldData);
+    auto reservations = std::vector<point_set::GpuReservation>{};
+    for (const auto& source : pointSets.sources)
+    {
+        sets.push_back(source->set.get());
+        auto& reservation = reservations.emplace_back();
+        reservation.reserved = source->gpuSource != 0;
+        reservation.lines = source->gpuSource == 2;
+        reservation.points = source->gpuPoints;
+        reservation.primitives = source->gpuPrimitives;
+    }
+    auto tail = std::uint32_t{};
+    gpuFieldData[point_set::kLbGpuBlockWord] = point_set::packGpu(sets.data(), sets.size(), gpuFieldData, reservations.data(), &tail);
+    // #140 World Field header word 27: the GPU-written regions start here (engines upload only the words before).
+    gpuFieldData[point_set::kLbGpuTailWord] = tail < gpuFieldData.size() ? tail : 0u;
     packedPointSetRevision = pointSets.revision;
     packedPoseRevision = pointSets.poseRevision;
 }

@@ -40,6 +40,8 @@ inline constexpr std::uint32_t kLbMaxScopeContainers = 16;     // GPU containers
 inline constexpr std::uint32_t kLbMaxResources = 4;            // resource slots per program (kLbGpuMaxFlowResources)
 inline constexpr std::uint32_t kLbMaxTopologyDraws = 8;        // Ribbon Draws of one program's particles
 inline constexpr std::uint32_t kLbMaxParticleFields = 256;
+inline constexpr std::uint32_t kLbMaxPointSetPublishes = 8; // #140 Point Sets a program publishes
+inline constexpr std::uint32_t kLbNoTopologyDraw = 0xffffffffu;
 inline constexpr std::uint32_t kLbMaxGeneratedDrawBindings = 64;
 inline constexpr std::uint32_t kLbMaxParentScopes = 128;
 inline constexpr std::uint32_t kLbMaxIdentityBytes = 1024;     // texture, material and asset identities
@@ -171,6 +173,8 @@ struct TopologyDraw final {
     std::array<float, 3> center{}, up{};
     std::array<float, 4> tint{};
     bool cameraFacing = true, crossRibbon = false, additive = false;
+    // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.
+    bool publishOnly = false;
     std::string texture; // "builtin:white" or an engine texture identity
     std::optional<CustomTopology> custom;     // rule Custom
     std::optional<RenderProgram> renderGraph; // the Ribbon Draw's own Render Graph; absent = the default graph
@@ -178,6 +182,15 @@ struct TopologyDraw final {
     draw::Target target;
     std::optional<draw::Bounds> bounds;
 
+    // Worst-case built points (the engines' point and segment buffers): a trail's history plus its head, two per radial
+    // line, path link or custom link, two per neighbour pair, one per chain point; at least 2.
+    auto pointCapacity(std::uint32_t capacity) const noexcept -> std::uint32_t
+    {
+        const auto rule = static_cast<std::uint32_t>(this->rule);
+        const auto points = capacity * (rule == 1 ? trailPoints + 1u : rule == 2 || rule == 4 || rule == 7 ? 2u :
+            rule == 3 || rule == 5 ? 2u * maxNeighbors : 1u);
+        return points < 2u ? 2u : points;
+    }
     auto neighbours() const noexcept -> bool
     {
         return rule == TopologyRule::Spatial || rule == TopologyRule::ShortestPath || rule == TopologyRule::Propagation;
@@ -189,6 +202,15 @@ struct FieldSource final {
     std::vector<std::string> tags; // 1..64
     double cell = 0.5;             // 0.001..10000
     std::uint32_t slots = kLbFieldSourceSlots;
+};
+
+// #140 a Point Set this program publishes (docs/design/gpu-point-set-sources.md): Point Set table index `set` of its
+// scope, from its particles (topology = kLbNoTopologyDraw) or from topologyDraws[topology]. points / primitives are the
+// region's capacities; regionWords and scratchWords (computed at load) size the engine's snapshot buffer, and slots is
+// the element count the publish kernels walk (particle capacity or the topology's point buffer).
+struct PointSetPublish final {
+    std::uint32_t set = 0, topology = kLbNoTopologyDraw, points = 0, primitives = 0;
+    std::uint32_t slots = 0, regionWords = 0, scratchWords = 0;
 };
 
 // A Particle Field row this system feeds (GPU gather and readback).
@@ -228,6 +250,7 @@ struct Program final {
     std::vector<TopologyDraw> topologyDraws;
     std::optional<FieldSource> fieldSource;
     std::vector<ParticleField> particleFields;
+    std::vector<PointSetPublish> pointSetPublishes; // #140
     // The render configuration's bindings of this program.
     std::optional<MatrixRows> drawMatrix;    // gpuDrawTransforms
     std::optional<MatrixRows> emitterMatrix; // gpuEmitterTransforms
