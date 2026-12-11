@@ -1,5 +1,7 @@
 // Draw order (docs/design/sort-order.md §2, #130): shared sort point, sorting offsets and Global Order.
 #include "LiberaFxGodotDrawOrder.h"
+#include "LiberaFxGodotRenderViews.h"
+#include "liberafx/LbRenderViews.h"
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/json.hpp>
@@ -54,18 +56,29 @@ auto readRenderView(const godot::Dictionary& renderConfig) -> godot::String
 {
     const auto value = renderConfig.get("renderView", godot::Variant{});
     auto name = value.get_type() == godot::Variant::STRING ? godot::String(value) : godot::String{};
-    if (name.is_empty()) name = "Game";
-    if (name != "Game")
-    {
-        static std::mutex lock;
-        static std::set<std::string> reported;
-        const auto key = std::string(name.utf8().get_data());
-        const auto guard = std::lock_guard(lock);
-        if (reported.insert(key).second)
-            godot::UtilityFunctions::push_warning("LiberaFX: Render View '", name,
-                "' is not drawn by this engine yet; its renderers draw into Game.");
-    }
-    return name;
+    if (name.is_empty()) return "Game";
+    const auto key = std::string(name.utf8().get_data());
+    if (liberafx::render_views::validName(key)) return name;
+    static std::mutex lock;
+    static std::set<std::string> reported;
+    const auto guard = std::lock_guard(lock);
+    if (reported.insert(key).second)
+        godot::UtilityFunctions::push_warning("LiberaFX: Render View '", name, "' is not a valid name; the scope draws into Game.");
+    return "Game";
+}
+
+auto readRenderView(const std::vector<std::uint8_t>& renderConfig) -> godot::String
+{
+    if (renderConfig.empty()) return "Game";
+    const auto parsed = godot::JSON::parse_string(godot::String::utf8(reinterpret_cast<const char*>(renderConfig.data()),
+        static_cast<std::int64_t>(renderConfig.size())));
+    return parsed.get_type() == godot::Variant::DICTIONARY ? readRenderView(godot::Dictionary(parsed)) : godot::String("Game");
+}
+
+void inView(Key& key, const godot::String& view)
+{
+    key.view = view.is_empty() ? godot::String("Game") : view;
+    key.viewLayer = key.framebuffer ? render_views::layerBit(key.view) : 0u;
 }
 
 auto readGroups(const std::vector<std::uint8_t>& renderConfig) -> std::vector<std::int32_t>
@@ -82,6 +95,8 @@ auto read(const godot::Dictionary& renderer, const std::vector<std::int32_t>& gr
     const auto value = renderer.get("target", godot::Variant{});
     if (value.get_type() != godot::Variant::DICTIONARY) return key;
     const auto target = godot::Dictionary(value);
+    const auto kind = target.get("kind", godot::Variant{});
+    key.framebuffer = kind.get_type() != godot::Variant::STRING || godot::String(kind).is_empty() || godot::String(kind) == "framebuffer";
     key.order = integer(target.get("order", godot::Variant{}), 0, maximumOrder, 0);
     key.group = integer(target.get("group", godot::Variant{}), 0, 255, 0);
     resolve(key, groups);
@@ -116,6 +131,7 @@ void applyInstance(const godot::RID& instance, const Key& key)
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || !instance.is_valid()) return;
     server->instance_set_pivot_data(instance, static_cast<double>(key.order) * epsilon, false);
+    if (key.viewLayer != 0) server->instance_set_layer_mask(instance, key.viewLayer); // #128
 }
 
 void applyNode(godot::GeometryInstance3D& node, const Key& key)
@@ -123,6 +139,7 @@ void applyNode(godot::GeometryInstance3D& node, const Key& key)
     const auto offset = static_cast<float>(static_cast<double>(key.order) * epsilon);
     if (node.is_sorting_use_aabb_center()) node.set_sorting_use_aabb_center(false);
     if (node.get_sorting_offset() != offset) node.set_sorting_offset(offset);
+    if (key.viewLayer != 0 && node.get_layer_mask() != key.viewLayer) node.set_layer_mask(key.viewLayer); // #128
 }
 
 void prioritize(const godot::Ref<godot::Material>& material, const Key& key)

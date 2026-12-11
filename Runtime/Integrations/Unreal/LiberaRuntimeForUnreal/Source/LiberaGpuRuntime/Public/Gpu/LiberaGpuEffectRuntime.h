@@ -93,6 +93,9 @@ public:
     // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
     // Scalability and Quality Tier read in GPU programs from the next tick on.
     void SetQualityTier(int32 tier);
+    // #128: the Render View token of the scope this runtime draws for (LiberaRenderViewTokens.h). Views whose
+    // HiddenPrimitives hold it skip this runtime's per-view passes (ribbons, fluid plane and volume). 0 = every view.
+    void SetRenderViewToken(uint32 token);
 
     // Fluid scopes use the shipped LiberaFluid2D global shader and an engine-owned
     // RGBA16F output texture. No author-created component or user shader is used.
@@ -254,6 +257,7 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<ULiberaFluidOutputTexture>> FluidOutputTextures;
     TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
+    uint32 RenderViewToken = 0;
     TSharedPtr<FLiberaGpuFluid2DConfiguration, ESPMode::ThreadSafe> FluidConfiguration;
     TSharedPtr<FLiberaGpuFluid3DConfiguration, ESPMode::ThreadSafe> Fluid3DConfiguration;
     TSharedPtr<FLiberaGpuViewExtension, ESPMode::ThreadSafe> ViewExtension;

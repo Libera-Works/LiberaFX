@@ -238,7 +238,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     // The Render View: the effect's camera override, the player camera or the editor viewport.
     auto view = std::array<double, 16>{};
     auto projection = std::array<double, 4>{};
-    if (!ReadRenderGraphView(view.data(), projection.data()) ||
+    if (!ReadRenderGraphView(view.data(), projection.data(), instance.Definition->RenderView) ||
         evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU metaball Render View."));
     if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU metaball quality tier."));

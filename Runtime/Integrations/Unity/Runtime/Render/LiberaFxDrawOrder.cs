@@ -40,17 +40,27 @@ namespace LiberaFx.Unity
         static readonly HashSet<string> ReportedRenderViews = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>
-        /// #127: the Render View a scope draws into ("renderView", absent = Game). Only Game is drawn today; another
-        /// name draws as Game and is logged once per name.
+        /// #127/#128: the Render View a scope draws into ("renderView", absent = Game; an invalid name draws into Game
+        /// and is logged once). Cameras draw it when they carry the name (LiberaFxRenderViews).
         /// </summary>
         internal static string ReadRenderView(string name)
         {
-            if (string.IsNullOrEmpty(name)) return "Game";
-            if (name != "Game")
-                lock (ReportedRenderViews)
-                    if (ReportedRenderViews.Add(name))
-                        Debug.LogWarning($"LiberaFX: Render View '{name}' is not drawn by this engine yet; its renderers draw into Game.");
-            return name;
+            if (string.IsNullOrEmpty(name)) return LiberaFxRenderViewFilter.Game;
+            if (LiberaFxRenderViewFilter.Valid(name)) return name;
+            lock (ReportedRenderViews)
+                if (ReportedRenderViews.Add(name))
+                    Debug.LogWarning($"LiberaFX: Render View '{name}' is not a valid name; the scope draws into Game.");
+            return LiberaFxRenderViewFilter.Game;
+        }
+
+        /// <summary>#128: the Render View of the scope this renderer belongs to (set after Read).</summary>
+        internal string renderView = LiberaFxRenderViewFilter.Game;
+
+        /// <summary>This sort with the scope's Render View.</summary>
+        internal LiberaFxDrawSort InView(string view)
+        {
+            if (!ReferenceEquals(this, None)) renderView = LiberaFxRenderViewFilter.Effective(view);
+            return this;
         }
         private const int MaximumOrder = 1 << 20;
 
@@ -169,10 +179,16 @@ namespace LiberaFx.Unity
 
         /// <summary>
         /// The view a Camera box follows, in Unity world: the Game view camera the effect publishes (the camera its
-        /// Camera Wrap draws around), else the drawing camera, else Camera.main, else the owner.
+        /// Camera Wrap draws around), else the drawing camera, else Camera.main, else the owner. A scope in another
+        /// Render View (#128) follows the camera that draws that view.
         /// </summary>
-        internal static Vector3 ViewPosition(Transform owner, Camera drawing)
+        internal static Vector3 ViewPosition(Transform owner, Camera drawing, string renderView = LiberaFxRenderViewFilter.Game)
         {
+            if (LiberaFxRenderViewFilter.Effective(renderView) != LiberaFxRenderViewFilter.Game)
+            {
+                var viewCamera = LiberaFxRenderViewFilter.CameraFor(renderView, null);
+                if (viewCamera) return viewCamera.transform.position;
+            }
             var effect = owner ? owner.GetComponentInParent<LiberaFxSpawnableComponent>(true) : null;
             if (effect && effect.TryGetGameViewPosition(out var position)) return position;
             var camera = drawing ? drawing : Camera.main;
@@ -185,7 +201,7 @@ namespace LiberaFx.Unity
         /// </summary>
         internal Bounds TrueBounds(Bounds measured, Transform owner, Matrix4x4 effectToWorld, Camera drawing) =>
             TrueBounds(measured, OwnerSpace(owner, effectToWorld), mode == LiberaFxBoundsMode.Camera
-                ? CameraSpace(ViewPosition(owner, drawing), effectToWorld) : Matrix4x4.identity);
+                ? CameraSpace(ViewPosition(owner, drawing, renderView), effectToWorld) : Matrix4x4.identity);
 
         /// <summary>
         /// The renderer's true world box: the engine's own box (Engine), the measured box grown by the padding (Auto),

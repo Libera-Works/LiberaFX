@@ -482,8 +482,12 @@ and refreshes the graph context before the next shared message.
   `CpuRibbonFaceCamera`, `CpuRibbonFaceTarget`, `CpuRibbonAlongGround`.
 - **Render View**: each package scope (effect root, each Spawnable Group) names
   the view it draws into (default Game). Read/set it with `libera_render_view` /
-  `libera_render_view_set`. Engines draw only Game today; other names draw as
-  Game and are logged once.
+  `libera_render_view_set`. A scope draws only into cameras that draw its view:
+  an untagged camera draws Game; a camera tagged with view names (Unreal
+  Libera Render Views component, Unity LiberaFxRenderViews, Godot group
+  `libera_view_<Name>`) or mapped with SetCameraView / MenuCamera draws those.
+  The simulation runs once; view-dependent Render Graph inputs, facing and
+  Camera bounds evaluate for the view's camera. A view no camera draws is logged.
 - CPU and GPU particles draw through **renderer cards** in their Flow (sprite,
   model, metaball, ribbon; the available cards come from the node definitions). Use
   **Direct Draw** to draw without particles (sprite, model, metaball or ribbon card). A

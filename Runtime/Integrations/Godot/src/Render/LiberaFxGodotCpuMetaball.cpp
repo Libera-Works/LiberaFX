@@ -7,6 +7,7 @@
 // coordinate basis times the Draw Matrix, else the scope node). Visibility follows the owner through
 // synchronizeCpuScope. Triangles are wound as Godot front faces (clockwise) seen from outside.
 #include "LiberaFxGodotRenderDetail.h"
+#include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotCameraProjection.h"
@@ -239,7 +240,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         auto projection = defaultHostProjection();
         auto* viewport = node.get_viewport();
-        if (auto* camera = viewport ? viewport->get_camera_3d() : nullptr)
+        if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr)) // #128
         {
             const auto local = drawTransform.affine_inverse() * camera->get_global_transform();
             // #124: its projection with lengths in the draw space (units per Godot unit along the view's up).

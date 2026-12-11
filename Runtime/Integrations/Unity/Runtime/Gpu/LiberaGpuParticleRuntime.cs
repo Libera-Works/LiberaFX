@@ -299,7 +299,7 @@ namespace LiberaFx.Unity
             billboardSizeScale = 1;
             cursor = frame = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1;
             RuntimeExecuted = false; DispatchCount = DrawCount = 0;
-            billboardSubmission = new LiberaGpuBillboardSubmission(transform, DrawBillboards);
+            billboardSubmission = new LiberaGpuBillboardSubmission(transform, DrawBillboards, () => drawSort.renderView);
         }
 
         MaterialPropertyBlock CreateProperties(LiberaGpuParticleResources state)

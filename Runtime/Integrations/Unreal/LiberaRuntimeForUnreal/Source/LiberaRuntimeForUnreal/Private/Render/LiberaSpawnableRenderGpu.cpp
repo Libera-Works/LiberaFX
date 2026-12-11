@@ -863,20 +863,28 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
     auto* world = Owner.GetWorld();
     auto inverseView = FMatrix::Identity;
     auto origin = FVector::ZeroVector;
-    auto rotation = FQuat::Identity;
     auto projection = LiberaDefaultHostProjection();
-    if (ReadRenderCamera(origin, rotation, projection))
+    // #128: each scope evaluates for the camera of its Render View.
+    const auto readCamera = [&](FName view)
     {
-        // Unreal view axes: X right, Y up, Z forward.
-        const auto axes = FRotationMatrix(rotation.Rotator());
-        inverseView = FMatrix(axes.GetUnitAxis(EAxis::Y), axes.GetUnitAxis(EAxis::Z), axes.GetUnitAxis(EAxis::X), origin);
-    }
+        inverseView = FMatrix::Identity;
+        origin = FVector::ZeroVector;
+        projection = LiberaDefaultHostProjection();
+        auto rotation = FQuat::Identity;
+        if (ReadRenderCamera(origin, rotation, projection, view))
+        {
+            // Unreal view axes: X right, Y up, Z forward.
+            const auto axes = FRotationMatrix(rotation.Rotator());
+            inverseView = FMatrix(axes.GetUnitAxis(EAxis::Y), axes.GetUnitAxis(EAxis::Z), axes.GetUnitAxis(EAxis::X), origin);
+        }
+    };
     const auto time = world ? float(world->GetTimeSeconds()) : 0.0f;
     const auto* actor = Owner.GetOwner();
     const auto* root = actor ? actor->GetRootComponent() : nullptr;
     const auto visible = actor && !actor->IsHidden() && (!root || root->IsVisible());
     for (const auto& instance : Instances)
     {
+        if (!instance->GpuModels.IsEmpty()) readCamera(instance->Definition->RenderView);
         for (auto index = 0; index < instance->GpuModels.Num(); ++index)
         {
             const auto& model = instance->Definition->GpuModels[index];

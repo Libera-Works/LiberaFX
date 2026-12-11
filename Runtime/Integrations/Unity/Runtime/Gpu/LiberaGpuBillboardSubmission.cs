@@ -10,13 +10,15 @@ namespace LiberaFx.Unity
     {
         private readonly Transform owner;
         private readonly Action<Camera, Vector3> draw;
+        private readonly Func<string> renderView; // #128: the scope's Render View (null = Game)
         private Camera requestedCamera;
         private Vector3 emitterPosition;
         private bool ready, disposed;
-        internal LiberaGpuBillboardSubmission(Transform owner, Action<Camera, Vector3> draw)
+        internal LiberaGpuBillboardSubmission(Transform owner, Action<Camera, Vector3> draw, Func<string> renderView = null)
         {
             this.owner = owner;
             this.draw = draw;
+            this.renderView = renderView;
             Camera.onPreCull += BeforeBuiltinCamera;
             RenderPipelineManager.beginCameraRendering += BeforeScriptableCamera;
         }
@@ -60,7 +62,8 @@ namespace LiberaFx.Unity
         {
             if (!ready || disposed || !camera || !owner || !owner.gameObject.activeInHierarchy ||
                 (camera.cullingMask & (1 << owner.gameObject.layer)) == 0 ||
-                !ReferenceEquals(requestedCamera, null) && requestedCamera != camera)
+                !ReferenceEquals(requestedCamera, null) && requestedCamera != camera ||
+                !LiberaFxRenderViewFilter.Draws(camera, renderView?.Invoke()))
             {
                 return false;
             }

@@ -234,6 +234,31 @@
       "timeoutSeconds": 180,
       "$comment": "#130 draw order (docs/design/sort-order.md) through compiled packages: Draw Stack order inside a scope, copies whole, Global Order in front; pixel readback."
     },
+    "render_view_smoke": {
+      "files": [
+        {
+          "from": "draw-order/render-view-game.lfxp",
+          "to": "render-view-game.lfxp"
+        },
+        {
+          "from": "draw-order/render-view-minimap.lfxp",
+          "to": "render-view-minimap.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile",
+        "gl_compatibility"
+      ],
+      "window": true,
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
+      "args": [],
+      "timeoutSeconds": 180,
+      "$comment": "#128 per-view drawing (docs/design/camera-views.md): two SubViewports of one World3D; an untagged camera shows only the Game scope, a camera in group libera_view_Minimap (cull mask 0) gets the Minimap layer and shows only the Minimap scope; set_camera_view maps a camera too."
+    },
     "visibility_skip_smoke": {
       "files": [
         {

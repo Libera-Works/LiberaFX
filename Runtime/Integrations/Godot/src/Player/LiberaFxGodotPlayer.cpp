@@ -1,5 +1,6 @@
 // LiberaEffectPlayer playback: package play/advance/stop, the shared frame, time, camera and statistics.
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
@@ -503,6 +504,11 @@ Result LiberaEffectPlayer::updateCurrentCamera(SpawnableHost& host) const
         const auto found = cameraViews_.find(view);
         return found == cameraViews_.end() ? nullptr : godot::Object::cast_to<Camera3D>(get_node_or_null(found->second));
     }, &lastViewPositions_, cameraCutDistance_);
+    // #128: a camera an effect maps to a view draws that view (its cull mask gets the view's layer).
+    if (!menuCameraPath_.is_empty())
+        render_views::map("Menu", godot::Object::cast_to<Camera3D>(get_node_or_null(menuCameraPath_)));
+    for (const auto& [view, path] : cameraViews_)
+        render_views::map(String::utf8(view.c_str()), godot::Object::cast_to<Camera3D>(get_node_or_null(path)));
     if (result == Result::Ok) result = publishOwnerMatrix(host);
     if (result == Result::Ok) result = publishOwnerDiscontinuity(host, camera);
     return result == Result::Ok ? publishPointSetPoses(host) : result;

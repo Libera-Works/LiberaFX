@@ -1,5 +1,6 @@
 // CPU particle batches: Render Graph evaluation into MultiMesh instance data and bounds.
 #include "LiberaFxGodotRenderDetail.h"
+#include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotWorld.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotCameraProjection.h"
@@ -354,7 +355,8 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         auto projection = defaultHostProjection();
         auto* viewport = node.get_viewport();
-        if (auto* camera = viewport ? viewport->get_camera_3d() : nullptr)
+        // #128: a scope in another Render View evaluates for the camera that draws it.
+        if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr))
         {
             const auto local = drawTransform.affine_inverse() * camera->get_global_transform();
             // #124: its projection with lengths in the draw space (units per Godot unit along the view's up).

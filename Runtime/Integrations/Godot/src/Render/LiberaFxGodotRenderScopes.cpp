@@ -1,5 +1,6 @@
 // Render scopes (root and Spawnable instances) and their per-frame update.
 #include "LiberaFxGodotRenderDetail.h"
+#include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxParticleSprite.h"
 #include "LiberaFxGodotGpu.h"
@@ -87,7 +88,7 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
         auto& renderable = renderables[index];
         if (draw.ribbon)
         {
-            auto* camera = currentRibbonCamera();
+            auto* camera = render_views::cameraFor(draw.sort.view, root_, currentRibbonCamera()); // #128
             auto error = godot::String{};
             if (renderable.ribbon && procedural_ &&
                 (!draw.proceduralMaterial.empty() || !draw.proceduralTexture.empty()))

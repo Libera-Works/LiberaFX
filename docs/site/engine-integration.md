@@ -229,7 +229,7 @@ so wire Owner Matrix in the graph to follow the owner (see
   - **Engine Mesh** / **Skeletal Mesh** Point Sets are supplied by the engine when the effect plays. Built games without CPU mesh access bake the mesh in the editor (Unreal **Bake Point Set Meshes** on the component; Unity stores it on the binding asset).
   - **Splines:** Unity uses `com.unity.splines`; Godot uses `Path3D` bound via `set_point_set_splines(slot, [path, …])`.
   - **Dynamic points:** call `SetPointSetPoints(Slot, Positions, Colors)` in Unreal/Unity, or `set_point_set_points(slot, positions, colors)` in Godot.
-- **Named cameras & Godot Direct Draw bindings:** supply named camera matrices via `SetCameraView` (Unreal, Unity) or `set_camera_view` (Godot). In Godot, Direct Draw meshes and textures are bound with `set_mesh_binding` / `set_texture_binding` (see the Godot `USAGE.txt`).
+- **Named cameras & Godot Direct Draw bindings:** supply named camera matrices via `SetCameraView` (Unreal, Unity) or `set_camera_view` (Godot). A mapped camera also draws that [render view](render-graph.md#render-view). In Godot, Direct Draw meshes and textures are bound with `set_mesh_binding` / `set_texture_binding` (see the Godot `USAGE.txt`).
 
 <a id="prepared-playback"></a>
 

@@ -13,7 +13,7 @@ namespace LiberaFx.Unity
     internal sealed partial class LiberaFxUnityBindingLookup
     {
         private LiberaFxPreparedGpuProgram ResolveGpuProgram(LiberaFxGpuManifestProgram program,
-            Dictionary<string, LiberaFxGpuDrawTransformPayload> drawTransforms, int[] sortGroups = null)
+            Dictionary<string, LiberaFxGpuDrawTransformPayload> drawTransforms, int[] sortGroups = null, string renderView = null)
         {
             var nodeId = CanonicalGuid(program.nodeId);
             if (!gpuPrograms.TryGetValue(nodeId, out var binding))
@@ -130,7 +130,7 @@ namespace LiberaFx.Unity
             {
                 var draw = topologyDraws[index] ?? throw new InvalidOperationException("Invalid GPU topology draw.");
                 draw.Validate(packageMetadata.capacity);
-                draw.sort = LiberaFxDrawSort.Read(draw.target, draw.bounds, sortGroups, "GPU Ribbon Draw " + draw.nodeId);
+                draw.sort = LiberaFxDrawSort.Read(draw.target, draw.bounds, sortGroups, "GPU Ribbon Draw " + draw.nodeId).InView(renderView);
                 if (draw.texture == "builtin:white") continue;
                 if (!renderAssets.TryGetValue(draw.texture, out var asset) || !asset.texture)
                     throw new InvalidOperationException("No Unity Texture binding exists for GPU topology texture '" + draw.texture + "'.");
@@ -148,7 +148,8 @@ namespace LiberaFx.Unity
             {
                 fieldSource = fieldSource,
                 particleFields = particleFields,
-                sort = LiberaFxDrawSort.Read(renderBindings[0].target, renderBindings[0].bounds, sortGroups, "GPU Renderer " + nodeId),
+                sort = LiberaFxDrawSort.Read(renderBindings[0].target, renderBindings[0].bounds, sortGroups, "GPU Renderer " + nodeId)
+                    .InView(renderView),
                 topologyDraws = topologyDraws,
                 topologyTextures = topologyTextures,
                 nodeId = nodeId,

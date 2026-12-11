@@ -313,6 +313,8 @@ namespace LiberaFx.Unity
     {
         public LiberaFxProceduralResourcePayload[] proceduralResources;
         public string templateId;
+        // #128: the Render View this scope draws into (Game by default).
+        public string renderView = LiberaFxRenderViewFilter.Game;
         // Local Field: the scopes above this one, nearest first (null = the root); set when it reads ancestor fluids.
         public string[] parentScopes;
         public LiberaFxPreparedRenderNode[] renderNodes;

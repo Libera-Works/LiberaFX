@@ -4,6 +4,8 @@
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotCameraProjection.h"
+#include "LiberaFxGodotRender.h"
+#include "LiberaFxGodotRenderViews.h"
 #include <godot_cpp/core/math.hpp>
 
 namespace liberafx::godot_adapter {
@@ -18,6 +20,9 @@ Result LiberaEffectPlayer::publishPostProcess(SpawnableHost& host) const
     if (!camera && get_viewport()) {
         camera = get_viewport()->get_camera_3d();
     }
+    // #128: a root scope in another Render View merges its Screens into the camera that draws that view.
+    if (playback_ && playback_->renderer && playback_->renderer->rootRenderView() != "Game")
+        camera = render_views::cameraFor(playback_->renderer->rootRenderView(), this, nullptr);
     if (!camera || !camera->is_inside_tree() || !camera->get_viewport()) {
         withdrawPostProcessEntries(player);
         return Result::Ok;

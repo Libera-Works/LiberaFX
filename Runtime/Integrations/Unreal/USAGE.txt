@@ -272,7 +272,15 @@ Effect package playback
   GetNativePrimitiveSortInfo reports what the scene got. GPU Ribbon Draws
   draw after translucency and are not ordered.
   CPU Sprite Render Graphs use EffectCameraOverride, else the first player
-  camera, else (editor worlds) the active level viewport. The native descriptor
+  camera, else (editor worlds) the active level viewport.
+  Render views (#128): a scope draws only into views whose camera draws its
+  renderView. A camera or Scene Capture actor without a Libera Render Views
+  component draws Game only; with one it draws exactly its Views. SetCameraView
+  and MenuCamera also tag their camera. A scope in another view evaluates for
+  that view's camera (SetCameraView / MenuCamera, else a tagged camera or Scene
+  Capture). VR: camera-facing GPU particles face the centre of the eyes;
+  Libera.RenderViews.StereoFacing 1 faces each eye. LogLiberaRenderViews warns
+  about a view no camera draws. Test: Libera.Runtime.RenderViews. The native descriptor
   implementation is verified against the public Scene APIs in UE 5.7.4;
   other engine versions still require their own build/automation validation.
   GetRenderObjectCount reports logical render objects;

@@ -8,7 +8,7 @@
   "RenderGraph.Help.View": "描画中のビューのカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）です。ビューごとに評価されます。軸と位置は Matrix Axes で取り出します。Projection は（方式 0 透視／1 オルソ、縦の画角（ラジアン）またはオルソの高さ（メートル）、縦横比＝幅÷高さ、ニア（メートル））です。",
   "RenderGraph.Help.Particle": "描画中のパーティクルの読み取り専用属性。Position と Velocity はワールドのエフェクト空間、Size は描画スケール込みです。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション空間の向きのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。Tangent（Ribbon の Render Graph だけ）は、リボンの点での帯の向き（長さ 1）です。描画でシミュレーション属性は変わりません。",
   "RenderGraph.RenderView.Title": "Render View（描画先のビュー）",
-  "RenderGraph.RenderView.Help": "このスコープが描画するビューの名前です（英数字と _、32 文字まで）。Game はゲームのカメラです。いまのエンジンは Game だけを描画します。ほかの名前は Game として描画し、エンジンが一度だけログに出します。",
+  "RenderGraph.RenderView.Help": "このスコープが描画するビューの名前です（英数字と _、32 文字まで）。Game はゲームのカメラです。このスコープは、このビューを描画するカメラにだけ描画されます。タグのないカメラは Game を描画します。ほかのビューを描画するには、カメラにビュー名のタグを付けるか、SetCameraView で割り当てます。",
   "RenderGraph.Node.Facing": "Facing（向き）",
   "RenderGraph.Help.Facing": "描画中のビューでのスプライトの Right と Up を作ります。Camera はカメラを向きます（ビューの Right と Up）。Velocity と Axis は、Up をパーティクルの Velocity か固定の Axis に合わせ、Right を見る人の側へ回します。スプライトはその方向に伸びます。方向が 0 のときや見る人を向いているときは Camera と同じになります。Target は、その位置にカメラがあるかのように点の方を向きます（上はワールドの Y です。パーティクルの真上や真下、同じ位置にある点では Camera と同じになります）。Position と Velocity をつながないときは、パーティクルの値を読みます。",
   "RenderGraph.Node.RollAxes": "Roll Axes（軸のロール）",

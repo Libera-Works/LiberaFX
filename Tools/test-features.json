@@ -2310,6 +2310,39 @@
       }
     },
     {
+      "id": "render-views",
+      "title": "Per-View Drawing",
+      "group": "render",
+      "summary": "#128: a scope draws only into cameras that draw its Render View (untagged = Game; tagged or mapped cameras draw the views they name), view-dependent Render Graph inputs, facing and Camera bounds evaluate for the view's camera, VR faces the stereo centre. Core rules (LbRenderViews), Unreal view tokens in HiddenPrimitives, Unity per-camera filter, Godot view layers.",
+      "paths": [
+        "Runtime/include/liberafx/LbRenderViews.h",
+        "Runtime/Core/LbRenderViews.cpp",
+        "Runtime/tests/RenderViewsTests.cpp",
+        "Tests/DrawOrderTests.RenderView.cs",
+        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderViews.*",
+        "Runtime/Integrations/Godot/Tests/render_view_smoke.gd",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderViews.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaRenderViewVerification.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaRenderViewTokens.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaRenderViewTokens.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaRenderViewsComponent.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaRenderViewsComponent.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderCamera.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaRenderViewTests.cpp"
+      ],
+      "dependsOn": ["draw-order"],
+      "tests": {
+        "ctest": ["liberafx_render_views_tests"],
+        "dotnet": ["--draw-order"],
+        "godot": ["render_view_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run"],
+        "unreal": ["Libera.Runtime.RenderViews"]
+      },
+      "smoke": {
+        "ctest": ["liberafx_render_views_tests"]
+      }
+    },
+    {
       "id": "visibility-skip",
       "title": "Visibility Skip",
       "group": "render",

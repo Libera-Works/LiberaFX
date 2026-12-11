@@ -7,6 +7,7 @@
 #include "Render/LiberaPostProcessViewBlocks.h"
 #include "SceneView.h"
 #include "Render/LiberaCameraProjection.h"
+#include "Components/LiberaRenderViewsComponent.h"
 
 #include "liberafx/LbPostProcess.h"
 
@@ -30,12 +31,13 @@ bool FLiberaPostProcessViewExtension::MergeView(const FSceneView& View, float Bl
         return false;
     }
     // #124: perspective and orthographic views (screen falloff and blur centre by the orthographic height).
-    return owner->MergeForCamera(View.ViewLocation, View.ViewRotation,
-        LiberaHostProjection(projection, View.NearClippingDistance), Block);
+    return owner->MergeForView(View, LiberaHostProjection(projection, View.NearClippingDistance), Block);
 }
 
 void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily&, FSceneView& View)
 {
+    // #128: first hide every scope whose Render View this view does not draw; the merge below and the proxies read it.
+    if (const auto* owner = Owner.Get()) LiberaRenderViewSetup::Apply(owner->GetWorld(), View);
     float block[16];
     const bool active = MergeView(View, block);
     if (active)

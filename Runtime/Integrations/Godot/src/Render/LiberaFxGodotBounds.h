@@ -4,6 +4,7 @@
 
 #include <godot_cpp/variant/aabb.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 
 #include <array>
@@ -25,6 +26,8 @@ struct Box final {
     // Fixed: centre and half size, metres, in the scope owner's effect space. Camera: the same around the camera.
     std::array<double, 3> center{};
     std::array<double, 3> extent{};
+    // #128: the scope's Render View; a Camera box of another view follows the camera that draws it.
+    godot::String view = "Game";
 };
 
 // The scope owner's frame: its host transform (the nearest Node3D at or above the effect, the sort anchor's node)

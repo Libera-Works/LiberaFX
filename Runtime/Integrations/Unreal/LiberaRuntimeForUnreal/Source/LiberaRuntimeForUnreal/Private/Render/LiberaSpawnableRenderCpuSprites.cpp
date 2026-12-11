@@ -31,12 +31,13 @@ float Random01(std::uint64_t id)
 }
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadRenderCamera(FVector& location, FQuat& rotation, FVector4d& projection) const
+bool FLiberaSpawnableRenderState::FImpl::ReadRenderCamera(FVector& location, FQuat& rotation, FVector4d& projection,
+    FName view) const
 {
-    return LiberaReadRenderCamera(Owner, location, rotation, projection);
+    return LiberaReadRenderCamera(Owner, location, rotation, projection, view);
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadRenderGraphView(double view[16], double projection[4]) const
+bool FLiberaSpawnableRenderState::FImpl::ReadRenderGraphView(double view[16], double projection[4], FName renderView) const
 {
     static constexpr double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     FMemory::Memcpy(view, identity, sizeof(identity));
@@ -44,7 +45,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadRenderGraphView(double view[16], do
     auto location = FVector::ZeroVector;
     auto rotation = FQuat::Identity;
     auto hostProjection = LiberaDefaultHostProjection();
-    if (!ReadRenderCamera(location, rotation, hostProjection)) return true;
+    if (!ReadRenderCamera(location, rotation, hostProjection, renderView)) return true;
     const auto basis = Owner.EffectCoordinateBasis();
     const auto axes = FRotationMatrix(rotation.Rotator());
     const auto forward = axes.GetUnitAxis(EAxis::X), right = axes.GetUnitAxis(EAxis::Y), up = axes.GetUnitAxis(EAxis::Z);
@@ -295,7 +296,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         return Fail(TEXT("Invalid CPU Sprite Draw Matrix."));
     auto view = std::array<double, 16>{};
     auto projection = std::array<double, 4>{};
-    if (!ReadRenderGraphView(view.data(), projection.data()) ||
+    if (!ReadRenderGraphView(view.data(), projection.data(), instance.Definition->RenderView) ||
         evaluator.setView(view.data(), projection.data()) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU Sprite Render View."));
     if (SetLiberaRenderGraphQuality(evaluator) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU Sprite quality tier."));

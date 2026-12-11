@@ -70,6 +70,7 @@ auto PackageRenderRenderer::create(const SpawnablePackage& package,
     if (result != Result::Ok) {
         return result;
     }
+    candidate->rootRenderView_ = draw_order::readRenderView(package.rootRenderConfiguration); // #128
     candidate->templates_.reserve(package.templates.size());
     for (const auto& item : package.templates) {
         auto definition = TemplateDraws{};

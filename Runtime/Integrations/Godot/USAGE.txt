@@ -399,6 +399,13 @@ masks), a hidden viewport with the camera's view renders that layer before the
 main view, and the slot pass blends it into the slot. Use unshaded materials
 (lit ones, such as the built-in metaball surface, get the scene's lights but no
 ambient light); the depth test (previous frame's depth) and signed values need Forward+.
+Render views (#128): a scope whose renderView is not Game draws on that view's
+visibility layer (layers 29-32, at most four views). A Camera3D in the group
+"libera_view_<Name>" or mapped with set_camera_view / menu_camera_path gets the
+layer in its cull mask and draws the view. Game effects keep their nodes'
+layers: take them out of a view camera's cull mask to hide them there. A scope
+in another view evaluates for that view's camera. Smoke:
+Tests\render_view_smoke.gd.
 Smoke: Tests\render_target_smoke.gd
 (fixtures: CommentImageSmokeTests --render-target-fixtures <dir>).
 

@@ -29,6 +29,7 @@ checked in all three engines.
 | [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback) | ? | ? | ? |
 | [GPU particle Owner Discontinuity](game-io.md) inputs and [GPU ribbon Render Graphs](render-graph.md#ribbon-contract-direct-draw) | ? | ? | ? |
 | [Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops | △ | △ | ? |
+| [Render views](render-graph.md#render-view): each scope draws only into the cameras that draw its view | ? | ? | △ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -55,6 +56,14 @@ checked in all three engines.
   change. No engine measures GPU time per effect.
 * **Orientation for each camera, Godot:** all renderers face the viewport's
   active camera. CPU renderers face one camera in every engine.
+* **Render views (all engines):** built in every engine but not yet run
+  there. Render Texture slot draws follow the view in Unity only, and Fluid 2D
+  / 3D volumes ignore the view so far.
+* **Render views, Godot:** a scope in another view draws on that view's
+  visibility layer (layers 29 to 32), and a tagged or mapped camera gets the
+  layer in its cull mask. Game effects stay on their nodes' layers, so a view
+  camera also shows them unless you take those layers out of its cull mask.
+  At most four views other than Game; a fifth draws into Game, with a warning.
 * **Scene Depth, Unity:** verified with the built-in render pipeline; URP is
   not verified yet.
 * **Fluids, Unreal:** the Fluid 2D surface and the Fluid 3D volume are drawn

@@ -43,6 +43,7 @@ namespace LiberaFx.Unity
         {
             if (string.IsNullOrEmpty(view)) throw new ArgumentException("A view needs a name.", nameof(view));
             if (camera) namedViews[view] = camera; else namedViews.Remove(view);
+            LiberaFxRenderViewFilter.RegisterMapper(this, isActiveAndEnabled); // #128: the mapped camera draws view
         }
 
         /// <summary>
@@ -103,6 +104,13 @@ namespace LiberaFx.Unity
                 }
                 cameraPorts.Add(new CameraPort(name, view, field));
             }
+        }
+
+        /// <summary>#128: every camera this effect maps to a view (MenuCamera = "Menu", SetCameraView), which draws it.</summary>
+        internal void ForEachMappedView(Action<string, Camera> visit)
+        {
+            if (MenuCamera) visit("Menu", MenuCamera);
+            foreach (var pair in namedViews) visit(pair.Key, pair.Value);
         }
 
         private Camera ResolveView(string view)

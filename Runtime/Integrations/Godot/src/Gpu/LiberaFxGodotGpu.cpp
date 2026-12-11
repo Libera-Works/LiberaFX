@@ -1,5 +1,6 @@
 // PackageGpuRenderer: creation from a package, attachment, events and the per-frame advance.
 #include "LiberaFxGodotGpuSpatial.h"
+#include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotMetaballShaders.h"
 #include "liberafx/LbWorldFieldPack.h"
 #include "LiberaFxGodotCameraProjection.h"
@@ -731,7 +732,7 @@ static auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D
 {
     emitter.renderTime = static_cast<float>(std::max(0.0, elapsed - emitter.startTime));
     auto* viewport = root ? root->get_viewport() : nullptr;
-    auto* camera = viewport ? viewport->get_camera_3d() : nullptr;
+    auto* camera = render_views::cameraFor(emitter.sort.view, root, viewport ? viewport->get_camera_3d() : nullptr); // #128
     if (!camera)
     {
         return Result::Ok;

@@ -219,7 +219,7 @@ Godot はプレイヤーに最も近い祖先の `Node3D` の変換を使いま�
   - **Engine Mesh**・**Skeletal Mesh** の Point Set は再生時にエンジンから渡されます。ビルド済みゲームで CPU からメッシュを読めない場合は、エディター側で事前にベイクします（Unreal はコンポーネントの **Bake Point Set Meshes**、Unity はバインディングアセットに保存）。
   - **スプライン:** Unity は `com.unity.splines` を、Godot は `Path3D` を `set_point_set_splines(slot, [path, …])` で渡します。
   - **動的な点群:** Unreal / Unity では `SetPointSetPoints(Slot, Positions, Colors)`、Godot では `set_point_set_points(slot, positions, colors)` を呼び出します。
-- **名前付きカメラと Godot の Direct Draw バインド:** 名前付きカメラの行列は `SetCameraView`（Unreal / Unity）または `set_camera_view`（Godot）で渡します。Godot で Direct Draw のメッシュ・テクスチャを手動バインドする場合は `set_mesh_binding` / `set_texture_binding` を使用します（Godot の `USAGE.txt` 参照）。
+- **名前付きカメラと Godot の Direct Draw バインド:** 名前付きカメラの行列は `SetCameraView`（Unreal / Unity）または `set_camera_view`（Godot）で渡します。割り当てたカメラは、その[描画ビュー](render-graph.md#render-view)も描きます。Godot で Direct Draw のメッシュ・テクスチャを手動バインドする場合は `set_mesh_binding` / `set_texture_binding` を使用します（Godot の `USAGE.txt` 参照）。
 
 <a id="prepared-playback"></a>
 

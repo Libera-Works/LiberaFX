@@ -1,5 +1,6 @@
 // FLiberaGpuState: render views, sprite timelines, Fluid 2D dispatch and inactive recording; particle resources and leases.
 #include "LiberaGpuState.h"
+#include "Render/LiberaRenderViewTokens.h"
 
 FRHITexture* FLiberaGpuRenderTexture::GetTexture() const
 {
@@ -127,7 +128,11 @@ auto FLiberaGpuParticleConsumerLease::CanSubmit() const -> bool
 
 FLiberaGpuRenderView FLiberaGpuState::RenderView(const FSceneView& view, const FLiberaGpuFlowStep& step) const
 {
-    return RenderView(view.ViewMatrices.GetInvViewMatrix(), view.ViewMatrices.GetViewOrigin(),
+    // #128: a stereo eye faces the centre of its pair unless Libera.RenderViews.StereoFacing is 1.
+    auto inverseView = FMatrix{};
+    auto origin = FVector{};
+    LiberaRenderViews::FacingCamera(view, inverseView, origin);
+    return RenderView(inverseView, origin,
         view.Family ? float(view.Family->Time.GetWorldTimeSeconds()) : 0.0f, step,
         LiberaHostProjection(view.ViewMatrices.GetProjectionMatrix(), view.NearClippingDistance));
 }

@@ -13,6 +13,8 @@ namespace LiberaFx.Unity
         // Local Field: the spawning parent instance (0 = the root) and how to find a live scope by template and instance.
         private ulong parentInstanceId;
         private string[] parentScopes;
+        /// <summary>#128: the Render View this scope draws into.</summary>
+        internal string RenderView { get; private set; } = LiberaFxRenderViewFilter.Game;
         private Func<string, ulong, LiberaFxRenderScope> findScope;
         internal byte[] ContainerIdBytes => containerId;
         internal ulong InstanceId => instanceId;
@@ -94,6 +96,7 @@ namespace LiberaFx.Unity
                 instanceId, startTime, statistics)
             {
                 parentInstanceId = parentInstanceId, parentScopes = prepared.parentScopes, findScope = findScope,
+                RenderView = LiberaFxRenderViewFilter.Effective(prepared.renderView),
                 creationEffectToHost = coordinateBasis?.EffectToHostMatrix() ?? Matrix4x4.identity
             };
             try

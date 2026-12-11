@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
@@ -32,14 +33,20 @@ struct Key final {
     // Index into the scope's sortGroups (target.group) and that group's Global Order, clamped to -128..127.
     std::int32_t group = 0;
     std::int32_t priority = 0;
+    // #128: the scope's Render View, and for a Framebuffer draw of a non-Game view its layer bit (render_views).
+    bool framebuffer = true;
+    godot::String view = "Game";
+    std::uint32_t viewLayer = 0;
 };
 
 // The scope's Sort Groups' Global Orders ("sortGroups" of a render configuration); empty when absent or malformed.
 auto readGroups(const godot::Dictionary& renderConfig) -> std::vector<std::int32_t>;
 auto readGroups(const std::vector<std::uint8_t>& renderConfig) -> std::vector<std::int32_t>;
-// #127: the Render View a scope draws into ("renderView", absent = Game). Only Game is drawn today; another name
-// draws as Game and is logged once per name.
+// #127/#128: the Render View a scope draws into ("renderView", absent = Game; an invalid name reads Game, logged once).
 auto readRenderView(const godot::Dictionary& renderConfig) -> godot::String;
+auto readRenderView(const std::vector<std::uint8_t>& renderConfig) -> godot::String;
+// Puts key in the scope's Render View: a Framebuffer draw of a non-Game view draws on that view's layer only.
+void inView(Key& key, const godot::String& view);
 // A renderer entry's target.order / target.group; absent or malformed values read as 0 (older packages).
 auto read(const godot::Dictionary& renderer, const std::vector<std::int32_t>& groups) -> Key;
 // Sets key.priority from its group (an unknown group draws with Global Order 0).
@@ -56,7 +63,7 @@ struct Placement final {
 };
 auto place(const godot::Transform3D& draw, const godot::Vector3& anchor) -> Placement;
 
-// The sort offset and origin sorting of a RenderingServer instance or of a node.
+// The sort offset and origin sorting of a RenderingServer instance or of a node, and the Render View layer (#128).
 void applyInstance(const godot::RID& instance, const Key& key);
 void applyNode(godot::GeometryInstance3D& node, const Key& key);
 

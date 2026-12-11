@@ -320,6 +320,10 @@ private:
                               const godot::Transform3D& localTransform, bool visible = true,
                               bool exiting = false);
     auto currentRibbonCamera() const -> godot::Camera3D*;
+public:
+    // #128: the root scope's Render View (Post Process Screens merge into the camera that draws it).
+    auto rootRenderView() const -> const godot::String& { return rootRenderView_; }
+private:
     void synchronizeScope(godot::Node3D& scope, std::vector<RenderInstance>& renderables,
                           bool enabled, bool exiting = false);
     void synchronizeCpuScope(godot::Node3D& scope,
@@ -354,6 +358,7 @@ private:
     bool ownerVisible_ = true;
     // The sort point of every draw (sort-order.md): the owner's position, refreshed before each update.
     godot::Vector3 sortAnchor_;
+    godot::String rootRenderView_ = "Game";
     // The scope owner's frame for package bounds (bounds.md), refreshed with the sort anchor.
     CoordinateBasis coordinates_ = CoordinateBasis::godot();
     bounds::Owner owner_;

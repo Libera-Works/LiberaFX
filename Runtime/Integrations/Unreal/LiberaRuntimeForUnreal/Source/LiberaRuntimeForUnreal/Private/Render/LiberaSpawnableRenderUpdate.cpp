@@ -130,7 +130,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             auto ribbonCamera = FLiberaRibbonCamera{};
             auto cameraRotation = FQuat::Identity;
             auto hostProjection = LiberaDefaultHostProjection();
-            if (ReadRenderCamera(ribbonCamera.Location, cameraRotation, hostProjection))
+            if (ReadRenderCamera(ribbonCamera.Location, cameraRotation, hostProjection, instance->Definition->RenderView))
             {
                 ribbonCamera.Forward = cameraRotation.GetForwardVector();
                 const double lens[4]{hostProjection.X, hostProjection.Y, hostProjection.Z, hostProjection.W};

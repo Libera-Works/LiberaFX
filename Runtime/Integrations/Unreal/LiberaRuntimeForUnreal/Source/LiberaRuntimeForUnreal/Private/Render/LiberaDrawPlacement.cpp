@@ -8,6 +8,9 @@
 #include "LiberaRenderCamera.h"
 #include "Misc/ScopeLock.h"
 
+#include "liberafx/LbRenderViews.h"
+#include <string_view>
+
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaRenderView, Log, All);
 
 namespace
@@ -51,12 +54,13 @@ TArray<int32> LiberaDrawPlacement::ReadSortGroups(const TSharedPtr<FJsonObject>&
     return out;
 }
 
-FString LiberaDrawPlacement::ReadRenderView(const TSharedPtr<FJsonObject>& renderConfiguration)
+FName LiberaDrawPlacement::ReadRenderView(const TSharedPtr<FJsonObject>& renderConfiguration)
 {
     auto name = FString(TEXT("Game"));
     if (!renderConfiguration || !renderConfiguration->TryGetStringField(TEXT("renderView"), name) || name.IsEmpty())
         name = TEXT("Game");
-    if (name != TEXT("Game"))
+    const auto utf8 = FTCHARToUTF8(*name);
+    if (!liberafx::render_views::validName(std::string_view(utf8.Get(), utf8.Length())))
     {
         static FCriticalSection lock;
         static TSet<FString> reported;
@@ -64,11 +68,11 @@ FString LiberaDrawPlacement::ReadRenderView(const TSharedPtr<FJsonObject>& rende
         if (!reported.Contains(name))
         {
             reported.Add(name);
-            UE_LOG(LogLiberaRenderView, Warning,
-                TEXT("Render View '%s' is not drawn by this engine yet; its renderers draw into Game."), *name);
+            UE_LOG(LogLiberaRenderView, Warning, TEXT("Render View '%s' is not a valid name; the scope draws into Game."), *name);
         }
+        name = TEXT("Game");
     }
-    return name;
+    return FName(*name);
 }
 
 bool LiberaDrawPlacement::Read(const TSharedPtr<FJsonObject>& renderer, const TArray<int32>& groups,
@@ -148,7 +152,7 @@ FBox FLiberaDrawPlacement::TrueBox(const UObject* owner, const FBox& measured) c
         auto location = FVector::ZeroVector;
         auto rotation = FQuat::Identity;
         auto projection = FVector4d{};
-        if (!component || !LiberaReadRenderCamera(*component, location, rotation, projection) || location.ContainsNaN())
+        if (!component || !LiberaReadRenderCamera(*component, location, rotation, projection, View) || location.ContainsNaN())
             return measured;
         const auto effectToHost = component->EffectToHostMatrix();
         const auto padding = Padding * effectToHost.GetMaximumAxisScale();

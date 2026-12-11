@@ -11,6 +11,25 @@ namespace LiberaFx.Tests;
 // the effect root and each Spawnable Group store it, the render configuration carries it as "renderView".
 public static partial class DrawOrderTests
 {
+    /// <summary>
+    /// #128 per-view drawing fixtures (written by --draw-order-fixtures next to draw-order.lfxp):
+    /// render-view-game.lfxp is draw-order.lfxp (red and green quads) drawing into Game; render-view-minimap.lfxp is
+    /// draw-order-front.lfxp (blue and yellow quads) drawing into "Minimap". Engine tests place both at one owner and
+    /// look at them through an untagged camera (red / green only) and a camera tagged Minimap (blue / yellow only).
+    /// </summary>
+    private static void WriteRenderViewFixtures(string directory)
+    {
+        void Write(string file, GraphSnapshot graph, string view)
+        {
+            var package = SpawnableGroupPackage.Compile(graph);
+            using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+            Require(render.RootElement.GetProperty(RenderViews.Property).GetString() == view, $"{file} draws into {view}.");
+            File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(package));
+        }
+        Write("render-view-game.lfxp", Pair(0), RenderViews.Game);
+        Write("render-view-minimap.lfxp", Pair(1) with { RenderView = "Minimap" }, "Minimap");
+    }
+
     private static void RenderViewScopes()
     {
         string View(byte[] render) => JsonDocument.Parse(render).RootElement.GetProperty(RenderViews.Property).GetString()!;

@@ -236,7 +236,9 @@ namespace LiberaFx.Unity
                     Array.Copy(extraBatch, 0, extraPixels, checked(first * extraCount), checked((int)written * extraCount));
                 }
             }
-            var cam = definition.billboardCamera ? definition.billboardCamera : Camera.main;
+            // #128: the camera that draws the scope's Render View (Game: the billboard camera, else Camera.main).
+            var cam = LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView,
+                definition.billboardCamera ? definition.billboardCamera : Camera.main);
             renderGraph.SetContext(drawMatrix, definition.drawScale);
             renderGraph.SetView(cam, effectToWorld);
             renderGraph.SetQuality(host.HostQuality);

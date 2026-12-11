@@ -4,6 +4,9 @@
 #include "LiberaSpawnableComponent.h"
 #include "Render/LiberaCameraProjection.h"
 #include "Camera/CameraComponent.h"
+#include "Components/LiberaRenderViewsComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -12,19 +15,53 @@
 #include "LevelEditorViewport.h"
 #endif
 
+namespace
+{
+bool ReadCameraComponent(const UCameraComponent& camera, FVector& location, FQuat& rotation, FVector4d& projection)
+{
+    location = camera.GetComponentLocation();
+    rotation = camera.GetComponentQuat();
+    const auto orthographic = camera.ProjectionMode == ECameraProjectionMode::Orthographic;
+    projection = LiberaHostProjection(orthographic, camera.FieldOfView, camera.OrthoWidth, camera.AspectRatio,
+        orthographic ? camera.OrthoNearClipPlane : GNearClippingPlane);
+    return true;
+}
+
+// #128: a Scene Capture 2D (minimap, mirror) as a view camera; its aspect is its render target's.
+bool ReadSceneCapture(const USceneCaptureComponent2D& capture, FVector& location, FQuat& rotation, FVector4d& projection)
+{
+    location = capture.GetComponentLocation();
+    rotation = capture.GetComponentQuat();
+    const auto* target = capture.TextureTarget.Get();
+    const auto aspect = target && target->SizeX > 0 && target->SizeY > 0 ? double(target->SizeX) / double(target->SizeY) : 1.0;
+    const auto orthographic = capture.ProjectionType == ECameraProjectionMode::Orthographic;
+    projection = LiberaHostProjection(orthographic, capture.FOVAngle, capture.OrthoWidth, aspect, GNearClippingPlane);
+    return true;
+}
+}
+
 bool LiberaReadRenderCamera(const ULiberaSpawnableComponent& owner, FVector& location, FQuat& rotation,
-    FVector4d& projection)
+    FVector4d& projection, FName view)
 {
     projection = LiberaDefaultHostProjection();
-    if (auto* overrideCamera = owner.EffectCameraOverride.Get(); IsValid(overrideCamera))
+    if (!view.IsNone() && view != FName(TEXT("Game")))
     {
-        location = overrideCamera->GetComponentLocation();
-        rotation = overrideCamera->GetComponentQuat();
-        const auto orthographic = overrideCamera->ProjectionMode == ECameraProjectionMode::Orthographic;
-        projection = LiberaHostProjection(orthographic, overrideCamera->FieldOfView, overrideCamera->OrthoWidth,
-            overrideCamera->AspectRatio, orthographic ? overrideCamera->OrthoNearClipPlane : GNearClippingPlane);
-        return true;
+        const UCameraComponent* mapped = nullptr;
+        if (view == FName(TEXT("Menu"))) mapped = owner.MenuCamera.Get();
+        if (!IsValid(mapped))
+            if (const auto* found = owner.CameraViews.Find(view.ToString())) mapped = found->Get();
+        if (IsValid(mapped)) return ReadCameraComponent(*mapped, location, rotation, projection);
+        if (auto* tagged = LiberaRenderViewSetup::TaggedCamera(owner.GetWorld(), view))
+        {
+            if (const auto* camera = Cast<UCameraComponent>(tagged)) return ReadCameraComponent(*camera, location, rotation, projection);
+            if (const auto* capture = Cast<USceneCaptureComponent2D>(tagged)) return ReadSceneCapture(*capture, location, rotation, projection);
+            location = tagged->GetComponentLocation();
+            rotation = tagged->GetComponentQuat();
+            return true;
+        }
     }
+    if (auto* overrideCamera = owner.EffectCameraOverride.Get(); IsValid(overrideCamera))
+        return ReadCameraComponent(*overrideCamera, location, rotation, projection);
     auto* world = owner.GetWorld();
     auto* controller = world ? world->GetFirstPlayerController() : nullptr;
     if (auto* camera = controller ? controller->PlayerCameraManager.Get() : nullptr)

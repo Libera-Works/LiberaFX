@@ -896,10 +896,18 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
     if (!rateBindings.empty()) return fail(error, "GPU spawn rate requires an executable particle container");
     if (!discontinuityBindings.empty()) return fail(error, "GPU Owner Discontinuity requires an executable particle container");
     const auto sortGroups = draw_order::readGroups(renderConfig); // each Sort Group's Global Order
+    const auto renderView = draw_order::readRenderView(renderConfig); // #128: the scope's Render View
     for (auto& emitter : emitters)
     {
         draw_order::resolve(emitter.sort, sortGroups);
-        for (auto& draw : emitter.topologyDraws) draw_order::resolve(draw.sort, sortGroups);
+        draw_order::inView(emitter.sort, renderView);
+        emitter.bounds.view = renderView;
+        for (auto& draw : emitter.topologyDraws)
+        {
+            draw_order::resolve(draw.sort, sortGroups);
+            draw_order::inView(draw.sort, renderView);
+            draw.bounds.view = renderView;
+        }
     }
     result = readFluid2DPrograms(fluidPrograms, ids, bindings, fluids, error);
     if (result == Result::Ok) result = readFluid3DPrograms(volumePrograms, ids, bindings, volumes, error);

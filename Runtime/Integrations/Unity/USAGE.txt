@@ -251,7 +251,13 @@ lifecycle (no second CPU effect is created). Model material slots and exposed
 scalar/vector properties are checked against the selected Unity Materials.
 CPU sprite Render Graphs are evaluated on the main thread for Camera.main
 (identity view when there is none). GPU sprites and models run their Render
-Graph on the GPU when a camera callback submits them. Unsupported render
+Graph on the GPU when a camera callback submits them.
+Render views (#128): a scope draws only into cameras that draw its
+renderView. A Camera without a LiberaFxRenderViews component draws Game only;
+with one it draws exactly its Views. SetCameraView and MenuCamera also tag their
+camera. A scope in another view evaluates its CPU renderers, ribbons and
+Camera bounds for that view's camera. Verification:
+LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run. Unsupported render
 features, material associations or missing shader properties are rejected,
 not ignored.
 

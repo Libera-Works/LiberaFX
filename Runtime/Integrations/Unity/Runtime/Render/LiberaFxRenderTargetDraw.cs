@@ -35,6 +35,8 @@ namespace LiberaFx.Unity
         internal readonly int order;
         // The renderer's blend override (target.blend), or null for the slot's blend.
         internal readonly LiberaFxRenderTargetBlend? blend;
+        // #128: the scope's Render View; the draw records only for cameras that draw it.
+        readonly string renderView;
         readonly long sequence;
         bool disposed;
 
@@ -44,6 +46,7 @@ namespace LiberaFx.Unity
             slot = sort.slot;
             order = sort.order;
             blend = sort.slotBlend;
+            renderView = sort.renderView;
             sequence = nextSequence++;
             all.Add(this);
             LiberaFxPostProcess.EnsureBuiltinHook();
@@ -139,7 +142,8 @@ namespace LiberaFx.Unity
                 if (!LiberaFxRenderTargetSlots.TryGetBinding(definition.Name, out var format, out var scale, out var game)) continue;
                 var pass = frame.Begin(definition, game);
                 foreach (var draw in all)
-                    if (!draw.disposed && draw.slot == definition.Name && draw.PrepareFor(camera)) pass.draws.Add(draw);
+                    if (!draw.disposed && draw.slot == definition.Name &&
+                        LiberaFxRenderViewFilter.Draws(camera, draw.renderView) && draw.PrepareFor(camera)) pass.draws.Add(draw);
                 SlotTexture slotTexture = null;
                 textures?.TryGetValue(definition.Name, out slotTexture);
                 if (pass.draws.Count == 0)

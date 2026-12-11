@@ -20,6 +20,9 @@ namespace LiberaFx.Unity
             }
         }
 
+        /// <summary>#128: the root scope's Render View; Screens merge only into cameras that draw it.</summary>
+        internal string RootRenderView => rootRenderScope?.RenderView ?? LiberaFxRenderViewFilter.Game;
+
         // Appends this effect's Screens as seen by the camera (cameraToWorld: row-major, host convention; projection:
         // the host projection, LiberaGpuParticleRuntime.HostProjection).
         internal bool CollectPostProcess(double[] cameraToWorld, double[] projection, List<NativePostProcessEntry> into)

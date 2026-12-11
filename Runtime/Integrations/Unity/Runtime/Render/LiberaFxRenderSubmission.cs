@@ -465,6 +465,11 @@ namespace LiberaFx.Unity
             {
                 return false;
             }
+            // #128: only cameras that draw the scope's Render View.
+            if (!LiberaFxRenderViewFilter.Draws(camera, submission.sort.renderView))
+            {
+                return false;
+            }
             if (!ReferenceEquals(submission.owner, null) &&
                 (!submission.owner || !submission.owner.gameObject.activeInHierarchy))
             {

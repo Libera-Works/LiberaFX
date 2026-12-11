@@ -29,7 +29,11 @@ public:
         1 orthographic, vertical FOV radians or orthographic height, aspect, near; LiberaCameraProjection.h, #124);
         false when no Screen takes part. */
     bool MergeForCamera(const FVector& Location, const FRotator& Rotation, const FVector4d& Projection, float OutBlock[16]) const;
+    /** #128: the same for one view: only effects whose root Render View the view draws take part. */
+    bool MergeForView(const class FSceneView& View, const FVector4d& Projection, float OutBlock[16]) const;
 
 private:
+    bool Merge(const FVector& Location, const FRotator& Rotation, const FVector4d& Projection, const class FSceneView* View,
+        float OutBlock[16]) const;
     TSharedPtr<FLiberaPostProcessViewExtension, ESPMode::ThreadSafe> Extension;
 };

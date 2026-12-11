@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Dom/JsonObject.h"
+#include "PrimitiveComponentId.h"
 
 // Draw order (#130, docs/design/sort-order.md §2) and bounds (#133, docs/design/bounds.md) of one renderer entry.
 // Unreal sorts translucent primitives by TranslucencySortPriority, then by the distance from the view origin to the
@@ -43,6 +44,10 @@ struct FLiberaDrawPlacement
     double Padding = 0;
     FVector Center = FVector::ZeroVector;
     FVector Extent = FVector::ZeroVector;
+    // #128: the Render View the renderer's scope draws into, and its token (LiberaRenderViewTokens.h). The proxy hides
+    // itself from views whose HiddenPrimitives hold the token.
+    FName View = FName(TEXT("Game"));
+    FPrimitiveComponentId ViewToken;
 
     float SortDistanceOffset() const { return bSorted ? -static_cast<float>(Order) * Epsilon : 0.f; }
     int32 SortPriority() const { return FMath::Clamp(Priority, int32(MIN_int16), int32(MAX_int16)); }
@@ -59,9 +64,9 @@ namespace LiberaDrawPlacement
 {
 // The Global Order of each Sort Group of a scope ("sortGroups" of its render configuration); empty when absent.
 TArray<int32> ReadSortGroups(const TSharedPtr<FJsonObject>& renderConfiguration);
-// #127: the Render View a scope draws into ("renderView", absent = Game). Only Game is drawn today; another name
-// draws as Game and is logged once per name.
-FString ReadRenderView(const TSharedPtr<FJsonObject>& renderConfiguration);
+// #127/#128: the Render View a scope draws into ("renderView", absent or invalid = Game; an invalid name is logged
+// once). Views draw it when their camera carries the name (LiberaRenderViewSubsystem.h).
+FName ReadRenderView(const TSharedPtr<FJsonObject>& renderConfiguration);
 // A renderer entry's target.order / target.group (absent: 0, unsorted) and bounds (absent: Legacy). Malformed
 // bounds fail with error.
 bool Read(const TSharedPtr<FJsonObject>& renderer, const TArray<int32>& groups, FLiberaDrawPlacement& placement,

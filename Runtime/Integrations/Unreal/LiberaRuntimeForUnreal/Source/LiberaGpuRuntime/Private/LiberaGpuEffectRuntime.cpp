@@ -1,6 +1,7 @@
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuState.h"
 #include "LiberaGpuSceneDepth.h"
+#include "Render/LiberaRenderViewTokens.h"
 #include "SceneTexturesConfig.h"
 
 UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(const FString& outputId)
@@ -92,6 +93,10 @@ public:
             output = FScreenPassRenderTarget::CreateFromInput(graph, sceneColor, ERenderTargetLoadAction::ENoAction, TEXT("LiberaGpu.Billboards"));
         if (sceneColor.Texture != output.Texture)
             AddDrawTexturePass(graph, FScreenPassViewInfo(view), sceneColor, output);
+        // #128: a view that does not draw this scope's Render View gets nothing from it.
+        auto token = FPrimitiveComponentId{};
+        token.PrimIDValue = State->ViewToken.load(std::memory_order_relaxed);
+        if (!LiberaRenderViews::Draws(view, token)) return output;
         if (State->Volume)
         {
             State->Volume->AddVolumePass(graph, view, output.Texture, output.ViewRect, *State->ProfileName);
@@ -379,6 +384,12 @@ bool ULiberaGpuEffectRuntime::SetDynamicSpawnRate(double rate)
 void ULiberaGpuEffectRuntime::SetQualityTier(int32 tier)
 {
     QualityTier = tier < 0 ? 0u : uint32(FMath::Min(tier, 4)) + 1u;
+}
+
+void ULiberaGpuEffectRuntime::SetRenderViewToken(uint32 token)
+{
+    RenderViewToken = token;
+    if (State) State->ViewToken.store(token, std::memory_order_relaxed);
 }
 
 void ULiberaGpuEffectRuntime::SetWorldFieldData(const uint32* words, int32 count)
@@ -744,6 +755,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         }
         State->ScopeEpoch->close();
     }
+    state->ViewToken.store(RenderViewToken, std::memory_order_relaxed);
     State = MoveTemp(state);
     ViewExtension.Reset();
     if (owner->GetWorld()->Scene)

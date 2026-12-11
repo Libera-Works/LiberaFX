@@ -76,6 +76,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
+        runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(fluid.NodeId);
         instance->GpuRuntimeIsFluid.Add(true);
@@ -98,6 +99,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
+        runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(volume.NodeId);
         instance->GpuRuntimeIsFluid.Add(true);
@@ -256,6 +258,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
+        runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(instance->Definition->GpuNodeIds[gpuIndex]);
         instance->GpuRuntimeIsFluid.Add(false);

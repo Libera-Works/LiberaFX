@@ -6,8 +6,8 @@ namespace LiberaFx.Models.Graph;
 /// <summary>
 /// #127 step 6 (docs/design/camera-views.md): the Render View a package scope draws into. The effect root and every
 /// Spawnable Group carry one name (GraphSnapshot.RenderView, null = <see cref="Game"/>); the compiler writes it into
-/// the scope's render configuration as "renderView". Engines draw only Game today; another name draws as Game and the
-/// engine logs it once.
+/// the scope's render configuration as "renderView". #128: engines draw a scope only into cameras that draw its view (a
+/// camera without view tags draws Game; a tagged or mapped camera draws the views it names) and log a view no camera draws.
 /// </summary>
 public static class RenderViews
 {

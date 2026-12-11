@@ -1,9 +1,23 @@
 #include "Components/LiberaSpawnableComponent.h"
 
+#include "Render/LiberaRenderViewTokens.h"
+#include "LiberaSpawnableRenderState.h"
+#include "SceneView.h"
+
 #include "liberafx/LbPostProcess.h"
 #include "liberafx/LbSpawnableHost.h"
 
 #include <array>
+
+bool ULiberaSpawnableComponent::DrawsRootRenderView(const FSceneView& View) const
+{
+    return !RenderState || LiberaRenderViews::Draws(View, RenderState->GetRenderViewToken(FGuid()));
+}
+
+FName ULiberaSpawnableComponent::GetRootRenderView() const
+{
+    return RenderState ? RenderState->GetRenderView(FGuid()) : FName(TEXT("Game"));
+}
 
 // #112 Post Process (docs/design/post-process.md): the host evaluates the Screens and their falloffs for the camera.
 bool ULiberaSpawnableComponent::CollectPostProcess(const double CameraToWorld[16], const double Projection[4],

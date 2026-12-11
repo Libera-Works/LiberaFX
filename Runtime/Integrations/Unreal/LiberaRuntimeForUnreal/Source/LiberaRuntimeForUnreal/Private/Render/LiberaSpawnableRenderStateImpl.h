@@ -17,6 +17,7 @@
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaDrawPlacement.h"
 #include "LiberaRenderTargetRegistry.h"
+#include "Render/LiberaRenderViewTokens.h"
 #include "liberafx/LbDrawVisibility.h"
 #include "Misc/Base64.h"
 #include "Materials/Material.h"
@@ -472,6 +473,9 @@ struct FDefinition
     TArray<FGeneratedDrawTexture> GeneratedDrawTextures;
     // #130: the Global Order of each Sort Group of this scope ("sortGroups"; empty = one group, Global Order 0).
     TArray<int32> SortGroups;
+    // #128: the Render View this scope draws into ("renderView", Game by default) and its view token.
+    FName RenderView = FName(TEXT("Game"));
+    FPrimitiveComponentId RenderViewToken;
     TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
     // #128: the six Owner Discontinuity FloatX4 rows of a GPU Particle ("gpuDiscontinuity"), uploaded as FieldMappings rows 256-261.
@@ -667,10 +671,11 @@ struct FLiberaSpawnableRenderState::FImpl
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
     // The camera sprites face: the effect's camera override, the player camera, or the editor viewport.
     // The camera that draws this effect: location, rotation and its host projection (#124, Unreal units).
-    bool ReadRenderCamera(FVector& location, FQuat& rotation, FVector4d& projection) const;
+    // #128: the camera of a scope's Render View (LiberaReadRenderCamera).
+    bool ReadRenderCamera(FVector& location, FQuat& rotation, FVector4d& projection, FName view = FName(TEXT("Game"))) const;
     // The camera as the Render Graph reads it: the effect-space view (columns Right, Up, Forward, Position) and
     // projection; identity and the default projection without a camera. False when the conversion fails.
-    bool ReadRenderGraphView(double view[16], double projection[4]) const;
+    bool ReadRenderGraphView(double view[16], double projection[4], FName renderView = FName(TEXT("Game"))) const;
     bool SpawnGpuModels(FInstance& instance);
     void WriteGpuModels();
     // A model's Material pin inputs wired to graph values: this instance's source values, every frame.

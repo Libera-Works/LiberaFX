@@ -128,7 +128,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     auto config = godot::Dictionary{};
     config = parsed;
     const auto sortGroups = draw_order::readGroups(config); // Global Order per Sort Group (sort-order.md)
-    draw_order::readRenderView(config); // #127: every scope draws into Game today (logs other names once).
+    const auto renderView = draw_order::readRenderView(config); // #128: every draw's key carries the scope's view
     auto type = godot::String{};
     if (!readString(config, "type", type) || type != "render_config") {
         return Result::InvalidBinary;
@@ -238,7 +238,9 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
         {
             draw.target = ribbonTarget;
             draw.sort = draw_order::read(node, sortGroups);
+            draw_order::inView(draw.sort, renderView);
             draw.bounds = bounds::read(node); // bounds.md
+            draw.bounds.view = renderView;
         }
         if (!parseId(idText, draw.nodeId)) {
             return Result::InvalidBinary;
@@ -730,7 +732,9 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 draw.metaball = true;
                 draw.target = target;
                 draw.sort = draw_order::read(item, sortGroups);
+                draw_order::inView(draw.sort, renderView);
                 draw.bounds = bounds::read(item);
+                draw.bounds.view = renderView;
                 if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) { return existing.nodeId == draw.nodeId; }))
                     return Result::InvalidBinary;
                 particleDraws.push_back(std::move(draw));
@@ -743,7 +747,9 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 draw.model = true;
                 draw.target = target;
                 draw.sort = draw_order::read(item, sortGroups);
+                draw_order::inView(draw.sort, renderView);
                 draw.bounds = bounds::read(item);
+                draw.bounds.view = renderView;
                 if (draw.proceduralModel.empty())
                 {
                     if (nextModel >= modelDraws.size()) return Result::InvalidBinary;
@@ -760,7 +766,9 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             if (target.renderTexture && draw.material.kind == sprites::MaterialKind::Engine) target.layer = true;
             draw.target = target;
             draw.sort = draw_order::read(item, sortGroups);
+            draw_order::inView(draw.sort, renderView);
             draw.bounds = bounds::read(item);
+            draw.bounds.view = renderView;
             if (std::any_of(draws.begin(), draws.end(), [&draw](const auto& existing) { return existing.nodeId == draw.nodeId; }))
                 return Result::InvalidBinary;
             particleDraws.push_back(std::move(draw));

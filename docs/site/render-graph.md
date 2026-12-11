@@ -129,10 +129,24 @@ connected. MCP: `libera_render_graph_orientation` reads the same summary and
 ## Render view
 
 Each effect and each Spawnable Group names the **render view** it draws into
-(Inspector: **Render View**, default `Game`). The engines draw only the `Game`
-view today; any other name draws as `Game` and is logged once. The setting is
-stored in the package so named views (menus, split screen) can be added
-without changing packages.
+(Inspector: **Render View**, default `Game`). The effect simulates once and
+draws its scope only into the cameras that draw that view:
+
+- A camera without view tags draws `Game` only.
+- A tagged camera draws exactly the views it names (add `Game` to the list to
+  keep the game effects too). Tag a camera with the **Libera Render Views**
+  component (Unreal, on the camera or Scene Capture actor), the
+  `LiberaFxRenderViews` component (Unity), or the group `libera_view_<Name>`
+  (Godot). A camera mapped with `SetCameraView` (or `MenuCamera` for `Menu`)
+  draws that view too.
+- The Render View node, camera facing, Camera Wrap and Camera bounds of the
+  scope use the camera that draws its view.
+- A view that no camera draws is drawn nowhere, and the engine logs it.
+
+In VR both eyes face the centre between the eyes, so the two eyes see the same
+sprite. Unreal can face each eye for GPU particles with
+`Libera.RenderViews.StereoFacing 1`. See
+[Engine differences](engine-differences.md) for the Godot layer rules.
 
 ## Camera Wrap (rain, snow, dust)
 
@@ -333,6 +347,9 @@ renderers.
 | Unreal Engine | GPU renderers: every view being rendered (each camera, scene capture and editor viewport). CPU renderers: one render camera — the effect component's **Effect Camera Override**, else the player camera, else the active level editor viewport. |
 | Unity | CPU renderers: the renderer's billboard camera, else `Camera.main`. GPU renderers: each camera that renders the effect (only the assigned camera when one is set). |
 | Godot | The viewport's active `Camera3D`. |
+
+A scope whose [render view](#render-view) is not `Game` uses the camera that
+draws that view instead, in every engine.
 
 See [Engine differences](engine-differences.md) for what differs between engines.
 

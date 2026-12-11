@@ -1,5 +1,6 @@
 // Bounds per renderer (docs/design/bounds.md, #133): the package box as an instance's custom AABB.
 #include "LiberaFxGodotBounds.h"
+#include "LiberaFxGodotRenderViews.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/node.hpp>
@@ -108,7 +109,8 @@ auto resolve(const Box& box, const Owner& owner, const godot::Transform3D& insta
             !toHost(owner.coordinates, SpatialValueKind::Vector, box.extent, extent))
             return false;
         extent = extent.abs();
-        const auto frame = box.camera ? godot::Transform3D(godot::Basis(), owner.camera) : owner.transform;
+        const auto camera = box.view == "Game" ? owner.camera : render_views::viewPosition(box.view, nullptr, owner.camera);
+        const auto frame = box.camera ? godot::Transform3D(godot::Basis(), camera) : owner.transform;
         const auto toInstance = instance.affine_inverse() * frame;
         for (auto corner = 0; corner < 8; ++corner)
         {

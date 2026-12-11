@@ -665,10 +665,12 @@ namespace LiberaFx.Unity
             // basis, never the owner's transform (an unconnected Draw Matrix is identity).
             var effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
             var camera = Vector3.zero;
+            // #128: a scope in another Render View faces the camera that draws that view.
+            var viewCamera = LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, definition.camera);
             var facing = definition.payload.facing == "camera" ? 1u : 0u;
             if (definition.payload.facing == "camera")
             {
-                if (!definition.camera)
+                if (!viewCamera)
                 {
                     throw new InvalidOperationException("Ribbon camera is unavailable.");
                 }
@@ -677,12 +679,12 @@ namespace LiberaFx.Unity
                 {
                     throw new InvalidOperationException("Ribbon camera transform is singular.");
                 }
-                camera = effectToWorld.inverse.MultiplyPoint3x4(definition.camera.transform.position);
+                camera = effectToWorld.inverse.MultiplyPoint3x4(viewCamera.transform.position);
                 // #124: an orthographic camera faces every point along -Forward (facing 2: camera = that direction).
-                if (definition.camera.orthographic)
+                if (viewCamera.orthographic)
                 {
                     facing = 2;
-                    var back = effectToWorld.inverse.MultiplyVector(-definition.camera.transform.forward).normalized;
+                    var back = effectToWorld.inverse.MultiplyVector(-viewCamera.transform.forward).normalized;
                     if (!(back.sqrMagnitude > 0.5f)) throw new InvalidOperationException("Ribbon camera direction is invalid.");
                     camera = back;
                 }
@@ -690,10 +692,10 @@ namespace LiberaFx.Unity
             // #128: the Render Graph's view sits at the camera whatever the ribbon's facing (a Ribbon Facing node reads it).
             var viewPosition = camera;
             var viewForward = Vector3.forward;
-            if (definition.camera && Math.Abs(effectToWorld.determinant) >= 1e-12f)
+            if (viewCamera && Math.Abs(effectToWorld.determinant) >= 1e-12f)
             {
-                viewPosition = effectToWorld.inverse.MultiplyPoint3x4(definition.camera.transform.position);
-                viewForward = effectToWorld.inverse.MultiplyVector(definition.camera.transform.forward);
+                viewPosition = effectToWorld.inverse.MultiplyPoint3x4(viewCamera.transform.position);
+                viewForward = effectToWorld.inverse.MultiplyVector(viewCamera.transform.forward);
             }
             float[] normals = null;
             if (renderGraph != null && !definition.particles)
@@ -845,7 +847,7 @@ namespace LiberaFx.Unity
                 Array.Copy(tangents, 0, renderTangents, first * 3, tangents.Length);
             }
             // #124: the ribbon's camera projection (effect space), the default without a camera.
-            LiberaGpuParticleRuntime.RenderProjection(definition.camera, host.CoordinateBasis.EffectToHostMatrix(), renderProjection);
+            LiberaGpuParticleRuntime.RenderProjection(LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, definition.camera), host.CoordinateBasis.EffectToHostMatrix(), renderProjection);
             renderGraph.SetView(view, renderProjection);
             renderGraph.SetQuality(host.HostQuality);
             if (renderParticles.Length < count) renderParticles = new NativeRenderParticle[count];

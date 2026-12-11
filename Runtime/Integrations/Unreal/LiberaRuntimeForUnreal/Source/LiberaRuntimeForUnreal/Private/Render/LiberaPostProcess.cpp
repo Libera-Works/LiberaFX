@@ -52,6 +52,17 @@ void ULiberaPostProcessSubsystem::Deinitialize()
 bool ULiberaPostProcessSubsystem::MergeForCamera(const FVector& Location, const FRotator& Rotation, const FVector4d& Projection,
     float OutBlock[16]) const
 {
+    return Merge(Location, Rotation, Projection, nullptr, OutBlock);
+}
+
+bool ULiberaPostProcessSubsystem::MergeForView(const FSceneView& View, const FVector4d& Projection, float OutBlock[16]) const
+{
+    return Merge(View.ViewLocation, View.ViewRotation, Projection, &View, OutBlock);
+}
+
+bool ULiberaPostProcessSubsystem::Merge(const FVector& Location, const FRotator& Rotation, const FVector4d& Projection,
+    const FSceneView* View, float OutBlock[16]) const
+{
     const auto axes = FRotationMatrix(Rotation);
     const auto forward = axes.GetUnitAxis(EAxis::X), right = axes.GetUnitAxis(EAxis::Y), up = axes.GetUnitAxis(EAxis::Z);
     const double camera[16]{right.X, up.X, forward.X, Location.X, right.Y, up.Y, forward.Y, Location.Y,
@@ -60,7 +71,8 @@ bool ULiberaPostProcessSubsystem::MergeForCamera(const FVector& Location, const 
     TArray<Entry> entries;
     const auto* world = GetWorld();
     for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
-        if (it->GetWorld() == world && it->IsRegistered()) it->CollectPostProcess(camera, projection, entries);
+        if (it->GetWorld() == world && it->IsRegistered() && (!View || it->DrawsRootRenderView(*View)))
+            it->CollectPostProcess(camera, projection, entries);
     auto active = std::uint32_t{};
     const auto block = merge(entries.GetData(), static_cast<std::size_t>(entries.Num()), active);
     FMemory::Memcpy(OutBlock, block.data(), sizeof(float) * 16);

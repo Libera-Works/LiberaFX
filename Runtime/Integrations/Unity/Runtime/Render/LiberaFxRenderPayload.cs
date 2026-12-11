@@ -112,7 +112,8 @@ namespace LiberaFx.Unity
             var renderConfiguration = ParseRender(renderBytes);
             // Draw order (#130): each Sort Group's Global Order, read by every renderer entry's target.group.
             var sortGroups = LiberaFxDrawSort.ReadGroups(renderConfiguration.sortGroups);
-            LiberaFxDrawSort.ReadRenderView(renderConfiguration.renderView); // #127: every scope draws into Game today.
+            // #128: the Render View the scope's renderers draw into; every renderer's sort carries it.
+            var renderView = LiberaFxDrawSort.ReadRenderView(renderConfiguration.renderView);
             // Every renderer under a Render Texture target draws into its slot (ValidateRenderTarget, #132).
             foreach (var particle in renderConfiguration.cpuParticles ?? Array.Empty<LiberaFxCpuParticlePayload>())
                 ValidateRenderTarget(particle?.target);
@@ -123,7 +124,8 @@ namespace LiberaFx.Unity
             for (var index = 0; index < cpuParticles.Length; ++index)
             {
                 var entry = renderConfiguration.cpuParticles[index];
-                cpuParticles[index].sort = LiberaFxDrawSort.Read(entry.target, entry.bounds, sortGroups, "CPU renderer " + cpuParticles[index].nodeId);
+                cpuParticles[index].sort = LiberaFxDrawSort.Read(entry.target, entry.bounds, sortGroups, "CPU renderer " + cpuParticles[index].nodeId)
+                    .InView(renderView);
             }
             var authoredGpuIds = ParseGpuContainerIds(gpuContainerBytes);
             var gpuPrograms = ParseGpuPrograms(gpuProgramBytes, authoredGpuIds,
@@ -149,19 +151,21 @@ namespace LiberaFx.Unity
             return new LiberaFxPreparedScope
             {
                 templateId = templateId,
+                renderView = renderView,
                 parentScopes = parentScopes,
                 proceduralResources = renderConfiguration.proceduralResources,
                 renderNodes = renderNodes.Select(node =>
                 {
                     var prepared = ResolveRenderNode(node);
                     if (node.kind == "ribbon" && prepared.ribbon != null)
-                        prepared.ribbon.sort = LiberaFxDrawSort.Read(node.target, node.bounds, sortGroups, "Ribbon Draw " + node.nodeId);
+                        prepared.ribbon.sort = LiberaFxDrawSort.Read(node.target, node.bounds, sortGroups, "Ribbon Draw " + node.nodeId)
+                            .InView(renderView);
                     return prepared;
                 }).ToArray(),
                 cpuParticles = cpuParticles,
                 gpuPrograms = gpuPrograms.Select(program =>
                 {
-                    var prepared = ResolveGpuProgram(program, transforms, sortGroups);
+                    var prepared = ResolveGpuProgram(program, transforms, sortGroups, renderView);
                     prepared.emitterMatrixRowNodeBytes = renderConfiguration.gpuEmitterTransforms?
                         .SingleOrDefault(transform => transform.nodeId == prepared.nodeId)?.rowNodeBytes;
                     prepared.discontinuityRowNodeBytes = renderConfiguration.gpuDiscontinuity?

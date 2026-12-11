@@ -69,6 +69,7 @@ flowchart LR
     post_process["Post Process"]
     render_targets["Render Targets"]
     draw_order["Draw Order"]
+    render_views["Per-View Drawing"]
     visibility_skip["Visibility Skip"]
     bounds["Renderer Bounds"]
     camera_weather["Camera Weather and Owner Discontinuity"]
@@ -194,6 +195,7 @@ flowchart LR
   render_targets --> shader_sdk
   render_targets --> metaball
   draw_order --> render_targets
+  render_views --> draw_order
   visibility_skip --> draw_order
   bounds --> render_targets
   bounds --> draw_order
@@ -930,7 +932,7 @@ Project render target slots, Target cards above CPU / GPU / Direct Draw renderer
 Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, the draw order MCP tools, and Godot and Unity applying the order (shared sort point at the owner, stack offsets or per-camera bounds, Global Order as render_priority or render queue).
 
 - Depends on: `render-targets`
-- Used by: `bounds`, `past-assets`, `visibility-skip`
+- Used by: `bounds`, `past-assets`, `render-views`, `visibility-skip`
 - Files: `Models/Graph/DrawOrder.cs`, `Models/Graph/DrawOrderEdits.cs`, `Services/Compilation/DrawOrderLowering.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Views/Graph/DrawStackView.cs`, `Services/Mcp/DrawOrderMcpTools.cs`, `Assets/Translations/DrawOrder.*.json`, `Tests/DrawOrderTests.cs`, `Tests/DrawOrderTests.RenderView.cs`, `Models/Graph/RenderViews.cs`, `Services/Mcp/RenderViewMcpTools.cs`, `ViewModels/Panels/NodePropertiesPaneViewModel.RenderView.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotDrawOrder.*`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Runtime/Integrations/Godot/Tests/draw_order_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxDrawOrder.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaDrawOrderVerification.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderPlacement.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaDrawOrderTests.cpp`
 
 | Engine | Tests |
@@ -939,6 +941,22 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 | Unreal | `Libera.Runtime.DrawOrder` |
 | Godot | `draw_order_smoke` |
 | Unity | `LiberaFx.Unity.Editor.LiberaDrawOrderVerification.Run` |
+
+#### Per-View Drawing (`render-views`)
+
+#128: a scope draws only into cameras that draw its Render View (untagged = Game; tagged or mapped cameras draw the views they name), view-dependent Render Graph inputs, facing and Camera bounds evaluate for the view's camera, VR faces the stereo centre. Core rules (LbRenderViews), Unreal view tokens in HiddenPrimitives, Unity per-camera filter, Godot view layers.
+
+- Depends on: `draw-order`
+- Used by: nothing
+- Files: `Runtime/include/liberafx/LbRenderViews.h`, `Runtime/Core/LbRenderViews.cpp`, `Runtime/tests/RenderViewsTests.cpp`, `Tests/DrawOrderTests.RenderView.cs`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotRenderViews.*`, `Runtime/Integrations/Godot/Tests/render_view_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderViews.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaRenderViewVerification.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaRenderViewTokens.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaRenderViewTokens.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaRenderViewsComponent.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaRenderViewsComponent.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderCamera.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaRenderViewTests.cpp`
+
+| Engine | Tests |
+| --- | --- |
+| .NET | `--draw-order` |
+| ctest | `liberafx_render_views_tests` (smoke) |
+| Unreal | `Libera.Runtime.RenderViews` |
+| Godot | `render_view_smoke` |
+| Unity | `LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run` |
 
 #### Visibility Skip (`visibility-skip`)
 

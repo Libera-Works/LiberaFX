@@ -109,6 +109,10 @@ namespace LiberaFx.Unity
                 {
                     continue;
                 }
+                if (!LiberaFxRenderViewFilter.Draws(camera, effect.RootRenderView)) // #128
+                {
+                    continue;
+                }
                 effect.CollectPostProcess(cameraLanes, cameraProjection, entries);
             }
             if (entries.Count == 0)

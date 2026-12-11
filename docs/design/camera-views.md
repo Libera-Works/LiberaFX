@@ -46,7 +46,7 @@ The drawing camera's projection reaches every camera entry point of the runtime,
 - **Attributes.** Particles carry **Rotation** (Float, roll in radians, default 0) and **Orientation** (Float4 quaternion x, y, z, w, default identity). CPU particles store them in compiler-assigned custom channels only when a stage writes them; each system records the two channel indices after its Draw Matrix rows (`0xffffffff` = not stored). On GPU, Rotation is the built-in roll and Orientation is the reserved Float4 custom attribute `Orientation` (identity when not declared). `gpu-render-graph@3` reads custom attributes from the particles' CustomData; UE, Godot and Unity bind it.
 - **Render Particle** outputs Rotation and Orientation (`RenderParticle` / `LiberaRenderParticle` are 160 bytes). The evaluator normalizes Orientation (zero = identity).
 - **Render Output stays the same.** Facing is authoring, not contract: **Facing** (Camera / Velocity / Axis), **Roll Axes** and **Orient Axes** lower to vector math before compilation, so the CPU VM and the GPU register compiler draw them alike. Default sprite graph: `Facing (Camera) → Roll Axes (Rotation)`; default model graph: `Orient Axes (Draw Matrix × Orientation)` on CPU and GPU.
-- **Render view per scope.** Every package scope (effect root, each Spawnable Group) carries `renderView` in its render configuration (absent = `Game`; letters, digits, `_`, up to 32). Inspector cards on the root and on Spawnable Groups; MCP `libera_render_view` / `libera_render_view_set`. Engines draw only `Game`: another name draws as `Game` and is logged once (UE `LogLiberaRenderView`, Godot `push_warning`, Unity `Debug.LogWarning`).
+- **Render view per scope.** Every package scope (effect root, each Spawnable Group) carries `renderView` in its render configuration (absent = `Game`; letters, digits, `_`, up to 32). Inspector cards on the root and on Spawnable Groups; MCP `libera_render_view` / `libera_render_view_set`. Engines draw each scope only into the cameras that draw its view ("Drawing per view" below); an invalid name draws into `Game` and is logged once.
 - **Particle Ribbon Render Graph.** Ribbon renderers (Direct Draw cards, CPU particle ribbons, Field / Point Set topology ribbons) evaluate the Ribbon contract per point: Position, Width (the X lane of slot `size`; the slot id stays `size` so frozen past assets compile), Color and **Normal** (Direction; nonzero = the ribbon's surface normal there, a twist; zero keeps the ribbon's Facing). Topology strip points are evaluated in effect world (identity context) after Width multiplier and Tint. GPU particle ribbons (#128, done) compile a non-default graph with `GpuRenderGraph.CompileRibbon` (nodes usable in GPU Render Graphs; Position / Local Position, Color, Size, Tangent; Velocity, Age, Life, Rotation 0 and Orientation identity as on CPU ribbons; ID, Seed and Render Particle Custom rejected) into `topologyDraws[].renderGraph` (stride 12, the Ribbon output row). The shader module `GpuTopologyRender` runs after the topology build: **Evaluate** runs the packet per built point (the point is a particle with position, size (w, w), colour, `seedAlive = (index, 1)`; render uniform 24 = Tangent from a bounded (16-step) distinct-point walk over the built points; identity draw rows 17-20; view rows 13-16 in effect world) and writes Outputs only; **Frame** walks each strip on its first point's thread, recomputes the tangent on the evaluated positions, applies the `LbRibbonFrame` rules to nonzero Normals, packs `side × tangent` octahedrally (12+11 bits in the mantissa of a float in [1, 2), always finite; 0 = none) into the point's third vector .y (the `along` lane, only used during the build) and writes position / width / colour back. Points with a non-finite output or a negative width keep their built values. The default graph is not evaluated. Engines: Unreal runs Evaluate / Frame per view inside the topology draw pass on a transient copy of Points (the built points stay untouched; Time = effect time of the last build); Unity and Godot run them in place once per step after the build (Unity: the step camera, else the main camera; Godot: the sprite render-graph rows) before Args / Publish.
 - **External Properties to GPU Spawn / Update** (step 8): not shaped before RC. Packages only reserve a top-level `properties` member (see [Format versions](format-versions.md)).
 
@@ -150,7 +150,50 @@ the engines feed the previous frame's view matrix next to the current one (a res
 view); Render View gains a Camera Velocity output (Δposition / Δt); a sample subtracts it before Facing. Independent of
 the options above.
 
+## Drawing per view (#128, implemented 2026-12-11)
+
+Simulate once, draw per view: split screen, several cameras and VR share one simulation step; only what depends on
+the view is evaluated again.
+
+**Rules** (`Runtime/include/liberafx/LbRenderViews.h`, the same in every engine):
+
+- A camera with no view list draws `Game` only. A camera with a list draws exactly the views it names (`Game` may be
+  one of them). Names are case-sensitive; separators in a list are `,` `;` and white space.
+- A camera's views are its tags plus every view an effect maps it to (`SetCameraView`, `MenuCamera` for `Menu`).
+- A scope (effect root or Spawnable Group) draws only into cameras that draw its `renderView`. A view no camera draws
+  is drawn nowhere and logged once (after about 300 frames / 5 s without a camera).
+- The scope's view-dependent parts (Render Graph `Render View` rows and projection, ribbon Camera facing, Camera
+  Wrap, Camera bounds) evaluate for the camera that draws its view: for `Game` the effect's Game camera, for another
+  view the camera mapped to it, else the first tagged camera.
+
+**Tagging a camera.** Unreal: the **Libera Render Views** component (`Views`) on the camera's actor; a Scene Capture is
+matched by its location. Unity: `LiberaFxRenderViews` (`Views`) on the `Camera`. Godot: the camera joins the group
+`libera_view_<Name>`. In all three, `SetCameraView` / `MenuCamera` also tag the camera.
+
+**Per engine.**
+
+| | Filter | Evaluated per view | Evaluated once per step (for the scope's camera) |
+|---|---|---|---|
+| Unreal | One `FPrimitiveComponentId` token per view name; the world view extension's `SetupView` adds the tokens of every view a `FSceneView` does not draw to `HiddenPrimitives`; CPU proxies test it in `GetViewRelevance`, the GPU pass and Post Process skip the view | GPU particles (sprites, models, metaballs, topology ribbons: the render-graph pass runs per `FSceneView`), Post Process | CPU sprites, models, metaballs, ribbons; GPU model writes |
+| Unity | `LiberaFxRenderViewFilter.Draws(camera, view)` in the per-camera submission (`IsVisibleTo`), the GPU per-camera hook, Render Texture slot passes and Post Process | GPU sprites, models, metaballs (`DrawBillboards` per camera), Post Process | CPU sprites, models, metaballs, ribbons, GPU ribbons |
+| Godot | Visibility layers: a Framebuffer draw of a non-`Game` view carries only that view's layer (bits 29–32, after the slot layers); tagged and mapped cameras get the bit in their cull mask | Post Process (root view's camera) | everything else (one bake per advance) |
+
+Sort / draw order needs nothing per view: every engine sorts translucent draws per camera already (#130).
+
+**VR / stereo: the shared centre.** Both eyes are views of one camera. Camera-facing sprites and ribbons face the
+**centre** of the eye pair by default (`render_views::stereoCentre`: mean position, normalized summed forward, up
+re-orthogonalized, handedness kept). Reasons: one evaluation serves both eyes, so the stereo pair shows the same card
+and its depth stays consistent (per-eye facing gives each eye a slightly different card, which reads as a shimmer at
+close range); CPU geometry is baked once per step anyway; Unity and Godot XR cameras already present the centre.
+Unreal can face each eye where the pass already runs per view (GPU particles): `Libera.RenderViews.StereoFacing 1`.
+
+**Limitations.** Godot keeps `Game` draws on their nodes' layers, so a view camera also sees `Game` effects unless its
+cull mask leaves those layers out; at most four non-`Game` views per process (a fifth draws into `Game`, logged).
+Render Texture slot draws filter per view in Unity only. Fluid 2D / 3D volumes ignore the scope's view so far. CPU geometry is evaluated once per step for one camera per
+scope: two cameras drawing the same view share that evaluation (camera-facing CPU sprites face the view's first
+camera).
+
 ## Later stages
 
-2. Draw passes per view (Unreal UMG / Composure, Unity overlay camera, Godot CanvasLayer / SubViewport); Facing per view without re-simulation.
+2. UI layer drawing (#125: Unreal UMG / Composure, Unity overlay camera, Godot CanvasLayer); per-view drawing itself is done ("Drawing per view").
 3. Spawn Distance history reset on cut (camera-relative volumes: done, "Rain and snow" above).

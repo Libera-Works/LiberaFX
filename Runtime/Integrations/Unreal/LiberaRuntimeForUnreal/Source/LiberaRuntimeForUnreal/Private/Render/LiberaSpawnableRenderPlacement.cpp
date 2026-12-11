@@ -6,7 +6,22 @@ bool FLiberaSpawnableRenderState::FImpl::ReadPlacement(const TSharedPtr<FJsonObj
     FLiberaDrawPlacement& placement)
 {
     auto error = FString{};
-    return LiberaDrawPlacement::Read(object, definition.SortGroups, placement, error) || Fail(error);
+    if (!LiberaDrawPlacement::Read(object, definition.SortGroups, placement, error)) return Fail(error);
+    placement.View = definition.RenderView;
+    placement.ViewToken = definition.RenderViewToken;
+    return true;
+}
+
+FName FLiberaSpawnableRenderState::GetRenderView(const FGuid& container) const
+{
+    const auto* definition = Impl->Definitions.Find(container);
+    return definition && *definition ? (*definition)->RenderView : FName(TEXT("Game"));
+}
+
+FPrimitiveComponentId FLiberaSpawnableRenderState::GetRenderViewToken(const FGuid& container) const
+{
+    const auto* definition = Impl->Definitions.Find(container);
+    return definition && *definition ? (*definition)->RenderViewToken : FPrimitiveComponentId{};
 }
 
 void FLiberaSpawnableRenderState::GetPrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const
