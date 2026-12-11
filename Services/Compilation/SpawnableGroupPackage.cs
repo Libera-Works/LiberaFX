@@ -105,6 +105,10 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         var assetId = graph.AssetId ?? Guid.Empty;
         // #127: each scope's Render View, read from the authored document (the lowerings below rebuild scopes).
         var renderViews = RenderViews.Collect(graph);
+        // Emission is the one spawn source (cpu-particles.md#emission-host-graph). A particle without its Emission
+        // stage (older programmatic graphs, retired Burst pins) gets the one the editor builds when it loads the
+        // document, so an engine plays what the editor shows; GPU programs carry no initial burst of their own.
+        if (HasLegacyBurst(graph) || MissingEmission(graph)) graph = ParticleEmission.Migrate(graph);
         // #121: every node is usable where it sits (node places); the error names the node.
         NodeAvailability.RequireUsable(graph);
         // #112: Post Process Screen nodes only at the top of the Effect Graph.
@@ -147,8 +151,6 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         // Ribbon Draw Matrices are bound after the topology lowering, so every Merge branch's copy of a
         // Ribbon Draw gets its own rows (#92).
         graph = RibbonDrawSchema.BindDrawMatrices(GraphLayers.StripLayers(TopologyLayer.Lower(graph)));
-        // Older programmatic callers may still pass the retired Burst pins.
-        if (HasLegacyBurst(graph)) graph = ParticleEmission.Migrate(graph);
         VfxProgram.ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
         CpuParticleSchema.ValidateContext(graph);
@@ -321,6 +323,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     private static bool HasLegacyBurst(GraphSnapshot graph) => graph?.Connections?.Any(e =>
         e is not null && e.TargetPortId is "burstTrigger" or "burstCount") == true ||
         graph?.Nodes?.Any(n => n?.ChildGraph is { } child && HasLegacyBurst(child)) == true;
+
+    /// <summary>A CPU or GPU particle (not a fluid) without its Emission stage, at any depth.</summary>
+    internal static bool MissingEmission(GraphSnapshot graph) => graph.Nodes.Any(n =>
+        ParticleEmission.IsContainer(n.Kind) && ParticleEmission.Stage(n.ChildGraph) is null &&
+        (!GpuParticleEditorService.IsGpu(n.Kind) || !GpuParticleEditorService.ReadState(n).IsFluid) ||
+        n.ChildGraph is { } child && MissingEmission(child));
 
     private static bool ParticleNode(GraphNodeSnapshot node) => ParticleEmission.IsContainer(node.Kind);
 

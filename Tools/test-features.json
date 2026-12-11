@@ -3079,6 +3079,7 @@
         "Assets/Samples/**",
         "Samples/**",
         "Tests/ParticleSamplesTests.cs",
+        "Tests/SampleSpawnSourceTests.cs",
         "Tests/EffectSampleAuthoringTests.cs",
         "Tests/SampleRegeneration.cs",
         "Tests/Issue71E2EFixtures.cs",
@@ -3086,10 +3087,10 @@
       ],
       "dependsOn": ["cpu-particles", "gpu-particles", "world-field", "ribbon", "constraints", "splines-curves", "metaball", "post-process", "render-targets", "point-sets"],
       "tests": {
-        "dotnet": ["--particle-samples", "--asset-render"]
+        "dotnet": ["--particle-samples", "--sample-spawn-sources", "--asset-render"]
       },
       "smoke": {
-        "dotnet": ["--particle-samples"]
+        "dotnet": ["--particle-samples", "--sample-spawn-sources"]
       }
     },
     {

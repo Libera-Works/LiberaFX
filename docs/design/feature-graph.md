@@ -480,11 +480,11 @@ Built-in sample effects and templates authored in code and shipped as .lfxproj s
 
 - Depends on: `cpu-particles`, `gpu-particles`, `world-field`, `ribbon`, `constraints`, `splines-curves`, `metaball`, `post-process`, `render-targets`, `point-sets`
 - Used by: `past-assets`
-- Files: `Services/Samples/ParticleSamples.cs`, `Services/Samples/ParticleSamples.RenderTargets.cs`, `Services/Samples/EffectSampleAuthoring.cs`, `Services/Samples/GameEffectTemplates.cs`, `Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/EffectSampleAuthoringTests.cs`, `Tests/SampleRegeneration.cs`, `Tests/Issue71E2EFixtures.cs`, `Tests/Invoke-Issue71Acceptance.ps1`
+- Files: `Services/Samples/ParticleSamples.cs`, `Services/Samples/ParticleSamples.RenderTargets.cs`, `Services/Samples/EffectSampleAuthoring.cs`, `Services/Samples/GameEffectTemplates.cs`, `Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/SampleSpawnSourceTests.cs`, `Tests/EffectSampleAuthoringTests.cs`, `Tests/SampleRegeneration.cs`, `Tests/Issue71E2EFixtures.cs`, `Tests/Invoke-Issue71Acceptance.ps1`
 
 | Engine | Tests |
 | --- | --- |
-| .NET | `--particle-samples` (smoke), `--asset-render` |
+| .NET | `--particle-samples` (smoke), `--sample-spawn-sources` (smoke), `--asset-render` |
 
 ### Particles and simulation
 

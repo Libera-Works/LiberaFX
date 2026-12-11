@@ -113,6 +113,12 @@ internal static class Program
             Issue71E2EFixtures.Write(issue71Output);
             return;
         }
+        if (args is ["--sample-spawn-sources"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.SampleSpawnSourceTests.Run();
+            return;
+        }
         if (args is ["--particle-samples"])
         {
             InitializeIsolatedUi();
