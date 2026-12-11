@@ -420,6 +420,8 @@ auto LiveGameSession::shutdown() -> Result
 
 struct LiveGameEndpoint::Impl final {
     LiveGameSession* session = nullptr;
+    AssetOverrideRegistry* overrides = nullptr;
+    std::string engineId;
     std::filesystem::path directory;
     std::string directoryText, identity, lastError;
     std::uint64_t lastSequence = 0;
@@ -447,12 +449,23 @@ struct LiveGameEndpoint::Impl final {
         return !error;
     }
 
-    void reply(const std::string& sequence, Result result, std::string_view error, std::string_view target = {})
+    void reply(const std::string& sequence, Result result, std::string_view error, std::string_view target = {},
+        std::string_view asset = {})
     {
         auto text = std::string{"{\"protocol\":1,\"session\":"} + jsonString(identity) + ",\"sequence\":" +
             (sequence.empty() ? std::string{"null"} : jsonString(sequence)) + ",\"result\":" + jsonString(resultName(result)) +
             ",\"error\":" + (error.empty() ? std::string{"null"} : jsonString(error)) +
-            ",\"target\":" + (target.empty() ? std::string{"null"} : jsonString(target)) + ",\"instances\":[";
+            ",\"target\":" + (target.empty() ? std::string{"null"} : jsonString(target)) +
+            ",\"asset\":" + (asset.empty() ? std::string{"null"} : jsonString(asset)) + ",\"overrides\":[";
+        // #141: every response lists the game's asset overrides (process-wide, so also ones an earlier connection made).
+        auto firstOverride = true;
+        for (const auto& item : overrides->list()) {
+            text += (firstOverride ? "" : ",") + std::string{"{\"asset\":"} + jsonString(assetIdText(item.asset)) +
+                ",\"label\":" + jsonString(item.label) + ",\"bytes\":" + std::to_string(item.byteCount) +
+                ",\"revision\":" + std::to_string(item.revision) + "}";
+            firstOverride = false;
+        }
+        text += "],\"instances\":[";
         auto first = true;
         for (const auto& live : session->list()) {
             text += (first ? "" : ",") + std::string{"{\"target\":"} + jsonString(liveGameTarget(live.id)) +
@@ -471,7 +484,42 @@ struct LiveGameEndpoint::Impl final {
         return (!debugOwnerRequired && owner.empty()) || matchesOwner(owner);
     }
 
-    void handle(const json::Value& command)
+    // #141: "asset-override" (packageBase64, label), "asset-revoke" (asset) and "asset-revoke-all" act on the asset
+    // override registry at once; they never touch the session's playbacks or any running host.
+    void handleAsset(std::string_view operation, const json::Value& command, const std::string& sequenceText,
+        LiveGameEngine& engine)
+    {
+        if (operation == "asset-revoke-all") {
+            overrides->revokeAll();
+            reply(sequenceText, Result::Ok, {});
+            return;
+        }
+        if (operation == "asset-revoke") {
+            auto asset = AssetId{};
+            if (!parseAssetId(command["asset"].string(), asset)) {
+                reply(sequenceText, Result::InvalidArgument, "Invalid asset identity.");
+                return;
+            }
+            const auto result = overrides->revoke(asset);
+            reply(sequenceText, result, result == Result::Ok ? std::string_view{} : "The asset has no override.", {},
+                assetIdText(asset));
+            return;
+        }
+        auto package = std::vector<std::uint8_t>{};
+        const auto encoded = command["packageBase64"].string();
+        if (encoded.size() > (kLbAssetOverrideMaxPackageBytes + 2) / 3 * 4 || !decodeBase64(encoded, package) ||
+            package.empty()) {
+            reply(sequenceText, Result::InvalidArgument, "Supply at most 16 MiB compiled LFXP bytes as Base64.");
+            return;
+        }
+        auto asset = AssetId{};
+        auto error = std::string{};
+        const auto result = overrides->add(package.data(), package.size(), engineId, command["label"].string(),
+            [&engine](EngineAssetKind kind, std::string_view path) { return engine.hasAsset(kind, path); }, asset, error);
+        reply(sequenceText, result, error, {}, result == Result::Ok ? assetIdText(asset) : std::string{});
+    }
+
+    void handle(const json::Value& command, LiveGameEngine& engine)
     {
         const auto sequenceText = std::string(command["sequence"].string());
         auto sequence = std::uint64_t{};
@@ -512,12 +560,19 @@ struct LiveGameEndpoint::Impl final {
             reply(sequenceText, result, result == Result::Ok ? std::string_view{} : "Debug cleanup failed.");
             return;
         }
-        if (operation != "create" && operation != "replace" && operation != "destroy" && operation != "end") {
+        const auto assetOperation =
+            operation == "asset-override" || operation == "asset-revoke" || operation == "asset-revoke-all";
+        if (!assetOperation && operation != "create" && operation != "replace" && operation != "destroy" &&
+            operation != "end") {
             reply(sequenceText, Result::InvalidArgument, "Unknown operation.");
             return;
         }
         if (!allowsMutation(owner)) {
             reply(sequenceText, Result::InvalidHandle, "Stale debug transfer owner; reconnect explicitly.");
+            return;
+        }
+        if (assetOperation) {
+            handleAsset(operation, command, sequenceText, engine);
             return;
         }
         auto target = InstanceId{session->id(), 1, 0, 0};
@@ -572,7 +627,7 @@ LiveGameEndpoint::LiveGameEndpoint() : impl_(std::make_unique<Impl>()) {}
 LiveGameEndpoint::~LiveGameEndpoint() { close(); }
 
 auto LiveGameEndpoint::open(std::string_view root, std::string_view engine, LiveGameSession& session,
-    std::uint32_t processId) -> Result
+    std::uint32_t processId, AssetOverrideRegistry* overrides) -> Result
 {
     auto& state = *impl_;
     close();
@@ -593,6 +648,8 @@ auto LiveGameEndpoint::open(std::string_view root, std::string_view engine, Live
     std::transform(prefix.begin(), prefix.end(), prefix.begin(),
         [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
     state.session = &session;
+    state.overrides = overrides ? overrides : &processAssetOverrides();
+    state.engineId = std::string(engine);
     state.identity = hex16(session.id().high) + hex16(session.id().low);
     state.directory = rootPath / (prefix + "-" + state.identity);
     std::filesystem::create_directory(state.directory, error);
@@ -610,7 +667,8 @@ auto LiveGameEndpoint::open(std::string_view root, std::string_view engine, Live
     session.disconnectDebugDraw(); // a new connection cannot inherit a debug transfer
     const auto descriptor = std::string{"{\"protocol\":1,\"session\":"} + jsonString(state.identity) +
         ",\"engine\":" + jsonString(engine) + ",\"transport\":\"isolated-local-spool\"," +
-        "\"supportedUpdate\":\"restart-root-render-v1-v2\",\"debugDisconnect\":\"debug-lease-v1\",\"process\":" +
+        "\"supportedUpdate\":\"restart-root-render-v1-v2\",\"debugDisconnect\":\"debug-lease-v1\"," +
+        "\"assetOverride\":\"asset-override-v1\",\"process\":" +
         std::to_string(processId) + "}";
     if (!state.publish("endpoint.json", descriptor)) {
         state.lastError = "Could not publish the endpoint descriptor.";
@@ -660,7 +718,7 @@ void LiveGameEndpoint::pump(LiveGameEngine& engine)
             return;
         }
         sequence = std::string(command["sequence"].string());
-        state.handle(command);
+        state.handle(command, engine);
     } catch (const std::exception& failure) {
         // A malformed local command must not stop earlier playback.
         state.reply(sequence, Result::InvalidArgument, failure.what());

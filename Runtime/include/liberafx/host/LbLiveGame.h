@@ -6,10 +6,16 @@
 // it draws) and Core does the rest: slots and generations, the bounded request queue and byte budget, completions,
 // the endpoint descriptor, commands, replay protection, the debug transfer lease and responses.
 //
+// #141 adds a second operation on the same link: the editor transfers an effect asset and the endpoint registers it in
+// Core's process-wide asset override registry (liberafx/host/LbAssetOverrides.h); the next host the game creates
+// from that asset plays it. The engine only answers hasAsset (does the game project have this material / mesh /
+// texture) and consults the registry where it creates hosts.
+//
 // Threads: submit* and takeCompletion may be called from any thread; process, pump, list, the debug calls, close
 // and shutdown only on the engine's owner thread (the game thread).
 
 #include "liberafx/LbInstanceSession.h"
+#include "liberafx/host/LbAssetOverrides.h"
 #include "liberafx/LbRuntimeResult.h"
 
 #include <cstddef>
@@ -58,6 +64,10 @@ public:
         std::unique_ptr<LiveGamePlayback>& out, std::string& error) -> Result = 0;
     // The playback replaced or joined the session: show it.
     virtual void commit(LiveGamePlayback&) {}
+    // #141: true when the game project has the engine asset an asset override references (path as the package
+    // names it). An override referencing a missing asset is refused at transfer time. Called on the owner thread
+    // from pump, without any Core lock held. The default accepts every asset.
+    virtual auto hasAsset(EngineAssetKind, std::string_view /*path*/) -> bool { return true; }
 };
 
 struct LiveGameCompletion final {
@@ -122,9 +132,11 @@ public:
     LiveGameEndpoint(const LiveGameEndpoint&) = delete;
     auto operator=(const LiveGameEndpoint&) -> LiveGameEndpoint& = delete;
 
-    // root: an existing absolute private directory (not a link). engine: the engine definition id ("Unity").
-    auto open(std::string_view root, std::string_view engine, LiveGameSession& session, std::uint32_t processId)
-        -> Result;
+    // root: an existing absolute private directory (not a link). engine: the engine definition id ("Unity"); asset
+    // overrides must name it (or no engine). overrides: where "asset-override" registers packages (null: the
+    // process registry, processAssetOverrides(); tests pass their own).
+    auto open(std::string_view root, std::string_view engine, LiveGameSession& session, std::uint32_t processId,
+        AssetOverrideRegistry* overrides = nullptr) -> Result;
     // Each frame on the owner thread: processes the session, answers the command that finished, and reads and
     // submits the next one. A malformed command is answered and never stops earlier playback.
     void pump(LiveGameEngine& engine);

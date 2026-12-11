@@ -4,6 +4,7 @@
 #include "LbInteropInternal.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstring>
 #include <new>
 #include <string>
@@ -82,6 +83,11 @@ public:
     {
         if (table_.commit) table_.commit(table_.user, static_cast<CallbackPlayback&>(playback).handle());
     }
+    auto hasAsset(liberafx::host::EngineAssetKind kind, std::string_view path) -> bool override
+    {
+        return !table_.hasAsset || table_.hasAsset(table_.user, static_cast<uint32_t>(kind),
+            reinterpret_cast<const uint8_t*>(path.data()), path.size()) != 0;
+    }
 
 private:
     const LiberaLiveGameEngine& table_;
@@ -132,8 +138,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_live_game_create(const LiberaLiveGameLim
 {
     if (!out) return LIBERA_INVALID_ARGUMENT;
     *out = nullptr;
-    if (!engine || engine->structSize < sizeof(LiberaLiveGameEngine) || !engine->create || !engine->naturalEnd ||
-        !engine->finished || !engine->renderCount || !engine->release)
+    // #141 appended hasAsset: a table that ends before it is accepted, as if hasAsset were NULL.
+    if (!engine || engine->structSize < offsetof(LiberaLiveGameEngine, hasAsset) || !engine->create ||
+        !engine->naturalEnd || !engine->finished || !engine->renderCount || !engine->release)
         return LIBERA_INVALID_ARGUMENT;
     auto settings = liberafx::host::LiveGameLimits{};
     if (limits) {
@@ -142,7 +149,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_live_game_create(const LiberaLiveGameLim
     }
     try {
         auto game = std::make_unique<LiberaLiveGame>();
-        game->table = *engine;
+        std::memcpy(&game->table, engine, std::min<std::size_t>(engine->structSize, sizeof(LiberaLiveGameEngine)));
         game->engine = std::make_unique<CallbackEngine>(game->table);
         game->session = liberafx::host::LiveGameSession::create(settings);
         if (!game->session) return LIBERA_INVALID_ARGUMENT;

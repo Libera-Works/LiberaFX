@@ -1,10 +1,16 @@
 # Runs the minimal adapter on a package and compares its log with the expected one (#139 parity base).
 #   cmake -DADAPTER=<exe> -DPACKAGE=<package.lfxp> -DEXPECTED=<expected.log> [-DACTUAL=<out.log>] [-DUPDATE=1] -P CompareLog.cmake
+# With -DTRANSFERRED=<package.lfxp> it runs the #141 asset override demo (--asset-override PACKAGE TRANSFERRED).
 # UPDATE=1 rewrites the expected log from this run (after an intended change in Core or the sample).
 if(NOT ACTUAL)
     set(ACTUAL "${EXPECTED}.actual")
 endif()
-execute_process(COMMAND "${ADAPTER}" "${PACKAGE}" OUTPUT_FILE "${ACTUAL}" RESULT_VARIABLE status)
+if(TRANSFERRED)
+    set(arguments --asset-override "${PACKAGE}" "${TRANSFERRED}")
+else()
+    set(arguments "${PACKAGE}")
+endif()
+execute_process(COMMAND "${ADAPTER}" ${arguments} OUTPUT_FILE "${ACTUAL}" RESULT_VARIABLE status)
 if(NOT status EQUAL 0)
     file(READ "${ACTUAL}" log)
     message(FATAL_ERROR "The minimal adapter failed (${status}) on ${PACKAGE}:\n${log}")

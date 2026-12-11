@@ -30,6 +30,7 @@ add_library(liberafx_runtime STATIC
     Core/LbFrameInputs.cpp
     Core/LbDrawPlacement.cpp
     Core/LbLiveGame.cpp
+    Core/LbAssetOverrides.cpp
     Core/LbBuiltinNodes.cpp
     Core/LbBuiltinMathNodes.cpp
     Core/LbBuiltinMatrixNodes.cpp
@@ -125,7 +126,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropGpuVerification.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp Core/LbInteropDrawDescription.cpp Core/LbInteropGpuPayload.cpp Core/LbInteropFrameInputs.cpp Core/LbInteropLiveGame.cpp
-        Core/LbInteropCustomNodes.cpp Core/LbInteropPlayback.cpp
+        Core/LbInteropAssetOverrides.cpp Core/LbInteropCustomNodes.cpp Core/LbInteropPlayback.cpp
         Core/LbInteropAdapters.cpp Core/LbInteropPreview.cpp
         Core/LbInteropParticleSprite.cpp Core/LbInteropRenderViews.cpp
         Core/LbInteropFluid.cpp Core/LbInteropGpuLayout.cpp
@@ -486,6 +487,10 @@ if(LIBERAFX_BUILD_TESTS)
         target_link_libraries(liberafx_interop_live_game_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_live_game_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
         add_test(NAME liberafx_interop_live_game_tests COMMAND liberafx_interop_live_game_tests)
+        add_executable(liberafx_interop_asset_override_tests tests/InteropAssetOverrideTests.cpp)
+        target_link_libraries(liberafx_interop_asset_override_tests PRIVATE liberafx_native)
+        target_compile_features(liberafx_interop_asset_override_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+        add_test(NAME liberafx_interop_asset_override_tests COMMAND liberafx_interop_asset_override_tests)
         add_executable(liberafx_interop_package_info_tests tests/InteropPackageInfoTests.cpp)
         target_link_libraries(liberafx_interop_package_info_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_package_info_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
@@ -510,6 +515,17 @@ if(LIBERAFX_BUILD_TESTS)
                         -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
                 endif()
             endforeach()
+            # #141: a host created after the transfer plays the transferred package; one created before keeps the asset's.
+            if(EXISTS "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuFountain.lfxp" AND
+                    EXISTS "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/adapter/GameIo.lfxp")
+                add_test(NAME liberafx_minimal_adapter_AssetOverride COMMAND "${CMAKE_COMMAND}"
+                    -DADAPTER=$<TARGET_FILE:liberafx_minimal_adapter>
+                    -DPACKAGE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuFountain.lfxp
+                    -DTRANSFERRED=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/adapter/GameIo.lfxp
+                    -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/expected/AssetOverride.log
+                    -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/minimal-adapter-AssetOverride.log
+                    -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
+            endif()
         endif()
         add_executable(liberafx_interop_package_tests tests/InteropPackageTests.cpp)
         target_link_libraries(liberafx_interop_package_tests PRIVATE liberafx_native Threads::Threads)
@@ -576,6 +592,10 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_live_game_tests tests/LiveGameTests.cpp)
     target_link_libraries(liberafx_live_game_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_live_game_tests COMMAND liberafx_live_game_tests)
+    add_executable(liberafx_asset_override_tests tests/AssetOverrideTests.cpp)
+    target_link_libraries(liberafx_asset_override_tests PRIVATE liberafx_runtime)
+    # #141: with fixtures it also lists the engine assets of compiler packages (model-draw, samples).
+    add_test(NAME liberafx_asset_override_tests COMMAND liberafx_asset_override_tests ${LIBERAFX_RUNTIME_FIXTURE_ROOT})
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         add_test(NAME liberafx_frame_inputs_fixture_tests
             COMMAND liberafx_frame_inputs_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CameraSnowFollow.lfxp")

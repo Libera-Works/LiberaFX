@@ -47,6 +47,12 @@ typedef struct LiberaLiveGameEngine {
     void(LIBERA_INTEROP_CALL* release)(void* user, uint64_t playback);
     /* 0 while the engine cannot make playbacks (its owner object is gone). May be NULL (always ready). */
     uint32_t(LIBERA_INTEROP_CALL* ready)(void* user);
+    /* #141: nonzero when the game project has the engine asset an asset override references: kind is a
+       LIBERA_ENGINE_ASSET_* value, path the UTF-8 identity as the package names it (not NUL-terminated). An override
+       naming a missing asset is refused at transfer time. Called from libera_live_game_endpoint_pump on the owner
+       thread without any library lock. May be NULL (every asset accepted), and an engine table whose structSize ends
+       before this member is accepted as if it were NULL. */
+    uint32_t(LIBERA_INTEROP_CALL* hasAsset)(void* user, uint32_t kind, const uint8_t* path, uint64_t pathLength);
 } LiberaLiveGameEngine;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaLiveGameTarget {
@@ -106,7 +112,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_disconnect_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_close(LiberaLiveGameHandle game);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_shutdown(LiberaLiveGameHandle game);
 
-/* The isolated spool endpoint: <root>/<engine in lower case>-<session>/. */
+/* The isolated spool endpoint: <root>/<engine in lower case>-<session>/. Its "asset-override" operation (#141)
+   registers transferred packages in the process's asset override registry (liberafx/LbInteropAssetOverrides.h);
+   engine must be the engine id the packages are exported for. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_live_game_endpoint_open(LiberaLiveGameHandle game,
     const uint8_t* root, uint64_t rootLength, const uint8_t* engine, uint64_t engineLength, uint32_t processId);
 /* Each frame: processes the session, answers the finished command, reads and submits the next. */
