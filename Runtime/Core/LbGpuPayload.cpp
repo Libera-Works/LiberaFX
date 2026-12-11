@@ -349,14 +349,15 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
     if (!claimed.empty()) return reader.fail("GPU containers", "a container snapshot is claimed by no program", Result::UnsupportedBinary);
 
     if (!ancestors(reader, manifest, scope) || !generatedDrawBindings(reader, manifest, render, scope)) return false;
-    // Every Field slot reads a fluid of this scope or of an ancestor scope, of the kind its contract names.
+    // Every generated slot (a Field slot or a texture slot) reads a fluid of this scope or of an ancestor scope, of the
+    // kind its output names (VolumeOutput: a Fluid 3D; the plane outputs: a Fluid 2D).
     for (const auto& program : scope.programs)
     {
         for (const auto& resource : program.resources)
         {
-            if (!resource.field) continue;
+            if (!resource.producer) continue;
             const auto& producer = *resource.producer;
-            const auto volume = resource.field->volume;
+            const auto volume = resource.output == GeneratedOutput::Volume;
             const auto local = volume
                 ? std::any_of(scope.fluids3D.begin(), scope.fluids3D.end(), [&](const auto& f) { return f.nodeId == producer; })
                 : std::any_of(scope.fluids2D.begin(), scope.fluids2D.end(), [&](const auto& f) { return f.nodeId == producer; });
@@ -364,7 +365,7 @@ auto read(Reader& reader, const ScopeJson& json, ScopePayload& scope) -> bool
                 return a.nodeId == producer && a.kind == (volume ? ProducerKind::Fluid3D : ProducerKind::Fluid2D);
             });
             if (!local && !inherited)
-                return reader.fail("programs", "a Field slot reads a fluid that is neither in this scope nor an ancestor scope",
+                return reader.fail("programs", "a generated slot reads a fluid that is neither in this scope nor an ancestor scope",
                     Result::UnsupportedBinary);
         }
     }

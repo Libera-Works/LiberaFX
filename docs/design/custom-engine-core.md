@@ -104,15 +104,17 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
 ## Rules Core applies to GPU payloads (decided 2026-12-11)
 
 Where the engines' readers differed, Core takes the stricter rule. Unknown keys are ignored; values out of range are
-an error with the JSON path (the only optional default: a renderer's `sizeScale`, 1).
+an error with the JSON path (the only optional default: a renderer's `sizeScale`, 1). An object that repeats a member
+name is malformed JSON.
 
 - A program has exactly two kernels (Spawn, Update) and one or more RenderSprite steps; Core returns every renderer.
   An engine that draws one renderer per program rejects more itself (Godot does).
 - Kernel packets: the shared interpreter's opcode table (including Ease, 48); `flowMapResourceIds` must equal the
   flow maps the packets sample; a program reads at most one Fluid 3D volume.
 - Resources: Texture2D (path or `builtin:white`, or a generated fluid output), FlowMap2D (axes and bounds required,
-  never generated), Field2D (generated, Field or Volume output; the producer must be a local or ancestor fluid of the
-  matching kind), SceneDepth (`builtin:sceneDepth`). Identities are 1..1024 bytes.
+  never generated), Field2D (generated, Field or Volume output), SceneDepth (`builtin:sceneDepth`). The producer of
+  every generated slot (Texture2D or Field2D) must be a local or ancestor fluid of the kind its output names
+  (VolumeOutput: a Fluid 3D; the plane outputs: a Fluid 2D). Identities are 1..1024 bytes.
 - Render Graph packets: output ids unique; every contract output of the renderer kind required; metaball and ribbon
   packets allow no extra outputs.
 - Targets and bounds use the draw description rules; topology draws in one program have unique node ids.

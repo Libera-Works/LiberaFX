@@ -450,6 +450,17 @@ void fluidRules()
         payload.generatedDrawBindings[0].output == GeneratedOutput::Color && payload.generatedDrawBindings[0].mainTexture);
     binding.programs = replace(binding.programs, R"("outputId":"ColorOutput")", R"("outputId":"DyeOutput")");
     rejects(binding, "main texture");
+    // A generated texture slot reads a fluid of this scope (or of an ancestor scope), like a Field slot.
+    {
+        auto texture = withPrograms(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})");
+        texture.programs = replace(texture.programs, R"("resourceAssetPaths":{})",
+            R"("resourceAssetPaths":{},"generatedResources":{"t":{"producerNodeId":")" + fluid1 + R"(","outputId":"DyeOutput"}})");
+        auto generatedTexture = ScopePayload{};
+        require(read(texture, generatedTexture) == Result::Ok && generatedTexture.programs[0].resources.size() == 1 &&
+            generatedTexture.programs[0].resources[0].output == GeneratedOutput::Dye);
+        texture.programs = replace(texture.programs, R"("t":{"producerNodeId":")" + fluid1, R"("t":{"producerNodeId":")" + row1);
+        rejects(texture, "neither in this scope nor an ancestor scope");
+    }
     // Local Field: ancestors need their parent scopes; the root is null and last.
     const auto ancestors = std::string(R"(,"ancestorProducers":[{"nodeId":")") + row1 + R"(","kind":"Fluid3D"}])";
     auto local = withPrograms(R"("automaticPlane":false}])", std::string(R"("automaticPlane":false}])") + ancestors);
