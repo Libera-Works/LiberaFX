@@ -59,6 +59,13 @@ int main(int argc, char** argv)
     auto seconds = -1.0;
     require(libera_spawnable_host_emission_window(host, 0, nullptr, 0, 0, 0, 0.5, &open, &seconds) == LIBERA_OK &&
         open == 1 && seconds == 0.5);
+    const double instance[16] = {2, 0, 0, 10, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1};
+    const double measured[6] = {-1, -1, -1, 1, 1, 1};
+    double box[6]{};
+    require(libera_draw_bounds_resolve(host, 0, 1, nullptr, nullptr, nullptr, nullptr, instance, measured, box) ==
+        LIBERA_OK && box[0] == -1.5 && box[5] == 1.5);
+    require(libera_draw_bounds_resolve(host, 3, 1, nullptr, nullptr, nullptr, nullptr, instance, measured, box) ==
+        LIBERA_INVALID_ARGUMENT);
     require(libera_spawnable_host_release(host) == LIBERA_OK);
     libera_frame_inputs_destroy(inputs);
     return 0;

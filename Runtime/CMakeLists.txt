@@ -21,6 +21,7 @@ add_library(liberafx_runtime STATIC
     Core/LbDrawDescription.cpp
     Core/LbDrawDescriptionRibbon.cpp
     Core/LbFrameInputs.cpp
+    Core/LbDrawPlacement.cpp
     Core/LbBuiltinNodes.cpp
     Core/LbBuiltinMathNodes.cpp
     Core/LbBuiltinMatrixNodes.cpp

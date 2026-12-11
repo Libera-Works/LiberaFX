@@ -68,6 +68,16 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_emissi
     LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16], uint64_t instanceId,
     double stepStart, double scopeStart, double now, uint32_t* open, double* seconds);
 
+/* Draw placement (liberafx/host/LbDrawPlacement.h). Draws of one Sort Group stack by rank, 1 mm toward the viewer
+   per rank (in host units: rank * 0.001 * unitsPerMetre). The bounds box of a draw in its instance's local space,
+   with host's coordinate basis: mode / padding / center / extent as the draw description gives them (0 Auto: measured
+   grown by padding; 1 Fixed: the box in owner's frame; 2 Camera: the box at camera with world axes). Boxes are
+   {minX, minY, minZ, maxX, maxY, maxZ}. LIBERA_INVALID_ARGUMENT when instance is singular or the box not finite. */
+enum { LIBERA_SORT_STACK_MICROMETRES = 1000 };
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_bounds_resolve(LiberaSpawnableHostHandle host,
+    uint32_t mode, double padding, const double center[3], const double extent[3], const double owner[16],
+    const double camera[3], const double instance[16], const double measured[6], double out[6]);
+
 #ifdef __cplusplus
 }
 #endif

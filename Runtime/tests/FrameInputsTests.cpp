@@ -2,6 +2,7 @@
 // and owner discontinuities, e.g. samples/CameraSnowFollow.lfxp) publishing them into a real host.
 #include "liberafx/host/LbFrameInputs.h"
 #include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/host/LbDrawPlacement.h"
 
 #include <cmath>
 #include <cstdio>
@@ -44,6 +45,32 @@ void emission()
     require(!window.open && window.seconds == 0);
     window = emissionWindow(1, 0, 2, -std::numeric_limits<double>::infinity());
     require(!window.open);
+}
+
+void placement()
+{
+    auto basis = CoordinateBasis{}; // metres, Y up
+    require(sortOffset(3, basis) == 3 * sortStackMetres);
+    auto bounds = draw::Bounds{};
+    bounds.padding = 1;
+    // Auto: the measured box grown by 1 m along each axis of an instance scaled by 2 (0.5 in instance units).
+    auto instance = HostTransform{2, 0, 0, 10, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1};
+    auto out = Box{};
+    require(resolveBounds(bounds, basis, at(0, 0, 0), {}, instance, Box{{-1, -1, -1}, {1, 1, 1}}, out));
+    require(out.min[0] == -1.5 && out.max[2] == 1.5);
+    // Fixed: a 1 m box around the owner at x = 10, seen from the instance (x = 10, scale 2): ±0.5, no padding.
+    bounds.mode = draw::BoundsMode::Fixed;
+    bounds.padding = 0;
+    bounds.extent = {1, 1, 1};
+    require(resolveBounds(bounds, basis, at(10, 0, 0), {}, instance, Box{}, out));
+    require(out.min[0] == -0.5 && out.max[0] == 0.5 && out.max[1] == 0.5);
+    // Camera: the same box around the camera.
+    bounds.mode = draw::BoundsMode::Camera;
+    require(resolveBounds(bounds, basis, at(10, 0, 0), {14, 0, 0}, instance, Box{}, out));
+    require(out.min[0] == 1.5 && out.max[0] == 2.5);
+    // A singular instance has no box.
+    instance[0] = 0;
+    require(!resolveBounds(bounds, basis, at(0, 0, 0), {}, instance, Box{}, out));
 }
 
 void rules(SpawnableHost& host)
@@ -106,6 +133,7 @@ void rules(SpawnableHost& host)
 int main(int argc, char** argv)
 {
     emission();
+    placement();
     if (argc < 2) return 0;
     auto file = std::ifstream(argv[1], std::ios::binary);
     const auto bytes = std::vector<std::uint8_t>{std::istreambuf_iterator<char>(file), {}};
