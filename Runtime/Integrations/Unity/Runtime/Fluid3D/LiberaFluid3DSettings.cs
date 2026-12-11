@@ -1,11 +1,9 @@
 using System;
-using System.Collections.Generic;
-using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // Fluid 3D (docs/design/fluid-3d.md) as the shared runtime plan (Runtime/include/liberafx/gpu/LbFluid3D.h):
-    // settings, the per-substep pass plan, stepping and the constant / node layouts of the SDK module Fluid3D.
+    // Fluid 3D (docs/design/fluid-3d.md) settings as Core read them. Core validates them, plans the passes of a substep,
+    // steps a frame and writes the constants and nodes of the SDK module Fluid3D (LbInteropFluid.h).
     internal sealed class LiberaFluid3DForceNode
     {
         internal int kind; // Fluid 2D force kinds, evaluated with three components.
@@ -71,94 +69,47 @@ namespace LiberaFx.Unity
             return settings;
         }
 
-        // Fluid3DField order; Published holds two float4 per cell.
-        internal const int Velocity = 0, VelocityScratch = 1, State = 2, StateScratch = 3, Divergence = 4, Pressure = 5,
-            PressureScratch = 6, Published = 7, FieldCount = 8;
-        // Fluid3DPass order: ..., Output, Collect, FieldGrid (kernel names of the SDK module).
-        internal const int Clear = 0, InitializeWater = 1, AdvectVelocity = 2, ApplyForces = 3, DivergencePass = 4, Jacobi = 5,
-            ProjectVelocity = 6, AdvectState = 7, Publish = 8, Output = 9, Collect = 10, FieldGrid = 11;
+        // The grids (LIBERA_FLUID_FIELD_*; Published, two float4 a cell, is NativeFluid.FieldPublished) and the Fluid3D
+        // module's kernels in LIBERA_FLUID3D_PASS_* order (10 is Collect, dispatched by the engine).
+        internal const int FieldCount = 8;
         internal static readonly string[] Kernels =
             { "Clear", "InitializeWater", "AdvectVelocity", "ApplyForces", "Divergence", "Jacobi", "ProjectVelocity", "AdvectState", "Publish", "Output", "Collect", "FieldGrid" };
 
-        /// <summary>The passes of one substep as (pass, read0, read1, write0, write1), -1 = none.</summary>
-        internal int[][] Plan()
+        /// <summary>The settings as Core reads them (LbInteropFluid.h LiberaFluid3DSettings).</summary>
+        internal unsafe NativeFluid3DSettings Native()
         {
-            var passes = new List<int[]>
+            var forceNodes = forces ?? Array.Empty<LiberaFluid3DForceNode>();
+            var world = worldForces ?? Array.Empty<LiberaFluid2DWorldForce>();
+            if (forceNodes.Length > 8 || world.Length > 4)
+                throw new InvalidOperationException("Fluid 3D has more than 8 force nodes or 4 World forces.");
+            var s = new NativeFluid3DSettings
             {
-                new[] { AdvectVelocity, Velocity, -1, VelocityScratch, -1 },
-                new[] { ApplyForces, VelocityScratch, State, Velocity, -1 },
-                new[] { DivergencePass, Velocity, State, Divergence, -1 }
+                structSize = (uint)sizeof(NativeFluid3DSettings), version = 1, model = (uint)model, width = (uint)width,
+                height = (uint)height, depth = (uint)depth, domainWidth = domainWidth, domainHeight = domainHeight,
+                domainDepth = domainDepth, pressureIterations = (uint)pressureIterations, maximumStep = maximumStep,
+                maximumSubsteps = (uint)maximumSubsteps, velocityDissipation = velocityDissipation,
+                densityDissipation = densityDissipation, buoyancy = buoyancy, vorticity = vorticity,
+                sourceEnabled = sourceEnabled ? (byte)1 : (byte)0, sourceX = sourceX, sourceY = sourceY, sourceZ = sourceZ,
+                sourceRadius = sourceRadius, sourceAmount = sourceAmount, sourceVelocityX = sourceVelocityX,
+                sourceVelocityY = sourceVelocityY, sourceVelocityZ = sourceVelocityZ, fuelBurnRate = fuelBurnRate,
+                ignitionTemperature = ignitionTemperature, heatYield = heatYield, coolingRate = coolingRate,
+                sourceTemperature = sourceTemperature, gravity = gravity, initialWaterLevel = initialWaterLevel,
+                maximumWaterSpeed = maximumWaterSpeed, colorR = colorR, colorG = colorG, colorB = colorB, colorA = colorA,
+                absorption = absorption, marchSteps = (uint)marchSteps, emission = emission, foam = foam,
+                publishThreshold = publishThreshold, forceCount = (uint)forceNodes.Length, worldForceCount = (uint)world.Length
             };
-            var water = model == 2;
-            if (!water) passes.Add(new[] { Clear, -1, -1, Pressure, -1 });
-            var pressure = Pressure;
-            var scratch = PressureScratch;
-            // Water warm-starts from Pressure, so its count is rounded up to end there.
-            var iterations = water ? (pressureIterations + 1) & ~1 : pressureIterations;
-            for (var index = 0; index < iterations; index++)
+            for (var index = 0; index < forceNodes.Length; ++index)
             {
-                passes.Add(new[] { Jacobi, pressure, Divergence, scratch, -1 });
-                (pressure, scratch) = (scratch, pressure);
+                var node = forceNodes[index];
+                var w = s.forces + index * 12;
+                w[0] = (uint)node.kind; w[1] = LiberaFluid2DSettings.U(node.x); w[2] = LiberaFluid2DSettings.U(node.y);
+                w[3] = LiberaFluid2DSettings.U(node.z); w[4] = LiberaFluid2DSettings.U(node.strength);
+                w[5] = LiberaFluid2DSettings.U(node.frequency); w[6] = (uint)node.seed; w[7] = (uint)node.octaves;
+                w[8] = (uint)node.inputA; w[9] = (uint)node.inputB; w[10] = LiberaFluid2DSettings.U(node.roughness);
+                w[11] = LiberaFluid2DSettings.U(node.animationSpeed);
             }
-            passes.Add(new[] { ProjectVelocity, Velocity, pressure, VelocityScratch, -1 });
-            passes.Add(new[] { AdvectState, State, VelocityScratch, StateScratch, -1 });
-            passes.Add(new[] { Publish, VelocityScratch, StateScratch, Velocity, State });
-            passes.Add(new[] { Output, Velocity, State, Published, -1 });
-            return passes.ToArray();
-        }
-
-        internal double MaximumStableStep()
-        {
-            if (model != 2) return maximumStep;
-            return Math.Min(maximumStep, .4 / (maximumWaterSpeed * (width / (double)domainWidth + height / (double)domainHeight +
-                depth / (double)domainDepth)));
-        }
-
-        /// <summary>Substeps and their length for one frame delta (none for zero).</summary>
-        internal void Frame(double delta, out int substeps, out float stepDelta, out double discarded)
-        {
-            substeps = 0; stepDelta = 0; discarded = 0;
-            if (double.IsNaN(delta) || double.IsInfinity(delta) || delta < 0) throw new ArgumentOutOfRangeException(nameof(delta));
-            if (delta == 0) return;
-            var step = MaximumStableStep();
-            var duration = Math.Min(delta, step * maximumSubsteps);
-            substeps = (int)Math.Min(maximumSubsteps, Math.Max(1, Math.Ceiling(duration / step)));
-            stepDelta = (float)(duration / substeps);
-            discarded = delta - duration;
-        }
-
-        /// <summary>The module constants (float4 each), as makeFluid3DConstants.</summary>
-        internal void Constants(ComputeShader compute, float delta, double time)
-        {
-            compute.SetVector("_Grid", new Vector4(width, height, depth, delta));
-            compute.SetVector("_Domain", new Vector4(domainWidth, domainHeight, domainDepth, vorticity));
-            compute.SetVector("_Motion", new Vector4(velocityDissipation, densityDissipation, buoyancy, sourceEnabled ? 1 : 0));
-            compute.SetVector("_Source", new Vector4(sourceX, sourceY, sourceZ, sourceRadius));
-            compute.SetVector("_SourceVelocity", new Vector4(sourceVelocityX, sourceVelocityY, sourceVelocityZ, sourceAmount));
-            compute.SetVector("_Model", new Vector4(model, gravity, initialWaterLevel, sourceTemperature));
-            compute.SetVector("_Reaction", new Vector4(fuelBurnRate, ignitionTemperature, heatYield, coolingRate));
-            compute.SetVector("_Color", new Vector4(colorR, colorG, colorB, colorA));
-            compute.SetVector("_Time", new Vector4((float)(Math.Max(time, 0) % 4096), forces.Length, worldForces.Length, maximumWaterSpeed));
-        }
-
-        /// <summary>The Nodes buffer, as makeFluid3DNodes: four float4 per force node, then one per World force.</summary>
-        internal Vector4[] Nodes()
-        {
-            var nodes = new Vector4[8 * 4 + 4];
-            for (var index = 0; index < forces.Length; index++)
-            {
-                var node = forces[index];
-                var output = node.kind < 3 || node.kind >= 7;
-                foreach (var other in forces)
-                    if (other.inputA == index + 1 || other.inputB == index + 1) output = false;
-                nodes[index * 4] = new Vector4(node.kind, node.x, node.y, node.z);
-                nodes[index * 4 + 1] = new Vector4(node.frequency, node.seed, node.octaves, node.roughness);
-                nodes[index * 4 + 2] = new Vector4(node.animationSpeed, node.inputA, node.inputB, output ? 1 : 0);
-                nodes[index * 4 + 3] = new Vector4(node.strength, 0, 0, 0);
-            }
-            for (var index = 0; index < worldForces.Length; index++)
-                nodes[32 + index] = new Vector4(worldForces[index].fieldIndex, worldForces[index].output, worldForces[index].strength, 0);
-            return nodes;
+            LiberaFluid2DSettings.WorldForces(world, s.worldForces);
+            return s;
         }
     }
 

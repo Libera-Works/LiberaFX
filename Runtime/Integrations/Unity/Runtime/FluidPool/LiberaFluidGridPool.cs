@@ -1,20 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 
 namespace LiberaFx.Unity
 {
-    // Fluid grid preallocation and pooling (#123, docs/design/fluid-prealloc.md): a mirror of
-    // Runtime/include/liberafx/gpu/LbFluidGridPool.h. Same key, 144 bytes per cell, rules and counters:
-    //  - Acquire: an idle set of the same key is reused; else a new set is allocated when live + idle + new
-    //    fits the capacity (idle sets of other keys are destroyed oldest first to make room); else Dropped.
-    //  - Release: the set becomes idle; idle memory is kept within the idle limit and the capacity.
-    //  - Prewarm: allocates until `count` idle sets of the key exist; never evicts, stops at the limits.
-    //  - Capacity 0 = unlimited. The idle limit defaults to 256 MiB.
+    // Fluid grid preallocation and pooling (#123, docs/design/fluid-prealloc.md): Core's grid pool
+    // (liberafx/gpu/LbFluidGridPool.h through LbInteropFluid.h) decides reuse, prewarm, the memory cap and the idle limit;
+    // Unity allocates and destroys the grid sets it asks for. Grids are named to Core by a 64-bit token.
     internal enum LiberaFluidGridKind { Fluid2D = 0, Fluid3D = 1 }
 
     internal readonly struct LiberaFluidGridKey : IEquatable<LiberaFluidGridKey>
     {
-        internal const long BytesPerCell = 144;
         internal readonly LiberaFluidGridKind kind;
         internal readonly int width, height, depth;
 
@@ -24,7 +21,8 @@ namespace LiberaFx.Unity
         }
 
         internal long Cells => (long)width * height * depth;
-        internal long Bytes => Cells * BytesPerCell;
+        internal NativeFluidGridKey Native => new NativeFluidGridKey
+            { kind = (uint)kind, width = (uint)width, height = (uint)height, depth = (uint)depth };
         public bool Equals(LiberaFluidGridKey other) =>
             kind == other.kind && width == other.width && height == other.height && depth == other.depth;
         public override bool Equals(object obj) => obj is LiberaFluidGridKey other && Equals(other);
@@ -46,120 +44,150 @@ namespace LiberaFx.Unity
             $"allocations {allocations}, reuses {reuses}, drops {drops}, evictions {evictions}, live {live} ({liveBytes} B), idle {idle} ({idleBytes} B)";
     }
 
-    internal sealed class LiberaFluidGridPool<TGrid> where TGrid : class
+    /// <summary>One Core grid pool whose grid sets are Unity objects (main thread only).</summary>
+    internal sealed class LiberaFluidGridPool
     {
-        private struct Entry { internal LiberaFluidGridKey key; internal TGrid grid; }
-
         internal const long DefaultIdleLimit = 256L * 1024 * 1024;
-        private readonly LinkedList<Entry> idle = new LinkedList<Entry>(); // oldest first
-        private LiberaFxFluidPoolStatistics statistics;
+        private static readonly NativeFluid.GridAllocate allocateCallback = AllocateCallback;
+        private static readonly NativeFluid.GridDestroy destroyCallback = DestroyCallback;
+
+        private readonly Func<LiberaFluidGridKey, LiberaFluidGrid> allocate;
+        private readonly Action<LiberaFluidGrid> destroy;
+        private readonly Dictionary<ulong, LiberaFluidGrid> grids = new Dictionary<ulong, LiberaFluidGrid>();
+        private readonly GCHandle self;
+        private readonly IntPtr pool;
+        private ulong nextToken = 1;
         private long capacity, idleLimit = DefaultIdleLimit;
+        private Exception pending;
+
+        internal LiberaFluidGridPool(Func<LiberaFluidGridKey, LiberaFluidGrid> allocate, Action<LiberaFluidGrid> destroy)
+        {
+            this.allocate = allocate;
+            this.destroy = destroy;
+            self = GCHandle.Alloc(this);
+            NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_create(Marshal.GetFunctionPointerForDelegate(allocateCallback),
+                Marshal.GetFunctionPointerForDelegate(destroyCallback), GCHandle.ToIntPtr(self), out pool), "libera_fluid_grid_pool_create");
+            ApplyLimits();
+        }
 
         internal long Capacity => capacity;
         internal long IdleLimit => idleLimit;
+
         internal LiberaFxFluidPoolStatistics Statistics
         {
-            get { var value = statistics; value.capacityBytes = capacity; value.idleLimitBytes = idleLimit; return value; }
-        }
-
-        internal void SetCapacity(long bytes, Action<TGrid> destroy) { capacity = Math.Max(0, bytes); EnforceIdle(destroy); }
-        internal void SetIdleLimit(long bytes, Action<TGrid> destroy) { idleLimit = Math.Max(0, bytes); EnforceIdle(destroy); }
-
-        internal LiberaFluidGridAcquire Acquire(LiberaFluidGridKey key, out TGrid grid, Func<LiberaFluidGridKey, TGrid> allocate, Action<TGrid> destroy)
-        {
-            var bytes = key.Bytes;
-            for (var node = idle.Last; node != null; node = node.Previous)
+            get
             {
-                if (!node.Value.key.Equals(key)) continue;
-                grid = node.Value.grid;
-                idle.Remove(node);
-                statistics.idleBytes -= bytes;
-                statistics.idle--;
-                AddLive(bytes);
-                statistics.reuses++;
-                return LiberaFluidGridAcquire.Reused;
+                var native = new NativeFluidGridPoolStatistics { structSize = (uint)Marshal.SizeOf<NativeFluidGridPoolStatistics>() };
+                NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_statistics(pool, ref native), "libera_fluid_grid_pool_statistics");
+                return new LiberaFxFluidPoolStatistics
+                {
+                    allocations = (long)native.allocations, reuses = (long)native.reuses, drops = (long)native.drops,
+                    evictions = (long)native.evictions, liveBytes = (long)native.liveBytes, idleBytes = (long)native.idleBytes,
+                    live = (int)native.live, idle = (int)native.idle, capacityBytes = capacity, idleLimitBytes = idleLimit
+                };
             }
-            while (capacity != 0 && idle.Count != 0 && !Fits(bytes)) EvictOldest(destroy);
-            if (capacity != 0 && !Fits(bytes))
+        }
+
+        internal void SetCapacity(long bytes) { capacity = Math.Max(0, bytes); ApplyLimits(); }
+        internal void SetIdleLimit(long bytes) { idleLimit = Math.Max(0, bytes); ApplyLimits(); }
+
+        internal LiberaFluidGridAcquire Acquire(LiberaFluidGridKey key, out LiberaFluidGrid grid)
+        {
+            var native = key.Native;
+            var result = NativeFluid.libera_fluid_grid_pool_acquire(pool, ref native, out var token, out var outcome);
+            Rethrow();
+            NativeFluid.Require(result, "libera_fluid_grid_pool_acquire");
+            grid = null;
+            if (outcome != NativeFluid.GridReused && outcome != NativeFluid.GridAllocated)
+                return outcome == NativeFluid.GridDropped ? LiberaFluidGridAcquire.Dropped : LiberaFluidGridAcquire.Failed;
+            grid = grids[token];
+            return outcome == NativeFluid.GridReused ? LiberaFluidGridAcquire.Reused : LiberaFluidGridAcquire.Allocated;
+        }
+
+        internal void Release(LiberaFluidGridKey key, LiberaFluidGrid grid)
+        {
+            var native = key.Native;
+            NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_release(pool, ref native, Token(grid)), "libera_fluid_grid_pool_release");
+            Rethrow();
+        }
+
+        /// <summary>A live set the engine destroyed itself instead of returning it.</summary>
+        internal void Forget(LiberaFluidGridKey key, LiberaFluidGrid grid)
+        {
+            grids.Remove(Token(grid));
+            var native = key.Native;
+            NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_forget(pool, ref native), "libera_fluid_grid_pool_forget");
+        }
+
+        internal int Prewarm(LiberaFluidGridKey key, int count)
+        {
+            var native = key.Native;
+            var result = NativeFluid.libera_fluid_grid_pool_prewarm(pool, ref native, (uint)Math.Max(0, count), out var idle);
+            Rethrow();
+            NativeFluid.Require(result, "libera_fluid_grid_pool_prewarm");
+            return (int)idle;
+        }
+
+        internal void Trim()
+        {
+            NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_trim(pool), "libera_fluid_grid_pool_trim");
+            Rethrow();
+        }
+
+        private void ApplyLimits()
+        {
+            NativeFluid.Require(NativeFluid.libera_fluid_grid_pool_set_limits(pool, (ulong)capacity, (ulong)idleLimit),
+                "libera_fluid_grid_pool_set_limits");
+            Rethrow();
+        }
+
+        private ulong Token(LiberaFluidGrid grid)
+        {
+            foreach (var pair in grids)
+                if (ReferenceEquals(pair.Value, grid)) return pair.Key;
+            throw new InvalidOperationException("The fluid grid set does not belong to this pool.");
+        }
+
+        private void Rethrow()
+        {
+            if (pending == null) return;
+            var error = pending;
+            pending = null;
+            ExceptionDispatchInfo.Capture(error).Throw();
+        }
+
+        private static LiberaFluidGridPool From(IntPtr context) =>
+            context == IntPtr.Zero ? null : GCHandle.FromIntPtr(context).Target as LiberaFluidGridPool;
+
+        [AOT.MonoPInvokeCallback(typeof(NativeFluid.GridAllocate))]
+        private static uint AllocateCallback(IntPtr context, ref NativeFluidGridKey key, out ulong token)
+        {
+            token = 0;
+            var owner = From(context);
+            if (owner == null) return 0;
+            try
             {
-                grid = null;
-                statistics.drops++;
-                return LiberaFluidGridAcquire.Dropped;
+                var grid = owner.allocate(new LiberaFluidGridKey((LiberaFluidGridKind)key.kind, (int)key.width, (int)key.height, (int)key.depth));
+                if (grid == null) return 0;
+                token = owner.nextToken++;
+                owner.grids.Add(token, grid);
+                return 1;
             }
-            grid = allocate(key);
-            if (grid == null) return LiberaFluidGridAcquire.Failed;
-            AddLive(bytes);
-            statistics.allocations++;
-            return LiberaFluidGridAcquire.Allocated;
-        }
-
-        internal void Release(LiberaFluidGridKey key, TGrid grid, Action<TGrid> destroy)
-        {
-            RemoveLive(key.Bytes);
-            idle.AddLast(new Entry { key = key, grid = grid });
-            statistics.idleBytes += key.Bytes;
-            statistics.idle++;
-            EnforceIdle(destroy);
-        }
-
-        /// <summary>A live set destroyed instead of returned.</summary>
-        internal void Forget(LiberaFluidGridKey key) => RemoveLive(key.Bytes);
-
-        internal int Prewarm(LiberaFluidGridKey key, int count, Func<LiberaFluidGridKey, TGrid> allocate)
-        {
-            var bytes = key.Bytes;
-            var have = IdleCount(key);
-            while (have < count)
+            catch (Exception error)
             {
-                if (capacity != 0 && !Fits(bytes)) break;
-                if (idleLimit != 0 && statistics.idleBytes + bytes > idleLimit) break;
-                var grid = allocate(key);
-                if (grid == null) break;
-                idle.AddLast(new Entry { key = key, grid = grid });
-                statistics.idleBytes += bytes;
-                statistics.idle++;
-                statistics.allocations++;
-                have++;
+                owner.pending ??= error;
+                return 0;
             }
-            return have;
         }
 
-        internal void Trim(Action<TGrid> destroy)
+        [AOT.MonoPInvokeCallback(typeof(NativeFluid.GridDestroy))]
+        private static void DestroyCallback(IntPtr context, ulong token)
         {
-            while (idle.Count != 0) EvictOldest(destroy);
-        }
-
-        internal int IdleCount(LiberaFluidGridKey key)
-        {
-            var count = 0;
-            foreach (var entry in idle) if (entry.key.Equals(key)) count++;
-            return count;
-        }
-
-        private bool Fits(long bytes) => statistics.liveBytes + statistics.idleBytes + bytes <= capacity;
-        private void AddLive(long bytes) { statistics.liveBytes += bytes; statistics.live++; }
-        private void RemoveLive(long bytes)
-        {
-            statistics.liveBytes -= Math.Min(bytes, statistics.liveBytes);
-            if (statistics.live != 0) statistics.live--;
-        }
-
-        private void EvictOldest(Action<TGrid> destroy)
-        {
-            var entry = idle.First.Value;
-            idle.RemoveFirst();
-            statistics.idleBytes -= entry.key.Bytes;
-            statistics.idle--;
-            statistics.evictions++;
-            destroy(entry.grid);
-        }
-
-        private void EnforceIdle(Action<TGrid> destroy)
-        {
-            while (idle.Count != 0 &&
-                ((idleLimit != 0 && statistics.idleBytes > idleLimit) ||
-                    (capacity != 0 && statistics.liveBytes + statistics.idleBytes > capacity)))
-                EvictOldest(destroy);
+            var owner = From(context);
+            if (owner == null || !owner.grids.TryGetValue(token, out var grid)) return;
+            owner.grids.Remove(token);
+            try { owner.destroy(grid); }
+            catch (Exception error) { owner.pending ??= error; }
         }
     }
 }

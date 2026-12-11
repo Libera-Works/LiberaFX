@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
     }
 
     // Fluid 2D settings (liberafx/gpu/LbFluid2D.h Fluid2DSettings) as Core read and checked them
-    // (libera_gpu_payload_fluid2d_settings).
+    // (libera_gpu_payload_fluid2d_settings). Core plans and steps them (Native(), LbInteropFluid.h).
     internal sealed class LiberaFluid2DSettings
     {
         public int version = 1, width, height, pressureIterations, maximumSubsteps;
@@ -41,12 +41,46 @@ namespace LiberaFx.Unity
         internal LiberaFluid2DForceNode[] forces = Array.Empty<LiberaFluid2DForceNode>();
         internal LiberaFluid2DWorldForce[] worldForces = Array.Empty<LiberaFluid2DWorldForce>();
 
-        internal double MaximumStableStep()
+        /// <summary>The settings as Core reads them (LbInteropFluid.h LiberaFluid2DSettings).</summary>
+        internal unsafe NativeFluid2DSettings Native()
         {
-            if (ModelId != 1 && ModelId != 2) return maximumStep;
-            var speed = (double)maximumWaterSpeed;
-            if (ModelId == 2) speed += Math.Sqrt((double)gravity * initialWaterDepth * 16);
-            return Math.Min(maximumStep, .4 / (speed * (width / (double)domainWidth + height / (double)domainHeight)));
+            var forceNodes = forces ?? Array.Empty<LiberaFluid2DForceNode>();
+            var world = worldForces ?? Array.Empty<LiberaFluid2DWorldForce>();
+            if (forceNodes.Length > 8 || world.Length > 4)
+                throw new InvalidOperationException("Fluid 2D has more than 8 force nodes or 4 World forces.");
+            var s = new NativeFluid2DSettings
+            {
+                structSize = (uint)sizeof(NativeFluid2DSettings), version = (uint)version, width = (uint)width, height = (uint)height,
+                domainWidth = domainWidth, domainHeight = domainHeight, pressureIterations = (uint)pressureIterations,
+                maximumStep = maximumStep, maximumSubsteps = (uint)maximumSubsteps, velocityDissipation = velocityDissipation,
+                densityDissipation = densityDissipation, sourceEnabled = sourceEnabled ? (byte)1 : (byte)0, sourceX = sourceX,
+                sourceY = sourceY, sourceRadius = sourceRadius, sourceDensity = sourceDensity, sourceVelocityX = sourceVelocityX,
+                sourceVelocityY = sourceVelocityY, buoyancy = buoyancy, vorticity = vorticity, model = (uint)ModelId,
+                gravity = gravity, initialWaterDepth = initialWaterDepth, maximumWaterSpeed = maximumWaterSpeed,
+                fuelBurnRate = fuelBurnRate, ignitionTemperature = ignitionTemperature, heatYield = heatYield,
+                coolingRate = coolingRate, sourceTemperature = sourceTemperature, forceCount = (uint)forceNodes.Length,
+                worldForceCount = (uint)world.Length, colorR = colorR, colorG = colorG, colorB = colorB, colorA = colorA
+            };
+            for (var index = 0; index < forceNodes.Length; ++index)
+            {
+                var node = forceNodes[index];
+                var w = s.forces + index * 11;
+                w[0] = (uint)node.kind; w[1] = U(node.x); w[2] = U(node.y); w[3] = U(node.strength); w[4] = U(node.frequency);
+                w[5] = (uint)node.seed; w[6] = (uint)node.octaves; w[7] = (uint)node.inputA; w[8] = (uint)node.inputB;
+                w[9] = U(node.roughness); w[10] = U(node.animationSpeed);
+            }
+            WorldForces(world, s.worldForces);
+            return s;
+        }
+
+        internal static unsafe void WorldForces(LiberaFluid2DWorldForce[] world, uint* words)
+        {
+            for (var index = 0; index < world.Length; ++index)
+            {
+                words[index * 3] = (uint)world[index].fieldIndex;
+                words[index * 3 + 1] = (uint)world[index].output;
+                words[index * 3 + 2] = U(world[index].strength);
+            }
         }
 
         internal static unsafe LiberaFluid2DSettings FromCore(NativeGpuFluid2DSettings s)
@@ -86,5 +120,6 @@ namespace LiberaFx.Unity
         }
 
         internal static float F(uint word) => BitConverter.Int32BitsToSingle((int)word);
+        internal static uint U(float value) => (uint)BitConverter.SingleToInt32Bits(value);
     }
 }

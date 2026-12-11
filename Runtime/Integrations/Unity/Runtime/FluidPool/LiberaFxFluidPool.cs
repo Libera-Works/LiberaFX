@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 
@@ -24,16 +23,16 @@ namespace LiberaFx.Unity
     /// process-wide pool: a stopped fluid returns its grids, the next play of the same size reuses them, and
     /// <see cref="Prewarm"/> allocates them at load time so the first play does not allocate. The capacity is the
     /// runtime profile's fluidMemoryMiB (none = unlimited); idle grids are kept within 256 MiB until <see cref="Trim"/>.
-    /// Main thread only.
+    /// Core's grid pool (LbInteropFluid.h) applies those rules; Unity allocates the grid sets. Main thread only.
     /// </summary>
     public static class LiberaFxFluidPool
     {
-        private static readonly LiberaFluidGridPool<LiberaFluidGrid> pool = new LiberaFluidGridPool<LiberaFluidGrid>();
-        private static readonly Action<LiberaFluidGrid> destroy = Destroy;
-        private static readonly Func<LiberaFluidGridKey, LiberaFluidGrid> allocate = Allocate;
+        private static LiberaFluidGridPool pool;
         private static bool hooked, dropWarned;
 
-        public static LiberaFxFluidPoolStatistics Statistics => pool.Statistics;
+        private static LiberaFluidGridPool Pool => pool ??= new LiberaFluidGridPool(Allocate, Destroy);
+
+        public static LiberaFxFluidPoolStatistics Statistics => Pool.Statistics;
 
         /// <summary>
         /// Allocates idle grids for every Fluid 2D / Fluid 3D node of the package (root and templates), `copies` sets
@@ -53,28 +52,28 @@ namespace LiberaFx.Unity
             var counts = new Dictionary<LiberaFluidGridKey, int>();
             foreach (var key in keys) counts[key] = (counts.TryGetValue(key, out var count) ? count : 0) + Math.Max(0, copies);
             var ready = 0;
-            foreach (var pair in counts) ready += pool.Prewarm(pair.Key, pair.Value, allocate);
+            foreach (var pair in counts) ready += Pool.Prewarm(pair.Key, pair.Value);
             return ready;
         }
 
         /// <summary>Destroys every idle grid set (level unload, memory pressure). Live fluids keep theirs.</summary>
-        public static void Trim() => pool.Trim(destroy);
+        public static void Trim() => Pool.Trim();
 
         /// <summary>Overrides the idle limit in bytes (0 = unlimited); the default is 256 MiB.</summary>
-        public static void SetIdleLimit(long bytes) => pool.SetIdleLimit(bytes, destroy);
+        public static void SetIdleLimit(long bytes) => Pool.SetIdleLimit(bytes);
 
         internal static LiberaFluidGrid Acquire(LiberaFluidGridKey key)
         {
             Hook();
             RefreshCapacity();
-            switch (pool.Acquire(key, out var grid, allocate, destroy))
+            switch (Pool.Acquire(key, out var grid))
             {
                 case LiberaFluidGridAcquire.Reused:
                     return PrepareReused(grid) ? grid : Replace(key, grid);
                 case LiberaFluidGridAcquire.Allocated:
                     return grid;
                 case LiberaFluidGridAcquire.Dropped:
-                    var message = "LIBERA FX: a " + key + " fluid exceeds the fluid memory cap (" + pool.Capacity / (1024 * 1024) +
+                    var message = "LIBERA FX: a " + key + " fluid exceeds the fluid memory cap (" + Pool.Capacity / (1024 * 1024) +
                         " MiB, profile fluidMemoryMiB); it does not run.";
                     if (!dropWarned) Debug.LogWarning(message);
                     dropWarned = true;
@@ -87,18 +86,15 @@ namespace LiberaFx.Unity
         internal static void Release(LiberaFluidGridKey key, LiberaFluidGrid grid)
         {
             if (grid == null) return;
-            pool.Release(key, grid, destroy);
+            Pool.Release(key, grid);
         }
 
         private static LiberaFluidGrid Replace(LiberaFluidGridKey key, LiberaFluidGrid lost)
         {
-            // A reused texture lost its contents (device reset): destroy the set and allocate a fresh one.
+            // A reused texture lost its contents (device reset): destroy the set, tell the pool, and acquire again.
             Destroy(lost);
-            pool.Forget(key);
-            var grid = Allocate(key) ?? throw new InvalidOperationException("Could not allocate the " + key + " fluid grids.");
-            pool.Release(key, grid, destroy);
-            pool.Acquire(key, out grid, allocate, destroy);
-            return grid;
+            Pool.Forget(key, lost);
+            return Acquire(key);
         }
 
         private static bool PrepareReused(LiberaFluidGrid grid)
@@ -114,7 +110,7 @@ namespace LiberaFx.Unity
             var tier = LiberaFxRuntimeProfile.Tier(default);
             var mib = LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.FluidMemoryMiB, tier, 0);
             var bytes = mib >= long.MaxValue / (1024 * 1024) ? 0 : (long)mib * 1024 * 1024;
-            if (bytes != pool.Capacity) pool.SetCapacity(bytes, destroy);
+            if (bytes != Pool.Capacity) Pool.SetCapacity(bytes);
         }
 
         private static void Hook()
@@ -137,7 +133,7 @@ namespace LiberaFx.Unity
                 {
                     grid.buffers = new ComputeBuffer[LiberaFluid3DSettings.FieldCount];
                     for (var index = 0; index < grid.buffers.Length; index++)
-                        grid.buffers[index] = new ComputeBuffer(index == LiberaFluid3DSettings.Published ? cells * 2 : cells, 16, ComputeBufferType.Structured);
+                        grid.buffers[index] = new ComputeBuffer(index == NativeFluid.FieldPublished ? cells * 2 : cells, 16, ComputeBufferType.Structured);
                     return grid;
                 }
                 grid.buffers = new ComputeBuffer[7];
@@ -192,37 +188,46 @@ namespace LiberaFx.Unity
             else UnityEngine.Object.DestroyImmediate(value);
         }
 
-        // The package's fluid grid keys: each fluidPrograms / fluid3DPrograms entry of the root and every template.
+        // The package's fluid grid keys: each Fluid 2D / Fluid 3D of the root and every template, as Core reads the
+        // scope's GPU payload (libera_gpu_payload_read).
         private static List<LiberaFluidGridKey> ReadKeys(byte[] packageBytes)
         {
             var keys = new List<LiberaFluidGridKey>();
             using (var host = new NativeSpawnableHost(packageBytes))
             {
-                if (host.GetRootPayload(SpawnableTemplatePayloadKind.GpuPrograms, out var root) == NativeResult.Ok) AddKeys(root, keys);
+                AddKeys(Payload(host, null, SpawnableTemplatePayloadKind.GpuContainers), Payload(host, null, SpawnableTemplatePayloadKind.GpuPrograms),
+                    Payload(host, null, SpawnableTemplatePayloadKind.RenderConfiguration), keys);
                 if (host.GetTemplateCount(out var count) != NativeResult.Ok) return keys;
                 for (ulong index = 0; index < count; ++index)
-                    if (host.GetTemplateId(index, out var id) == NativeResult.Ok &&
-                        host.GetTemplatePayload(id, SpawnableTemplatePayloadKind.GpuPrograms, out var payload) == NativeResult.Ok)
-                        AddKeys(payload, keys);
+                    if (host.GetTemplateId(index, out var id) == NativeResult.Ok)
+                        AddKeys(Payload(host, id, SpawnableTemplatePayloadKind.GpuContainers), Payload(host, id, SpawnableTemplatePayloadKind.GpuPrograms),
+                            Payload(host, id, SpawnableTemplatePayloadKind.RenderConfiguration), keys);
             }
             return keys;
         }
 
-        private static void AddKeys(byte[] payload, List<LiberaFluidGridKey> keys)
+        private static byte[] Payload(NativeSpawnableHost host, byte[] template, SpawnableTemplatePayloadKind kind)
         {
-            if (payload == null || payload.Length == 0) return;
-            var manifest = JsonUtility.FromJson<GridManifest>(Encoding.UTF8.GetString(payload));
-            if (manifest == null) return;
-            foreach (var fluid in manifest.fluidPrograms ?? Array.Empty<GridProgram>())
-                if (fluid?.settings != null && fluid.settings.width > 0 && fluid.settings.height > 0)
-                    keys.Add(new LiberaFluidGridKey(LiberaFluidGridKind.Fluid2D, fluid.settings.width, fluid.settings.height));
-            foreach (var volume in manifest.fluid3DPrograms ?? Array.Empty<GridProgram>())
-                if (volume?.settings != null && volume.settings.width > 0 && volume.settings.height > 0 && volume.settings.depth > 0)
-                    keys.Add(new LiberaFluidGridKey(LiberaFluidGridKind.Fluid3D, volume.settings.width, volume.settings.height, volume.settings.depth));
+            var result = template == null ? host.GetRootPayload(kind, out var bytes) : host.GetTemplatePayload(template, kind, out bytes);
+            return result == NativeResult.Ok ? bytes : null;
         }
 
-        [Serializable] private sealed class GridManifest { public GridProgram[] fluidPrograms, fluid3DPrograms; }
-        [Serializable] private sealed class GridProgram { public GridSettings settings; }
-        [Serializable] private sealed class GridSettings { public int width, height, depth; }
+        private static void AddKeys(byte[] containers, byte[] programs, byte[] render, List<LiberaFluidGridKey> keys)
+        {
+            if (programs == null || programs.Length == 0) return;
+            using (var payload = NativeGpuPayload.Read(containers, programs, render))
+            {
+                for (var index = 0u; index < payload.Info.fluid2DCount; ++index)
+                {
+                    var settings = payload.Fluid2DSettings(index);
+                    keys.Add(new LiberaFluidGridKey(LiberaFluidGridKind.Fluid2D, (int)settings.width, (int)settings.height));
+                }
+                for (var index = 0u; index < payload.Info.fluid3DCount; ++index)
+                {
+                    var settings = payload.Fluid3DSettings(index);
+                    keys.Add(new LiberaFluidGridKey(LiberaFluidGridKind.Fluid3D, (int)settings.width, (int)settings.height, (int)settings.depth));
+                }
+            }
+        }
     }
 }

@@ -10,9 +10,10 @@ namespace LiberaFx.Unity
     /// Fields, the ray-marched volume (Resources/LiberaFluid3DVolume.shader) drawn per camera from two 3D textures
     /// (LiberaFluid3DVolumeSource, §5.1: the copy of Published after every step, or an engine Texture3D), the Published
     /// grid that GPU particles sample (VolumeOutput) and the Collect table for World Field publication.
-    /// Spaces: domain metres [0, Domain] (y up); domainToWorld places it in Unity's world.
+    /// Spaces: domain metres [0, Domain] (y up); domainToWorld places it in Unity's world. Core validates the settings,
+    /// plans the passes, splits a frame into substeps and writes the constants and nodes (LbInteropFluid.h).
     /// </summary>
-    internal sealed class LiberaFluid3DInstance : IDisposable, ILiberaGpuVolumeFieldSource
+    internal sealed unsafe class LiberaFluid3DInstance : IDisposable, ILiberaGpuVolumeFieldSource
     {
         static readonly int DomainToHostId = Shader.PropertyToID("_DomainToHost"),
             ViewProjectionId = Shader.PropertyToID("_ViewProjection"), PreViewTranslationId = Shader.PropertyToID("_PreViewTranslation"),
@@ -21,10 +22,17 @@ namespace LiberaFx.Unity
         static readonly int Read0Id = Shader.PropertyToID("_Read0"), Read1Id = Shader.PropertyToID("_Read1"),
             Write0Id = Shader.PropertyToID("_Write0"), Write1Id = Shader.PropertyToID("_Write1"), NodesId = Shader.PropertyToID("_Nodes"),
             CellsId = Shader.PropertyToID("_Cells"), WorldFieldDataId = Shader.PropertyToID("_WorldFieldData");
+        // The module constants in LiberaFluid3DConstants order.
+        static readonly int[] ConstantIds =
+        {
+            Shader.PropertyToID("_Grid"), Shader.PropertyToID("_Domain"), Shader.PropertyToID("_Motion"), Shader.PropertyToID("_Source"),
+            Shader.PropertyToID("_SourceVelocity"), Shader.PropertyToID("_Model"), Shader.PropertyToID("_Reaction"),
+            Shader.PropertyToID("_Color"), Shader.PropertyToID("_Time")
+        };
 
         readonly LiberaFluid3DSettings settings;
         readonly Transform owner;
-        readonly int[][] plan;
+        readonly NativeFluidDispatch[] plan;
         readonly int[] kernels = new int[LiberaFluid3DSettings.Kernels.Length];
         readonly LiberaFxRenderStatisticsCounter memoryCounter;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
@@ -52,7 +60,7 @@ namespace LiberaFx.Unity
         internal bool UsesWorldFields => settings.worldForces.Length != 0;
         internal int LastSubsteps { get; private set; }
         internal double SimulationTime => simulationTime;
-        public ComputeBuffer Published => fields?[LiberaFluid3DSettings.Published];
+        public ComputeBuffer Published => fields?[NativeFluid.FieldPublished];
         internal LiberaFluid3DSettings Settings => settings;
         internal Matrix4x4 DomainToWorld => domainToWorld;
 
@@ -78,7 +86,9 @@ namespace LiberaFx.Unity
             DrawRows = prepared.drawMatrixRowNodeBytes;
             FieldSource = prepared.fieldSource;
             settings = prepared.settings;
-            plan = settings.Plan();
+            var native = settings.Native();
+            NativeFluid.Require(NativeFluid.libera_fluid3d_validate(ref native), "libera_fluid3d_validate");
+            plan = NativeFluid.Plan(native);
             memoryCounter = statistics;
             try
             {
@@ -94,7 +104,10 @@ namespace LiberaFx.Unity
                 grid = LiberaFxFluidPool.Acquire(gridKey);
                 fields = grid.buffers;
                 nodes = new ComputeBuffer(36, 16, ComputeBufferType.Structured);
-                nodes.SetData(settings.Nodes());
+                NativeFluid.Require(NativeFluid.libera_fluid3d_nodes(ref native, out var nodeVectors), "libera_fluid3d_nodes");
+                var nodeData = new Vector4[36];
+                for (var index = 0; index < nodeData.Length; index++) nodeData[index] = Vector(nodeVectors.vectors, index);
+                nodes.SetData(nodeData);
                 readStandIn = new ComputeBuffer(1, 16);
                 writeStandIn0 = new ComputeBuffer(1, 16);
                 writeStandIn1 = new ComputeBuffer(1, 16);
@@ -120,8 +133,8 @@ namespace LiberaFx.Unity
             var zero = new Vector4[settings.CellCount * 2];
             foreach (var field in fields) field.SetData(zero, 0, 0, field.count);
             Uniforms(0, 0);
-            if (settings.model == 2) Dispatch(new[] { LiberaFluid3DSettings.InitializeWater, -1, -1, LiberaFluid3DSettings.State, -1 });
-            Dispatch(new[] { LiberaFluid3DSettings.Output, LiberaFluid3DSettings.Velocity, LiberaFluid3DSettings.State, LiberaFluid3DSettings.Published, -1 });
+            if (settings.model == 2) Dispatch(NativeFluid.Pass3DInitializeWater, -1, -1, NativeFluid.FieldState, -1);
+            Dispatch(NativeFluid.Pass3DOutput, NativeFluid.FieldVelocity, NativeFluid.FieldState, NativeFluid.FieldPublished, -1);
             volumeSource.CopyFrom(Published);
         }
 
@@ -129,14 +142,18 @@ namespace LiberaFx.Unity
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFluid3DInstance));
             Start();
-            settings.Frame(delta, out var substeps, out var stepDelta, out _);
-            LastSubsteps = substeps;
-            if (substeps == 0) return;
-            for (var substep = 0; substep < substeps; substep++)
+            if (double.IsNaN(delta) || double.IsInfinity(delta) || delta < 0) throw new ArgumentOutOfRangeException(nameof(delta));
+            var frame = new NativeFluidFrame { structSize = (uint)sizeof(NativeFluidFrame) };
+            var native = settings.Native();
+            NativeFluid.Require(NativeFluid.libera_fluid3d_frame(ref native, delta, ref frame), "libera_fluid3d_frame");
+            var stepDelta = frame.stepDelta;
+            LastSubsteps = (int)frame.substeps;
+            if (LastSubsteps == 0) return;
+            for (var substep = 0; substep < LastSubsteps; substep++)
             {
                 Uniforms(stepDelta, 0);
                 simulationTime += stepDelta;
-                foreach (var pass in plan) Dispatch(pass);
+                foreach (var pass in plan) Dispatch(pass.pass, pass.read0, pass.read1, pass.write0, pass.write1);
             }
             volumeSource.CopyFrom(Published);
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
@@ -144,36 +161,42 @@ namespace LiberaFx.Unity
             if (FluidField != null && FluidField.Begin())
             {
                 var grid = FluidField.Grid;
-                Dispatch(new[] { LiberaFluid3DSettings.FieldGrid, LiberaFluid3DSettings.Velocity, LiberaFluid3DSettings.State,
-                    LiberaFluid3DSettings.Divergence, -1 }, groups: new Vector3Int((int)(grid.dims[0] + 3) / 4, (int)(grid.dims[1] + 3) / 4,
-                    (int)(grid.dims[2] + 3) / 4));
-                FluidField.Finish(fields[LiberaFluid3DSettings.Divergence], domainToEffect);
+                Dispatch(NativeFluid.Pass3DFieldGrid, NativeFluid.FieldVelocity, NativeFluid.FieldState, NativeFluid.FieldDivergence, -1,
+                    groups: new Vector3Int((int)(grid.dims[0] + 3) / 4, (int)(grid.dims[1] + 3) / 4, (int)(grid.dims[2] + 3) / 4));
+                FluidField.Finish(fields[NativeFluid.FieldDivergence], domainToEffect);
             }
             // W6-3: once per frame while a Field collects the tags, dense cells into the table, then its download.
             if (FieldReadback != null && FieldReadback.Begin(out var table))
             {
                 Uniforms(stepDelta, LiberaGpuFieldReadback.Slots);
-                Dispatch(new[] { LiberaFluid3DSettings.Collect, LiberaFluid3DSettings.Published, -1, -1, -1 }, table);
+                Dispatch(NativeFluid.Pass3DCollect, NativeFluid.FieldPublished, -1, -1, -1, table);
                 FieldReadback.Finish();
             }
         }
 
         void Uniforms(float delta, int slots)
         {
-            settings.Constants(compute, delta, simulationTime);
+            var native = settings.Native();
+            NativeFluid.Require(NativeFluid.libera_fluid3d_constants(ref native, delta, simulationTime, out var constants),
+                "libera_fluid3d_constants");
+            // The placement matrices are set by UpdateTransform (the engine's domain placement).
+            for (var index = 0; index < ConstantIds.Length; index++) compute.SetVector(ConstantIds[index], Vector(constants.vectors, index));
             compute.SetInt("_SlotCount", slots);
             compute.SetFloat("_Cell", FieldReadback?.Cell ?? 1);
             compute.SetFloat("_Threshold", settings.publishThreshold);
             compute.SetInt("_WorldFieldWordCount", worldFieldWords);
         }
 
-        void Dispatch(int[] pass, GraphicsBuffer cells = null, Vector3Int? groups = null)
+        static Vector4 Vector(float* vectors, int index) =>
+            new Vector4(vectors[index * 4], vectors[index * 4 + 1], vectors[index * 4 + 2], vectors[index * 4 + 3]);
+
+        void Dispatch(uint pass, int read0, int read1, int write0, int write1, GraphicsBuffer cells = null, Vector3Int? groups = null)
         {
-            var kernel = kernels[pass[0]];
-            compute.SetBuffer(kernel, Read0Id, pass[1] >= 0 ? fields[pass[1]] : readStandIn);
-            compute.SetBuffer(kernel, Read1Id, pass[2] >= 0 ? fields[pass[2]] : readStandIn);
-            compute.SetBuffer(kernel, Write0Id, pass[3] >= 0 ? fields[pass[3]] : writeStandIn0);
-            compute.SetBuffer(kernel, Write1Id, pass[4] >= 0 ? fields[pass[4]] : writeStandIn1);
+            var kernel = kernels[pass];
+            compute.SetBuffer(kernel, Read0Id, read0 >= 0 ? fields[read0] : readStandIn);
+            compute.SetBuffer(kernel, Read1Id, read1 >= 0 ? fields[read1] : readStandIn);
+            compute.SetBuffer(kernel, Write0Id, write0 >= 0 ? fields[write0] : writeStandIn0);
+            compute.SetBuffer(kernel, Write1Id, write1 >= 0 ? fields[write1] : writeStandIn1);
             compute.SetBuffer(kernel, NodesId, nodes);
             if (cells != null) compute.SetBuffer(kernel, CellsId, cells);
             else compute.SetBuffer(kernel, CellsId, cellStandIn);

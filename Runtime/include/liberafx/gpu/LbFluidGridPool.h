@@ -6,7 +6,7 @@
 // buffers, Unity ComputeBuffers). This header holds the rules all three engines share: the pool key
 // (kind and cell counts), the nominal size of one grid set, and the pool bookkeeping (reuse on play,
 // return on stop, prewarm, the memory cap and the idle limit). Engines supply the allocate and destroy
-// callbacks; the pool never touches a GPU API. Unity mirrors this file in LiberaFluidGridPool.cs.
+// callbacks; the pool never touches a GPU API. C ABI hosts use it through libera_fluid_grid_pool_*.
 //
 // Rules:
 //  - acquire(key): an idle grid set of the same key is reused (no allocation). Otherwise a new one is

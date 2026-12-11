@@ -5,9 +5,11 @@ using UnityEngine.Experimental.Rendering;
 namespace LiberaFx.Unity
 {
     // One instance per authored GPU container per effect scope. No GameObject
-    // or engine component is allocated for a fluid.
-    internal sealed class LiberaFluid2DInstance : IDisposable, ILiberaGpuFieldSource
+    // or engine component is allocated for a fluid. Core validates the settings, plans each substep's passes, splits a
+    // frame into substeps and writes the constant buffer (LbInteropFluid.h); Unity dispatches the kernels.
+    internal sealed unsafe class LiberaFluid2DInstance : IDisposable, ILiberaGpuFieldSource
     {
+        // The kernels in LIBERA_FLUID2D_PASS_* order.
         private static readonly string[] Names =
         {
             "Clear", "AdvectVelocity", "ApplyForces",
@@ -15,15 +17,20 @@ namespace LiberaFx.Unity
             "AdvectDye", "Publish", "RenderDye",
             "InitializeWater", "ShallowWater", "RenderFields", "RenderColor", "FieldGrid"
         };
-        private const int FieldGridPass = 13, DivergenceField = 4;
+        private static readonly int GridId = Shader.PropertyToID("_Grid"), DomainId = Shader.PropertyToID("_Domain"),
+            SourceId = Shader.PropertyToID("_Source"), ForceId = Shader.PropertyToID("_Force"), ColorId = Shader.PropertyToID("_Color"),
+            ModelVectorId = Shader.PropertyToID("_Model"), ReactionId = Shader.PropertyToID("_Reaction"),
+            ForceNodesId = Shader.PropertyToID("_ForceNodes"), WorldForcesId = Shader.PropertyToID("_WorldForces"),
+            WorldFieldWordCountId = Shader.PropertyToID("_WorldFieldWordCount");
         private readonly LiberaFluid2DSettings settings;
+        private readonly NativeFluidDispatch[] plan;
         private readonly float sizeScale;
         private readonly Transform owner;
         private readonly byte[][] drawRows;
         private readonly int[] kernels = new int[14];
         private readonly Vector4[] forceUniforms = new Vector4[25];
-        // World forces: [0..3] entries, [4..6] domain metres to effect rows, [7..8] effect to domain rows.
         private readonly Vector4[] worldForceUniforms = new Vector4[9];
+        private readonly double[] domainColumns = new double[16];
         private ComputeBuffer worldFieldData, worldFieldStandIn;
         private int worldFieldWords;
         private Matrix4x4 effectToWorld = Matrix4x4.identity, domainToEffect = Matrix4x4.identity;
@@ -84,21 +91,10 @@ namespace LiberaFx.Unity
             settings = prepared.settings;
             sizeScale = prepared.sizeScale;
             drawRows = prepared.drawMatrixRowNodeBytes;
+            var native = settings.Native();
+            NativeFluid.Require(NativeFluid.libera_fluid2d_validate(ref native), "libera_fluid2d_validate");
+            plan = NativeFluid.Plan(native);
             if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
-            forceUniforms[0].x = settings.forces.Length;
-            for (var index = 0; index < settings.forces.Length; index++)
-            {
-                var node = settings.forces[index];
-                forceUniforms[1 + index * 3] = new Vector4(node.kind, node.x, node.y, node.strength);
-                forceUniforms[2 + index * 3] = new Vector4(node.frequency, node.seed, node.octaves, node.roughness);
-                var outputNode = (node.kind < 3 || node.kind >= 7) &&
-                    !Array.Exists(settings.forces, value => value.inputA == index + 1 || value.inputB == index + 1);
-                forceUniforms[3 + index * 3] = new Vector4(node.animationSpeed, node.inputA, node.inputB, outputNode ? 1 : 0);
-            }
-            var worldForces = settings.worldForces ?? Array.Empty<LiberaFluid2DWorldForce>();
-            forceUniforms[0].z = worldForces.Length;
-            for (var index = 0; index < worldForces.Length; index++)
-                worldForceUniforms[index] = new Vector4(worldForces[index].fieldIndex, worldForces[index].output, worldForces[index].strength, 0);
             PlaceWorldForces();
             memoryCounter = statistics;
             try
@@ -154,11 +150,13 @@ namespace LiberaFx.Unity
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFluid2DInstance));
             simulationTime = 0;
             Uniforms(0);
-            for (var i = 0; i < 7; i++) Dispatch(0, -1, -1, i, -1);
-            if (settings.ModelId == 1 || settings.ModelId == 2) Dispatch(9, -1, -1, 2, -1);
-            Dispatch(8, 2, -1, -1, -1);
-            Dispatch(11, 0, 2, -1, -1);
-            Dispatch(12, 2, -1, -1, -1);
+            // Zeroed grids (water fills its depth), then every output rendered once.
+            for (var i = 0; i < 7; i++) Dispatch(NativeFluid.Pass2DClear, -1, -1, i, -1);
+            if (settings.ModelId == 1 || settings.ModelId == 2)
+                Dispatch(NativeFluid.Pass2DInitializeWater, -1, -1, NativeFluid.FieldState, -1);
+            Dispatch(NativeFluid.Pass2DRenderDye, NativeFluid.FieldState, -1, -1, -1);
+            Dispatch(NativeFluid.Pass2DRenderFields, NativeFluid.FieldVelocity, NativeFluid.FieldState, -1, -1);
+            Dispatch(NativeFluid.Pass2DRenderColor, NativeFluid.FieldState, -1, -1, -1);
             LastSubsteps = 0;
             DiscardedDelta = 0;
         }
@@ -168,75 +166,53 @@ namespace LiberaFx.Unity
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFluid2DInstance));
             if (double.IsNaN(delta) || double.IsInfinity(delta) || delta < 0)
                 throw new ArgumentOutOfRangeException(nameof(delta));
-            LastSubsteps = 0;
-            DiscardedDelta = 0;
-            if (delta == 0) return;
-            var maximumStep = settings.MaximumStableStep();
-            var duration = Math.Min(delta, maximumStep * settings.maximumSubsteps);
-            LastSubsteps = Math.Min(settings.maximumSubsteps, Math.Max(1, (int)Math.Ceiling(duration / maximumStep)));
-            DiscardedDelta = delta - duration;
-            Uniforms((float)(duration / LastSubsteps));
+            var frame = new NativeFluidFrame { structSize = (uint)sizeof(NativeFluidFrame) };
+            var settingsCopy = settings.Native(); // read each time: settings stay live
+            NativeFluid.Require(NativeFluid.libera_fluid2d_frame(ref settingsCopy, delta, ref frame), "libera_fluid2d_frame");
+            LastSubsteps = (int)frame.substeps;
+            DiscardedDelta = frame.discardedDelta;
             for (var step = 0; step < LastSubsteps; step++)
             {
-                forceUniforms[0].y = (float)(simulationTime % 4096);
-                compute.SetVectorArray("_ForceNodes", forceUniforms);
-                simulationTime += duration / LastSubsteps;
-                if (settings.ModelId == 2)
-                {
-                    Dispatch(10, 2, -1, 3, -1);
-                    Dispatch(7, 3, 3, 0, 2);
-                    Dispatch(8, 2, -1, -1, -1);
-                    Dispatch(11, 0, 2, -1, -1);
-                    Dispatch(12, 2, -1, -1, -1);
-                    continue;
-                }
-                Dispatch(1, 0, -1, 1, -1);
-                Dispatch(2, 1, 2, 0, -1);
-                Dispatch(3, 0, 2, 4, -1);
-                if (settings.ModelId != 1) Dispatch(0, -1, -1, 5, -1);
-                var pressure = 5;
-                var scratch = 6;
-                for (var i = 0; i < settings.pressureIterations; i++)
-                {
-                    Dispatch(4, pressure, 4, scratch, -1);
-                    var swap = pressure; pressure = scratch; scratch = swap;
-                }
-                Dispatch(5, 0, pressure, 1, -1);
-                Dispatch(6, 2, 1, 3, -1);
-                Dispatch(7, 1, 3, 0, 2);
-                Dispatch(8, 2, -1, -1, -1);
-                Dispatch(11, 0, 2, -1, -1);
-                Dispatch(12, 2, -1, -1, -1);
+                Uniforms(frame.stepDelta);
+                simulationTime += frame.stepDelta;
+                foreach (var pass in plan) Dispatch(pass.pass, pass.read0, pass.read1, pass.write0, pass.write1);
             }
             // Fluid Field: once per frame while a Field collects the tags, the coarse grid into the Divergence
             // scratch (rewritten by the next step's Divergence pass), then its download.
             if (FluidField != null && FluidField.Begin())
             {
                 var grid = FluidField.Grid;
-                Dispatch(FieldGridPass, 0, 2, DivergenceField, -1, (int)(grid.dims[0] + 7) / 8, (int)(grid.dims[1] + 7) / 8);
-                FluidField.Finish(buffers[DivergenceField], domainToEffect);
+                Dispatch(NativeFluid.Pass2DFieldGrid, NativeFluid.FieldVelocity, NativeFluid.FieldState, NativeFluid.FieldDivergence, -1,
+                    (int)(grid.dims[0] + 7) / 8, (int)(grid.dims[1] + 7) / 8);
+                FluidField.Finish(buffers[NativeFluid.FieldDivergence], domainToEffect);
             }
         }
 
+        // Core's constant buffer for one substep at the current simulation time, with this frame's domain placement.
         private void Uniforms(float delta)
         {
-            compute.SetVector("_Grid", new Vector4(settings.width, settings.height, delta, settings.vorticity));
-            compute.SetVector("_Domain", new Vector4(settings.domainWidth, settings.domainHeight,
-                settings.velocityDissipation, settings.densityDissipation));
-            compute.SetVector("_Source", new Vector4(settings.sourceX, settings.sourceY,
-                settings.sourceRadius, settings.sourceDensity));
-            compute.SetVector("_Force", new Vector4(settings.sourceVelocityX, settings.sourceVelocityY,
-                settings.buoyancy, settings.sourceEnabled ? 1 : 0));
-            compute.SetVector("_Color", new Vector4(settings.colorR, settings.colorG, settings.colorB, settings.colorA));
-            compute.SetVector("_Model", new Vector4(settings.ModelId, settings.gravity, settings.initialWaterDepth,
-                settings.ModelId == 3 ? settings.sourceTemperature : settings.maximumWaterSpeed));
-            compute.SetVector("_Reaction", new Vector4(settings.fuelBurnRate, settings.ignitionTemperature,
-                settings.heatYield, settings.coolingRate));
-            forceUniforms[0].y = (float)(simulationTime % 4096);
-            compute.SetVectorArray("_ForceNodes", forceUniforms);
-            compute.SetVectorArray("_WorldForces", worldForceUniforms);
-            compute.SetInt("_WorldFieldWordCount", worldFieldWords);
+            var settingsCopy = settings.Native(); // read each time: settings stay live
+            NativeFluid.Require(NativeFluid.libera_fluid2d_uniforms(ref settingsCopy, delta, simulationTime, out var uniforms),
+                "libera_fluid2d_uniforms");
+            // A singular placement zeroes the effect-to-domain rows (World forces then push nothing).
+            fixed (double* columns = domainColumns) NativeFluid.libera_fluid2d_set_domain_to_effect(ref uniforms, columns);
+            var v = uniforms.vectors;
+            compute.SetVector(GridId, Vector(v, 0));
+            compute.SetVector(DomainId, Vector(v, 1));
+            compute.SetVector(SourceId, Vector(v, 2));
+            compute.SetVector(ForceId, Vector(v, 3));
+            compute.SetVector(ColorId, Vector(v, 4));
+            compute.SetVector(ModelVectorId, Vector(v, 5));
+            compute.SetVector(ReactionId, Vector(v, 6));
+            for (var index = 0; index < forceUniforms.Length; index++) forceUniforms[index] = Vector(v, 7 + index);
+            for (var index = 0; index < worldForceUniforms.Length; index++) worldForceUniforms[index] = Vector(v, 32 + index);
+            compute.SetVectorArray(ForceNodesId, forceUniforms);
+            compute.SetVectorArray(WorldForcesId, worldForceUniforms);
+            compute.SetInt(WorldFieldWordCountId, worldFieldWords);
         }
+
+        private static Vector4 Vector(float* vectors, int index) =>
+            new Vector4(vectors[index * 4], vectors[index * 4 + 1], vectors[index * 4 + 2], vectors[index * 4 + 3]);
 
         /// <summary>The World Fields (W6-1) of this frame for World forces: words packed by the native host
         /// for this scope (world_field::pack). Zero words binds the empty stand-in.</summary>
@@ -262,19 +238,11 @@ namespace LiberaFx.Unity
             domain.SetColumn(2, settings.ModelId == 2 ? new Vector4(0, sizeScale, 0, 0) : new Vector4(0, 0, sizeScale, 0));
             domainToEffect = effectToWorld.inverse * sourceToWorld * domain;
             FluidField?.Place(domainToEffect);
-            for (var row = 0; row < 3; row++) worldForceUniforms[4 + row] = domainToEffect.GetRow(row);
-            var determinant = domainToEffect.determinant;
-            if (float.IsNaN(determinant) || float.IsInfinity(determinant) || Math.Abs(determinant) < 1e-12f)
-            {
-                worldForceUniforms[7] = worldForceUniforms[8] = Vector4.zero;
-                return;
-            }
-            var inverse = domainToEffect.inverse;
-            worldForceUniforms[7] = inverse.GetRow(0); worldForceUniforms[7].w = 0;
-            worldForceUniforms[8] = inverse.GetRow(1); worldForceUniforms[8].w = 0;
+            // Column-major, as libera_fluid2d_set_domain_to_effect reads it (the next substep's constants).
+            for (var index = 0; index < 16; index++) domainColumns[index] = domainToEffect[index % 4, index / 4];
         }
 
-        private void Dispatch(int pass, int read0, int read1, int write0, int write1, int groupsX = 0, int groupsY = 0)
+        private void Dispatch(uint pass, int read0, int read1, int write0, int write1, int groupsX = 0, int groupsY = 0)
         {
             var kernel = kernels[pass];
             if (read0 >= 0) compute.SetBuffer(kernel, "_Read0", buffers[read0]);
@@ -282,9 +250,9 @@ namespace LiberaFx.Unity
             if (write0 >= 0) compute.SetBuffer(kernel, "_Write0", buffers[write0]);
             if (write1 >= 0) compute.SetBuffer(kernel, "_Write1", buffers[write1]);
             compute.SetBuffer(kernel, "_WorldFieldData", worldFieldWords > 0 ? worldFieldData : worldFieldStandIn);
-            if (pass == 8) compute.SetTexture(kernel, "_Output", output);
-            if (pass == 11) compute.SetTexture(kernel, "_Output", fieldOutput);
-            if (pass == 12) compute.SetTexture(kernel, "_Output", colorOutput);
+            if (pass == NativeFluid.Pass2DRenderDye) compute.SetTexture(kernel, "_Output", output);
+            if (pass == NativeFluid.Pass2DRenderFields) compute.SetTexture(kernel, "_Output", fieldOutput);
+            if (pass == NativeFluid.Pass2DRenderColor) compute.SetTexture(kernel, "_Output", colorOutput);
             compute.Dispatch(kernel, groupsX > 0 ? groupsX : (settings.width + 7) / 8, groupsY > 0 ? groupsY : (settings.height + 7) / 8, 1);
         }
 
