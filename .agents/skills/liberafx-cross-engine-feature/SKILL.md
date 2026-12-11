@@ -26,8 +26,8 @@ Every feature must work on each target below. Record new per-engine decisions in
   - HDRP is out of scope for every version. Say so in the docs; do not half-support it.
   - A feature that draws or composites needs a built-in path and a URP path (for example a camera command buffer and a `ScriptableRendererFeature`), each verified in its own project. Verification on built-in alone does not cover URP.
   - Daily tests run on Unity 7000 (built-in and URP projects). Release packages are built per version (6.3 and 7.0).
-- **Unreal.** Develop and test on UE 5.7. Releases also ship a UE 5.8 package; it is packaged (and compile-checked if needed) at release time only.
-- **Godot.** Godot 4.7 (`compatibility_minimum = "4.7"`), tested on 4.7.2. Target both the Forward+ and Mobile renderers. When a feature cannot run on one of them (for example Post Process needs storage access to the scene colour, which Mobile lacks), skip it there with a warning and record it in `docs/site/engine-differences.md`.
+- **Unreal.** Support the latest two engine versions, rolling (decided 2026-12-12): currently UE 5.8 and 5.9. Develop and test on the newest (5.9); the older one (5.8) is packaged (and compile-checked if needed) at release time only. When a new version ships, drop the oldest (5.10 out → 5.9 + 5.10).
+- **Godot.** Godot 4.7 (`compatibility_minimum = "4.7"`), tested on the latest stable release (currently 4.7.2). Raise the minimum only when a needed API requires it. Target both the Forward+ and Mobile renderers. When a feature cannot run on one of them (for example Post Process needs storage access to the scene colour, which Mobile lacks), skip it there with a warning and record it in `docs/site/engine-differences.md`.
 
 ## 1. Definition and editor
 
