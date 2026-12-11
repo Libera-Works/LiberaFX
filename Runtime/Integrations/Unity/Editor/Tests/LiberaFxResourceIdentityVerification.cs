@@ -769,37 +769,18 @@ namespace LiberaFx.Unity.Editor
             Require(constructor != null, "Runtime binding lookup constructor was not found.");
             var lookup = constructor.Invoke(new object[] { bindingsAsset, null });
 
+            // #139: Core describes the render configuration; a top-level "model" node is no scene draw (model draws
+            // are CPU Model Renderers in cpuParticles, which need a compiled Render Graph), so Prepare draws nothing.
+            var nodeId = Guid.NewGuid().ToString("D");
             var payload = new RenderConfiguration
             {
                 nodes = new[]
                 {
                     new RenderNode
                     {
-                        nodeId = Guid.NewGuid().ToString("D"),
-                        kind = "model",
-                        assetPath = meshIdentity,
+                        nodeId = nodeId, kind = "model", assetPath = meshIdentity,
                         materials = new[] { new RenderMaterial { slot = 0, path = materialIdentity } },
-                        inputs = new[]
-                        {
-                            Input("position", 3, 0, 0, 0),
-                            Input("rotation", 3, 0, 0, 0),
-                            Input("scale", 3, 1, 1, 1),
-                            Input("tint", 4, 1, 1, 1, 1),
-                            new RenderInput
-                            {
-                                id = "authoredTint",
-                                width = 4,
-                                defaults = new[] { 1.0, 1.0, 1.0, 1.0 },
-                                materialParameter = new RenderMaterialParameter
-                                {
-                                    name = "Authored Tint",
-                                    kind = "vector",
-                                    slot = 0,
-                                    association = 2,
-                                    index = -1
-                                }
-                            }
-                        }
+                        inputs = new[] { Input("position", 3, 0, 0, 0) }
                     }
                 }
             };
@@ -808,9 +789,40 @@ namespace LiberaFx.Unity.Editor
             Require(prepare != null, "Runtime binding lookup Prepare method was not found.");
             var prepared = prepare.Invoke(lookup,
                 new object[] { "root", renderBytes, Array.Empty<byte>(), Array.Empty<byte>(), true });
-            var preparedNodes = (Array)lookupTypeField(prepared, "renderNodes").GetValue(prepared);
-            Require(preparedNodes.Length == 1, "Runtime did not resolve exactly one render node.");
-            var preparedNode = preparedNodes.GetValue(0);
+            Require(((Array)lookupTypeField(prepared, "renderNodes").GetValue(prepared)).Length == 0 &&
+                ((Array)lookupTypeField(prepared, "cpuParticles").GetValue(prepared)).Length == 0,
+                "A top-level model node must not become a draw.");
+
+            // The model draw Core describes for a CPU Model Renderer, resolved by the opaque identities as Prepare does.
+            var node = new LiberaFxRenderNodePayload
+            {
+                nodeId = nodeId,
+                kind = "model",
+                assetPath = meshIdentity,
+                materials = new[] { new LiberaFxRenderMaterialPayload { slot = 0, path = materialIdentity } },
+                textures = Array.Empty<LiberaFxRenderTexturePayload>(),
+                inputs = new[]
+                {
+                    NodeInput("position", 0, 0, 0),
+                    NodeInput("rotation", 0, 0, 0),
+                    NodeInput("scale", 1, 1, 1),
+                    NodeInput("tint", 1, 1, 1, 1),
+                    new LiberaFxRenderInputPayload
+                    {
+                        id = "authoredTint",
+                        width = 4,
+                        defaults = new[] { 1.0, 1.0, 1.0, 1.0 },
+                        materialParameter = new LiberaFxMaterialParameterPayload
+                        {
+                            name = "Authored Tint", kind = "vector", slot = 0, association = 2, index = -1
+                        }
+                    }
+                }
+            };
+            var resolve = lookupType.GetMethod("ResolveRenderNode", InstanceFields, null,
+                new[] { typeof(LiberaFxRenderNodePayload), typeof(bool), typeof(bool) }, null);
+            Require(resolve != null, "Runtime binding lookup ResolveRenderNode method was not found.");
+            var preparedNode = resolve.Invoke(lookup, new object[] { node, false, false });
             Require(ReferenceEquals(lookupTypeField(preparedNode, "mesh").GetValue(preparedNode), mesh),
                 "Runtime lookup did not resolve the delivered model by the render_config opaque identity.");
             var renderAssets = (System.Collections.IDictionary)lookupTypeField(lookup, "renderAssets").GetValue(lookup);
@@ -825,6 +837,9 @@ namespace LiberaFx.Unity.Editor
             Require(mappedProperties.Length == 5 && mappedProperties[4] == "_Color",
                 "Runtime lookup did not resolve the authored parameter name to Unity's shader property.");
         }
+
+        private static LiberaFxRenderInputPayload NodeInput(string id, params double[] defaults) =>
+            new LiberaFxRenderInputPayload { id = id, width = defaults.Length, defaults = defaults };
 
         private static RenderInput Input(string id, int width, params double[] defaults) =>
             new RenderInput
