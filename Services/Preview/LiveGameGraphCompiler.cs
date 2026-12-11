@@ -15,7 +15,8 @@ public static class LiveGameGraphCompiler
     {
         var libraries = string.IsNullOrWhiteSpace(source.GroupDirectory)
             ? Array.Empty<GroupAssetLibrary>() : [new GroupAssetLibrary(source.GroupDirectory)];
-        var graph = new GroupCompilationResolver(libraries).Resolve(source.Graph);
+        // #141: a test instance is not the asset; without the identity the game never swaps it for an override.
+        var graph = new GroupCompilationResolver(libraries).Resolve(source.Graph) with { AssetId = null };
         if (SkeletalPoseSchema.ContainsSource(graph))
         {
             throw new NotSupportedException(

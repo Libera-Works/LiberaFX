@@ -94,6 +94,9 @@ internal static class LiveGameAssetOverrideTests
             LiveGameGraphCompiler.CompileAssetOverride(new(graph.CreateSnapshot(), "Fire"), "Unity"));
         Require(package.AssetId == id && package.TargetEngine == "Unity",
             "The transfer is not the Unity export of the asset.");
+        // A spawned test instance is not the asset: the game must never swap it for the asset's override.
+        Require(SpawnableGroupPackageBinary.Deserialize(LiveGameGraphCompiler.Compile(new(graph.CreateSnapshot(), "Fire")))
+            .AssetId == Guid.Empty, "A test instance package carries the asset identity.");
     }
 
     // ---- Core's endpoint through the C ABI ----
