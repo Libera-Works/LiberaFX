@@ -58,6 +58,9 @@ internal static class ParticleBenchmarkFixtures
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
             File.WriteAllBytes(Path.Combine(directory, "CpuFountain-binary-" + count + ".lfxp"),
                 CpuParticleBinaryOptimizer.OptimizePackage(File.ReadAllBytes(Path.Combine(directory, "CpuFountain-" + count + ".lfxp"))));
+            if (count is 1000 or 10000)
+                File.WriteAllBytes(Path.Combine(directory, "CpuMatrix-" + count + ".lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MatrixVariant(graph), options: referenceOptions)));
             var systemId = new byte[16];
             graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id.TryWriteBytes(systemId, true, out _);
             File.WriteAllBytes(Path.Combine(directory, "CpuFountain-" + count + ".id"), systemId);
@@ -160,6 +163,51 @@ internal static class ParticleBenchmarkFixtures
         }
         system = system with { ChildGraph = system.ChildGraph! with
             { Nodes = system.ChildGraph.Nodes.Select(TransformStage).ToArray() } };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
+    }
+
+    // Matrix-heavy Update for #144 baselines: per particle it builds a TRS matrix, multiplies it with a
+    // constant parent, inverts the product, round-trips the position through both and decomposes the product.
+    private static GraphSnapshot MatrixVariant(GraphSnapshot graph)
+    {
+        var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+        var update = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
+        var nodes = update.ChildGraph!.Nodes.ToList();
+        var edges = update.ChildGraph.Connections.ToList();
+        GraphNodeSnapshot Add(string kind, params (string Id, string Type, object Value)[] parameters)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == kind);
+            var node = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0,
+                definition.PortType, definition.PortCategory, Parameters: parameters.Select(parameter =>
+                    new NodeParameterSnapshot(parameter.Id, parameter.Type, JsonSerializer.SerializeToElement(parameter.Value))).ToArray());
+            nodes.Add(node); return node;
+        }
+        // Nodes without declared output ports (vector math) take a null source port.
+        void Wire(GraphNodeSnapshot source, string output, GraphNodeSnapshot target, string input) => edges.Add(new(source.Id, target.Id, input,
+            GraphNodeDefinition.All.Single(item => item.Kind == source.Kind).OutputPorts is { Count: > 0 } ? output : null));
+        var position = Add("CpuParticlePosition");
+        var velocity = Add("CpuParticleVelocity");
+        var parent = Add("MatrixCompose", ("row0", "vector4", new double[] { 0, -1, 0, .5 }),
+            ("row1", "vector4", new double[] { 1, 0, 0, -.25 }), ("row2", "vector4", new double[] { 0, 0, 1, 2 }),
+            ("row3", "vector4", new double[] { 0, 0, 0, 1 }));
+        var local = Add("Transform", ("scale", "vector3", new double[] { 1, 1, 1 }));
+        Wire(position, "value", local, "position"); Wire(velocity, "value", local, "rotation");
+        var product = Add("MatrixMultiply"); Wire(parent, "value", product, "parent"); Wire(local, "value", product, "local");
+        var inverse = Add("MatrixInverse"); Wire(product, "value", inverse, "matrix");
+        var toLocal = Add("TransformPoint"); Wire(inverse, "value", toLocal, "matrix"); Wire(position, "value", toLocal, "point");
+        var back = Add("TransformPoint"); Wire(product, "value", back, "matrix"); Wire(toLocal, "value", back, "point");
+        var decompose = Add("DecomposeTransform"); Wire(product, "value", decompose, "matrix");
+        var scaled = Add("MultiplyVector3"); Wire(velocity, "value", scaled, "a"); Wire(decompose, "scale", scaled, "b");
+        var previous = nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        foreach (var (kind, value) in new[] { ("CpuParticleSetPosition", back), ("CpuParticleSetVelocity", scaled) })
+        {
+            var command = Add(kind);
+            Wire(value, "value", command, "value");
+            edges.Add(new(previous.Id, command.Id, "signal", "then")); previous = command;
+        }
+        update = update with { ChildGraph = update.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
+        system = system with { ChildGraph = system.ChildGraph with
+            { Nodes = system.ChildGraph.Nodes.Select(node => node.Id == update.Id ? update : node).ToArray() } };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
     }
 
