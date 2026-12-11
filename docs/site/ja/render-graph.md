@@ -27,21 +27,21 @@ Render Graph のないレンダラーは不正で、組み込みの代替動作�
 Render Graph は通常のノードエディタで開き、階層バーやコピー＆ペーストが使えます。
 新しいレンダラーには既定のグラフが入っています。
 
-* Sprite：カメラに向くビルボード。
-  `Render View → Matrix Axes →（X Axis, Y Axis）→ Render Output（Right, Up）`
+* Sprite：カメラに向き、パーティクルの Rotation で回転するビルボード。
+  `Facing（Camera）→ Roll Axes（Angle = Render Particle の Rotation）→ Render Output（Right, Up）`
   に加え、Position・Size・Color を **Render Particle** からつないでいます。
-* CPU Model：モデルの軸が **Draw Matrix** に従います
-  （`Render Context → Matrix Axes → Render Output（X/Y/Z 軸）`）。
-  GPU Model は軸が未接続なので、モデル本来の向きのままです。
+* Model（CPU・GPU）：モデルの軸は **Draw Matrix** とパーティクルの Orientation の積です
+  （`Render Context の Draw Matrix ＋ Render Particle の Orientation → Orient Axes → Render Output（X/Y/Z 軸）`）。
+  Orientation を設定しないパーティクルは Draw Matrix の軸のままです。
 * Metaball：Position と Color を **Render Particle** からつなぎ、Radius（`0.25`）と
   Weight（`1.0`）は既定の定数になっています。
 
 グラフはプロジェクトに保存され、パッケージにコンパイルされます。
 
-CPU／GPU パーティクルの中の **Ribbon レンダラー** は ◆ トポロジーを描くもので、
-編集できる Render Graph はありません。見た目はインスペクターで設定します
-（[Topology・リボン](particle-topology.md)）。**Direct Draw** の Ribbon カードには
-Render Graph があります。[Ribbon の契約](#ribbon-contract-direct-draw)を参照してください。
+**Ribbon レンダラー**（**Direct Draw** の Ribbon カードと、CPU パーティクルの中の
+Ribbon レンダラー）にも Render Graph があります。[Ribbon の契約](#ribbon-contract-direct-draw)
+を参照してください。帯の設定はこれまでどおりインスペクターで行います
+（[Topology・リボン](particle-topology.md)）。
 
 ## コンテキストノード
 
@@ -52,7 +52,7 @@ Render Graph があります。[Ribbon の契約](#ribbon-contract-direct-draw)�
 | ノード | 出力 | 説明 |
 |---|---|---|
 | **Render View** | View Matrix, Projection | 描画先のカメラ（ワールドのエフェクト座標）。列は Right・Up・Forward・Position です。**Matrix Axes** で分解します。Projection は（0 透視／1 平行投影、縦の画角（ラジアン）または平行投影の高さ（メートル）、縦横比、ニア（メートル））です。 |
-| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed | 読み取り専用。Position と Velocity はワールドのエフェクト座標、Size はレンダラーの描画スケール込みです。Seed はパーティクルごとに決まる安定した 0〜1 の値です。 |
+| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation | 読み取り専用。Position と Velocity はワールドのエフェクト座標、Size はレンダラーの描画スケール込みです。Seed はパーティクルごとに決まる安定した 0〜1 の値です。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション座標でのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。 |
 | **Render Particle Custom** | Value | パーティクルのカスタム属性スロットを 1 つ読みます（**Slot** で選択）。 |
 | **Render Context** | Draw Matrix | シミュレーション空間からワールドのエフェクト座標への描画変換です。 |
 | **Render Output** | — | レンダラーと一緒に作られ、グラフにちょうど 1 つあります。ピンはレンダラーの契約で決まり、未接続のピンは既定値を使います。 |
@@ -73,6 +73,31 @@ Signal を持つノード、Game I/O、ライフサイクルノード、パー�
 
 空間は、エンジンが各値を自分の座標系と単位に変換する方法を表します。
 位置は変換、方向は回転のみ、長さはスケールだけが適用されます。
+
+<a id="facing-and-orientation-nodes"></a>
+
+## 向きを作るノード
+
+描画するビューとパーティクルから、Right / Up やモデルの軸を作るノードです。
+ふつうのベクトル計算にコンパイルされるので、CPU と GPU で同じように動きます。
+
+| ノード | 入力 | 出力 | 説明 |
+|---|---|---|---|
+| **Facing** | Position, Velocity, Axis | Right, Up | **Camera** はビューに向きます（ビューの Right と Up）。**Velocity** と **Axis** は Up をパーティクルの Velocity か固定の Axis に沿わせ、Right を見る人の方へ回すので、スプライトはその方向に伸びます。方向がゼロのときや見る人を向いているときは Camera に戻ります。Position と Velocity は未接続ならパーティクルの値を読みます。 |
+| **Roll Axes** | Right, Up, Angle | Right, Up | Right と Up を Angle（ラジアン）だけ回します。Right が Up の方へ回ります。 |
+| **Orient Axes** | Matrix, Orientation | X 軸, Y 軸, Z 軸 | Matrix × Orientation。クォータニオンで単位軸を回し、Matrix（たとえば Draw Matrix）でスケールごとワールドへ運びます。Matrix は未接続なら単位行列です。 |
+
+パーティクルはステージの中で Rotation と Orientation を設定します（CPU はパーティクル属性のピン。
+GPU では Rotation は組み込みで、Orientation はパーティクルが宣言する Float4 の属性 `Orientation` です）。
+
+<a id="render-view"></a>
+
+## 描画ビュー
+
+エフェクトと各 Spawnable Group は、描き込む **描画ビュー** を名前で持ちます
+（インスペクターの **Render View**、既定は `Game`）。いまのエンジンは `Game` ビューだけを描きます。
+ほかの名前は `Game` として描き、一度だけログを出します。設定はパッケージに入るので、
+あとから名前付きのビュー（メニュー、画面分割）を足してもパッケージは変わりません。
 
 <a id="model-contract"></a>
 
@@ -114,12 +139,20 @@ Signal を持つノード、Game I/O、ライフサイクルノード、パー�
 ## Ribbon の契約（Direct Draw）
 
 Direct Draw の Ribbon カードは、点リストまたは位置履歴の点ごとに Render Graph を評価します。
+CPU パーティクルの Ribbon レンダラー（と Field・Point Set のトポロジーのリボン）は、
+幅の倍率と Tint を掛けたあとの帯の点ごとに評価します。Render Particle の Position・Size・Color は、
+点の位置・幅・色です。
 
 | 出力 | 型 | 空間 | 既定値 |
 |---|---|---|---|
 | Position | Vector3 | Position | 点の位置 |
-| サイズ（X = 幅） | Vector2 | Length | 点のサイズ |
+| 幅（X） | Vector2 | Length | 点の幅 |
 | Color | Color | — | 点の色 |
+| 法線（ねじれ） | Vector3 | Direction | (0, 0, 0) |
+
+法線はその点での帯の面の向きです。ゼロでない法線を出すと、帯がそこで進む向きを軸に回ります（ねじれ）。
+ゼロならリボンの Facing 設定のままです。幅は Vector2 スロットの X です。
+GPU パーティクルのリボンは既定のグラフだけを使えます。グラフを変えるとビルドがエラーになります。
 
 ## レンダーターゲット
 
@@ -146,7 +179,8 @@ GPU パーティクルの Sprite・Model・Metaball の描画ステップは、�
 CPU の Render Graph との違い:
 
 * **Render Particle** は Position、Local Position、Velocity、Color、Size、Age、Life、
-  Normalized Age、Seed を出力します。**ID** は GPU では使えません。パーティクルごとの安定した値には Seed を使います。
+  Normalized Age、Seed、Rotation、Orientation を出力します。**ID** は GPU では使えません。パーティクルごとの安定した値には Seed を使います。
+  Orientation はパーティクルの Float4 属性 `Orientation` を読みます（ない場合は単位クォータニオン）。
 * **Render Particle Custom** は GPU のカスタムスロット 0〜2（Custom0〜Custom2）を読みます。
 * 使えるノード：GPU の Render Graph のメニューには、定義でここで使えるとされたノードだけが出ます。
   Scalability と品質ティアは実行中の品質ティアに追従します（[品質とプラットフォームの上限](scalability.md#in-render-graphs) を参照）。
@@ -155,7 +189,7 @@ CPU の Render Graph との違い:
   [ノードを使える場所](editor-reference.md#node-availability) を参照してください。
 
 <!-- node-availability:gpuRender:begin -->
-0〜1に制限、2 次元ベクトル、2の累乗、3 次元ベクトル、4 次元ベクトル、AbsVector2、AbsVector3、AbsVector4、Clamp、Color から Vector4、Compose Vector4、Cos、CrossVector3、DegToRad、DotVector2、DotVector3、DotVector4、Floor、LengthVector2、LengthVector3、LengthVector4、LerpVector2、LerpVector3、LerpVector4、Log、Log10、Mad、MaxVector2、MaxVector3、MaxVector4、MinVector2、MinVector3、MinVector4、NormalizeVector2、NormalizeVector3、NormalizeVector4、PI、Pow、RadToDeg、Round、Sign、Sin、Sqrt、Tan、TwoPI、Vector2 から Vector3、Vector2 から Vector4、Vector2 乗算、Vector2 分解、Vector2 加算、Vector2 減算、Vector2 除算、Vector3 から Vector2、Vector3 から Vector4、Vector3 乗算、Vector3 分解、Vector3 加算、Vector3 減算、Vector3 除算、Vector4 から Color、Vector4 から Vector2、Vector4 から Vector3、Vector4 乗算、Vector4 分解、Vector4 加算、Vector4 減算、Vector4 除算、イージング (Ease)、カラー、スカラー、スカラーから Vector2、スカラーから Vector3、スカラーから Vector4、スケーラビリティ、ステップ、ゼロ方向に切り捨て、乗算、切り上げ、剰余、加算、品質ティア、小数部分、座標を変換、座標を平行移動、指数関数、描画コンテキスト、描画パーティクル、描画パーティクルのカスタム属性、描画ビュー、描画出力、方向を変換、時間、最大値、最小値、減算、滑らかなステップ、絶対値、線形補間、行列の積 (親 × ローカル)、行列の軸、行列を作成、行列を行に分解、逆線形補間、除算
+0〜1に制限、2 次元ベクトル、2の累乗、3 次元ベクトル、4 次元ベクトル、AbsVector2、AbsVector3、AbsVector4、Clamp、Color から Vector4、Compose Vector4、Cos、CrossVector3、DegToRad、DotVector2、DotVector3、DotVector4、Facing（向き）、Floor、LengthVector2、LengthVector3、LengthVector4、LerpVector2、LerpVector3、LerpVector4、Log、Log10、Mad、MaxVector2、MaxVector3、MaxVector4、MinVector2、MinVector3、MinVector4、NormalizeVector2、NormalizeVector3、NormalizeVector4、Orient Axes（軸の向き）、PI、Pow、RadToDeg、Roll Axes（軸のロール）、Round、Sign、Sin、Sqrt、Tan、TwoPI、Vector2 から Vector3、Vector2 から Vector4、Vector2 乗算、Vector2 分解、Vector2 加算、Vector2 減算、Vector2 除算、Vector3 から Vector2、Vector3 から Vector4、Vector3 乗算、Vector3 分解、Vector3 加算、Vector3 減算、Vector3 除算、Vector4 から Color、Vector4 から Vector2、Vector4 から Vector3、Vector4 乗算、Vector4 分解、Vector4 加算、Vector4 減算、Vector4 除算、イージング (Ease)、カラー、スカラー、スカラーから Vector2、スカラーから Vector3、スカラーから Vector4、スケーラビリティ、ステップ、ゼロ方向に切り捨て、乗算、切り上げ、剰余、加算、品質ティア、小数部分、座標を変換、座標を平行移動、指数関数、描画コンテキスト、描画パーティクル、描画パーティクルのカスタム属性、描画ビュー、描画出力、方向を変換、時間、最大値、最小値、減算、滑らかなステップ、絶対値、線形補間、行列の積 (親 × ローカル)、行列の軸、行列を作成、行列を行に分解、逆線形補間、除算
 <!-- node-availability:gpuRender:end -->
 
 <a id="camera-matrix-in-simulation-graphs"></a>

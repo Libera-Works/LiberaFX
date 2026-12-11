@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 359 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 362 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -66,7 +66,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
   - [Point Sets (10)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Procedural (3)](#family-group-procedural)
-  - [Render Graph (5)](#family-group-render-graph)
+  - [Render Graph (8)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
 - [Standard Group Modules (25)](#standard-modules)
 
@@ -2861,7 +2861,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 `CpuParticleAttributesInput` — Reads the current particle's attributes at the start of a CPU Spawn/Update stage.
 
 - **Inputs:** None
-- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 - **Usable in:** CPU stage
 
 <span id="node-cpuparticleattributesoutput"></span>
@@ -2869,7 +2869,7 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 
 `CpuParticleAttributesOutput` — On Signal arrival, writes the current particle attribute and continues through Then. Valid only in CPU Spawn/Update graphs.
 
-- **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** CPU stage
 
@@ -4143,6 +4143,29 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Draw Matrix `drawMatrix`: `Matrix`
 - **Usable in:** CPU Render Graph, GPU Render Graph
 
+<span id="node-renderfacing"></span>
+#### Facing
+
+`RenderFacing` — A sprite's Right and Up for the view being drawn. Camera faces the camera (the view's Right and Up). Velocity and Axis keep Up along the particle's Velocity or a fixed Axis and turn Right toward the viewer, so the sprite stretches along that direction; when the direction is zero or points at the viewer, it falls back to Camera. Unconnected Position and Velocity read the particle.
+
+- **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Axis `axis`: `FloatX3`
+- **Outputs:** Right `right`: `FloatX3`, Up `up`: `FloatX3`
+- **Usable in:** CPU Render Graph, GPU Render Graph
+- **Settings and defaults:**
+  - Facing `mode` (`RenderFacingMode`): Camera (0) — Options: Camera / Velocity / Axis
+  - Axis `axis` (`vector3`): `[0, 1, 0]`
+
+<span id="node-renderorientaxes"></span>
+#### Orient Axes
+
+`RenderOrientAxes` — A model's X, Y and Z axes = Matrix x Orientation: the quaternion (x, y, z, w) turns the unit axes, then the Matrix (for example the Draw Matrix of Render Context) carries them into the world, with its scale. Unconnected Matrix is the identity. The default model graph uses the Draw Matrix and the particle's Orientation.
+
+- **Inputs:** Matrix `matrix`: `Matrix`, Orientation `orientation`: `FloatX4`
+- **Outputs:** X Axis `xAxis`: `FloatX3`, Y Axis `yAxis`: `FloatX3`, Z Axis `zAxis`: `FloatX3`
+- **Usable in:** CPU Render Graph, GPU Render Graph
+- **Settings and defaults:**
+  - Orientation `orientation` (`vector4`): `[0, 0, 0, 1]`
+
 <span id="node-renderoutput"></span>
 #### Render Output
 
@@ -4157,10 +4180,10 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 <span id="node-renderparticle"></span>
 #### Render Particle
 
-`RenderParticle` — Read-only attributes of the particle being drawn. Position and Velocity are in world effect space; Size includes the draw scale. Drawing never changes simulation attributes.
+`RenderParticle` — Read-only attributes of the particle being drawn. Position and Velocity are in world effect space; Size includes the draw scale. Rotation is the particle's roll in radians and Orientation its quaternion (x, y, z, w) in simulation space; a particle that never sets them reads 0 and the identity. Drawing never changes simulation attributes.
 
 - **Inputs:** None
-- **Outputs:** Position `position`: `FloatX3`, Local Position `localPosition`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Age `age`: `Float`, Life `life`: `Float`, Normalized Age `normalizedAge`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`
+- **Outputs:** Position `position`: `FloatX3`, Local Position `localPosition`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Age `age`: `Float`, Life `life`: `Float`, Normalized Age `normalizedAge`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`
 - **Usable in:** CPU Render Graph, GPU Render Graph
 
 <span id="node-renderparticlecustom"></span>
@@ -4173,6 +4196,19 @@ This reference covers 359 built-in authoring definitions. Some typed variants ar
 - **Usable in:** CPU Render Graph, GPU Render Graph
 - **Settings and defaults:**
   - Slot `slot` (`int`): `0`
+
+<span id="node-renderrollaxes"></span>
+#### Roll Axes
+
+`RenderRollAxes` — Rolls a sprite's Right and Up by Angle in radians: Right turns toward Up. The default sprite graph rolls by the particle's Rotation.
+
+- **Inputs:** Right `right`: `FloatX3`, Up `up`: `FloatX3`, Angle `angle`: `Float`
+- **Outputs:** Right `right`: `FloatX3`, Up `up`: `FloatX3`
+- **Usable in:** CPU Render Graph, GPU Render Graph
+- **Settings and defaults:**
+  - Right `right` (`vector3`): `[1, 0, 0]`
+  - Up `up` (`vector3`): `[0, 1, 0]`
+  - Angle `angle` (`float`): `0`
 
 <span id="node-renderview"></span>
 #### Render View

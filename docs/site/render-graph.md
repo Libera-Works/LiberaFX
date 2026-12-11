@@ -28,21 +28,21 @@ renderer without one is invalid: there is no built-in fallback.
 The Render Graph opens in the normal node editor, with breadcrumbs and
 copy/paste. A new renderer starts with a default graph:
 
-* Sprite: a camera-facing billboard,
-  `Render View → Matrix Axes → (X Axis, Y Axis) → Render Output (Right, Up)`,
+* Sprite: a camera-facing billboard that rolls by the particle's Rotation,
+  `Facing (Camera) → Roll Axes (Angle = Render Particle Rotation) → Render Output (Right, Up)`,
   with Position, Size and Color wired from **Render Particle**.
-* CPU Model: the model's axes follow the **Draw Matrix**
-  (`Render Context → Matrix Axes → Render Output (X/Y/Z Axis)`).
-  GPU Model: unconnected axes, so the model keeps its own orientation.
+* Model (CPU and GPU): the model's axes are the **Draw Matrix** times the particle's
+  Orientation (`Render Context Draw Matrix + Render Particle Orientation → Orient Axes → Render Output (X/Y/Z Axis)`).
+  A particle that never sets Orientation keeps the Draw Matrix axes.
 * Metaball: Position and Color wired from **Render Particle**, with Radius
   (`0.25`) and Weight (`1.0`) defaulting to constants.
 
 The graph is saved with the project and compiled into the package.
 
-**Ribbon renderers** inside a CPU or GPU Particle draw a ◆ topology and have no
-Render Graph to edit; their look is set in the Inspector (see
-[Particle topology & ribbons](particle-topology.md)). The Ribbon card of a
-**Direct Draw** does have one; see [Ribbon contract](#ribbon-contract-direct-draw).
+**Ribbon renderers** (the Ribbon card of a **Direct Draw** and the Ribbon renderer
+inside a CPU Particle) have a Render Graph too; see
+[Ribbon contract](#ribbon-contract-direct-draw). Their strip settings stay in the
+Inspector (see [Particle topology & ribbons](particle-topology.md)).
 
 ## Context nodes
 
@@ -53,7 +53,7 @@ These nodes are available only inside a Render Graph.
 | Node | Outputs | Notes |
 |---|---|---|
 | **Render View** | View Matrix, Projection | The camera being drawn for, in world effect space. Columns are Right, Up, Forward and Position; use **Matrix Axes** to split them. Projection is (0 perspective / 1 orthographic, vertical field of view in radians or orthographic height in metres, aspect, near in metres). |
-| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed | Read-only. Position and Velocity are in world effect space; Size includes the renderer's draw scale. Seed is a stable 0–1 value derived from the particle. |
+| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation | Read-only. Position and Velocity are in world effect space; Size includes the renderer's draw scale. Seed is a stable 0–1 value derived from the particle. Rotation is the particle's roll in radians and Orientation its quaternion (x, y, z, w) in simulation space; a particle that never sets them reads 0 and the identity. |
 | **Render Particle Custom** | Value | One custom attribute slot of the particle (choose **Slot**). |
 | **Render Context** | Draw Matrix | The renderer's draw transform from simulation space to world effect space. |
 | **Render Output** | — | Created with the renderer; exactly one per graph. Its pins come from the renderer's contract. Unconnected pins use the stated default. |
@@ -75,6 +75,29 @@ simulation state.
 
 Spaces tell the engine how to convert each value to its own coordinates and
 units: positions are transformed, directions only rotated, lengths scaled.
+
+## Facing and orientation nodes
+
+These nodes build Right / Up or model axes from the drawing view and the
+particle. They compile to plain vector math, so they work the same on CPU and GPU.
+
+| Node | Inputs | Outputs | Notes |
+|---|---|---|---|
+| **Facing** | Position, Velocity, Axis | Right, Up | **Camera** faces the view (its Right and Up). **Velocity** and **Axis** keep Up along the particle's Velocity or a fixed Axis and turn Right toward the viewer, so the sprite stretches along that direction; a zero direction or one that points at the viewer falls back to Camera. Unconnected Position and Velocity read the particle. |
+| **Roll Axes** | Right, Up, Angle | Right, Up | Rolls Right and Up by Angle (radians); Right turns toward Up. |
+| **Orient Axes** | Matrix, Orientation | X Axis, Y Axis, Z Axis | Matrix × Orientation: the quaternion turns the unit axes, then the Matrix (for example the Draw Matrix) carries them into the world with its scale. Unconnected Matrix is the identity. |
+
+Particles set Rotation and Orientation in their stages (CPU particle attribute
+pins; on GPU, Rotation is built in and Orientation is a Float4 attribute named
+`Orientation` that the particle declares).
+
+## Render view
+
+Each effect and each Spawnable Group names the **render view** it draws into
+(Inspector: **Render View**, default `Game`). The engines draw only the `Game`
+view today; any other name draws as `Game` and is logged once. The setting is
+stored in the package so named views (menus, split screen) can be added
+without changing packages.
 
 ## Model contract
 
@@ -111,13 +134,22 @@ as vertex colors.
 ## Ribbon contract (Direct Draw)
 
 A Direct Draw's Ribbon card evaluates its Render Graph for each point of its
-point list or position history.
+point list or position history; the Ribbon renderer of a CPU Particle (and a
+ribbon of a Field or Point Set topology) evaluates it for each strip point,
+after Width multiplier and Tint. Render Particle's Position, Size and Color are
+the point's position, width and color.
 
 | Output | Type | Space | Default |
 |---|---|---|---|
 | Position | Vector3 | Position | Point position |
-| Size (X = width) | Vector2 | Length | Point size |
+| Width (X) | Vector2 | Length | Point width |
 | Color | Color | — | Point color |
+| Normal (twist) | Vector3 | Direction | (0, 0, 0) |
+
+Normal is the ribbon's surface normal at the point: a nonzero Normal turns the
+strip around its path there (a twist); zero keeps the ribbon's Facing setting.
+Width is the X lane of a Vector2 slot. GPU particle ribbons use the default
+graph only; a changed graph fails the build.
 
 ## Render targets
 
@@ -148,8 +180,9 @@ GPU before drawing; the simulation never runs twice.
 Differences from the CPU Render Graph:
 
 * **Render Particle** offers Position, Local Position, Velocity, Color, Size,
-  Age, Life, Normalized Age and Seed. **ID** is not available on GPU; use Seed
-  for a stable per-particle value.
+  Age, Life, Normalized Age, Seed, Rotation and Orientation. **ID** is not
+  available on GPU; use Seed for a stable per-particle value. Orientation reads
+  the particle's Float4 attribute `Orientation` (the identity when it has none).
 * **Render Particle Custom** reads the GPU custom slots 0–2 (Custom0–Custom2).
 * Usable nodes: the menus of a GPU Render Graph offer only the nodes whose
   definition says they are usable there. Scalability and Quality Tier follow the
@@ -160,7 +193,7 @@ Differences from the CPU Render Graph:
   [where nodes are usable](editor-reference.md#node-availability).
 
 <!-- node-availability:gpuRender:begin -->
-Absolute value, AbsVector2, AbsVector3, AbsVector4, Add, Add Vector2, Add Vector3, Add Vector4, Break Matrix, Break Vector2, Break Vector3, Break Vector4, Ceil, Clamp, Color, Color to Vector4, Compose Matrix, Compose Vector4, Cos, CrossVector3, DegToRad, Divide, Divide Vector2, Divide Vector3, Divide Vector4, DotVector2, DotVector3, DotVector4, Ease, Exponential, Floor, Fraction, Inverse Lerp, LengthVector2, LengthVector3, LengthVector4, LerpVector2, LerpVector3, LerpVector4, Linear interpolation, Log, Log10, Mad, Matrix Axes, Matrix Multiply (Parent x Local), Maximum, MaxVector2, MaxVector3, MaxVector4, Minimum, MinVector2, MinVector3, MinVector4, Modulo, Multiply, Multiply Vector2, Multiply Vector3, Multiply Vector4, NormalizeVector2, NormalizeVector3, NormalizeVector4, PI, Pow, Power of Two, Quality Tier, RadToDeg, Render Context, Render Output, Render Particle, Render Particle Custom, Render View, Round, Saturate, Scalability, Scalar, Scalar to Vector2, Scalar to Vector3, Scalar to Vector4, Sign, Sin, Smoothstep, Sqrt, Step, Subtract, Subtract Vector2, Subtract Vector3, Subtract Vector4, Tan, Time, Transform Direction, Transform Point, Translate Point, Truncate, TwoPI, Vector2, Vector2 to Vector3, Vector2 to Vector4, Vector3, Vector3 to Vector2, Vector3 to Vector4, Vector4, Vector4 to Color, Vector4 to Vector2, Vector4 to Vector3
+Absolute value, AbsVector2, AbsVector3, AbsVector4, Add, Add Vector2, Add Vector3, Add Vector4, Break Matrix, Break Vector2, Break Vector3, Break Vector4, Ceil, Clamp, Color, Color to Vector4, Compose Matrix, Compose Vector4, Cos, CrossVector3, DegToRad, Divide, Divide Vector2, Divide Vector3, Divide Vector4, DotVector2, DotVector3, DotVector4, Ease, Exponential, Facing, Floor, Fraction, Inverse Lerp, LengthVector2, LengthVector3, LengthVector4, LerpVector2, LerpVector3, LerpVector4, Linear interpolation, Log, Log10, Mad, Matrix Axes, Matrix Multiply (Parent x Local), Maximum, MaxVector2, MaxVector3, MaxVector4, Minimum, MinVector2, MinVector3, MinVector4, Modulo, Multiply, Multiply Vector2, Multiply Vector3, Multiply Vector4, NormalizeVector2, NormalizeVector3, NormalizeVector4, Orient Axes, PI, Pow, Power of Two, Quality Tier, RadToDeg, Render Context, Render Output, Render Particle, Render Particle Custom, Render View, Roll Axes, Round, Saturate, Scalability, Scalar, Scalar to Vector2, Scalar to Vector3, Scalar to Vector4, Sign, Sin, Smoothstep, Sqrt, Step, Subtract, Subtract Vector2, Subtract Vector3, Subtract Vector4, Tan, Time, Transform Direction, Transform Point, Translate Point, Truncate, TwoPI, Vector2, Vector2 to Vector3, Vector2 to Vector4, Vector3, Vector3 to Vector2, Vector3 to Vector4, Vector4, Vector4 to Color, Vector4 to Vector2, Vector4 to Vector3
 <!-- node-availability:gpuRender:end -->
 
 ## Camera Matrix in simulation graphs

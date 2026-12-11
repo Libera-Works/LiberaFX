@@ -58,7 +58,9 @@ All of these follow the same rule.
   There are no 44-byte or 96-byte instruction variants.
 - **LFXP** always carries the root and per-template dynamic-emission keep-alive flags.
 - **The CPU particle package** always has every section:
-  - per system: rate source, emission byte, stages, tags and Draw Matrix rows
+  - per system: rate source, emission byte, stages, tags, Draw Matrix rows, then the Rotation and Orientation channels (u32 each, `0xffffffff` = not stored; #127)
   - after the systems: the World Field table and the Point Set table, each possibly empty
 - **GPU metadata** always carries `customFloatStride`, `hasSpawnRate` and `dynamicSpawnRate`. LGPK offset 52 always holds the custom float stride.
 - **Topology settings** name their feature with `kind`; the version does not encode it.
+- **Render configuration** carries `renderView` per scope (absent = `Game`; #127).
+- **Reserved `properties` section (#127 step 8).** The GPU executable payload and the render configuration may later gain a top-level `properties` member: inputs from external Properties to GPU Spawn / Update. Its shape is not fixed before RC. Today no package writes it, and every reader looks members up by name, so a package that carries it stays readable by these readers; adding it later does not change the version.

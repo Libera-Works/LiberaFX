@@ -419,10 +419,25 @@ and refreshes the graph context before the next shared message.
 
 - **Every renderer has a Render Graph** that decides position, facing, size
   and color per particle (context nodes Render View, Render Particle, Render
-  Particle Custom, Render Context, and one Render Output). A new renderer starts
-  with a camera-facing billboard graph. There is no fallback without one.
+  Particle Custom, Render Context, and one Render Output). A new sprite starts
+  with `Facing (Camera) → Roll Axes (particle Rotation)`; a new model with
+  `Orient Axes (Draw Matrix × particle Orientation)`. There is no fallback without one.
   Render Graphs accept value nodes only: no Signals, Game I/O, lifecycle or
   simulation nodes, because drawing never changes simulation state.
+- **Rotation / Orientation** (#127): particles set Rotation (roll, radians) and
+  Orientation (quaternion x, y, z, w; identity default) in their stages (GPU:
+  Rotation is built in, Orientation is a declared Float4 attribute named
+  `Orientation`). Render Particle outputs both. **Facing** (mode Camera /
+  Velocity / Axis) gives sprite Right/Up, **Roll Axes** rolls them, **Orient
+  Axes** gives model X/Y/Z axes from a matrix and a quaternion.
+- **Ribbon Render Graph**: Direct Draw Ribbon cards and CPU particle Ribbon
+  renderers evaluate it per point (outputs Position, Width = `size`.x, Color,
+  Normal; a nonzero Normal twists the ribbon). GPU particle ribbons accept only
+  the default graph.
+- **Render View**: each package scope (effect root, each Spawnable Group) names
+  the view it draws into (default Game). Read/set it with `libera_render_view` /
+  `libera_render_view_set`. Engines draw only Game today; other names draw as
+  Game and are logged once.
 - CPU and GPU particles draw through **renderer cards** in their Flow (sprite,
   model, metaball, ribbon; the available cards come from the node definitions). Use
   **Direct Draw** to draw without particles (sprite, model, metaball or ribbon card). A

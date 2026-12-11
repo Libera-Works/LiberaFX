@@ -57,7 +57,7 @@ LIBERA FX は計算（スコープ）と描画を完全に分離しているた�
 * **掛ける順番で結果が変わります：** `親 × 子ローカル` とつなぐと、親の座標系の中で子が動きます（動く惑星を回る衛星）。逆に `子ローカル × 親` と順番を入れ替えると、まったく違う動きになります。
 * **Transform** ノードの **Order**（既定 `TRS = T * R * S`）も行列の積の順番を表し、右から左（スケール → 回転 → 移動）の順に適用されます。
 
-* **モデル** は Draw Matrix に合わせて回転・拡大縮小します。既定の Render Graph が、モデルの軸を Draw Matrix から取っているためです（**描画コンテキスト → 行列の軸 → X/Y/Z Axis**）。
+* **モデル** は Draw Matrix に合わせて回転・拡大縮小します。既定の Render Graph が、モデルの軸を Draw Matrix から取っているためです（**描画コンテキスト → Orient Axes → X/Y/Z Axis**。Orientation は単位クォータニオン）。
 * **スプライト** はカメラの方を向き、既定で 1 × 1 m（**Draw scale** 倍）です。大きさや向きを変えるには、Render Graph の **サイズ**・**右方向**・**上方向** を変えます。
 * **リボン** は **Points** につないだ点（**リボン点リスト** または **リボン点履歴**）を通ります。[帯・軌跡を作る](ribbon-draw.md) を参照してください。各点の位置は Render Graph で決め（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）、Direct Draw の Draw Matrix もかかります。
 

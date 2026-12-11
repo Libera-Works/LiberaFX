@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 359 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 362 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -66,7 +66,7 @@ title: 標準ノード図鑑
   - [Point Set (10)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プロシージャル (3)](#family-group-procedural)
-  - [Render Graph (5)](#family-group-render-graph)
+  - [Render Graph (8)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
 - [標準 Group モジュール (25)](#standard-modules)
 
@@ -2861,7 +2861,7 @@ title: 標準ノード図鑑
 `CpuParticleAttributesInput` — CPU Spawn・Update ステージ開始時の現在のパーティクル属性を読み取ります。
 
 - **入力:** なし
-- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleattributesoutput"></span>
@@ -2869,7 +2869,7 @@ title: 標準ノード図鑑
 
 `CpuParticleAttributesOutput` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
-- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **出力:** Then `then`: `Signal`
 - **使える場所:** CPU ステージ
 
@@ -4143,6 +4143,29 @@ title: 標準ノード図鑑
 - **出力:** 描画行列 `drawMatrix`: `Matrix`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 
+<span id="node-renderfacing"></span>
+#### Facing（向き）
+
+`RenderFacing` — 描画中のビューでのスプライトの Right と Up を作ります。Camera はカメラを向きます（ビューの Right と Up）。Velocity と Axis は、Up をパーティクルの Velocity か固定の Axis に合わせ、Right を見る人の側へ回します。スプライトはその方向に伸びます。方向が 0 のときや見る人を向いているときは Camera と同じになります。Position と Velocity をつながないときは、パーティクルの値を読みます。
+
+- **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, Axis `axis`: `FloatX3`
+- **出力:** 右方向 `right`: `FloatX3`, 上方向 `up`: `FloatX3`
+- **使える場所:** CPU Render Graph、GPU Render Graph
+- **設定と既定値:**
+  - 向き `mode` (`RenderFacingMode`): カメラ (0) — 選択肢: カメラ / 速度 / 軸
+  - Axis `axis` (`vector3`): `[0, 1, 0]`
+
+<span id="node-renderorientaxes"></span>
+#### Orient Axes（軸の向き）
+
+`RenderOrientAxes` — モデルの X、Y、Z 軸 = Matrix × Orientation です。クォータニオン（x, y, z, w）で単位軸を回し、Matrix（たとえば Render Context の Draw Matrix）でワールドへ移します。Matrix のスケールも乗ります。Matrix をつながないときは単位行列です。既定のモデルのグラフは、Draw Matrix とパーティクルの Orientation を使います。
+
+- **入力:** Matrix `matrix`: `Matrix`, Orientation `orientation`: `FloatX4`
+- **出力:** X 軸 `xAxis`: `FloatX3`, Y 軸 `yAxis`: `FloatX3`, Z 軸 `zAxis`: `FloatX3`
+- **使える場所:** CPU Render Graph、GPU Render Graph
+- **設定と既定値:**
+  - Orientation `orientation` (`vector4`): `[0, 0, 0, 1]`
+
 <span id="node-renderoutput"></span>
 #### 描画出力
 
@@ -4157,10 +4180,10 @@ title: 標準ノード図鑑
 <span id="node-renderparticle"></span>
 #### 描画パーティクル
 
-`RenderParticle` — 描画中のパーティクルの読み取り専用属性。Position と Velocity はワールドのエフェクト空間、Size は描画スケール込みです。描画でシミュレーション属性は変わりません。
+`RenderParticle` — 描画中のパーティクルの読み取り専用属性。Position と Velocity はワールドのエフェクト空間、Size は描画スケール込みです。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション空間の向きのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。描画でシミュレーション属性は変わりません。
 
 - **入力:** なし
-- **出力:** 位置 `position`: `FloatX3`, ローカル位置 `localPosition`: `FloatX3`, 速度 `velocity`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `FloatX2`, 経過時間 `age`: `Float`, 寿命 `life`: `Float`, 正規化経過時間 `normalizedAge`: `Float`, ID `id`: `Float`, シード `seed`: `Float`
+- **出力:** 位置 `position`: `FloatX3`, ローカル位置 `localPosition`: `FloatX3`, 速度 `velocity`: `FloatX3`, 色 `color`: `Color`, サイズ `size`: `FloatX2`, 経過時間 `age`: `Float`, 寿命 `life`: `Float`, 正規化経過時間 `normalizedAge`: `Float`, ID `id`: `Float`, シード `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 
 <span id="node-renderparticlecustom"></span>
@@ -4173,6 +4196,19 @@ title: 標準ノード図鑑
 - **使える場所:** CPU Render Graph、GPU Render Graph
 - **設定と既定値:**
   - スロット `slot` (`int`): `0`
+
+<span id="node-renderrollaxes"></span>
+#### Roll Axes（軸のロール）
+
+`RenderRollAxes` — スプライトの Right と Up を Angle（ラジアン）だけ回します。Right が Up の側へ回ります。既定のスプライトのグラフは、パーティクルの Rotation で回します。
+
+- **入力:** 右方向 `right`: `FloatX3`, 上方向 `up`: `FloatX3`, Angle `angle`: `Float`
+- **出力:** 右方向 `right`: `FloatX3`, 上方向 `up`: `FloatX3`
+- **使える場所:** CPU Render Graph、GPU Render Graph
+- **設定と既定値:**
+  - 右方向 `right` (`vector3`): `[1, 0, 0]`
+  - 上方向 `up` (`vector3`): `[0, 1, 0]`
+  - Angle `angle` (`float`): `0`
 
 <span id="node-renderview"></span>
 #### 描画ビュー

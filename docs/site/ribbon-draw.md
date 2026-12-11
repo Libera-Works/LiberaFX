@@ -13,7 +13,7 @@ title: Ribbon Draw
 * **Wire** a **Ribbon Point List** (points you place) or a **Ribbon Point History** (the path of a moving point) into its **Points** input.
 * **Pick a ◆ topology** in its **Topology** setting, for example a particle Trail built in a [Topology Graph](particle-topology.md).
 
-To draw a particle system as a ribbon, add a **CPU / GPU Ribbon Renderer** to the particle instead; see [CPU particles](cpu-particles.md#draw-particles-as-a-ribbon). A **Direct Draw** can also have a **Direct Ribbon Renderer** card: it draws the point list wired to the Direct Draw's Points pin, and its Render Graph places each point. All three cards use the settings below.
+To draw a particle system as a ribbon, add a **CPU / GPU Ribbon Renderer** to the particle instead; see [CPU particles](cpu-particles.md#draw-particles-as-a-ribbon). A **Direct Draw** can also have a **Direct Ribbon Renderer** card: it draws the point list wired to the Direct Draw's Points pin, and its Render Graph places each point. A CPU Ribbon Renderer has a Render Graph too: it runs for each strip point and can change its position, width and color or twist the ribbon with a Normal ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). All three cards use the settings below.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -78,7 +78,7 @@ The **Draw Matrix** input places a ribbon wired to a Point List or History (its 
 
 ## Ribbons of GPU particles
 
-A GPU particle's ribbon is built and drawn by the GPU program with a fixed shader: a texture (white when empty) blended as alpha, or additively with **Additive (GPU particles)**. Width multiplier and Tint are constants there: do not wire them, and do not connect a Procedural Material or set an engine material. The build reports these cases.
+A GPU particle's ribbon is built and drawn by the GPU program with a fixed shader: a texture (white when empty) blended as alpha, or additively with **Additive (GPU particles)**. Width multiplier and Tint are constants there: do not wire them, and do not connect a Procedural Material or set an engine material. Its Render Graph stays the default one. The build reports these cases.
 
 ## UV modes
 

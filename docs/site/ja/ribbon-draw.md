@@ -13,7 +13,7 @@ title: リボン描画
 * **配線する**：**リボン点リスト**（自分で置いた点）または **リボン点履歴**（動く点の軌跡）を **点** 入力につなぎます。
 * **◆ トポロジーを選ぶ**：**トポロジー** 設定で、[Topology グラフ](particle-topology.md)で作ったパーティクルのトレイルなどを選びます。
 
-パーティクルをリボンで描くときは、パーティクルに **CPU / GPU Ribbon Renderer** を追加します。[CPU パーティクル](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。**Direct Draw** にも **Direct Ribbon Renderer** カードを置けます。Direct Draw の点ピンにつないだ点リストを描き、各点の位置はそのカードの Render Graph が決めます。3 つのカードとも、下の設定を使います。
+パーティクルをリボンで描くときは、パーティクルに **CPU / GPU Ribbon Renderer** を追加します。[CPU パーティクル](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。**Direct Draw** にも **Direct Ribbon Renderer** カードを置けます。Direct Draw の点ピンにつないだ点リストを描き、各点の位置はそのカードの Render Graph が決めます。CPU Ribbon Renderer にも Render Graph があり、帯の点ごとに位置・幅・色を変えたり、法線でリボンをねじったりできます（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。3 つのカードとも、下の設定を使います。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -79,7 +79,7 @@ title: リボン描画
 <a id="ribbons-of-gpu-particles"></a>
 ## GPU パーティクルのリボン
 
-GPU パーティクルのリボンは、GPU プログラムが固定のシェーダーで作って描きます。テクスチャ（空なら白）をアルファ合成、または **加算（GPU パーティクル）** で加算合成します。幅の倍率と乗算色は定数として使うので配線しないでください。プロシージャルマテリアルの接続やエンジンマテリアルの設定もできません。これらはビルド時にエラーになります。
+GPU パーティクルのリボンは、GPU プログラムが固定のシェーダーで作って描きます。テクスチャ（空なら白）をアルファ合成、または **加算（GPU パーティクル）** で加算合成します。幅の倍率と乗算色は定数として使うので配線しないでください。プロシージャルマテリアルの接続やエンジンマテリアルの設定もできません。Render Graph も既定のままです。これらはビルド時にエラーになります。
 
 <a id="uv-modes"></a>
 ## UV モード
