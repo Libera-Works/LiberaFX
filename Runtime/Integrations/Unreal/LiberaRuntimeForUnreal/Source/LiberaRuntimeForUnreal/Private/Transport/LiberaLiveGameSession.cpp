@@ -3,6 +3,7 @@
 #include "LiberaLiveGameSession.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
+#include "LiberaAssetOverride.h"
 #include "GameFramework/Actor.h"
 #include "Engine/World.h"
 #include "Components/SceneComponent.h"
@@ -55,6 +56,12 @@ struct FLiberaLiveGameSession::FImpl final : liberafx::host::LiveGameEngine
     bool closed = false;
 
     auto ready() const -> bool override { return owner.IsValid(); }
+    // #141: an asset transfer is refused when the game project cannot resolve an engine asset it references.
+    auto hasAsset(liberafx::host::EngineAssetKind kind, std::string_view identity) -> bool override
+    {
+        const auto text = FUTF8ToTCHAR(identity.data(), static_cast<int32>(identity.size()));
+        return LiberaGameHasAsset(kind, FString(text.Length(), text.Get()), bindings);
+    }
     auto create(const uint8_t* bytes, size_t count, bool debugDraw,
         std::unique_ptr<liberafx::host::LiveGamePlayback>& out, std::string& error) -> liberafx::Result override
     {

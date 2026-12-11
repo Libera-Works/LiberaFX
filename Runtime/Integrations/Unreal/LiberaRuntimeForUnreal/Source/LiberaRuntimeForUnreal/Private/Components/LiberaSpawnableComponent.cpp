@@ -1,5 +1,6 @@
 #include "LiberaSpawnableComponent.h"
 #include "LiberaSpawnableComponentPrivate.h"
+#include "LiberaAssetOverride.h"
 #include "liberafx/LbRuntimeProfile.h"
 #include "LiberaSpriteMaterials.h"
 
@@ -213,7 +214,9 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     }
 
     auto package = liberafx::SpawnablePackage{};
-    auto packageBytes = Package->GetPackageBytes();
+    // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
+    const auto played = LiberaPlayedPackage(*Package);
+    const auto packageBytes = played.Bytes;
     auto result = liberafx::loadSpawnablePackage(packageBytes.GetData(), packageBytes.Num(), package);
     if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
     LastError.Reset();
@@ -258,6 +261,7 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     DebugPackageIdentity = liberafx::host::ExecutionDebugProtocol::programIdentity(packageBytes.GetData(), packageBytes.Num());
 #endif
     ++HostGeneration;
+    bPlayingAssetOverride = played.Override != nullptr;
     RenderState = MoveTemp(rendering);
     SkeletalPoseState = FLiberaSkeletalPoseRuntimePtr(new FLiberaSkeletalPoseRuntime());
     if (!SkeletalPoseState->Initialize(*NativeHost, *this))
@@ -695,8 +699,8 @@ ELiberaRuntimeResult ULiberaSpawnableComponent::PrewarmEffect()
     }
     options.registry = projectNodes.GetData();
     options.registryCount = projectNodes.Num();
-    const auto bytes=Package->GetPackageBytes();
-    return ToLiberaResult(LiberaSharedEffects::Prepare(GetWorld(),bytes.GetData(),bytes.Num(),options));
+    const auto played=LiberaPlayedPackage(*Package); // #141: warm what the next Play will create
+    return ToLiberaResult(LiberaSharedEffects::Prepare(GetWorld(),played.Bytes.GetData(),played.Bytes.Num(),options));
 }
 
 auto ULiberaSpawnableComponent::Report(ELiberaRuntimeResult result) -> ELiberaRuntimeResult

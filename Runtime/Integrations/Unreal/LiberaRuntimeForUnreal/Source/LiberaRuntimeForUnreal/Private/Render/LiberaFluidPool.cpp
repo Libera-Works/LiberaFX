@@ -1,6 +1,7 @@
 // Fluid grid preallocation from a package (#123, docs/design/fluid-prealloc.md).
 #include "LiberaFluidPool.h"
 #include "LiberaSpawnableAsset.h"
+#include "LiberaAssetOverride.h"
 #include "LiberaGpuFluidPool.h"
 #include "LiberaQualityContext.h"
 #include "liberafx/gpu/LbGpuPayload.h"
@@ -41,7 +42,8 @@ int32 ULiberaFluidPoolLibrary::PrewarmFluids(ULiberaSpawnableAsset* Package, int
 {
     check(IsInGameThread());
     if (!Package || Copies < 1) return -1;
-    const auto bytes = Package->GetPackageBytes();
+    const auto played = LiberaPlayedPackage(*Package); // #141: the package the next effect will play
+    const auto bytes = played.Bytes;
     auto package = liberafx::SpawnablePackage{};
     if (bytes.IsEmpty() || liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package) != liberafx::Result::Ok)
         return -1;

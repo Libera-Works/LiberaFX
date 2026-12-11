@@ -187,6 +187,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
     int32 GetRenderObjectCount() const;
 
+    // #141: true while this effect plays a package the editor transferred for its asset (development builds).
+    bool IsPlayingAssetOverride() const { return PackagePlayback && PackagePlayback->IsPlayingAssetOverride(); }
+
     void GetNativeRenderSubmissionStats(int32& logicalRenderObjects, int32& nativePrimitives,
         int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;

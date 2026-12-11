@@ -525,6 +525,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Rendering")
     int32 GetRenderObjectCount() const;
 
+    // #141: true while this component plays a package the editor transferred for its asset (development builds).
+    bool IsPlayingAssetOverride() const { return bPlayingAssetOverride; }
+
     void GetNativeRenderSubmissionStats(int32& logicalRenderObjects, int32& nativePrimitives,
         int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;
@@ -609,6 +612,7 @@ private:
     FLiberaSkeletalPoseRuntimePtr SkeletalPoseState;
     uint64 DebugPackageIdentity = 0;
     uint64 HostGeneration = 0;
+    bool bPlayingAssetOverride = false;
     uint8 ReportedDrops = 0; // #109/#128: counters (LbStatistics.h) already warned about for this component
     uint64 ReportedVisibilitySkips = 0;
     // #128 (LiberaSpawnableComponentStatistics.cpp): engine report to the host, once-per-counter warnings, stat group.
