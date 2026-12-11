@@ -11,6 +11,7 @@ TestResults/
 *.user
 *.suo
 *.log
+!Runtime/examples/MinimalAdapter/expected/*.log
 .env
 .env.*
 !.env.example
