@@ -303,6 +303,12 @@ struct ScopeJson final {
 LIBERA_RUNTIME_CORE_API auto readGpuPayload(const ScopeJson& scope, ScopePayload& out,
     draw::DescribeError* error = nullptr) -> Result;
 
+// Reads one GPU program delivery on its own (a programs[i].delivery object, or a standalone .lfxgpu bundle) with the
+// program rules of readGpuPayload. There is no scope: no container match, Sort Groups or render configuration
+// bindings (those members stay empty). nodeId is the delivery's (it must be a node id when present; absent: zero).
+LIBERA_RUNTIME_CORE_API auto readGpuProgram(const std::uint8_t* delivery, std::size_t byteCount, Program& out,
+    draw::DescribeError* error = nullptr) -> Result;
+
 // What a simulation packet reads, per resource slot.
 struct PacketUse final {
     std::array<bool, kLbMaxResources> flowMap{}, field{}, sceneDepth{};

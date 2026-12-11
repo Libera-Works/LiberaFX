@@ -321,8 +321,41 @@ void rules()
     rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":{"pattern":0,"strand":4,"width":2,"bend":false,)"
         R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"idOffset":0,)"
         R"("prevOffset":0,"restOffset":0,"invMassOffset":0,"scratchFloat4PerParticle":5}})"), "solver words");
+    // The Emitter Position binding is gone (the Emitter Matrix replaced it): any entry rejects the scope.
+    rejects(withRender(R"("gpuBurstTriggers")", R"("gpuEmitterPositions":[{"nodeId":")" + program1 + R"(","sourceNodeId":")" +
+        row1 + R"("}],"gpuBurstTriggers")"), "Emitter Position");
+    require(read(withRender(R"("gpuBurstTriggers")", R"("gpuEmitterPositions":[],"gpuBurstTriggers")"), payload) == Result::Ok);
     // Resources: a declared slot needs its binding.
     rejects(withPrograms(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})"), "resource bindings");
+}
+
+// One delivery on its own (readGpuProgram): the program rules without a scope.
+void standalone()
+{
+    const auto text = delivery();
+    auto program = gpu_payload::Program{};
+    auto error = draw::DescribeError{};
+    const auto read = [&](const std::string& json) {
+        return readGpuProgram(reinterpret_cast<const std::uint8_t*>(json.data()), json.size(), program, &error);
+    };
+    if (read(text) != Result::Ok)
+    {
+        std::fprintf(stderr, "%s\n", error.message.c_str());
+        std::abort();
+    }
+    require(program.nodeId[0] == 0x11 && program.capacity == 100 && program.renderers.size() == 1);
+    require(program.renderers[0].target.group == 1 && program.renderers[0].target.globalOrder == 0);
+    require(!program.burstTrigger && !program.drawMatrix);
+    require(program.topologyDraws.size() == 1 && program.fieldSource);
+    // Without a nodeId the program reads with a zero id; a nodeId that is not a node id fails.
+    require(read(replace(text, R"("nodeId":")" + program1 + R"(",)", "")) == Result::Ok && program.nodeId == Id{});
+    require(read(replace(text, program1, "GPUStarter")) == Result::InvalidBinary && error.message.find("nodeId") != std::string::npos);
+    // The program rules apply, and a failure leaves out unchanged.
+    program.capacity = 7;
+    require(read(replace(text, R"("capacity":100)", R"("capacity":0)")) == Result::InvalidBinary && program.capacity == 7);
+    require(error.message.find("capacity") != std::string::npos);
+    require(read("[]") == Result::InvalidBinary && read("{") == Result::InvalidBinary);
+    require(readGpuProgram(nullptr, 0, program, &error) == Result::InvalidBinary);
 }
 
 void rendererRules()
@@ -490,6 +523,7 @@ int main(int argc, char** argv)
     packets();
     rules();
     rendererRules();
+    standalone();
     fluidRules();
     return argc >= 2 ? corpus(argv[1]) : 0;
 }

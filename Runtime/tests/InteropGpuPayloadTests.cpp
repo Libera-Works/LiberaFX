@@ -246,6 +246,75 @@ void crafted()
     libera_gpu_payload_destroy(handle);
 }
 
+// A program delivery with empty Spawn and Update kernels. Their ids are GUIDs, so the LGPK header carries the GUID
+// bytes as the kernel key; the canonical program is "{}".
+auto delivery(const std::string& nodeId) -> std::string
+{
+    const auto kernel = [](const char* id, std::uint32_t stage) {
+        auto bytes = std::vector<std::uint8_t>(64);
+        const auto put = [&](std::size_t at, std::uint32_t value) {
+            for (auto lane = 0u; lane < 4u; ++lane) bytes[at + lane] = static_cast<std::uint8_t>(value >> (lane * 8));
+        };
+        std::memcpy(bytes.data(), "LGPK", 4);
+        put(4, 1);
+        put(8, 64);
+        put(20, stage);
+        put(24, 80);
+        put(28, 48);
+        put(48, stage);
+        auto hex = std::string{};
+        for (auto* digit = id; *digit; ++digit)
+            if (*digit != '-') hex += *digit;
+        const auto nibble = [](char digit) { return static_cast<std::uint32_t>(digit <= '9' ? digit - '0' : digit - 'a' + 10); };
+        for (auto at = 0u; at < 16u; ++at) bytes[32 + at] = static_cast<std::uint8_t>(nibble(hex[2 * at]) << 4 | nibble(hex[2 * at + 1]));
+        static constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        auto out = std::string{};
+        for (auto index = std::size_t{}; index < bytes.size(); index += 3)
+        {
+            const auto remaining = bytes.size() - index;
+            const auto bits = std::uint32_t{bytes[index]} << 16 | (remaining > 1 ? std::uint32_t{bytes[index + 1]} << 8 : 0u) |
+                (remaining > 2 ? std::uint32_t{bytes[index + 2]} : 0u);
+            out += alphabet[bits >> 18 & 63];
+            out += alphabet[bits >> 12 & 63];
+            out += remaining > 1 ? alphabet[bits >> 6 & 63] : '=';
+            out += remaining > 2 ? alphabet[bits & 63] : '=';
+        }
+        return out;
+    };
+    const auto spawn = "44444444-4444-4444-4444-444444444444", update = "55555555-5555-5555-5555-555555555555";
+    return R"({"nodeId":")" + nodeId + R"(","canonicalJson":"{}","metadata":{"version":1,"purpose":"SourceExport",)"
+        R"("runtimeExecuted":false,"particleStride":80,"programId":"p","contentHash":)"
+        R"("44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a","capacity":10,"customFloatStride":0,)"
+        R"("hasSpawnRate":true,"spawnRate":5,"dynamicSpawnRate":false,"resources":[],"kernels":[{"id":")" + std::string(spawn) +
+        R"(","stage":"Spawn","threadsX":64,"dispatchGroupsX":1},{"id":")" + update + R"(","stage":"Update","threadsX":64,)"
+        R"("dispatchGroupsX":1}],"flow":[{"id":"s","kind":"Spawn","kernelId":")" + spawn + R"("},{"id":"u","kind":"Update",)"
+        R"("kernelId":")" + update + R"("}]},"registerKernels":[{"id":")" + spawn + R"(","stage":"Spawn","base64":")" +
+        kernel(spawn, 0) + R"("},{"id":")" + update + R"(","stage":"Update","base64":")" + kernel(update, 1) +
+        R"("}],"resourceAssetPaths":{},"rendererBindingsVersion":1,"rendererBindings":[]})";
+}
+
+void program()
+{
+    auto handle = LiberaGpuPayloadHandle{};
+    char message[256];
+    const auto read = [&](const std::string& json) {
+        return libera_gpu_payload_read_program(reinterpret_cast<const uint8_t*>(json.data()), json.size(), &handle, message,
+            sizeof(message));
+    };
+    const auto text = delivery("11111111-1111-1111-1111-111111111111");
+    if (read(text) != LIBERA_OK) std::fprintf(stderr, "%s\n", message);
+    require(handle && walk(handle) == 1);
+    auto info = LiberaGpuProgramInfo{};
+    info.structSize = sizeof(info);
+    require(libera_gpu_payload_program(handle, 0, &info) == LIBERA_OK && info.capacity == 10 && info.nodeId[0] == 0x11);
+    require((info.flags & LIBERA_GPU_PROGRAM_HAS_SPAWN_RATE) && info.spawnRate == 5);
+    libera_gpu_payload_destroy(handle);
+    // A delivery that is not a program, or names its node wrongly, leaves no handle.
+    require(read("[]") == LIBERA_INVALID_BINARY && !handle && std::strstr(message, "object"));
+    require(read(delivery("node")) == LIBERA_INVALID_BINARY && !handle && std::strstr(message, "nodeId"));
+    require(libera_gpu_payload_read_program(nullptr, 0, &handle, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
+}
+
 auto corpus(const std::filesystem::path& directory) -> int
 {
     if (!std::filesystem::is_directory(directory))
@@ -311,5 +380,6 @@ auto corpus(const std::filesystem::path& directory) -> int
 int main(int argc, char** argv)
 {
     crafted();
+    program();
     return argc >= 2 ? corpus(argv[1]) : 0;
 }

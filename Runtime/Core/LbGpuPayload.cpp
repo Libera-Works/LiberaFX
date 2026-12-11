@@ -70,6 +70,11 @@ auto renderBindings(Reader& reader, const json::Value& root, std::size_t contain
         !rowBindings(reader, root["gpuEmitterTransforms"], "gpuEmitterTransforms", 4, containers, out.emitters) ||
         !rowBindings(reader, root["gpuDiscontinuity"], "gpuDiscontinuity", 6, kLbMaxScopeContainers, out.discontinuity))
         return false;
+    // The Emitter Matrix replaced the Emitter Position binding: a package that still carries one would play wrong.
+    const auto& positions = root["gpuEmitterPositions"];
+    if (!positions.isNull() && (!positions.isArray() || positions.size() != 0))
+        return reader.fail("gpuEmitterPositions", "GPU Emitter Position is not supported: connect an Emitter Matrix",
+            Result::UnsupportedBinary);
     const auto& bursts = root["gpuBurstTriggers"];
     if (!bursts.isNull() && (!bursts.isArray() || bursts.size() > kLbMaxScopeContainers))
         return reader.fail("gpuBurstTriggers", "at most 16 bindings");
@@ -384,6 +389,33 @@ auto readGpuPayload(const ScopeJson& json, ScopePayload& out, draw::DescribeErro
     if (error) *error = reader.error;
     if (!ok) return reader.error.result == Result::Ok ? Result::InvalidBinary : reader.error.result;
     out = std::move(scope);
+    return Result::Ok;
+}
+
+auto readGpuProgram(const std::uint8_t* delivery, std::size_t byteCount, Program& out, draw::DescribeError* error) -> Result
+{
+    auto reader = Reader{};
+    // Without a scope there are no Sort Groups: a target keeps its group and draws at Global Order 0.
+    reader.sortGroups.assign(16, 0);
+    auto program = Program{};
+    auto ok = false;
+    try
+    {
+        auto value = json::Value{};
+        ok = delivery ? parse(reader, delivery, byteCount, "GPU program", value) : reader.fail("GPU program", "no bytes");
+        if (ok && !value.isObject()) ok = reader.fail("GPU program", "expected an object");
+        if (ok && value.has("nodeId") && !nodeId(value["nodeId"], program.nodeId))
+            ok = reader.fail("nodeId", "expected a node id");
+        ok = ok && detail::program(reader, value, "delivery", program);
+    }
+    catch (...)
+    {
+        reader.error = {Result::InvalidArgument, "GPU payload: out of memory"};
+        ok = false;
+    }
+    if (error) *error = reader.error;
+    if (!ok) return reader.error.result == Result::Ok ? Result::InvalidBinary : reader.error.result;
+    out = std::move(program);
     return Result::Ok;
 }
 

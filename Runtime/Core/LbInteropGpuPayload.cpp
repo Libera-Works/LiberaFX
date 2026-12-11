@@ -145,6 +145,25 @@ auto drawTextures(const Renderer& item, std::uint32_t list) -> const std::vector
     if (list == LIBERA_DRAW_LIST_MODEL_TEXTURES && item.model) return &item.model->textures;
     return nullptr;
 }
+
+// Hands out a read payload, or deletes it and writes the reason.
+auto finishRead(liberafx::Result result, const liberafx::draw::DescribeError& error, LiberaGpuPayload* handle,
+    LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity) -> LiberaResult
+{
+    if (result == liberafx::Result::Ok)
+    {
+        *outPayload = handle;
+        return LIBERA_OK;
+    }
+    delete handle;
+    if (message && messageCapacity)
+    {
+        const auto length = std::min<std::size_t>(error.message.size(), static_cast<std::size_t>(messageCapacity - 1));
+        std::memcpy(message, error.message.data(), length);
+        message[length] = '\0';
+    }
+    return static_cast<LiberaResult>(result);
+}
 } // namespace
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(const uint8_t* containers, uint64_t containerBytes,
@@ -163,19 +182,30 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(const uint8_t* containe
         renderConfiguration, static_cast<std::size_t>(renderConfigurationBytes)};
     auto error = liberafx::draw::DescribeError{};
     const auto result = readGpuPayload(json, handle->payload, &error);
-    if (result != liberafx::Result::Ok)
+    return finishRead(result, error, handle, outPayload, message, messageCapacity);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read_program(const uint8_t* delivery, uint64_t deliveryBytes,
+    LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity)
+{
+    if (!outPayload) return LIBERA_INVALID_ARGUMENT;
+    *outPayload = nullptr;
+    if (message && messageCapacity) message[0] = '\0';
+    if (!delivery || deliveryBytes == 0 || deliveryBytes > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
+    auto* handle = new (std::nothrow) LiberaGpuPayload{};
+    if (!handle) return LIBERA_OUT_OF_MEMORY;
+    auto error = liberafx::draw::DescribeError{};
+    auto result = liberafx::Result::InvalidArgument;
+    try
     {
-        delete handle;
-        if (message && messageCapacity)
-        {
-            const auto length = std::min<std::size_t>(error.message.size(), static_cast<std::size_t>(messageCapacity - 1));
-            std::memcpy(message, error.message.data(), length);
-            message[length] = '\0';
-        }
-        return static_cast<LiberaResult>(result);
+        handle->payload.programs.emplace_back();
+        result = readGpuProgram(delivery, static_cast<std::size_t>(deliveryBytes), handle->payload.programs.back(), &error);
     }
-    *outPayload = handle;
-    return LIBERA_OK;
+    catch (...)
+    {
+        error.message = "GPU payload: out of memory";
+    }
+    return finishRead(result, error, handle, outPayload, message, messageCapacity);
 }
 
 void LIBERA_INTEROP_CALL libera_gpu_payload_destroy(LiberaGpuPayloadHandle payload)
