@@ -95,7 +95,7 @@ ctest --test-dir build -C Release
 
 最小限は、パッケージを読み、ホストを作り、毎フレーム進めることです。
 
-**最小アダプターから始めてください。** `Runtime/examples/MinimalAdapter/MinimalAdapter.c` は、書き出したパッケージをエンジンなしで再生します。C 言語で、C ABI だけを使っています。スコープごとの描画を説明として読み、下のフレームの流れを回し、ライフサイクルのイベントでスコープを開け閉めし、エンジンならバッファーを埋める場所でパーティクルの数をログに書きます。ネイティブテストと一緒にビルドされます（`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`）。ログを書いている各段を、あなたのエンジンのコードに置き換えていきます。
+**最小アダプターから始めてください。** `Runtime/examples/MinimalAdapter/MinimalAdapter.c` は、書き出したパッケージをエンジンなしで再生します。C 言語で、C ABI だけを使っています。スコープごとの描画、プロシージャルのリソース、GPU ペイロードを説明として読み（`libera_render_describe`、`libera_render_description_procedural*`、`libera_gpu_payload_read`）、下のフレームの流れを回し、ライフサイクルのイベントでスコープを開け閉めし、エンジンならバッファーを埋める場所でパーティクルの数をログに書きます。ネイティブテストと一緒にビルドされます（`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`）。ログを書いている各段を、あなたのエンジンのコードに置き換えていきます。
 
 ```cpp
 #include <liberafx/LbSpawnablePackage.h>
@@ -197,7 +197,7 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 ## アダプターを確かめる
 
 - 自分のコンパイラーとプラットフォームでの **ネイティブテスト**（`ctest`）。
-- **最小アダプターのログ**：`LIBERAFX_RUNTIME_FIXTURE_ROOT` を設定すると、`ctest` が最小アダプターでフィクスチャを再生し、ログを `Runtime/examples/MinimalAdapter/expected/*.log` と比べます（フレームごとのイベント、スコープ、パーティクルの数）。あなたのアダプターから同じ値をログに書けば、これと比べられます。意図した変更のあとは、`CompareLog.cmake -DUPDATE=1` で期待するログを書き直します。
+- **最小アダプターのログ**：`LIBERAFX_RUNTIME_FIXTURE_ROOT` を設定すると、`ctest` が最小アダプターでフィクスチャを再生し、ログを `Runtime/examples/MinimalAdapter/expected/*.log` と比べます（スコープごとの描画、プロシージャルのリソース、GPU のプログラム・レンダラー・リソース・流体、そしてフレームごとのイベント、スコープ、パーティクルの数）。あなたのアダプターから同じ値をログに書けば、これと比べられます。意図した変更のあとは、`CompareLog.cmake -DUPDATE=1` で期待するログを書き直します。
 - **フィクスチャ**：テストプログラムが機能ごとにパッケージを書き出します（`--spawnable-adapter-fixtures`、`--cpu-particle-fixture`、`--draw-order-fixtures`、`--bounds-fixtures`、`--point-set-fixtures`、`--render-target-fixtures` など。`Tests/Program.cs`）。3 つのアダプターは同じフィクスチャを再生し、同じ期待値と比べています。あなたのアダプターも同じことができます。
 - **GPU の基準テスト**（`Gpu/LiberaGpu.Core.Tests`）が、インタープリターの出すべき結果を決めています。
 - `Tools/test-features.json` は、機能ごとに各エンジンのどのテストが確かめているかを対応づけています。チェックリストとして使ってください。
@@ -208,6 +208,6 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 
 次の部分はまだ Core で共通化されていないので、新しいアダプターでも書き直す必要があります。Core へ移す最初の候補です。
 
-- **GPU プログラムの JSON**（スコープごとの GPU コンテナー、プログラムのマニフェスト、レンダー設定。カーネル、リソース、レンダラーの割り当て、トポロジーの描画、流体、生成テクスチャの割り当て）は Core が読み取って検査します。**`readGpuPayload`**（`liberafx/gpu/LbGpuPayload.h`）か **`libera_gpu_payload_read`**（`LbInteropGpuPayload.h`）を使ってください。テクスチャ、マテリアル、メッシュは識別子の文字列のままで、エンジン側で解決します。スコープの外にあるプログラムひとつ（プログラムひとつから作るエンジンのアセット）は **`readGpuProgram`** / **`libera_gpu_payload_read_program`** で読みます。組み込みの 3 つのアダプターはどれもこれらを使っています。レンダー設定は Core が記述します（`describeRender`、C ABI では `LbInteropDrawDescription.h` の `libera_render_describe`）。3 つのアダプターはこれだけで読みます（Godot は GPU ペイロードのスプライトのマテリアルとモデルの記述も、CPU のレンダラーと同じ解決処理に Core の型のまま渡します）。プロシージャルリソースの定義は、まだ各アダプターが読んでいます。
+- **GPU プログラムの JSON**（スコープごとの GPU コンテナー、プログラムのマニフェスト、レンダー設定。カーネル、リソース、レンダラーの割り当て、トポロジーの描画、流体、生成テクスチャの割り当て）は Core が読み取って検査します。**`readGpuPayload`**（`liberafx/gpu/LbGpuPayload.h`）か **`libera_gpu_payload_read`**（`LbInteropGpuPayload.h`）を使ってください。テクスチャ、マテリアル、メッシュは識別子の文字列のままで、エンジン側で解決します。スコープの外にあるプログラムひとつ（プログラムひとつから作るエンジンのアセット）は **`readGpuProgram`** / **`libera_gpu_payload_read_program`** で読みます。組み込みの 3 つのアダプターはどれもこれらを使っています。レンダー設定は Core が記述します（`describeRender`、C ABI では `LbInteropDrawDescription.h` の `libera_render_describe`）。3 つのアダプターはこれだけで読みます（Godot は GPU ペイロードのスプライトのマテリアルとモデルの記述も、CPU のレンダラーと同じ解決処理に Core の型のまま渡します）。プロシージャルのリソースも同じ記述に含まれます。Core が定義ごとにデコードして、入力、テクスチャのスロット、描画からの参照を検査し、変化しないリソースの識別子と保持するバイト数を計算します（`RenderDescription::procedural`、C ABI では `libera_render_description_procedural*`）。3 つのアダプターは、これをもとにプロシージャルのアダプターでメッシュとテクスチャを作ります。
 - **描画順とバウンズをエンジンの並べ替えとカリングに渡す部分** は、各アダプターのエンジン側のコードです。その元になる規則（並べるためのずらし、バウンズの箱）、カメラのビュー、持ち主の不連続、`QueueRejected` の再試行、発生の時間窓は Core にあり（`FrameInputs`、`LbDrawPlacement.h`）、組み込みの 3 つのアダプターもそれを使っています。
 - Unreal のビルドは、ファイルごとのラッパーで Core をコンパイルします。Core に `.cpp` を足したらラッパーも足してください（CMake のビルドだけでは足りないことに気づけません）。`-DLIBERAFX_CXX_STANDARD=20` でビルドすると、C++20 でだけ壊れる箇所を Unreal のビルドより先に見つけられます。

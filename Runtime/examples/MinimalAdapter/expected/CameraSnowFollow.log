@@ -1,5 +1,8 @@
 root
   draw 0 sprite node=ecc4d33a target=0 group=0 order=0 blend=1 bounds=0
+  procedural 0 texture node=fbb2a1d6 resolution=256 inputs=9 constant=0 identity=0 bytes=540672
+  procedural 1 material node=f5c1de96 resolution=256 inputs=3 constant=0 identity=0 bytes=540672 texture0=fbb2a1d6
+  gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 frame 0 t=0.0000 scopes=1 active=1200 ecc4d33a=1200
 frame 10 t=0.1667 scopes=1 active=1225 ecc4d33a=1225
 frame 20 t=0.3333 scopes=1 active=1250 ecc4d33a=1250

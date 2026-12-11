@@ -1,7 +1,10 @@
 root
+  gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 template 28bad7ca
+  gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 template f4054f22
   draw 0 sprite node=3e96dc0c target=0 group=0 order=0 blend=0 bounds=0
+  gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 t=0.0000 spawn container=f4054f22 instance=1
 t=0.0000 spawn container=28bad7ca instance=1
 frame 0 t=0.0000 scopes=3 active=2 3e96dc0c=3

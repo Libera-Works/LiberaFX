@@ -1,8 +1,10 @@
 root
   draw 0 model node=c962651b target=0 group=0 order=0 blend=0 bounds=0
+  gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 template 4410a99a
   draw 0 model node=3d6e1e66 target=0 group=0 order=0 blend=0 bounds=0
   draw 1 model node=8e1cbff7 target=0 group=0 order=1 blend=0 bounds=0
+  gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 t=0.0000 game-io port=2 width=1
 frame 0 t=0.0000 scopes=1 active=1 c962651b=1
 frame 10 t=0.1667 scopes=1 active=1 c962651b=1

@@ -1,5 +1,8 @@
 root
   draw 0 sprite node=5fb8fcad target=0 group=0 order=0 blend=1 bounds=0
+  procedural 0 texture node=5ce2fa8b resolution=256 inputs=9 constant=0 identity=0 bytes=540672
+  procedural 1 material node=f837cdda resolution=256 inputs=3 constant=0 identity=0 bytes=540672 texture0=5ce2fa8b
+  gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
 frame 0 t=0.0000 scopes=1 active=0 5fb8fcad=0
 frame 10 t=0.1667 scopes=1 active=49 5fb8fcad=49
 frame 20 t=0.3333 scopes=1 active=99 5fb8fcad=99

@@ -7,6 +7,9 @@
 
    Usage: liberafx_minimal_adapter <package.lfxp> [frames=120] [fps=60]
 
+   Once per scope (the root and each template): the draws Core described from its render configuration, its
+   procedural resources (the meshes and textures an engine builds) and its GPU payload (programs, renderers, fluids).
+
    Per frame, as an engine does it:
      1. Frame inputs: the Game camera and the owner transform (libera_frame_inputs_*). Core decides cuts, the Owner
         Matrix and discontinuities.
@@ -15,8 +18,10 @@
      4. Draw: each live scope's draws (described once from its render configuration) read their particles. An engine
         would fill its buffers here; this adapter logs the counts. */
 #include "liberafx/LbInterop.h"
+#include "liberafx/LbInteropAdapters.h"
 #include "liberafx/LbInteropDrawDescription.h"
 #include "liberafx/LbInteropFrameInputs.h"
+#include "liberafx/LbInteropGpuPayload.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -79,52 +84,146 @@ static int readFile(const char* path, uint8_t** bytes, uint64_t* size)
     return 1;
 }
 
-/* Describes one scope's render configuration (the root when container is NULL) and logs its draws. */
-static int describe(Adapter* adapter, const uint8_t* container, Draws* out)
+/* Copies one of a scope's payloads (the root when container is NULL); *bytes NULL and *size 0 when it has none. */
+static int copyPayload(Adapter* adapter, const uint8_t* container, uint32_t kind, uint8_t** bytes, uint64_t* size)
 {
-    uint64_t size = 0;
     LiberaResult result = container
-        ? libera_spawnable_host_copy_template_payload(adapter->host, container, LIBERA_SPAWNABLE_RENDER_CONFIGURATION,
-              NULL, 0, &size)
-        : libera_spawnable_host_copy_root_payload(adapter->host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, NULL, 0, &size);
-    uint8_t* json;
-    LiberaRenderDescriptionHandle description = 0;
-    LiberaRenderDescriptionInfo info;
+        ? libera_spawnable_host_copy_template_payload(adapter->host, container, kind, NULL, 0, size)
+        : libera_spawnable_host_copy_root_payload(adapter->host, kind, NULL, 0, size);
+    *bytes = NULL;
+    if (result != LIBERA_OK && result != LIBERA_INSUFFICIENT_WORK) {
+        *size = 0;
+        return result == LIBERA_INVALID_ARGUMENT; /* a legacy package without root metadata */
+    }
+    if (*size == 0) return 1;
+    *bytes = (uint8_t*)malloc((size_t)*size);
+    if (!*bytes) return 0;
+    result = container
+        ? libera_spawnable_host_copy_template_payload(adapter->host, container, kind, *bytes, *size, size)
+        : libera_spawnable_host_copy_root_payload(adapter->host, kind, *bytes, *size, size);
+    return result == LIBERA_OK;
+}
+
+/* The procedural resources Core read from the render configuration: what an engine builds a mesh or texture for. */
+static void logProcedural(LiberaRenderDescriptionHandle description)
+{
+    static const char* names[] = {"model", "texture", "material"};
+    uint32_t count = 0, i, slot;
+    char id[9], producer[9];
+    libera_render_description_procedural_count(description, &count);
+    for (i = 0; i < count; ++i) {
+        LiberaProceduralResource resource;
+        uint64_t identity = 0;
+        memset(&resource, 0, sizeof(resource));
+        resource.structSize = sizeof(resource);
+        if (libera_render_description_procedural(description, i, &resource) != LIBERA_OK) continue;
+        libera_render_description_procedural_identity(description, i, NULL, 0, &identity);
+        shortId(resource.nodeId, id);
+        printf("  procedural %u %s node=%s resolution=%u inputs=%u constant=%u identity=%llu bytes=%llu", i,
+            resource.kind < 3 ? names[resource.kind] : "unknown", id, resource.resolution, resource.inputCount,
+            resource.constant, (unsigned long long)identity, (unsigned long long)resource.retainedBytes);
+        for (slot = 0; slot < 4; ++slot) {
+            if (!(resource.textureMask & (1u << slot))) continue;
+            shortId(resource.textureProducers[slot], producer);
+            printf(" texture%u=%s", slot, producer);
+        }
+        printf("\n");
+    }
+}
+
+/* The scope's GPU payload: the programs, renderers and fluids an engine dispatches and draws on the GPU. */
+static int logGpu(const uint8_t* containers, uint64_t containerBytes, const uint8_t* programs, uint64_t programBytes,
+    const uint8_t* render, uint64_t renderBytes)
+{
+    static const char* renderers[] = {"sprite", "model", "metaball"};
+    static const char* resources[] = {"texture2d", "flow-map2d", "field2d", "scene-depth"};
+    LiberaGpuPayloadHandle payload = 0;
+    LiberaGpuPayloadInfo info;
     char message[256] = {0};
     char id[9];
-    uint32_t i;
-    memset(out, 0, sizeof(*out));
-    if (container) memcpy(out->container, container, 16);
-    if (result != LIBERA_OK && result != LIBERA_INSUFFICIENT_WORK) return 0;
-    if (size == 0) return 1; /* no render configuration: nothing to draw */
-    json = (uint8_t*)malloc((size_t)size);
-    if (!json) return 0;
-    result = container
-        ? libera_spawnable_host_copy_template_payload(adapter->host, container, LIBERA_SPAWNABLE_RENDER_CONFIGURATION,
-              json, size, &size)
-        : libera_spawnable_host_copy_root_payload(adapter->host, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, json, size,
-              &size);
-    if (result == LIBERA_OK)
-        result = libera_render_describe(json, size, 0, &description, message, sizeof(message));
-    free(json);
-    if (result != LIBERA_OK) {
-        printf("describe failed: %d %s\n", (int)result, message);
+    uint32_t p, r;
+    if (containerBytes == 0 && programBytes == 0) return 1;
+    if (libera_gpu_payload_read(containers, containerBytes, programs, programBytes, render, renderBytes, &payload,
+            message, sizeof(message)) != LIBERA_OK) {
+        printf("gpu payload failed: %s\n", message);
         return 0;
     }
     memset(&info, 0, sizeof(info));
     info.structSize = sizeof(info);
-    libera_render_description_info(description, &info);
-    out->count = info.drawCount < MAX_DRAWS ? info.drawCount : MAX_DRAWS;
-    for (i = 0; i < out->count; ++i) {
-        out->info[i].structSize = sizeof(LiberaDrawInfo);
-        libera_render_description_draw(description, i, &out->info[i]);
-        shortId(out->info[i].nodeId, id);
-        printf("  draw %u %s node=%s target=%u group=%u order=%u blend=%u bounds=%u\n", i,
-            kindName(out->info[i].kind), id, out->info[i].targetKind, out->info[i].sortGroup, out->info[i].order,
-            out->info[i].blend, out->info[i].boundsMode);
+    libera_gpu_payload_info(payload, &info);
+    printf("  gpu containers=%u programs=%u fluid2d=%u fluid3d=%u generated=%u\n", info.containerCount,
+        info.programCount, info.fluid2DCount, info.fluid3DCount, info.generatedDrawBindingCount);
+    for (p = 0; p < info.programCount; ++p) {
+        LiberaGpuProgramInfo program;
+        memset(&program, 0, sizeof(program));
+        program.structSize = sizeof(program);
+        if (libera_gpu_payload_program(payload, p, &program) != LIBERA_OK) continue;
+        shortId(program.nodeId, id);
+        printf("  gpu program %u node=%s capacity=%u renderers", p, id, program.capacity);
+        for (r = 0; r < program.rendererCount; ++r) {
+            LiberaGpuRendererInfo renderer;
+            memset(&renderer, 0, sizeof(renderer));
+            renderer.structSize = sizeof(renderer);
+            libera_gpu_payload_renderer(payload, p, r, &renderer);
+            printf(" %s", renderer.kind < 3 ? renderers[renderer.kind] : "unknown");
+        }
+        printf(" resources");
+        for (r = 0; r < program.resourceCount; ++r) {
+            LiberaGpuResourceInfo resource;
+            memset(&resource, 0, sizeof(resource));
+            resource.structSize = sizeof(resource);
+            libera_gpu_payload_resource(payload, p, r, &resource);
+            printf(" %s", resource.kind < 4 ? resources[resource.kind] : "unknown");
+        }
+        printf(" topology=%u\n", program.topologyDrawCount);
     }
-    libera_render_description_destroy(description);
+    libera_gpu_payload_destroy(payload);
     return 1;
+}
+
+/* Describes one scope (the root when container is NULL): its draws, procedural resources and GPU payload. */
+static int describe(Adapter* adapter, const uint8_t* container, Draws* out)
+{
+    uint8_t *json = NULL, *containers = NULL, *programs = NULL;
+    uint64_t size = 0, containerBytes = 0, programBytes = 0;
+    LiberaRenderDescriptionHandle description = 0;
+    LiberaRenderDescriptionInfo info;
+    LiberaResult result = LIBERA_OK;
+    char message[256] = {0};
+    char id[9];
+    uint32_t i;
+    int ok;
+    memset(out, 0, sizeof(*out));
+    if (container) memcpy(out->container, container, 16);
+    ok = copyPayload(adapter, container, LIBERA_SPAWNABLE_RENDER_CONFIGURATION, &json, &size) &&
+        copyPayload(adapter, container, LIBERA_SPAWNABLE_GPU_CONTAINERS, &containers, &containerBytes) &&
+        copyPayload(adapter, container, LIBERA_SPAWNABLE_GPU_PROGRAMS, &programs, &programBytes);
+    if (ok && size > 0) result = libera_render_describe(json, size, 0, &description, message, sizeof(message));
+    if (ok && result != LIBERA_OK) {
+        printf("describe failed: %d %s\n", (int)result, message);
+        ok = 0;
+    }
+    if (ok && description) {
+        memset(&info, 0, sizeof(info));
+        info.structSize = sizeof(info);
+        libera_render_description_info(description, &info);
+        out->count = info.drawCount < MAX_DRAWS ? info.drawCount : MAX_DRAWS;
+        for (i = 0; i < out->count; ++i) {
+            out->info[i].structSize = sizeof(LiberaDrawInfo);
+            libera_render_description_draw(description, i, &out->info[i]);
+            shortId(out->info[i].nodeId, id);
+            printf("  draw %u %s node=%s target=%u group=%u order=%u blend=%u bounds=%u\n", i,
+                kindName(out->info[i].kind), id, out->info[i].targetKind, out->info[i].sortGroup, out->info[i].order,
+                out->info[i].blend, out->info[i].boundsMode);
+        }
+        logProcedural(description);
+        libera_render_description_destroy(description);
+    }
+    if (ok) ok = logGpu(containers, containerBytes, programs, programBytes, json, size);
+    free(json);
+    free(containers);
+    free(programs);
+    return ok;
 }
 
 static const Draws* drawsOf(const Adapter* adapter, const uint8_t container[16])

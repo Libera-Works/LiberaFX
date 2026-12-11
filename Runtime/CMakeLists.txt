@@ -498,7 +498,8 @@ if(LIBERAFX_BUILD_TESTS)
         add_test(NAME liberafx_minimal_adapter_usage COMMAND liberafx_minimal_adapter)
         set_tests_properties(liberafx_minimal_adapter_usage PROPERTIES WILL_FAIL ON)
         if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
-            foreach(package samples/CpuFountain samples/CameraSnowFollow adapter/GameIo hier/nested-cpu-retention)
+            foreach(package samples/CpuFountain samples/CameraSnowFollow adapter/GameIo hier/nested-cpu-retention
+                    samples/GpuFluidVelocity procedural/Slash)
                 get_filename_component(name "${package}" NAME)
                 if(EXISTS "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/${package}.lfxp")
                     add_test(NAME liberafx_minimal_adapter_${name} COMMAND "${CMAKE_COMMAND}"
