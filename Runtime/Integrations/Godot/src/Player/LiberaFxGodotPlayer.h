@@ -11,6 +11,7 @@
 #include "liberafx/LbRuntimeProfile.h"
 #include <optional>
 #include "liberafx/host/LbPreparedPlayback.h"
+#include "liberafx/host/LbAssetOverrides.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotDebugPlayback.h"
@@ -110,6 +111,7 @@ class LiberaEffectPlayer final : public Node {
         std::unique_ptr<PackageGpuRenderer> gpu;
         double elapsed = 0;
         double duration = -1;
+        std::shared_ptr<const host::AssetOverride> assetOverride; // #141: the transferred package it plays
     };
 
 public:
@@ -142,6 +144,16 @@ public:
     bool is_paused() const { return Thread::is_main_thread() && paused_ && playback_ != nullptr; }
 
     bool is_playing() const { return Thread::is_main_thread() && playback_ != nullptr; }
+
+    // #141: true while this playback plays a package the editor transferred for its asset (debug builds).
+    bool is_playing_asset_override() const
+    {
+        return Thread::is_main_thread() && playback_ && playback_->assetOverride != nullptr;
+    }
+
+    // #141 (LiberaFxGodotAssetOverride.cpp): the resource bindings the renderers resolve identities through.
+    bool hasResourceBinding(host::EngineAssetKind kind, const std::string& identity) const;
+    void bindResource(host::EngineAssetKind kind, const std::string& identity, const Ref<godot::Resource>& resource);
 
 
     Dictionary pop_cpu_particle_event()

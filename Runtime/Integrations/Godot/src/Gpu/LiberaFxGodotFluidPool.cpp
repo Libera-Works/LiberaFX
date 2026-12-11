@@ -3,6 +3,7 @@
 #include "LiberaFxGodotFluid2DBridge.h"
 #include "LiberaFxGodotFluid3DBridge.h"
 #include "LiberaFxGodotGpuInternal.h"
+#include "LiberaFxGodotAssetOverride.h"
 #include "liberafx/detail/LbJson.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include <godot_cpp/classes/rendering_device.hpp>
@@ -189,8 +190,9 @@ void registerClasses()
 int LiberaFxFluidPool::prewarm(const PackedByteArray& packageBytes, int copies)
 {
     if (!Thread::is_main_thread() || copies < 1 || copies > 64) return -1;
+    const auto played = playedPackage(packageBytes); // #141: the package the next effect will play
     auto package = SpawnablePackage{};
-    if (liberafx::loadSpawnablePackage(packageBytes.ptr(), static_cast<std::size_t>(packageBytes.size()), package) != Result::Ok)
+    if (liberafx::loadSpawnablePackage(played.bytes, played.count, package) != Result::Ok)
         return -1;
     auto keys = std::vector<FluidGridKey>{};
     readKeys(package.rootGpuProgramsJson, keys);

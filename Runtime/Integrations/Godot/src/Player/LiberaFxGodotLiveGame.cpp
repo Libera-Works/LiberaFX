@@ -1,8 +1,9 @@
 // Live Game on Godot (#139): the isolated local spool endpoint as a node. Core's host::LiveGameSession and
 // host::LiveGameEndpoint keep slots, requests, completions and the protocol; this file only makes, ends and counts
-// playbacks (a Node3D holder with a LiberaEffectPlayer child each).
+// playbacks (a Node3D holder with a LiberaEffectPlayer child each) and answers the asset check of #141 transfers.
 #include "LiberaFxGodotLiveGame.h"
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotAssetOverride.h"
 #include "liberafx/host/LbLiveGame.h"
 
 #include <godot_cpp/classes/material.hpp>
@@ -65,6 +66,12 @@ class LiberaLiveGameEndpoint::Engine final : public host::LiveGameEngine {
 public:
     explicit Engine(LiberaLiveGameEndpoint& owner) : owner_(owner) {}
     auto ready() const -> bool override { return owner_.is_inside_tree(); }
+    // #141: an asset transfer is refused when the game cannot resolve an engine asset it references. Core calls
+    // this from pump (the main thread).
+    auto hasAsset(host::EngineAssetKind kind, std::string_view identity) -> bool override
+    {
+        return gameHasAsset(kind, identity, owner_.resourceBindings_, &owner_);
+    }
     auto create(const std::uint8_t* bytes, std::size_t count, bool, std::unique_ptr<host::LiveGamePlayback>& out,
         std::string& error) -> Result override
     {
@@ -166,6 +173,7 @@ bool LiberaLiveGameEndpoint::start_endpoint()
     }
     endpointDirectory_ = godot::String::utf8(endpoint_->directory().c_str());
     lastError_ = "";
+    LiberaAssetOverrideMarker::ensure(*this); // #141: shows while transferred assets are in force
     return true;
 }
 
@@ -218,6 +226,7 @@ void LiberaLiveGameEndpoint::applyBindings(LiberaEffectPlayer& player) const
 void registerLiveGameClasses()
 {
     godot::ClassDB::register_class<LiberaLiveGameEndpoint>();
+    registerAssetOverrideClasses();
 }
 
 } // namespace liberafx::godot_adapter

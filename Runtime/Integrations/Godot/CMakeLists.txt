@@ -28,6 +28,7 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodotPlayerTestHooks.cpp
     src/Player/LiberaFxGodotPlayerPostProcess.cpp
     src/Player/LiberaFxGodotLiveGame.cpp
+    src/Player/LiberaFxGodotAssetOverride.cpp
     src/Player/LiberaFxGodotFieldNodes.cpp
     src/Render/LiberaFxGodotRender.cpp
     src/Render/LiberaFxGodotRenderables.cpp

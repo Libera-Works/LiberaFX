@@ -2,6 +2,7 @@
   "enabled_classes": [
     "ArrayMesh",
     "Camera3D",
+    "CanvasLayer",
     "CollisionObject3D",
     "Compositor",
     "CompositorEffect",
@@ -10,6 +11,7 @@
     "Image",
     "ImageTexture",
     "JSON",
+    "Label",
     "Marshalls",
     "Mesh",
     "MeshInstance3D",
@@ -44,6 +46,7 @@
     "RenderingDevice",
     "RenderingServer",
     "Resource",
+    "ResourceLoader",
     "RigidBody3D",
     "SceneTree",
     "Shader",

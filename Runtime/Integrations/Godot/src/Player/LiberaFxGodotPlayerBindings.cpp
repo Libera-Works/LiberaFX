@@ -27,6 +27,23 @@ int LiberaEffectPlayer::set_mesh_binding(const String& identity, const Ref<Mesh>
     return code(Result::Ok);
 }
 
+bool LiberaEffectPlayer::hasResourceBinding(host::EngineAssetKind kind, const std::string& identity) const
+{
+    switch (kind) {
+    case host::EngineAssetKind::Model: return meshBindings_.count(identity) != 0;
+    case host::EngineAssetKind::Texture: return textureBindings_.count(identity) != 0;
+    default: return materialBindings_.count(identity) != 0;
+    }
+}
+
+void LiberaEffectPlayer::bindResource(host::EngineAssetKind kind, const std::string& identity, const Ref<godot::Resource>& resource)
+{
+    if (identity.empty() || identity.size() > 512) return;
+    if (kind == host::EngineAssetKind::Model) { if (auto mesh = Ref<Mesh>(resource); mesh.is_valid()) meshBindings_[identity] = mesh; }
+    else if (kind == host::EngineAssetKind::Texture) { if (auto texture = Ref<Texture2D>(resource); texture.is_valid()) textureBindings_[identity] = texture; }
+    else if (auto material = Ref<godot::Material>(resource); material.is_valid()) materialBindings_[identity] = material;
+}
+
 int LiberaEffectPlayer::clear_mesh_binding(const String& identity)
 {
     if (!Thread::is_main_thread()) {
@@ -128,6 +145,7 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("resume"), &LiberaEffectPlayer::resume);
     godot::ClassDB::bind_method(godot::D_METHOD("is_paused"), &LiberaEffectPlayer::is_paused);
     godot::ClassDB::bind_method(godot::D_METHOD("is_playing"), &LiberaEffectPlayer::is_playing);
+    godot::ClassDB::bind_method(godot::D_METHOD("is_playing_asset_override"), &LiberaEffectPlayer::is_playing_asset_override);
     godot::ClassDB::bind_method(godot::D_METHOD("pop_cpu_particle_event"), &LiberaEffectPlayer::pop_cpu_particle_event);
     godot::ClassDB::bind_method(godot::D_METHOD("pop_scoped_cpu_particle_event", "container_id", "instance_id"),
         &LiberaEffectPlayer::pop_scoped_cpu_particle_event);

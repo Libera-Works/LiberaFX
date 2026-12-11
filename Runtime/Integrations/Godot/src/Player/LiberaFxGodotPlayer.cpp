@@ -4,6 +4,7 @@
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
+#include "LiberaFxGodotAssetOverride.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -69,11 +70,17 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         }
     }
 
+    // #141: a new host plays the asset's transferred package if the editor sent one (debug builds). Running
+    // playbacks keep theirs; this one holds the override while it plays.
+    const auto played = playedPackage(packageBytes);
     auto package = SpawnablePackage{};
-    auto result = liberafx::loadSpawnablePackage(packageBytes.ptr(),
-        static_cast<std::size_t>(packageBytes.size()), package);
+    auto result = liberafx::loadSpawnablePackage(played.bytes, played.count, package);
     if (result != Result::Ok) {
         return code(result);
+    }
+    if (played.assetOverride) {
+        bindTransferredResources(*this, played);
+        LiberaAssetOverrideMarker::ensure(*this);
     }
     if (runtimeProfile_) {
         // #123: the profile's fluidMemoryMiB caps the process-wide fluid grid pool (live + idle).
@@ -83,6 +90,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
             fluid_pool::setCapacity(*mebibytes * 1024 * 1024);
     }
     auto candidate = std::make_unique<Playback>();
+    candidate->assetOverride = played.assetOverride;
     result = PackageGpuRenderer::create(package, textureBindings_, candidate->gpu, gpuError_,
         [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, std::vector<GpuModelInput>& inputs) {
             return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,
@@ -117,7 +125,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     // retained by completed event-producing playbacks.
     completedCpuEventHost_.reset();
     result = shared_world()->prepared.acquireCompatible(
-        packageBytes.ptr(), static_cast<std::size_t>(packageBytes.size()), options, candidate->packageHost,
+        played.bytes, played.count, options, candidate->packageHost,
         projectNodes.descriptors, projectNodes.count);
     if (result == Result::NotReady) {
         auto ordinary = std::unique_ptr<SpawnableHost>{};
@@ -207,7 +215,8 @@ int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capaci
         options.host.customNodePolicies.assign(registry.policies, registry.policies + registry.policyCount);
     }
     options.capacity = static_cast<std::size_t>(capacity); options.preparationWorkers = static_cast<std::size_t>(workers);
-    const auto result = shared_world()->prepared.prepare(bytes.ptr(), static_cast<std::size_t>(bytes.size()), options);
+    const auto played = playedPackage(bytes); // #141: warm what the next play will create
+    const auto result = shared_world()->prepared.prepare(played.bytes, played.count, options);
     return code(result);
 }
 
