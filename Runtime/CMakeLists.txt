@@ -51,6 +51,7 @@ add_library(liberafx_runtime STATIC
     Core/LbWorldFieldGather.cpp
     Core/LbPointSet.cpp
     Core/LbPointSetCurve.cpp
+    Core/LbPointSetTexture.cpp
     Core/LbPointRule.cpp
     Core/LbRuntimeProfile.cpp
     Core/LbDelayNode.cpp
@@ -235,6 +236,15 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_point_set_tests tests/PointSetTests.cpp)
     target_link_libraries(liberafx_point_set_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_point_set_tests COMMAND liberafx_point_set_tests)
+    # #102 morph colours: the Point Texture sampling rule; with fixtures (--morph-color-fixtures) the LFPA rules too.
+    add_executable(liberafx_morph_color_tests tests/MorphColorTests.cpp)
+    target_link_libraries(liberafx_morph_color_tests PRIVATE liberafx_runtime)
+    if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+        add_test(NAME liberafx_morph_color_tests COMMAND liberafx_morph_color_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/morph")
+    else()
+        add_test(NAME liberafx_morph_color_tests COMMAND liberafx_morph_color_tests)
+    endif()
+    set_tests_properties(liberafx_morph_color_tests PROPERTIES SKIP_RETURN_CODE 77)
     add_executable(liberafx_point_set_curve_tests tests/PointSetCurveTests.cpp)
     target_link_libraries(liberafx_point_set_curve_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_point_set_curve_tests COMMAND liberafx_point_set_curve_tests)

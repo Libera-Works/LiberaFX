@@ -254,6 +254,16 @@ std::vector<std::string> CpuParticleWorld::pointSetMeshIdentities() const
     return identities;
 }
 
+std::vector<std::string> CpuParticleWorld::pointSetTextureIdentities() const
+{
+    auto identities = std::vector<std::string>{};
+    for (const auto& source : impl_->pointSets.sources)
+        if (source->rule)
+            for (auto& identity : point_rule::textureIdentities(*source->rule))
+                if (std::find(identities.begin(), identities.end(), identity) == identities.end()) identities.push_back(std::move(identity));
+    return identities;
+}
+
 std::vector<PointSetCurveSlot> CpuParticleWorld::pointSetCurveSlots() const
 {
     auto slots = std::vector<PointSetCurveSlot>{};

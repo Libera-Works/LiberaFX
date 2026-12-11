@@ -634,7 +634,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_at(
     });
 }
 namespace {
-// 0 meshes, 1 skeletal meshes, 2 Engine Spline slots (maxima filled), 3 External Points slots.
+// 0 meshes, 1 skeletal meshes, 2 Engine Spline slots (maxima filled), 3 External Points slots, 4 #102 textures.
 LiberaResult writeIdentities(LiberaSpawnableHostHandle host, int which, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count,
     uint32_t* maxima = nullptr, uint32_t maximaCapacity = 0)
 {
@@ -649,6 +649,7 @@ LiberaResult writeIdentities(LiberaSpawnableHostHandle host, int which, char* bu
         if (which == 0) identities = found->pointSetMeshIdentities();
         else if (which == 1) identities = found->pointSetSkinnedMeshIdentities();
         else if (which == 3) identities = found->pointSetPointSlots();
+        else if (which == 4) identities = found->pointSetTextureIdentities();
         else
             for (const auto& slot : found->pointSetCurveSlots())
             {
@@ -682,6 +683,20 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_mesh_identities
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
 {
     return writeIdentities(host, 0, buffer, capacity, bytes, count);
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_texture_identities(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count)
+{
+    return writeIdentities(host, 4, buffer, capacity, bytes, count);
+}
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_texture(
+    LiberaSpawnableHostHandle host, const char* identity, uint32_t width, uint32_t height, const uint8_t* rgba, uint32_t srgb)
+{
+    if (!identity || (!rgba && width != 0 && height != 0) || srgb > 1) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetTexture(identity, width, height, rgba, srgb == 1));
+    });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_curve_slots(
     LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* maxima, uint32_t maximaCapacity,

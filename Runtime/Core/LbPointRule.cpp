@@ -1,6 +1,7 @@
 #include "LbPointRule.h"
 #include "LbFieldNoise.h"
 #include "liberafx/LbRenderGraph.h"
+#include "liberafx/host/LbProceduralAdapter.h"
 #include <cmath>
 #include <cstring>
 
@@ -8,18 +9,28 @@ namespace liberafx::point_rule {
 namespace {
 
 constexpr std::uint32_t Magic = 0x4150464c; // "LFPA"
-constexpr std::uint16_t Version = 1;
+constexpr std::uint16_t Version = 2;
 constexpr std::uint32_t MaximumSlots = 32;
 constexpr std::size_t SlotBytes = 16;
+constexpr std::uint32_t MaximumTextures = 4, MaximumIdentityBytes = 1024, MaximumDefinitionBytes = 4096;
 
 // Matches SlotKind in Services/Compilation/PointAttributeCompilation.cs.
-enum class SlotKind : std::uint8_t { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5 };
+enum class SlotKind : std::uint8_t { Index = 0, Count = 1, Fraction = 2, U = 3, V = 4, Noise = 5, Texture = 6 };
 
+// Noise: octaves, seed, frequency. Texture (#102): octaves = lane (bits 0-1) | UV1 (bit 2) | clamp (bit 3), seed = the
+// texture's index in the rule's texture table, frequency 0.
 struct Slot final {
     SlotKind kind = SlotKind::Index;
     std::uint8_t octaves = 0;
     std::uint32_t seed = 0;
     double frequency = 0;
+};
+
+// #102 a Point Texture's source: a Procedural Texture evaluated at the UV, or an Engine Texture the host sends.
+struct TextureSource final {
+    bool engine = false;
+    std::string identity;
+    procedural_adapter::Definition definition;
 };
 
 template <typename T> bool read(const std::uint8_t*& cursor, const std::uint8_t* end, T& value)
@@ -40,6 +51,9 @@ struct Column final {
 struct Rule final {
     std::vector<Slot> slots;
     std::vector<Column> columns;
+    std::vector<TextureSource> textures;
+    // The engine textures of the last apply, by texture index (null: not sent, reads zeros).
+    std::vector<std::shared_ptr<const point_set::Texture>> bound;
     std::shared_ptr<const RenderGraphProgram> program;
     std::unique_ptr<RenderGraphEvaluator> evaluator;
     std::uint32_t colorOffset = 0;
@@ -67,13 +81,15 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
         Slot slot;
         if (!read(cursor, end, kind) || !read(cursor, end, octaves) || !read(cursor, end, reserved) ||
             !read(cursor, end, slot.seed) || !read(cursor, end, slot.frequency) ||
-            kind > static_cast<std::uint8_t>(SlotKind::Noise) || reserved != 0 || !std::isfinite(slot.frequency))
+            kind > static_cast<std::uint8_t>(SlotKind::Texture) || reserved != 0 || !std::isfinite(slot.frequency))
             return nullptr;
         slot.kind = static_cast<SlotKind>(kind);
         slot.octaves = octaves;
-        if (slot.kind == SlotKind::Noise ? octaves < 1 || octaves > 8 || !(slot.frequency > 0) || slot.frequency > 1e6
-                                         : octaves != 0 || slot.seed != 0 || slot.frequency != 0)
-            return nullptr;
+        const auto valid = slot.kind == SlotKind::Noise
+            ? octaves >= 1 && octaves <= 8 && slot.frequency > 0 && slot.frequency <= 1e6
+            : slot.kind == SlotKind::Texture ? octaves < 16 && slot.seed < MaximumTextures && slot.frequency == 0
+            : octaves == 0 && slot.seed == 0 && slot.frequency == 0;
+        if (!valid) return nullptr;
         rule->slots.push_back(slot);
     }
     if (!read(cursor, end, programSize) || static_cast<std::size_t>(end - cursor) < programSize) return nullptr;
@@ -94,6 +110,45 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
             if (known.column == column) return nullptr;
         rule->columns.push_back(Column{column, width, offset});
     }
+    // #102 textures: u8 count, then u8 kind (0 procedural: u32 length + PFX1 Procedural Texture; 1 engine: u32 length +
+    // UTF-8 identity); nothing may follow.
+    std::uint8_t textureCount = 0;
+    if (!read(cursor, end, textureCount) || textureCount > MaximumTextures) return nullptr;
+    for (auto index = 0u; index < textureCount; ++index)
+    {
+        std::uint8_t kind = 0;
+        std::uint32_t length = 0;
+        if (!read(cursor, end, kind) || kind > 1 || !read(cursor, end, length) || length == 0 ||
+            length > static_cast<std::size_t>(end - cursor) || length > (kind == 1 ? MaximumIdentityBytes : MaximumDefinitionBytes))
+            return nullptr;
+        TextureSource texture;
+        texture.engine = kind == 1;
+        if (texture.engine)
+        {
+            texture.identity.assign(reinterpret_cast<const char*>(cursor), length);
+            if (texture.identity.find('\0') != std::string::npos) return nullptr;
+        }
+        else
+        {
+            auto& definition = texture.definition;
+            std::uint32_t usesTime = 0;
+            if (procedural_adapter::decode(cursor, length, definition) != LIBERA_OK || definition.kind != 1 ||
+                definition.pixel.domain != LIBERA_PIXEL_DOMAIN_TEXTURE ||
+                libera_procedural_pixel_validate(&definition.pixel, definition.operations.data(),
+                    static_cast<std::uint32_t>(definition.operations.size()), &usesTime) != LIBERA_OK)
+                return nullptr;
+            // A Point Texture reads no other texture: the program must stand alone.
+            for (const auto& operation : definition.operations)
+                if (operation.kind == LIBERA_PIXEL_TEXTURE_SAMPLE ||
+                    operation.kind == LIBERA_PIXEL_SPRITE_FLIPBOOK)
+                    return nullptr;
+        }
+        cursor += length;
+        rule->textures.push_back(std::move(texture));
+    }
+    for (const auto& slot : rule->slots)
+        if (slot.kind == SlotKind::Texture && slot.seed >= rule->textures.size()) return nullptr;
+    rule->bound.assign(rule->textures.size(), nullptr);
     if (cursor != end) return nullptr;
     if (program.customSlotCount() > rule->slots.size() || program.readsView()) return nullptr;
     const auto color = program.find("color");
@@ -108,6 +163,41 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
 }
 
 auto columnCount(const Rule& rule) noexcept -> std::uint32_t { return static_cast<std::uint32_t>(rule.columns.size()); }
+
+auto textureIdentities(const Rule& rule) -> std::vector<std::string>
+{
+    std::vector<std::string> identities;
+    for (const auto& texture : rule.textures)
+        if (texture.engine) identities.push_back(texture.identity);
+    return identities;
+}
+
+namespace {
+// One Point Texture lane at a vertex (docs/design/morph-colors.md §2.4). Procedural textures are evaluated at the UV
+// (time 0; Wrap folds the UV first, Clamp clamps it to 0..1); engine textures go through point_set::sampleTexture.
+double textureLane(const Rule& rule, const Slot& slot, const float* vertex)
+{
+    const auto lane = slot.octaves & 3u;
+    const auto uv1 = (slot.octaves & 4u) != 0;
+    const auto clamp = (slot.octaves & 8u) != 0;
+    const double u = vertex[uv1 ? 12 : 10], v = vertex[uv1 ? 13 : 11];
+    double rgba[4]{};
+    const auto& texture = rule.textures[slot.seed];
+    if (texture.engine)
+        point_set::sampleTexture(rule.bound[slot.seed].get(), u, v, clamp, rgba);
+    else if (std::isfinite(u) && std::isfinite(v))
+    {
+        const auto fold = [clamp](double x) { return clamp ? std::clamp(x, 0.0, 1.0) : x - std::floor(x); };
+        float value[4]{};
+        const auto& definition = texture.definition;
+        if (libera_procedural_pixel_sample(&definition.pixel, definition.operations.data(),
+                static_cast<std::uint32_t>(definition.operations.size()), static_cast<float>(fold(u)), static_cast<float>(fold(v)),
+                0.0, nullptr, nullptr, value) == LIBERA_OK)
+            for (auto i = 0; i < 4; ++i) rgba[i] = std::isfinite(value[i]) ? value[i] : 0.0;
+    }
+    return rgba[lane];
+}
+}
 
 auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, float* user) -> bool
 {
@@ -143,6 +233,7 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, 
                 case SlotKind::Fraction: value = n > 1 ? static_cast<double>(index) / static_cast<double>(n - 1) : 0.0; break;
                 case SlotKind::U: value = v[10]; break;
                 case SlotKind::V: value = v[11]; break;
+                case SlotKind::Texture: value = textureLane(rule, s, v); break;
                 case SlotKind::Noise:
                 {
                     // The Procedural Field's FBM (LbFieldNoise.h), mapped from -1..1 to 0..1.
@@ -189,9 +280,16 @@ auto run(Rule& rule, const float* vertices, std::uint32_t count, float* colors, 
     catch (const std::bad_alloc&) { return false; }
 }
 
-auto apply(Rule& rule, point_set::PointSet& set) -> Result
+auto apply(Rule& rule, point_set::PointSet& set, const Textures* textures) -> Result
 {
     using point_set::Attribute;
+    for (auto index = std::size_t{}; index < rule.textures.size(); ++index)
+    {
+        rule.bound[index] = nullptr;
+        if (!rule.textures[index].engine || !textures) continue;
+        for (const auto& [identity, texture] : *textures)
+            if (identity == rule.textures[index].identity) rule.bound[index] = texture;
+    }
     const auto count = set.count(point_set::Domain::Point);
     if (count == 0) return Result::Ok;
     try

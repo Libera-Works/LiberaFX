@@ -417,11 +417,17 @@ struct PointSetSource final {
     point_set::Weighting weighting;
     // #106 Point Attributes: a per-point value graph run on every rebuilt set before it is weighted.
     std::shared_ptr<point_rule::Rule> rule;
+    // #102: the rule reads Engine Textures; `raw` keeps the set before the rule so a texture that arrives later colours
+    // it again (PointSetLibrary::refresh, textureRevision = the host's texture revision last applied).
+    bool engineTextures = false;
+    std::shared_ptr<const point_set::PointSet> raw;
+    std::uint64_t textureRevision = 0;
     // Runs the Point Attributes rule and weighs `set` (when the source has them) and makes it the source's set.
-    Result adopt(std::shared_ptr<point_set::PointSet> built)
+    Result adopt(std::shared_ptr<point_set::PointSet> built, const point_rule::Textures* textures)
     {
+        if (engineTextures) raw = std::make_shared<const point_set::PointSet>(*built);
         if (rule)
-            if (const auto status = point_rule::apply(*rule, *built); status != Result::Ok) return status;
+            if (const auto status = point_rule::apply(*rule, *built, textures); status != Result::Ok) return status;
         if (weighted)
             if (const auto status = built->weight(weighting); status != Result::Ok) return status;
         set = std::move(built);
@@ -449,6 +455,8 @@ struct PointSetLibrary final {
     bool hasParticles = false;
     bool hasTopologies = false;
     const std::shared_ptr<const PointSetMeshes>* meshes = nullptr;
+    // #102 the host's Engine Textures (null before the host gives its slot).
+    const point_rule::Textures* textures() const noexcept { return meshes && *meshes ? &(*meshes)->textures : nullptr; }
     // Flags bit 2: the root Owner Matrix rows; tagged sets publish their points through `placement`.
     bool placed = false;
     std::array<std::array<std::uint8_t, 16>, 4> placementRows{};

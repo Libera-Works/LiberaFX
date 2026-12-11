@@ -367,6 +367,15 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh(
     LiberaSpawnableHostHandle host, const char* identity, const struct LiberaProceduralModelVertex* vertices, uint32_t vertexCount,
     const uint32_t* indices, uint32_t indexCount);
+/* #102 Engine Textures read by Point Texture (docs/design/morph-colors.md). point_set_texture_identities lists the asset
+   identities the package's Point Attributes read (buffer rules as point_set_mesh_identities). set_point_set_texture sends
+   one texture once: width x height RGBA8 texels (4 bytes each, no row padding), row 0 at UV v = 0 of the engine's own
+   meshes; srgb 1 when R, G and B are sRGB-encoded (read back as linear). At most 2048 a side; width or height 0
+   clears it. The sets that read it are coloured again at the next step. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_point_set_texture_identities(
+    LiberaSpawnableHostHandle host, char* buffer, uint32_t capacity, uint32_t* bytes, uint32_t* count);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_texture(
+    LiberaSpawnableHostHandle host, const char* identity, uint32_t width, uint32_t height, const uint8_t* rgba, uint32_t srgb);
 /* #103 phase 5, Skeletal Mesh Point Sets: skinned_mesh_identities lists the identities above that are
    skeletal (same buffer rules). After set_point_set_mesh (the reference pose), set_point_set_mesh_skin
    gives four bone indices and weights per vertex once; set_point_set_mesh_pose gives boneCount row-major

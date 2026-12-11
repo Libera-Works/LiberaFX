@@ -87,6 +87,18 @@ struct Weighting {
 // Whether `name` matches one of `patterns` (a pattern ending in '*' matches by prefix).
 LIBERA_RUNTIME_CORE_API bool matchesName(const std::vector<std::string>& patterns, const std::string& name) noexcept;
 
+// #102 (docs/design/morph-colors.md): an engine texture read by Point Texture, RGBA8 rows of `width` texels, row 0 at
+// v = 0 in the UVs of the engine's meshes. srgb: R, G and B are sRGB-encoded and read back as linear.
+inline constexpr std::uint32_t kLbMaxPointTextureSize = 2048;
+struct Texture final {
+    std::uint32_t width = 0, height = 0;
+    bool srgb = false;
+    std::vector<std::uint8_t> rgba;
+};
+// Bilinear between texel centres ((i + 0.5) / width), Wrap (u - floor(u)) or, with clamp, the edge texels; linear RGBA.
+// A null or empty texture, or a non-finite UV, reads (0, 0, 0, 0).
+LIBERA_RUNTIME_CORE_API void sampleTexture(const Texture* texture, double u, double v, bool clamp, double* rgba) noexcept;
+
 // Curves (#105, docs/design/spline-point-sets.md): a curve set's points are its knots and its primitives its
 // segments, stored as (i, i + 1, i + 1) like lines. A segment location's u is the arc-length fraction inside the
 // segment. Catmull-Rom (centripetal) becomes Bezier tangents at configure time, so every read evaluates one form.

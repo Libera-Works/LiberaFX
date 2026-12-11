@@ -281,6 +281,14 @@ public:
     // color) and triangles as index triples. vertexCount 0 clears it. The sets update at the
     // next step of every scope.
     std::vector<std::string> pointSetMeshIdentities() const;
+    // #102 Engine Textures read by Point Texture (docs/design/morph-colors.md). pointSetTextureIdentities lists the
+    // asset identities this package's Point Attributes read (every scope, first use order, no duplicates). The
+    // engine sends each once with setPointSetTexture: width x height RGBA8 texels, row 0 at UV v = 0 of its own
+    // meshes; srgb when R, G and B are sRGB-encoded. At most kLbMaxPointTextureSize a side; width or height 0
+    // clears it. The sets that read it are rebuilt at the next step of every scope.
+    std::vector<std::string> pointSetTextureIdentities() const;
+    Result setPointSetTexture(const char* identity, std::uint32_t width, std::uint32_t height, const std::uint8_t* rgba,
+        bool srgb) noexcept;
     Result setPointSetMesh(const char* identity, const LiberaProceduralModelVertex* vertices, std::uint32_t vertexCount,
         const std::uint32_t* indices, std::uint32_t indexCount) noexcept;
     // #103 phase 5, Skeletal Mesh Point Sets (GPU and CPU read them the same way). pointSetSkinnedMeshIdentities

@@ -1,0 +1,191 @@
+#include "../Core/LbPointRule.h"
+#include "liberafx/LbPointSet.h"
+#include "liberafx/LbProceduralModel.h"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <limits>
+#include <memory>
+#include <vector>
+
+// #102 morph colours (docs/design/morph-colors.md): the Point Texture sampling rule, and, with the compiler
+// fixtures (`CommentImageSmokeTests --morph-color-fixtures <dir>`), Point Attributes rules that read an Engine Texture
+// and a Procedural Texture, applied to a grid: the colours Core reads and the words it packs for the GPU are the same.
+using namespace liberafx;
+using namespace liberafx::point_set;
+
+namespace {
+auto near(double a, double b, double tolerance = 1e-6) { return std::abs(a - b) <= tolerance; }
+
+auto texture2x2(const std::vector<std::uint8_t>& rgba, bool srgb) {
+    auto texture = std::make_shared<Texture>();
+    texture->width = 2;
+    texture->height = 2;
+    texture->srgb = srgb;
+    texture->rgba = rgba;
+    return texture;
+}
+
+void sampling() {
+    // Texels: (0,0) red, (1,0) green on row 0 (v = 0); (0,1) blue, (1,1) white on row 1; alpha 255, 0, 255, 128.
+    const auto texture = texture2x2({255, 0, 0, 255, 0, 255, 0, 0, 0, 0, 255, 255, 255, 255, 255, 128}, false);
+    double rgba[4] = {};
+    // Texel centres read the texel exactly.
+    sampleTexture(texture.get(), .25, .25, false, rgba);
+    assert(rgba[0] == 1 && rgba[1] == 0 && rgba[2] == 0 && rgba[3] == 1);
+    sampleTexture(texture.get(), .75, .75, false, rgba);
+    assert(rgba[0] == 1 && rgba[1] == 1 && rgba[2] == 1 && near(rgba[3], 128 / 255.0));
+    // Halfway between the four centres: the mean.
+    sampleTexture(texture.get(), .5, .5, false, rgba);
+    assert(near(rgba[0], .5) && near(rgba[1], .5) && near(rgba[2], .5) && near(rgba[3], (255 + 0 + 255 + 128) / 4.0 / 255));
+    // Wrap: u = 0 lies between texel 1 (left neighbour across the edge) and texel 0; Clamp reads the edge texel.
+    sampleTexture(texture.get(), 0, .25, false, rgba);
+    assert(near(rgba[0], .5) && near(rgba[1], .5));
+    sampleTexture(texture.get(), 0, .25, true, rgba);
+    assert(rgba[0] == 1 && rgba[1] == 0);
+    sampleTexture(texture.get(), 1.25, -.75, false, rgba); // wraps to (.25, .25)
+    assert(rgba[0] == 1 && rgba[1] == 0 && rgba[3] == 1);
+    sampleTexture(texture.get(), 7, -3, true, rgba); // clamps to (1, 0): texel (1, 0)
+    assert(rgba[0] == 0 && rgba[1] == 1 && rgba[3] == 0);
+    // sRGB: colour channels decoded, alpha linear.
+    const auto srgb = texture2x2({128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128}, true);
+    sampleTexture(srgb.get(), .3, .6, false, rgba);
+    const auto decoded = std::pow((128 / 255.0 + .055) / 1.055, 2.4);
+    assert(near(rgba[0], decoded, 1e-6) && near(rgba[2], decoded, 1e-6) && near(rgba[3], 128 / 255.0));
+    // No texture, no pixels or a non-finite UV: zeros.
+    sampleTexture(nullptr, .5, .5, false, rgba);
+    assert(rgba[0] == 0 && rgba[3] == 0);
+    const auto empty = std::make_shared<Texture>();
+    sampleTexture(empty.get(), .5, .5, false, rgba);
+    assert(rgba[1] == 0 && rgba[3] == 0);
+    sampleTexture(texture.get(), std::numeric_limits<double>::quiet_NaN(), .5, false, rgba);
+    assert(rgba[0] == 0 && rgba[3] == 0);
+    sampleTexture(texture.get(), .5, std::numeric_limits<double>::infinity(), true, rgba);
+    assert(rgba[0] == 0 && rgba[3] == 0);
+}
+
+auto readFile(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    return std::vector<std::uint8_t>(std::istreambuf_iterator<char>(file), {});
+}
+
+// A 5 x 5 grid on the unit square, UV0 = (x, y), opaque white vertex colours.
+auto grid(PointSet& set) {
+    auto vertices = std::vector<LiberaProceduralModelVertex>(25);
+    for (auto j = 0; j < 5; ++j)
+        for (auto i = 0; i < 5; ++i) {
+            auto& vertex = vertices[j * 5 + i];
+            vertex.position[0] = i / 4.0f;
+            vertex.position[1] = j / 4.0f;
+            vertex.normal[2] = 1;
+            vertex.uv[0] = i / 4.0f;
+            vertex.uv[1] = j / 4.0f;
+            for (auto& lane : vertex.color) lane = 1;
+        }
+    auto indices = std::vector<std::uint32_t>{};
+    for (auto j = 0u; j < 4; ++j)
+        for (auto i = 0u; i < 4; ++i) {
+            const auto a = j * 5 + i;
+            indices.insert(indices.end(), {a, a + 1, a + 6, a, a + 6, a + 5});
+        }
+    auto view = LiberaProceduralModelView{};
+    view.vertices = vertices.data();
+    view.indices = indices.data();
+    view.vertexCount = 25;
+    view.indexCount = static_cast<std::uint32_t>(indices.size());
+    assert(set.configure(view) == Result::Ok);
+}
+
+// The colours the GPU block carries equal the ones the CPU reads.
+void gpuMatches(const PointSet& set) {
+    auto words = std::vector<std::uint32_t>{};
+    const PointSet* sets[] = {&set};
+    const auto block = packGpu(sets, 1, words);
+    const auto* header = &words[block + 1];
+    for (auto point = 0u; point < set.count(Domain::Point); ++point) {
+        double rgba[4] = {};
+        assert(set.read({0, Domain::Point, point, 0, 0}, static_cast<std::uint32_t>(Attribute::Color), rgba) == Result::Ok);
+        for (auto lane = 0u; lane < 4; ++lane) {
+            float packed = 0;
+            std::memcpy(&packed, &words[block + header[7] + point * 4 + lane], 4);
+            assert(packed == static_cast<float>(rgba[lane]));
+        }
+    }
+}
+
+void engineTexture(const std::filesystem::path& directory) {
+    // CpuLogoMorph's logo A rule with an Engine Texture: Color = the texture at UV0 (Clamp).
+    const auto bytes = readFile(directory / "point-texture.lfpa");
+    auto rule = point_rule::load(bytes.data(), bytes.size());
+    assert(rule && point_rule::textureIdentities(*rule) == std::vector<std::string>{"LogoTexture"});
+    auto set = PointSet{};
+    grid(set);
+    // Not sent: zeros.
+    assert(point_rule::apply(*rule, set) == Result::Ok);
+    double rgba[4] = {};
+    assert(set.read({0, Domain::Point, 12, 0, 0}, static_cast<std::uint32_t>(Attribute::Color), rgba) == Result::Ok);
+    assert(rgba[0] == 0 && rgba[3] == 0);
+    // Sent: every point reads the texture at its UV.
+    const auto texture = texture2x2({255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255}, true);
+    const auto textures = point_rule::Textures{{"LogoTexture", texture}};
+    grid(set);
+    assert(point_rule::apply(*rule, set, &textures) == Result::Ok);
+    for (auto j = 0; j < 5; ++j)
+        for (auto i = 0; i < 5; ++i) {
+            double expected[4] = {};
+            sampleTexture(texture.get(), i / 4.0, j / 4.0, true, expected);
+            assert(set.read({0, Domain::Point, static_cast<std::uint32_t>(j * 5 + i), 0, 0}, static_cast<std::uint32_t>(Attribute::Color), rgba) ==
+                Result::Ok);
+            for (auto lane = 0; lane < 4; ++lane) assert(near(rgba[lane], expected[lane], 1e-6));
+        }
+    gpuMatches(set);
+    // A refused rule: trailing bytes.
+    auto longer = bytes;
+    longer.push_back(0);
+    assert(!point_rule::load(longer.data(), longer.size()));
+}
+
+void proceduralTexture(const std::filesystem::path& directory) {
+    // Logo A (a ring): opaque on its line, transparent in its centre and corners; blue to cyan across U.
+    const auto bytes = readFile(directory / "logo-ring.lfpa");
+    auto rule = point_rule::load(bytes.data(), bytes.size());
+    assert(rule && point_rule::textureIdentities(*rule).empty());
+    auto set = PointSet{};
+    grid(set);
+    assert(point_rule::apply(*rule, set) == Result::Ok);
+    double centre[4] = {}, corner[4] = {}, left[4] = {}, right[4] = {};
+    const auto color = static_cast<std::uint32_t>(Attribute::Color);
+    assert(set.read({0, Domain::Point, 12, 0, 0}, color, centre) == Result::Ok); // (.5, .5)
+    assert(set.read({0, Domain::Point, 0, 0, 0}, color, corner) == Result::Ok); // (0, 0)
+    assert(set.read({0, Domain::Point, 10, 0, 0}, color, left) == Result::Ok); // (0, .5): .5 from the centre
+    assert(set.read({0, Domain::Point, 14, 0, 0}, color, right) == Result::Ok); // (1, .5)
+    assert(centre[3] == 0 && corner[3] == 0);
+    assert(near(left[0], .1, 1e-6) && near(left[1], .3, 1e-6) && near(left[2], 1, 1e-6));
+    assert(near(right[0], .2, 1e-6) && near(right[1], 1, 1e-6) && near(right[2], .9, 1e-6));
+    gpuMatches(set);
+}
+}
+
+int main(int argc, char** argv) {
+    sampling();
+    if (argc < 2) {
+        std::puts("Morph colour sampling checks passed (no fixture directory: rule checks skipped).");
+        return 0;
+    }
+    const auto directory = std::filesystem::path(argv[1]);
+    if (!std::filesystem::exists(directory / "point-texture.lfpa")) {
+        std::printf("Morph colour fixtures not found in %s\n", directory.string().c_str());
+        return 77;
+    }
+    engineTexture(directory);
+    proceduralTexture(directory);
+    std::puts("Morph colour checks passed.");
+    return 0;
+}

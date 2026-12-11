@@ -26,13 +26,17 @@ static_assert(sizeof(CpuParticleSnapshot) == 80);
 struct CpuParticleTiming final { double age = 0, life = 0; };
 // Ribbon topology sources at or above this read a Point Set (render config sourceKind "pointSet").
 inline constexpr std::size_t kLbPointSetTopologySource = 0x10000;
-namespace point_set { class PointSet; }
+namespace point_set { class PointSet; struct Texture; }
 // #103 Engine Mesh Point Sets: what the host was given, by asset identity. Immutable once
 // published; the host replaces the whole snapshot (and its revision) between steps.
 // #105 Engine Splines and External Points travel in the same snapshot under these keys.
 struct PointSetMeshes final {
     std::vector<std::pair<std::string, std::shared_ptr<const point_set::PointSet>>> sets;
     std::uint64_t revision = 0;
+    // #102 Engine Textures read by Point Texture (docs/design/morph-colors.md), with their own revision: a new
+    // texture rebuilds only the sets whose Point Attributes read it.
+    std::vector<std::pair<std::string, std::shared_ptr<const point_set::Texture>>> textures;
+    std::uint64_t textureRevision = 0;
 };
 inline std::string pointSetCurveKey(const std::string& slot, std::uint32_t index)
 {
@@ -110,6 +114,8 @@ public:
     void usePointSetMeshes(const std::shared_ptr<const PointSetMeshes>* slot) noexcept;
     // Asset identities of this world's Engine Mesh Point Sets, in table order.
     std::vector<std::string> pointSetMeshIdentities() const;
+    // #102 the Engine Texture identities the Point Sets' Point Attributes read.
+    std::vector<std::string> pointSetTextureIdentities() const;
     // The Skeletal Mesh ones among them (#103 phase 5).
     std::vector<std::string> pointSetSkinnedMeshIdentities() const;
     // #105: Engine Spline slots (name, most splines) and External Points slots, in table order.

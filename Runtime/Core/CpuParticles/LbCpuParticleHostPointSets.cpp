@@ -20,6 +20,50 @@ std::vector<std::string> SpawnableHost::pointSetMeshIdentities() const
     return identities;
 }
 
+std::vector<std::string> SpawnableHost::pointSetTextureIdentities() const
+{
+    auto identities = std::vector<std::string>{};
+    auto add = [&](const CpuParticleWorld* world) {
+        if (!world) return;
+        for (auto& identity : world->pointSetTextureIdentities())
+            if (std::find(identities.begin(), identities.end(), identity) == identities.end()) identities.push_back(std::move(identity));
+    };
+    add(impl_->cpuParticles.get());
+    for (const auto& state : impl_->templates) add(state->cpuDescriptorWorld.get());
+    return identities;
+}
+
+auto SpawnableHost::setPointSetTexture(const char* identity, std::uint32_t width, std::uint32_t height, const std::uint8_t* rgba,
+    bool srgb) noexcept -> Result
+{
+    if (!identity || !*identity || std::strlen(identity) > 1024 || width > point_set::kLbMaxPointTextureSize ||
+        height > point_set::kLbMaxPointTextureSize || (!rgba && width != 0 && height != 0))
+        return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    try
+    {
+        auto texture = std::shared_ptr<point_set::Texture>{};
+        if (width != 0 && height != 0)
+        {
+            texture = std::make_shared<point_set::Texture>();
+            texture->width = width;
+            texture->height = height;
+            texture->srgb = srgb;
+            texture->rgba.assign(rgba, rgba + std::size_t{width} * height * 4);
+        }
+        // Copy-on-write like meshes, under its own revision.
+        auto next = std::make_shared<PointSetMeshes>(*impl_->pointSetMeshes);
+        auto& textures = next->textures;
+        textures.erase(std::remove_if(textures.begin(), textures.end(), [&](const auto& item) { return item.first == identity; }),
+            textures.end());
+        if (texture) textures.emplace_back(identity, std::move(texture));
+        next->textureRevision = impl_->pointSetMeshes->textureRevision + 1;
+        impl_->pointSetMeshes = std::move(next);
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
 namespace {
 // '\0'-terminated UTF-8 names filling `bytes` exactly (bone and section names).
 bool splitNames(const char* names, std::uint32_t bytes, std::vector<std::string>& out)

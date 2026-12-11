@@ -79,6 +79,7 @@ auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& 
     source.rule = liberafx::point_rule::load(cursor, length);
     cursor += length;
     left -= length;
+    source.engineTextures = source.rule && !liberafx::point_rule::textureIdentities(*source.rule).empty();
     return source.rule != nullptr;
 }
 
@@ -172,7 +173,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                 status != Result::Ok)
                 return status == Result::InsufficientWork ? status : Result::InvalidBinary;
             if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
-            if (const auto status = source->adopt(std::move(built)); status != Result::Ok) return status;
+            if (const auto status = source->adopt(std::move(built), textures()); status != Result::Ok) return status;
             sources.push_back(std::move(source));
             continue;
         }
@@ -195,7 +196,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
                 return status == Result::NonFinite ? Result::InvalidBinary : status;
             source->curve = true;
             if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
-            if (const auto status = source->adopt(std::move(curve)); status != Result::Ok) return status;
+            if (const auto status = source->adopt(std::move(curve), textures()); status != Result::Ok) return status;
             sources.push_back(std::move(source));
             continue;
         }
@@ -305,6 +306,17 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
 }
 
 auto PointSetLibrary::refresh(double time) -> Result {
+    // #102 a new Engine Texture: colour again (and weigh again) the sets whose rule reads textures, from their sets
+    // before the rule. Engine mesh sets are coloured again below when their mesh changed too.
+    if (meshes && *meshes)
+        for (auto& source : sources) {
+            if (!source->engineTextures || source->textureRevision == (*meshes)->textureRevision) continue;
+            source->textureRevision = (*meshes)->textureRevision;
+            if (!source->raw) continue;
+            if (const auto status = source->adopt(std::make_shared<point_set::PointSet>(*source->raw), textures()); status != Result::Ok)
+                return status;
+            ++revision;
+        }
     // Engine meshes change only when the host publishes a new snapshot.
     if (meshes && *meshes)
         for (auto& source : sources) {
@@ -319,13 +331,14 @@ auto PointSetLibrary::refresh(double time) -> Result {
                 if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
                 found = std::move(empty);
             }
+            if (source->engineTextures) source->raw = found;
             // Same geometry, new pose: the GPU block needs only its pose words rewritten.
             const auto poseOnly = source->set && found->animated() && found->geometry() == source->set->geometry();
             if (source->weighted || source->rule) {
                 // The host's mesh is shared: colour and weigh a copy (a new pose keeps the colours and weights already made).
                 auto copy = std::make_shared<point_set::PointSet>(*found);
                 if (source->rule && !(poseOnly && copy->shareColors(*source->set)))
-                    if (const auto status = point_rule::apply(*source->rule, *copy); status != Result::Ok) return status;
+                    if (const auto status = point_rule::apply(*source->rule, *copy, textures()); status != Result::Ok) return status;
                 if (source->weighted && !(poseOnly && copy->shareWeights(*source->set)))
                     if (const auto status = copy->weight(source->weighting); status != Result::Ok) return status;
                 found = std::move(copy);
@@ -348,7 +361,7 @@ auto PointSetLibrary::refresh(double time) -> Result {
             continue;
         auto snapshot = std::make_shared<point_set::PointSet>();
         auto result = snapshot->configure(view);
-        if (result == Result::Ok) result = source->adopt(std::move(snapshot));
+        if (result == Result::Ok) result = source->adopt(std::move(snapshot), textures());
         if (result != Result::Ok) return result;
         source->vertexRevision = view.vertexRevision;
         source->indexRevision = view.indexRevision;
@@ -407,7 +420,7 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
         view.vertexCount = static_cast<std::uint32_t>(vertices.size());
         auto set = std::make_shared<point_set::PointSet>();
         if (const auto status = set->configure(view); status != Result::Ok) return status;
-        if (const auto status = source->adopt(std::move(set)); status != Result::Ok) return status;
+        if (const auto status = source->adopt(std::move(set), pointSets.textures()); status != Result::Ok) return status;
         ++pointSets.revision;
     }
     return Result::Ok;
@@ -493,7 +506,7 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
         view.indexCount = static_cast<std::uint32_t>(indices.size());
         auto set = std::make_shared<point_set::PointSet>();
         if (const auto result = set->configure(view, true); result != Result::Ok) return result;
-        if (const auto result = source->adopt(std::move(set)); result != Result::Ok) return result;
+        if (const auto result = source->adopt(std::move(set), pointSets.textures()); result != Result::Ok) return result;
         ++pointSets.revision;
     }
     return Result::Ok;
