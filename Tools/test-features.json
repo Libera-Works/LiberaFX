@@ -2546,7 +2546,9 @@
         "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxPreviewClient.cs",
         "Runtime/Integrations/Unity/Editor/LiberaFx.Unity.Editor.asmdef",
         "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxPreparedRuntime.cs",
-        "Tests/PreviewProtocolTests.cs",
+        "Tests/PreviewProtocolTests*.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaFxWssPreviewVerification.cs",
+        "Runtime/Integrations/Godot/liberafx_package_preview.gd",
         "Tests/CompiledPreviewProtocolTests.cs",
         "Tests/PreviewTelemetryTests.cs",
         "Tests/PreviewAcknowledgementTests.cs",
@@ -2578,7 +2580,8 @@
           "Libera.Runtime.EditorTransport.ReceiveQueueBurst",
           "Libera.Runtime.EditorTransport.Validation"
         ],
-        "godot": ["package_preview_smoke", "godot_wss_editor_send_smoke"]
+        "godot": ["package_preview_smoke", "godot_wss_editor_send_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--preview-protocol"],
@@ -3053,11 +3056,11 @@
         "Views/Windows/GraphFileComparisonWindow.cs",
         "Views/Graph/GraphComparisonView.cs",
         "Views/Panels/RevisionHistoryWindow.cs",
-        "Tests/GraphRevisionDiffTests.cs"
+        "Tests/GraphRevisionDiffTests.cs", "Tests/ProjectArchiveTests.cs"
       ],
       "dependsOn": ["graph-model"],
       "tests": {
-        "dotnet": ["--graph-revision-diff", "--graph-file-comparison", "--source-batch-contracts"]
+        "dotnet": ["--graph-revision-diff", "--graph-file-comparison", "--source-batch-contracts", "--project-archive"]
       },
       "smoke": {
         "dotnet": ["--graph-revision-diff"]
