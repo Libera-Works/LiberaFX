@@ -200,9 +200,10 @@ internal static partial class WorldFieldTests
                         var basis = UnityBasis;
                         var hand = new LiberaExternalFieldShape
                         {
-                            Center = [1.4, 0, 0], Axes = [1, 0, 0, 0, 1, 0, 0, 0, 1], Extent = [.2, 0, 0], Velocity = [0, 0, 0]
+                            Center = [1.4, 0, 0], Axes = [1, 0, 0, 0, 1, 0, 0, 0, 1], Extent = [.2, 0, 0], Velocity = [0, 0, 0],
+                            Strength = 1, Channels = [0, 0, 0, 0]
                         };
-                        if (withHand) Check(setShape(world, 1, ["Libera.Hand.Right"], 1, ref hand, ref basis));
+                        if (withHand) Check(setShape(world, 1, ["Libera.Hand.Right"], 1, ref hand, ref basis, null, 0));
                         var frames = new EffectFrame[2];
                         var events = new LiberaFieldPhysicsEvent[4];
                         var impulses = 0u;

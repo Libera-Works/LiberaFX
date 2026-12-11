@@ -106,12 +106,13 @@ internal static partial class WorldFieldTests
                 // Unreal coordinates (centimetres; effect X = Unreal Y, Y = Z, Z = X).
                 var hand = new LiberaExternalFieldShape
                 {
-                    Center = [0, 500, 0], Axes = [1, 0, 0, 0, 1, 0, 0, 0, 1], Extent = [50, 0, 0], Velocity = [400, 0, 0]
+                    Center = [0, 500, 0], Axes = [1, 0, 0, 0, 1, 0, 0, 0, 1], Extent = [50, 0, 0], Velocity = [400, 0, 0],
+                    Strength = 1, Channels = [0, 0, 0, 0]
                 };
-                Check(setShape(world, 7, ["Libera.Hand.Left"], 1, ref hand, ref UnrealBasisRef()));
+                Check(setShape(world, 7, ["Libera.Hand.Left"], 1, ref hand, ref UnrealBasisRef(), null, 0));
                 var rock = hand with { Center = [0, 0, 0] };
-                Check(setShape(world, 8, ["Libera.Rock"], 1, ref rock, ref UnrealBasisRef()));
-                Require(setShape(world, 9, ["Libera.Hand"], 1, ref Bad(hand), ref UnrealBasisRef()) != 0, "A shape with a zero axis is rejected.");
+                Check(setShape(world, 8, ["Libera.Rock"], 1, ref rock, ref UnrealBasisRef(), null, 0));
+                Require(setShape(world, 9, ["Libera.Hand"], 1, ref Bad(hand), ref UnrealBasisRef(), null, 0) != 0, "A shape with a zero axis is rejected.");
                 var frames = new EffectFrame[3];
                 var events = new LiberaFieldPhysicsEvent[4];
                 uint Step(double time, double delta)
@@ -250,7 +251,7 @@ internal static partial class WorldFieldTests
                 }
                 if (!breaks.TryGetValue(port, out var split))
                 {
-                    split = Node("BreakVector3");
+                    split = Node(port == "channels" ? "BreakVector4" : "BreakVector3"); // #100: Channels are a Vector4
                     breaks[port] = split;
                     nodes.Add(split);
                     edges.Add(new(read.Id, split.Id, "a", port));
@@ -277,6 +278,9 @@ internal static partial class WorldFieldTests
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 9)] public double[] Axes;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Extent;
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Velocity;
+        // #100: multiplies the reader's push strength; four values readers get from the nearest shape.
+        public double Strength;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4)] public double[] Channels;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -299,7 +303,7 @@ internal static partial class WorldFieldTests
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int SetExternalShape(ulong world, ulong id, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPStr)] string[] tags,
-        uint tagCount, ref LiberaExternalFieldShape shape, ref LiberaCoordinateBasis basis);
+        uint tagCount, ref LiberaExternalFieldShape shape, ref LiberaCoordinateBasis basis, ulong[]? ignoredHosts, uint ignoredHostCount);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RemoveExternalShape(ulong world, ulong id);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int QueryFields(ulong world, [MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.LPStr)] string[] tags,

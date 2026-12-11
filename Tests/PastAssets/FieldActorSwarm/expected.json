@@ -1,0 +1,299 @@
+{
+  "asset": "FieldActorSwarm",
+  "load": {
+    "problems": [],
+    "nodes": 120,
+    "connections": 120,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 3,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 6,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 131878,
+    "packageSha256": "bed4fb1de850aa4804b5f157f83d98fd96f9c5e3146f7f6f3f2a6a4ddb143eae"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Circle swarm",
+            "count": 120,
+            "min": [
+              2.084,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              3.9002,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              3.0244,
+              1.0817,
+              0.051
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Gather swarm",
+            "count": 120,
+            "min": [
+              -0.916,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              0.9002,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              0.0244,
+              1.0817,
+              0.051
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Scatter swarm",
+            "count": 120,
+            "min": [
+              -3.916,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              -2.0998,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              -2.9756,
+              1.0817,
+              0.051
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Circle swarm",
+            "count": 120,
+            "min": [
+              2.084,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              3.9002,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              3.0244,
+              1.0817,
+              0.051
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Gather swarm",
+            "count": 120,
+            "min": [
+              -0.916,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              0.9002,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              0.0244,
+              1.0817,
+              0.051
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Scatter swarm",
+            "count": 120,
+            "min": [
+              -3.916,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              -2.0998,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              -2.9756,
+              1.0817,
+              0.051
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Circle swarm",
+            "count": 120,
+            "min": [
+              2.084,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              3.9002,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              3.0244,
+              1.0817,
+              0.051
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Gather swarm",
+            "count": 120,
+            "min": [
+              -0.916,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              0.9002,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              0.0244,
+              1.0817,
+              0.051
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Scatter swarm",
+            "count": 120,
+            "min": [
+              -3.916,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              -2.0998,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              -2.9756,
+              1.0817,
+              0.051
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Circle swarm",
+            "count": 120,
+            "min": [
+              2.084,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              3.9002,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              3.0244,
+              1.0817,
+              0.051
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Gather swarm",
+            "count": 120,
+            "min": [
+              -0.916,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              0.9002,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              0.0244,
+              1.0817,
+              0.051
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Scatter swarm",
+            "count": 120,
+            "min": [
+              -3.916,
+              0.1116,
+              -0.934
+            ],
+            "max": [
+              -2.0998,
+              1.8952,
+              0.9141
+            ],
+            "mean": [
+              -2.9756,
+              1.0817,
+              0.051
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

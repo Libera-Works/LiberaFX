@@ -178,7 +178,8 @@ internal static partial class WorldFieldTests
         Sdf();
         FluidFields();
         FieldSamples();
-        Console.WriteLine("World Field: Field table, lowering, CPU package (systems placed by their Draw Matrix), empty Field table without Fields, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation, Fluid) and the explosion, implode-then-explode, plasma ball, noise sphere, vortex puff, web lines and fluid carry samples, and Bake (LFBK, baked Simulation Field playback) passed.");
+        ActorFields();
+        Console.WriteLine("World Field: Field table, lowering, CPU package (systems placed by their Draw Matrix), empty Field table without Fields, the cross-effect Genki-dama exchange and the AKIRA Field memory and topology, published Field shapes / pushes / time / physics, external shapes, queries, Field kinds (Composite, Procedural, Derived, Simulation, Fluid) and the explosion, implode-then-explode, plasma ball, actor swarm (shape strength, Channels, Push Around, ignored effects), noise sphere, vortex puff, web lines and fluid carry samples, and Bake (LFBK, baked Simulation Field playback) passed.");
     }
 
     // W4: the AkiraField sample. Its Field "Swallowed" remembers the debris that came within 2.5 of
@@ -314,11 +315,15 @@ internal static partial class WorldFieldTests
              $"gpu gpu-ki.lfxp {gpuKi.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id:D}"]);
         // Field glue (Libera.Runtime.FieldGlue): a Gust that always blows +y with physics, and a Pebble
         // reading the shapes tagged Libera.Hand that a Libera Field Source registers.
-        var pebble = OwnerPlaced(Pebble());
+        // #100: the Pebble also carries the Spinner (Push Around) and a GPU particle reading the same Field (field-actor.txt).
+        var pebble = OwnerPlaced(SpinnerWithGpu());
         File.WriteAllBytes(Path.Combine(directory, "gust.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(OwnerPlaced(Gust(("timeShape", 0d))))));
         File.WriteAllBytes(Path.Combine(directory, "pebble.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(pebble)));
         File.WriteAllLines(Path.Combine(directory, "field-glue.txt"),
             [$"gust gust.lfxp {Guid.Empty:D}", $"pebble pebble.lfxp {pebble.Nodes.Single(node => node.Name == "Pebble").Id:D}"]);
+        File.WriteAllLines(Path.Combine(directory, "field-actor.txt"),
+            [$"spinner {pebble.Nodes.Single(node => node.Name == "Spinner").Id:D}",
+             $"gpu {pebble.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id:D}"]);
         // Fluid Field (Libera.Runtime.FluidField): a Fluid 2D tagged Libera.Ink and a Fluid 3D tagged Libera.Smoke,
         // both read by this effect's Flow (Collect Libera Fluids); each fluid's grid must come back from the GPU.
         var fluids = FluidFieldFixture();
