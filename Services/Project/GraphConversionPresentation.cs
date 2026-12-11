@@ -5,6 +5,17 @@ namespace LiberaFx.Services.Project;
 
 public static class GraphConversionPresentation
 {
+    /// <summary>
+    /// The editor's text for type mismatches found while compiling: the compiler only reports the diagnostics,
+    /// App sets this as GraphTypeDiagnostics.Presenter at startup.
+    /// </summary>
+    public static string DescribeMismatches(IReadOnlyList<GraphTypeDiagnostic> problems) =>
+        string.Join(Environment.NewLine, problems.Select(problem =>
+            LocalizationService.Shared.Get("Messages.GraphCompileMismatch",
+                problem.NodeId, problem.InputPortId ?? "input", problem.SourceNodeId,
+                problem.SourceType, problem.ExpectedType) +
+            " " + Describe(problem.Conversion)));
+
     public static string Describe(GraphConversionResolution resolution) =>
         LocalizationService.Shared.Get(resolution.Status switch
         {

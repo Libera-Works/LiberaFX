@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Crash;
 using LiberaFx.Services.Mcp;
@@ -33,6 +34,8 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
         LocalizationService.Initialize(this);
+        // The compiler reports type mismatches as data; the editor shows them in the user's language.
+        GraphTypeDiagnostics.Presenter = GraphConversionPresentation.DescribeMismatches;
         _serverSettings = new ServerSettingsService();
         _crashReports = new CrashReportLifecycle();
     }

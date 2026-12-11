@@ -3,9 +3,6 @@ using System.Text.Json;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
-#if !LIBERAFX_CONVERTER
-using LiberaFx.Services.Settings;
-#endif
 
 namespace LiberaFx.Services.Compilation;
 
@@ -92,17 +89,8 @@ public sealed partial class VfxProgram
         loweredGameIo = loweredPostProcess;
         gameIoPorts = [.. gameIoPorts, .. postProcessPorts];
         graph = LowerLifecycle(loweredGameIo, lifeNodeId is not null);
-#if LIBERAFX_CONVERTER
+        // The diagnostics travel as data; the editor turns them into its localized text (GraphTypeDiagnostics.Presenter).
         GraphTypeDiagnostics.Validate(graph);
-#else
-        var typeProblems = GraphTypeDiagnostics.Analyze(graph);
-        if (typeProblems.Count != 0)
-            throw new InvalidDataException(string.Join(Environment.NewLine, typeProblems.Select(problem =>
-                LocalizationService.Shared.Get("Messages.GraphCompileMismatch",
-                    problem.NodeId, problem.InputPortId ?? "input", problem.SourceNodeId,
-                    problem.SourceType, problem.ExpectedType) +
-                " " + GraphConversionPresentation.Describe(problem.Conversion))));
-#endif
         graph = ProceduralLowering.Lower(graph);
         graph = GroupBoundaryLowering.Lower(graph);
         if (lifeNodeId is { } lifeId)

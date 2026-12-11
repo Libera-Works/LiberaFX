@@ -2,12 +2,47 @@ using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Project;
+using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
 
 public static class GraphTypeDiagnosticsTests
 {
+    // #143: the compiler reports mismatches as data (Exception.Data) and English text; the editor's presenter
+    // (installed by App) turns them into the localized message it always showed.
+    private static void Presentation(GraphSnapshot graph)
+    {
+        InvalidDataException Reject()
+        {
+            try { VfxProgram.Compile(graph); }
+            catch (InvalidDataException error) { return error; }
+            throw new InvalidOperationException("Compilation accepted incompatible types.");
+        }
+
+        var previous = GraphTypeDiagnostics.Presenter;
+        try
+        {
+            GraphTypeDiagnostics.Presenter = null;
+            var plain = Reject();
+            var diagnostics = plain.Data[GraphTypeDiagnostics.ExceptionDataKey] as IReadOnlyList<GraphTypeDiagnostic>;
+            Require(diagnostics is { Count: 3 } && plain.Message == GraphTypeDiagnostics.Describe(diagnostics) &&
+                    plain.Message.Contains("Disconnect the input or connect a compatible source.", StringComparison.Ordinal),
+                "Without a presenter the compiler reports English text and the diagnostics as data.");
+            GraphTypeDiagnostics.Presenter = GraphConversionPresentation.DescribeMismatches;
+            var shown = Reject();
+            var expected = string.Join(Environment.NewLine, diagnostics.Select(problem =>
+                LocalizationService.Shared.Get("Messages.GraphCompileMismatch", problem.NodeId, problem.InputPortId ?? "input",
+                    problem.SourceNodeId, problem.SourceType, problem.ExpectedType) + " " + GraphConversionPresentation.Describe(problem.Conversion)));
+            Require(shown.Message == expected, "The editor shows the localized mismatch message: " + shown.Message);
+        }
+        finally
+        {
+            GraphTypeDiagnostics.Presenter = previous;
+        }
+    }
+
     public static void Run()
     {
         GraphNodeSnapshot Node(GraphNodeKind kind)
@@ -42,6 +77,7 @@ public static class GraphTypeDiagnosticsTests
         throw new InvalidOperationException("Compilation accepted incompatible types.");
 
     compilationRejected:
+        Presentation(decoded);
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         workspace.InitializeFromSnapshot(decoded);
         Require(workspace.TypeProblems.Count == 3 &&
