@@ -325,7 +325,7 @@ struct FGeneratedDrawTexture
     FGuid NodeId, ProducerNodeId;
     FMaterialParameterInfo Parameter;
     int32 Slot = 0;
-    FString OutputId;
+    liberafx::gpu_payload::GeneratedOutput Output = liberafx::gpu_payload::GeneratedOutput::Color;
     bool bMainTexture = false;
 };
 

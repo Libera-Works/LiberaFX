@@ -4,15 +4,17 @@
 #include "Render/LiberaRenderViewTokens.h"
 #include "SceneTexturesConfig.h"
 
-UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(const FString& outputId)
+UTexture* ULiberaGpuEffectRuntime::GetFluidOutputTexture(liberafx::gpu_payload::GeneratedOutput output)
 {
+    using liberafx::gpu_payload::GeneratedOutput;
     if (!State || !State->bFluid2D || !bIsPlaying)
     {
         LastError = TEXT("Generated texture producer is not active.");
         return nullptr;
     }
-    const auto index = outputId == TEXT("DyeOutput") ? 0 : outputId == TEXT("FieldOutput") ? 1
-        : outputId == TEXT("ColorOutput") ? 2 : INDEX_NONE;
+    // The pool's texture order: Dye, Field, Color (LiberaFluidOutputTexture).
+    const auto index = output == GeneratedOutput::Dye ? 0 : output == GeneratedOutput::Field ? 1
+        : output == GeneratedOutput::Color ? 2 : INDEX_NONE;
     if (index == INDEX_NONE)
     {
         LastError = TEXT("Unsupported generated draw output.");
@@ -324,15 +326,15 @@ bool ULiberaGpuEffectRuntime::IsFluid3D() const
 }
 
 bool ULiberaGpuEffectRuntime::BindGeneratedTexture(const FString& resourceId,
-    ULiberaGpuEffectRuntime* producer, const FString& outputId)
+    ULiberaGpuEffectRuntime* producer, liberafx::gpu_payload::GeneratedOutput output)
 {
     if (RejectSelectedMutation()) return false;
     check(IsInGameThread());
     const auto* binding = Effect ? Effect->GetTextures().FindByPredicate(
         [&](const auto& texture) { return texture.Id == resourceId && texture.IsGenerated(); }) : nullptr;
-    const auto volume = outputId == TEXT("VolumeOutput");
+    const auto volume = output == liberafx::gpu_payload::GeneratedOutput::Volume;
     if (!binding || !producer || !producer->State || (volume ? !producer->State->Volume : !producer->State->bFluid2D) ||
-        outputId != binding->GeneratedOutputId)
+        output != binding->GetGeneratedOutput())
     {
         LastError = TEXT("Generated GPU texture binding is invalid or its producer is inactive.");
         return false;
@@ -700,9 +702,9 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
             FLiberaGpuRenderTexture binding;
             binding.bBuiltinWhite = texture.bBuiltinWhite;
             binding.bGenerated = texture.IsGenerated();
-            binding.bGeneratedFields = texture.GeneratedOutputId == TEXT("FieldOutput");
-            binding.bGeneratedStraight = texture.GeneratedOutputId == TEXT("ColorOutput");
-            binding.bGeneratedVolume = texture.GeneratedOutputId == TEXT("VolumeOutput");
+            binding.bGeneratedFields = texture.GetGeneratedOutput() == liberafx::gpu_payload::GeneratedOutput::Field;
+            binding.bGeneratedStraight = texture.GetGeneratedOutput() == liberafx::gpu_payload::GeneratedOutput::Color;
+            binding.bGeneratedVolume = texture.GetGeneratedOutput() == liberafx::gpu_payload::GeneratedOutput::Volume;
             binding.bSceneDepth = texture.bSceneDepth;
             state->bUsesSceneDepth |= texture.bSceneDepth;
             if (binding.bGenerated)

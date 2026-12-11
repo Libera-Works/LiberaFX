@@ -179,7 +179,7 @@ namespace LiberaFx.Unity
                 bindings[index] = new LiberaFxGeneratedRenderTexturePayload
                 {
                     nodeId = NativeDescriptions.Guid(binding.nodeId), producerNodeId = NativeDescriptions.Guid(binding.producer),
-                    outputId = NativeDescriptions.OutputName(binding.output), slot = binding.slot, association = binding.association,
+                    output = binding.output, slot = binding.slot, association = binding.association,
                     index = binding.index, mainTexture = binding.mainTexture != 0,
                     name = payload.String(NativeDescriptions.StringGeneratedDrawName, 0, index)
                 };

@@ -16,7 +16,7 @@ namespace LiberaFx.Unity
 
         // The material and Marching Cubes settings of a configured builtin:metaball program.
         internal void ConfigureMetaball(LiberaFxPreparedMetaballMaterial prepared, float isoLevel, float voxelSize, int maxGridResolution,
-            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, Func<string, string, Texture> resolveGenerated = null)
+            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, Func<string, uint, Texture> resolveGenerated = null)
         {
             RejectSelectedMutation();
             if (!IsConfigured || !gpuProgram.IsMetaball || renderOutputs == null)

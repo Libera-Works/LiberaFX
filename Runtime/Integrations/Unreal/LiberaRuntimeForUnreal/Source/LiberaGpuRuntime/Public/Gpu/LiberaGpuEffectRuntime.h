@@ -5,6 +5,7 @@
 #include <array>
 #include <memory>
 #include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/gpu/LbGpuPayload.h"
 #include "Render/LiberaRenderTargetPass.h"
 #include "LiberaGpuEffectRuntime.generated.h"
 
@@ -103,10 +104,13 @@ public:
     bool SetFluid2D(const liberafx::gpu::Fluid2DSettings& settings, float sizeScale,
         const FMatrix44f& localToWorld, bool visible, bool automaticPlane = true,
         const FMatrix44f& effectToHost = FMatrix44f::Identity);
-    bool BindGeneratedTexture(const FString& resourceId, ULiberaGpuEffectRuntime* producer, const FString& outputId);
+    // output: the producer's fluid output, as Core's payload reader gives it (it must match the resource's).
+    bool BindGeneratedTexture(const FString& resourceId, ULiberaGpuEffectRuntime* producer,
+        liberafx::gpu_payload::GeneratedOutput output);
     bool SetFluidPresentation(const FMatrix44f& localToWorld, bool visible, const FMatrix44f* effectToHost = nullptr);
     bool IsFluid2D() const;
-    UTexture* GetFluidOutputTexture(const FString& outputId);
+    // A Fluid 2D output (Dye, Field or Color) as an engine texture; nullptr for any other output.
+    UTexture* GetFluidOutputTexture(liberafx::gpu_payload::GeneratedOutput output);
     // Fluid 3D (docs/design/fluid-3d.md): the shipped LiberaFluid3D kernels and a ray-marched box.
     // domainToHost places the domain box (metres) in Unreal world; effectToHost is the owner's effect
     // space, where World forces are read and the volume publishes itself (fieldSource, optional).

@@ -37,7 +37,7 @@ namespace LiberaFx.Unity
         internal LiberaFxCpuModelRenderer(Transform parent, LiberaFxPreparedCpuParticleRenderer definition,
             LiberaFxRenderStatisticsCounter statistics,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources = null,
-            Func<string, string, Texture> resolveGenerated = null)
+            Func<string, uint, Texture> resolveGenerated = null)
         {
             this.parent = parent;
             this.definition = definition;
@@ -74,7 +74,7 @@ namespace LiberaFx.Unity
             for (var i = 0; i < generatedTextures.Length; ++i)
             {
                 var binding = definition.generatedTextures[i];
-                generatedTextures[i] = resolveGenerated?.Invoke(binding.producerNodeId, binding.outputId) ??
+                generatedTextures[i] = resolveGenerated?.Invoke(binding.producerNodeId, binding.output) ??
                     throw new InvalidOperationException("Generated texture producer of a CPU model renderer is unavailable in this scope.");
             }
             renderGraph = new LiberaFxRenderGraph(definition.renderGraph);

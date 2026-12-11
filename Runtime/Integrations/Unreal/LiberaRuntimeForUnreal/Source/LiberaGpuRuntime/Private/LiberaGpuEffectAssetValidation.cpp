@@ -40,11 +40,12 @@ bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
     for (const auto& texture : Textures)
     {
         FGuid producer;
+        const auto output = texture.GetGeneratedOutput();
         const auto generatedOutputValid = texture.bField
-            ? (texture.bFieldVolume ? texture.GeneratedOutputId == TEXT("VolumeOutput") && !texture.bGeneratedPlaneCoordinates
-                : texture.GeneratedOutputId == TEXT("FieldOutput") && texture.bGeneratedPlaneCoordinates)
-            : !texture.bFlowMap && (texture.GeneratedOutputId == TEXT("DyeOutput") || texture.GeneratedOutputId == TEXT("ColorOutput") ||
-                texture.GeneratedOutputId == TEXT("FieldOutput"));
+            ? (texture.bFieldVolume ? output == lbgpu::GeneratedOutput::Volume && !texture.bGeneratedPlaneCoordinates
+                : output == lbgpu::GeneratedOutput::Field && texture.bGeneratedPlaneCoordinates)
+            : !texture.bFlowMap && (output == lbgpu::GeneratedOutput::Dye || output == lbgpu::GeneratedOutput::Color ||
+                output == lbgpu::GeneratedOutput::Field);
         if ((texture.IsGenerated() && (texture.bBuiltinWhite || texture.Texture ||
                 !FGuid::Parse(texture.GeneratedProducerNodeId, producer) || !producer.IsValid() || !generatedOutputValid)) ||
             (texture.bSceneDepth && (texture.IsGenerated() || texture.bBuiltinWhite || texture.Texture || texture.bField || texture.bFlowMap)) ||

@@ -93,7 +93,7 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
         auto* shaderMaterial = godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr());
         for (const auto& binding : draw.generatedTextures)
         {
-            const auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.outputId)
+            const auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.output)
                 : godot::Ref<godot::Texture2D>{};
             if (texture.is_null() || !shaderMaterial || binding.slot != 0) return Result::InvalidArgument;
             shaderMaterial->set_shader_parameter(godot::StringName(binding.name), texture);

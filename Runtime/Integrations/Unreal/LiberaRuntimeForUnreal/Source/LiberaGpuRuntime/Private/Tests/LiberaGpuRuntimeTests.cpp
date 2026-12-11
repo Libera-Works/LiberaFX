@@ -1855,8 +1855,8 @@ bool FLiberaGpuFluid2DModelsTest::RunTest(const FString& parameters)
             TestTrue(TEXT("Temperature gates fuel combustion"), scenario == 5
                 ? sum(dye, 2) == 0 && sum(dye, 3) == 0 : sum(dye, 1) > 0 && sum(dye, 2) > 0 && sum(dye, 3) > 0);
         }
-        auto* color = runtime->GetFluidOutputTexture(TEXT("ColorOutput"));
-        auto* fields = runtime->GetFluidOutputTexture(TEXT("FieldOutput"));
+        auto* color = runtime->GetFluidOutputTexture(liberafx::gpu_payload::GeneratedOutput::Color);
+        auto* fields = runtime->GetFluidOutputTexture(liberafx::gpu_payload::GeneratedOutput::Field);
         FlushRenderingCommands();
         TestNotNull(TEXT("Borrowed straight color engine texture"), color);
         TestNotNull(TEXT("Borrowed float field engine texture"), fields);
@@ -1969,7 +1969,8 @@ bool FLiberaGpuFluid2DFieldConsumersTest::RunTest(const FString& parameters)
         TestTrue(TEXT("Producer plays"), producer->Play());
         FlushRenderingCommands();
         TestTrue(TEXT("Consumer program"), consumer->SetEffect(asset));
-        TestTrue(TEXT("Field binding"), consumer->BindGeneratedTexture(TEXT("generatedField"), producer, TEXT("FieldOutput")));
+        TestTrue(TEXT("Field binding"), consumer->BindGeneratedTexture(TEXT("generatedField"), producer,
+            liberafx::gpu_payload::GeneratedOutput::Field));
         consumer->SpawnPerSecond = 1;
         TestTrue(TEXT("Consumer plays"), consumer->Play());
         const auto started = FPlatformTime::Seconds();

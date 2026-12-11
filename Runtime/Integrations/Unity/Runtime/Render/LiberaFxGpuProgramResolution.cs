@@ -179,7 +179,7 @@ namespace LiberaFx.Unity
                     {
                         resourceId = payload.String(NativeDescriptions.StringResourceId, program, slot),
                         producerNodeId = NativeDescriptions.Guid(resource.producer),
-                        outputId = NativeDescriptions.OutputName(resource.output)
+                        output = resource.output
                     });
                 }
             }

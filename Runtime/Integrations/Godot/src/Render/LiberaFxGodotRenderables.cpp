@@ -45,7 +45,7 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
     auto mainTexture = godot::Ref<godot::Texture2D>{};
     for (const auto& binding : draw.generatedTextures)
     {
-        auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.outputId)
+        auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.output)
             : godot::Ref<godot::Texture2D>{};
         if (texture.is_null())
         {
@@ -224,7 +224,7 @@ auto PackageRenderRenderer::makeCpuModelRenderable(godot::Node3D& parent,
     for (const auto& binding : draw.modelDraw.generatedTextures)
     {
         if (binding.mainTexture) continue;
-        const auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.outputId)
+        const auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.output)
             : godot::Ref<godot::Texture2D>{};
         const auto material = materials.shaderMaterials.find(binding.slot);
         if (texture.is_null() || material == materials.shaderMaterials.end()) return Result::InvalidArgument;

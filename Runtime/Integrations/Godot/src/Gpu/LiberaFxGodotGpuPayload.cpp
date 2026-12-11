@@ -264,12 +264,6 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     return Result::Ok;
 }
 
-auto outputName(payload::GeneratedOutput output) -> String
-{
-    return output == payload::GeneratedOutput::Dye ? "DyeOutput" : output == payload::GeneratedOutput::Field ? "FieldOutput"
-        : "ColorOutput";
-}
-
 } // namespace
 
 auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& renderConfig, const Textures& textures,
@@ -333,7 +327,7 @@ auto readGpuScope(const Bytes& containers, const Bytes& manifest, const Bytes& r
         texture.association = binding.association;
         texture.index = binding.index;
         texture.name = String::utf8(binding.name.c_str());
-        texture.outputId = outputName(binding.output);
+        texture.output = binding.output;
         texture.mainTexture = binding.mainTexture;
         out.drawBindings.push_back(std::move(texture));
     }

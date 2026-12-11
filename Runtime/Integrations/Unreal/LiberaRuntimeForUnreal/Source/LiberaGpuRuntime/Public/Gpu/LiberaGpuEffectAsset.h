@@ -77,10 +77,15 @@ struct FLiberaGpuTextureBinding
     UPROPERTY()
     FString GeneratedProducerNodeId;
 
+    // The producer's fluid output (liberafx::gpu_payload::GeneratedOutput), as Core's payload reader gives it.
     UPROPERTY()
-    FString GeneratedOutputId;
+    uint32 GeneratedOutput = 0;
 
     bool IsGenerated() const { return !GeneratedProducerNodeId.IsEmpty(); }
+    liberafx::gpu_payload::GeneratedOutput GetGeneratedOutput() const
+    {
+        return static_cast<liberafx::gpu_payload::GeneratedOutput>(GeneratedOutput);
+    }
 };
 
 USTRUCT()

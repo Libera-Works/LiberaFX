@@ -197,7 +197,7 @@ namespace LiberaFx.Unity
                 var name = ResolveMappedProperty(materialBindings[reference.slot], reference.name, reference.slot, "texture");
                 ValidateMappedPropertyType(resolvedMaterials[reference.slot], name, reference.name, "texture");
                 generatedParameters.Add(new LiberaFxGeneratedRenderTexturePayload { nodeId = reference.nodeId, producerNodeId = reference.producerNodeId,
-                    outputId = reference.outputId, mainTexture = reference.mainTexture, slot = reference.slot, name = name,
+                    output = reference.output, mainTexture = reference.mainTexture, slot = reference.slot, name = name,
                     association = reference.association, index = reference.index });
             }
             var materialParameterPropertyNames = new string[(node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>()).Length];

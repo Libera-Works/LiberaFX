@@ -93,7 +93,7 @@ namespace LiberaFx.Unity
             Transform parent, LiberaFxPreparedCpuParticleRenderer definition,
             LiberaFxRenderStatisticsCounter statistics,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources = null,
-            Func<string, string, Texture> resolveGenerated = null)
+            Func<string, uint, Texture> resolveGenerated = null)
         {
             var instance = new LiberaFxCpuParticleRenderInstance(parent, definition, statistics);
             try

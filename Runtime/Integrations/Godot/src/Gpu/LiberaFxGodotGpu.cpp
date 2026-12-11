@@ -57,14 +57,15 @@ auto PackageGpuRenderer::drawBindings(const std::array<std::uint8_t, 16>& contai
 
 auto PackageGpuRenderer::outputTexture(const std::array<std::uint8_t, 16>& producer,
     const std::array<std::uint8_t, 16>& container, const std::uint64_t instance,
-    const godot::String& output) const -> godot::Ref<godot::Texture2D>
+    const gpu_payload::GeneratedOutput output) const -> godot::Ref<godot::Texture2D>
 {
-    if (!impl_->fluids || (output != "DyeOutput" && output != "FieldOutput" && output != "ColorOutput"))
+    using gpu_payload::GeneratedOutput;
+    if (!impl_->fluids || (output != GeneratedOutput::Dye && output != GeneratedOutput::Field && output != GeneratedOutput::Color))
     {
         return {};
     }
     return impl_->fluids->outputTexture(producer, container, instance,
-        output == "FieldOutput", output == "ColorOutput");
+        output == GeneratedOutput::Field, output == GeneratedOutput::Color);
 }
 
 auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures& textureBindings,

@@ -153,16 +153,6 @@ FString IdText(const lbgpu::Id& id)
     return Guid(id).ToString(EGuidFormats::DigitsWithHyphens).ToLower();
 }
 
-const TCHAR* OutputName(lbgpu::GeneratedOutput output)
-{
-    switch (output)
-    {
-    case lbgpu::GeneratedOutput::Dye: return TEXT("DyeOutput");
-    case lbgpu::GeneratedOutput::Field: return TEXT("FieldOutput");
-    case lbgpu::GeneratedOutput::Volume: return TEXT("VolumeOutput");
-    default: return TEXT("ColorOutput");
-    }
-}
 }
 
 bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_payload::Renderer& renderer, int32 gpuIndex,
@@ -339,7 +329,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         auto binding = FGeneratedDrawTexture{};
         binding.NodeId = Guid(source.nodeId);
         binding.ProducerNodeId = Guid(source.producer);
-        binding.OutputId = OutputName(source.output);
+        binding.Output = source.output;
         binding.Slot = source.slot;
         binding.bMainTexture = source.mainTexture;
         binding.Parameter = FMaterialParameterInfo(*Text(source.name), EMaterialParameterAssociation(source.association), source.index);

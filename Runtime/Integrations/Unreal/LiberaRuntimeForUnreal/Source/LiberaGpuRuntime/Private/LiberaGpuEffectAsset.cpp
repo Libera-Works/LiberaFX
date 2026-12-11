@@ -15,18 +15,6 @@ FString Utf8Text(const std::string& text)
     return FString(converted.Length(), converted.Get());
 }
 
-const TCHAR* GeneratedOutputName(lbgpu::GeneratedOutput output)
-{
-    switch (output)
-    {
-    case lbgpu::GeneratedOutput::Dye: return TEXT("DyeOutput");
-    case lbgpu::GeneratedOutput::Color: return TEXT("ColorOutput");
-    case lbgpu::GeneratedOutput::Field: return TEXT("FieldOutput");
-    case lbgpu::GeneratedOutput::Volume: return TEXT("VolumeOutput");
-    default: return TEXT("");
-    }
-}
-
 // A renderer binding as its RenderSprite flow step: the Render Graph and its contract slots (Core's slot order).
 FLiberaGpuFlowStep RenderStep(const lbgpu::Renderer& renderer)
 {
@@ -248,7 +236,7 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
         if (resource.producer)
         {
             binding.GeneratedProducerNodeId = LiberaGpuGuid(*resource.producer).ToString(EGuidFormats::DigitsWithHyphens);
-            binding.GeneratedOutputId = GeneratedOutputName(resource.output);
+            binding.GeneratedOutput = uint32(resource.output);
         }
         else if (resource.kind == lbgpu::ResourceKind::SceneDepth)
             binding.bSceneDepth = true;

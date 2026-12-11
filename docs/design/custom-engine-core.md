@@ -133,6 +133,8 @@ name is malformed JSON.
 - Fluid Field grids must equal the grid the fluid's settings give. Ancestor producers come with `parentScopes`
   (1..128, only the last may be null).
 - Textures, materials and meshes stay identity strings; the engine resolves them.
+- A generated resource or draw binding gives its fluid output as a kind (`GeneratedOutput`, `LIBERA_GPU_OUTPUT_*`).
+  The adapters keep that kind and pick the producer's texture by it; none compares output names (#143).
 
 ## Open
 

@@ -33,7 +33,8 @@ namespace LiberaFx.Unity
     // A draw texture slot fed by a fluid output of the scope (Core's generated draw bindings).
     internal sealed class LiberaFxGeneratedRenderTexturePayload
     {
-        public string nodeId, producerNodeId, outputId, name;
+        public string nodeId, producerNodeId, name;
+        public uint output; // the fluid output, NativeDescriptions.Output* (Core's LIBERA_GPU_OUTPUT_*)
         public int slot, association, index;
         public bool mainTexture;
     }
@@ -41,7 +42,8 @@ namespace LiberaFx.Unity
     // A GPU program resource slot fed by a fluid output (this scope's or an ancestor scope's).
     internal sealed class LiberaFxGeneratedGpuResource
     {
-        internal string resourceId, producerNodeId, outputId;
+        internal string resourceId, producerNodeId;
+        internal uint output; // NativeDescriptions.Output*
     }
 
     [Serializable] internal sealed class LiberaFxRenderMaterialPayload

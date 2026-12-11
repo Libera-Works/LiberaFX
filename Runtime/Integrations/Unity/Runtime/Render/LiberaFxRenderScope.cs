@@ -141,9 +141,9 @@ namespace LiberaFx.Unity
                     {
                         scope.ribbons.Add(new LiberaFxRibbonRenderer(
                             renderParent, node.ribbon, statistics,
-                            node.generatedTextures.Length == 0 ? null : Resolve(node.generatedTextures[0].producerNodeId, node.generatedTextures[0].outputId),
-                            node.generatedTextures.Length != 0 && node.generatedTextures[0].outputId == "DyeOutput",
-                            node.generatedTextures.Length != 0 && node.generatedTextures[0].outputId == "FieldOutput",
+                            node.generatedTextures.Length == 0 ? null : Resolve(node.generatedTextures[0].producerNodeId, node.generatedTextures[0].output),
+                            node.generatedTextures.Length != 0 && node.generatedTextures[0].output == NativeDescriptions.OutputDye,
+                            node.generatedTextures.Length != 0 && node.generatedTextures[0].output == NativeDescriptions.OutputField,
                             scope.proceduralResources));
                     }
                     else if (node.debugDraw != null && !suppressDebugDraw)
@@ -163,7 +163,7 @@ namespace LiberaFx.Unity
                     var textures = new List<LiberaGpuTextureBinding>(gpu.binding.textures ?? Array.Empty<LiberaGpuTextureBinding>());
                     foreach (var reference in gpu.generatedResources)
                     {
-                        if (reference.outputId == "VolumeOutput")
+                        if (reference.output == NativeDescriptions.OutputVolume)
                         {
                             // Fluid 3D (§6.1): the slot reads the producer's Published grid, not a texture.
                             if (!scope.TryGetVolume(reference.producerNodeId, out var volume))
@@ -172,10 +172,10 @@ namespace LiberaFx.Unity
                                 volumeSource = volume });
                             continue;
                         }
-                        if (!scope.TryGetGeneratedOutput(reference.producerNodeId, reference.outputId, out var texture, out var source) || !texture)
+                        if (!scope.TryGetGeneratedOutput(reference.producerNodeId, reference.output, out var texture, out var source) || !texture)
                             throw new InvalidOperationException("Generated GPU texture producer is unavailable in this scope.");
                         textures.Add(new LiberaGpuTextureBinding { resourceId = reference.resourceId, texture = texture,
-                            premultipliedAlpha = reference.outputId == "DyeOutput", generatedSource = source });
+                            premultipliedAlpha = reference.output == NativeDescriptions.OutputDye, generatedSource = source });
                     }
                     var gpuObject = new GameObject("Libera FX GPU " + gpu.nodeId);
                     gpuObject.layer = scope.scopeObject.layer;
@@ -201,7 +201,7 @@ namespace LiberaFx.Unity
                 }
                 return scope;
 
-                Texture Resolve(string producer, string output)
+                Texture Resolve(string producer, uint output)
                 {
                     if (!scope.TryGetGeneratedOutput(producer, output, out var texture, out _))
                         throw new InvalidOperationException("Generated draw producer is unavailable in this scope.");
@@ -543,7 +543,7 @@ namespace LiberaFx.Unity
             return false;
         }
 
-        private bool TryGetGeneratedOutput(string nodeId, string output, out RenderTexture texture, out ILiberaGpuFieldSource source)
+        private bool TryGetGeneratedOutput(string nodeId, uint output, out RenderTexture texture, out ILiberaGpuFieldSource source)
         {
             if (TryGetOwnGeneratedOutput(nodeId, output, out texture, out source)) return true;
             if (parentScopes == null || findScope == null) return false;
@@ -559,16 +559,21 @@ namespace LiberaFx.Unity
             return false;
         }
 
-        private bool TryGetOwnGeneratedOutput(string nodeId, string output, out RenderTexture texture, out ILiberaGpuFieldSource source)
+        private bool TryGetOwnGeneratedOutput(string nodeId, uint output, out RenderTexture texture, out ILiberaGpuFieldSource source)
         {
             texture = null; source = null;
             foreach (var fluid in fluidPrograms)
                 if (fluid.NodeId == nodeId)
                 {
                     source = fluid;
-                    if (output == "DyeOutput") texture = fluid.Output;
-                    else if (output == "ColorOutput") texture = fluid.ColorOutput;
-                    else if (output == "FieldOutput") texture = fluid.FieldOutput;
+                    // Core's output kind (LIBERA_GPU_OUTPUT_*), not a name, picks the texture.
+                    texture = output switch
+                    {
+                        NativeDescriptions.OutputDye => fluid.Output,
+                        NativeDescriptions.OutputColor => fluid.ColorOutput,
+                        NativeDescriptions.OutputField => fluid.FieldOutput,
+                        _ => null
+                    };
                     return texture;
                 }
             return false;

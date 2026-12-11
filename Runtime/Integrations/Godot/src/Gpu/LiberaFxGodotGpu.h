@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include "liberafx/LbSpawnableHost.h"
+#include "liberafx/gpu/LbGpuPayload.h"
 #include "LiberaFxGodotSprites.h"
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/ref.hpp>
@@ -25,7 +26,9 @@ class ProceduralPackageRenderer;
 struct GeneratedGpuDrawTexture final {
     std::array<std::uint8_t, 16> nodeId{}, producerNodeId{};
     std::int32_t slot = 0, association = 2, index = -1;
-    godot::String name, outputId;
+    godot::String name;
+    // The producer's fluid output, as Core's payload reader gives it (not a name).
+    gpu_payload::GeneratedOutput output = gpu_payload::GeneratedOutput::Color;
     bool mainTexture = false;
 };
 
@@ -84,7 +87,7 @@ public:
         -> const std::vector<GeneratedGpuDrawTexture>&;
     auto outputTexture(const std::array<std::uint8_t, 16>& producer,
         const std::array<std::uint8_t, 16>& container, std::uint64_t instance,
-        const godot::String& output) const -> godot::Ref<godot::Texture2D>;
+        gpu_payload::GeneratedOutput output) const -> godot::Ref<godot::Texture2D>;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     auto testReadParticleState(std::size_t emitterIndex, godot::Dictionary& fields, godot::String& error) -> Result;
     // GPU topology readback (#82 W8-4): counters, the first points and the published image's counters.

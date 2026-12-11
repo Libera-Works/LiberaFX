@@ -429,13 +429,6 @@ namespace LiberaFx.Unity
             return values;
         }
 
-        /// <summary>The fluid output name (LIBERA_GPU_OUTPUT_*) the fluid instances publish their textures under.</summary>
-        internal static string OutputName(uint output) => output switch
-        {
-            OutputDye => "DyeOutput", OutputColor => "ColorOutput", OutputField => "FieldOutput", OutputVolume => "VolumeOutput",
-            _ => throw new InvalidOperationException("A generated binding names no fluid output.")
-        };
-
         internal static void Require(int result, string what)
         {
             if (result != Ok) throw new InvalidOperationException(what + " failed (" + result + ").");

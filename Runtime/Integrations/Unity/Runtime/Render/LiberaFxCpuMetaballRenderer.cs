@@ -55,7 +55,7 @@ namespace LiberaFx.Unity
         internal LiberaFxCpuMetaballRenderer(Transform parent, LiberaFxPreparedCpuParticleRenderer definition,
             LiberaFxRenderStatisticsCounter statistics,
             IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources = null,
-            Func<string, string, Texture> resolveGenerated = null)
+            Func<string, uint, Texture> resolveGenerated = null)
         {
             this.parent = parent;
             this.definition = definition;

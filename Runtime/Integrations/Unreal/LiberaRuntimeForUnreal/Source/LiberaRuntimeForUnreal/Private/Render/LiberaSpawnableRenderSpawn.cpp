@@ -118,7 +118,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     {
         const auto sourceIndex = instance->GpuRuntimeNodeIds.IndexOfByKey(binding.ProducerNodeId);
         return instance->Gpu.IsValidIndex(sourceIndex)
-            ? instance->Gpu[sourceIndex]->GetFluidOutputTexture(binding.OutputId) : nullptr;
+            ? instance->Gpu[sourceIndex]->GetFluidOutputTexture(binding.Output) : nullptr;
     };
     for (const auto& plane : instance->Definition->Ribbons)
     {
@@ -235,8 +235,9 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             const auto producerIndex = instance->GpuRuntimeNodeIds.IndexOfByKey(producer);
             auto* source = instance->Gpu.IsValidIndex(producerIndex) && instance->GpuRuntimeIsFluid[producerIndex]
                 ? instance->Gpu[producerIndex].Get()
-                : FindAncestorProducer(*instance, producer, texture.GeneratedOutputId == TEXT("VolumeOutput"));
-            if (!source || !gpu->BindGeneratedTexture(texture.Id, source, texture.GeneratedOutputId))
+                : FindAncestorProducer(*instance, producer,
+                    texture.GetGeneratedOutput() == liberafx::gpu_payload::GeneratedOutput::Volume);
+            if (!source || !gpu->BindGeneratedTexture(texture.Id, source, texture.GetGeneratedOutput()))
             {
                 return Fail(TEXT("Generated texture producer is not active in this scope or an ancestor scope."));
             }

@@ -41,14 +41,14 @@ namespace LiberaFx.Unity
         internal Material material { get; private set; }
 
         internal LiberaFxMetaballMaterialInstance(LiberaFxPreparedMetaballMaterial prepared,
-            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, Func<string, string, Texture> resolveGenerated)
+            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, Func<string, uint, Texture> resolveGenerated)
         {
             this.prepared = prepared ?? throw new ArgumentNullException(nameof(prepared));
             generated = new Texture[prepared.generatedTextures.Length];
             for (var i = 0; i < generated.Length; ++i)
             {
                 var binding = prepared.generatedTextures[i];
-                generated[i] = resolveGenerated?.Invoke(binding.producerNodeId, binding.outputId) ??
+                generated[i] = resolveGenerated?.Invoke(binding.producerNodeId, binding.output) ??
                     throw new InvalidOperationException("Generated texture producer of a metaball renderer is unavailable in this scope.");
             }
             if (prepared.engineMaterial)
@@ -232,7 +232,7 @@ namespace LiberaFx.Unity
                 var name = ResolveMappedProperty(binding, reference.name, 0, "texture");
                 ValidateMappedPropertyType(binding.material, name, reference.name, "texture");
                 mapped.Add(new LiberaFxGeneratedRenderTexturePayload { nodeId = reference.nodeId, producerNodeId = reference.producerNodeId,
-                    outputId = reference.outputId, mainTexture = false, slot = 0, name = name,
+                    output = reference.output, mainTexture = false, slot = 0, name = name,
                     association = reference.association, index = reference.index });
             }
             prepared.generatedTextures = mapped.ToArray();
