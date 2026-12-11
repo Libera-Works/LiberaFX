@@ -170,6 +170,17 @@ GPU パーティクルは、エフェクトごとにシェーダーをコンパ�
 
 ライブプレビューは任意です。書き出した `.lfxp` を再生するだけのアダプターでも完成です。4 つ目のエンジンでまだ足りないところは [まだ共通化されていない部分](#known-gaps) にあります。
 
+## ステップ 9：Live Game {#live-game}
+
+ライブプレビューは、編集中のエフェクトをエンジンのエディター上で見せます。**Live Game** は、代わりに動いているゲームの開発ビルドへ送ります。実際のライティング、ポストプロセス、背景と合わせて調整できます。体験（いじる、送る、見る）は同じで、違うのは送り先だけです。
+
+プロトコルはすべて Core が持ちます。セッション（スロット、世代、上限付きのリクエストキュー、完了通知、バイト数の上限、どの差し替えを許すか）と、隔離したローカルの spool の受け口（専用フォルダーの `endpoint.json`、`request.json`、`response.json`。ネットワークのポートは開きません）です。エンジンは再生を作って数えるだけです。
+
+- C++：`host::LiveGameEngine`（パッケージのバイト列から再生を隠した状態で `create`、`commit` で表示）と `host::LiveGamePlayback`（`naturalEnd`、`finished`、`renderCount`、`clearDebugDraw`）を実装し、`LiveGameEndpoint::open(root, "<engine>", session, processId)` を一度、`pump(engine)` を毎フレーム呼びます（`liberafx/host/LbLiveGame.h`）。
+- C ABI：コールバック表 `LiberaLiveGameEngine` を埋め、`libera_live_game_create`、`libera_live_game_endpoint_open`、`libera_live_game_endpoint_pump` を使います（`liberafx/LbInteropLiveGame.h`）。Core がコールバックを呼ぶのは `process`、`pump`、シャットダウンの中だけで、所有スレッドから、ロックを持たずに呼びます。
+
+開発ビルドで、明示的にオプトインしたときだけ、既存の専用の絶対パスのフォルダーで動かしてください。信頼の境界と規則は `Runtime/LIVE-GAME-SESSIONS.txt` にあります。エンジン側でいちばん短いのは Godot のノード `LiberaLiveGameEndpoint`（`src/Player/LiberaFxGodotLiveGame.cpp`）です。
+
 ## アダプターを確かめる
 
 - 自分のコンパイラーとプラットフォームでの **ネイティブテスト**（`ctest`）。
@@ -186,5 +197,4 @@ GPU パーティクルは、エフェクトごとにシェーダーをコンパ�
 
 - **GPU プログラムの JSON**（GPU レンダラーの割り当てとトポロジーの描画）は、まだアダプターごとにパースしています。レンダー設定は Core が記述します。組み込みの 3 つのアダプターは、`describeRender` へ移る途中なので、まだ自前のレンダー設定の読み取りを持っています。
 - **描画順とバウンズをエンジンの並べ替えとカリングに渡す部分** は、各アダプターのエンジン側のコードです。その元になる規則（並べるためのずらし、バウンズの箱）、カメラのビュー、持ち主の不連続、`QueueRejected` の再試行、発生の時間窓は Core にあり（`FrameInputs`、`LbDrawPlacement.h`）、組み込みの 3 つのアダプターもそれを使っています。
-- **Live Game**（動いているゲームのデバッグ）は Unity と Unreal にだけあり、Core に共通の通信路はありません。
 - Unreal のビルドは、ファイルごとのラッパーで Core をコンパイルします。Core に `.cpp` を足したらラッパーも足してください（CMake のビルドだけでは足りないことに気づけません）。`-DLIBERAFX_CXX_STANDARD=20` でビルドすると、C++20 でだけ壊れる箇所を Unreal のビルドより先に見つけられます。

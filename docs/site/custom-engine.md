@@ -164,6 +164,17 @@ The editor previews effects in a running engine over a local, authenticated WebS
 
 Live preview is optional: an adapter that only plays exported `.lfxp` files is complete. See [Known gaps](#known-gaps) for what still needs work for a fourth engine.
 
+## Step 9: Live Game {#live-game}
+
+Live preview shows the effect being edited in the engine's editor. **Live Game** sends it to a running development build of the game instead, so you can tune it against the real lighting, post-processing and backgrounds. The experience is the same (edit, send, look); only the destination differs.
+
+Core owns the whole protocol: the session (slots, generations, a bounded request queue, completions, byte budgets, which replacements are allowed) and the isolated local spool endpoint (`endpoint.json`, `request.json`, `response.json` in a private folder; no network port). Your engine only makes and counts playbacks:
+
+- C++: implement `host::LiveGameEngine` (`create` a playback from package bytes, hidden; `commit` shows it) and `host::LiveGamePlayback` (`naturalEnd`, `finished`, `renderCount`, `clearDebugDraw`), then call `LiveGameEndpoint::open(root, "<engine>", session, processId)` once and `pump(engine)` every frame (`liberafx/host/LbLiveGame.h`).
+- C ABI: fill a `LiberaLiveGameEngine` callback table and use `libera_live_game_create`, `libera_live_game_endpoint_open` and `libera_live_game_endpoint_pump` (`liberafx/LbInteropLiveGame.h`). Core calls your callbacks only from `process`, `pump` and shutdown, on the owner thread, never under a lock.
+
+Run it only in development builds, after an explicit opt-in, with an existing private absolute folder. `Runtime/LIVE-GAME-SESSIONS.txt` has the trust boundary and the rules; the Godot node `LiberaLiveGameEndpoint` (`src/Player/LiberaFxGodotLiveGame.cpp`) is the shortest engine side to read.
+
 ## Verify your adapter
 
 - **Native tests** (`ctest`) on your compiler and platform.
@@ -180,5 +191,4 @@ These parts are not yet shared through Core, so a new adapter has to write them 
 
 - **GPU program JSON** (GPU renderer bindings and topology draws) is still parsed by each adapter; render configurations are described by Core. The three built-in adapters still carry their own render configuration readers while they move to `describeRender`.
 - **Handing draw order and bounds to the engine's sorter and culler** is engine code in each adapter. The rules behind them (the sort stack offset, the bounds box), camera views, owner discontinuities, the `QueueRejected` retry and the emission window are in Core (`FrameInputs`, `LbDrawPlacement.h`), and the three built-in adapters use them.
-- **Live Game** (debugging a running game) exists for Unity and Unreal only, with no shared transport in Core.
 - The Unreal build compiles Core through per-file wrappers. When you add a Core `.cpp`, add its wrapper too (the CMake build alone does not show a missing one); build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only breakage before the Unreal build does.

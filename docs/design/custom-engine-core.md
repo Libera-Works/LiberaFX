@@ -79,4 +79,6 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
 3. Done 2026-12-11: `Runtime/examples/MinimalAdapter` (C, C ABI only) plays fixtures and compares its log with
    `expected/*.log`; `advanceFrame` / `libera_frame_inputs_advance` run publish → advance → drain in one call, with
    the C ABI drain outside the registry lock.
-4. Live preview selected by the engine definition JSON; Live Game transport in Core.
+4. Done 2026-12-11: live preview is selected by the engine definition JSON (`preview` block). Live Game is in Core
+   (`host/LbLiveGame.h`, C ABI `LbInteropLiveGame.h`); Unreal and Godot use the C++ API, Unity the C ABI. Applying
+   a transfer to the next spawned instance of a game's own effect (not only session-owned playbacks) is #141.

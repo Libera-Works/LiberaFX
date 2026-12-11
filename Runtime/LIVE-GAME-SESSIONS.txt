@@ -1,20 +1,35 @@
-Live game component sessions (#49/#50)
-=====================================
+Live game component sessions (#49/#50, Core since #139)
+=====================================================
+
+Terms: Live Preview shows the effect being edited in the engine editor's preview
+and changes the running preview instance in place. Live Game sends the effect to
+a running development game; this file describes it. Both are "edit, send, look";
+only the destination differs.
 
 This is NOT the numerical program session facade or an editor preview.
-Unity LiberaFxLiveGameSession owns real LiberaFxSpawnableComponent GameObjects.
-Unreal FLiberaLiveGameSession owns real ULiberaSpawnableComponents on dedicated game
-actors, attached to the supplied game owner when it has a scene root. Gameplay
-must opt in and route instances through this service to expose them. Existing
-unregistered components and production games are not enumerated or modified.
+Core owns the session and the protocol: liberafx/host/LbLiveGame.h
+(host::LiveGameSession, host::LiveGameEndpoint) and its C view
+liberafx/LbInteropLiveGame.h (libera_live_game_*, an engine callback table).
+Slots, generations, the bounded request queue, completions, byte budgets, the
+restart validator, debug-draw transfer and the spool protocol are Core's. An
+engine only implements host::LiveGameEngine (create a playback from bytes, show
+it on commit) and host::LiveGamePlayback (natural end, finished, render count,
+clear debug draw):
+  - Unity LiberaFxLiveGameSession (C ABI) owns real LiberaFxSpawnableComponent GameObjects.
+  - Unreal FLiberaLiveGameSession owns real ULiberaSpawnableComponents on dedicated game
+    actors, attached to the supplied game owner when it has a scene root.
+  - Godot LiberaLiveGameEndpoint owns LiberaEffectPlayer nodes under hidden Node3D holders.
+Gameplay must opt in and route instances through this service to expose them.
+Existing unregistered components and production games are not enumerated or modified.
 
 Development transport and trust boundary
 ---------------------------------------
-LiberaFxLiveGameEndpoint / ULiberaLiveGameEndpointComponent are opt-in, local-only
+LiberaFxLiveGameEndpoint / ULiberaLiveGameEndpointComponent / LiberaLiveGameEndpoint
+(Godot) are opt-in, local-only
 isolated spool transports, deliberately SEPARATE from the preview TLS protocol.
 They do not listen on a network port, scan projects, broadcast discovery, read
-credentials, or introduce a password/token. Shipping UE and non-development
-Unity players reject sessions. Explicitly provision a private same-user session
+credentials, or introduce a password/token. Shipping UE, non-development
+Unity players and Godot release builds reject sessions. Explicitly provision a private same-user session
 root in isolated artifacts; NEVER use a project, upload folder, or shared folder.
 
 On Windows, Runtime/tools/New-LiveGameSessionRoot.ps1 creates a NEW directory
@@ -25,7 +40,7 @@ precondition, not an assertion that arbitrary user-supplied folders are safe.
 This isolation is NOT a replacement for authenticated TLS for remote clients.
 Remote/multi-user transport is unsupported. No new remote endpoint is exposed.
 
-Each connection creates a fresh unity-<nonce>/unreal-<nonce> subdirectory and an
+Each connection creates a fresh unity-/unreal-/godot-<nonce> subdirectory and an
 endpoint.json descriptor containing process, engine, opaque session identity,
 protocol=1 and supportedUpdate=restart-root-render-v1-v2. A local tool explicitly
 selects that descriptor. Only fixed request.json/response.json are exchanged.
@@ -153,107 +168,32 @@ and rewire the SAME existing position/ModelDraw graph from 1 to 3.
 Malformed bytecode, unsupported policies/packages and missing assets fail
 without changing the old component, elapsed state, renderers or handle.
 Candidates use independent host work/defaults and exclusively owned transient
-assets. Unity stages under an inactive owner; Unreal stages on a hidden game
-actor so candidate render resources cannot flash during failed preflight.
+assets. Unity stages under an inactive owner, Unreal on a hidden game actor and
+Godot under a hidden holder, so candidate render resources cannot flash during
+failed preflight.
 Only successful actual component initialization commits; old component/render
 owners are then retired and the candidate made visible. No broad state,
 children, pending signal, host object or GPU migration is silently attempted.
 Restart of components mutated independently outside the session contract is
 unsupported: do not independently destroy/reconfigure diagnostic borrows.
 
-Registration and verification handoff
--------------------------------------
-Central files are parent-owned. Add to Tests/Program.cs:
-  --live-game-fixtures <output> -> InitializeIsolatedUi();
-                                 LiveGameSessionFixtures.Run(output); return;
-The SDK glob already includes Tests/LiveGameSessionFixtures.cs.
-Add to Runtime/CMakeLists.txt (LIBERAFX_BUILD_TESTS):
-  add_executable(liberafx_live_package_tests tests/LivePackageTests.cpp)
-  target_link_libraries(liberafx_live_package_tests PRIVATE liberafx_runtime)
-  add_test(NAME liberafx_live_package_tests COMMAND liberafx_live_package_tests)
-  set_tests_properties(liberafx_live_package_tests PROPERTIES SKIP_RETURN_CODE 77)
-Pass compiler-fixture directory explicitly for actual subset acceptance; the
-no-argument ctest result is only a skip, never evidence of functional acceptance.
-The validator is header-only; LbInteropSession.cpp exposes the additive C export.
-Unity .cs and Unreal .cpp/.h use normal integration auto-discovery; no central
-runtime source registration is necessary beyond refreshing engine deployments.
-
-Safe project/version at implementation time:
-  Unity 7000.0.0a16, C:\Users\taku3\lfv0780\unity
-  Unreal 5.7, C:\Users\taku3\lfv0780\unreal\LiberaValidation.uproject
-Do not run either concurrently with the parent build or an existing editor.
-Parent owns final engine build/launch. Do not copy over user projects/settings.
-
-Let $files be the assigned session's files root; all following outputs are
-inside $files\artifacts; LIBERAFX_DATA_ROOT must be $files\app-data.
-Fixture output already generated in artifacts\live-fixtures uses the previously
-built editor compiler DLL/catalog. Regenerate through the final current test
-runner after registration to verify final compiler integration too.
-
-Parent Unity actual game-loop/pixel verification (after deploying current
-Runtime/Editor files and native DLL to the dedicated project):
-  $env:LIBERAFX_DATA_ROOT = "$files\app-data"
-  $env:LIBERAFX_LIVE_FIXTURE_DIR = "$files\artifacts\live-fixtures"
-  $env:LIBERAFX_LIVE_SESSION_ROOT = "$files\artifacts\live-spool"
-  $env:LIBERAFX_VERIFICATION_PROJECT = 'C:\Users\taku3\lfv0780\unity'
-  & 'C:\Program Files\Unity\Hub\Editor\7000.0.0a16\Editor\Unity.exe' `
-    -batchmode -projectPath $env:LIBERAFX_VERIFICATION_PROJECT `
-    -executeMethod LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunPlayModeBatch `
-    -logFile "$files\artifacts\live-unity-playmode.log"
-Do NOT add -quit or -nographics. It explicitly enters Play Mode, survives
-domain reload, runs the test in the actual game loop, exits Play Mode then
-exits the owned editor with result 0/2. A finite three-minute timeout fails.
-RunBatch alone is an additional synchronous editor-object test, NOT Play Mode.
-
-Parent Unreal builds, sequentially (existing verified engine command shape):
-  & 'C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat' `
-    LiberaValidationEditor Win64 Development `
-    -Project=C:\Users\taku3\lfv0780\unreal\LiberaValidation.uproject `
-    -Compiler=Clang -NoLink -NoUBA -NoXGE -NoHotReloadFromIDE `
-    -MaxParallelActions=2 -Log="$files\artifacts\live-unreal-clang.log"
-  & 'C:\Program Files\Epic Games\UE_5.7\Engine\Build\BatchFiles\Build.bat' `
-    LiberaValidationEditor Win64 Development `
-    -Project=C:\Users\taku3\lfv0780\unreal\LiberaValidation.uproject `
-    -Compiler=VisualStudio2022 -NoUBA -NoXGE -NoHotReloadFromIDE `
-    -MaxParallelActions=2 -Log="$files\artifacts\live-unreal-msvc.log"
-  & 'C:\Program Files\Epic Games\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' `
-    C:\Users\taku3\lfv0780\unreal\LiberaValidation.uproject `
-    -unattended -nosplash -nop4 `
-    "-ExecCmds=Automation RunTests Libera.Runtime.LiveGame.ComponentSession" `
-    "-TestExit=Automation Test Queue Empty" `
-    "-LiberaLiveFixture=$files\artifacts\live-fixtures" `
-    "-LiberaLiveSessionRoot=$files\artifacts\live-spool" `
-    "-ReportExportPath=$files\artifacts\live-unreal-reports" `
-    "-abslog=$files\artifacts\live-unreal-runtime.log"
-Use the parent's established dedicated appdata/DDC arguments and process
-timeout as well. Check exported automation test results, not just process exit.
-This constructs a real Game UWorld, connects via the same isolated spool,
-asserts real ULiberaSpawnableComponent/StaticMeshComponent playback and changed
-render transforms, failure rollback, concurrent worker requests, queue credit,
-stale generation and shutdown. It does NOT assert rendered Unreal pixels.
-
-Observed checks so far:
-  - isolated Clang 22 native plugin/Core/ABI builds and existing session tests;
-  - managed native-session ABI tests against that freshly built DLL;
-  - focused portable live-package header/test compiled and executed with MSVC
-    as well (this is not an Unreal MSVC engine build);
-  - actual compiler-produced before/after accepted, OnDestroy graph rejected by
-    portable validator and exported C ABI; truncated data rejected;
-  - all Unity runtime sources + new Editor test compile against installed
-    Unity 7000 engine/editor assemblies in isolated netstandard2.1 output;
-  - PowerShell helper syntax and private Windows ACL provisioning succeeded.
-Additional observed engine acceptance with regenerated compiler fixtures:
-  - Unity 7000.0.0a16 actual Play Mode, real component creation, tool-spool graph
-    update, changed camera pixels, failed-update rollback, concurrent worker
-    create/destroy, stale generations and shutdown all passed.
-  - Unreal 5.7 plugin compiled with Clang 19.1.5 -NoLink, then linked with MSVC
-    14.44. Libera.Runtime.LiveGame.ComponentSession passed in a real Game UWorld
-    with an engine world context. It checks component/renderer transforms,
-    actual replacement actor destruction, rollback, concurrent worker queues,
-    stale generations and shutdown. It does not assert rendered Unreal pixels.
-  - Actual Avalonia list/select/apply commands passed the isolated editor spool
-    contract test. Real-engine acceptance above uses the same protocol; it is
-    not evidence of live updates in unregistered or production game instances.
+Verification
+------------
+  - Core: liberafx_live_game_tests (session rules, spool over a temp folder:
+    replay, bad base64, unknown operation, bad target, malformed JSON, debug lease)
+    and liberafx_interop_live_game_tests (the C ABI with callbacks as the engine).
+  - Compiler subset: liberafx_live_package_tests with the compiler fixtures.
+  - Unreal: Automation "Libera.Runtime.LiveGame.ComponentSession" (real Game UWorld,
+    component and renderer transforms, replacement actor destruction, rollback,
+    concurrent worker queues, stale generations, shutdown; no pixel assertion).
+  - Unity: LiberaFxLiveGameVerification.RunBatch and RunPlayModeBatch (real Play
+    Mode, camera pixels change after a tool-spool update), and
+    LiberaFxSourceBatchAcceptanceVerification.RunDebugDrawPayloadBatch.
+  - Godot: Tests/live_game_smoke.gd (create, malformed and unsupported
+    replacements keep the playback, replays refused, second transfer, destroy).
+  - Editor: Samples/LiveGameEditorChecks drives the Live Game window against an
+    isolated loopback spool (no engine).
+The skill .agents/skills/liberafx-local-test-suites has the engine commands.
 
 Usability review task after successful engine builds:
   In the dedicated game project, identify one opted-in playing instance, add
