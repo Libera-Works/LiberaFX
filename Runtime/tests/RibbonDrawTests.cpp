@@ -166,4 +166,41 @@ int main()
         assert(libera_ribbon_generate_ribbon_normals(strip, 2, bad, &up, 0, plain.data(), 4, plainIndices.data(), 6,
             &plainCounts) == LIBERA_INVALID_ARGUMENT);
     }
+    // #128: libera_ribbon_tangents is the generator's strip direction: smoothed inside, one-sided at the ends, a
+    // repeated point takes its predecessor's, a single point gets zero.
+    {
+        const LiberaRibbonPoint strip[4] = {{0, 0, 0, 1, 1, 1, 1, 1}, {1, 0, 0, 1, 1, 1, 1, 1}, {1, 0, 0, 1, 1, 1, 1, 1},
+            {1, 1, 0, 1, 1, 1, 1, 1}};
+        float tangents[12] = {};
+        assert(libera_ribbon_tangents(strip, 4, tangents) == LIBERA_OK);
+        const auto near = [](float a, float b) { return std::abs(a - b) < 1e-6f; };
+        const auto half = static_cast<float>(std::sqrt(0.5));
+        assert(near(tangents[0], 1) && near(tangents[1], 0) && near(tangents[2], 0));
+        assert(near(tangents[3], half) && near(tangents[4], half) && near(tangents[5], 0));
+        assert(near(tangents[6], half) && near(tangents[7], half));
+        assert(near(tangents[9], 0) && near(tangents[10], 1));
+        float single[3] = {9, 9, 9};
+        assert(libera_ribbon_tangents(strip, 1, single) == LIBERA_OK && single[0] == 0 && single[1] == 0 && single[2] == 0);
+        assert(libera_ribbon_tangents(nullptr, 2, tangents) == LIBERA_INVALID_ARGUMENT);
+        assert(libera_ribbon_tangents(nullptr, 0, nullptr) == LIBERA_OK);
+    }
+
+    // #128: the side keeps its sign along the strip (normals that flip between neighbours draw one surface, no bow-tie),
+    // and a normal parallel to the tangent keeps the previous point's side.
+    {
+        const LiberaRibbonPoint strip[3] = {{0, 0, 0, 2, 1, 1, 1, 1}, {1, 0, 0, 2, 1, 1, 1, 1}, {2, 0, 0, 2, 1, 1, 1, 1}};
+        auto up = LiberaRibbonOptions{};
+        up.upZ = 1;
+        auto out = std::array<LiberaSpriteVertex, 6>{};
+        auto outIndices = std::array<uint32_t, 12>{};
+        auto outCounts = LiberaRibbonCounts{};
+        const float flipping[9] = {0, 1, 0, 0, -1, 0, 0, 1, 0};
+        assert(libera_ribbon_generate_ribbon_normals(strip, 3, flipping, &up, 0, out.data(), 6, outIndices.data(), 12,
+            &outCounts) == LIBERA_OK && outCounts.vertices == 6);
+        assert(std::abs(std::abs(out[0].z) - 1) < 1e-6f && out[0].z * out[2].z > 0 && out[2].z * out[4].z > 0);
+        const float parallel[9] = {0, 1, 0, 1, 0, 0, 1, 0, 0};
+        assert(libera_ribbon_generate_ribbon_normals(strip, 3, parallel, &up, 0, out.data(), 6, outIndices.data(), 12,
+            &outCounts) == LIBERA_OK);
+        assert(std::abs(out[2].z - out[0].z) < 1e-6f && std::abs(out[4].z - out[0].z) < 1e-6f && std::abs(out[2].y) < 1e-6f);
+    }
 }

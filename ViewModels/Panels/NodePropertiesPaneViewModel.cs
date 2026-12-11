@@ -454,6 +454,8 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             foreach (var parameter in Parameters) parameter.Refresh();
         }
         if (e.PropertyName == nameof(GraphNodeViewModel.IsLocked)) RefreshNodeLockState();
+        if (e.PropertyName is nameof(GraphNodeViewModel.ChildGraph) or nameof(GraphNodeViewModel.Parameters) or
+            nameof(GraphNodeViewModel.IsLocked)) RaiseRenderGraphOrientationChanged();
         if (e.PropertyName == nameof(GraphNodeViewModel.GroupAsset)) RefreshGroupState();
         if (e.PropertyName == nameof(GraphNodeViewModel.Name)) OnPropertyChanged(nameof(InspectorNodeName));
     }
@@ -563,6 +565,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(SpawnableWarmupFps));
         OnPropertyChanged(nameof(SpawnableWarmupSummary));
         RaiseRenderViewChanged();
+        RaiseRenderGraphOrientationChanged();
         OnPropertyChanged(nameof(IsPinned));
         OnPropertyChanged(nameof(CanTogglePin));
         OnPropertyChanged(nameof(InspectorPinIcon));

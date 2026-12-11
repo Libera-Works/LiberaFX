@@ -19,6 +19,7 @@
     { "id": "id", "name": "ID", "displayNameKey": "RenderGraph.Port.Id", "portType": "Float", "advanced": true },
     { "id": "seed", "name": "Seed", "displayNameKey": "RenderGraph.Port.Seed", "portType": "Float", "advanced": true },
     { "id": "rotation", "name": "Rotation", "displayNameKey": "RenderGraph.Port.Rotation", "portType": "Float" },
-    { "id": "orientation", "name": "Orientation", "displayNameKey": "RenderGraph.Port.Orientation", "portType": "FloatX4" }
+    { "id": "orientation", "name": "Orientation", "displayNameKey": "RenderGraph.Port.Orientation", "portType": "FloatX4" },
+    { "id": "tangent", "name": "Tangent", "displayNameKey": "RenderGraph.Port.Tangent", "portType": "FloatX3", "advanced": true }
   ]
 }

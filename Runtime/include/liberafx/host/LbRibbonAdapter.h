@@ -377,11 +377,14 @@ class Geometry final {
     std::vector<double> renderOutputs_;
     std::vector<float> normals_;                 // #127: 3 per point when the graph writes a normal
     std::vector<LiberaRibbonPoint> stripPoints_; // #127: a topology's strip points, then the graph's outputs
+    std::vector<float> tangents_;                // #128: 3 per point, Render Particle Tangent
 
     // Places each point with the Render Graph: Draw Matrix context (list / history; identity for topology
     // strips, already in effect world), a view at the camera. Fills normals_ when the graph has a normal.
+    // starts / stripCount (#128): the strips the points form (null: one strip), for each point's Tangent.
     auto evaluateRenderGraph(const Definition& definition, const Read& read, LiberaRibbonPoint* points,
-                             std::uint32_t count, const Camera& camera) -> LiberaResult
+                             std::uint32_t count, const Camera& camera, const std::uint32_t* starts = nullptr,
+                             std::uint32_t stripCount = 1) -> LiberaResult
     {
         const auto& program = *definition.renderGraph;
         if (!evaluator_ || &evaluator_->program() != &program)
@@ -403,8 +406,30 @@ class Geometry final {
                 std::copy(values.begin(), values.end(), draw + row * 4);
             }
         }
-        const double view[16] = {1, 0, 0, camera.position[0], 0, 1, 0, camera.position[1], 0, 0, 1, camera.position[2],
-            0, 0, 0, 1};
+        // The view: the camera position, Forward = -back, and a roll-free Right / Up around it (#128).
+        double forward[3] = {-camera.back[0], -camera.back[1], -camera.back[2]};
+        auto length = std::sqrt(forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]);
+        if (!(length > 1e-12)) { forward[0] = 0; forward[1] = 0; forward[2] = 1; length = 1; }
+        for (auto& lane : forward) lane /= length;
+        // Right = Up x Forward (X right, Y up, Z forward); a view straight up or down uses Z as the up reference.
+        const double upReference[3] = {0, std::abs(forward[1]) > 0.999 ? 0.0 : 1.0, std::abs(forward[1]) > 0.999 ? 1.0 : 0.0};
+        double right[3] = {upReference[1] * forward[2] - upReference[2] * forward[1],
+            upReference[2] * forward[0] - upReference[0] * forward[2], upReference[0] * forward[1] - upReference[1] * forward[0]};
+        const auto rightLength = std::sqrt(right[0] * right[0] + right[1] * right[1] + right[2] * right[2]);
+        for (auto& lane : right) lane /= rightLength;
+        const double up[3] = {forward[1] * right[2] - forward[2] * right[1], forward[2] * right[0] - forward[0] * right[2],
+            forward[0] * right[1] - forward[1] * right[0]};
+        const double view[16] = {right[0], up[0], forward[0], camera.position[0], right[1], up[1], forward[1], camera.position[1],
+            right[2], up[2], forward[2], camera.position[2], 0, 0, 0, 1};
+        tangents_.assign(static_cast<std::size_t>(count) * 3, 0.0f);
+        for (auto strip = 0u; strip < stripCount; ++strip)
+        {
+            const auto first = starts ? starts[strip] : 0u;
+            const auto end = starts && strip + 1 < stripCount ? starts[strip + 1] : count;
+            if (first > end || end > count) return LIBERA_INVALID_ARGUMENT;
+            const auto result = libera_ribbon_tangents(points + first, end - first, tangents_.data() + static_cast<std::size_t>(first) * 3);
+            if (result != LIBERA_OK) return result;
+        }
         if (evaluator_->setContext(draw, 1.0) != Result::Ok || evaluator_->setView(view, camera.projection) != Result::Ok ||
             evaluator_->setQuality(quality_) != Result::Ok)
             return LIBERA_INVALID_ARGUMENT;
@@ -418,6 +443,7 @@ class Geometry final {
             particle.color[0] = p.r; particle.color[1] = p.g; particle.color[2] = p.b; particle.color[3] = p.a;
             particle.size[0] = particle.size[1] = p.width;
             particle.id = index;
+            for (auto lane = 0u; lane < 3u; ++lane) particle.tangent[lane] = tangents_[static_cast<std::size_t>(index) * 3 + lane];
         }
         const auto stride = program.stride();
         renderOutputs_.resize(static_cast<std::size_t>(count) * stride);
@@ -544,7 +570,7 @@ class Geometry final {
                 p.r = static_cast<float>(values[1]); p.g = static_cast<float>(values[2]);
                 p.b = static_cast<float>(values[3]); p.a = static_cast<float>(values[4]);
             }
-            result = evaluateRenderGraph(definition, read, stripPoints_.data(), pointCount, camera);
+            result = evaluateRenderGraph(definition, read, stripPoints_.data(), pointCount, camera, starts, stripCount);
             if (result != LIBERA_OK) return result;
             points = stripPoints_.data();
             widthScale = 1;

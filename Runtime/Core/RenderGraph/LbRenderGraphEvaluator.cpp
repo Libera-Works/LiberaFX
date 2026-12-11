@@ -217,6 +217,19 @@ auto RenderGraphEvaluator::evaluate(const RenderParticle* particles, std::size_t
                     }
                     break;
                 }
+                case RenderParticleAttribute::Tangent: {
+                    // #128: turned by the draw matrix like Velocity, then unit length (zero stays zero).
+                    for (auto row = 0u; row < 3; ++row)
+                        values[row] = m[row * 4] * particle.tangent[0] + m[row * 4 + 1] * particle.tangent[1] +
+                            m[row * 4 + 2] * particle.tangent[2];
+                    const auto length = std::sqrt(values[0] * values[0] + values[1] * values[1] + values[2] * values[2]);
+                    if (std::isfinite(length) && length > 1e-12) {
+                        for (auto lane = 0u; lane < 3; ++lane) values[lane] /= length;
+                    } else {
+                        values[0] = values[1] = values[2] = 0;
+                    }
+                    break;
+                }
                 }
                 break;
             }

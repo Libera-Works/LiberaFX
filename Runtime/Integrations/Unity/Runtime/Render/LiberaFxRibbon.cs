@@ -70,39 +70,6 @@ namespace LiberaFx.Unity
         public uint vertices, indices;
     }
 
-    internal static class LiberaFxRibbonNative
-    {
-#if UNITY_IOS && !UNITY_EDITOR
-        private const string Library = "__Internal";
-#else
-        private const string Library = "liberafx_native";
-#endif
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_generate(
-            [In] LiberaFxRibbonPoint[] points, uint pointCount, ref LiberaFxRibbonOptions options,
-            [Out] SpriteVertex[] vertices, uint vertexCapacity, [Out] uint[] indices, uint indexCapacity,
-            out LiberaFxRibbonCounts counts);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_generate_ribbon(
-            [In] LiberaFxRibbonPoint[] points, uint pointCount, ref LiberaFxRibbonOptions options, uint ribbonMode,
-            [Out] SpriteVertex[] vertices, uint vertexCapacity, [Out] uint[] indices, uint indexCapacity,
-            out LiberaFxRibbonCounts counts);
-        // #127: per-point normals (3 floats per point, null: options' facing everywhere).
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_generate_ribbon_normals(
-            [In] LiberaFxRibbonPoint[] points, uint pointCount, [In] float[] normals, ref LiberaFxRibbonOptions options,
-            uint ribbonMode, [Out] SpriteVertex[] vertices, uint vertexCapacity, [Out] uint[] indices, uint indexCapacity,
-            out LiberaFxRibbonCounts counts);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_history_update(ref LiberaFxRibbonHistory history,
-            [In, Out] LiberaFxRibbonTimedPoint[] storage, uint capacity, double time, double maxAge,
-            ref LiberaFxRibbonPoint point);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_ribbon_history_copy(ref LiberaFxRibbonHistory history,
-            [In] LiberaFxRibbonTimedPoint[] storage, uint capacity, [Out] LiberaFxRibbonPoint[] points,
-            uint pointCapacity, out uint count);
-    }
-
     /// <summary>Immutable definition produced before any GameObject is created.</summary>
     internal sealed class LiberaFxPreparedRibbon
     {
@@ -470,6 +437,24 @@ namespace LiberaFx.Unity
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
         private double[] renderOutputs = Array.Empty<double>();
         private float[] renderNormals = Array.Empty<float>(); // #127: the Render Graph's per-point normals
+        private float[] renderTangents = Array.Empty<float>(); // #128: Render Particle Tangent per point
+
+        // #128: the ribbon Render Graph's view, as the shared host adapter builds it: the camera position, Forward and a
+        // roll-free Right / Up (Right = Up x Forward; a view straight up or down uses Z as the up reference).
+        internal static Matrix4x4 RollFreeView(Vector3 position, Vector3 forward)
+        {
+            forward = forward.sqrMagnitude > 1e-24f ? forward.normalized : Vector3.forward;
+            var reference = Math.Abs(forward.y) > 0.999f ? Vector3.forward : Vector3.up;
+            // Unity's Vector3.Cross is the same formula as the effect space cross (X right, Y up, Z forward).
+            var right = Vector3.Cross(reference, forward).normalized;
+            var up = Vector3.Cross(forward, right);
+            var view = Matrix4x4.identity;
+            view.SetColumn(0, new Vector4(right.x, right.y, right.z, 0));
+            view.SetColumn(1, new Vector4(up.x, up.y, up.z, 0));
+            view.SetColumn(2, new Vector4(forward.x, forward.y, forward.z, 0));
+            view.SetColumn(3, new Vector4(position.x, position.y, position.z, 1));
+            return view;
+        }
         private readonly List<Vector3> vertices = new List<Vector3>();
         private readonly List<Vector2> uv = new List<Vector2>();
         private readonly List<Color> colors = new List<Color>();
@@ -702,10 +687,17 @@ namespace LiberaFx.Unity
                     camera = back;
                 }
             }
-            var viewPosition = facing == 2 ? effectToWorld.inverse.MultiplyPoint3x4(definition.camera.transform.position) : camera;
+            // #128: the Render Graph's view sits at the camera whatever the ribbon's facing (a Ribbon Facing node reads it).
+            var viewPosition = camera;
+            var viewForward = Vector3.forward;
+            if (definition.camera && Math.Abs(effectToWorld.determinant) >= 1e-12f)
+            {
+                viewPosition = effectToWorld.inverse.MultiplyPoint3x4(definition.camera.transform.position);
+                viewForward = effectToWorld.inverse.MultiplyVector(definition.camera.transform.forward);
+            }
             float[] normals = null;
             if (renderGraph != null && !definition.particles)
-                normals = EvaluateRenderGraph(host, root, container, instance, points, (int)count, viewPosition, true);
+                normals = EvaluateRenderGraph(host, root, container, instance, points, (int)count, null, viewPosition, viewForward, true);
             var options = new LiberaFxRibbonOptions
             {
                 facing = facing,
@@ -725,8 +717,9 @@ namespace LiberaFx.Unity
                 var placement = ReadRows(host, root, container, instance, definition.drawRows) *
                     ReadRows(host, root, container, instance, definition.sourceDrawRows);
                 // #127: the Render Graph replaces each strip point (already in effect world: identity context).
-                Func<LiberaFxRibbonPoint[], int, float[]> evaluate = renderGraph == null ? null
-                    : (strip, stripCount) => EvaluateRenderGraph(host, root, container, instance, strip, stripCount, viewPosition, false);
+                Func<LiberaFxRibbonPoint[], int, uint[], float[]> evaluate = renderGraph == null ? null
+                    : (strip, stripCount, starts) => EvaluateRenderGraph(host, root, container, instance, strip, stripCount, starts,
+                        viewPosition, viewForward, false);
                 counts = topology.Generate(host, root ? null : container, root ? 0 : instance, time, options,
                     definition.ribbonMode, width, tint, ref nativeVertices, ref nativeIndices, placement, evaluate);
             }
@@ -818,8 +811,9 @@ namespace LiberaFx.Unity
 
         // #127: target is the list / history points (drawContext: the Draw Matrix rows are the context) or a topology's
         // strip points (already in effect world: identity). Returns the per-point normals, null without a normal output.
+        // starts (#128): the first point of each strip (null: one strip), for each point's Tangent.
         private unsafe float[] EvaluateRenderGraph(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
-            ulong instance, LiberaFxRibbonPoint[] target, int count, Vector3 camera, bool drawContext)
+            ulong instance, LiberaFxRibbonPoint[] target, int count, uint[] starts, Vector3 camera, Vector3 forward, bool drawContext)
         {
             var draw = Matrix4x4.identity;
             if (definition.drawRows != null && drawContext)
@@ -833,9 +827,23 @@ namespace LiberaFx.Unity
                     draw.SetRow(row, new Vector4(Checked(value.X), Checked(value.Y), Checked(value.Z), Checked(value.W)));
                 }
             }
-            var view = Matrix4x4.identity;
-            view.SetColumn(3, new Vector4(camera.x, camera.y, camera.z, 1));
+            var view = RollFreeView(camera, forward);
             renderGraph.SetContext(draw, 1);
+            if (renderTangents.Length < count * 3) renderTangents = new float[count * 3];
+            var stripCount = starts == null ? 1 : starts.Length;
+            for (var strip = 0; strip < stripCount; strip++)
+            {
+                var first = starts == null ? 0 : (int)starts[strip];
+                var end = starts == null || strip + 1 >= stripCount ? count : (int)starts[strip + 1];
+                if (first > end || end > count) throw new InvalidOperationException("Ribbon strips are invalid.");
+                if (end == first) continue;
+                var part = new LiberaFxRibbonPoint[end - first];
+                Array.Copy(target, first, part, 0, end - first);
+                var tangents = new float[part.Length * 3];
+                var result = LiberaFxRibbonNative.libera_ribbon_tangents(part, (uint)part.Length, tangents);
+                if (result != NativeResult.Ok) throw new InvalidOperationException("Ribbon tangents failed: " + result);
+                Array.Copy(tangents, 0, renderTangents, first * 3, tangents.Length);
+            }
             // #124: the ribbon's camera projection (effect space), the default without a camera.
             LiberaGpuParticleRuntime.RenderProjection(definition.camera, host.CoordinateBasis.EffectToHostMatrix(), renderProjection);
             renderGraph.SetView(view, renderProjection);
@@ -850,6 +858,7 @@ namespace LiberaFx.Unity
                 particle.position[0] = p.x; particle.position[1] = p.y; particle.position[2] = p.z;
                 particle.color[0] = p.r; particle.color[1] = p.g; particle.color[2] = p.b; particle.color[3] = p.a;
                 particle.size[0] = p.width; particle.size[1] = p.width;
+                for (var lane = 0; lane < 3; lane++) particle.tangent[lane] = renderTangents[index * 3 + lane];
                 renderParticles[index] = particle;
             }
             renderGraph.Evaluate(renderParticles, count, null, 0, renderOutputs);

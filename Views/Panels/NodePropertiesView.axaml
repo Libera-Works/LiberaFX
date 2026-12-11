@@ -161,6 +161,29 @@
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </StackPanel>
             </Border>
+            <Border x:Name="RenderGraphOrientationCard" Classes="editor-card" IsVisible="{Binding ShowRenderGraphOrientation}">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.Preset.Title}" />
+                    <ItemsControl ItemsSource="{Binding RenderGraphPresetOptions}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vmPanels:RenderGraphPresetOption">
+                                <Button Content="{Binding Label}" Margin="0,0,4,4"
+                                        Command="{Binding $parent[ItemsControl].((vmPanels:NodePropertiesPaneViewModel)DataContext).ApplyRenderGraphPresetCommand}"
+                                        CommandParameter="{Binding Id}"
+                                        IsEnabled="{Binding $parent[ItemsControl].((vmPanels:NodePropertiesPaneViewModel)DataContext).CanApplyRenderGraphPreset}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{DynamicResource Text.RenderGraph.Preset.Help}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.Summary.Title}" />
+                    <SelectableTextBlock x:Name="RenderGraphOrientationSummary" Text="{Binding RenderGraphOrientationSummaryText}"
+                                         TextWrapping="Wrap" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </StackPanel>
+            </Border>
             <Border Classes="editor-card" IsVisible="{Binding HasLiveDebugValues}">
                 <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">

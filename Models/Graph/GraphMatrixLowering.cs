@@ -17,6 +17,10 @@ public static class GraphMatrixLowering
             "RenderView", "RenderContext"];
 
     public static bool IsMatrixNode(GraphNodeKind kind) => Kinds.Contains(kind.Value);
+
+    /// <summary>A renderer (CPU, GPU, Ribbon) whose child graph is its Render Graph, compiled by RenderGraphCompilation.</summary>
+    private static bool OwnsRenderGraph(GraphNodeKind kind) =>
+        GraphNodeDefinition.Find(kind) is { RenderGraph: not null, RendererTarget: "Cpu" or "Gpu" or "Both" or "Ribbon" };
     private static bool IsMatrixNode(GraphNodeSnapshot node) => IsMatrixNode(node.Kind) ||
         (node.Kind == GraphNodeKind.InputProperty || node.Kind == GraphNodeKind.OutputProperty) &&
         GameIoSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind),
@@ -63,7 +67,10 @@ public static class GraphMatrixLowering
                 var definition = Definition(node);
                 if (!IsMatrixNode(node))
                 {
-                    lowered.Add(node with { ChildGraph = node.ChildGraph is null || CpuParticleSchema.IsContainer(node.Kind) ? node.ChildGraph : Rewrite(node.ChildGraph) });
+                    // #128: a renderer's Render Graph is lowered by RenderGraphCompilation, which samples Render View
+                    // and Render Context from the host; lowering it here would turn them into constant identity rows.
+                    lowered.Add(node with { ChildGraph = node.ChildGraph is null || CpuParticleSchema.IsContainer(node.Kind) ||
+                        OwnsRenderGraph(node.Kind) ? node.ChildGraph : Rewrite(node.ChildGraph) });
                     if (definition.OutputPorts is null)
                         outputs[(node.Id, null)] = [new(node.Id, null)];
                     else

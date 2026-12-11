@@ -13,7 +13,7 @@ title: リボン描画
 * **配線する**：**リボン点リスト**（自分で置いた点）または **リボン点履歴**（動く点の軌跡）を **点** 入力につなぎます。
 * **◆ トポロジーを選ぶ**：**トポロジー** 設定で、[Topology グラフ](particle-topology.md)で作ったパーティクルのトレイルなどを選びます。
 
-パーティクルをリボンで描くときは、パーティクルに **CPU / GPU Ribbon Renderer** を追加します。[CPU パーティクル](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。**Direct Draw** にも **Direct Ribbon Renderer** カードを置けます。Direct Draw の点ピンにつないだ点リストを描き、各点の位置はそのカードの Render Graph が決めます。CPU Ribbon Renderer にも Render Graph があり、帯の点ごとに位置・幅・色を変えたり、法線でリボンをねじったりできます（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。3 つのカードとも、下の設定を使います。
+パーティクルをリボンで描くときは、パーティクルに **CPU / GPU Ribbon Renderer** を追加します。[CPU パーティクル](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。**Direct Draw** にも **Direct Ribbon Renderer** カードを置けます。Direct Draw の点ピンにつないだ点リストを描き、各点の位置はそのカードの Render Graph が決めます。CPU Ribbon Renderer にも Render Graph があり、帯の点ごとに位置・幅・色を変えたり、法線でリボンをねじったりできます（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。経路に沿ったままカメラや目標点の方を向けたり、地面に沿って寝かせたりするには、その Render Graph で **向き** のプリセットか **Ribbon Facing** ノードを使います。つないだ法線は、下のカメラ向き／固定上方向より常に優先されます（[リボンの向き](render-graph.md#ribbon-orientation)）。3 つのカードとも、下の設定を使います。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>

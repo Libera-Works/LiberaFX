@@ -287,6 +287,8 @@ public static class GpuRenderGraph
                 // program declares it (normalized; a zero quaternion reads identity), else the identity.
                 "rotation" => Attribute("Rotation", GpuType.Float),
                 "orientation" => Orientation(),
+                "tangent" => throw new InvalidDataException(
+                    $"Render Particle Tangent is not available on GPU particles ('{renderer.Name}'): GPU ribbons do not evaluate a Render Graph yet."),
                 "id" => throw new InvalidDataException(
                     $"Render Particle ID is not available on GPU particles ('{renderer.Name}'). Use Seed for a stable per-particle value."),
                 _ => throw new InvalidDataException($"Render Particle '{attribute}' is not available on GPU particles.")

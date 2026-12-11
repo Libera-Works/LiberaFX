@@ -6,6 +6,7 @@
   "values": [
     { "value": 0, "name": "Camera", "displayNameKey": "RenderGraph.Facing.Camera" },
     { "value": 1, "name": "Velocity", "displayNameKey": "RenderGraph.Facing.Velocity" },
-    { "value": 2, "name": "Axis", "displayNameKey": "RenderGraph.Facing.Axis" }
+    { "value": 2, "name": "Axis", "displayNameKey": "RenderGraph.Facing.Axis" },
+    { "value": 3, "name": "Target", "displayNameKey": "RenderGraph.Facing.Target" }
   ]
 }

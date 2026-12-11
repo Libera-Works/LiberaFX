@@ -15,6 +15,8 @@ namespace LiberaFx.Services.Compilation;
 /// (the camera position under a perspective view, -Forward under an orthographic one); a zero direction, or one
 /// that points at the viewer, falls back to the camera axes.</item>
 /// <item><b>Roll Axes</b>: rolls Right and Up by an angle in radians (Right turns toward Up), as Rotation does.</item>
+/// <item><b>Ribbon Facing</b> (#128, Camera / Target / Axis): a ribbon's surface Normal, the direction projected
+/// onto the plane perpendicular to the strip's Tangent (Render Particle Tangent of a ribbon point).</item>
 /// <item><b>Orient Axes</b>: a model's X, Y and Z axes = Matrix x Orientation (the quaternion rotates the unit
 /// axes, then the matrix columns carry them into the world; unconnected Matrix = identity).</item>
 /// </list>
@@ -25,11 +27,14 @@ public static class RenderGraphOrientationLowering
     public const string FacingKind = "RenderFacing";
     public const string RollAxesKind = "RenderRollAxes";
     public const string OrientAxesKind = "RenderOrientAxes";
+    public const string RibbonFacingKind = "RenderRibbonFacing";
     /// <summary>Facing modes (enum RenderFacingMode).</summary>
-    public const int Camera = 0, Velocity = 1, Axis = 2;
+    public const int Camera = 0, Velocity = 1, Axis = 2, Target = 3;
+    /// <summary>Ribbon Facing modes (enum RibbonFacingMode, #128).</summary>
+    public const int RibbonCamera = 0, RibbonTarget = 1, RibbonAxis = 2;
     private const double Epsilon = 1e-6;
 
-    public static bool IsNode(GraphNodeKind kind) => kind.Value is FacingKind or RollAxesKind or OrientAxesKind;
+    public static bool IsNode(GraphNodeKind kind) => kind.Value is FacingKind or RollAxesKind or OrientAxesKind or RibbonFacingKind;
 
     public static GraphSnapshot Lower(GraphSnapshot graph)
     {
@@ -47,6 +52,7 @@ public static class RenderGraphOrientationLowering
             {
                 FacingKind => LowerFacing(node, b, Input),
                 RollAxesKind => LowerRoll(node, b, Input),
+                RibbonFacingKind => LowerRibbonFacing(node, b, Input),
                 _ => LowerOrient(node, b, Input)
             };
             edges.RemoveAll(edge => edge.TargetNodeId == node.Id);
@@ -78,6 +84,7 @@ public static class RenderGraphOrientationLowering
             return new(particle, port);
         }
         var position = input("position") ?? Particle("position");
+        if (mode == Target) return LowerFacingTarget(node, b, input, position, cameraRight, cameraUp);
         var direction = mode == Velocity
             ? input("velocity") ?? Particle("velocity")
             : input("axis") ?? b.Vector3("axis", Vector(node, "axis", [0, 1, 0]));
@@ -94,6 +101,78 @@ public static class RenderGraphOrientationLowering
         var right = b.Op("LerpVector3", "right", ("a", cameraRight), ("b", b.Op("NormalizeVector3", "sideUnit", ("a", side))), ("c", valid));
         var upOut = b.Op("LerpVector3", "upOut", ("a", cameraUp), ("b", up), ("c", valid));
         return new(StringComparer.Ordinal) { ["right"] = right, ["up"] = upOut };
+    }
+
+    // #128 Target: the sprite faces the target as if a camera stood there looking at the particle. Forward = particle -
+    // target; Right = worldUp x Forward; Up = Forward x Right (X right, Y up, Z forward). A target straight above or
+    // below the particle, or at it, has no Right: the camera axes are used there.
+    private static Dictionary<string, Source> LowerFacingTarget(GraphNodeSnapshot node, Builder b, Func<string, Source?> input,
+        Source position, Source cameraRight, Source cameraUp)
+    {
+        var target = input("target") ?? b.Vector3("targetValue", Vector(node, "target", [0, 0, 0]));
+        var forward = b.Op("NormalizeVector3", "lookForward", ("a", b.Op("SubtractVector3", "lookOffset", ("a", position), ("b", target))));
+        var side = b.Op("CrossVector3", "lookSide", ("a", b.Vector3("worldUp", [0, 1, 0])), ("b", forward));
+        var valid = b.Op("Step", "lookValid", ("a", b.Op("LengthVector3", "lookSideLength", ("a", side))), ("b", b.Float("lookEpsilon", Epsilon)));
+        var right = b.Op("NormalizeVector3", "lookRight", ("a", side));
+        var up = b.Op("CrossVector3", "lookUp", ("a", forward), ("b", right));
+        return new(StringComparer.Ordinal)
+        {
+            ["right"] = b.Op("LerpVector3", "right", ("a", cameraRight), ("b", right), ("c", valid)),
+            ["up"] = b.Op("LerpVector3", "upOut", ("a", cameraUp), ("b", up), ("c", valid))
+        };
+    }
+
+    // #128 Ribbon Facing: the direction toward the Camera / Target / along a fixed Axis, projected onto the plane
+    // perpendicular to the strip's Tangent, is the ribbon's surface Normal (side = Tangent x Normal in the ribbon
+    // generator). Degenerate cases stay with the generator, which sees the whole strip: a direction parallel to the
+    // Tangent is passed on unprojected (no side of its own: the point keeps the previous point's side), and a zero
+    // direction gives a zero Normal (the Ribbon Draw's own facing). Twist turns the Normal around the Tangent.
+    private static Dictionary<string, Source> LowerRibbonFacing(GraphNodeSnapshot node, Builder b, Func<string, Source?> input)
+    {
+        Source Particle(string port) => new(b.Node(RenderGraphSchema.ParticleKind, "particle"), port);
+        var position = input("position") ?? Particle("position");
+        var tangent = b.Op("NormalizeVector3", "tangent", ("a", input("tangent") ?? Particle("tangent")));
+        var mode = (int)Math.Round(Number(node, "mode"));
+        Source direction;
+        if (mode == RibbonCamera)
+        {
+            var view = b.Node(RenderGraphSchema.ViewKind, "view");
+            var axes = b.Node("MatrixAxes", "viewAxes");
+            b.Wire(new(view, "matrix"), axes, "matrix");
+            // Perspective: toward the camera position; orthographic: toward the viewer (-Forward).
+            var toCamera = b.Op("NormalizeVector3", "toCamera",
+                ("a", b.Op("SubtractVector3", "cameraOffset", ("a", new Source(axes, "translation")), ("b", position))));
+            var back = b.Op("MultiplyVector3", "viewBack", ("a", new Source(axes, "zAxis")), ("b", b.Vector3("minusOne", [-1, -1, -1])));
+            var projection = b.Op("BreakVector4", "projection", ("a", new Source(view, "projection")));
+            var orthographic = b.Op("Saturate", "orthographic", ("a", projection with { Port = "x" }));
+            direction = b.Op("LerpVector3", "toViewer", ("a", toCamera), ("b", back), ("c", orthographic));
+        }
+        else if (mode == RibbonTarget)
+        {
+            var target = input("target") ?? b.Vector3("targetValue", Vector(node, "target", [0, 0, 0]));
+            direction = b.Op("SubtractVector3", "toTarget", ("a", target), ("b", position));
+        }
+        else direction = input("axis") ?? b.Vector3("axisValue", Vector(node, "axis", [0, 1, 0]));
+        var along = b.Op("ScalarToVector3", "alongVector", ("a", b.Op("DotVector3", "along", ("a", direction), ("b", tangent))));
+        var perpendicular = b.Op("SubtractVector3", "perpendicular",
+            ("a", direction), ("b", b.Op("MultiplyVector3", "tangentPart", ("a", tangent), ("b", along))));
+        var valid = b.Op("Step", "projected", ("a", b.Op("LengthVector3", "perpendicularLength", ("a", perpendicular))),
+            ("b", b.Float("epsilon", Epsilon)));
+        var normal = b.Op("LerpVector3", "facingNormal", ("a", b.Op("NormalizeVector3", "directionUnit", ("a", direction))),
+            ("b", b.Op("NormalizeVector3", "perpendicularUnit", ("a", perpendicular))), ("c", valid));
+        var twist = input("twist");
+        var twistValue = Number(node, "twist");
+        if (twist is not null || twistValue != 0)
+        {
+            // Rodrigues around the unit Tangent (the Normal is perpendicular to it): n cos a + (t x n) sin a.
+            var angle = twist ?? b.Float("twistValue", twistValue);
+            var cos = b.Op("ScalarToVector3", "twistCos", ("a", b.Op("Cos", "twistCosScalar", ("a", angle))));
+            var sin = b.Op("ScalarToVector3", "twistSin", ("a", b.Op("Sin", "twistSinScalar", ("a", angle))));
+            normal = b.Op("AddVector3", "twisted", ("a", b.Op("MultiplyVector3", "normalCos", ("a", normal), ("b", cos))),
+                ("b", b.Op("MultiplyVector3", "sideSin", ("a", b.Op("CrossVector3", "twistSide", ("a", tangent), ("b", normal))), ("b", sin))));
+        }
+        var side = b.Op("NormalizeVector3", "side", ("a", b.Op("CrossVector3", "sideRaw", ("a", tangent), ("b", normal))));
+        return new(StringComparer.Ordinal) { ["normal"] = normal, ["side"] = side };
     }
 
     // Right' = cos a Right + sin a Up, Up' = cos a Up - sin a Right.

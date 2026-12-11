@@ -52,7 +52,7 @@ Ribbon レンダラー）にも Render Graph があります。[Ribbon の契約
 | ノード | 出力 | 説明 |
 |---|---|---|
 | **Render View** | View Matrix, Projection | 描画先のカメラ（ワールドのエフェクト座標）。列は Right・Up・Forward・Position です。**Matrix Axes** で分解します。Projection は（0 透視／1 平行投影、縦の画角（ラジアン）または平行投影の高さ（メートル）、縦横比、ニア（メートル））です。 |
-| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation | 読み取り専用。Position と Velocity はワールドのエフェクト座標、Size はレンダラーの描画スケール込みです。Seed はパーティクルごとに決まる安定した 0〜1 の値です。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション座標でのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。 |
+| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation, Tangent | 読み取り専用。**Tangent**（詳細ピン、リボンの Render Graph だけ）はリボンの点での帯に沿った単位方向（ワールドのエフェクト座標）です。ほかのレンダラーのグラフで読むとコンパイルエラーになります。Position と Velocity はワールドのエフェクト座標、Size はレンダラーの描画スケール込みです。Seed はパーティクルごとに決まる安定した 0〜1 の値です。Rotation はパーティクルのロール（ラジアン）、Orientation はシミュレーション座標でのクォータニオン（x, y, z, w）です。設定しないパーティクルでは 0 と単位クォータニオンになります。 |
 | **Render Particle Custom** | Value | パーティクルのカスタム属性スロットを 1 つ読みます（**Slot** で選択）。 |
 | **Render Context** | Draw Matrix | シミュレーション空間からワールドのエフェクト座標への描画変換です。 |
 | **Render Output** | — | レンダラーと一緒に作られ、グラフにちょうど 1 つあります。ピンはレンダラーの契約で決まり、未接続のピンは既定値を使います。 |
@@ -83,12 +83,44 @@ Signal を持つノード、Game I/O、ライフサイクルノード、パー�
 
 | ノード | 入力 | 出力 | 説明 |
 |---|---|---|---|
-| **Facing** | Position, Velocity, Axis | Right, Up | **Camera** はビューに向きます（ビューの Right と Up）。**Velocity** と **Axis** は Up をパーティクルの Velocity か固定の Axis に沿わせ、Right を見る人の方へ回すので、スプライトはその方向に伸びます。方向がゼロのときや見る人を向いているときは Camera に戻ります。Position と Velocity は未接続ならパーティクルの値を読みます。 |
+| **Facing** | Position, Velocity, Axis, Target | Right, Up | **Camera** はビューに向きます（ビューの Right と Up）。**Velocity** と **Axis** は Up をパーティクルの Velocity か固定の Axis に沿わせ、Right を見る人の方へ回すので、スプライトはその方向に伸びます。方向がゼロのときや見る人を向いているときは Camera に戻ります。**Target** は、その点に置いたカメラがパーティクルを見ているかのように点の方へ向きます（上はワールドの Y）。目標がパーティクルの真上・真下・同じ位置のときは Camera に戻ります。Position と Velocity は未接続ならパーティクルの値を読みます。 |
 | **Roll Axes** | Right, Up, Angle | Right, Up | Right と Up を Angle（ラジアン）だけ回します。Right が Up の方へ回ります。 |
 | **Orient Axes** | Matrix, Orientation | X 軸, Y 軸, Z 軸 | Matrix × Orientation。クォータニオンで単位軸を回し、Matrix（たとえば Draw Matrix）でスケールごとワールドへ運びます。Matrix は未接続なら単位行列です。 |
+| **Ribbon Facing** | Position, Tangent, Target, Axis, Twist | 法線, 幅の方向 | リボンの Render Graph だけ（CPU のリボン）。帯の Tangent を保ったまま、リボンの面を **カメラ**（描画ビューの位置。平行投影では -Forward）、**目標位置**、**固定軸** の方へ向けます。方向を Tangent に垂直な面へ射影したものが法線です。**Twist**（ラジアン）はそのあと法線を Tangent まわりに回します。幅の方向は Tangent × 法線です。Position と Tangent は未接続ならリボンの点の値を読みます。[リボンの向き](#ribbon-orientation)を参照してください。 |
 
 パーティクルはステージの中で Rotation と Orientation を設定します（CPU はパーティクル属性のピン。
 GPU では Rotation は組み込みで、Orientation はパーティクルが宣言する Float4 の属性 `Orientation` です）。
+
+<a id="orientation-presets"></a>
+
+## 向きのプリセット
+
+レンダラー（パーティクルの Flow のレンダラーカード、Direct Draw のカード、Ribbon Draw）を選ぶと、
+インスペクターに **向き** のカードが出ます。ボタンは Render Output の向きのピンを、ふつうのノードでつなぎ直します。
+ほかのピンとノードはそのまま残り、置き換えたピンだけにつながっていたノードは消え、変更は 1 回の元に戻すで戻ります。
+隠れた処理はありません。Render Graph を開けば、プリセットが作ったものを見て編集できます。
+
+| レンダラー | プリセット | 作るもの |
+|---|---|---|
+| Sprite（CPU・GPU） | **Camera Billboard（カメラを向く）** | `Facing（Camera）→ Roll Axes（Rotation）→ Right, Up`（既定のグラフ） |
+| | **Particle Facing（速度の向き）** | `Facing（Velocity）→ Roll Axes（Rotation）`：Up をパーティクルの Velocity に沿わせます |
+| | **Target LookAt（対象を向く）** | `Facing（Target, (0, 1, 0)）→ Roll Axes（Rotation）`：スプライトが目標点を向きます |
+| Model（CPU・GPU） | **Draw Matrix × Orientation** | `Render Context の Draw Matrix ＋ Render Particle の Orientation → Orient Axes`（既定のグラフ） |
+| | **Target LookAt（対象を向く）** | `Facing（Target）`：X = -Right、Y = Up、Z = X × Y。モデルの Z が目標を向き、Y は上のままです |
+| Ribbon（CPU） | **Face Camera（カメラを向く）** | `Ribbon Facing（カメラ）→ 法線` |
+| | **Face Target（対象を向く）** | `Ribbon Facing（目標位置, (0, 1, 0)）→ 法線` |
+| | **Along Ground（地面に沿う）** | `Ribbon Facing（固定軸 (0, 1, 0)）→ 法線`：リボンが地面に沿って平らに寝ます |
+| | **Ribbon Draw の向き** | 法線は未接続：すべての点が Ribbon Draw の **カメラ向き**／**固定上方向** を使います |
+
+目標位置はワールドのエフェクト座標です（オーナーと一緒には動きません）。
+Facing／Ribbon Facing ノードを編集するか、Target ピンに値をつないでください。
+
+ボタンの下の **向きを決めているもの** には、向きのピンごとに上流につながったノード（または「未接続」とピンの既定値）、
+それらが読む Render Particle・Render View・Render Context の値、リボンでは法線のない点が使う向きが出ます。
+つないだピンが常に優先されます。レンダラーが、つながった Facing・Right／Up・モデルの軸・リボンの法線を
+自分のカメラ向きで置き換えることはありません。レンダラー自身の向き（Ribbon Draw の **カメラ向き** と **固定上方向**）は、
+法線がゼロか未接続の点だけに使われます。MCP では `libera_render_graph_orientation` で同じ要約を読み、
+`libera_render_graph_preset` でプリセットを適用します。
 
 <a id="render-view"></a>
 
@@ -152,7 +184,31 @@ CPU パーティクルの Ribbon レンダラー（と Field・Point Set のト�
 
 法線はその点での帯の面の向きです。ゼロでない法線を出すと、帯がそこで進む向きを軸に回ります（ねじれ）。
 ゼロならリボンの Facing 設定のままです。幅は Vector2 スロットの X です。
-GPU パーティクルのリボンは既定のグラフだけを使えます。グラフを変えるとビルドがエラーになります。
+GPU パーティクルのリボンは既定のグラフだけを使えます。グラフを変える（プリセットを含む）とビルドがエラーになります。
+
+<a id="ribbon-orientation"></a>
+
+### リボンの向き
+
+**Ribbon Facing** は、リボンが経路に沿ったまま、面をカメラ・目標・軸の方へ向けます。
+帯の点ごとに、方向（カメラへ、目標へ、または軸）をその点の Tangent に垂直な面へ射影し、それを法線にします。
+リボンの幅は Tangent × 法線の方向に広がります。Render Particle の **Tangent** は点での帯の方向です
+（前の点から次の点へ。両端は片側。前の点と同じ位置の点は、その点の方向を引き継ぎます）。
+Render Graph が点を動かす前の位置で測ります。
+
+壊れやすいケースとそのときの動き：
+
+* **方向が Tangent と平行**（帯の真正面にカメラがある、固定軸が上で帯が垂直など）：その点には自分の幅の方向がないので、
+  前の点の幅の方向を引き継ぎ、リボンが急に回りません。帯の最初の点は Tangent に垂直な軸に戻ります。
+* **方向がゼロ**（目標が点と同じ位置、Axis がゼロ）：法線はゼロになり、その点は Ribbon Draw 自身の向き
+  （カメラ向き／固定上方向）を使います。
+* **隣り合う点での裏返り**：CPU リボンのすべての帯で、前の点の幅の方向から 90° より大きく回る幅の方向は反転します。
+  法線とその逆向きは同じ面を表すので、法線がグラフから来ても Ribbon Draw の向きから来ても、リボンが蝶ネクタイ状に折れることはありません。
+* **ねじれ**：Ribbon Facing の Twist は法線を Tangent まわりに回します（定数でも、Normalized Age などをつないでも可）。
+  ほかのゼロでない法線の出力でもリボンはねじれます。隣り合う 2 点のあいだで 90° を超えるねじれは裏返り（上）として扱われるので、
+  ねじれは数点かけて少しずつ付けてください。
+
+GPU パーティクルのリボンは、各点のフレームを GPU で符号の連続性なしに作り、まだ Render Graph を評価しません。
 
 ## レンダーターゲット
 
@@ -167,6 +223,9 @@ Render Graph は、レンダラーがどこに描くかに左右されません�
 * **速度方向に伸びる筋** — 正規化した Velocity を Up に、Up とビューの Forward 軸の外積を Right につなぎます。
 * **パーティクルごとの色のフェード** — Color に Normalized Age のカーブを掛けます。
 * **進行方向を向くモデル** — 正規化した Velocity からモデルの軸を作ります（固定の上方向との Cross など）。
+* **何かの方を向くリボン** — サンプルの `CpuRibbonFaceCamera`（カメラの方を向く Ribbon Facing）、
+  `CpuRibbonFaceTarget`（ループの中心の点の方を向く。結晶を囲む帯のように）、`CpuRibbonAlongGround`
+  （固定軸を上にして地面に沿って平ら）は、同じカーブのループを 3 つのリボンのプリセットで描きます。
 
 ## GPU パーティクル
 

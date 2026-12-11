@@ -1,0 +1,116 @@
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+
+namespace LiberaFx.Services.Compilation;
+
+/// <summary>One orientation pin of Render Output and the nodes upstream of it (empty: not connected).</summary>
+public sealed record RenderGraphOrientationSlot(string Id, string Name, IReadOnlyList<string> Sources);
+
+/// <summary>
+/// What drives a renderer's orientation (#128): each orientation pin of Render Output with the nodes that feed it,
+/// the particle attributes and view they read, and, for a ribbon, what points without a Normal fall back to.
+/// </summary>
+public sealed record RenderGraphOrientationSummary(
+    IReadOnlyList<RenderGraphOrientationSlot> Slots, IReadOnlyList<string> Reads, string? RibbonFallback)
+{
+    /// <summary>Ribbon fallbacks: the Ribbon Draw's own facing for points whose Normal is zero or unconnected.</summary>
+    public const string CameraFallback = "camera", FixedUpFallback = "fixedUp", CrossFallback = "crossRibbon";
+
+    /// <summary>
+    /// The summary of a renderer node (its authored Render Graph, or the default one). Null when its contract has
+    /// no orientation pins (metaballs, topology rules).
+    /// </summary>
+    public static RenderGraphOrientationSummary? Describe(GraphNodeSnapshot renderer)
+    {
+        if (RenderGraphPresets.ShapeOf(renderer.Kind) is not { } shape) return null;
+        var contract = GraphNodeDefinition.Find(renderer.Kind)!.RenderGraph!;
+        var graph = renderer.ChildGraph ?? RenderGraphSchema.CreateDefault(renderer.Kind);
+        var byId = graph.Nodes.ToDictionary(node => node.Id);
+        var output = graph.Nodes.FirstOrDefault(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var reads = new SortedSet<string>(StringComparer.Ordinal);
+        var slots = new List<RenderGraphOrientationSlot>();
+        foreach (var id in RenderGraphPresets.Slots(shape))
+        {
+            var slot = contract.Find(id)!;
+            var sources = new List<string>();
+            var edge = output is null ? null : graph.Connections.FirstOrDefault(item => item.TargetNodeId == output.Id && item.TargetPortId == id);
+            if (edge is not null) Walk(edge.SourceNodeId, edge.SourcePortId, graph, byId, sources, reads, []);
+            slots.Add(new(id, slot.Name, sources));
+        }
+        string? fallback = null;
+        if (shape == RenderGraphPresets.Shape.Ribbon)
+        {
+            bool Flag(string id) => renderer.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { } value
+                ? value.ValueKind == JsonValueKind.True
+                : GraphNodeDefinition.Find(renderer.Kind)!.Parameters.FirstOrDefault(parameter => parameter.Id == id)?.DefaultValue is
+                    { ValueKind: JsonValueKind.True };
+            fallback = Flag("crossRibbon") ? CrossFallback : Flag("cameraFacing") ? CameraFallback : FixedUpFallback;
+        }
+        return new(slots, reads.ToArray(), fallback);
+    }
+
+    // Upstream nodes in the order met (depth first), each once; Render Particle / Render View / Render Context are
+    // reported as what they read.
+    private static void Walk(Guid id, string? port, GraphSnapshot graph, IReadOnlyDictionary<Guid, GraphNodeSnapshot> byId,
+        List<string> sources, SortedSet<string> reads, HashSet<Guid> seen)
+    {
+        if (!byId.TryGetValue(id, out var node)) return;
+        var kind = node.Kind.Value;
+        if (kind == RenderGraphSchema.ParticleKind)
+        {
+            var read = "Render Particle." + (port ?? "?");
+            reads.Add(read);
+            if (!sources.Contains(read)) sources.Add(read);
+            return;
+        }
+        if (kind is RenderGraphSchema.ViewKind or RenderGraphSchema.ContextKind)
+        {
+            var read = (kind == RenderGraphSchema.ViewKind ? "Render View." : "Render Context.") + (port ?? "?");
+            reads.Add(read);
+            if (!sources.Contains(read)) sources.Add(read);
+            return;
+        }
+        if (!seen.Add(id)) return;
+        sources.Add(Label(node));
+        // Unconnected Position / Velocity / Tangent of orientation nodes read the particle (or the view) implicitly.
+        foreach (var implicitRead in ImplicitReads(node, graph))
+        {
+            reads.Add(implicitRead);
+            if (!sources.Contains(implicitRead)) sources.Add(implicitRead);
+        }
+        foreach (var edge in graph.Connections.Where(edge => edge.TargetNodeId == id))
+            Walk(edge.SourceNodeId, edge.SourcePortId, graph, byId, sources, reads, seen);
+    }
+
+    private static string Label(GraphNodeSnapshot node)
+    {
+        var definition = GraphNodeDefinition.Find(node.Kind);
+        var name = string.IsNullOrWhiteSpace(node.Name) ? definition?.Name ?? node.Kind.Value : node.Name;
+        if (node.Kind.Value is not (RenderGraphOrientationLowering.FacingKind or RenderGraphOrientationLowering.RibbonFacingKind)) return name;
+        var mode = node.Parameters?.FirstOrDefault(parameter => parameter.Id == "mode")?.Value is { ValueKind: JsonValueKind.Number } value
+            ? value.GetInt32() : 0;
+        var modeName = node.Kind.Value == RenderGraphOrientationLowering.FacingKind
+            ? mode switch { 1 => "Velocity", 2 => "Axis", 3 => "Target", _ => "Camera" }
+            : mode switch { 1 => "Target", 2 => "Axis", _ => "Camera" };
+        return $"{name} ({modeName})";
+    }
+
+    private static IEnumerable<string> ImplicitReads(GraphNodeSnapshot node, GraphSnapshot graph)
+    {
+        bool Wired(string port) => graph.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == port);
+        var mode = node.Parameters?.FirstOrDefault(parameter => parameter.Id == "mode")?.Value is { ValueKind: JsonValueKind.Number } value
+            ? value.GetInt32() : 0;
+        if (node.Kind.Value == RenderGraphOrientationLowering.FacingKind)
+        {
+            yield return "Render View.matrix";
+            if (mode != RenderGraphOrientationLowering.Camera && !Wired("position")) yield return "Render Particle.position";
+            if (mode == RenderGraphOrientationLowering.Velocity && !Wired("velocity")) yield return "Render Particle.velocity";
+        }
+        else if (node.Kind.Value == RenderGraphOrientationLowering.RibbonFacingKind)
+        {
+            if (mode == RenderGraphOrientationLowering.RibbonCamera) yield return "Render View.matrix";
+            if (!Wired("position")) yield return "Render Particle.position";
+            if (!Wired("tangent")) yield return "Render Particle.tangent";
+        }
+    }
+}

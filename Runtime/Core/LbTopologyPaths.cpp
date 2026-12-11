@@ -200,9 +200,11 @@ auto ribbonCrossPass(const LiberaRibbonPoint* points, std::uint32_t pointCount,
     const LiberaRibbonOptions& options, LiberaSpriteVertex* vertices) noexcept -> bool
 {
     using namespace liberafx::ribbon;
+    auto previousSide = Vec3{};
     for (auto i = 0u; i < pointCount; ++i)
     {
-        auto f = frame(points, i ? i - 1 : i, i, i + 1 < pointCount ? i + 1 : i, options);
+        auto f = frame(points, i ? i - 1 : i, i, i + 1 < pointCount ? i + 1 : i, options, nullptr, &previousSide);
+        previousSide = f.side;
         auto side = cross(f.tangent, f.side);
         auto p = position(points[i]);
         auto half = static_cast<double>(points[i].width) * 0.5;

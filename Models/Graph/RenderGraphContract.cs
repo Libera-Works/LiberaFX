@@ -53,7 +53,9 @@ public sealed record RenderGraphContract(IReadOnlyList<RenderGraphOutputDefiniti
         ("seed", "Float"),
         // #127: the roll in radians and the orientation quaternion (x, y, z, w; identity when the particle has none).
         ("rotation", "Float"),
-        ("orientation", "FloatX4")
+        ("orientation", "FloatX4"),
+        // #128: a ribbon point's direction along its strip (unit, effect world); only ribbon Render Graphs read it.
+        ("tangent", "FloatX3")
     ];
 
     public static int Width(string portType) => portType switch

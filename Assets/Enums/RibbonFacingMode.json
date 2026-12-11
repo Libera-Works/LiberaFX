@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4e7d6a10-5c1f-4b7e-9a10-000000000e02",
+  "namespace": "LiberaFx",
+  "name": "RibbonFacingMode",
+  "values": [
+    { "value": 0, "name": "Camera", "displayNameKey": "RenderGraph.RibbonFacing.Camera" },
+    { "value": 1, "name": "Target", "displayNameKey": "RenderGraph.RibbonFacing.Target" },
+    { "value": 2, "name": "Axis", "displayNameKey": "RenderGraph.RibbonFacing.Axis" }
+  ]
+}

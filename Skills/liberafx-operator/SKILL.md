@@ -434,6 +434,18 @@ and refreshes the graph context before the next shared message.
   renderers evaluate it per point (outputs Position, Width = `size`.x, Color,
   Normal; a nonzero Normal twists the ribbon). GPU particle ribbons accept only
   the default graph.
+- **Orientation presets / Ribbon Facing** (#128): `libera_render_graph_orientation
+  {nodeId}` lists what drives a renderer's orientation pins (wired nodes, the
+  Render Particle / View / Context values they read, the ribbon fallback) and its
+  presets; `libera_render_graph_preset {nodeId, preset, target?}` rewires only those
+  pins with ordinary nodes (one undo step). Presets: sprite `cameraBillboard`,
+  `particleFacing`, `targetLookAt`; model `drawMatrixOrientation`, `targetLookAt`;
+  CPU ribbon `faceCamera`, `faceTarget`, `alongGround`, `drawFacing`. **Ribbon
+  Facing** (ribbon graphs only) keeps the strip Tangent (Render Particle
+  `tangent`, ribbon graphs only) and turns the Normal toward the camera, a target
+  or a fixed axis, plus Twist; **Facing** has a Target mode. A connected Normal
+  always wins over the Ribbon Draw's Camera facing / Fixed up. Samples:
+  `CpuRibbonFaceCamera`, `CpuRibbonFaceTarget`, `CpuRibbonAlongGround`.
 - **Render View**: each package scope (effect root, each Spawnable Group) names
   the view it draws into (default Game). Read/set it with `libera_render_view` /
   `libera_render_view_set`. Engines draw only Game today; other names draw as

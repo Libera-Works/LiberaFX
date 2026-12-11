@@ -55,10 +55,12 @@ auto generatePass(const LiberaRibbonPoint* points, uint32_t pointCount,
         auto next = nextPoint(points, pointCount, current);
         auto distance = 0.0;
         auto vertexIndex = 0u;
+        auto previousSide = Vec3{};
         while (true)
         {
             auto p = position(points[current]);
-            auto f = frame(points, previous, current, next < pointCount ? next : current, options, normals);
+            auto f = frame(points, previous, current, next < pointCount ? next : current, options, normals, &previousSide);
+            previousSide = f.side;
             auto side = planeIndex == 0 ? f.side : normalized(cross(f.tangent, f.side));
             auto half = static_cast<double>(points[current].width) * 0.5;
             auto u = ribbonU(options, distance, total);
@@ -121,6 +123,48 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate(
 {
     return libera_ribbon_generate_ribbon(
         points, pointCount, options, 0, vertices, vertexCapacity, indices, indexCapacity, counts);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents(
+    const LiberaRibbonPoint* points, uint32_t pointCount, float* tangents)
+{
+    if (pointCount == 0)
+    {
+        return LIBERA_OK;
+    }
+    if (!points || !tangents)
+    {
+        return LIBERA_INVALID_ARGUMENT;
+    }
+    for (auto i = 0u; i < pointCount; ++i)
+    {
+        if (!finitePoint(points[i]))
+        {
+            return LIBERA_INVALID_ARGUMENT;
+        }
+    }
+    // The same walk as generatePass: a point that repeats its predecessor takes that point's direction.
+    auto previous = 0u;
+    auto current = 0u;
+    auto next = nextPoint(points, pointCount, current);
+    while (true)
+    {
+        const auto tangent = tangentAt(points, previous, current, next < pointCount ? next : current);
+        for (auto index = current; index < next && index < pointCount; ++index)
+        {
+            tangents[index * 3] = static_cast<float>(tangent.x);
+            tangents[index * 3 + 1] = static_cast<float>(tangent.y);
+            tangents[index * 3 + 2] = static_cast<float>(tangent.z);
+        }
+        if (next >= pointCount)
+        {
+            break;
+        }
+        previous = current;
+        current = next;
+        next = nextPoint(points, pointCount, current);
+    }
+    return LIBERA_OK;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon(

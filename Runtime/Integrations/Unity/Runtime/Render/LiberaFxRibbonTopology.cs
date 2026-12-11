@@ -157,7 +157,7 @@ namespace LiberaFx.Unity
         internal LiberaFxRibbonCounts Generate(NativeInstance.NativeSpawnableHostBase host, byte[] container, ulong instance,
             double time, LiberaFxRibbonOptions options, uint ribbonMode, float width, UnityEngine.Vector4 color,
             ref SpriteVertex[] vertices, ref uint[] indices, UnityEngine.Matrix4x4 placement,
-            Func<LiberaFxRibbonPoint[], int, float[]> evaluate = null)
+            Func<LiberaFxRibbonPoint[], int, uint[], float[]> evaluate = null)
         {
             if (handle == IntPtr.Zero)
             {
@@ -217,7 +217,8 @@ namespace LiberaFx.Unity
             var pointCount = 0u;
             if (evaluate != null)
             {
-                var strips = LiberaFxRibbonTopologyNative.libera_ribbon_topology_strips(handle, out var native, out pointCount, out _, out _);
+                var strips = LiberaFxRibbonTopologyNative.libera_ribbon_topology_strips(handle, out var native, out pointCount,
+                    out var nativeStarts, out var stripCount);
                 if (strips != NativeResult.Ok) throw new InvalidOperationException("Ribbon topology strips failed: " + strips);
                 if (stripPoints.Length != pointCount) stripPoints = new LiberaFxRibbonPoint[pointCount];
                 var stride = Marshal.SizeOf<LiberaFxRibbonPoint>();
@@ -229,7 +230,15 @@ namespace LiberaFx.Unity
                     p.b = Finite(p.b * (double)color.z); p.a = Finite(p.a * (double)color.w);
                     stripPoints[index] = p;
                 }
-                normals = evaluate(stripPoints, (int)pointCount);
+                // #128: the strips' first points, so each point's Tangent follows its own strip.
+                var starts = new uint[stripCount];
+                if (stripCount != 0)
+                {
+                    var copied = new int[stripCount];
+                    Marshal.Copy(nativeStarts, copied, 0, (int)stripCount);
+                    for (var strip = 0; strip < stripCount; strip++) starts[strip] = (uint)copied[strip];
+                }
+                normals = evaluate(stripPoints, (int)pointCount, starts);
                 points = stripPoints;
                 width = 1;
                 tint[0] = tint[1] = tint[2] = tint[3] = 1;

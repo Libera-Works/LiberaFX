@@ -273,6 +273,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaRenderParticle {
     uint64_t id;
     double rotation;       /* #127: roll in radians */
     double orientation[4]; /* #127: quaternion x, y, z, w (identity 0, 0, 0, 1) */
+    double tangent[3];     /* #128: a ribbon point's strip direction (libera_ribbon_tangents); zero otherwise */
 } LiberaRenderParticle;
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaRenderGraphOutput {
     char id[64];

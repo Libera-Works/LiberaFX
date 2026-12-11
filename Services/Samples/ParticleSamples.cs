@@ -17,7 +17,7 @@ public static partial class ParticleSamples
         ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldNoiseSphere", "FieldVortexPuff", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes",
             "CpuConstraintRope", "CpuConstraintCloth", "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
-            "DistortionShockwave", "DistortionTrailFade"];
+            "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround"];
 
     public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
 
@@ -29,6 +29,7 @@ public static partial class ParticleSamples
         if (name == "HitFlash") return HitFlash();
         if (name == "DistortionShockwave") return DistortionShockwave();
         if (name == "DistortionTrailFade") return DistortionTrailFade();
+        if (RibbonFacingNames.Contains(name, StringComparer.Ordinal)) return RibbonFacing(name);
         if (name == "Fireworks") return Fireworks();
         if (name == "GpuFluidVelocity") return FluidVelocity();
         if (name == "CpuRibbonGlow") return RibbonGlow();

@@ -78,7 +78,7 @@ namespace LiberaFx.Unity
     }
 
     // liberafx::RenderParticle / LiberaRenderParticle: one particle as simulated.
-    [StructLayout(LayoutKind.Sequential, Pack = 8, Size = 120)]
+    [StructLayout(LayoutKind.Sequential, Pack = 8, Size = 184)]
     internal unsafe struct NativeRenderParticle
     {
         public fixed double position[3];
@@ -89,6 +89,7 @@ namespace LiberaFx.Unity
         public ulong id;
         public double rotation; // #127: roll in radians.
         public fixed double orientation[4]; // #127: quaternion (x, y, z, w), identity when unset.
+        public fixed double tangent[3]; // #128: a ribbon point's strip direction (libera_ribbon_tangents), else zero.
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4, Size = 76)]

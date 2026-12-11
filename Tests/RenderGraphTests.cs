@@ -17,6 +17,7 @@ internal static class RenderGraphTests
         VerifyValidation();
         VerifyPackageEmbedding();
         VerifyPersistence();
+        RenderGraphOrientationTests.Run();
         if (!string.IsNullOrEmpty(fixtureDirectory))
         {
             WriteFixtures(fixtureDirectory);
@@ -245,6 +246,11 @@ internal static class RenderGraphTests
         File.WriteAllBytes(Path.Combine(directory, "ModelOrientation.lfrg"), RenderGraphCompilation.Compile(ModelRenderer()).Binary);
         // #127: a ribbon whose Render Graph writes Normal = (0, 1, 0) (the ribbon twists to lie in the XZ plane).
         File.WriteAllBytes(Path.Combine(directory, "RibbonNormal.lfrg"), RenderGraphCompilation.Compile(TwistedRibbon()).Binary);
+        // #128: Ribbon Facing toward the camera, and along a fixed axis (0, 0, 1) twisted a quarter turn around the Tangent.
+        File.WriteAllBytes(Path.Combine(directory, "RibbonFacingCamera.lfrg"),
+            RenderGraphCompilation.Compile(RenderGraphOrientationTests.RibbonFacing(RenderGraphOrientationLowering.RibbonCamera)).Binary);
+        File.WriteAllBytes(Path.Combine(directory, "RibbonFacingTwist.lfrg"), RenderGraphCompilation.Compile(
+            RenderGraphOrientationTests.RibbonFacing(RenderGraphOrientationLowering.RibbonAxis, [0, 0, 1], Math.PI / 2)).Binary);
         File.WriteAllBytes(Path.Combine(directory, "CpuRenderAttributes.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RenderAttributeEffect())));
         var graph = Effect();

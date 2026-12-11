@@ -231,6 +231,48 @@ void verifyRibbonNormal(const std::filesystem::path& folder)
     require(std::abs(twisted.y) < 1e-6 && std::abs(std::abs(twisted.z) - 0.5) < 1e-6, "The Render Graph Normal twists the ribbon.");
 }
 
+// #128: Ribbon Facing on a particle ribbon (two particles along X, Fixed up (0, 0, 1): sides along Y without a graph).
+// Camera at (0, 5, 5): the face turns toward it, the side at the origin is (0, -1, 1) / sqrt 2. Fixed axis (0, 0, 1)
+// twisted a quarter turn around the Tangent: the Normal becomes -Y and the sides lie along Z (the Tangent reaches the graph).
+void verifyRibbonFacing(const std::filesystem::path& folder)
+{
+    using namespace liberafx::ribbon_adapter;
+    auto definition = Definition{};
+    definition.source[15] = 9;
+    definition.particles = true;
+    definition.topology = {LIBERA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 300, 1, 1, 0, 1};
+    definition.options = {0, 0, 0, 0, 1, 0, 0, 0, 1};
+    definition.inputs = {{"width", {}, {1, 0, 0, 0}, 1, 0, false}, {"tint", {}, {1, 1, 1, 1}, 4, 0, false}};
+    auto live = std::vector<LiberaCpuParticleSnapshot>(2);
+    for (auto index = 0u; index < live.size(); ++index) {
+        live[index].id = index + 1;
+        live[index].position[0] = index;
+        live[index].size[0] = 1;
+        live[index].color[0] = live[index].color[1] = live[index].color[2] = live[index].color[3] = 1;
+    }
+    const auto readLive = ReadParticles{[&](std::uint32_t first, LiberaCpuParticleSnapshot* output, std::uint32_t capacity,
+        std::uint32_t& written) -> LiberaResult {
+        written = static_cast<std::uint32_t>(std::min<std::size_t>(capacity, live.size() - std::min<std::size_t>(first, live.size())));
+        std::copy_n(live.begin() + first, written, output);
+        return LIBERA_OK;
+    }};
+    const auto first = [&](const char* fixture) {
+        definition.renderGraph = load(read(folder / fixture));
+        require(validate(definition), "The Ribbon Facing definition is valid.");
+        auto geometry = Geometry(definition);
+        auto scope = HistoryScope{};
+        require(geometry.update(definition, scope, Read{}, 0, cameraAt(0, 5, 5), readLive) == LIBERA_OK &&
+            geometry.counts().vertices == 4, "The Ribbon Facing ribbon draws one segment.");
+        return geometry.vertices()[0];
+    };
+    const auto camera = first("RibbonFacingCamera.lfrg");
+    require(std::abs(std::abs(camera.y) - 0.5 * std::sqrt(0.5)) < 1e-5 && std::abs(std::abs(camera.z) - 0.5 * std::sqrt(0.5)) < 1e-5 &&
+        camera.y * camera.z < 0, "Ribbon Facing (Camera) turns the face toward the camera.");
+    const auto twisted = first("RibbonFacingTwist.lfrg");
+    require(std::abs(twisted.y) < 1e-5 && std::abs(std::abs(twisted.z) - 0.5) < 1e-5,
+        "Ribbon Facing Twist turns the Normal around the Tangent.");
+}
+
 // #127: a CPU stage that writes Rotation and Orientation stores them in compiler-assigned channels, and the render
 // read hands them to the Render Graph as they were written (the evaluator normalizes Orientation).
 void verifyCpuRenderAttributes(const std::filesystem::path& folder)
@@ -395,6 +437,7 @@ auto main(int argc, char** argv) -> int
         verifyOrientation(folder);
         verifyCpuRenderAttributes(folder);
         verifyRibbonNormal(folder);
+        verifyRibbonFacing(folder);
         verifyScalability(folder);
         verifyProjection(folder);
         verifyRejects(folder);

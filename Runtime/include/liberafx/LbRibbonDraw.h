@@ -85,6 +85,13 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts);
 
+/* #128: each point's direction along the strip, as the generator's frame uses it: from the previous to the next
+   distinct point (one-sided at the ends), unit length; a point that repeats its predecessor takes that point's
+   direction and a strip of one distinct point gets zero. tangents holds 3 floats per point. Ribbon hosts pass it
+   to the Render Graph as Render Particle Tangent. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents(
+    const LiberaRibbonPoint* points, uint32_t pointCount, float* tangents);
+
 LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_history_reset(
     LiberaRibbonHistory* history);
 

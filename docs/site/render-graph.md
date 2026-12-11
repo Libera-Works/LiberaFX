@@ -53,7 +53,7 @@ These nodes are available only inside a Render Graph.
 | Node | Outputs | Notes |
 |---|---|---|
 | **Render View** | View Matrix, Projection | The camera being drawn for, in world effect space. Columns are Right, Up, Forward and Position; use **Matrix Axes** to split them. Projection is (0 perspective / 1 orthographic, vertical field of view in radians or orthographic height in metres, aspect, near in metres). |
-| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation | Read-only. Position and Velocity are in world effect space; Size includes the renderer's draw scale. Seed is a stable 0–1 value derived from the particle. Rotation is the particle's roll in radians and Orientation its quaternion (x, y, z, w) in simulation space; a particle that never sets them reads 0 and the identity. |
+| **Render Particle** | Position, Local Position, Velocity, Color, Size, Age, Life, Normalized Age, ID, Seed, Rotation, Orientation, Tangent | Read-only. Position and Velocity are in world effect space; Size includes the renderer's draw scale. Seed is a stable 0–1 value derived from the particle. Rotation is the particle's roll in radians and Orientation its quaternion (x, y, z, w) in simulation space; a particle that never sets them reads 0 and the identity. **Tangent** (advanced pin, ribbon Render Graphs only) is the ribbon point's unit direction along its strip, in world effect space; reading it in another renderer's graph is a compile error. |
 | **Render Particle Custom** | Value | One custom attribute slot of the particle (choose **Slot**). |
 | **Render Context** | Draw Matrix | The renderer's draw transform from simulation space to world effect space. |
 | **Render Output** | — | Created with the renderer; exactly one per graph. Its pins come from the renderer's contract. Unconnected pins use the stated default. |
@@ -83,13 +83,48 @@ particle. They compile to plain vector math, so they work the same on CPU and GP
 
 | Node | Inputs | Outputs | Notes |
 |---|---|---|---|
-| **Facing** | Position, Velocity, Axis | Right, Up | **Camera** faces the view (its Right and Up). **Velocity** and **Axis** keep Up along the particle's Velocity or a fixed Axis and turn Right toward the viewer, so the sprite stretches along that direction; a zero direction or one that points at the viewer falls back to Camera. Unconnected Position and Velocity read the particle. |
+| **Facing** | Position, Velocity, Axis, Target | Right, Up | **Camera** faces the view (its Right and Up). **Velocity** and **Axis** keep Up along the particle's Velocity or a fixed Axis and turn Right toward the viewer, so the sprite stretches along that direction; a zero direction or one that points at the viewer falls back to Camera. **Target** faces a point as if a camera stood there looking at the particle (world Y is up); a target straight above or below the particle, or at it, falls back to Camera. Unconnected Position and Velocity read the particle. |
 | **Roll Axes** | Right, Up, Angle | Right, Up | Rolls Right and Up by Angle (radians); Right turns toward Up. |
 | **Orient Axes** | Matrix, Orientation | X Axis, Y Axis, Z Axis | Matrix × Orientation: the quaternion turns the unit axes, then the Matrix (for example the Draw Matrix) carries them into the world with its scale. Unconnected Matrix is the identity. |
+| **Ribbon Facing** | Position, Tangent, Target, Axis, Twist | Normal, Width Direction | Ribbon Render Graphs only (CPU ribbons). Keeps the strip's Tangent and turns the ribbon's face toward the **Camera** (the drawing view's position; -Forward under an orthographic view), a **Target position**, or a **Fixed axis**: the direction is projected onto the plane perpendicular to the Tangent and becomes the Normal. **Twist** (radians) then turns the Normal around the Tangent. Width Direction is Tangent × Normal. Unconnected Position and Tangent read the ribbon point. See [Ribbon orientation](#ribbon-orientation). |
 
 Particles set Rotation and Orientation in their stages (CPU particle attribute
 pins; on GPU, Rotation is built in and Orientation is a Float4 attribute named
 `Orientation` that the particle declares).
+
+## Orientation presets
+
+Select a renderer (a renderer card in a particle's Flow, a Direct Draw card, a
+Ribbon Draw) and the Inspector shows an **Orientation** card. Its buttons rewire
+the renderer's orientation pins of Render Output with ordinary nodes; the other
+pins and nodes stay as they are, nodes that fed only the replaced pins are
+removed, and the change is one undo step. Nothing is hidden: open the Render
+Graph to see and edit what the preset built.
+
+| Renderer | Preset | What it builds |
+|---|---|---|
+| Sprite (CPU, GPU) | **Camera Billboard** | `Facing (Camera) → Roll Axes (Rotation) → Right, Up` (the default graph) |
+| | **Particle Facing (velocity)** | `Facing (Velocity) → Roll Axes (Rotation)`: Up along the particle's Velocity |
+| | **Target LookAt** | `Facing (Target, (0, 1, 0)) → Roll Axes (Rotation)`: the sprite faces the target point |
+| Model (CPU, GPU) | **Draw Matrix × Orientation** | `Render Context Draw Matrix + Render Particle Orientation → Orient Axes` (the default graph) |
+| | **Target LookAt** | `Facing (Target)`: X = -Right, Y = Up, Z = X × Y, so the model's Z points at the target and Y stays up |
+| Ribbon (CPU) | **Face Camera** | `Ribbon Facing (Camera) → Normal` |
+| | **Face Target** | `Ribbon Facing (Target position, (0, 1, 0)) → Normal` |
+| | **Along Ground** | `Ribbon Facing (Fixed axis (0, 1, 0)) → Normal`: the ribbon lies flat along the ground |
+| | **Ribbon Draw facing** | Normal unconnected: every point uses the Ribbon Draw's **Camera facing** / **Fixed up** |
+
+Target positions are in world effect space (they do not move with the owner);
+edit the Facing / Ribbon Facing node or wire a value into its Target pin.
+
+Below the buttons, **What drives the orientation** lists, for each orientation
+pin, the nodes connected upstream (or "not connected" and the pin's default),
+the Render Particle, Render View and Render Context values they read, and for a
+ribbon what points without a Normal fall back to. A connected pin always wins:
+a renderer never replaces a connected Facing, Right / Up, model axis or ribbon
+Normal with its own camera facing. The renderer's own facing (the Ribbon Draw's
+**Camera facing** and **Fixed up**) applies only where the Normal is zero or not
+connected. MCP: `libera_render_graph_orientation` reads the same summary and
+`libera_render_graph_preset` applies a preset.
 
 ## Render view
 
@@ -149,7 +184,41 @@ the point's position, width and color.
 Normal is the ribbon's surface normal at the point: a nonzero Normal turns the
 strip around its path there (a twist); zero keeps the ribbon's Facing setting.
 Width is the X lane of a Vector2 slot. GPU particle ribbons use the default
-graph only; a changed graph fails the build.
+graph only; a changed graph (including a preset) fails the build.
+
+<a id="ribbon-orientation"></a>
+
+### Ribbon orientation
+
+**Ribbon Facing** turns a ribbon's face toward the camera, a target or along an
+axis while it keeps following its path. For each strip point the direction (to
+the camera, to the target, or the axis) is projected onto the plane
+perpendicular to the point's Tangent; that projection is the Normal, and the
+ribbon's width runs along Tangent × Normal. Render Particle **Tangent** is the
+strip direction at the point (from the previous to the next point, one-sided at
+the ends; a point that repeats its predecessor takes that point's direction),
+measured before the Render Graph moves the point.
+
+Fragile cases and what happens:
+
+* **Direction parallel to the Tangent** (the camera straight ahead along the
+  strip, a vertical strip with Fixed axis up): the point has no width direction
+  of its own and keeps the previous point's, so the ribbon does not snap. The
+  first point of a strip falls back to an axis perpendicular to the Tangent.
+* **Zero direction** (the target at the point, a zero Axis): the Normal is zero
+  and the point uses the Ribbon Draw's own facing (Camera facing / Fixed up).
+* **Flips between neighbouring points**: along every strip of a CPU ribbon, a
+  width direction that would turn more than 90° from the previous point's is
+  reversed. A Normal and its opposite describe the same surface, so the ribbon
+  never folds into a bow tie, whether the Normal comes from the graph or from the
+  Ribbon Draw's facing.
+* **Twist**: Ribbon Facing's Twist turns the Normal around the Tangent (constant
+  or wired, for example from Normalized Age). Any other nonzero Normal output
+  twists the ribbon too; twists of more than 90° between two neighbouring points
+  are read as a flip (above), so twist gradually over several points.
+
+GPU particle ribbons build each point's frame on the GPU without sign
+continuity and do not evaluate a Render Graph yet.
 
 ## Render targets
 
@@ -168,6 +237,11 @@ still reaches the material, so its alpha can fade a distortion.
 * **Per-particle colour fade** — multiply Color by a curve of Normalized Age.
 * **Model pointing along its motion** — build the model's axes from the
   normalized Velocity (for example with Cross against a fixed up vector).
+* **Ribbons that face something** — the samples `CpuRibbonFaceCamera`
+  (Ribbon Facing toward the camera), `CpuRibbonFaceTarget` (toward a point at the
+  loop's centre, like a band around a crystal) and `CpuRibbonAlongGround` (flat
+  along the ground, Fixed axis up) draw the same curve loop with the three ribbon
+  presets.
 
 ## GPU particles
 

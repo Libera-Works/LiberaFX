@@ -35,7 +35,7 @@ constexpr std::uint16_t version = 1;
 constexpr std::size_t maximumBytes = 1024 * 1024;
 constexpr std::size_t maximumInputs = 256;
 constexpr std::size_t maximumOutputs = 16;
-constexpr std::size_t attributeCount = 12;
-constexpr std::uint8_t attributeWidths[attributeCount]{3, 3, 3, 4, 2, 1, 1, 1, 1, 1, 1, 4};
+constexpr std::size_t attributeCount = 13;
+constexpr std::uint8_t attributeWidths[attributeCount]{3, 3, 3, 4, 2, 1, 1, 1, 1, 1, 1, 4, 3};
 }
 }
