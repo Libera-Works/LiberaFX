@@ -302,25 +302,22 @@ namespace LiberaFx.Unity.Editor
                 camera.targetTexture = target;
 
                 var nodeId = Guid.NewGuid().ToString("D");
-                var sourceId = Guid.NewGuid().ToString("D");
-                // A list ribbon as Core describes it (libera_render_description_draw_ribbon).
-                var ribbon = new LiberaFxRibbonDescription
-                {
-                    sourceNodeId = sourceId,
-                    sourceBytes = new NativeSignal(sourceId).Id,
-                    options = new LiberaFxRibbonOptions { facing = 0, uvMode = 0, upZ = 1, repeatLength = 1 },
-                    points = new[]
-                    {
-                        new LiberaFxRibbonPoint { x = -0.7f, width = 0.25f, r = 1, a = 1 },
-                        new LiberaFxRibbonPoint { x = 0.7f, width = 0.25f, r = 1, a = 1 }
-                    }
-                };
+                // A list ribbon in a render configuration: Core describes it and its adapter builds the strip.
+                var render = "{\"type\":\"render_config\",\"nodes\":[{\"kind\":\"ribbon\",\"nodeId\":\"" + nodeId +
+                    "\",\"assetPath\":\"/verification/vertex-color\",\"materials\":[],\"textures\":[],\"billboard\":false," +
+                    "\"inputs\":[" + InputJson("width", "[1]") + "," + InputJson("tint", "[1,1,1,1]") + "," +
+                    InputJson("position0", "[-0.7,0,0]") + "," + InputJson("position1", "[0.7,0,0]") + "]," +
+                    "\"ribbon\":{\"version\":1,\"sourceKind\":\"list\",\"sourceNodeId\":\"" + nodeId + "\",\"capacity\":0," +
+                    "\"maxAge\":0,\"facing\":\"fixedUp\",\"uvMode\":\"stretch\",\"up\":[0,0,1],\"repeatLength\":1," +
+                    "\"headLength\":0,\"tailLength\":0,\"headRatio\":0,\"tailRatio\":0,\"headU\":0,\"tailU\":0,\"points\":[" +
+                    "{\"position\":[-0.7,0,0],\"width\":0.25,\"color\":[1,0,0,1]}," +
+                    "{\"position\":[0.7,0,0],\"width\":0.25,\"color\":[1,0,0,1]}]}}]}";
                 var node = new LiberaFxRenderNodePayload
                 {
                     nodeId = nodeId,
                     kind = "ribbon",
                     assetPath = "/verification/vertex-color",
-                    ribbon = ribbon,
+                    ribbon = new LiberaFxRibbonDescription { facing = 0, renderConfiguration = System.Text.Encoding.UTF8.GetBytes(render), draw = 0 },
                     inputs = new[]
                     {
                         Input("position0", new[] { -0.7, 0.0, 0.0 }),
@@ -331,9 +328,7 @@ namespace LiberaFx.Unity.Editor
                 };
                 var prepared = LiberaFxPreparedRibbon.Prepare(node, Texture2D.whiteTexture, material, "_MainTex", null);
                 var statistics = new LiberaFxRenderStatisticsCounter();
-                var history = new LiberaFxRibbonHistoryScope();
-                renderer = new LiberaFxRibbonRenderer(owner.transform,
-                    prepared, history, statistics);
+                renderer = new LiberaFxRibbonRenderer(owner.transform, prepared, statistics);
                 host = new NativeSpawnableHost(System.IO.File.ReadAllBytes(fixture));
                 renderer.Update(host, true, null, 0, 0.5);
                 Require(statistics.value.activeSubmissions == 1 &&
@@ -655,6 +650,11 @@ namespace LiberaFx.Unity.Editor
             submission.enabled = true;
             return submission;
         }
+
+        // An unconnected draw input of a render configuration, defaults as a JSON array.
+        private static string InputJson(string id, string defaults) =>
+            "{\"id\":\"" + id + "\",\"width\":" + (defaults.Split(',').Length) + ",\"sourceNodeId\":null,\"sourceComponent\":0," +
+            "\"defaults\":" + defaults + ",\"materialParameter\":null}";
 
         private static LiberaFxRenderInputPayload Input(string id, double[] defaults)
         {

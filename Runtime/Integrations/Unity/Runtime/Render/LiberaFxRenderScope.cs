@@ -35,8 +35,6 @@ namespace LiberaFx.Unity
         private readonly Transform owner;
         private readonly List<LiberaFxRibbonRenderer> ribbons =
             new List<LiberaFxRibbonRenderer>();
-        private readonly LiberaFxRibbonHistoryScope ribbonHistory =
-            new LiberaFxRibbonHistoryScope();
         private readonly List<LiberaFxCpuParticleRenderInstance> cpuParticleRenderers =
             new List<LiberaFxCpuParticleRenderInstance>();
         internal IReadOnlyList<LiberaFxCpuParticleRenderInstance> CpuRenderersForDiagnostics => cpuParticleRenderers;
@@ -145,8 +143,7 @@ namespace LiberaFx.Unity
                     else if (node.ribbon != null)
                     {
                         scope.ribbons.Add(new LiberaFxRibbonRenderer(
-                            renderParent, node.ribbon,
-                            scope.ribbonHistory, statistics,
+                            renderParent, node.ribbon, statistics,
                             node.generatedTextures.Length == 0 ? null : Resolve(node.generatedTextures[0].producerNodeId, node.generatedTextures[0].outputId),
                             node.generatedTextures.Length != 0 && node.generatedTextures[0].outputId == "DyeOutput",
                             node.generatedTextures.Length != 0 && node.generatedTextures[0].outputId == "FieldOutput",
@@ -291,7 +288,6 @@ namespace LiberaFx.Unity
             {
                 scopeObject.layer = owner.gameObject.layer;
             }
-            ribbonHistory.BeginUpdate();
             foreach (var producer in proceduralOrder) producer.Update(host, rootScope, containerId, instanceId, localTime);
             foreach (var draw in proceduralDraws) draw.Update(host, rootScope, containerId, instanceId);
             foreach (var plane in ribbons)
@@ -712,7 +708,6 @@ namespace LiberaFx.Unity
             fluidPrograms.Clear();
             foreach (var volume in volumePrograms) volume.Dispose();
             volumePrograms.Clear();
-            ribbonHistory.Reset();
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {
                 cpuParticleRenderer.Dispose();

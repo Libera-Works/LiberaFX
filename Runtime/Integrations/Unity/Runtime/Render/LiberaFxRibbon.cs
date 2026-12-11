@@ -6,59 +6,67 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    // A Ribbon Draw as Core describes it (libera_render_description_draw_ribbon, liberafx/host/LbRibbonAdapter.h
-    // Definition): source, geometry options, topology and points, read and checked by ribbon_adapter::validate.
+    // A Ribbon Draw as Core describes it (libera_render_description_draw_ribbon). Core builds its strip
+    // (libera_ribbon_adapter_*, liberafx/LbInteropAdapters.h): list, history, particle and Field topologies, the Render
+    // Graph and the Draw Matrices. Unity keeps the facing (a camera-facing ribbon needs a camera) and where to make the
+    // adapters from: the scope's render configuration and the draw's index in Core's description.
     internal sealed class LiberaFxRibbonDescription
     {
-        internal bool history, particles, crossRibbon;
-        internal int capacity;
-        // A Field table index, Core's kLbPointSetTopologySource + a Point Set index, or -1.
-        internal int field = -1;
-        internal double maxAge;
-        internal string sourceNodeId;
-        internal byte[] sourceBytes;
-        // #92: a particle topology's producer CPU system Draw Matrix rows; the draw's own rows apply on top of them.
-        internal byte[][] sourceDrawRows, drawRows;
-        // Facing, UV mode and settings, up (the camera lanes are filled per frame).
-        internal LiberaFxRibbonOptions options;
-        internal LiberaFxRibbonTopologyDesc topology;
-        internal LiberaFxRibbonPoint[] points = Array.Empty<LiberaFxRibbonPoint>();
-        // A Custom topology rule's LFTP bytes; the Render Graph (Direct Draw Ribbon card) as LFRG bytes.
-        internal byte[] program, renderGraph;
+        internal uint facing;
+        internal byte[] renderConfiguration;
+        internal uint draw;
     }
 
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LiberaFxRibbonPoint
-    {
-        public float x, y, z, width, r, g, b, a;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LiberaFxRibbonTimedPoint
-    {
-        public double time;
-        public LiberaFxRibbonPoint point;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LiberaFxRibbonHistory
-    {
-        public uint count, reserved;
-        public double lastTime;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal struct LiberaFxRibbonOptions
-    {
-        public uint facing, uvMode;
-        public float upX, upY, upZ, cameraX, cameraY, cameraZ, repeatLength;
-        public float headLength, tailLength, headRatio, tailRatio, headU, tailU;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    [StructLayout(LayoutKind.Sequential)]
     internal struct LiberaFxRibbonCounts
     {
         public uint vertices, indices;
+    }
+
+    // LiberaAdapterScope: kind 0 the root, 1 a child instance.
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeAdapterScope
+    {
+        public uint kind, reserved;
+        public fixed byte container[16];
+        public ulong instance;
+    }
+
+    // LiberaRibbonCamera: the drawing camera in the ribbon's space (effect world).
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct NativeRibbonCamera
+    {
+        public uint structSize, reserved;
+        public fixed float position[3];
+        public fixed float back[3];
+        public fixed double projection[4];
+    }
+
+    internal static unsafe class NativeRibbonAdapter
+    {
+#if UNITY_IOS && !UNITY_EDITOR
+        private const string Library = "__Internal";
+#else
+        private const string Library = "liberafx_native";
+#endif
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_create(IntPtr description, uint draw, out IntPtr adapter);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern void libera_ribbon_adapter_destroy(IntPtr adapter);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_reset(IntPtr adapter);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_update(IntPtr adapter, ulong host, ref NativeAdapterScope scope,
+            double time, ref NativeRibbonCamera camera);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_adapter_geometry(IntPtr adapter, out SpriteVertex* vertices,
+            out uint* indices, out LiberaFxRibbonCounts counts);
+
+        static NativeRibbonAdapter()
+        {
+            if (sizeof(NativeAdapterScope) != 32 || sizeof(NativeRibbonCamera) != 64 || sizeof(SpriteVertex) != 36)
+                throw new InvalidOperationException("The ribbon adapter structs are not the C layout.");
+        }
     }
 
     /// <summary>Immutable definition produced before any GameObject is created.</summary>
@@ -67,25 +75,10 @@ namespace LiberaFx.Unity
         // The Ribbon draw's draw order and bounds (#130, #133, LiberaFxDrawOrder.cs).
         internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
         internal LiberaFxRibbonDescription description;
-        internal LiberaFxRenderInputPayload[] inputs;
-        internal Dictionary<string, LiberaFxRenderInputPayload> byId;
-        internal LiberaFxRibbonPoint[] points;
         internal Texture texture;
         internal Material material;
         internal string textureProperty;
         internal Camera camera;
-        internal string historySignature;
-        internal bool particles;
-        // Render Graph (Direct Draw Ribbon card): places each list / history point; drawRows are the Draw Matrix rows.
-        internal byte[] renderGraph;
-        internal byte[][] drawRows;
-        // #92: a particle topology's producer CPU system Draw Matrix rows; drawRows apply on top of them.
-        internal byte[][] sourceDrawRows;
-        internal int field = -1;
-        internal uint ribbonMode;
-        internal byte[] sourceBytes;
-        internal LiberaFxRibbonTopologyDesc topology;
-        internal byte[] topologyProgram;
         internal string proceduralTexture;
         internal string proceduralMaterial;
         internal bool useProceduralShader;
@@ -96,7 +89,7 @@ namespace LiberaFx.Unity
         /// <summary>
         /// A Ribbon Draw Core described (node.ribbon) with its Unity texture and material. Core checked the source, the
         /// options, the topology, the points, the inputs and the Render Graph; Unity checks what it draws with and keeps
-        /// the inputs its renderer reads by id.
+        /// the inputs that feed its material parameters.
         /// </summary>
         internal static LiberaFxPreparedRibbon Prepare(LiberaFxRenderNodePayload node, Texture texture, Material material,
             string textureProperty, Camera camera, bool useProceduralShader = false,
@@ -104,8 +97,8 @@ namespace LiberaFx.Unity
             string[] materialParameterPropertyNames = null)
         {
             var ribbon = node?.ribbon;
-            if (ribbon == null || node.kind != "ribbon" || string.IsNullOrWhiteSpace(node.assetPath) || !texture ||
-                (!material && !useProceduralShader) || (node.materials != null && node.materials.Length > 1))
+            if (ribbon == null || ribbon.renderConfiguration == null || node.kind != "ribbon" || string.IsNullOrWhiteSpace(node.assetPath) ||
+                !texture || (!material && !useProceduralShader) || (node.materials != null && node.materials.Length > 1))
             {
                 throw new InvalidOperationException("Invalid Ribbon draw, texture, or material binding.");
             }
@@ -115,236 +108,66 @@ namespace LiberaFx.Unity
             {
                 throw new InvalidOperationException("Invalid Ribbon default material texture property.");
             }
-            if (ribbon.options.facing == 1 && !camera)
+            if (ribbon.facing == 1 && !camera)
             {
                 throw new InvalidOperationException("A camera-facing Ribbon needs a camera.");
             }
+            var materialInputs = new List<LiberaFxRenderInputPayload>();
+            foreach (var input in node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
+                if (input.materialParameter != null) materialInputs.Add(input);
             var prepared = new LiberaFxPreparedRibbon
             {
-                description = ribbon, inputs = node.inputs, texture = texture, material = material,
+                description = ribbon, texture = texture, material = material,
                 textureProperty = textureProperty, camera = camera,
                 proceduralTexture = node.proceduralTexture,
                 proceduralMaterial = node.proceduralMaterial,
                 useProceduralShader = useProceduralShader,
                 textureParameters = textureParameters ?? Array.Empty<LiberaFxPreparedTextureParameter>(),
                 materialParameterPropertyNames = materialParameterPropertyNames ?? Array.Empty<string>(),
-                points = ribbon.history || ribbon.particles ? Array.Empty<LiberaFxRibbonPoint>() : ribbon.points,
-                particles = ribbon.particles,
-                field = ribbon.field,
-                ribbonMode = ribbon.crossRibbon ? 1u : 0u,
-                sourceBytes = ribbon.sourceBytes,
-                topology = ribbon.topology,
-                topologyProgram = ribbon.particles && ribbon.program != null && ribbon.program.Length != 0 ? ribbon.program : null,
-                renderGraph = ribbon.renderGraph,
-                drawRows = ribbon.drawRows,
-                sourceDrawRows = ribbon.sourceDrawRows,
-                byId = new Dictionary<string, LiberaFxRenderInputPayload>(StringComparer.Ordinal)
+                materialInputs = materialInputs.ToArray()
             };
-            var materialInputs = new List<LiberaFxRenderInputPayload>();
-            foreach (var input in node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
-            {
-                if (input.materialParameter != null) materialInputs.Add(input);
-                else prepared.byId.Add(input.id, input);
-            }
-            prepared.materialInputs = materialInputs.ToArray();
             if (prepared.materialInputs.Length != prepared.materialParameterPropertyNames.Length)
             {
                 throw new InvalidOperationException("Mismatched Ribbon material parameter property mapping.");
             }
-            // A list / history ribbon's Draw Matrix is its Render Graph context; a topology's applies on top of it.
-            if (prepared.drawRows != null && prepared.renderGraph == null && !prepared.particles)
-            {
-                throw new InvalidOperationException("Invalid Ribbon Draw Matrix rows.");
-            }
-            if (prepared.particles)
-            {
-                return prepared;
-            }
-            if (ribbon.history)
-            {
-                if (prepared.byId.Count != 5)
-                {
-                    throw new InvalidOperationException("Unexpected Ribbon history inputs.");
-                }
-                var signature = new System.Text.StringBuilder();
-                signature.Append(ribbon.capacity).Append('|').Append(ribbon.maxAge.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
-                foreach (var id in new[] { "position", "pointWidth", "pointColor" })
-                {
-                    var input = prepared.byId[id];
-                    signature.Append('|').Append(input.sourceNodeId).Append(':').Append(input.sourceComponent);
-                    foreach (var lane in input.defaults)
-                    {
-                        signature.Append(':').Append(lane.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
-                    }
-                }
-                prepared.historySignature = signature.ToString();
-            }
-            else
-            {
-                var positions = 0;
-                for (var index = 0; index < prepared.points.Length; index++)
-                {
-                    if (prepared.byId.ContainsKey("position" + index)) positions++;
-                }
-                if (prepared.byId.Count != positions + 2)
-                {
-                    throw new InvalidOperationException("Unexpected Ribbon list inputs.");
-                }
-            }
             return prepared;
-        }
-
-        private void Require(string id, int width)
-        {
-            if (!byId.TryGetValue(id, out var input) || input.width != width)
-            {
-                throw new InvalidOperationException("Ribbon is missing input " + id + ".");
-            }
-        }
-    }
-
-    /// <summary>One instance per root/child scope; share across draws in that scope only.</summary>
-    internal sealed class LiberaFxRibbonHistoryScope
-    {
-        private sealed class Entry
-        {
-            internal string signature;
-            internal LiberaFxRibbonHistory state;
-            internal LiberaFxRibbonTimedPoint[] storage;
-            internal double sampleTime;
-            internal LiberaFxRibbonPoint sample;
-            internal bool sampled;
-        }
-        private readonly Dictionary<Guid, Entry> entries = new Dictionary<Guid, Entry>();
-
-        internal uint Sample(LiberaFxPreparedRibbon definition, double time,
-            LiberaFxRibbonPoint sample, LiberaFxRibbonPoint[] output)
-        {
-            var key = Guid.Parse(definition.description.sourceNodeId);
-            if (!entries.TryGetValue(key, out var entry))
-            {
-                entry = new Entry
-                {
-                    signature = definition.historySignature,
-                    storage = new LiberaFxRibbonTimedPoint[definition.description.capacity]
-                };
-                entries.Add(key, entry);
-            }
-            if (entry.signature != definition.historySignature)
-            {
-                throw new InvalidOperationException("Shared Ribbon history has conflicting definitions.");
-            }
-            if (entry.sampled)
-            {
-                var previous = entry.sample;
-                if (entry.sampleTime != time || previous.x != sample.x || previous.y != sample.y ||
-                    previous.z != sample.z || previous.width != sample.width || previous.r != sample.r ||
-                    previous.g != sample.g || previous.b != sample.b || previous.a != sample.a)
-                {
-                    throw new InvalidOperationException("Shared Ribbon source changed within one scope update.");
-                }
-            }
-            else
-            {
-                var result = LiberaFxRibbonNative.libera_ribbon_history_update(ref entry.state,
-                    entry.storage, (uint)entry.storage.Length, time, definition.description.maxAge, ref sample);
-                if (result != NativeResult.Ok)
-                {
-                    throw new InvalidOperationException("Ribbon history update failed: " + result);
-                }
-                entry.sampled = true;
-                entry.sampleTime = time;
-                entry.sample = sample;
-            }
-            var copyResult = LiberaFxRibbonNative.libera_ribbon_history_copy(ref entry.state, entry.storage,
-                (uint)entry.storage.Length, output, (uint)output.Length, out var count);
-            if (copyResult != NativeResult.Ok)
-            {
-                throw new InvalidOperationException("Ribbon history copy failed: " + copyResult);
-            }
-            return count;
-        }
-
-        internal void BeginUpdate()
-        {
-            foreach (var entry in entries.Values)
-            {
-                entry.sampled = false;
-            }
-        }
-
-        internal void Reset()
-        {
-            entries.Clear();
         }
     }
 
     /// <summary>Owner-thread-only dynamic geometry submitted without a renderer GameObject.</summary>
-    internal sealed class LiberaFxRibbonRenderer : IDisposable
+    internal sealed unsafe class LiberaFxRibbonRenderer : IDisposable
     {
         private readonly LiberaFxPreparedRibbon definition;
-        private readonly LiberaFxRibbonHistoryScope history;
         private readonly Transform parent;
         private readonly Mesh mesh;
         private readonly LiberaFxDrawPropertyState propertyState;
         private readonly LiberaFxRenderSubmission submission;
         private readonly LiberaFxRenderStatisticsCounter statistics;
-        private readonly LiberaFxRibbonPoint[] points;
-        private SpriteVertex[] nativeVertices;
-        private uint[] nativeIndices;
-        private readonly LiberaFxRibbonTopology topology;
-        private readonly LiberaFxRenderGraph renderGraph;
-        private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
-        private double[] renderOutputs = Array.Empty<double>();
-        private float[] renderNormals = Array.Empty<float>(); // #127: the Render Graph's per-point normals
-        private float[] renderTangents = Array.Empty<float>(); // #128: Render Particle Tangent per point
-
-        // #128: the ribbon Render Graph's view, as the shared host adapter builds it: the camera position, Forward and a
-        // roll-free Right / Up (Right = Up x Forward; a view straight up or down uses Z as the up reference).
-        internal static Matrix4x4 RollFreeView(Vector3 position, Vector3 forward)
-        {
-            forward = forward.sqrMagnitude > 1e-24f ? forward.normalized : Vector3.forward;
-            var reference = Math.Abs(forward.y) > 0.999f ? Vector3.forward : Vector3.up;
-            // Unity's Vector3.Cross is the same formula as the effect space cross (X right, Y up, Z forward).
-            var right = Vector3.Cross(reference, forward).normalized;
-            var up = Vector3.Cross(forward, right);
-            var view = Matrix4x4.identity;
-            view.SetColumn(0, new Vector4(right.x, right.y, right.z, 0));
-            view.SetColumn(1, new Vector4(up.x, up.y, up.z, 0));
-            view.SetColumn(2, new Vector4(forward.x, forward.y, forward.z, 0));
-            view.SetColumn(3, new Vector4(position.x, position.y, position.z, 1));
-            return view;
-        }
         private readonly List<Vector3> vertices = new List<Vector3>();
         private readonly List<Vector2> uv = new List<Vector2>();
         private readonly List<Color> colors = new List<Color>();
         private readonly List<int> indices = new List<int>();
         private readonly int[] materialParameterPropertyIds;
+        private readonly double[] projection = new double[4];
         private readonly int ownerThread;
+        // Core's ribbon adapter of this draw in this scope: it keeps the trail history and the topology state.
+        private IntPtr adapter;
         private Material ownedMaterial;
         private bool disposed;
 
         internal LiberaFxRibbonRenderer(Transform parent, LiberaFxPreparedRibbon definition,
-            LiberaFxRibbonHistoryScope history,
             LiberaFxRenderStatisticsCounter statistics = null, Texture generatedTexture = null,
             bool generatedPremultiplied = false, bool generatedFields = false,
             Dictionary<string, LiberaFxProceduralResource> proceduralResources = null)
         {
-            if (!parent || definition == null || history == null)
+            if (!parent || definition == null)
             {
-                throw new ArgumentNullException("Ribbon requires a parent, definition and history scope.");
+                throw new ArgumentNullException("Ribbon requires a parent and a definition.");
             }
             this.definition = definition;
-            this.history = history;
             this.parent = parent;
             this.statistics = statistics;
             ownerThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
-            // Particle and Field topologies produce a varying strip count: start small, grow in Update.
-            var capacity = definition.particles ? 128 : definition.description.history ? definition.description.capacity : definition.points.Length;
-            points = new LiberaFxRibbonPoint[capacity];
-            nativeVertices = new SpriteVertex[capacity * 2];
-            nativeIndices = new uint[(capacity - 1) * 6];
-            if (definition.renderGraph != null) renderGraph = new LiberaFxRenderGraph(definition.renderGraph);
             materialParameterPropertyIds = new int[definition.materialParameterPropertyNames.Length];
             for (var index = 0; index < materialParameterPropertyIds.Length; index++)
             {
@@ -354,12 +177,14 @@ namespace LiberaFx.Unity
             Material createdMaterial = null;
             try
             {
+                using (var description = NativeRenderDescription.Describe(definition.description.renderConfiguration, true))
+                {
+                    var result = NativeRibbonAdapter.libera_ribbon_adapter_create(description.Handle, definition.description.draw, out adapter);
+                    if (result != NativeResult.Ok || adapter == IntPtr.Zero)
+                        throw new InvalidOperationException("Core could not create the Ribbon adapter: " + result);
+                }
                 createdMesh = new Mesh { name = "Ribbon", indexFormat = IndexFormat.UInt32 };
                 createdMesh.MarkDynamic();
-                vertices.Capacity = nativeVertices.Length;
-                uv.Capacity = nativeVertices.Length;
-                colors.Capacity = nativeVertices.Length;
-                indices.Capacity = nativeIndices.Length;
                 var activeMaterial = definition.material;
                 if (definition.useProceduralShader)
                 {
@@ -434,22 +259,12 @@ namespace LiberaFx.Unity
             {
                 DestroyOwned(createdMesh);
                 DestroyOwned(createdMaterial);
+                if (adapter != IntPtr.Zero) NativeRibbonAdapter.libera_ribbon_adapter_destroy(adapter);
+                adapter = IntPtr.Zero;
                 throw;
             }
             mesh = createdMesh;
             ownedMaterial = createdMaterial;
-            if (definition.particles)
-            {
-                try
-                {
-                    topology = new LiberaFxRibbonTopology(definition.topology, definition.topologyProgram, definition.sourceBytes, definition.field);
-                }
-                catch
-                {
-                    Dispose();
-                    throw;
-                }
-            }
         }
 
         internal void Update(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
@@ -459,40 +274,6 @@ namespace LiberaFx.Unity
                 disposed || !parent || host == null || double.IsNaN(time) || double.IsInfinity(time))
             {
                 throw new InvalidOperationException("Invalid Ribbon renderer state or time.");
-            }
-            var count = 0u;
-            if (definition.particles)
-            {
-                // Inputs are only width and tint (and material parameters).
-            }
-            else if (definition.description.history)
-            {
-                var p = Read(host, root, container, instance, "position");
-                var w = Read(host, root, container, instance, "pointWidth").x;
-                var c = Read(host, root, container, instance, "pointColor");
-                if (w < 0)
-                {
-                    throw new InvalidOperationException("Ribbon history width is negative.");
-                }
-                var sample = new LiberaFxRibbonPoint { x = p.x, y = p.y, z = p.z, width = w,
-                    r = c.x, g = c.y, b = c.z, a = c.w };
-                count = history.Sample(definition, time, sample, points);
-            }
-            else
-            {
-                Array.Copy(definition.points, points, points.Length);
-                count = (uint)points.Length;
-                for (var index = 0; index < points.Length; index++)
-                {
-                    if (index >= 4 && !definition.byId.ContainsKey("position" + index))
-                    {
-                        continue;
-                    }
-                    var p = Read(host, root, container, instance, "position" + index);
-                    points[index].x = p.x;
-                    points[index].y = p.y;
-                    points[index].z = p.z;
-                }
             }
             for (var index = 0; index < definition.materialInputs.Length; index++)
             {
@@ -507,96 +288,52 @@ namespace LiberaFx.Unity
                     propertyState.SetVector(materialParameterPropertyIds[index], matValue);
                 }
             }
-            var width = Read(host, root, container, instance, "width").x;
-            var tint = Read(host, root, container, instance, "tint");
-            if (width < 0)
-            {
-                throw new InvalidOperationException("Ribbon width multiplier is negative.");
-            }
-            for (var index = 0; index < count && !definition.particles; index++)
-            {
-                points[index].width = Checked(points[index].width * (double)width);
-                points[index].r = Checked(points[index].r * (double)tint.x);
-                points[index].g = Checked(points[index].g * (double)tint.y);
-                points[index].b = Checked(points[index].b * (double)tint.z);
-                points[index].a = Checked(points[index].a * (double)tint.w);
-            }
             // Ribbon points are in effect world; effect world is the host world under the coordinate
             // basis, never the owner's transform (an unconnected Draw Matrix is identity).
             var effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
-            var camera = Vector3.zero;
             // #128: a scope in another Render View faces the camera that draws that view.
             var viewCamera = LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, definition.camera);
-            var facing = definition.description.options.facing;
-            if (facing == 1)
+            var determinant = effectToWorld.determinant;
+            var invertible = !float.IsNaN(determinant) && !float.IsInfinity(determinant) && Math.Abs(determinant) >= 1e-12f;
+            if (definition.description.facing == 1)
             {
-                if (!viewCamera)
+                if (!viewCamera) throw new InvalidOperationException("Ribbon camera is unavailable.");
+                if (!invertible) throw new InvalidOperationException("Ribbon camera transform is singular.");
+            }
+            // The camera in effect world: position, back (toward the viewer) and the effect-space projection (#124: an
+            // orthographic projection faces every point along back).
+            var camera = new NativeRibbonCamera { structSize = (uint)sizeof(NativeRibbonCamera) };
+            camera.back[2] = 1;
+            if (viewCamera && invertible)
+            {
+                var inverse = effectToWorld.inverse;
+                var position = inverse.MultiplyPoint3x4(viewCamera.transform.position);
+                var back = inverse.MultiplyVector(-viewCamera.transform.forward).normalized;
+                if (definition.description.facing == 1 && !(back.sqrMagnitude > 0.5f))
+                    throw new InvalidOperationException("Ribbon camera direction is invalid.");
+                for (var lane = 0; lane < 3; lane++)
                 {
-                    throw new InvalidOperationException("Ribbon camera is unavailable.");
-                }
-                var determinant = effectToWorld.determinant;
-                if (float.IsNaN(determinant) || float.IsInfinity(determinant) || Math.Abs(determinant) < 1e-12f)
-                {
-                    throw new InvalidOperationException("Ribbon camera transform is singular.");
-                }
-                camera = effectToWorld.inverse.MultiplyPoint3x4(viewCamera.transform.position);
-                // #124: an orthographic camera faces every point along -Forward (facing 2: camera = that direction).
-                if (viewCamera.orthographic)
-                {
-                    facing = 2;
-                    var back = effectToWorld.inverse.MultiplyVector(-viewCamera.transform.forward).normalized;
-                    if (!(back.sqrMagnitude > 0.5f)) throw new InvalidOperationException("Ribbon camera direction is invalid.");
-                    camera = back;
+                    camera.position[lane] = Checked(position[lane]);
+                    if (back.sqrMagnitude > 0.5f) camera.back[lane] = back[lane];
                 }
             }
-            // #128: the Render Graph's view sits at the camera whatever the ribbon's facing (a Ribbon Facing node reads it).
-            var viewPosition = camera;
-            var viewForward = Vector3.forward;
-            if (viewCamera && Math.Abs(effectToWorld.determinant) >= 1e-12f)
+            LiberaGpuParticleRuntime.RenderProjection(viewCamera, effectToWorld, projection);
+            for (var lane = 0; lane < 4; lane++) camera.projection[lane] = projection[lane];
+            var scope = new NativeAdapterScope { kind = root ? 0u : 1u, instance = root ? 0 : instance };
+            if (!root)
             {
-                viewPosition = effectToWorld.inverse.MultiplyPoint3x4(viewCamera.transform.position);
-                viewForward = effectToWorld.inverse.MultiplyVector(viewCamera.transform.forward);
+                if (container == null || container.Length != 16) throw new InvalidOperationException("Ribbon scope container is invalid.");
+                for (var index = 0; index < 16; index++) scope.container[index] = container[index];
             }
-            float[] normals = null;
-            if (renderGraph != null && !definition.particles)
-                normals = EvaluateRenderGraph(host, root, container, instance, points, (int)count, null, viewPosition, viewForward, true);
-            // Core's options with this frame's facing and camera.
-            var options = definition.description.options;
-            options.facing = facing;
-            options.cameraX = Checked(camera.x);
-            options.cameraY = Checked(camera.y);
-            options.cameraZ = Checked(camera.z);
-            LiberaFxRibbonCounts counts;
-            if (definition.particles)
+            var updated = NativeRibbonAdapter.libera_ribbon_adapter_update(adapter, host.RuntimeHandle, ref scope, time, ref camera);
+            if (updated != NativeResult.Ok)
             {
-                // #92: particles in effect world: the Ribbon Draw's Draw Matrix x the producer's (identity unconnected).
-                var placement = ReadRows(host, root, container, instance, definition.drawRows) *
-                    ReadRows(host, root, container, instance, definition.sourceDrawRows);
-                // #127: the Render Graph replaces each strip point (already in effect world: identity context).
-                Func<LiberaFxRibbonPoint[], int, uint[], float[]> evaluate = renderGraph == null ? null
-                    : (strip, stripCount, starts) => EvaluateRenderGraph(host, root, container, instance, strip, stripCount, starts,
-                        viewPosition, viewForward, false);
-                counts = topology.Generate(host, root ? null : container, root ? 0 : instance, time, options,
-                    definition.ribbonMode, width, tint, ref nativeVertices, ref nativeIndices, placement, evaluate);
+                throw new InvalidOperationException("Ribbon geometry failed: " + updated);
             }
-            else
+            var read = NativeRibbonAdapter.libera_ribbon_adapter_geometry(adapter, out var nativeVertices, out var nativeIndices, out var counts);
+            if (read != NativeResult.Ok)
             {
-                var result = LiberaFxRibbonNative.libera_ribbon_generate_ribbon_normals(points, count, normals, ref options,
-                    definition.ribbonMode, nativeVertices, (uint)nativeVertices.Length, nativeIndices, (uint)nativeIndices.Length,
-                    out counts);
-                if (result == NativeResult.InsufficientWork)
-                {
-                    // A cross ribbon needs two strips.
-                    nativeVertices = new SpriteVertex[counts.vertices];
-                    nativeIndices = new uint[counts.indices];
-                    result = LiberaFxRibbonNative.libera_ribbon_generate_ribbon_normals(points, count, normals, ref options,
-                        definition.ribbonMode, nativeVertices, (uint)nativeVertices.Length, nativeIndices, (uint)nativeIndices.Length,
-                        out counts);
-                }
-                if (result != NativeResult.Ok)
-                {
-                    throw new InvalidOperationException("Ribbon geometry failed: " + result);
-                }
+                throw new InvalidOperationException("Ribbon geometry could not be read: " + read);
             }
             if (counts.vertices == 0 || counts.indices == 0)
             {
@@ -630,111 +367,6 @@ namespace LiberaFx.Unity
             submission.effectToWorld = effectToWorld;
             submission.enabled = true;
             statistics?.GeometryUpload(vertices.Count);
-        }
-
-        // A Draw Matrix from its four FloatX4 rows in the draw's scope; identity without rows.
-        private static Matrix4x4 ReadRows(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
-            ulong instance, byte[][] rows)
-        {
-            var matrix = Matrix4x4.identity;
-            if (rows == null) return matrix;
-            for (var row = 0; row < 4; row++)
-            {
-                var result = root ? host.ReadRootValue(rows[row], out var value)
-                    : host.ReadChildValue(container, instance, rows[row], out value);
-                if (result != NativeResult.Ok || value.ComponentCount != 4)
-                    throw new InvalidOperationException("Ribbon Draw Matrix read failed: " + result);
-                matrix.SetRow(row, new Vector4(Checked(value.X), Checked(value.Y), Checked(value.Z), Checked(value.W)));
-            }
-            return matrix;
-        }
-
-        // Places each point with the Render Graph, in the ribbon's own space (as the points): the Draw
-        // Matrix rows are its context and the view sits at the camera. Outputs replace position, width and color.
-        readonly double[] renderProjection = new double[4];
-
-        // #127: target is the list / history points (drawContext: the Draw Matrix rows are the context) or a topology's
-        // strip points (already in effect world: identity). Returns the per-point normals, null without a normal output.
-        // starts (#128): the first point of each strip (null: one strip), for each point's Tangent.
-        private unsafe float[] EvaluateRenderGraph(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
-            ulong instance, LiberaFxRibbonPoint[] target, int count, uint[] starts, Vector3 camera, Vector3 forward, bool drawContext)
-        {
-            var draw = Matrix4x4.identity;
-            if (definition.drawRows != null && drawContext)
-            {
-                for (var row = 0; row < 4; row++)
-                {
-                    var result = root ? host.ReadRootValue(definition.drawRows[row], out var value)
-                        : host.ReadChildValue(container, instance, definition.drawRows[row], out value);
-                    if (result != NativeResult.Ok || value.ComponentCount != 4)
-                        throw new InvalidOperationException("Ribbon Draw Matrix read failed: " + result);
-                    draw.SetRow(row, new Vector4(Checked(value.X), Checked(value.Y), Checked(value.Z), Checked(value.W)));
-                }
-            }
-            var view = RollFreeView(camera, forward);
-            renderGraph.SetContext(draw, 1);
-            if (renderTangents.Length < count * 3) renderTangents = new float[count * 3];
-            var stripCount = starts == null ? 1 : starts.Length;
-            for (var strip = 0; strip < stripCount; strip++)
-            {
-                var first = starts == null ? 0 : (int)starts[strip];
-                var end = starts == null || strip + 1 >= stripCount ? count : (int)starts[strip + 1];
-                if (first > end || end > count) throw new InvalidOperationException("Ribbon strips are invalid.");
-                if (end == first) continue;
-                var part = new LiberaFxRibbonPoint[end - first];
-                Array.Copy(target, first, part, 0, end - first);
-                var tangents = new float[part.Length * 3];
-                var result = LiberaFxRibbonNative.libera_ribbon_tangents(part, (uint)part.Length, tangents);
-                if (result != NativeResult.Ok) throw new InvalidOperationException("Ribbon tangents failed: " + result);
-                Array.Copy(tangents, 0, renderTangents, first * 3, tangents.Length);
-            }
-            // #124: the ribbon's camera projection (effect space), the default without a camera.
-            LiberaGpuParticleRuntime.RenderProjection(LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, definition.camera), host.CoordinateBasis.EffectToHostMatrix(), renderProjection);
-            renderGraph.SetView(view, renderProjection);
-            renderGraph.SetQuality(host.HostQuality);
-            if (renderParticles.Length < count) renderParticles = new NativeRenderParticle[count];
-            if (renderOutputs.Length < count * renderGraph.Stride) renderOutputs = new double[count * renderGraph.Stride];
-            for (var index = 0; index < count; index++)
-            {
-                var p = target[index];
-                var particle = new NativeRenderParticle { id = (ulong)index };
-                particle.orientation[3] = 1;
-                particle.position[0] = p.x; particle.position[1] = p.y; particle.position[2] = p.z;
-                particle.color[0] = p.r; particle.color[1] = p.g; particle.color[2] = p.b; particle.color[3] = p.a;
-                particle.size[0] = p.width; particle.size[1] = p.width;
-                for (var lane = 0; lane < 3; lane++) particle.tangent[lane] = renderTangents[index * 3 + lane];
-                renderParticles[index] = particle;
-            }
-            renderGraph.Evaluate(renderParticles, count, null, 0, renderOutputs);
-            int position = renderGraph.Require("position", 3), size = renderGraph.Require("size", 2), color = renderGraph.Require("color", 4);
-            var normal = renderGraph.Optional("normal", 3);
-            float[] normals = null;
-            if (normal >= 0)
-            {
-                if (renderNormals.Length < count * 3) renderNormals = new float[count * 3];
-                normals = renderNormals;
-            }
-            for (var index = 0; index < count; index++)
-            {
-                var o = index * renderGraph.Stride;
-                var width = Checked(renderOutputs[o + size]);
-                if (width < 0) throw new InvalidOperationException("Ribbon Render Graph width is negative.");
-                for (var lane = 0; normals != null && lane < 3; lane++) normals[index * 3 + lane] = Checked(renderOutputs[o + normal + lane]);
-                target[index] = new LiberaFxRibbonPoint
-                {
-                    x = Checked(renderOutputs[o + position]), y = Checked(renderOutputs[o + position + 1]),
-                    z = Checked(renderOutputs[o + position + 2]), width = width,
-                    r = Checked(renderOutputs[o + color]), g = Checked(renderOutputs[o + color + 1]),
-                    b = Checked(renderOutputs[o + color + 2]), a = Checked(renderOutputs[o + color + 3])
-                };
-            }
-            return normals;
-        }
-
-        private Vector4 Read(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
-            ulong instance, string id)
-        {
-            return ReadInput(host, root, container, instance, definition.byId[id]);
         }
 
         private static Vector4 ReadInput(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
@@ -800,8 +432,8 @@ namespace LiberaFx.Unity
                 return;
             }
             disposed = true;
-            topology?.Dispose();
-            renderGraph?.Dispose();
+            if (adapter != IntPtr.Zero) NativeRibbonAdapter.libera_ribbon_adapter_destroy(adapter);
+            adapter = IntPtr.Zero;
             submission?.Dispose();
             DestroyOwned(mesh);
             DestroyOwned(ownedMaterial);

@@ -227,8 +227,10 @@ namespace LiberaFx.Unity
         public double maxAge;
         public fixed byte source[16];
         public fixed byte sourceDrawRows[64];
-        public LiberaFxRibbonOptions options;
-        public LiberaFxRibbonTopologyDesc topology;
+        // LiberaRibbonOptions starts with facing and uvMode; the rest of the options and the topology are Core's (the
+        // ribbon adapter reads them).
+        public uint facing, uvMode;
+        public fixed byte optionsAndTopology[152];
     }
 
     internal static unsafe class NativeDescriptions

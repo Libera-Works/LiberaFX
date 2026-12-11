@@ -136,7 +136,7 @@ namespace LiberaFx.Unity
                     case NativeDescriptions.DrawSprite: particles.Add(ResolveCpuSprite(description, draw)); break;
                     case NativeDescriptions.DrawMetaball: particles.Add(ResolveCpuMetaball(description, draw, own)); break;
                     case NativeDescriptions.DrawModel: particles.Add(ResolveCpuModel(description, draw, own)); break;
-                    case NativeDescriptions.DrawRibbon: nodes.Add(RibbonNode(description, draw, own)); break;
+                    case NativeDescriptions.DrawRibbon: nodes.Add(RibbonNode(description, draw, own, bytes)); break;
                     default: nodes.Add(DebugNode(description, draw)); break;
                 }
             }
@@ -239,7 +239,7 @@ namespace LiberaFx.Unity
         }
 
         private unsafe LiberaFxRenderNodePayload RibbonNode(NativeRenderDescription description, DescribedDraw draw,
-            LiberaFxGeneratedRenderTexturePayload[] generated)
+            LiberaFxGeneratedRenderTexturePayload[] generated, byte[] renderConfiguration)
         {
             var native = new NativeDrawRibbon { structSize = (uint)sizeof(NativeDrawRibbon) };
             NativeDescriptions.Require(NativeDescriptions.libera_render_description_draw_ribbon(description.Handle, draw.index, ref native),
@@ -254,17 +254,10 @@ namespace LiberaFx.Unity
                 materials = draw.materials, textures = draw.textures, inputs = draw.inputs,
                 generatedTextures = generated,
                 sort = draw.sort,
+                // Core builds the strip (libera_ribbon_adapter_create from this description and draw index).
                 ribbon = new LiberaFxRibbonDescription
                 {
-                    history = native.history != 0, particles = native.particles != 0, crossRibbon = native.crossRibbon != 0,
-                    capacity = (int)native.capacity, field = native.field, maxAge = native.maxAge,
-                    sourceNodeId = NativeDescriptions.Guid(native.source), sourceBytes = NativeDescriptions.Bytes(native.source),
-                    sourceDrawRows = native.hasSourceDrawRows != 0 ? NativeDescriptions.Rows(native.sourceDrawRows, 4) : null,
-                    drawRows = draw.drawRows,
-                    options = native.options, topology = native.topology,
-                    points = description.Values<LiberaFxRibbonPoint>(draw.index, NativeDescriptions.ListRibbonPoints),
-                    program = native.particles != 0 ? description.Values<byte>(draw.index, NativeDescriptions.ListRibbonProgram) : null,
-                    renderGraph = description.RenderGraph(draw.index)
+                    facing = native.facing, renderConfiguration = renderConfiguration, draw = draw.index
                 }
             };
         }
