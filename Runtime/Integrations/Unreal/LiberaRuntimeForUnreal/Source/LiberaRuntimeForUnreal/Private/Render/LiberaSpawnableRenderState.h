@@ -45,6 +45,8 @@ public:
         int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;
     void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
+    // #88 (tests): every particle-topology Ribbon Draw's vertices (as floats, in draw order) and where they were built.
+    void GetTopologyRibbons(TArray<float>& vertices, int64& computeUpdates, int64& cpuUpdates, int32& lastFallback) const;
     // #130 / #133 (LiberaSpawnableRenderPlacement.cpp): every scene primitive's sort keys and bounds.
     void GetPrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const;
     // #135 (LiberaSpawnableRenderVisibility.cpp): render data builds and skips summed over every renderer card.

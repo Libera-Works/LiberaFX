@@ -7,6 +7,7 @@
 #include "liberafx/host/LbRibbonAdapter.h"
 #include "liberafx/LbDrawDescription.h"
 #include "LiberaDrawPlacement.h"
+#include "Gpu/LiberaGpuTopologyCompute.h"
 
 class AActor;
 class UTexture;
@@ -77,6 +78,9 @@ public:
     int32 Field() const { return definition_.native.field; }
     FGuid ParticleSystem() const;
     void ResetTopology() { geometry_.reset(); }
+    // #88: where the last update built the topology (tests and diagnostics).
+    const liberafx::ribbon_adapter::TopologyStatus& TopologyStatus() const { return geometry_.topologyStatus(); }
+    const liberafx::ribbon_adapter::Geometry& Geometry() const { return geometry_; }
     void SetOwnerPresentation(const FTransform& worldTransform, bool visible);
     void SetTexture(UTexture* texture, FName textureParameter = FName(TEXT("Texture")));
     uint64 GetSubmittedBytes() const;
@@ -94,6 +98,8 @@ private:
     explicit FLiberaRibbonRenderer(const FLiberaRibbonDefinition& definition);
     FLiberaRibbonDefinition definition_;
     liberafx::ribbon_adapter::Geometry geometry_;
+    TUniquePtr<FLiberaGpuTopologyCompute> topologyCompute_; // #88 ComputeOnly with compute available
+    uint32 lastTopologyFallback_ = LIBERA_TOPOLOGY_FALLBACK_NONE;
     TStrongObjectPtr<UMaterialInstanceDynamic> materialInstance_;
     FGeometryUploadBuffer geometryUploadBuffers_[2];
     int32 nextGeometryUploadBuffer_ = 0;

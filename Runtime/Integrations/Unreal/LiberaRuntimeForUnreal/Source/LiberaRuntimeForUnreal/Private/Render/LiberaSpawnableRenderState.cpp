@@ -398,6 +398,27 @@ void FLiberaSpawnableRenderState::ClearPreviewDebugDraw()
     for (auto& instance : Impl->Instances) instance->Debug.Reset();
 }
 
+void FLiberaSpawnableRenderState::GetTopologyRibbons(TArray<float>& vertices, int64& computeUpdates, int64& cpuUpdates,
+    int32& lastFallback) const
+{
+    vertices.Reset();
+    computeUpdates = cpuUpdates = 0;
+    lastFallback = 0;
+    for (const auto& instance : Impl->Instances)
+        for (const auto& plane : instance->Ribbons)
+        {
+            if (!plane->UsesParticles()) continue;
+            const auto& status = plane->TopologyStatus();
+            computeUpdates += int64(status.computeUpdates);
+            cpuUpdates += int64(status.cpuUpdates);
+            if (status.fallback) lastFallback = int32(status.fallback);
+            const auto& geometry = plane->Geometry();
+            const auto count = geometry.counts().vertices;
+            const auto* floats = reinterpret_cast<const float*>(geometry.vertices().data());
+            vertices.Append(floats, int32(count * (sizeof(LiberaSpriteVertex) / sizeof(float))));
+        }
+}
+
 void FLiberaSpawnableRenderState::GetNativeRenderSubmissionStats(int32& logicalRenderObjects,
     int32& nativePrimitives, int32& opaqueBatches, int32& cpuParticleBatches,
     int32& liveCpuParticles, int32& allocatedInstanceCapacity, uint64& submittedBytes) const

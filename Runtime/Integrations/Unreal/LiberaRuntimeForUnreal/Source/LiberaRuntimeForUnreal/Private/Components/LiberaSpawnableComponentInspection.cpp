@@ -344,6 +344,15 @@ void ULiberaSpawnableComponent::GetNativeRenderSubmissionStats(int32& logicalRen
     }
 }
 
+void ULiberaSpawnableComponent::GetTopologyRibbons(TArray<float>& vertices, int64& computeUpdates, int64& cpuUpdates,
+    int32& lastFallback) const
+{
+    vertices.Reset();
+    computeUpdates = cpuUpdates = 0;
+    lastFallback = 0;
+    if (RenderState) RenderState->GetTopologyRibbons(vertices, computeUpdates, cpuUpdates, lastFallback);
+}
+
 void ULiberaSpawnableComponent::UpdateOwnerPresentation()
 {
     check(IsInGameThread());

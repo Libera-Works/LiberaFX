@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "LiberaRuntimeTypes.h"
+#include "LiberaTopologySettings.h"
 #include <memory>
 #include <cstddef>
 #include <cstdint>
@@ -365,6 +366,12 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime", meta = (ClampMin = "1"))
     int32 EventCapacity = 128;
 
+    // #88: where this effect's CPU particle topologies are built (applies from the next Play).
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance")
+    ELiberaTopologyBackendChoice TopologyBackend = ELiberaTopologyBackendChoice::ProjectDefault;
+    // The backend the playing host was created with (Parent when nothing plays).
+    UFUNCTION(BlueprintPure, Category = "Libera Runtime|Performance")
+    ELiberaTopologyBackend GetTopologyBackendInUse() const;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance")
     bool bUsePreparedHosts = true;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "1024"))
@@ -565,6 +572,8 @@ public:
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;
     void UpdateOwnerPresentation();
     void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
+    /** #88 (tests): the particle-topology Ribbon Draws' vertices as floats, and how many updates ran on compute / CPU. */
+    void GetTopologyRibbons(TArray<float>& vertices, int64& computeUpdates, int64& cpuUpdates, int32& lastFallback) const;
     void GetNativePrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const;
     /** #135: render data builds and skips (draws not rendered last frame) summed over every renderer card. */
     void GetDrawVisibility(int64& builtFrames, int64& skippedFrames, int32& skippingDraws) const;

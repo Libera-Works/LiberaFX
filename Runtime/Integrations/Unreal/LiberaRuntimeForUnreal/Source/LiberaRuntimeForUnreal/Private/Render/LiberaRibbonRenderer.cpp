@@ -116,6 +116,18 @@ bool FLiberaRibbonRenderer::Create(ULiberaSpawnableComponent& owner,
         dynamic->SetTextureParameterValue(textureParameter, texture);
     }
     renderer->materialInstance_.Reset(dynamic);
+    // #88: the host's topology backend; ComputeOnly runs a CPU particle topology on the GPU topology kernels.
+    if (definition.native.particles && owner.GetTopologyBackendInUse() == ELiberaTopologyBackend::ComputeOnly)
+    {
+        renderer->geometry_.setTopologyBackend(LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY);
+        if (FLiberaGpuTopologyCompute::IsAvailable())
+        {
+            renderer->topologyCompute_ = MakeUnique<FLiberaGpuTopologyCompute>();
+            auto* compute = renderer->topologyCompute_.Get();
+            renderer->geometry_.setTopologyCompute([compute](const LiberaTopologyComputeFrame& frame,
+                LiberaTopologyComputeReadback& readback) { return compute->Run(frame, readback); });
+        }
+    }
     renderer->primitive_ = MakeUnique<FLiberaNativeRibbonPrimitive>();
     renderer->primitive_->Placement = definition.placement;
     if (!renderer->primitive_->Create(owner, dynamic, worldTransform))
@@ -200,6 +212,14 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
     ReadLiberaQualitySnapshot(GFrameCounter, quality);
     geometry_.setQuality(quality);
     const auto result = geometry_.update(definition_.native, history, reader, time, camera, particleReader);
+    // #88: say once when a ComputeOnly topology runs on the CPU, and why.
+    if (const auto fallback = geometry_.topologyStatus().fallback; fallback != lastTopologyFallback_)
+    {
+        lastTopologyFallback_ = fallback;
+        if (fallback != LIBERA_TOPOLOGY_FALLBACK_NONE)
+            UE_LOG(LogTemp, Warning, TEXT("Libera Ribbon Draw %s: ComputeOnly topology runs on the CPU (reason %u: %s)."),
+                *definition_.nodeId.ToString(), fallback, UTF8_TO_TCHAR(libera_topology_fallback_name(fallback)));
+    }
     if (result != LIBERA_OK)
     {
         error = FString::Printf(TEXT("Ribbon native evaluation failed: %d."), result);

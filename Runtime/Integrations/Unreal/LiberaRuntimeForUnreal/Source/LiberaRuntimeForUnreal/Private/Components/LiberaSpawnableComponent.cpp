@@ -228,6 +228,13 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     options.eventCapacity = static_cast<std::size_t>(FMath::Max(1, EventCapacity));
     options.instructionBudget = static_cast<std::size_t>(FMath::Max(1, InstructionBudget));
     ApplyLiberaRuntimeProfile(options);
+    {
+        auto backend = GetDefault<ULiberaTopologySettings>()->TopologyBackend;
+        if (TopologyBackend == ELiberaTopologyBackendChoice::Parent) backend = ELiberaTopologyBackend::Parent;
+        if (TopologyBackend == ELiberaTopologyBackendChoice::ComputeOnly) backend = ELiberaTopologyBackend::ComputeOnly;
+        options.topologyBackend = backend == ELiberaTopologyBackend::ComputeOnly ? liberafx::TopologyBackend::ComputeOnly
+                                                                                 : liberafx::TopologyBackend::Parent;
+    }
     auto host = liberafx::host::PlaybackHost{};
     const auto registry = LiberaNativeNodeSnapshot();
     const auto projectNodes = registry->ProjectDescriptors();
@@ -632,6 +639,11 @@ void ULiberaSpawnableComponent::TickComponent(float deltaTime, ELevelTick tickTy
 bool ULiberaSpawnableComponent::SharedFrameIsCurrent(liberafx::SpawnableHost* host,uint64 generation) const
 {
     return NativeHost.Get()==host && HostGeneration==generation && bIsPlaying && !bForceTerminated && !DebugState;
+}
+ELiberaTopologyBackend ULiberaSpawnableComponent::GetTopologyBackendInUse() const
+{
+    return NativeHost && NativeHost->topologyBackend() == liberafx::TopologyBackend::ComputeOnly
+        ? ELiberaTopologyBackend::ComputeOnly : ELiberaTopologyBackend::Parent;
 }
 bool ULiberaSpawnableComponent::UsesPreparedStorage() const
 {
