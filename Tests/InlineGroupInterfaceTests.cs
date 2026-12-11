@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
@@ -129,6 +130,16 @@ internal static class InlineGroupInterfaceTests
     private static void Drag(Control control, Window window, Point start, Vector delta)
     {
         var handle = window.TryGetPlatformHandle()!.Handle;
+        // Input hit testing reads the rendered scene, which trails layout until the next frame is committed.
+        // A canvas rebuilt by Undo can be laid out but not yet rendered; a click sent then lands on what was
+        // drawn before. Wait until the press point reaches the control itself.
+        var target = control.TranslatePoint(start, window)!.Value;
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (window.InputHitTest(target) is not Visual hit || !(hit == control || control.IsVisualAncestorOf(hit)))
+        {
+            Require(waited.Elapsed < TimeSpan.FromSeconds(5), "The control never became the hit target of its press point.");
+            Pump(window);
+        }
         var from = Position(start);
         var to = Position(start + delta);
         SendMessage(handle, 0x0200, 0, from);
