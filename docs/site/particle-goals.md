@@ -37,6 +37,8 @@ Add **Spring** to Update and wire its **Acceleration** into **Integrate Motion â
 
 Spring stays stable at high stiffness and low frame rates. When it is the only force, its **Velocity** output is the particle's next velocity: wire it straight to Particle Stage Output's Velocity.
 
+Add a World Field force to the Spring to let a character scatter or gather particles that settle back home when it leaves: see [Actor Field](fields.md#actor-field-characters-that-push-effects) and the `FieldActorSwarm` sample.
+
 ## Arrive on time
 
 ![Particle Goals curves: Spring damping ratios (0.3 wobble, 1.0 smooth, 2.2 slow) and Arrive easing to Target at Arrival Time](images/diagrams/particle-goals-curves.png)

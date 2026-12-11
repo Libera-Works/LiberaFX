@@ -80,6 +80,15 @@ graph or assuming hidden behavior.
     Influence = particles ÷ `fullDensity`. A CPU system is read 1 frame late;
     a GPU system is read back 2–3 frames late (the node shows ~KB/frame).
     Samples FieldParticleVortex, FieldParentExplosion.
+  - Collect External Shapes (`WorldFieldCollectExternal`) reads the shapes a
+    game's Libera Field Source registers (Actor Field): `push` 0 Out (negative
+    `strength` pulls in) or 1 Around (turns around the shape's up axis); each
+    shape multiplies `strength` by its own Strength. The World Field node's
+    **Channels** output (Float4, GPU `worldField("Name:channels", p)`) is the
+    four values the game set on the nearest shape. Bones, ignored effects and
+    Enabled are set on the engine component, not in the graph. A Local Field
+    graph cannot collect external shapes. Sample FieldActorSwarm (with Spring
+    to Home).
   - A Simulation Field can be baked: `libera_field_bake` (node id) runs the
     effect for the node's `bakeSeconds`, stores the grid (`bakedData`) and sets
     `playBaked`; `clear=true` removes it. Something must read the field while

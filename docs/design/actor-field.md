@@ -79,9 +79,10 @@ The engines only turn their objects into shapes each frame and decide when a sha
 
 ## 5. Verification
 
-- .NET `--world-fields` (`ExternalShapeChannels`): through the C ABI, per-shape strength, Channels, Around, ignored hosts and the validation errors, against the formulas above; compiler rows (Push → force mode 0 / 2, Channels lowering).
-- Fixture `--world-field-fixtures`: the Pebble also carries a GPU particle that reads the Hand (`field-glue-gpu.txt`, expected CPU values written by the fixture writer). Engines compare GPU with CPU (`Libera.Runtime.FieldGlue`, `LiberaFieldGlueVerification`, `field_glue_smoke.gd`): Force (Around), Channels and Influence of the same shape.
-- Samples: `FieldActorSwarm` (attract, repel, around, with Spring home), checked in `--world-fields` (`FieldSamples`): with a shape near, each swarm moves as its push says; when it is removed, the Spring brings the swarm home.
+- Native ctest `liberafx_world_field_write_tests` (`actorShapes`): strength product, Around direction and its zero on the axis, nearest Channels, the 24-word pack with word 21 = Around, an ignored instance, Max combine by w·|s|.
+- .NET `--world-fields` (`ActorFields`, `Tests/WorldFieldTests.Actor.cs`): compiler rows (Push → force mode 0 / 2, Push 2 rejected, selector 27); through the C ABI the Pebble / Spinner readers get strength × weight, Around = axis × normal, Channels from the nearest shape, a shape that ignores one host and still pushes another, and the rejections (unknown host handle, non-finite strength or Channels).
+- Fixture `--world-field-fixtures`: the Pebble effect also carries the CPU **Spinner** (Spin: Push Around, radius 2, strength 2) and a GPU particle at the same place reading Spin on the GPU (`field-actor.txt` names both). The engines (`Libera.Runtime.FieldGlue`, `LiberaFieldGlueVerification`, `field_glue_smoke.gd`) set the Hand's strength 0.5 and Channels (0.1, 0.2, 0.3, 0.4) and check: CPU Around push |0.75| perpendicular to the way to the Hand, Channels x 0.1; GPU force, influence 0.75 and Channels x / w equal to the CPU within 1e-4; then Ignored effects, a bone (Unreal: a Static Mesh socket of the attach parent, and a missing bone registers nothing; Unity: a Transform; Godot: a Skeleton3D bone) and Enabled.
+- Sample `FieldActorSwarm` (Scatter Out, Gather Out with negative strength, Circle Around, all with a Spring to Home), checked in `ActorFields`: a player shape at Scatter's center spreads it (0.77 → 2.07 mean distance after 0.5 s), one at Gather's center draws it in (0.77 → 0.14), and 10 s after both are removed Scatter is back at its rest spread.
 
 ## 6. Decisions (2026-12-12)
 

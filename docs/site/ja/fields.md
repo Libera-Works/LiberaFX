@@ -38,7 +38,7 @@ translation_url: /fields/
 | **Collect Libera Particles** | タグが合うすべてのエフェクトのパーティクルを毎フレーム集めます。**Radius** は影響が届く距離です。**Shape** を 1 にすると、システムごとのパーティクルをトレイルのようにリボンでつなぎます。**入ったものを覚える** をオンにすると、**中心（Offset）** から Radius 以内に入ったパーティクルを、いつ・何番目に入ったかとともに記録します。外に出て **忘れるまで** の秒数が過ぎたものは忘れます。 |
 | **Primitive Field** | 近くのものを押す形（球・箱・カプセル）の Field を、選んだタグ付きで世界に置きます。[Field を公開する](#publish-a-field)を参照してください。 |
 | **Collect Libera Fields** | ほかのエフェクトが公開した、タグが合う Field を集めます。**合成**で複数の Field の混ぜ方を選びます。**足す**は力を足し合わせ（Influence は最も強いもの）、**最も強いもの**・**最も弱いもの**はそれだけを使います。どのエフェクトが先に公開しても結果は同じです。 |
-| **Collect External Shapes** | ゲーム側が **Libera Field Source** で登録した形（球、カプセル、箱。タグと速度つき）を集めます。[ゲーム側からの Field](#fields-from-the-game)を参照してください。 |
+| **Collect External Shapes** | ゲーム側が **Libera Field Source** で登録した形（球、カプセル、箱。タグ、速度、強さ、4 つの Channels つき）を集めます。**Push** の **外へ** は一番近い形から外へ押し（Strength を負にすると引き寄せます）、**まわりを回る** は形の上向きの軸のまわりを回します。[ゲーム側からの Field](#fields-from-the-game)を参照してください。 |
 | **Collect Libera Fluids** | タグが合うすべてのエフェクトの Fluid 2D・Fluid 3D のシミュレーションを集めます。流れでほかのシステムのパーティクルを運べます。[流体を Field として読む](#fluids-as-fields)を参照してください。 |
 
 **Match** では、タグのどれかが合えばよいか、すべて合う必要があるか、どれも合わないものを集めるかを選びます。**Exclude this effect**（自分を除く）は最初からオンです。プレビューのようにエフェクトを単体で再生すると自分しか見えないので、自分のパーティクルで試すときはオフにします。
@@ -124,6 +124,7 @@ CPU Particle の生成・更新ステージに **World Field** を置き、フ�
 | **Count** | Radius 以内にある元の数。 |
 | **Force** | 集めた Field（と残る風）の押す力を合わせたもの。Velocity に足すとパーティクルが押されます。 |
 | **Velocity** | Collect External Shapes で、一番近い形の速度。手の動きでパーティクルを引きずるときなどに使います。Simulation Field では、その場所の空気の速度。Collect Libera Fluids では、その場所の流体の速度。 |
+| **Channels** | Collect External Shapes で、ゲームが一番近い形に設定した 4 つの値（Vector4。溜め量やチームの色など）。 |
 | **Along**・**Tangent** | リボン形のフィールドで、リボンに沿った 0〜1 の位置とその向き。 |
 | **Captured**・**Time Since Captured**・**Capture Order** | 覚えるフィールドで、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
 
@@ -166,6 +167,19 @@ GPU Particle のカーネルで次のように使います。
 
 ゲームは **Libera Field Source**（球・カプセル・箱を **Tags** 付きで登録し、**Collect External Shapes** で集める）と **Libera Field Receiver**（一致する **Tags** の Field を読み、必要に応じて剛体を **Force Scale** で押す。読むだけなら 0 にする）の 2 つのコンポーネント／ノードで World Field とやり取りします。**Also push engine physics** をオンにした Field は、Receiver なしで範囲内の剛体を押します。コンポーネントのクラス名やクエリ API などの詳細は [SDK・ランタイムの詳細](engine-integration.md) を参照してください。
 
+### Actor Field：キャラクターがエフェクトを押す {#actor-field-characters-that-push-effects}
+
+キャラクターに Field Source を付けると *Actor Field* になります。エフェクトは Field と同じようにキャラクターに反応します。
+
+- **Bones**：ボーンを並べます（Unreal：付けたコンポーネントのボーンかソケット。Unity：Transform。Godot：Skeleton3D のボーン。既定は一番近い親の Skeleton3D）。毎フレーム、ボーンごとに 1 つの形を置きます（両手に 1 つずつなど）。ボーンがなければ自分の位置に置きます。
+- **Strength** は、読む側の Collect External Shapes の Strength に掛かります。ゲームから手の力を強めたり弱めたりできます（0 でも Distance、Velocity、Channels は読めます）。
+- **Channels** はゲームが設定する 4 つの数です。エフェクトは一番近い形の値を World Field の **Channels** 出力で読みます（GPU は `worldField("Name:channels", position)`）。
+- **Ignored effects**：このソースを見ないエフェクト（プレイヤー自身のオーラなど）。ほかのエフェクトは見ます。
+- **Enabled** をオフにすると（Unity はコンポーネントの有効チェック）、オンに戻すまで形を消します。
+- エフェクト側では **Push** で **外へ**（形から外へ。Strength を負にすると引き寄せ）か **まわりを回る**（形の上向きの軸のまわりを渦のように回り、粒がキャラクターを取り巻く。Strength が正なら上から見て時計回り）を選びます。粒の Home への **Spring** と組み合わせると（[目標へ向かわせる](particle-goals.md#spring-back-home)）、キャラクターが離れたあと粒が元に戻ります。
+
+CPU と GPU のパーティクルは同じ値を読みます。Local Field は外部の形を集めません。World Field グラフを使ってください。
+
 ## フィールドから線を作る
 
 **World Topology** カードでは、World Field が集めたもの（たとえばフィールドが覚えたパーティクル）から点と線を作り、Ribbon Draw で描けます。[Topology・リボン](particle-topology.md)を参照してください。
@@ -176,6 +190,7 @@ GPU Particle のカーネルで次のように使います。
 - `FieldFluidCarry.lfxproj`：Fluid 3D の煙が `Libera.Smoke` として World Field に書き込みます。**Wind**（Collect Libera Fluids、自分も含む）がその流れを読み、CPU の砂ぼこりは Wind を力として受けるので、煙と一緒に昇って渦を巻きます。エンジンで再生してください。
 - `FieldExplosion.lfxproj`：**Blast** が 0.15 秒だけ外へ押し（時間は**一瞬**）、ゲームの剛体を 1 回押し、押す力を 1.5 秒空気に残します。砂ぼこりは **Air** で `Libera.Wind` の Field をすべて読むので、爆発の後も流れ続けます。
 - `FieldImplodeExplode.lfxproj`：**Gather** が半径 4 m の球の上の砂ぼこりを 0.6 秒引き寄せ、続いて **Shock**（Delay 0.6、Growth 12、Shell 1.5）が広がる衝撃波で外へ飛ばします。
+- `FieldActorSwarm.lfxproj`：3 つの群れが `Libera.Player` タグの **Libera Field Source** に反応します。**Scatter**（外へ）は逃げ、**Gather**（外へ、Strength が負）は寄り、**Circle**（まわりを回る）はプレイヤーを取り巻きます。Home への Spring で、プレイヤーが離れると群れは元に戻ります。ソースの Channels の x で明るくなります。プレビューにはプレイヤーがいません。
 - `FieldPlasmaBall.lfxproj`：ガラス玉の表面を火花が走り、World Topology グラフが中心から各火花へ放電の線を引きます。プレイヤーの手に `Libera.Hand` タグの **Libera Field Source** を付けると、押す強さを負にした **Collect External Shapes** が火花と線を手へ引き寄せます。プレビューには手がありません。
 - `FieldParticleVortex.lfxproj`：**Spin** が青い **Swarm** を +Y のまわりに回します。**Stream** は Swarm の速度の Particle Field で、オレンジの **Dust** は Stream だけを読むので、近くの火の粉といっしょに回り、火の粉が通らないところでは止まったままです。
 - `FieldParentExplosion.lfxproj`：ルートの **Blast** の火の粉から作る Local の Particle Field **Wake** を、Spawnable Group の **Debris** が読みます。親の爆発の火の粉が通ったところだけ、がれきが外へ押し流されます。

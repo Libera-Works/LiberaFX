@@ -744,3 +744,32 @@ Engine-specific packages (#97)
 LIBERA FX writes one package per target engine: Name.unreal.lfxp, Name.unity.lfxp,
 Name.godot.lfxp. They differ only in their asset references. Use Name.godot.lfxp; a package
 exported for another engine is refused on import with a message naming that engine.
+
+World Fields in the game: LiberaFieldSource and LiberaFieldReceiver
+--------------------------------------------------------------------
+LiberaFieldSource (Node3D) registers a shape with the shared effect world every
+frame; effects collect it with Collect External Shapes by its tags:
+  tags (PackedStringArray, such as Libera.Hand.Left), shape (0 sphere,
+  1 capsule along local Y, 2 box), radius, height (capsule, caps included),
+  box_size, enabled (false removes its shapes), strength (multiplies the readers'
+  Strength), channels (Vector4, read as the World Field Channels output from the
+  nearest shape; GPU worldField("Name:channels", p)), bones (PackedStringArray of
+  bone names: one shape per bone, posed every frame) with skeleton (NodePath to a
+  Skeleton3D; empty = the nearest parent Skeleton3D), and ignored_effects
+  (Array[NodePath] of LiberaEffectPlayer nodes that do not see this source).
+  A missing bone registers nothing. The third axis of every shape is local Y
+  (Push Around turns around it).
+
+    var hand := LiberaFieldSource.new()
+    hand.tags = PackedStringArray(["Libera.Hand.Right"])
+    hand.radius = 0.15
+    hand.bones = PackedStringArray(["RightHand", "LeftHand"])
+    hand.ignored_effects = [hand.get_path_to($PlayerAura)]
+    $Player/Skeleton3D.add_child(hand)
+
+LiberaFieldReceiver (Node3D) reads the published Fields matching its tags (match:
+any / all / none, combine: add / strongest / weakest) at its position (query_at(position) returns a Dictionary: influence, inside, distance,
+count, direction, nearest, force) and, under a RigidBody3D, pushes it by
+force x force_scale (0 only reads). Fields with "Also push engine physics" push
+every RigidBody3D within reach without a Receiver.
+See docs/site/fields.md (Fields from the game, Actor Field).

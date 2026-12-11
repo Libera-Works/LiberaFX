@@ -3469,10 +3469,10 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfield"></span>
 #### World Field
 
-`CpuParticleWorldField` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。
+`CpuParticleWorldField` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
 - **入力:** 定義上の既定ピン: `Float`
-- **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`
+- **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Channels `channels`: `FloatX4`
 - **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Field `field` (`string`): `""`
@@ -3480,7 +3480,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfieldcolor"></span>
 #### World Field (Color)
 
-`CpuParticleWorldFieldColor` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。
+`CpuParticleWorldFieldColor` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `Color`
@@ -3492,7 +3492,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfieldscalar"></span>
 #### World Field (Scalar)
 
-`CpuParticleWorldFieldScalar` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。
+`CpuParticleWorldFieldScalar` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `Float`
@@ -3504,7 +3504,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfieldvec3"></span>
 #### World Field (Vector3)
 
-`CpuParticleWorldFieldVec3` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。
+`CpuParticleWorldFieldVec3` — このエフェクトの World Field グラフ にあるフィールドを名前で読みます。フィールドはフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `FloatX3`
@@ -3712,7 +3712,7 @@ title: 標準ノード図鑑
 <span id="node-worldfieldcollectexternal"></span>
 #### Collect External Shapes
 
-`WorldFieldCollectExternal` — ゲーム側が Libera Field Source コンポーネントで登録した形（球、カプセル、箱。タグと速度つき）を毎フレーム集めます。World Field ノードでは、Distance が最も近い表面までの符号つき距離（内側は負）、Inside が形の内側で 1、Direction が表面の法線、Nearest Point が表面の点、Velocity が形の速度です。Force は「押す強さ」で外へ押し、表面から「表面の外へ届く距離」離れると 0 になります。例: Hand タグの手のコンポーネントがプラズマの粒子を押しのけます。
+`WorldFieldCollectExternal` — ゲーム側が Libera Field Source で登録した形（アクター、ボーン、ソケットに付けた球、カプセル、箱。タグ、速度、強さ、4 つの Channels つき）を毎フレーム集めます。World Field ノードでは、Distance が最も近い表面までの符号つき距離（内側は負）、Inside が形の内側で 1、Direction が表面の法線、Nearest Point が表面の点、Velocity が形の速度、Channels（詳細）が最も近い形の Channels です。Force の大きさは「押す強さ」×形の強さで、表面から「表面の外へ届く距離」離れると 0 になります。押し方の「外へ」は法線の向きに押し（強さが負なら引き寄せ）、「まわりを回る」は形の上向きの軸のまわりを回します。例: Libera.Hand タグの手が群れを散らし、手が離れると Spring で元の場所へ戻ります。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** Field `field`: `Field`
@@ -3722,6 +3722,7 @@ title: 標準ノード図鑑
   - タグの合わせ方 `queryMode` (`WorldFieldMatch`): どれか (0) — 選択肢: どれか / すべて / どれも無し
   - 表面の外へ届く距離 `radius` (`float`): `1`
   - 押す強さ `strength` (`float`): `1`
+  - 押し方 `push` (`WorldFieldExternalPush`): 外へ (0) — 選択肢: 外へ / まわりを回る
   - 合成 `combine` (`WorldFieldCombine`): 足す (0) — 選択肢: 足す / 最も強いもの / 最も弱いもの
   - 形の上限 `maxSources` (`int`): `64`
 

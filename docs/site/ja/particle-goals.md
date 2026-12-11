@@ -37,6 +37,8 @@ CPU パーティクルの **生成（Spawn）** グラフで、**Particle Stage 
 
 Spring は強いバネや低いフレームレートでも安定します。ほかに力がないときは、**Velocity** 出力がそのまま次の速度です。Particle Stage Output の Velocity に直接つなげます。
 
+Spring に World Field の力を足すと、キャラクターが粒を散らしたり集めたりし、離れると元の場所に戻ります。[Actor Field](fields.md#actor-field-characters-that-push-effects) と `FieldActorSwarm` サンプルを参照してください。
+
 ## 時間どおりに到着させる
 
 ![Particle Goals の挙動カーブ：Spring の減衰比（0.3 揺れ／1.0 滑らか／2.2 ゆっくり）と Arrive の到達イージング](../images/diagrams/particle-goals-curves.png)

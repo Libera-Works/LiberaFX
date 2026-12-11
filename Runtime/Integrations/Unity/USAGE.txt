@@ -487,3 +487,16 @@ Stop. Call LiberaFxFluidPool.Prewarm(asset, copies) while loading to create the 
 of the first play, LiberaFxFluidPool.Trim() to free idle grids, and read LiberaFxFluidPool.Statistics for the
 counters. The Runtime Profile key fluidMemoryMiB caps live + idle grids; a fluid that does not fit does not
 start (counted, warned once). See docs/design/fluid-prealloc.md.
+
+Actor Field (Libera Field Source, #100)
+---------------------------------------
+LiberaFxFieldSource registers its sphere, capsule or box (tags) every frame for
+Collect External Shapes. bones (List<Transform>) places one shape at each listed
+transform, posed every frame; empty = one shape at this transform. A missing bone
+registers nothing. strength multiplies the readers' Strength; channels (Vector4)
+is read by effects as the World Field Channels output (GPU
+worldField("Name:channels", p)) from the nearest shape. ignoredEffects lists
+LiberaFxSpawnableComponents that do not see this source (resolved to the playing
+instance every frame). Disabling the component removes its shapes. The third axis
+of every shape is the transform's up (Push Around turns around it).
+See docs/site/fields.md#actor-field-characters-that-push-effects.

@@ -334,6 +334,7 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 | 段階 | 内容 | 難しさ |
 |---|---|---|
 | W7a | Libera Field Source コンポーネント | 易しい（物理エンジンを使わない）。Unreal / Unity / Godot で完了（2026-12-08） |
+| #100 | Actor Field（形ごとの強さ・Channels・ボーン・Enabled・無視するエフェクト・Push Around） | 3 エンジンで完了。保証と実行の分担は [actor-field.md](actor-field.md) |
 | W7b | Field の問い合わせ、Receiver コンポーネント、物理イベント | 易しい。Unreal / Unity / Godot で完了（2026-12-08） |
 | W7c | 深度バッファの Field | 中くらい（UE の描画パスに入り込む）。Unreal / Unity / Godot で完了（2026-12-08、下記） |
 | W7d | コリジョン形状の自動収集 | 難しい（物理エンジンごとに違う）。後回し |

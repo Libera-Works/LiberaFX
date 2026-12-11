@@ -718,3 +718,16 @@ Engine-specific packages (#97)
 LIBERA FX writes one package per target engine: Name.unreal.lfxp, Name.unity.lfxp,
 Name.godot.lfxp. They differ only in their asset references. Use Name.unreal.lfxp; a package
 exported for another engine is refused on import with a message naming that engine.
+
+Actor Field (Libera Field Source, #100)
+---------------------------------------
+ULiberaFieldSourceComponent registers its sphere, capsule or box (Tags) every
+frame for Collect External Shapes. Bones (TArray<FName>) places one shape at each
+bone or socket of the component it is attached to (a Skeletal Mesh), posed every
+frame; empty = one shape at the component. A missing bone registers nothing.
+Strength multiplies the readers' Strength; Channels (FVector4) is read by effects
+as the World Field Channels output (GPU worldField("Name:channels", p)) from the
+nearest shape. IgnoredEffects lists Libera effect components that do not see this
+source (resolved to the playing instance every frame). bEnabled = false removes
+its shapes. The third axis of every shape is the component's Z (Push Around turns
+around it). See docs/site/fields.md#actor-field-characters-that-push-effects.

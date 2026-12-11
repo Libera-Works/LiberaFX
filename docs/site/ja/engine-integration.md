@@ -217,6 +217,11 @@ Godot はプレイヤーに最も近い祖先の `Node3D` の変換を使いま�
   コンポーネント（Unreal・Unity の `LiberaFxFieldSource` / `LiberaFxFieldReceiver`）とノード（Godot）で、ゲームの形を World Field に入れたり、
   Field を読み返したりできます。Field はエンジンの剛体（`Rigidbody` / `RigidBody3D`）を押すこともできます。
   [ゲーム側からの Field](fields.md#fields-from-the-game)を参照してください。
+- **Actor Field:** Field Source はボーンごとに形を置き（Unreal `Bones`：付けた親のボーンかソケット。Unity `bones`：Transform。
+  Godot `bones` と `skeleton`）、読む側の押す強さを掛け（`Strength`）、エフェクトが **Channels** として読む 4 つの値を送り（`Channels` / `channels`）、
+  指定したエフェクトから見えなくし（`IgnoredEffects` / `ignoredEffects` / `ignored_effects`）、オフにできます（`bEnabled`、Unity はコンポーネントの有効チェック、
+  Godot `enabled`）。まわりを回る（Around）は Transform の上向きの軸のまわりを回ります。
+  [Actor Field](fields.md#actor-field-characters-that-push-effects)を参照してください。
 - **シーン深度（Scene depth）:** Unity は `LiberaFxSceneDepth.Capture(camera)` で深度を渡し、Godot は現在のカメラの Compositor（Forward+ / Mobile）に `LiberaSceneDepthEffect` を追加し、Unreal はディファードレンダリングのベースパス後に深度を取得します。
 - **エンジンのメッシュ・スプライン・点配列を Point Set に:**
   - **Engine Mesh**・**Skeletal Mesh** の Point Set は再生時にエンジンから渡されます。ビルド済みゲームで CPU からメッシュを読めない場合は、エディター側で事前にベイクします（Unreal はコンポーネントの **Bake Point Set Meshes**、Unity はバインディングアセットに保存）。

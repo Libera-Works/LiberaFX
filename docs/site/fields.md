@@ -37,7 +37,7 @@ Every effect reads the world as it was at the start of the frame, so the order i
 | **Collect Libera Particles** | Collects, each frame, the particles of every effect whose tags match. **Radius** sets how far its influence reaches. **Shape** 1 joins each system's particles into ribbons, like a trail. **Remember what comes in** records each particle that came within Radius of the centre (**Offset**): when and in which order; it forgets a particle that has been outside for **Forget after** seconds. |
 | **Primitive Field** | Puts a shape Field (sphere, box or capsule) into the world, with your tags, that pushes nearby things. See [Publish a Field](#publish-a-field). |
 | **Collect Libera Fields** | Collects the Fields other effects publish whose tags match. **Combine** chooses how several Fields mix: **Add** sums their forces (Influence is the strongest one), **Strongest** keeps only the strongest and **Weakest** only the weakest. The result never depends on which effect published first. |
-| **Collect External Shapes** | Collects the shapes the game registers with a **Libera Field Source** (spheres, capsules and boxes, with tags and velocity). See [Fields from the game](#fields-from-the-game). |
+| **Collect External Shapes** | Collects the shapes the game registers with a **Libera Field Source** (spheres, capsules and boxes, with tags, velocity, a strength and four Channels). **Push** **Out** pushes away from the nearest shape (a negative Strength pulls in); **Around** turns around the shape's up axis. See [Fields from the game](#fields-from-the-game). |
 | **Collect Libera Fluids** | Collects the Fluid 2D and Fluid 3D simulations of every effect whose tags match, so their flow can carry particles of other systems. See [Fluids as Fields](#fluids-as-fields). |
 
 **Match** chooses whether any of the tags, all of them, or none of them must match. **Exclude this effect** is on by default. An effect played on its own, such as in the preview, sees only itself, so turn it off to test with your own particles.
@@ -119,6 +119,7 @@ In a CPU Particle, add **World Field** to Spawn or Update and choose the field. 
 | **Count** | How many sources are within Radius. |
 | **Force** | The combined push of the collected Fields (and the lingering wind). Add it to Velocity to push particles. |
 | **Velocity** | With Collect External Shapes: the velocity of the nearest shape, for example to let a hand drag particles along. With a Simulation Field: the air's velocity there. With Collect Libera Fluids: the fluid's velocity there. |
+| **Channels** | With Collect External Shapes: the four values the game set on the nearest shape (a Vector4, for example a charge or a team colour). |
 | **Along**, **Tangent** | With a ribbon-shaped field: 0 to 1 along the ribbon, and its direction. |
 | **Captured**, **Time Since Captured**, **Capture Order** | With a field that remembers: whether the nearest particle was captured, how long ago, and its place in the order (0 first). |
 
@@ -157,6 +158,19 @@ Each engine captures scene depth automatically for the main view (in URP, make s
 
 The game talks to World Fields through two components (Unreal and Unity) or nodes (Godot): **Libera Field Source** (puts a sphere, capsule, or box shape with **Tags** into the world for **Collect External Shapes**) and **Libera Field Receiver** (reads published Fields matching **Tags** and optionally pushes an attached rigid body by Force × **Force Scale**; set Force Scale to 0 to only read). Fields with **Also push engine physics** push every rigid body within reach, with no Receiver needed. For component classes and query APIs, see [SDK and runtime reference](engine-integration.md).
 
+### Actor Field: characters that push effects
+
+A Field Source on a character makes it an *Actor Field*: effects react to the character the way they react to Fields.
+
+- **Bones**: list bones (Unreal: bones or sockets of the component it is attached to; Unity: Transforms; Godot: bones of a Skeleton3D, by default the nearest parent one). The source then puts one shape at each bone, every frame, for example one per hand. With no bones it uses its own transform.
+- **Strength** multiplies the Strength of every Collect External Shapes that reads it, so the game can charge or calm a hand (0 still answers Distance, Velocity and Channels).
+- **Channels** are four numbers the game sets; effects read them from the nearest shape through the World Field **Channels** output (GPU: `worldField("Name:channels", position)`).
+- **Ignored effects**: effects that do not see this source, for example the player's own aura. Other effects still do.
+- **Enabled** off (Unity: the component's enabled box) removes the shapes until it is on again.
+- On the effect side, **Push** chooses **Out** (away from the shape; a negative Strength pulls in) or **Around** (turns around the shape's up axis, like a vortex, so particles circle a character; with a positive Strength they turn clockwise seen from above). Pair it with a **Spring** to the particle's Home (see [Particle goals](particle-goals.md#spring-back-home)) to bring the particles back when the character leaves.
+
+CPU and GPU particles read the same values. A Local Field does not collect external shapes; use the World Field graph.
+
 ## Build lines from a field
 
 The **World Topology** card builds points and lines from what a World Field collected, for example the particles a field remembered, and a Ribbon Draw can draw them. See [Particle topology](particle-topology.md).
@@ -167,6 +181,7 @@ The **World Topology** card builds points and lines from what a World Field coll
 - `FieldFluidCarry.lfxproj`: a Fluid 3D smoke writes to the World Field as `Libera.Smoke`. **Wind** (Collect Libera Fluids, this effect included) reads its flow, and the CPU dust reads Wind as a force, so it rises and swirls with the smoke. Play it in an engine.
 - `FieldExplosion.lfxproj`: **Blast** pushes out for 0.15 s (Time **Burst**), pushes the game's rigid bodies once and lingers for 1.5 s. The dust reads every `Libera.Wind` Field through **Air**, so it keeps drifting after the blast.
 - `FieldImplodeExplode.lfxproj`: **Gather** pulls the dust on a 4 m sphere in for 0.6 s; then **Shock** (Delay 0.6, Growth 12, Shell 1.5) throws it back out as a growing shock wave.
+- `FieldActorSwarm.lfxproj`: three swarms react to a **Libera Field Source** tagged `Libera.Player`: **Scatter** (Push Out) flees, **Gather** (Push Out, negative Strength) comes closer and **Circle** (Push Around) wraps around the player. A Spring to Home brings every swarm back when the player leaves; the source's Channels x brightens them. The preview has no player.
 - `FieldPlasmaBall.lfxproj`: sparks run over a glass ball and the World Topology graph draws a filament from the center to each. Put a **Libera Field Source** tagged `Libera.Hand` on the player's hand: **Collect External Shapes** with a negative Push strength pulls the sparks and filaments toward it. The preview has no hand.
 - `FieldParticleVortex.lfxproj`: **Spin** turns the blue **Swarm** around +Y; **Stream** is a Particle Field of the Swarm's velocity, and the orange **Dust** reads only Stream, so it turns with the sparks near it and lies still where none pass.
 - `FieldParentExplosion.lfxproj`: **Wake**, a Local Particle Field of the root's **Blast** sparks, is read by the **Debris** of the Spawnable Group: the debris is swept out where the sparks of the parent's explosion fly past.

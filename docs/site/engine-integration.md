@@ -226,6 +226,11 @@ so wire Owner Matrix in the graph to follow the owner (see
   Receiver** components (`LiberaFxFieldSource` / `LiberaFxFieldReceiver` in Unreal and Unity) and nodes (Godot) put game shapes into
   World Fields and read Fields back, and Fields can push engine rigid bodies (`Rigidbody` / `RigidBody3D`).
   See [Fields from the game](fields.md#fields-from-the-game).
+- **Actor Field:** a Field Source can put one shape per bone (Unreal `Bones`: bones or sockets of its attach parent; Unity `bones`: Transforms;
+  Godot `bones` + `skeleton`), scale the readers' push (`Strength`), send four values effects read as **Channels** (`Channels` / `channels`),
+  hide itself from listed effects (`IgnoredEffects` / `ignoredEffects` / `ignored_effects`) and switch off (`bEnabled`, the Unity component's
+  enabled box, Godot `enabled`). The up axis of the transform is the axis Push Around turns around.
+  See [Actor Field](fields.md#actor-field-characters-that-push-effects).
 - **Scene depth:** Unity passes depth with `LiberaFxSceneDepth.Capture(camera)`, Godot uses `LiberaSceneDepthEffect` on the current camera's Compositor (Forward+ and Mobile), and Unreal captures depth after the base pass in deferred rendering.
 - **Engine meshes, splines, and point arrays as Point Sets:**
   - **Engine Mesh** / **Skeletal Mesh** Point Sets are supplied by the engine when the effect plays. Built games without CPU mesh access bake the mesh in the editor (Unreal **Bake Point Set Meshes** on the component; Unity stores it on the binding asset).
