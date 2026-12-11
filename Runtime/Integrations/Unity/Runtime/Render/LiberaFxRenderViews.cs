@@ -36,8 +36,9 @@ namespace LiberaFx.Unity
     }
 
     /// <summary>
-    /// The per-view drawing rules (the same as LbRenderViews.h): which cameras draw a scope's Render View, the camera a
-    /// scope evaluates its view-dependent parts for, and the log of a Render View no camera draws.
+    /// Per-view drawing: the view lists of Unity's cameras (tags and effect mappings), which Core's Render View rules
+    /// (LbInteropRenderViews.h) match against a scope's Render View, the camera a scope evaluates its view-dependent
+    /// parts for, and the log of a Render View no camera draws.
     /// </summary>
 #if UNITY_6000_5_OR_NEWER
     [global::Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
@@ -52,6 +53,9 @@ namespace LiberaFx.Unity
         private static readonly List<LiberaFxSpawnableComponent> mappers = new List<LiberaFxSpawnableComponent>();
         // Per frame: the view names each camera draws (tags + mappings); null = untagged (Game only).
         private static readonly Dictionary<Camera, List<string>> names = new Dictionary<Camera, List<string>>();
+        // The same lists as Core reads them (UTF-8 names separated by ','), and the UTF-8 of each scope view asked for.
+        private static readonly Dictionary<Camera, byte[]> lists = new Dictionary<Camera, byte[]>();
+        private static readonly Dictionary<string, byte[]> viewBytes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         private static readonly Dictionary<string, (int first, int drawn, bool reported)> uses =
             new Dictionary<string, (int, int, bool)>(StringComparer.Ordinal);
         private static int builtFrame = -1;
@@ -62,6 +66,8 @@ namespace LiberaFx.Unity
             tagged.Clear();
             mappers.Clear();
             names.Clear();
+            lists.Clear();
+            viewBytes.Clear();
             uses.Clear();
             builtFrame = -1;
         }
@@ -97,8 +103,8 @@ namespace LiberaFx.Unity
         {
             view = Effective(view);
             Build();
-            var list = camera && names.TryGetValue(camera, out var found) ? found : null;
-            var draws = list == null ? view == Game : list.Contains(view);
+            var list = camera && lists.TryGetValue(camera, out var found) ? found : null;
+            var draws = NativeRenderViews.CameraDraws(ViewBytes(view), list);
             Note(view, draws);
             return draws;
         }
@@ -112,9 +118,16 @@ namespace LiberaFx.Unity
             view = Effective(view);
             if (view == Game) return fallback;
             Build();
-            foreach (var pair in names)
-                if (pair.Key && pair.Key.isActiveAndEnabled && pair.Value.Contains(view)) return pair.Key;
+            var bytes = ViewBytes(view);
+            foreach (var pair in lists)
+                if (pair.Key && pair.Key.isActiveAndEnabled && NativeRenderViews.CameraDraws(bytes, pair.Value)) return pair.Key;
             return fallback;
+        }
+
+        private static byte[] ViewBytes(string view)
+        {
+            if (!viewBytes.TryGetValue(view, out var bytes)) viewBytes[view] = bytes = NativeRenderViews.Utf8(view);
+            return bytes;
         }
 
         private static void Build()
@@ -122,6 +135,7 @@ namespace LiberaFx.Unity
             if (builtFrame == Time.frameCount) return;
             builtFrame = Time.frameCount;
             names.Clear();
+            lists.Clear();
             for (var index = tagged.Count - 1; index >= 0; --index)
             {
                 var item = tagged[index];
@@ -148,6 +162,7 @@ namespace LiberaFx.Unity
             foreach (var pair in names)
                 if (pair.Value.Count == 0) empty.Add(pair.Key);
             foreach (var camera in empty) names.Remove(camera);
+            foreach (var pair in names) lists[pair.Key] = NativeRenderViews.Utf8(string.Join(",", pair.Value));
         }
 
         private static List<string> Names(Camera camera)
@@ -156,13 +171,7 @@ namespace LiberaFx.Unity
             return list;
         }
 
-        internal static bool Valid(string name)
-        {
-            if (string.IsNullOrEmpty(name) || name.Length > 32) return false;
-            foreach (var c in name)
-                if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_')) return false;
-            return true;
-        }
+        internal static bool Valid(string name) => NativeRenderViews.ValidName(name);
 
         // Logs once a Render View that no camera drew for UnseenFramesBeforeLog frames.
         private static void Note(string view, bool drawn)
