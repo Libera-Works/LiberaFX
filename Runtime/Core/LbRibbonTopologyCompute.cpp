@@ -280,6 +280,21 @@ void liberafx::ribbon_topology::resetCompute(LiberaRibbonTopology& topology)
     topology.compute = {};
 }
 
+const char* LIBERA_INTEROP_CALL libera_topology_fallback_name(uint32_t fallback)
+{
+    switch (fallback)
+    {
+    case LIBERA_TOPOLOGY_FALLBACK_NONE: return "None";
+    case LIBERA_TOPOLOGY_FALLBACK_NO_COMPUTE: return "NoCompute";
+    case LIBERA_TOPOLOGY_FALLBACK_RULE_NOT_ON_COMPUTE: return "RuleNotOnCompute";
+    case LIBERA_TOPOLOGY_FALLBACK_TOO_MANY_PARTICLES: return "TooManyParticles";
+    case LIBERA_TOPOLOGY_FALLBACK_TRAIL_TOO_LARGE: return "TrailTooLarge";
+    case LIBERA_TOPOLOGY_FALLBACK_TRAIL_SLOTS_FULL: return "TrailSlotsFull";
+    case LIBERA_TOPOLOGY_FALLBACK_COMPUTE_FAILED: return "ComputeFailed";
+    default: return "Unknown";
+    }
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_prepare(LiberaRibbonTopologyHandle topology,
     double time, const LiberaCpuParticleSnapshot* particles, uint32_t count, const LiberaTopologyComputeFrame** outFrame,
     uint32_t* outFallback)

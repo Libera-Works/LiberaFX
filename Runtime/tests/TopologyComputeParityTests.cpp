@@ -287,6 +287,8 @@ void fallbacks()
     auto emulator = TopologyComputeEmulator{};
     auto fallback = std::uint32_t{};
     const LiberaTopologyComputeFrame* frame = nullptr;
+    check(std::string(libera_topology_fallback_name(LIBERA_TOPOLOGY_FALLBACK_COMPUTE_FAILED)) == "ComputeFailed" &&
+        std::string(libera_topology_fallback_name(99)) == "Unknown", "fallback names");
     // Custom Topology stays on the CPU.
     {
         auto d = baseDesc(LIBERA_RIBBON_TOPOLOGY_CUSTOM);

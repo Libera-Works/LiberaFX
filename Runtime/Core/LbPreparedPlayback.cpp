@@ -26,6 +26,7 @@ struct PreparedPlaybackCache::Impl final
             a.cpuTopologyMaxStreamsPerEpoch != b.cpuTopologyMaxStreamsPerEpoch ||
             a.cpuTopologyRequireCoordinator != b.cpuTopologyRequireCoordinator ||
             a.cpuTopologyMaxCoordinators != b.cpuTopologyMaxCoordinators ||
+            a.topologyBackend != b.topologyBackend ||
             a.customNodePolicies.size() != b.customNodePolicies.size())
         {
             return false;

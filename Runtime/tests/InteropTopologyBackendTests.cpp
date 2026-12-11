@@ -3,6 +3,7 @@
 // executor) as with a Parent host; ComputeOnly without an executor builds on the CPU and says so.
 #include "liberafx/LbInteropAdapters.h"
 #include "liberafx/LbInteropCustomNodes.h"
+#include "liberafx/LbInteropPlayback.h"
 #include "TopologyComputeEmulator.h"
 
 #include <cmath>
@@ -119,6 +120,25 @@ int main(int argc, char** argv)
     bad.topologyBackend = 2;
     auto host = LiberaSpawnableHostHandle{};
     require(libera_spawnable_host_create_ex(bytes.data(), bytes.size(), &bad, &host) == LIBERA_INVALID_ARGUMENT);
+
+    // A prepared host keeps its backend: a ComputeOnly request never gets a host prepared for Parent.
+    {
+        auto cache = LiberaPreparedCacheHandle{};
+        require(libera_prepared_cache_create(&cache) == LIBERA_OK);
+        auto parentOptions = LiberaSpawnableHostOptions{};
+        parentOptions.structSize = sizeof parentOptions;
+        require(libera_prepared_cache_prepare(cache, bytes.data(), bytes.size(), 1, 1, &parentOptions) == LIBERA_OK);
+        auto computeOptions = parentOptions;
+        computeOptions.topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY;
+        auto prepared = LiberaSpawnableHostHandle{};
+        require(libera_prepared_cache_acquire_compatible(cache, bytes.data(), bytes.size(), &computeOptions, &prepared) ==
+            LIBERA_NOT_READY);
+        require(libera_prepared_cache_acquire_compatible(cache, bytes.data(), bytes.size(), &parentOptions, &prepared) == LIBERA_OK);
+        auto backend = 99u;
+        require(libera_spawnable_host_topology_backend(prepared, &backend) == LIBERA_OK && backend == LIBERA_TOPOLOGY_BACKEND_PARENT);
+        require(libera_spawnable_host_release(prepared) == LIBERA_OK);
+        require(libera_prepared_cache_release(cache) == LIBERA_OK);
+    }
 
     auto camera = LiberaRibbonCamera{};
     camera.structSize = sizeof(camera);

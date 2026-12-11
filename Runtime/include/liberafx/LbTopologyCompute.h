@@ -97,6 +97,9 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaTopologyComputeExecutor {
     void* user;
 } LiberaTopologyComputeExecutor;
 
+/* A fallback reason's name for logs ("NoCompute", ...); "Unknown" for other values. */
+LIBERA_RIBBON_API const char* LIBERA_INTEROP_CALL libera_topology_fallback_name(uint32_t fallback);
+
 /* Prepares this update for the compute kernels: the same arguments as libera_ribbon_topology_update. On LIBERA_OK
    either *outFrame is the frame to run (borrowed until the next call on the topology) and *outFallback is NONE, or
    *outFrame is NULL and *outFallback says why: call libera_ribbon_topology_update instead. Errors are those of
