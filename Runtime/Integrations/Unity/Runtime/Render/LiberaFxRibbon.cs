@@ -884,6 +884,7 @@ namespace LiberaFx.Unity
                     b = Checked(renderOutputs[o + color + 2]), a = Checked(renderOutputs[o + color + 3])
                 };
             }
+            return normals;
         }
 
         private Vector4 Read(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
