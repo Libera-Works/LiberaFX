@@ -202,7 +202,7 @@ struct LiveGameSession::Impl final {
         request->target = target;
         request->policy = policy;
         if (carriesBytes) request->bytes.assign(bytes, bytes + count);
-        request->label = std::string(label.substr(0, 128));
+        request->label = label.empty() ? std::string{"Live effect"} : std::string(label.substr(0, 128));
         out = {id, 1, ++sequence};
         request->completion.request = out;
         request->completion.instance = target;
