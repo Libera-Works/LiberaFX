@@ -107,6 +107,38 @@ LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL(FLiberaGpuTopologyCustomEvaluateCS)
 LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL(FLiberaGpuTopologyCustomBuildCS)
 #undef LIBERA_GPU_TOPOLOGY_CUSTOM_KERNEL
 
+// #128: a Ribbon Draw's non-default Render Graph (GpuTopologyRender, generated from Runtime/Shared/Shaders/GpuTopologyRender):
+// Evaluate runs the packet per built point, Frame keeps each strip's Normal sides continuous and writes the points.
+BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyRenderParameters, )
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuTopologyRenderPoints)
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuTopologyRenderCounters)
+    SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuTopologyRenderInstructions)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuTopologyRenderRegisters)
+    SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LiberaGpuTopologyRenderOutputs)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyRenderPointCapacity)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyRenderOutputStride)
+    SHADER_PARAMETER(float, LiberaGpuTopologyRenderTime)
+    SHADER_PARAMETER(uint32, LiberaGpuTopologyRenderQualityTier)
+    SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuTopologyRenderViewRows, [4])
+    SHADER_PARAMETER(FVector4f, LiberaGpuTopologyRenderViewProjection)
+END_SHADER_PARAMETER_STRUCT()
+
+#define LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(ClassName) \
+class ClassName final : public FGlobalShader \
+{ \
+public: \
+    DECLARE_GLOBAL_SHADER(ClassName); \
+    SHADER_USE_PARAMETER_STRUCT(ClassName, FGlobalShader); \
+    using FParameters = FLiberaGpuTopologyRenderParameters; \
+    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters) \
+    { \
+        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5); \
+    } \
+};
+LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(FLiberaGpuTopologyRenderEvaluateCS)
+LIBERA_GPU_TOPOLOGY_RENDER_KERNEL(FLiberaGpuTopologyRenderFrameCS)
+#undef LIBERA_GPU_TOPOLOGY_RENDER_KERNEL
+
 class FLiberaGpuTopologyDrawVS final : public FGlobalShader
 {
 public:
@@ -167,6 +199,7 @@ struct FLiberaGpuTopology
     FMatrix44f OwnDraw = FMatrix44f::Identity;
     TRefCountPtr<FRDGPooledBuffer> History, Meta, Points, Segments, Counters, Args;
     bool bBuilt = false; // a step has built points (the draw waits for the first one)
+    float Time = 0; // the effect time of the last build (#128: the ribbon Render Graph's Time)
 
     FRHITexture* GetTexture() const
     {
@@ -185,5 +218,12 @@ inline FMatrix44f LiberaGpuTopologySimToHost(const FLiberaGpuRenderView& render)
     return render.EffectToHost;
 }
 
+// #128: when the Ribbon Draw carries a Render Graph, evaluates it for this view (Evaluate + Frame) on a copy of the built
+// points and returns the copy; null draws the built points as they are. The built points stay untouched, so every view
+// (and the next step) starts from the same build.
+FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLiberaGpuTopology& topology,
+    const FLiberaGpuRenderView& render, const TCHAR* profileName);
+
+// Draws the built points; a Ribbon Draw with a Render Graph draws them through AddLiberaGpuTopologyRenderPasses first.
 void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, const FLiberaGpuTopology& topology,
     const FLiberaGpuRenderView& render, FRDGTextureRef target, FIntRect rect, const TCHAR* profileName);

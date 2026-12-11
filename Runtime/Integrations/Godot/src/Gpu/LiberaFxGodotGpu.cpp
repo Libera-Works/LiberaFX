@@ -940,41 +940,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         return impl_->runOnRenderThread([&]() -> Result { return present(*impl_->device); }, error);
     }
     for (auto& emitter : impl_->emitters) {
-        if (emitter.hasBurstTrigger && emitter.emissionOpen) {
-            auto countVals = std::array<double, 4>{};
-            auto valVals = std::array<double, 4>{};
-            auto countW = std::uint8_t{}, valW = std::uint8_t{};
-            const auto r1 = emitter.instanceId == 0 ? host.rootValue(emitter.burstCountNode.data(), countVals.data(), countW)
-                : host.childValue(emitter.containerId.data(), emitter.instanceId, emitter.burstCountNode.data(), countVals.data(), countW);
-            const auto r2 = emitter.instanceId == 0 ? host.rootValue(emitter.burstValueNode.data(), valVals.data(), valW)
-                : host.childValue(emitter.containerId.data(), emitter.instanceId, emitter.burstValueNode.data(), valVals.data(), valW);
-            if (r1 == Result::Ok && r2 == Result::Ok && countW >= 1 && valW >= 1) {
-                const auto total = std::floor(countVals[0]);
-                const auto triggers = std::max(0.0, total - emitter.lastBurstCounter);
-                emitter.lastBurstCounter = total;
-                const auto perTrigger = std::isfinite(valVals[0]) && valVals[0] > 0.0 ? std::floor(valVals[0]) : 0.0;
-                const auto add = static_cast<std::uint32_t>(std::min(double(emitter.capacity), triggers * perTrigger));
-                if (add > 0) {
-                    const auto room = emitter.capacity > emitter.pendingBurst ? emitter.capacity - emitter.pendingBurst : 0u;
-                    emitter.pendingBurst += std::min(room, add);
-                }
-            }
-        }
-        if (!emitter.hasEmitterMatrix) continue;
-        for (auto row = 0u; row < 4; ++row) {
-            auto values = std::array<double, 4>{};
-            auto width = std::uint8_t{};
-            const auto result = emitter.instanceId == 0 ? host.rootValue(emitter.emitterRows[row].data(), values.data(), width)
-                : host.childValue(emitter.containerId.data(), emitter.instanceId, emitter.emitterRows[row].data(), values.data(), width);
-            if (result != Result::Ok || width != 4) return fail(error, "Could not read Emitter Matrix", Result::InvalidValueType);
-            for (auto column = 0u; column < 4; ++column) {
-                if (!std::isfinite(values[column]) || std::abs(values[column]) > std::numeric_limits<float>::max())
-                    return fail(error, "Emitter Matrix is not finite", Result::NonFinite);
-                if (row == 3 && std::abs(values[column] - (column == 3 ? 1.0 : 0.0)) > 1e-5)
-                    return fail(error, "Emitter Matrix must be affine", Result::InvalidArgument);
-                emitter.emitterTransform[row * 4 + column] = static_cast<float>(values[column]);
-            }
-        }
+        const auto inputs = readFrameInputs(emitter, host, error); // burst, Emitter Matrix, Owner Discontinuity
+        if (inputs != Result::Ok) return inputs;
     }
     const auto dispatchResult = impl_->runOnRenderThread([&]() -> Result {
         auto& device = *impl_->device;
@@ -988,6 +955,10 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             if (!uploadWorldFields(device, impl_->shader, impl_->fieldSampler, impl_->emptyField, impl_->standIns, resourceOwner))
             {
                 return fail(error, "Could not upload World Fields", Result::NotReady);
+            }
+            if (!uploadEffectValues(device, emitter))
+            {
+                return fail(error, "Could not upload GPU Owner Discontinuity", Result::NotReady);
             }
         }
         const auto list = device.compute_list_begin();
@@ -1009,7 +980,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         for (auto& emitter : impl_->emitters)
         {
             if (!recordTopologies(device, impl_->topologyPipelines, emitter.capacity, static_cast<float>(elapsed),
-                    emitter.topologyDraws, emitter.particleResources().topologies))
+                    topologyRenderFrame(emitter), emitter.topologyDraws, emitter.particleResources().topologies))
             {
                 return fail(error, "Could not build GPU topologies", Result::NotReady);
             }

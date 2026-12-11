@@ -306,6 +306,9 @@ struct FLiberaGpuTopologyDraw
     // #92: the Ribbon Draw's own Draw Matrix rows (four FloatX4 values in the program's scope) when connected;
     // it applies on top of the system's Draw Matrix. Empty: identity.
     UPROPERTY() TArray<FGuid> DrawRows;
+    // #128: the Ribbon Draw's non-default Render Graph (Render-stage register packet, Ribbon contract, stride 12),
+    // evaluated per built point by GpuTopologyRender. Empty: the default graph, the built points draw as they are.
+    UPROPERTY() TArray<uint8> RenderPacket;
     // Null draws with the built-in white texture.
     UPROPERTY() TObjectPtr<UTexture2D> Texture;
     uint32 Planes() const { return bCrossRibbon ? 2u : 1u; }

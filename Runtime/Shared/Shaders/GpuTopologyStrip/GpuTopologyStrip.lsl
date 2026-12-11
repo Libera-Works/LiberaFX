@@ -52,7 +52,8 @@ float3 LiberaTopologyStripSide(float3 tangent, float3 reference, uint plane)
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-// octahedral lanes of 16 bits each (1..65535). 0 = no Normal: the strip keeps the draw's facing there.
+// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+// float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 float LiberaTopologyStripSignNotZero(float value)
 {
     return value >= 0.0 ? 1.0 : -1.0;
@@ -70,16 +71,16 @@ uint LiberaTopologyStripPackNormal(float3 normal)
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
     }
-    uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 65534.0)) + 1u;
-    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 65534.0)) + 1u;
-    return qx | (qy << 16u);
+    uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
+    uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
+    return 1065353216u | (qx << 11u) | qy;
 }
 
 float3 LiberaTopologyStripUnpackNormal(uint bits)
 {
     if (bits == 0u) return float3(0.0, 0.0, 0.0);
-    float x = (float(bits & 65535u) - 1.0) / 65534.0 * 2.0 - 1.0;
-    float y = (float(bits >> 16u) - 1.0) / 65534.0 * 2.0 - 1.0;
+    float x = float((bits >> 11u) & 4095u) / 4095.0 * 2.0 - 1.0;
+    float y = float(bits & 2047u) / 2047.0 * 2.0 - 1.0;
     float z = 1.0 - abs(x) - abs(y);
     if (z < 0.0)
     {

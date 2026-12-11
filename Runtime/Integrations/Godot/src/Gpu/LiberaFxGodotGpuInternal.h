@@ -111,6 +111,10 @@ struct EmitterConfig {
     bool hasBurstTrigger = false;
     NodeId burstCountNode{};
     NodeId burstValueNode{};
+    // #128 Owner Discontinuity (render configuration gpuDiscontinuity): the six FloatX4 values read every frame into
+    // the EffectValues buffer (Happened/Kind/Distance, Offset, Delta Matrix rows 0-3).
+    bool hasDiscontinuity = false;
+    std::array<NodeId, 6> discontinuityRows{};
     // Ribbon Draws of these particles built on the GPU (#82 W8-4); at most 8.
     std::vector<GpuTopologyDraw> topologyDraws;
     NodeId nodeId{}; // The GPU program's node.
@@ -191,6 +195,7 @@ struct EmitterResources {
         swap(cleanup, other.cleanup);
         swap(kernelResources, other.kernelResources);
         swap(customStorage, other.customStorage);
+        swap(effectValueBuffer, other.effectValueBuffer);
         swap(flowMaps, other.flowMaps);
         swap(volumeFields, other.volumeFields);
         swap(frozenFlowMaps, other.frozenFlowMaps);
@@ -258,6 +263,8 @@ struct EmitterResources {
     std::function<void(EmitterResources&)> cleanup;
     std::array<KernelResources, 2> kernelResources;
     godot::RID customStorage;
+    // #128: the gpu-particle EffectValues buffer (six float4 rows, binding 72), refreshed before each simulation.
+    godot::RID effectValueBuffer;
     // Flow map textures by resource slot (invalid = unused). Normal mode borrows Impl::flowTextures;
     // private candidates bind their own frozenFlowMaps copies, which alone carry release authority.
     std::array<godot::RID, maxFlowResources> flowMaps{};
@@ -347,6 +354,8 @@ struct EmitterFrame {
     std::uint32_t constraintSpawnTotal = 0;
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
     std::uint32_t qualityTier = 0; // also the gpu-render-graph QualityTier constant
+    // #128: this frame's EffectValues rows: (Happened, Kind, Distance, 0), (Offset, 0), Delta Matrix rows 0-3.
+    std::array<float, 24> effectValueRows{0,0,0,0, 0,0,0,0, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     // Render Graph inputs of the latest frame: view rows (camera in effect world space), then draw
     // rows (simulation to effect world space), row-major; and the effect time.
     std::array<float, 32> renderRows{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
@@ -397,6 +406,18 @@ auto gpuDrawBounds() -> godot::AABB;
 // A renderer under a Render Texture target never draws into the scene: a sprite's node is hidden and its instances
 // draw into the slot (submitRenderTargets, #131); any other renderer's node moves to the slot's layer (#132).
 void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId);
+
+// Per-frame Effect Graph inputs of one emitter (LiberaFxGodotGpuFrameInputs.cpp, main thread): burst triggers,
+// the Emitter Matrix and the Owner Discontinuity rows (#128).
+auto readFrameInputs(Emitter& emitter, SpawnableHost& host, godot::String& error) -> Result;
+// #128: the gpu-particle EffectValues buffer (binding 72): six float4 rows, created with the emitter's current rows
+// (zeros, identity Delta Matrix) and refreshed before each simulation when the emitter reads Owner Discontinuity.
+inline constexpr auto effectValueBinding = 72;
+inline constexpr auto effectValueBufferBytes = 96u;
+auto createEffectValues(godot::RenderingDevice& device, Emitter& emitter) -> bool;
+// #128: the frame a ribbon Render Graph sees, as the emitter's sprite Render Graph (LiberaFxGodotGpuRenderGraphs.cpp).
+auto topologyRenderFrame(const Emitter& emitter) -> GpuTopologyRenderFrame;
+auto uploadEffectValues(godot::RenderingDevice& device, const Emitter& emitter) -> bool;
 
 // Copy the model mesh and the materials its driven inputs set, for this scope (LiberaFxGodotGpuModelInputs.cpp).
 auto prepareGpuModelInputMaterials(Emitter& emitter) -> Result;

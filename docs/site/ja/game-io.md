@@ -159,9 +159,21 @@ $LiberaEffectPlayer.fire_game_signal("Impact")
 （位置とヨーを追う Camera Anchor で 6 m 前方。跳んだら置き直す）。
 **Camera Anchor** は Current Camera の行列をエミッター行列にします。Follow は
 Position（ワールドの軸）、Position and yaw（ピッチもロールもなし）、
-Full rotation で、自分の軸での Offset を足せます。GPU パーティクルは Emission
-のバーストで反応できます。跳んだときに GPU パーティクルを消したり動かしたり
-するのは今後です。
+Full rotation で、自分の軸での Offset を足せます。
+
+**GPU パーティクル**も同じように反応できます。Emission のバーストのほかに、
+GPU Particle には不連続の入力（**Happened**、**Kind**、**Distance**、
+**Offset**、**Delta Matrix**）があり、毎フレーム Spawn と Update のプログラムに
+`discontinuity`、`discontinuityKind`、`discontinuityDistance`、
+`discontinuityOffset`、`discontinuityDeltaRow0`〜`3` として届きます。
+つないでいない入力は、プログラムが読んでいれば Owner Discontinuity の値に
+自動でつながります。判定を絞ったり値を変えたりしたいとき（遠くへの跳びの判定
+など）は自分の値をつなぎます。Update はプログラムの前にパーティクルの年齢を
+進めるので、このステップで生まれたパーティクルは `@Age == dt` です。CPU と同じく
+残すには `greaterthan(@Age, dt)` で絞ります。`GpuCameraSnowFollow` と
+`GpuCameraDustAhead` は上の 2 つのサンプルの GPU 版です。GPU Particle には
+Emitter Delta Matrix がないので、塵の Delta Matrix はアンカーの変化（新しい行列の
+Camera Anchor × 前の行列の Camera Anchor の逆行列）です。
 
 ## 制限
 

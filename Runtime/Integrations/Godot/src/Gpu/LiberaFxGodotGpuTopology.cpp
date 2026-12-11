@@ -100,7 +100,8 @@ auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Res
         const auto result = compile(device, sources[index], names[index], shaders[index], pipelines[index], error);
         if (result != Result::Ok) return result;
     }
-    return createCustomPipelines(device, *this, error);
+    const auto custom = createCustomPipelines(device, *this, error);
+    return custom != Result::Ok ? custom : createTopologyRenderPipelines(device, *this, error);
 }
 
 void GpuTopologyPipelines::release(RenderingDevice& device)
@@ -116,6 +117,12 @@ void GpuTopologyPipelines::release(RenderingDevice& device)
         if (customPipelines[index].is_valid()) device.free_rid(customPipelines[index]);
         if (customShaders[index].is_valid()) device.free_rid(customShaders[index]);
         customPipelines[index] = customShaders[index] = RID{};
+    }
+    for (auto index = 0u; index < renderPipelines.size(); ++index)
+    {
+        if (renderPipelines[index].is_valid()) device.free_rid(renderPipelines[index]);
+        if (renderShaders[index].is_valid()) device.free_rid(renderShaders[index]);
+        renderPipelines[index] = renderShaders[index] = RID{};
     }
 }
 
@@ -192,13 +199,19 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
             const auto result = setupCustom(device, pipelines, particles, capacity, draw, topology, error);
             if (result != Result::Ok) return result;
         }
+        if (draw.rendered())
+        {
+            const auto result = setupTopologyRender(device, pipelines, draw, topology, error);
+            if (result != Result::Ok) return result;
+        }
         topology.reset = true;
     }
     return Result::Ok;
 }
 
 auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipelines, std::uint32_t capacity,
-    float time, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& resources) -> bool
+    float time, const GpuTopologyRenderFrame& frame, const std::vector<GpuTopologyDraw>& draws,
+    std::vector<GpuTopologyResources>& resources) -> bool
 {
     if (resources.empty()) return true;
     if (resources.size() != draws.size() || !pipelines.ready()) return false;
@@ -248,6 +261,8 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
             for (auto relax = 0u; relax < draw.passes; ++relax) dispatch(Relax, relax);
         if (draw.custom()) recordCustom(device, list, pipelines, capacity, topology);
         else dispatch(Build, 0);
+        // #128: the Ribbon Draw's Render Graph rewrites the built points before the arguments and the image.
+        if (draw.rendered()) recordTopologyRender(device, list, pipelines, frame, topology);
         dispatch(Args, 0);
         device.compute_list_bind_compute_pipeline(list, pipelines.pipelines[Publish]);
         device.compute_list_bind_uniform_set(list, topology.uniforms[Publish], 0);
@@ -347,6 +362,7 @@ void releaseTopologies(RenderingDevice& device, std::vector<GpuTopologyResources
     for (auto& topology : resources)
     {
         releaseCustom(device, topology);
+        releaseTopologyRender(device, topology);
         // Godot frees a uniform set with any resource it references: free only live sets.
         for (auto& uniforms : topology.uniforms)
         {

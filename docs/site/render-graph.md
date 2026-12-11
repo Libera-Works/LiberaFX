@@ -205,8 +205,12 @@ the point's position, width and color.
 
 Normal is the ribbon's surface normal at the point: a nonzero Normal turns the
 strip around its path there (a twist); zero keeps the ribbon's Facing setting.
-Width is the X lane of a Vector2 slot. GPU particle ribbons use the default
-graph only; a changed graph (including a preset) fails the build.
+Width is the X lane of a Vector2 slot. A ribbon of GPU particles evaluates its
+graph on the GPU for each built strip point, after the topology is built: the
+point is a Render Particle with Position, Size (width, width), Color and
+Tangent in effect world (Age, Life and Velocity are 0, as on CPU ribbons); the
+nodes must be usable in GPU Render Graphs; Render Particle ID and Seed and Render
+Particle Custom are not available. The default graph is not evaluated at all.
 
 <a id="ribbon-orientation"></a>
 
@@ -239,8 +243,10 @@ Fragile cases and what happens:
   twists the ribbon too; twists of more than 90° between two neighbouring points
   are read as a flip (above), so twist gradually over several points.
 
-GPU particle ribbons build each point's frame on the GPU without sign
-continuity and do not evaluate a Render Graph yet.
+GPU particle ribbons keep the same continuity for Normals from the Render Graph:
+one GPU thread walks each strip after the graph ran. Points whose Normal is zero
+use the Ribbon Draw's facing, built per point on the GPU; there a flip between
+neighbours is not corrected.
 
 ## Render targets
 
@@ -289,7 +295,7 @@ Differences from the CPU Render Graph:
   [where nodes are usable](editor-reference.md#node-availability).
 
 <!-- node-availability:gpuRender:begin -->
-Absolute value, AbsVector2, AbsVector3, AbsVector4, Add, Add Vector2, Add Vector3, Add Vector4, Break Matrix, Break Vector2, Break Vector3, Break Vector4, Camera Wrap, Ceil, Clamp, Color, Color to Vector4, Compose Matrix, Compose Vector4, Cos, CrossVector3, DegToRad, Divide, Divide Vector2, Divide Vector3, Divide Vector4, DotVector2, DotVector3, DotVector4, Ease, Exponential, Facing, Floor, Fraction, Inverse Lerp, LengthVector2, LengthVector3, LengthVector4, LerpVector2, LerpVector3, LerpVector4, Linear interpolation, Log, Log10, Mad, Matrix Axes, Matrix Multiply (Parent x Local), Maximum, MaxVector2, MaxVector3, MaxVector4, Minimum, MinVector2, MinVector3, MinVector4, Modulo, Multiply, Multiply Vector2, Multiply Vector3, Multiply Vector4, NormalizeVector2, NormalizeVector3, NormalizeVector4, Orient Axes, PI, Pow, Power of Two, Quality Tier, RadToDeg, Render Context, Render Output, Render Particle, Render Particle Custom, Render View, Roll Axes, Round, Saturate, Scalability, Scalar, Scalar to Vector2, Scalar to Vector3, Scalar to Vector4, Sign, Sin, Smoothstep, Sqrt, Step, Subtract, Subtract Vector2, Subtract Vector3, Subtract Vector4, Tan, Time, Transform Direction, Transform Point, Translate Point, Truncate, TwoPI, Vector2, Vector2 to Vector3, Vector2 to Vector4, Vector3, Vector3 to Vector2, Vector3 to Vector4, Vector4, Vector4 to Color, Vector4 to Vector2, Vector4 to Vector3
+Absolute value, AbsVector2, AbsVector3, AbsVector4, Add, Add Vector2, Add Vector3, Add Vector4, Break Matrix, Break Vector2, Break Vector3, Break Vector4, Camera Wrap, Ceil, Clamp, Color, Color to Vector4, Compose Matrix, Compose Vector4, Cos, CrossVector3, DegToRad, Divide, Divide Vector2, Divide Vector3, Divide Vector4, DotVector2, DotVector3, DotVector4, Ease, Exponential, Facing, Floor, Fraction, Inverse Lerp, LengthVector2, LengthVector3, LengthVector4, LerpVector2, LerpVector3, LerpVector4, Linear interpolation, Log, Log10, Mad, Matrix Axes, Matrix Multiply (Parent x Local), Maximum, MaxVector2, MaxVector3, MaxVector4, Minimum, MinVector2, MinVector3, MinVector4, Modulo, Multiply, Multiply Vector2, Multiply Vector3, Multiply Vector4, NormalizeVector2, NormalizeVector3, NormalizeVector4, Orient Axes, PI, Pow, Power of Two, Quality Tier, RadToDeg, Render Context, Render Output, Render Particle, Render Particle Custom, Render View, Ribbon Facing, Roll Axes, Round, Saturate, Scalability, Scalar, Scalar to Vector2, Scalar to Vector3, Scalar to Vector4, Sign, Sin, Smoothstep, Sqrt, Step, Subtract, Subtract Vector2, Subtract Vector3, Subtract Vector4, Tan, Time, Transform Direction, Transform Point, Translate Point, Truncate, TwoPI, Vector2, Vector2 to Vector3, Vector2 to Vector4, Vector3, Vector3 to Vector2, Vector3 to Vector4, Vector4, Vector4 to Color, Vector4 to Vector2, Vector4 to Vector3
 <!-- node-availability:gpuRender:end -->
 
 ## Camera Matrix in simulation graphs

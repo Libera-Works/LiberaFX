@@ -27,6 +27,23 @@ struct FPrimitiveSceneDesc;
 class FLiberaGpuMetaballSurface;
 namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; }
 
+/// #128: the GPU Particle's EffectValues rows (Owner Discontinuity, render_config gpuDiscontinuity): row 0 =
+/// (Happened, Kind, Distance, 0), row 1 = (Offset, 0), rows 2-5 = the Delta Matrix rows. The default is no
+/// discontinuity: zero rows 0-1 and the identity Delta Matrix.
+struct FLiberaGpuEffectValues
+{
+    static constexpr int32 RowCount = 6;
+    FVector4f Rows[RowCount] = {FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(1, 0, 0, 0),
+        FVector4f(0, 1, 0, 0), FVector4f(0, 0, 1, 0), FVector4f(0, 0, 0, 1)};
+    bool operator==(const FLiberaGpuEffectValues& other) const
+    {
+        for (auto row = 0; row < RowCount; ++row)
+            if (Rows[row] != other.Rows[row]) return false;
+        return true;
+    }
+    bool operator!=(const FLiberaGpuEffectValues& other) const { return !(*this == other); }
+};
+
 UCLASS(Transient)
 class LIBERAGPURUNTIME_API ULiberaGpuEffectRuntime : public UObject
 {
@@ -103,6 +120,8 @@ public:
     // entry). Topologies are built in effect world: this times the system's Draw Matrix.
     bool SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms);
     bool SetEmitterTransform(const FMatrix44f& matrix);
+    // #128: the Owner Discontinuity rows read by Spawn/Update (EffectValues), set every frame; finite values only.
+    bool SetEffectValues(const FLiberaGpuEffectValues& values);
     // W6-1: the effect's World Field bindings packed for the GPU (world_field::pack layout),
     // as of the native advance that precedes this tick. Null or empty clears them.
     void SetWorldFieldData(const uint32* words, int32 count);
@@ -254,6 +273,7 @@ private:
     TArray<double> LastFieldPoints;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
+    FLiberaGpuEffectValues EffectValues;
     TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFieldData;
     FMatrix44f AuthoredDrawTransform = FMatrix44f::Identity;
     bool bHasDrawTransform = false;

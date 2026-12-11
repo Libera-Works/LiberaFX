@@ -132,6 +132,9 @@ namespace LiberaFx.Unity
             if ((renderConfiguration.gpuSpawnRates ?? Array.Empty<LiberaFxGpuSpawnRatePayload>())
                 .Any(rate => !gpuPrograms.Any(program => program.nodeId == rate.nodeId)))
                 throw new InvalidOperationException("GPU spawn rate binding does not match an executable particle.");
+            if ((renderConfiguration.gpuDiscontinuity ?? Array.Empty<LiberaFxGpuDrawTransformPayload>())
+                .Any(binding => !gpuPrograms.Any(program => program.nodeId == binding.nodeId)))
+                throw new InvalidOperationException("GPU Owner Discontinuity binding does not match an executable particle.");
             var renderIds = renderNodes.ToDictionary(node => CanonicalGuid(node.nodeId), StringComparer.Ordinal);
             // Generated textures bound to a CPU/Direct model card's Engine Material reach it through its own
             // cpuParticles entry (generatedTextures); the rest target render nodes.
@@ -161,6 +164,8 @@ namespace LiberaFx.Unity
                     var prepared = ResolveGpuProgram(program, transforms, sortGroups);
                     prepared.emitterMatrixRowNodeBytes = renderConfiguration.gpuEmitterTransforms?
                         .SingleOrDefault(transform => transform.nodeId == prepared.nodeId)?.rowNodeBytes;
+                    prepared.discontinuityRowNodeBytes = renderConfiguration.gpuDiscontinuity?
+                        .SingleOrDefault(binding => binding.nodeId == prepared.nodeId)?.rowNodeBytes;
                     var burstTrigger = renderConfiguration.gpuBurstTriggers?
                         .SingleOrDefault(trigger => trigger.nodeId == prepared.nodeId);
                     prepared.burstCountNodeBytes = burstTrigger?.countNodeBytes;

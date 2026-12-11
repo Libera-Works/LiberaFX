@@ -18,6 +18,8 @@ namespace LiberaFx.Unity
         public int cpuParticleVersion;
         public LiberaFxGpuDrawTransformPayload[] gpuDrawTransforms;
         public LiberaFxGpuDrawTransformPayload[] gpuEmitterTransforms;
+        // #128: per GPU Particle, the six Owner Discontinuity rows (FloatX4 values) uploaded to its EffectValues buffer.
+        public LiberaFxGpuDrawTransformPayload[] gpuDiscontinuity;
         public LiberaFxGpuBurstTriggerPayload[] gpuBurstTriggers;
         public LiberaFxGpuSpawnRatePayload[] gpuSpawnRates;
         public int proceduralVersion;
@@ -276,6 +278,8 @@ namespace LiberaFx.Unity
         public bool frameBlend;
         public byte[][] drawMatrixRowNodeBytes;
         public byte[][] emitterMatrixRowNodeBytes;
+        // #128: the six Owner Discontinuity rows (gpuDiscontinuity), or null.
+        public byte[][] discontinuityRowNodeBytes;
         public byte[] burstCountNodeBytes;
         public byte[] burstValueNodeBytes;
         public byte[] spawnRateNodeBytes;

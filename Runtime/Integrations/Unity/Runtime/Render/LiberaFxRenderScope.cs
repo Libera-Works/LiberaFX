@@ -367,6 +367,10 @@ namespace LiberaFx.Unity
                 gpu.SkipUnseenDraws = skipUnseenDraws; // #135
                 gpu.SetEmitterTransform(ReadDrawTransform(host, rootScope, containerId, instanceId,
                     gpuDrawTransforms[gpu].emitterMatrixRowNodeBytes));
+                // #128: the Owner Discontinuity rows of this frame (EffectValues), read like the Emitter Matrix rows.
+                if (gpuDrawTransforms[gpu].discontinuityRowNodeBytes is { } discontinuityRows)
+                    gpu.SetDiscontinuityValues(ReadEffectRows(host, rootScope, containerId, instanceId, discontinuityRows,
+                        discontinuityValues ??= new Vector4[LiberaGpuParticleRuntime.EffectValueRowCount]));
                 // The Render Graph applies the authored draw Matrix (its draw rows, identity when unconnected) in
                 // effect space; effect world is the host world under the coordinate basis, never the owner's transform.
                 gpu.SetRenderSpace(EffectToHost(host),
@@ -471,6 +475,28 @@ namespace LiberaFx.Unity
             if (!gpuPendingBursts.TryGetValue(gpu, out var burst)) return 0;
             gpuPendingBursts.Remove(gpu);
             return burst;
+        }
+
+        Vector4[] discontinuityValues;
+
+        // #128: FloatX4 effect values (each finite) read into rows, as ReadDrawTransform reads a Matrix row.
+        static Vector4[] ReadEffectRows(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container, ulong instance,
+            byte[][] nodes, Vector4[] rows)
+        {
+            if (host == null || nodes.Length != rows.Length)
+                throw new InvalidOperationException("GPU Owner Discontinuity binding is incomplete.");
+            for (var row = 0; row < nodes.Length; ++row)
+            {
+                var result = root ? host.ReadRootValue(nodes[row], out var value)
+                    : host.ReadChildValue(container, instance, nodes[row], out value);
+                if (result != NativeResult.Ok || value.ComponentCount != 4)
+                    throw new InvalidOperationException("GPU Owner Discontinuity row " + row + " could not be read as FloatX4: " + result);
+                if (!LiberaFxUnityBindingLookup.IsFiniteFloat(value.X) || !LiberaFxUnityBindingLookup.IsFiniteFloat(value.Y) ||
+                    !LiberaFxUnityBindingLookup.IsFiniteFloat(value.Z) || !LiberaFxUnityBindingLookup.IsFiniteFloat(value.W))
+                    throw new InvalidOperationException("GPU Owner Discontinuity contains a non-finite or out-of-range FloatX4 lane.");
+                rows[row] = new Vector4((float)value.X, (float)value.Y, (float)value.Z, (float)value.W);
+            }
+            return rows;
         }
 
         internal static Matrix4x4 ReadDrawTransform(NativeInstance.NativeSpawnableHostBase host,

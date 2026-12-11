@@ -614,6 +614,7 @@ auto readTopologyDraws(const Dictionary& delivery, const Textures& textures, std
         if (draw.custom() != entry.has("custom"))
             return fail(error, "Invalid GPU topology draw: a Custom Topology needs its compiled rule graph");
         if (draw.custom() && readTopologyCustom(entry, draw, error) != Result::Ok) return Result::InvalidArgument;
+        if (entry.has("renderGraph") && readTopologyRenderGraph(entry, draw, error) != Result::Ok) return Result::InvalidArgument;
         if (entry.has("drawMatrixRowNodeIds"))
         {
             auto rows = Array{};
@@ -779,6 +780,8 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
     auto burstBindings = std::vector<BurstBinding>{};
     struct RateBinding { NodeId id; NodeId source; std::uint32_t component = 0; };
     auto rateBindings = std::vector<RateBinding>{};
+    // #128 Owner Discontinuity: { nodeId, rowNodeIds[6] } per GPU Particle that reads it.
+    auto discontinuityBindings = std::vector<std::pair<NodeId, std::array<NodeId, 6>>>{};
     if (!renderConfig.empty()) {
         auto cfg = Dictionary{};
         if (object(parseJson(renderConfig), cfg) && cfg.has("gpuBurstTriggers")) {
@@ -808,6 +811,24 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
                     std::any_of(rateBindings.begin(), rateBindings.end(), [&](const auto& item) { return item.id == binding.id; }))
                     return fail(error, "Invalid GPU spawn rate binding");
                 rateBindings.push_back(binding);
+            }
+        }
+        if (object(parseJson(renderConfig), cfg) && cfg.has("gpuDiscontinuity")) {
+            auto arr = Array{};
+            if (!array(cfg, "gpuDiscontinuity", arr) || arr.size() > 16)
+                return fail(error, "Invalid GPU Owner Discontinuity bindings");
+            for (auto i = 0; i < arr.size(); ++i) {
+                auto entry = Dictionary{};
+                auto rows = Array{};
+                auto binding = std::pair<NodeId, std::array<NodeId, 6>>{};
+                auto valid = object(arr[i], entry) && nodeId(text(entry, "nodeId"), binding.first) &&
+                    array(entry, "rowNodeIds", rows) && rows.size() == 6 &&
+                    std::none_of(discontinuityBindings.begin(), discontinuityBindings.end(),
+                        [&](const auto& item) { return item.first == binding.first; });
+                for (auto row = 0; valid && row < 6; ++row)
+                    valid = rows[row].get_type() == Variant::STRING && nodeId(String(rows[row]), binding.second[row]);
+                if (!valid) return fail(error, "Invalid GPU Owner Discontinuity binding");
+                discontinuityBindings.push_back(binding);
             }
         }
     }
@@ -857,6 +878,13 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
             emitter.hasMatrix = true;
             emitter.matrixRows = binding->second;
         }
+        const auto discontinuity = std::find_if(discontinuityBindings.begin(), discontinuityBindings.end(),
+            [&](const auto& item) { return item.first == id; });
+        if (discontinuity != discontinuityBindings.end()) {
+            emitter.hasDiscontinuity = true;
+            emitter.discontinuityRows = discontinuity->second;
+            discontinuityBindings.erase(discontinuity);
+        }
         auto burstBinding = std::find_if(burstBindings.begin(), burstBindings.end(), [&](const auto& item) { return item.id == id; });
         if (burstBinding != burstBindings.end()) {
             emitter.hasBurstTrigger = true;
@@ -866,6 +894,7 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
         emitters.push_back(std::move(emitter));
     }
     if (!rateBindings.empty()) return fail(error, "GPU spawn rate requires an executable particle container");
+    if (!discontinuityBindings.empty()) return fail(error, "GPU Owner Discontinuity requires an executable particle container");
     const auto sortGroups = draw_order::readGroups(renderConfig); // each Sort Group's Global Order
     for (auto& emitter : emitters)
     {

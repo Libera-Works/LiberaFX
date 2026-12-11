@@ -193,6 +193,9 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
             }
         }
         // 12 particle index, 22 quality tier (#109): Float.
+        // #128 Owner Discontinuity (EffectValues): 24 Happened, 25 Kind, 26 Distance (Float), 27 Offset (Float3),
+        // 28-31 the Delta Matrix rows (Float4).
+        else if (op == 2 && aux >= 24 && aux <= 31) valid = type == (aux <= 26 ? 0u : aux == 27 ? 5u : 6u);
         else if (op == 2) valid = aux == 12 || aux == 22 ? type == 0 : aux < UE_ARRAY_COUNT(uniformTypes) && type == uniformTypes[aux];
         else if ((op >= 3 && op <= 6) || (op >= 9 && op <= 11) || op == 24 ||
             op == 26 || op == 30 || op == 31)
@@ -352,7 +355,8 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
     return true;
 }
 
-bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowStep& step, FString& error, bool model, bool metaball)
+bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowStep& step, FString& error, bool model, bool metaball,
+    bool ribbon)
 {
     const TSharedPtr<FJsonObject>* graph = nullptr;
     FString encoded;
@@ -391,7 +395,7 @@ bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowSt
         }
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
         if (!knownOp || !refs || type > 6 || (op != 18 && dst >= registers) ||
-            (op == 1 && aux > 11) || (op == 2 && aux != 1 && (aux < 13 || aux > 23)) ||
+            (op == 1 && aux > 11) || (op == 2 && aux != 1 && (aux < 13 || aux > 23) && !(ribbon && aux == 24 && type == 5)) ||
             (op == 18 && (aux + width > uint32(step.RenderStride))))
         {
             error = TEXT("GPU Render Graph packet contains an unsupported instruction.");
@@ -415,6 +419,24 @@ bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowSt
         const auto expected = (id == TEXT("radius") || id == TEXT("weight")) ? 1.0 : id == TEXT("size") ? 2.0 : id == TEXT("color") ? 4.0 : 3.0;
         if (width != expected) { error = TEXT("GPU Render Graph output does not match its renderer contract."); return false; }
         slots.Add(id, int32(offset));
+    }
+    if (ribbon)
+    {
+        // GpuTopologyRender reads the Ribbon contract at fixed offsets (GpuRenderKernel.RibbonOutputs, stride 12).
+        const auto* position = slots.Find(TEXT("position"));
+        const auto* size = slots.Find(TEXT("size"));
+        const auto* color = slots.Find(TEXT("color"));
+        const auto* normal = slots.Find(TEXT("normal"));
+        if (step.RenderStride != 12 || slots.Num() != 4 || !position || *position != 0 || !size || *size != 3 ||
+            !color || *color != 5 || !normal || *normal != 9 || writes == 0)
+        {
+            error = TEXT("A GPU ribbon Render Graph must write position, size, color and normal in the Ribbon layout (stride 12).");
+            return false;
+        }
+        step.RenderPositionSlot = 0;
+        step.RenderSizeSlot = 3;
+        step.RenderColorSlot = 5;
+        return true;
     }
     if (metaball)
     {

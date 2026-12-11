@@ -23,7 +23,7 @@ bool FLiberaMixedGpuSceneTest::RunTest(const FString&)
     TestTrue(TEXT("CPU-only scope of a mixed effect retains an explicit empty GPU scene"),
         LiberaMixedGpuScene::Validate(makeScene(), error));
     for (const auto* field : {TEXT("gpuDrawTransforms"), TEXT("gpuEmitterTransforms"),
-        TEXT("gpuEmitterPositions"), TEXT("gpuBurstTriggers"), TEXT("gpuSpawnRates")})
+        TEXT("gpuEmitterPositions"), TEXT("gpuBurstTriggers"), TEXT("gpuSpawnRates"), TEXT("gpuDiscontinuity")})
     {
         auto scene = makeScene();
         scene->SetArrayField(field, {});

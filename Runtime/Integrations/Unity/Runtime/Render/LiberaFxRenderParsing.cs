@@ -152,6 +152,19 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Invalid Emitter Matrix row identity.")).ToArray();
             }
             if (emitterIds.Count > 16) throw new InvalidOperationException("Too many Emitter Matrix bindings.");
+            // #128: Owner Discontinuity rows of GPU Particles (row 0 Happened / Kind / Distance, 1 Offset, 2-5 Delta Matrix).
+            var discontinuityIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var binding in payload.gpuDiscontinuity ?? Array.Empty<LiberaFxGpuDrawTransformPayload>())
+            {
+                if (binding == null || !TryCanonicalGuid(binding.nodeId, out var nodeId) || !discontinuityIds.Add(nodeId) ||
+                    binding.rowNodeIds == null || binding.rowNodeIds.Length != LiberaGpuParticleRuntime.EffectValueRowCount)
+                    throw new InvalidOperationException("Invalid GPU Owner Discontinuity binding.");
+                binding.nodeId = nodeId;
+                binding.rowNodeBytes = binding.rowNodeIds.Select(id =>
+                    TryCanonicalGuid(id, out var canonical) ? new NativeSignal(canonical).Id :
+                    throw new InvalidOperationException("Invalid GPU Owner Discontinuity row identity.")).ToArray();
+            }
+            if (discontinuityIds.Count > 16) throw new InvalidOperationException("Too many GPU Owner Discontinuity bindings.");
             var burstIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var trigger in payload.gpuBurstTriggers ?? Array.Empty<LiberaFxGpuBurstTriggerPayload>())
             {

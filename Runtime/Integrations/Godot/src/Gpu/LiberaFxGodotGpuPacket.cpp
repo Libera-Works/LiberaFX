@@ -120,7 +120,9 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             }
         } else if (op == 2) {
             // 12 particle index, 22 quality tier (#109): Float.
-            valid = aux == 12 || aux == 22 ? type == 0 : aux < uniformTypes.size() && type == uniformTypes[aux];
+            // #128 Owner Discontinuity (EffectValues): 24-26 Float, 27 Offset Float3, 28-31 Delta Matrix rows Float4.
+            valid = aux == 12 || aux == 22 || (aux >= 24 && aux <= 26) ? type == 0 : aux == 27 ? type == 5 :
+                aux >= 28 && aux <= 31 ? type == 6 : aux < uniformTypes.size() && type == uniformTypes[aux];
         } else if (basicMath || op == 24 || op == 26 || op == 30 || op == 31) {
             valid = aux == 0 && ((op == 26 || op == 30 || op == 31) ? isFloat(type) : type != 3);
             auto exact = false;

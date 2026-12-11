@@ -88,7 +88,7 @@ static_assert(sizeof(float) == sizeof(std::uint32_t) && std::numeric_limits<floa
 // Generated from the shader SDK modules GpuParticle (Simulate) and GpuRenderGraph (Render): the
 // same interpreter as every other engine. Bindings follow declaration order (gpu-particle:
 // 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 VolumeFields, 5 WorldFieldData,
-// 6 Trace, 7 FieldMappings, 8..71 FlowMap0..63; 128-byte push constants).
+// 6 Trace, 7 FieldMappings, 8..71 FlowMap0..63, 72 EffectValues (#128); 128-byte push constants).
 constexpr auto computeSource = liberafx::gpu::shaders::gpuParticle;
 constexpr auto renderGraphSource = liberafx::gpu::shaders::gpuRenderGraph;
 constexpr auto flowMapBinding = 8;

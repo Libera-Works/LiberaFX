@@ -110,7 +110,8 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         }
         for (auto* resource : {&emitter.renderStorage, &emitter.renderRegisters,
             &emitter.renderOutputs, &emitter.renderParameters, &emitter.renderOutput, &emitter.registers,
-            &emitter.modelParameters, &emitter.spriteTimeline, &emitter.spriteCustom, &emitter.spriteChannels})
+            &emitter.modelParameters, &emitter.spriteTimeline, &emitter.spriteCustom, &emitter.spriteChannels,
+            &emitter.effectValueBuffer})
         {
             if (resource->is_valid())
             {

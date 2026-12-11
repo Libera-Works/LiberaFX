@@ -474,6 +474,8 @@ struct FDefinition
     TArray<int32> SortGroups;
     TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
+    // #128: the six Owner Discontinuity FloatX4 rows of a GPU Particle ("gpuDiscontinuity"), uploaded as EffectValues.
+    TMap<FGuid, TArray<FGuid>> GpuDiscontinuity;
     TMap<FGuid, FGuid> GpuEmitterPositions;
     TMap<FGuid, TPair<FGuid, FGuid>> GpuBurstTriggers;
     TMap<FGuid, TPair<FGuid, int32>> GpuSpawnRates;
@@ -641,6 +643,9 @@ struct FLiberaSpawnableRenderState::FImpl
     bool ReadGpuDrawTransform(const FDefinition& definition, FGuid nodeId,
         FGuid container, int64 instance,
         FMatrix44f& matrix, bool& connected, bool emitterBinding = false, bool effectSpace = false);
+    // #128: the GPU Particle's Owner Discontinuity rows from its scope (the no-discontinuity defaults when unbound).
+    bool ReadGpuEffectValues(const FDefinition& definition, FGuid nodeId, FGuid container, int64 instance,
+        FLiberaGpuEffectValues& values);
 
     bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
     // Local Field: the live fluid runtime an ancestor scope of this instance owns, or null.

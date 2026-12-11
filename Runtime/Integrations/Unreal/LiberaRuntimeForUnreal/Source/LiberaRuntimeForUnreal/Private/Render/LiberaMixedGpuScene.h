@@ -39,7 +39,8 @@ inline bool Validate(const TSharedPtr<FJsonObject>& scene, FString& error)
         }
         const auto gpuBinding = field.Key == TEXT("gpuDrawTransforms") ||
             field.Key == TEXT("gpuEmitterTransforms") || field.Key == TEXT("gpuEmitterPositions") ||
-            field.Key == TEXT("gpuBurstTriggers") || field.Key == TEXT("gpuSpawnRates");
+            field.Key == TEXT("gpuBurstTriggers") || field.Key == TEXT("gpuSpawnRates") ||
+            field.Key == TEXT("gpuDiscontinuity");
         if (gpuBinding)
         {
             const TArray<TSharedPtr<FJsonValue>>* entries = nullptr;
@@ -50,7 +51,8 @@ inline bool Validate(const TSharedPtr<FJsonObject>& scene, FString& error)
             for (const auto& entry : *entries)
             {
                 const auto binding = entry.IsValid() && entry->Type == EJson::Object ? entry->AsObject() : nullptr;
-                const auto matrix = field.Key == TEXT("gpuDrawTransforms") || field.Key == TEXT("gpuEmitterTransforms");
+                const auto matrix = field.Key == TEXT("gpuDrawTransforms") || field.Key == TEXT("gpuEmitterTransforms") ||
+                    field.Key == TEXT("gpuDiscontinuity");
                 const auto position = field.Key == TEXT("gpuEmitterPositions");
                 const auto burst = field.Key == TEXT("gpuBurstTriggers");
                 if (!binding || binding->Values.Num() != (matrix || position ? 2 : 3) ||

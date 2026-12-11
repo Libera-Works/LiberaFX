@@ -344,6 +344,7 @@ void ULiberaGpuEffectRuntime::TickSelectedVerification(float deltaTime, float em
     const auto burst = PendingBurst;
     const auto seed = EmitterSeed;
     const auto emitter = EmitterTransform;
+    const auto effectValues = EffectValues;
     const auto position = bCanonicalSimulation ? FVector3f::ZeroVector : FVector3f(Owner->GetActorLocation());
     if (!source || !source->Host || !source->Host->isCurrent() || source->Host->terminal() ||
         (forceRoot && (deltaTime != 0 || emissionDelta != 0)) ||
@@ -385,6 +386,7 @@ void ULiberaGpuEffectRuntime::TickSelectedVerification(float deltaTime, float em
     frame.Frame = source->Frame; frame.Time = float(next->Elapsed);
     frame.Delta = deltaTime; frame.Seed = uint32(seed); frame.Position = position;
     frame.EmitterTransform = emitter;
+    frame.EffectValues = effectValues;
     next->Inputs = frame;
     next->InputRate = rate;
     next->InputBurst = burst;
@@ -402,7 +404,7 @@ void ULiberaGpuEffectRuntime::TickSelectedVerification(float deltaTime, float em
     if (!completed || reject || State.Get() != &state.Get() || !bIsPlaying || !inputs.isCurrent() ||
         !admission.isCurrent() || !physical.isCurrent() ||
         !source->Scope.isCurrent() || std::atomic_load(&state->Selected) != source || PendingBurst != burst ||
-        EmitterSeed != seed || (DynamicSpawnRate >= 0) != dynamicRate || EmitterTransform != emitter ||
+        EmitterSeed != seed || (DynamicSpawnRate >= 0) != dynamicRate || EmitterTransform != emitter || EffectValues != effectValues ||
         (DynamicSpawnRate >= 0 ? DynamicSpawnRate : double(SpawnPerSecond)) != rate ||
         !Owner.IsValid() || (bCanonicalSimulation ? FVector3f::ZeroVector : FVector3f(Owner->GetActorLocation())) != position)
     {

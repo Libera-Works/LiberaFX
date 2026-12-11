@@ -399,6 +399,23 @@ bool ULiberaGpuEffectRuntime::SetEmitterTransform(const FMatrix44f& matrix)
     return true;
 }
 
+bool ULiberaGpuEffectRuntime::SetEffectValues(const FLiberaGpuEffectValues& values)
+{
+    check(IsInGameThread());
+    for (const auto& row : values.Rows)
+        if (!FMath::IsFinite(row.X) || !FMath::IsFinite(row.Y) || !FMath::IsFinite(row.Z) || !FMath::IsFinite(row.W))
+        {
+            LastError = TEXT("Owner Discontinuity values must be finite.");
+            return false;
+        }
+    // Unchanged values (the default every frame without a discontinuity) are no simulation-input mutation.
+    if (values == EffectValues) return true;
+    if (RejectSelectedMutation()) return false;
+    InvalidateParticleScope();
+    EffectValues = values;
+    return true;
+}
+
 void ULiberaGpuEffectRuntime::QueueBurst(uint32 count)
 {
     check(IsInGameThread());
@@ -905,6 +922,7 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.Time = float(FMath::Min(Elapsed, double(MAX_flt)));
     frame.Position = position;
     frame.EmitterTransform = EmitterTransform;
+    frame.EffectValues = EffectValues;
     frame.WorldFields = WorldFieldData;
     frame.QualityTier = QualityTier;
     SpawnCursor = (SpawnCursor + count) % uint32(State->Capacity);

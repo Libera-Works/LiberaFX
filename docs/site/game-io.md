@@ -157,8 +157,21 @@ bursts new ones) and `CameraDustAhead` (Camera Anchor 6 m ahead following
 position and yaw; any jump relocates the motes). **Camera Anchor** turns a
 Current Camera matrix into an emitter matrix: Follow = Position (world
 axes), Position and yaw (no pitch or roll), or Full rotation, plus an Offset
-in its own axes. GPU particles react through the Emission burst; killing or
-moving GPU particles on a jump comes later.
+in its own axes.
+
+**GPU particles** react the same way. Besides the Emission burst, a GPU
+Particle has Discontinuity inputs (**Happened**, **Kind**, **Distance**,
+**Offset**, **Delta Matrix**) that reach its Spawn and Update programs every
+frame as `discontinuity`, `discontinuityKind`, `discontinuityDistance`,
+`discontinuityOffset` and `discontinuityDeltaRow0`..`3`. An input you leave
+unconnected takes Owner Discontinuity's own value when the program reads it;
+wire your own value to gate or change it (for example the far-jump gate).
+Update ages a particle before its program runs, so a particle born this step
+has `@Age == dt`: gate with `greaterthan(@Age, dt)` to spare it, as on CPU.
+`GpuCameraSnowFollow` and `GpuCameraDustAhead` are the GPU twins of the
+two samples above; the dust's Delta Matrix is the anchor's change (the Camera
+Anchor of the new matrix × the inverse of the one of the previous matrix),
+because a GPU Particle has no Emitter Delta Matrix.
 
 ## Limits
 

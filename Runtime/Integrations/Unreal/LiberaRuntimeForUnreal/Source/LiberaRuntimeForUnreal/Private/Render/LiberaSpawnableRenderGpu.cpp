@@ -198,7 +198,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
     if (bytes.empty())
         return (allExpected.IsEmpty() && definition.GpuDrawTransforms.IsEmpty() &&
             definition.GpuEmitterTransforms.IsEmpty() && definition.GpuEmitterPositions.IsEmpty() &&
-            definition.GpuSpawnRates.IsEmpty() && definition.GpuBurstTriggers.IsEmpty()) ||
+            definition.GpuSpawnRates.IsEmpty() && definition.GpuBurstTriggers.IsEmpty() && definition.GpuDiscontinuity.IsEmpty()) ||
             Fail(TEXT("GPU containers or input bindings have no executable program manifest in this scope; re-export the source graph."));
     auto root = TSharedPtr<FJsonObject>{};
     auto reader = TJsonReaderFactory<>::Create(Text(bytes));
@@ -615,6 +615,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
     for (const auto& transform : definition.GpuEmitterTransforms)
         if (!definition.GpuNodeIds.Contains(transform.Key))
             return Fail(TEXT("Emitter Matrix requires an executable particle container."));
+    for (const auto& discontinuity : definition.GpuDiscontinuity)
+        if (!definition.GpuNodeIds.Contains(discontinuity.Key))
+            return Fail(TEXT("GPU Owner Discontinuity requires an executable particle container."));
     for (const auto& position : definition.GpuEmitterPositions)
     {
         return Fail(TEXT("GPU Emitter Position is not supported. Connect an Emitter Matrix instead."));
@@ -663,6 +666,28 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuDrawTransform(const FDefinition&
             matrix.M[row][column] = static_cast<float>(value[column]);
     }
     if (!emitterBinding && !effectSpace) matrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed()) * matrix;
+    return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::ReadGpuEffectValues(const FDefinition& definition, FGuid nodeId,
+    FGuid container, int64 instance, FLiberaGpuEffectValues& values)
+{
+    values = FLiberaGpuEffectValues{};
+    const auto* rows = definition.GpuDiscontinuity.Find(nodeId);
+    if (!rows) return true;
+    if (rows->Num() != FLiberaGpuEffectValues::RowCount)
+        return Fail(TEXT("GPU Owner Discontinuity binding is incomplete."));
+    for (auto row = 0; row < FLiberaGpuEffectValues::RowCount; ++row)
+    {
+        auto value = FVector4{};
+        auto width = int32{};
+        const auto result = container.IsValid()
+            ? Owner.ReadChildValue(container, instance, (*rows)[row], value, width)
+            : Owner.ReadRootValue((*rows)[row], value, width);
+        if (result != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
+            return Fail(TEXT("GPU Owner Discontinuity row could not be read as a finite FloatX4 from its matching scope."));
+        values.Rows[row] = FVector4f(float(value.X), float(value.Y), float(value.Z), float(value.W));
+    }
     return true;
 }
 

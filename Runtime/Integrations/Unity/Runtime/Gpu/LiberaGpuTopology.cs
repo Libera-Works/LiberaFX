@@ -28,8 +28,12 @@ namespace LiberaFx.Unity
         public LiberaFxRenderTargetPayload target;
         // Bounds (#133); with target.order / group resolved into sort (#130, LiberaFxDrawOrder.cs).
         public LiberaFxBoundsPayload bounds;
+        // #128: the Ribbon Draw's own Render Graph (stride 12) when it is not the default; absent: nothing to evaluate.
+        public LiberaGpuRenderGraph renderGraph;
         [NonSerialized] internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
         [NonSerialized] internal byte[][] DrawRowBytes;
+        [NonSerialized] internal uint[] RenderWords;
+        [NonSerialized] internal uint RenderRegisters;
 
         static readonly string[] Rules = { "chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom" };
         internal uint Rule => (uint)Math.Max(Array.IndexOf(Rules, rule), 0);
@@ -83,6 +87,8 @@ namespace LiberaFx.Unity
             if (Custom != hasCustom || (Custom && capacity > 8192))
                 throw new InvalidOperationException("Invalid GPU topology draw: a Custom Topology needs its compiled rule graph (capacity <= 8192).");
             if (Custom) custom.Validate();
+            RenderWords = LiberaGpuTopologyRenderPass.Validate(renderGraph, out RenderRegisters);
+            if (RenderWords == null) renderGraph = null;
             DrawRowBytes = null;
             if (drawMatrixRowNodeIds != null && drawMatrixRowNodeIds.Length != 0)
             {
@@ -202,6 +208,8 @@ namespace LiberaFx.Unity
         readonly ComputeShader customShader;
         readonly int rankKernel = -1, evaluateKernel = -1, customBuildKernel = -1;
         GraphicsBuffer instructions, registers, ranks, outputs;
+        // #128: the Ribbon Draw's Render Graph pass (null for the default graph).
+        readonly LiberaGpuTopologyRenderPass renderPass;
         uint[] zeroCounters;
         readonly Material material;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
@@ -242,6 +250,7 @@ namespace LiberaFx.Unity
                 evaluateKernel = customShader.FindKernel("Evaluate");
                 customBuildKernel = customShader.FindKernel("Build");
             }
+            if (draw.RenderWords != null) renderPass = new LiberaGpuTopologyRenderPass(draw.RenderWords, draw.RenderRegisters);
             material = new Material(shader) { name = "Libera FX GPU Topology" };
             // Blend "dynamic": SrcAlpha onto One (additive) or OneMinusSrcAlpha for colour and alpha; a slot draw sets the
             // slot's blend on its copy (LiberaFxRenderTargetBlending).
@@ -255,8 +264,13 @@ namespace LiberaFx.Unity
 
         internal uint SegmentCapacity => segments == null ? 0u : (uint)segments.count;
 
-        /// <summary>Records Trail / Neighbors / Seed / Relax (by rule), Build and Args after the interpreter wrote particles this step.</summary>
-        internal void Build(ComputeBuffer particles, int particleCapacity, float time, Matrix4x4 systemDraw)
+        /// <summary>
+        /// Records Trail / Neighbors / Seed / Relax (by rule), Build, the Ribbon Draw's Render Graph (#128) and Args after
+        /// the interpreter wrote particles this step. camera, effectToWorld and qualityTier (tier + 1) are the Render
+        /// Graph's view and tier, as the sprite Render Graph takes them.
+        /// </summary>
+        internal void Build(ComputeBuffer particles, int particleCapacity, float time, Matrix4x4 systemDraw,
+            Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0)
         {
             if (particles == null || particleCapacity <= 0) return;
             PointsToEffect = OwnDraw * systemDraw;
@@ -331,6 +345,7 @@ namespace LiberaFx.Unity
                 }
             build.SetInt(RuleId, (int)draw.PackedRule(0));
             if (!draw.Custom) Dispatch(buildKernel, particles, groups);
+            renderPass?.Run(points, counters, pointCapacity, time, qualityTier, camera, effectToWorld ?? Matrix4x4.identity);
             Dispatch(argsKernel, particles, 1);
             // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).
             Graphics.CopyBuffer(counters, args);
@@ -459,6 +474,7 @@ namespace LiberaFx.Unity
             pointRows = null;
             if (build) DestroyOwned(build);
             if (customShader) DestroyOwned(customShader);
+            renderPass?.Dispose();
             if (material) DestroyOwned(material);
         }
 

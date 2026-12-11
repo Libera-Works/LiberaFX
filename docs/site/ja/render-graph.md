@@ -207,7 +207,7 @@ CPU パーティクルの Ribbon レンダラー（と Field・Point Set のト�
 
 法線はその点での帯の面の向きです。ゼロでない法線を出すと、帯がそこで進む向きを軸に回ります（ねじれ）。
 ゼロならリボンの Facing 設定のままです。幅は Vector2 スロットの X です。
-GPU パーティクルのリボンは既定のグラフだけを使えます。グラフを変える（プリセットを含む）とビルドがエラーになります。
+GPU パーティクルのリボンは、トポロジーを作ったあと、作った帯の点ごとに GPU でグラフを評価します。点は Position、Size（幅, 幅）、Color、Tangent をエフェクトのワールドで持つ Render Particle です（Age、Life、Velocity は CPU のリボンと同じく 0）。ノードは GPU の Render Graph で使えるものに限られ、Render Particle の ID と Seed、Render Particle Custom は使えません。既定のグラフは評価しません。
 
 <a id="ribbon-orientation"></a>
 
@@ -231,7 +231,7 @@ Render Graph が点を動かす前の位置で測ります。
   ほかのゼロでない法線の出力でもリボンはねじれます。隣り合う 2 点のあいだで 90° を超えるねじれは裏返り（上）として扱われるので、
   ねじれは数点かけて少しずつ付けてください。
 
-GPU パーティクルのリボンは、各点のフレームを GPU で符号の連続性なしに作り、まだ Render Graph を評価しません。
+GPU パーティクルのリボンでも、Render Graph の Normal には同じ連続性が効きます。グラフのあと、帯ごとに 1 つの GPU スレッドが順にたどります。Normal が 0 の点は Ribbon Draw の向きを使い、これは GPU で点ごとに作るので、隣どうしの反転は直しません。
 
 ## レンダーターゲット
 
@@ -271,7 +271,7 @@ CPU の Render Graph との違い:
   [ノードを使える場所](editor-reference.md#node-availability) を参照してください。
 
 <!-- node-availability:gpuRender:begin -->
-0〜1に制限、2 次元ベクトル、2の累乗、3 次元ベクトル、4 次元ベクトル、AbsVector2、AbsVector3、AbsVector4、Camera Wrap（カメラで折り返す）、Clamp、Color から Vector4、Compose Vector4、Cos、CrossVector3、DegToRad、DotVector2、DotVector3、DotVector4、Facing（向き）、Floor、LengthVector2、LengthVector3、LengthVector4、LerpVector2、LerpVector3、LerpVector4、Log、Log10、Mad、MaxVector2、MaxVector3、MaxVector4、MinVector2、MinVector3、MinVector4、NormalizeVector2、NormalizeVector3、NormalizeVector4、Orient Axes（軸の向き）、PI、Pow、RadToDeg、Roll Axes（軸のロール）、Round、Sign、Sin、Sqrt、Tan、TwoPI、Vector2 から Vector3、Vector2 から Vector4、Vector2 乗算、Vector2 分解、Vector2 加算、Vector2 減算、Vector2 除算、Vector3 から Vector2、Vector3 から Vector4、Vector3 乗算、Vector3 分解、Vector3 加算、Vector3 減算、Vector3 除算、Vector4 から Color、Vector4 から Vector2、Vector4 から Vector3、Vector4 乗算、Vector4 分解、Vector4 加算、Vector4 減算、Vector4 除算、イージング (Ease)、カラー、スカラー、スカラーから Vector2、スカラーから Vector3、スカラーから Vector4、スケーラビリティ、ステップ、ゼロ方向に切り捨て、乗算、切り上げ、剰余、加算、品質ティア、小数部分、座標を変換、座標を平行移動、指数関数、描画コンテキスト、描画パーティクル、描画パーティクルのカスタム属性、描画ビュー、描画出力、方向を変換、時間、最大値、最小値、減算、滑らかなステップ、絶対値、線形補間、行列の積 (親 × ローカル)、行列の軸、行列を作成、行列を行に分解、逆線形補間、除算
+0〜1に制限、2 次元ベクトル、2の累乗、3 次元ベクトル、4 次元ベクトル、AbsVector2、AbsVector3、AbsVector4、Camera Wrap（カメラで折り返す）、Clamp、Color から Vector4、Compose Vector4、Cos、CrossVector3、DegToRad、DotVector2、DotVector3、DotVector4、Facing（向き）、Floor、LengthVector2、LengthVector3、LengthVector4、LerpVector2、LerpVector3、LerpVector4、Log、Log10、Mad、MaxVector2、MaxVector3、MaxVector4、MinVector2、MinVector3、MinVector4、NormalizeVector2、NormalizeVector3、NormalizeVector4、Orient Axes（軸の向き）、PI、Pow、RadToDeg、Ribbon Facing（リボンの向き）、Roll Axes（軸のロール）、Round、Sign、Sin、Sqrt、Tan、TwoPI、Vector2 から Vector3、Vector2 から Vector4、Vector2 乗算、Vector2 分解、Vector2 加算、Vector2 減算、Vector2 除算、Vector3 から Vector2、Vector3 から Vector4、Vector3 乗算、Vector3 分解、Vector3 加算、Vector3 減算、Vector3 除算、Vector4 から Color、Vector4 から Vector2、Vector4 から Vector3、Vector4 乗算、Vector4 分解、Vector4 加算、Vector4 減算、Vector4 除算、イージング (Ease)、カラー、スカラー、スカラーから Vector2、スカラーから Vector3、スカラーから Vector4、スケーラビリティ、ステップ、ゼロ方向に切り捨て、乗算、切り上げ、剰余、加算、品質ティア、小数部分、座標を変換、座標を平行移動、指数関数、描画コンテキスト、描画パーティクル、描画パーティクルのカスタム属性、描画ビュー、描画出力、方向を変換、時間、最大値、最小値、減算、滑らかなステップ、絶対値、線形補間、行列の積 (親 × ローカル)、行列の軸、行列を作成、行列を行に分解、逆線形補間、除算
 <!-- node-availability:gpuRender:end -->
 
 <a id="camera-matrix-in-simulation-graphs"></a>

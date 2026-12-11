@@ -150,11 +150,16 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             definition.GpuEmitterPositions.Add(system, source);
         }
     }
-    for (const auto emitterBinding : {false, true})
+    // 0 Draw Matrix, 1 Emitter Matrix (four rows each), 2 #128 Owner Discontinuity (six rows, EffectValues).
+    for (const auto binding : {0, 1, 2})
     {
-    auto& transformMap = emitterBinding ? definition.GpuEmitterTransforms : definition.GpuDrawTransforms;
+    const auto emitterBinding = binding == 1;
+    const auto rowCount = binding == 2 ? FLiberaGpuEffectValues::RowCount : 4;
+    auto& transformMap = binding == 2 ? definition.GpuDiscontinuity
+        : emitterBinding ? definition.GpuEmitterTransforms : definition.GpuDrawTransforms;
     const TArray<TSharedPtr<FJsonValue>>* gpuDrawTransforms = nullptr;
-    const auto field = emitterBinding ? TEXT("gpuEmitterTransforms") : TEXT("gpuDrawTransforms");
+    const auto field = binding == 2 ? TEXT("gpuDiscontinuity")
+        : emitterBinding ? TEXT("gpuEmitterTransforms") : TEXT("gpuDrawTransforms");
     if (root->HasField(field))
     {
         if (!root->TryGetArrayField(field, gpuDrawTransforms))
@@ -172,10 +177,11 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             if (!object || !object->TryGetStringField(TEXT("nodeId"), id) ||
                 !FGuid::Parse(id, nodeId) || !nodeId.IsValid() ||
                 transformMap.Contains(nodeId) ||
-                !object->TryGetArrayField(TEXT("rowNodeIds"), rowIds) || rowIds->Num() != 4)
-                return Fail(TEXT("Invalid or duplicate GPU draw Matrix binding."));
+                !object->TryGetArrayField(TEXT("rowNodeIds"), rowIds) || rowIds->Num() != rowCount)
+                return Fail(binding == 2 ? TEXT("Invalid or duplicate GPU Owner Discontinuity binding.")
+                    : TEXT("Invalid or duplicate GPU draw Matrix binding."));
             auto rows = TArray<FGuid>{};
-            rows.Reserve(4);
+            rows.Reserve(rowCount);
             for (const auto& rowValue : *rowIds)
             {
                 auto rowIdText = FString{};

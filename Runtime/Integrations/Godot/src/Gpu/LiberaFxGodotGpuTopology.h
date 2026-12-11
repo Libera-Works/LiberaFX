@@ -1,8 +1,9 @@
 // GPU particles as Topology sources in Godot (#82 W8-4), as Unreal's LiberaGpuTopology and Unity's
 // LiberaGpuTopology: the program's Ribbon Draws of its particles (GpuProgramDelivery.topologyDraws).
 // After each simulation step the generated GpuTopology kernels (Trail, Neighbors, Seed, Relax,
-// Build, Args) build the
-// strips' points and segments on the GPU, and GpuTopologyPublish copies them into an RGBA32F image
+// Build, Args) build the strips' points and segments on the GPU; a Ribbon Draw with its own Render
+// Graph (#128) then runs GpuTopologyRender (Evaluate, Frame) on the built points before Args;
+// GpuTopologyPublish copies them into an RGBA32F image
 // that a spatial material (the shared GpuTopologyStrip math) draws. The CPU reads nothing back.
 #pragma once
 
@@ -54,6 +55,10 @@ struct GpuTopologyDraw {
     std::uint32_t customStride = 0, customLinkTo = 0, customWidth = 0, customColor = 0, customRegisters = 0;
     bool customWrap = false;
     std::vector<std::array<float, 4>> customInputs;
+    // #128: the Ribbon Draw's own Render Graph (renderGraph, a Render-stage packet with the Ribbon row: position 0-2,
+    // size 3-4, color 5-8, normal 9-11) evaluated per built point by GpuTopologyRender; empty = the default graph.
+    godot::PackedByteArray renderPacket;
+    std::uint32_t renderRegisters = 0;
     // #92: the Ribbon Draw's own Draw Matrix rows (FloatX4 values in the program's scope) when connected;
     // it applies on top of the system's Draw Matrix.
     std::array<std::array<std::uint8_t, 16>, 4> drawRows{};
@@ -63,6 +68,7 @@ struct GpuTopologyDraw {
     bounds::Box bounds; // Its package box (bounds.md): Fixed for GPU particles.
 
     auto custom() const -> bool { return rule == 7; }
+    auto rendered() const -> bool { return !renderPacket.is_empty(); }
     auto planes() const -> std::uint32_t { return crossRibbon ? 2u : 1u; }
     auto neighbours() const -> bool { return rule >= 3 && rule <= 5; }
     // Worst-case built points: a trail's history plus its head, two per radial line or path link,
@@ -93,6 +99,10 @@ struct GpuTopologyResources {
     // Custom Topology: the packet, registers, ranks, outputs, parameters and the Rank / Evaluate / Build sets.
     godot::RID customProgram, customRegisters, customRanks, customOutputs, customParameters;
     std::array<godot::RID, 3> customUniforms{};
+    // #128 Render Graph: the packet, registers (points x registers uint4), output rows (points x 12 floats) and the
+    // Evaluate / Frame sets.
+    godot::RID renderProgram, renderRegisters, renderOutputs;
+    std::array<godot::RID, 2> renderUniforms{};
     std::uint32_t pointCapacity = 0, width = 1, texels = 0;
     bool reset = true;
     // #92: rows 0..2 of simulation space -> effect world (the Ribbon Draw's Draw Matrix x the system's),
@@ -107,6 +117,8 @@ struct GpuTopologyPipelines {
     std::array<godot::RID, count> shaders{}, pipelines{};
     // Custom Topology: Rank, Evaluate and Build (GpuTopologyCustom).
     std::array<godot::RID, 3> customShaders{}, customPipelines{};
+    // #128 ribbon Render Graphs: Evaluate and Frame (GpuTopologyRender).
+    std::array<godot::RID, 2> renderShaders{}, renderPipelines{};
 
     auto ready() const -> bool { return pipelines[publish].is_valid(); }
     auto create(godot::RenderingDevice& device, godot::String& error) -> Result;
@@ -127,14 +139,35 @@ void recordCustom(godot::RenderingDevice& device, std::int64_t list, const GpuTo
     std::uint32_t capacity, const GpuTopologyResources& topology);
 void releaseCustom(godot::RenderingDevice& device, GpuTopologyResources& topology);
 
+// The frame a ribbon Render Graph sees (#128), as the GPU sprite Render Graph's: the effect time, the quality tier
+// constant (tier + 1, 0 = not provided), the view rows in effect world (render uniforms 13-16) and the projection (23).
+struct GpuTopologyRenderFrame {
+    float time = 0;
+    std::uint32_t qualityTier = 0;
+    std::array<float, 16> viewRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    std::array<float, 4> projection{0.0f, 1.5707964f, 1.0f, 0.1f};
+};
+
+// Ribbon Render Graphs (#128, LiberaFxGodotGpuRenderGraphs.cpp): reads a draw's "renderGraph", compiles the
+// pipelines, allocates one draw's buffers, records Evaluate + Frame (after the build, before Args) and frees them.
+auto readTopologyRenderGraph(const godot::Dictionary& entry, GpuTopologyDraw& draw, godot::String& error) -> Result;
+auto createTopologyRenderPipelines(godot::RenderingDevice& device, GpuTopologyPipelines& pipelines, godot::String& error) -> Result;
+auto setupTopologyRender(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const GpuTopologyDraw& draw,
+    GpuTopologyResources& topology, godot::String& error) -> Result;
+void recordTopologyRender(godot::RenderingDevice& device, std::int64_t list, const GpuTopologyPipelines& pipelines,
+    const GpuTopologyRenderFrame& frame, const GpuTopologyResources& topology);
+void releaseTopologyRender(godot::RenderingDevice& device, GpuTopologyResources& topology);
+
 // Allocates every draw's buffers, image and uniform sets against the emitter's particle buffer.
 auto setupTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, const godot::RID& particles,
     std::uint32_t capacity, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& out,
     godot::String& error) -> Result;
 
-// Records Trail / Neighbors / Seed / Relax (by rule), Build, Args and Publish after the simulation wrote this step's particles.
+// Records Trail / Neighbors / Seed / Relax (by rule), Build, the ribbon Render Graph (#128), Args and Publish after the
+// simulation wrote this step's particles.
 auto recordTopologies(godot::RenderingDevice& device, const GpuTopologyPipelines& pipelines, std::uint32_t capacity,
-    float time, const std::vector<GpuTopologyDraw>& draws, std::vector<GpuTopologyResources>& resources) -> bool;
+    float time, const GpuTopologyRenderFrame& frame, const std::vector<GpuTopologyDraw>& draws,
+    std::vector<GpuTopologyResources>& resources) -> bool;
 
 // Adds one MultiMeshInstance3D per draw (main thread). topLevel matches the billboards' node.
 void attachTopologies(godot::Node3D& root, bool topLevel, const std::vector<GpuTopologyDraw>& draws,

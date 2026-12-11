@@ -47,6 +47,12 @@ public sealed class GpuParticleMcpTools
         scalability = "#109: the Scalability op (no inputs, value = five numbers Low, Medium, High, Ultra, Cinematic; Float) gives the value for the live quality tier; " +
             "DSL scalability(0.25, 0.5, 1, 1, 1). The qualityTier uniform reads the tier as a Float 0..4 (High when the game provides none). " +
             "Spawn and Update kernels of the program; a GPU renderer's Render Graph takes the Scalability and Quality Tier nodes instead (same live tier, render uniform 22; not Custom Topology rules). Engines pass the tier every frame, so changing quality applies at once without reallocating; capacity stays the authored maximum.",
+        ownerDiscontinuity = "#128: Spawn/Update read the GPU Particle's Discontinuity inputs as uniforms discontinuity (Happened 0/1), discontinuityKind, " +
+            "discontinuityDistance, discontinuityOffset (Float3) and discontinuityDeltaRow0..3 (Float4 rows of the Delta Matrix, identity when unwired); " +
+            "unconnected inputs auto-wire to an Owner Discontinuity node when read, connected ones (e.g. a far-jump gate) win. Effect-package playback only. " +
+            "Update ages particles before the program, so spare this step's newborns with select(greaterthan(@Age, dt), 1.0, 0.0). " +
+            "Kill: @Lifetime = lerp(@Lifetime, 0.0, discontinuity * older); relocate: dot(discontinuityDeltaRowN, float4(@Position, 1)). " +
+            "There is no GPU Emitter Delta Matrix: wire the change you want (e.g. Camera Anchor of New x inverse of Camera Anchor of Previous) into Delta Matrix.",
         resourceKinds = Enum.GetNames<ResourceKind>(),
         resourcePlanKinds = Enum.GetNames<GpuFlowResourceKind>(),
         resourcePlanActions = "resource-plan uses text: version-1 resource plan JSON; resource-plan-reset restores the built-in plan. Arbitrary plans are source contracts and are rejected for engine playback.",

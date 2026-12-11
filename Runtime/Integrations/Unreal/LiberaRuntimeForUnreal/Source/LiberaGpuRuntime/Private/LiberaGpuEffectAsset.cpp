@@ -211,6 +211,17 @@ static bool ReadGpuTopologyDraws(const TSharedPtr<FJsonObject>& root, int32 capa
             }
         }
         draw.Up = FVector3f(up[0], up[1], up[2]);
+        if (object->HasField(TEXT("renderGraph")))
+        {
+            // #128: absent = the default graph; present = the Ribbon contract packet (validated like the sprite graphs).
+            auto graphStep = FLiberaGpuFlowStep{};
+            if (!ReadGpuRenderGraph(object, graphStep, error, false, false, true))
+            {
+                error = TEXT("Invalid GPU topology draw Render Graph: ") + error;
+                return false;
+            }
+            draw.RenderPacket = MoveTemp(graphStep.RenderPacket);
+        }
         if (texture != TEXT("builtin:white"))
         {
             if (texture.StartsWith(TEXT("builtin:")) || !FSoftObjectPath(texture).IsValid())

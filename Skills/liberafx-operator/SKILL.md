@@ -169,8 +169,15 @@ force one pattern; ask or offer the samples as starting points:
   Happened, Kind, Offset, Distance, Delta / Previous / New Matrix. Reactions
   are ordinary nodes: Then → Emission external Burst (prefill); Happened → a
   particle Float input that zeroes Life or relocates (gate by Step Delta > 0).
-  GPU: burst only for now. Names starting `__LFX_DISCONTINUITY` are reserved.
-- Samples: `CameraRainVolume`, `CameraSnowFollow`, `CameraDustAhead`.
+  GPU Particle: burst, plus Discontinuity inputs (Happened, Kind, Distance,
+  Offset, Delta Matrix) read in Spawn/Update as uniforms `discontinuity`,
+  `discontinuityKind`, `discontinuityDistance`, `discontinuityOffset`,
+  `discontinuityDeltaRow0..3`; unconnected ones auto-wire to Owner
+  Discontinuity when read; spare newborns with `greaterthan(@Age, dt)`; no GPU
+  Emitter Delta Matrix (wire the anchor change into Delta Matrix). Names
+  starting `__LFX_DISCONTINUITY` are reserved.
+- Samples: `CameraRainVolume`, `CameraSnowFollow`, `CameraDustAhead`,
+  `GpuCameraSnowFollow`, `GpuCameraDustAhead` (GPU twins).
 
 ## Open and save without native dialogs
 
@@ -458,8 +465,9 @@ and refreshes the graph context before the next shared message.
   Axes** gives model X/Y/Z axes from a matrix and a quaternion.
 - **Ribbon Render Graph**: Direct Draw Ribbon cards and CPU particle Ribbon
   renderers evaluate it per point (outputs Position, Width = `size`.x, Color,
-  Normal; a nonzero Normal twists the ribbon). GPU particle ribbons accept only
-  the default graph.
+  Normal; a nonzero Normal twists the ribbon). GPU particle ribbons evaluate a
+  non-default graph on the GPU per strip point (GPU-usable nodes; Tangent ok; no
+  ID, Seed or Render Particle Custom).
 - **Orientation presets / Ribbon Facing** (#128): `libera_render_graph_orientation
   {nodeId}` lists what drives a renderer's orientation pins (wired nodes, the
   Render Particle / View / Context values they read, the ribbon fallback) and its

@@ -78,7 +78,7 @@ The **Draw Matrix** input places a ribbon wired to a Point List or History (its 
 
 ## Ribbons of GPU particles
 
-A GPU particle's ribbon is built and drawn by the GPU program with a fixed shader: a texture (white when empty) blended as alpha, or additively with **Additive (GPU particles)**. Width multiplier and Tint are constants there: do not wire them, and do not connect a Procedural Material or set an engine material. Its Render Graph stays the default one. The build reports these cases.
+A GPU particle's ribbon is built and drawn by the GPU program with a fixed shader: a texture (white when empty) blended as alpha, or additively with **Additive (GPU particles)**. Width multiplier and Tint are constants there: do not wire them, and do not connect a Procedural Material or set an engine material. The build reports these cases. Its Render Graph (for example an **Orientation** preset or **Ribbon Facing**) runs on the GPU for each strip point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)).
 
 ## UV modes
 

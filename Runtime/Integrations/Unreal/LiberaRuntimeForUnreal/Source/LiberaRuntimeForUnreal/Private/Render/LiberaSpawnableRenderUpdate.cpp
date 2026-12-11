@@ -346,6 +346,11 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     instance->Container, instance->Id, emitterMatrix, emitterConnected, true) ||
                 !gpu->SetEmitterTransform(emitterMatrix))
                 return Fail(TEXT("Emitter Matrix binding is invalid."));
+            // #128: this frame's Owner Discontinuity rows (EffectValues; the no-discontinuity defaults when unbound).
+            auto effectValues = FLiberaGpuEffectValues{};
+            if (!ReadGpuEffectValues(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
+                    instance->Container, instance->Id, effectValues) || !gpu->SetEffectValues(effectValues))
+                return Fail(gpu->LastError.IsEmpty() ? TEXT("GPU Owner Discontinuity binding is invalid.") : gpu->LastError);
             // #92: World Fields map a GPU particle system's simulation space by its Draw Matrix, as rendering.
             // Fluids already place their domain in effect world (DomainToEffect includes their Draw Matrix):
             // their header and Collect points stay identity.

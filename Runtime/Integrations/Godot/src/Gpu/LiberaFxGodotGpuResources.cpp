@@ -293,6 +293,7 @@ auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID&
         bindings.append(samplerUniform(flowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
             resourceOwner.flowMaps[slot].is_valid() ? resourceOwner.flowMaps[slot] : emptyField));
     }
+    bindings.append(storageUniform(effectValueBinding, resourceOwner.effectValueBuffer)); // #128, after FlowMap63
     return device.uniform_set_create(bindings, shader, 0);
 }
 
@@ -412,6 +413,10 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         {
             return fail(error, "Could not allocate execution evidence", Result::NotReady);
         }
+    }
+    if (!createEffectValues(device, emitter))
+    {
+        return fail(error, "Could not allocate GPU Owner Discontinuity values", Result::NotReady);
     }
     for (auto index = std::size_t{}; index < emitter.kernels.size(); ++index) {
         auto& kernel = emitter.kernels[index];
@@ -956,47 +961,6 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
     if (list < 0) return false;
     device.compute_list_bind_compute_pipeline(list, pipeline);
     device.compute_list_bind_uniform_set(list, resourceOwner.modelUniforms, 0);
-    device.compute_list_dispatch(list, (emitter.capacity + 63) / 64, 1, 1);
-    device.compute_list_end();
-    return true;
-}
-
-auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool
-{
-    const auto& resourceOwner = emitter.particleResources();
-    if (!resourceOwner.renderUniforms.is_valid())
-    {
-        return true;
-    }
-    auto parameters = PackedByteArray{};
-    if (parameters.resize(renderParameterBytes) != OK)
-    {
-        return false;
-    }
-    parameters.fill(0);
-    auto* data = parameters.ptrw();
-    putWord(data, emitter.capacity);
-    putWord(data + 4, emitter.renderStride);
-    putFloat(data + 8, emitter.renderTime);
-    putFloat(data + 12, emitter.sizeScale);
-    for (auto index = 0u; index < emitter.renderRows.size(); ++index)
-    {
-        putFloat(data + 16 + index * 4, emitter.renderRows[index]);
-    }
-    // #109: Scalability / Quality Tier in the Render Graph follow the same tier as the simulation.
-    putWord(data + 144, emitter.qualityTier);
-    for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, emitter.renderProjection[lane]);
-    if (device.buffer_update(resourceOwner.renderParameters, 0, renderParameterBytes, parameters) != OK)
-    {
-        return false;
-    }
-    const auto list = device.compute_list_begin();
-    if (list < 0)
-    {
-        return false;
-    }
-    device.compute_list_bind_compute_pipeline(list, pipeline);
-    device.compute_list_bind_uniform_set(list, resourceOwner.renderUniforms, 0);
     device.compute_list_dispatch(list, (emitter.capacity + 63) / 64, 1, 1);
     device.compute_list_end();
     return true;

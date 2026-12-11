@@ -59,10 +59,15 @@ namespace LiberaFx.Unity
             return index >= 0 && index < topologies.Count && topologies[index].ReadForTest(maxPoints, out counters, out points);
         }
 
-        void BuildTopologies(LiberaGpuParticleResources state, float time)
+        void BuildTopologies(LiberaGpuParticleResources state, float time, Camera camera)
         {
+            if (topologies.Count == 0) return;
+            // #128: a Ribbon Draw's Render Graph runs once per build, for the step's camera (else Camera.main), with the
+            // sprite Render Graph's view in effect world and quality tier.
+            var view = camera ? camera : Camera.main;
             // #92: topologies are built in effect world: each Ribbon Draw's Draw Matrix x this system's.
-            foreach (var topology in topologies) topology.Build(state.particles, program.capacity, time, drawRows);
+            foreach (var topology in topologies)
+                topology.Build(state.particles, program.capacity, time, drawRows, view, effectToWorld, qualityTier);
         }
 
         void DrawTopologies(Camera camera, Vector3 emitterPosition)

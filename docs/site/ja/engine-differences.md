@@ -26,6 +26,7 @@ title: エンジンごとの違い
 | [描画順](draw-order.md)：Draw Stack の順番と Sort Group の Global Order | ✓ | ✓ | ✓ |
 | [バウンズ](draw-order.md#bounds)：各レンダラーが自動か固定ボックスの箱でカリング | ✓ | ✓ | ✓ |
 | GPU パーティクル システムから作る [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles)（GPU で集めて読み戻す） | ? | ? | ? |
+| [GPU パーティクルの持ち主の不連続](game-io.md)の入力と、[GPU のリボンの Render Graph](render-graph.md#ribbon-contract-direct-draw) | ? | ? | ? |
 
 ✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作
 
@@ -40,6 +41,7 @@ title: エンジンごとの違い
 * **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描き、メタボールの面は影を落としません。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。
 * **Metaball の面の座標空間：** Unreal と Unity は面をワールド空間で書き、オブジェクトの変換は単位行列です。そのため、オブジェクト空間の位置や法線を読む Engine Material にはワールド空間の値が渡ります。Godot はエフェクト空間のまま、描画の変換の下に置き、原点をエフェクトの持ち主の位置（描画順の基準点）へ移します。
 * **Engine Material を付けた GPU Metaball（Godot）：** 面は GPU で作られ、専用の頂点シェーダーで読み出します。Engine Material にはその頂点シェーダーがないため、Godot は組み込みの面で描き、警告を出します。Procedural Material と CPU Metaball Renderer では、マテリアルをふつうに使えます。
+* **GPU パーティクルの持ち主の不連続と GPU のリボンの Render Graph（全エンジン）：** どのエンジンにも組み込みましたが、まだエンジン上で動かしていません。Unreal は GPU のリボンの Render Graph を描くビューごとに評価します。Unity と Godot はシミュレーションの 1 ステップに 1 回、1 つのカメラで評価するので、カメラで変わるグラフ（Ribbon Facing の Camera）は、複数のカメラが描いてもそのカメラを向きます。
 * **GPU パーティクルのコンストレイント（全エンジン）：** エンジン上での動作はまだ未検証です。Unity と Godot では、デバッガーの記録フレームと選択フレームでまだソルバーが動きません。Unity はコンストレイントのあるプログラムでそれらを拒否し、Godot は拘束なしで表示します。
 * **見えない描画を省く処理：** Unreal はレンダラー自身の結果を使うので、遮蔽とすべてのビューを含みます。Unity と Godot は描画のカリング用ボックスをカメラの視錐台とだけ比べるため、遮蔽された描画は作り続けます。Godot はプレイヤーのビューポートのカメラだけを調べるので、別のビューポートから省いている描画を見ると、最後に作った姿が見えます。Unity の GPU カードは、省いている間も、それが見えるカメラでは評価します。
 * **ポストプロセス（画面）：** Unreal では放射ブラーの描画はまだ未確認です。Unity はビルトインのレンダーパイプラインで確認済みです。URP の機能はまだ動かしておらず、HDRP には対応していません。Godot は Forward+ レンダラーが必要です。Mobile ではパスがシーンの色に書き込めないため、警告を出して飛ばします。Godot はブルームの変化をまだ反映しません。

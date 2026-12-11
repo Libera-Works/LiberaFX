@@ -293,6 +293,10 @@ internal static class NodeAvailabilityTests
             // Owner Matrix lowers to a matrix input the kernel builder accepts, but the Render Graph runtimes do not
             // feed the owner transform; it stays unusable in Render Graphs as before #121.
             if (definition.Kind.Value == "OwnerMatrix") compiles = false;
+            // #128: Ribbon Facing belongs to ribbon graphs (a sprite graph rejects it, as on CPU); a GPU particle
+            // ribbon compiles it (GpuRenderGraph.CompileRibbon, checked in --render-graph).
+            if (definition.Kind.Value == RenderGraphOrientationLowering.RibbonFacingKind)
+                compiles = GpuRenderGraph.CompileRibbon(RenderGraphOrientationTests.RibbonFacing(0)).Stride == LiberaGpu.Core.GpuRenderKernel.RibbonStride;
             if (compiles != definition.Places.IsUsable(NodePlace.GpuRender))
                 mismatches.Add($"{definition.TypeName} (compiles {compiles}, marked {definition.Places.Use(NodePlace.GpuRender)})");
         }

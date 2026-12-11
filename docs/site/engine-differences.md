@@ -27,6 +27,7 @@ checked in all three engines.
 | [Draw order](draw-order.md): Draw Stack order and Sort Group Global Order | ✓ | ✓ | ✓ |
 | [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✓ | ✓ | ✓ |
 | [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback) | ? | ? | ? |
+| [GPU particle Owner Discontinuity](game-io.md) inputs and [GPU ribbon Render Graphs](render-graph.md#ribbon-contract-direct-draw) | ? | ? | ? |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -37,6 +38,11 @@ checked in all three engines.
   ([Quality and platform limits](scalability.md)); until it is set, the branch
   cannot decide. No Godot test covers this yet.
 * **Instance Game I/O, Godot:** the calls exist, but no dedicated test has run.
+* **GPU particle Owner Discontinuity and GPU ribbon Render Graphs (all
+  engines):** built in every engine but not yet run there. Unreal evaluates a
+  GPU ribbon's Render Graph for each view it draws. Unity and Godot evaluate it
+  once per simulation step for one camera, so a view-dependent ribbon graph
+  (Ribbon Facing (Camera)) faces that camera even when several cameras draw it.
 * **Orientation for each camera, Godot:** all renderers face the viewport's
   active camera. CPU renderers face one camera in every engine.
 * **Scene Depth, Unity:** verified with the built-in render pipeline; URP is

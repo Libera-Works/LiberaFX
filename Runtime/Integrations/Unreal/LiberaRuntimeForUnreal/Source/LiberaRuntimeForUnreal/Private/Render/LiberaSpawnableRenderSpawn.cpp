@@ -306,6 +306,10 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             if (!ReadGpuDrawTransform(*instance->Definition, instance->Definition->GpuNodeIds[gpuIndex],
                 container, id, emitterMatrix, emitterConnected, true) || !gpu->SetEmitterTransform(emitterMatrix))
                 return Fail(TEXT("Emitter Matrix binding is invalid."));
+            auto effectValues = FLiberaGpuEffectValues{};
+            if (!ReadGpuEffectValues(*instance->Definition, instance->Definition->GpuNodeIds[gpuIndex], container, id,
+                    effectValues) || !gpu->SetEffectValues(effectValues))
+                return Fail(TEXT("GPU Owner Discontinuity binding is invalid."));
         }
         if (!gpu->Play())
             return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);

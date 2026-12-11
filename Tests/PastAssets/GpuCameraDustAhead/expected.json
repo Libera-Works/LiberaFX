@@ -1,0 +1,55 @@
+{
+  "asset": "GpuCameraDustAhead",
+  "load": {
+    "problems": [],
+    "nodes": 15,
+    "connections": 12,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 8,
+    "warmupTime": 0,
+    "render": {
+      "gpuBurstTriggers": 1,
+      "gpuDiscontinuity": 1,
+      "gpuEmitterTransforms": 1
+    }
+  },
+  "info": {
+    "packageBytes": 189015,
+    "packageSha256": "dd914968f7e57af4ea4604676bb638df3739fd27fc9834acd6fcd5c10ce2ca00"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

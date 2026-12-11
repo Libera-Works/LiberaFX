@@ -1,0 +1,55 @@
+{
+  "asset": "GpuCameraSnowFollow",
+  "load": {
+    "problems": [],
+    "nodes": 19,
+    "connections": 17,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 8,
+    "warmupTime": 0,
+    "render": {
+      "gpuBurstTriggers": 1,
+      "gpuDiscontinuity": 1,
+      "gpuEmitterTransforms": 1
+    }
+  },
+  "info": {
+    "packageBytes": 136904,
+    "packageSha256": "f9838a887349247e70175827ce1f7ac40153626c9af25b9b33bc944d00aac22a"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}
