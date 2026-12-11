@@ -1,0 +1,227 @@
+// #139: Fluid 2D / 3D, the fluid grid pool, the Particle Field grid and the GPU particle layout through the C ABI
+// (liberafx/LbInteropFluid.h, liberafx/LbInteropGpuLayout.h), checked against the Core headers they wrap.
+#include "liberafx/LbInteropFluid.h"
+#include "liberafx/LbInteropGpuLayout.h"
+#include "liberafx/LbParticleField.h"
+#include "liberafx/gpu/LbFluidField.h"
+#include "liberafx/gpu/LbGpuParticleLayout.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <vector>
+
+#define require(condition) \
+    do { if (!(condition)) { std::fprintf(stderr, "failed: %s (line %d)\n", #condition, __LINE__); std::abort(); } } while (0)
+
+namespace {
+
+namespace gpu = liberafx::gpu;
+
+template <class C, class Cpp>
+auto mirror(const Cpp& settings) -> C
+{
+    auto out = C{};
+    out.structSize = sizeof(C);
+    std::memcpy(&out.version, &settings, sizeof(Cpp));
+    std::memset(out.reserved0, 0, sizeof(out.reserved0)); // C++ padding is indeterminate
+    return out;
+}
+
+void fluid2d()
+{
+    auto native = gpu::Fluid2DSettings{};
+    native.forceCount = 1;
+    native.forces[0].kind = 1;
+    native.worldForceCount = 1;
+    native.worldForces[0].fieldIndex = 2;
+    auto settings = mirror<LiberaFluid2DSettings>(native);
+    require(libera_fluid2d_validate(&settings) == LIBERA_OK);
+    auto count = 0u;
+    require(libera_fluid2d_plan(&settings, nullptr, 0, &count) == LIBERA_INSUFFICIENT_WORK);
+    auto expected = gpu::Fluid2DPlan{};
+    require(gpu::makeFluid2DPlan(native, expected) && count == expected.count);
+    auto passes = std::vector<LiberaFluidDispatch>(count);
+    require(libera_fluid2d_plan(&settings, passes.data(), count, &count) == LIBERA_OK);
+    require(passes[0].pass == LIBERA_FLUID2D_PASS_ADVECT_VELOCITY && passes[0].read0 == LIBERA_FLUID_FIELD_VELOCITY &&
+        passes[0].write0 == LIBERA_FLUID_FIELD_VELOCITY_SCRATCH);
+    require(passes[count - 1].pass == LIBERA_FLUID2D_PASS_RENDER_COLOR);
+
+    auto frame = LiberaFluidFrame{};
+    frame.structSize = sizeof(frame);
+    require(libera_fluid2d_frame(&settings, 0.1, &frame) == LIBERA_OK);
+    auto expectedFrame = gpu::Fluid2DFrame{};
+    require(gpu::makeFluid2DFrame(native, 0.1, expectedFrame) && frame.substeps == expectedFrame.substeps &&
+        frame.stepDelta == expectedFrame.stepDelta && frame.discardedDelta == expectedFrame.discardedDelta);
+    auto step = 0.0;
+    require(libera_fluid2d_maximum_step(&settings, &step) == LIBERA_OK && step == gpu::maximumStableFluid2DStep(native));
+
+    auto uniforms = LiberaFluid2DUniforms{};
+    require(libera_fluid2d_uniforms(&settings, frame.stepDelta, 3.5, &uniforms) == LIBERA_OK);
+    const auto core = gpu::makeFluid2DUniforms(native, frame.stepDelta, 3.5);
+    require(std::memcmp(&uniforms, &core, sizeof(core)) == 0);
+    const double translate[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 3, 4, 1}; // column-major
+    require(libera_fluid2d_set_domain_to_effect(&uniforms, translate) == LIBERA_OK && uniforms.worldForces[4][3] == 2);
+    const double singular[16]{};
+    require(libera_fluid2d_set_domain_to_effect(&uniforms, singular) == LIBERA_INVALID_ARGUMENT);
+
+    auto grid = LiberaFluidFieldGrid{};
+    grid.structSize = sizeof(grid);
+    require(libera_fluid2d_field_grid(&settings, &grid) == LIBERA_OK);
+    const auto coreGrid = gpu::kLbFluid2DFieldGrid(native);
+    require(grid.factor == coreGrid.factor && grid.dims[0] == coreGrid.dims[0] && grid.boxMin[0] == coreGrid.boxMin[0]);
+
+    auto bad = settings;
+    bad.width = 4;
+    require(libera_fluid2d_validate(&bad) == LIBERA_INVALID_ARGUMENT);
+    bad = settings;
+    bad.sourceEnabled = 2;
+    require(libera_fluid2d_validate(&bad) == LIBERA_INVALID_ARGUMENT);
+    bad = settings;
+    bad.structSize = 8;
+    require(libera_fluid2d_plan(&bad, passes.data(), count, &count) == LIBERA_INVALID_ARGUMENT);
+}
+
+void fluid3d()
+{
+    auto native = gpu::Fluid3DSettings{};
+    native.model = 2;
+    native.forceCount = 2;
+    native.forces[1].inputA = 1;
+    auto settings = mirror<LiberaFluid3DSettings>(native);
+    require(libera_fluid3d_validate(&settings) == LIBERA_OK);
+    auto count = 0u;
+    LiberaFluidDispatch passes[144];
+    require(libera_fluid3d_plan(&settings, passes, 144, &count) == LIBERA_OK);
+    auto expected = gpu::Fluid3DPlan{};
+    require(gpu::makeFluid3DPlan(native, expected) && count == expected.count &&
+        std::memcmp(passes, expected.passes.data(), count * sizeof(LiberaFluidDispatch)) == 0);
+    auto frame = LiberaFluidFrame{};
+    frame.structSize = sizeof(frame);
+    require(libera_fluid3d_frame(&settings, 1.0 / 30, &frame) == LIBERA_OK && frame.substeps >= 1);
+    auto constants = LiberaFluid3DConstants{};
+    require(libera_fluid3d_constants(&settings, frame.stepDelta, 1, &constants) == LIBERA_OK);
+    const auto coreConstants = gpu::makeFluid3DConstants(native, frame.stepDelta, 1);
+    require(std::memcmp(&constants, &coreConstants, sizeof(constants)) == 0);
+    auto nodes = LiberaFluid3DNodes{};
+    require(libera_fluid3d_nodes(&settings, &nodes) == LIBERA_OK);
+    const auto coreNodes = gpu::makeFluid3DNodes(native);
+    require(std::memcmp(&nodes, coreNodes.data(), sizeof(nodes)) == 0 && nodes.vectors[2][3] == 0); // node 1 feeds 2
+    auto grid = LiberaFluidFieldGrid{};
+    grid.structSize = sizeof(grid);
+    require(libera_fluid3d_field_grid(&settings, &grid) == LIBERA_OK && grid.dims[0] * grid.dims[1] * grid.dims[2] <= 32768);
+}
+
+struct Engine {
+    uint64_t next = 1;
+    std::map<uint64_t, LiberaFluidGridKey> alive;
+    bool refuse = false;
+};
+
+uint32_t LIBERA_INTEROP_CALL allocate(void* context, const LiberaFluidGridKey* key, uint64_t* grid)
+{
+    auto& engine = *static_cast<Engine*>(context);
+    if (engine.refuse) return 0;
+    *grid = engine.next++;
+    engine.alive[*grid] = *key;
+    return 1;
+}
+
+void LIBERA_INTEROP_CALL destroy(void* context, uint64_t grid)
+{
+    static_cast<Engine*>(context)->alive.erase(grid);
+}
+
+void gridPool()
+{
+    const auto small = LiberaFluidGridKey{LIBERA_FLUID_GRID_2D, 64, 64, 1};
+    const auto large = LiberaFluidGridKey{LIBERA_FLUID_GRID_3D, 32, 32, 32};
+    auto bytes = uint64_t{};
+    require(libera_fluid_grid_bytes(&small, &bytes) == LIBERA_OK && bytes == 64ull * 64 * 144);
+    const auto bad = LiberaFluidGridKey{LIBERA_FLUID_GRID_2D, 64, 64, 2};
+    require(libera_fluid_grid_bytes(&bad, &bytes) == LIBERA_INVALID_ARGUMENT);
+
+    auto engine = Engine{};
+    auto pool = LiberaFluidGridPoolHandle{};
+    require(libera_fluid_grid_pool_create(allocate, destroy, &engine, &pool) == LIBERA_OK && pool);
+    auto idle = 0u;
+    require(libera_fluid_grid_pool_prewarm(pool, &small, 2, &idle) == LIBERA_OK && idle == 2 && engine.alive.size() == 2);
+    auto grid = uint64_t{};
+    auto outcome = 9u;
+    require(libera_fluid_grid_pool_acquire(pool, &small, &grid, &outcome) == LIBERA_OK &&
+        outcome == LIBERA_FLUID_GRID_REUSED && grid != 0);
+    auto other = uint64_t{};
+    require(libera_fluid_grid_pool_acquire(pool, &large, &other, &outcome) == LIBERA_OK &&
+        outcome == LIBERA_FLUID_GRID_ALLOCATED && engine.alive.size() == 3);
+    // A cap that fits only the live sets evicts the idle one; then a new key is dropped.
+    uint64_t smallBytes = 0, largeBytes = 0;
+    libera_fluid_grid_bytes(&small, &smallBytes);
+    libera_fluid_grid_bytes(&large, &largeBytes);
+    require(libera_fluid_grid_pool_set_limits(pool, smallBytes + largeBytes, 0) == LIBERA_OK && engine.alive.size() == 2);
+    auto dropped = uint64_t{};
+    require(libera_fluid_grid_pool_acquire(pool, &small, &dropped, &outcome) == LIBERA_OK &&
+        outcome == LIBERA_FLUID_GRID_DROPPED && dropped == 0);
+    require(libera_fluid_grid_pool_release(pool, &large, other) == LIBERA_OK);
+    auto statistics = LiberaFluidGridPoolStatistics{};
+    statistics.structSize = sizeof(statistics);
+    require(libera_fluid_grid_pool_statistics(pool, &statistics) == LIBERA_OK);
+    require(statistics.live == 1 && statistics.idle == 1 && statistics.drops == 1 && statistics.reuses == 1 &&
+        statistics.allocations == 3 && statistics.evictions == 1);
+    require(libera_fluid_grid_pool_forget(pool, &small) == LIBERA_OK);
+    engine.alive.erase(grid); // the engine destroyed it itself
+    libera_fluid_grid_pool_destroy(pool); // destroys the idle large set
+    require(engine.alive.empty());
+}
+
+void particleField()
+{
+    const double half[3]{1, 1, 0.25};
+    uint32_t dims[3]{};
+    require(libera_particle_field_grid_dims(half, 0.25, dims) == LIBERA_OK && dims[0] == 8 && dims[2] == 2);
+    const double tooBig[3]{100, 100, 100};
+    require(libera_particle_field_grid_dims(tooBig, 0.25, dims) == LIBERA_INVALID_ARGUMENT);
+    require(libera_particle_field_grid_dims(half, 0.25, dims) == LIBERA_OK);
+    auto cells = std::vector<uint32_t>(dims[0] * dims[1] * dims[2] * 4);
+    auto expected = cells;
+    const float g[3]{2.5f, 3.25f, 1.0f}, value[3]{1, -2, 0.5f};
+    require(libera_particle_field_scatter(g, value, dims, cells.data(), cells.size()) == LIBERA_OK);
+    liberafx::particle_field::scatter(g, value, true, dims, expected.data());
+    require(cells == expected);
+    require(libera_particle_field_scatter(g, nullptr, dims, cells.data(), cells.size() - 1) == LIBERA_INVALID_ARGUMENT);
+    const double boxMin[3]{-1, -1, -0.25};
+    float rows[12]{};
+    require(libera_particle_field_grid_from_simulation(nullptr, boxMin, 0.25, rows) == LIBERA_OK && rows[0] == 4 &&
+        rows[3] == 4);
+}
+
+void layout()
+{
+    auto value = LiberaGpuParticleLayout{};
+    value.structSize = sizeof(value);
+    require(libera_gpu_particle_layout(&value) == LIBERA_OK);
+    require(value.particleStrideBytes == gpu::kLbGpuParticleStrideBytes && value.maxTextureSlots == 4 &&
+        value.fieldMappingRowCount == gpu::kLbGpuFieldMappingRowCount && value.attributeCount == 12 &&
+        value.uniformByteOffsets[8] == 32 && std::memcmp(value.packetMagic, "LGPK", 4) == 0);
+    auto bytes = uint64_t{};
+    require(libera_gpu_particle_storage_bytes(1000, 3, &bytes) == LIBERA_OK && bytes == gpu::gpuParticleStorageBytes(1000, 3));
+    auto valid = 0u;
+    require(libera_gpu_particle_valid_attribute(0, 5, 0, &valid) == LIBERA_OK && valid == 1);
+    require(libera_gpu_particle_valid_attribute(0, 4, 0, &valid) == LIBERA_OK && valid == 0);
+    auto stride = 0u, columns = 0u;
+    require(libera_gpu_particle_presentation(4096, 3, 8192, &stride, &columns) == LIBERA_OK &&
+        stride == gpu::gpuPresentationStride(3) && columns == gpu::gpuPresentationColumns(4096, 3, 8192));
+}
+
+} // namespace
+
+int main()
+{
+    fluid2d();
+    fluid3d();
+    gridPool();
+    particleField();
+    layout();
+    std::puts("interop fluid: ok");
+    return 0;
+}
