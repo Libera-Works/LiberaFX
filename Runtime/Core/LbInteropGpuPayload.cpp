@@ -1,0 +1,776 @@
+// #139 GPU payloads through the C ABI (liberafx/LbInteropGpuPayload.h).
+#if defined(LIBERA_INTEROP_BUILD)
+#include "liberafx/LbInteropGpuPayload.h"
+#include "liberafx/gpu/LbGpuPayload.h"
+
+#include <algorithm>
+#include <cstring>
+#include <new>
+#include <string>
+#include <type_traits>
+#include <vector>
+
+struct LiberaGpuPayload final {
+    liberafx::gpu_payload::ScopePayload payload;
+};
+
+namespace {
+using namespace liberafx::gpu_payload;
+using liberafx::draw::Bounds;
+using liberafx::draw::Target;
+
+template <typename T>
+auto copyOut(const T& full, T* out) -> LiberaResult
+{
+    if (!out || out->structSize < sizeof(std::uint32_t)) return LIBERA_INVALID_ARGUMENT;
+    const auto size = std::min<std::uint32_t>(out->structSize, sizeof(T));
+    std::memcpy(out, &full, size);
+    out->structSize = size;
+    return LIBERA_OK;
+}
+
+auto copyBytes(const void* data, std::size_t count, std::size_t element, void* destination, std::uint64_t capacity,
+    std::uint64_t* outCount) -> LiberaResult
+{
+    if (!outCount) return LIBERA_INVALID_ARGUMENT;
+    *outCount = count;
+    if (count == 0) return LIBERA_OK;
+    if (!destination || capacity < count) return LIBERA_INSUFFICIENT_WORK;
+    std::memcpy(destination, data, count * element);
+    return LIBERA_OK;
+}
+
+auto copyText(const std::string& text, std::uint8_t* destination, std::uint64_t capacity, std::uint64_t* outCount)
+    -> LiberaResult
+{
+    return copyBytes(text.data(), text.size(), 1, destination, capacity, outCount);
+}
+
+template <typename T>
+auto at(const std::vector<T>& list, std::uint32_t index) -> const T*
+{
+    return index < list.size() ? &list[index] : nullptr;
+}
+
+auto program(LiberaGpuPayloadHandle handle, std::uint32_t index) -> const Program*
+{
+    return handle ? at(handle->payload.programs, index) : nullptr;
+}
+
+auto renderer(LiberaGpuPayloadHandle handle, std::uint32_t owner, std::uint32_t index) -> const Renderer*
+{
+    const auto* item = program(handle, owner);
+    return item ? at(item->renderers, index) : nullptr;
+}
+
+auto topology(LiberaGpuPayloadHandle handle, std::uint32_t owner, std::uint32_t index) -> const TopologyDraw*
+{
+    const auto* item = program(handle, owner);
+    return item ? at(item->topologyDraws, index) : nullptr;
+}
+
+auto missing(LiberaGpuPayloadHandle handle) -> LiberaResult
+{
+    return handle ? LIBERA_INVALID_ARGUMENT : LIBERA_INVALID_HANDLE;
+}
+
+void copyRows(std::uint8_t (*out)[16], const Id* rows, std::size_t count)
+{
+    for (auto row = std::size_t{}; row < count; ++row) std::memcpy(out[row], rows[row].data(), 16);
+}
+
+template <typename Info>
+void copyTarget(const Target& target, Info& full)
+{
+    full.targetKind = static_cast<std::uint32_t>(target.kind);
+    full.slotBlend = static_cast<std::uint32_t>(target.blend);
+    full.sortGroup = target.group;
+    full.globalOrder = target.globalOrder;
+    full.order = target.order;
+}
+
+template <typename Info>
+void copyBounds(const Bounds& bounds, Info& full)
+{
+    full.boundsMode = static_cast<std::uint32_t>(bounds.mode);
+    full.boundsPadding = bounds.padding;
+    std::copy(bounds.center.begin(), bounds.center.end(), full.boundsCenter);
+    std::copy(bounds.extent.begin(), bounds.extent.end(), full.boundsExtent);
+}
+
+template <typename Node>
+void copyForces(const Node* nodes, std::uint32_t count, LiberaGpuFluidForce* out)
+{
+    for (auto index = 0u; index < count && index < 8u; ++index)
+    {
+        const auto& node = nodes[index];
+        auto& force = out[index];
+        force.kind = node.kind;
+        force.x = node.x;
+        force.y = node.y;
+        if constexpr (std::is_same_v<Node, liberafx::gpu::Fluid3DForceNode>) force.z = node.z;
+        force.strength = node.strength;
+        force.frequency = node.frequency;
+        force.seed = node.seed;
+        force.octaves = node.octaves;
+        force.inputA = node.inputA;
+        force.inputB = node.inputB;
+        force.roughness = node.roughness;
+        force.animationSpeed = node.animationSpeed;
+    }
+}
+
+template <typename Force>
+void copyWorldForces(const Force* forces, std::uint32_t count, LiberaGpuFluidWorldForce* out)
+{
+    for (auto index = 0u; index < count && index < 4u; ++index)
+        out[index] = {forces[index].fieldIndex, forces[index].output, forces[index].strength};
+}
+
+auto drawInputs(const Renderer& item, std::uint32_t list) -> const std::vector<liberafx::draw::Input>*
+{
+    if (list == LIBERA_DRAW_LIST_INPUTS) return &item.inputs;
+    if (list == LIBERA_DRAW_LIST_MODEL_INPUTS && item.model) return &item.model->inputs;
+    return nullptr;
+}
+auto drawMaterials(const Renderer& item, std::uint32_t list) -> const std::vector<liberafx::draw::MaterialSlot>*
+{
+    if (list == LIBERA_DRAW_LIST_MATERIALS) return &item.materials;
+    if (list == LIBERA_DRAW_LIST_MODEL_MATERIALS && item.model) return &item.model->materials;
+    return nullptr;
+}
+auto drawTextures(const Renderer& item, std::uint32_t list) -> const std::vector<liberafx::draw::Texture>*
+{
+    if (list == LIBERA_DRAW_LIST_TEXTURES) return &item.textures;
+    if (list == LIBERA_DRAW_LIST_MODEL_TEXTURES && item.model) return &item.model->textures;
+    return nullptr;
+}
+} // namespace
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_read(const uint8_t* containers, uint64_t containerBytes,
+    const uint8_t* programs, uint64_t programBytes, const uint8_t* renderConfiguration, uint64_t renderConfigurationBytes,
+    LiberaGpuPayloadHandle* outPayload, char* message, uint64_t messageCapacity)
+{
+    if (!outPayload) return LIBERA_INVALID_ARGUMENT;
+    *outPayload = nullptr;
+    if (message && messageCapacity) message[0] = '\0';
+    if ((!containers && containerBytes) || (!programs && programBytes) || (!renderConfiguration && renderConfigurationBytes) ||
+        containerBytes > SIZE_MAX || programBytes > SIZE_MAX || renderConfigurationBytes > SIZE_MAX)
+        return LIBERA_INVALID_ARGUMENT;
+    auto* handle = new (std::nothrow) LiberaGpuPayload{};
+    if (!handle) return LIBERA_OUT_OF_MEMORY;
+    auto json = ScopeJson{containers, static_cast<std::size_t>(containerBytes), programs, static_cast<std::size_t>(programBytes),
+        renderConfiguration, static_cast<std::size_t>(renderConfigurationBytes)};
+    auto error = liberafx::draw::DescribeError{};
+    const auto result = readGpuPayload(json, handle->payload, &error);
+    if (result != liberafx::Result::Ok)
+    {
+        delete handle;
+        if (message && messageCapacity)
+        {
+            const auto length = std::min<std::size_t>(error.message.size(), static_cast<std::size_t>(messageCapacity - 1));
+            std::memcpy(message, error.message.data(), length);
+            message[length] = '\0';
+        }
+        return static_cast<LiberaResult>(result);
+    }
+    *outPayload = handle;
+    return LIBERA_OK;
+}
+
+void LIBERA_INTEROP_CALL libera_gpu_payload_destroy(LiberaGpuPayloadHandle payload)
+{
+    delete payload;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_info(LiberaGpuPayloadHandle payload, LiberaGpuPayloadInfo* info)
+{
+    if (!payload) return LIBERA_INVALID_HANDLE;
+    const auto& scope = payload->payload;
+    auto full = LiberaGpuPayloadInfo{};
+    full.structSize = sizeof(full);
+    full.containerCount = static_cast<std::uint32_t>(scope.containers.size());
+    full.programCount = static_cast<std::uint32_t>(scope.programs.size());
+    full.fluid2DCount = static_cast<std::uint32_t>(scope.fluids2D.size());
+    full.fluid3DCount = static_cast<std::uint32_t>(scope.fluids3D.size());
+    full.generatedDrawBindingCount = static_cast<std::uint32_t>(scope.generatedDrawBindings.size());
+    full.ancestorProducerCount = static_cast<std::uint32_t>(scope.ancestorProducers.size());
+    full.parentScopeCount = static_cast<std::uint32_t>(scope.parentScopes.size());
+    full.sortGroupCount = static_cast<std::uint32_t>(std::min<std::size_t>(scope.sortGroups.size(), 16));
+    for (auto index = 0u; index < full.sortGroupCount; ++index) full.sortGroupGlobalOrder[index] = scope.sortGroups[index];
+    return copyOut(full, info);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_program(LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuProgramInfo* info)
+{
+    const auto* item = program(payload, index);
+    if (!item) return missing(payload);
+    auto full = LiberaGpuProgramInfo{};
+    full.structSize = sizeof(full);
+    full.flags = (item->spawnRate ? LIBERA_GPU_PROGRAM_HAS_SPAWN_RATE : 0u) |
+        (item->dynamicSpawnRate ? LIBERA_GPU_PROGRAM_DYNAMIC_SPAWN_RATE : 0u) |
+        (item->constraints ? LIBERA_GPU_PROGRAM_HAS_CONSTRAINTS : 0u) | (item->fieldSource ? LIBERA_GPU_PROGRAM_HAS_FIELD_SOURCE : 0u) |
+        (item->drawMatrix ? LIBERA_GPU_PROGRAM_HAS_DRAW_MATRIX : 0u) | (item->emitterMatrix ? LIBERA_GPU_PROGRAM_HAS_EMITTER_MATRIX : 0u) |
+        (item->discontinuity ? LIBERA_GPU_PROGRAM_HAS_DISCONTINUITY : 0u) | (item->burstTrigger ? LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER : 0u);
+    std::memcpy(full.nodeId, item->nodeId.data(), 16);
+    full.capacity = item->capacity;
+    full.customFloatStride = item->customFloatStride;
+    full.spawnRate = item->spawnRate.value_or(0.0);
+    std::memcpy(full.spawnRateSource, item->spawnRateSource.data(), 16);
+    full.spawnRateComponent = item->spawnRateComponent;
+    full.resourceCount = static_cast<std::uint32_t>(item->resources.size());
+    full.rendererCount = static_cast<std::uint32_t>(item->renderers.size());
+    full.topologyDrawCount = static_cast<std::uint32_t>(item->topologyDraws.size());
+    full.particleFieldCount = static_cast<std::uint32_t>(item->particleFields.size());
+    if (item->fieldSource)
+    {
+        full.fieldSourceTagCount = static_cast<std::uint32_t>(item->fieldSource->tags.size());
+        full.fieldSourceSlots = item->fieldSource->slots;
+        full.fieldSourceCell = item->fieldSource->cell;
+    }
+    if (item->drawMatrix) copyRows(full.drawMatrixRows, item->drawMatrix->data(), 4);
+    if (item->emitterMatrix) copyRows(full.emitterMatrixRows, item->emitterMatrix->data(), 4);
+    if (item->discontinuity) copyRows(full.discontinuityRows, item->discontinuity->data(), 6);
+    if (item->burstTrigger)
+    {
+        std::memcpy(full.burstCountNode, item->burstTrigger->countNode.data(), 16);
+        std::memcpy(full.burstValueNode, item->burstTrigger->valueNode.data(), 16);
+    }
+    return copyOut(full, info);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_constraints(
+    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuConstraints* constraints)
+{
+    const auto* item = program(payload, index);
+    if (!item || !item->constraints) return missing(payload);
+    const auto& c = *item->constraints;
+    auto full = LiberaGpuConstraints{sizeof(LiberaGpuConstraints), c.pattern, c.strand, c.width, c.bend ? 1u : 0u, c.iterations,
+        c.substeps, c.compliance, c.bendCompliance, c.damping, c.breakStretch, c.idOffset, c.prevOffset, c.restOffset,
+        c.invMassOffset, c.scratchFloat4PerParticle};
+    return copyOut(full, constraints);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_kernel(
+    LiberaGpuPayloadHandle payload, uint32_t index, uint32_t stage, LiberaGpuKernelInfo* info)
+{
+    const auto* item = program(payload, index);
+    if (!item || stage > 1) return missing(payload);
+    const auto& kernel = item->kernels[stage];
+    auto full = LiberaGpuKernelInfo{sizeof(LiberaGpuKernelInfo), kernel.instructions, kernel.registers, kernel.threadsX,
+        kernel.dispatchGroupsX, static_cast<std::uint32_t>(kernel.flowMapResourceIds.size()),
+        static_cast<std::uint32_t>(kernel.packet.size())};
+    return copyOut(full, info);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_resource(
+    LiberaGpuPayloadHandle payload, uint32_t index, uint32_t slot, LiberaGpuResourceInfo* info)
+{
+    const auto* item = program(payload, index);
+    const auto* resource = item ? at(item->resources, slot) : nullptr;
+    if (!resource) return missing(payload);
+    auto full = LiberaGpuResourceInfo{};
+    full.structSize = sizeof(full);
+    full.kind = static_cast<std::uint32_t>(resource->kind);
+    full.slot = resource->slot;
+    full.flags = (resource->producer ? LIBERA_GPU_RESOURCE_GENERATED : 0u) | (resource->flowMap ? LIBERA_GPU_RESOURCE_HAS_FLOW_MAP : 0u) |
+        (resource->field ? LIBERA_GPU_RESOURCE_HAS_FIELD : 0u) |
+        (resource->field && resource->field->volume ? LIBERA_GPU_RESOURCE_FIELD_VOLUME : 0u);
+    full.stages = resource->stages;
+    full.output = static_cast<std::uint32_t>(resource->output);
+    if (resource->producer) std::memcpy(full.producer, resource->producer->data(), 16);
+    if (resource->flowMap)
+    {
+        full.axisU = static_cast<std::uint32_t>(resource->flowMap->axisU);
+        full.axisV = static_cast<std::uint32_t>(resource->flowMap->axisV);
+        full.worldMinimumU = resource->flowMap->worldMinimumU;
+        full.worldMaximumU = resource->flowMap->worldMaximumU;
+        full.worldMinimumV = resource->flowMap->worldMinimumV;
+        full.worldMaximumV = resource->flowMap->worldMaximumV;
+    }
+    if (resource->field)
+    {
+        const auto& descriptor = resource->field->descriptor;
+        full.semantic = static_cast<std::uint32_t>(descriptor.semantic);
+        full.valueType = static_cast<std::uint32_t>(descriptor.valueType);
+        full.unit = static_cast<std::uint32_t>(descriptor.unit);
+        full.sampling = static_cast<std::uint32_t>(descriptor.sampling);
+        full.outOfBounds = static_cast<std::uint32_t>(descriptor.outOfBounds);
+        full.channel = resource->field->channel;
+        full.components = resource->field->components;
+        full.encoding = resource->field->encoding;
+        std::copy(descriptor.defaultValue.begin(), descriptor.defaultValue.end(), full.defaultValue);
+    }
+    return copyOut(full, info);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
+    LiberaGpuPayloadHandle payload, uint32_t owner, uint32_t index, LiberaGpuRendererInfo* info)
+{
+    const auto* item = renderer(payload, owner, index);
+    if (!item) return missing(payload);
+    auto full = LiberaGpuRendererInfo{};
+    full.structSize = sizeof(full);
+    full.kind = static_cast<std::uint32_t>(item->kind);
+    full.flags = (item->frameBlend ? LIBERA_GPU_RENDERER_FRAME_BLEND : 0u) |
+        (item->spriteAnimation ? LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION : 0u) |
+        (item->proceduralMaterial ? LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MATERIAL : 0u) |
+        (item->proceduralTexture ? LIBERA_GPU_RENDERER_HAS_PROCEDURAL_TEXTURE : 0u) | (item->model ? LIBERA_GPU_RENDERER_HAS_MODEL : 0u) |
+        (item->model && item->model->billboard ? LIBERA_GPU_RENDERER_MODEL_BILLBOARD : 0u) |
+        (item->bounds ? LIBERA_GPU_RENDERER_HAS_BOUNDS : 0u);
+    full.blend = static_cast<std::uint32_t>(item->blend);
+    full.sizeScale = item->sizeScale;
+    copyTarget(item->target, full);
+    copyBounds(item->bounds.value_or(Bounds{}), full);
+    full.renderStride = item->renderGraph.stride;
+    full.renderInstructions = item->renderGraph.instructions;
+    full.renderRegisters = item->renderGraph.registers;
+    std::copy(item->renderGraph.slots.begin(), item->renderGraph.slots.end(), full.renderSlots);
+    full.metaballMaxGridResolution = item->metaball.maxGridResolution;
+    full.metaballIsoLevel = item->metaball.isoLevel;
+    full.metaballVoxelSize = item->metaball.voxelSize;
+    if (item->spriteAnimation)
+    {
+        full.spriteAnimationVersion = item->spriteAnimation->version;
+        full.spriteAnimationPartCount = item->spriteAnimation->partCount;
+    }
+    if (item->proceduralMaterial) std::memcpy(full.proceduralMaterial, item->proceduralMaterial->data(), 16);
+    if (item->proceduralTexture) std::memcpy(full.proceduralTexture, item->proceduralTexture->data(), 16);
+    full.materialCount = static_cast<std::uint32_t>(item->materials.size());
+    full.textureCount = static_cast<std::uint32_t>(item->textures.size());
+    full.inputCount = static_cast<std::uint32_t>(item->inputs.size());
+    if (item->model)
+    {
+        full.modelMaterialCount = static_cast<std::uint32_t>(item->model->materials.size());
+        full.modelTextureCount = static_cast<std::uint32_t>(item->model->textures.size());
+        full.modelInputCount = static_cast<std::uint32_t>(item->model->inputs.size());
+    }
+    return copyOut(full, info);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer_input(LiberaGpuPayloadHandle payload, uint32_t owner,
+    uint32_t index, uint32_t list, uint32_t entry, LiberaDrawInput* input)
+{
+    const auto* item = renderer(payload, owner, index);
+    const auto* inputs = item ? drawInputs(*item, list) : nullptr;
+    if (!inputs || entry >= inputs->size()) return missing(payload);
+    const auto& value = (*inputs)[entry];
+    auto full = LiberaDrawInput{};
+    full.structSize = sizeof(full);
+    full.width = value.width;
+    full.sourceComponent = value.sourceComponent;
+    full.hasSource = value.source ? 1u : 0u;
+    full.hasParameter = value.parameter ? 1u : 0u;
+    if (value.source) std::memcpy(full.source, value.source->data(), 16);
+    std::copy(value.defaults.begin(), value.defaults.end(), full.defaults);
+    if (value.parameter)
+    {
+        full.parameterVector = value.parameter->vector ? 1u : 0u;
+        full.parameterSlot = value.parameter->slot;
+        full.parameterAssociation = value.parameter->association;
+        full.parameterIndex = value.parameter->index;
+    }
+    return copyOut(full, input);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer_resource(LiberaGpuPayloadHandle payload, uint32_t owner,
+    uint32_t index, uint32_t list, uint32_t entry, LiberaDrawResource* resource)
+{
+    const auto* item = renderer(payload, owner, index);
+    if (!item) return missing(payload);
+    auto full = LiberaDrawResource{};
+    full.structSize = sizeof(full);
+    if (const auto* materials = drawMaterials(*item, list))
+    {
+        if (entry >= materials->size()) return LIBERA_INVALID_ARGUMENT;
+        full.slot = (*materials)[entry].slot;
+        return copyOut(full, resource);
+    }
+    const auto* textures = drawTextures(*item, list);
+    if (!textures || entry >= textures->size()) return LIBERA_INVALID_ARGUMENT;
+    const auto& texture = (*textures)[entry];
+    full.slot = texture.slot;
+    full.association = texture.association;
+    full.index = texture.index;
+    return copyOut(full, resource);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer_list_string(LiberaGpuPayloadHandle payload, uint32_t owner,
+    uint32_t index, uint32_t list, uint32_t entry, uint32_t part, uint8_t* destination, uint64_t capacity,
+    uint64_t* outByteCount)
+{
+    const auto* item = renderer(payload, owner, index);
+    if (!item) return missing(payload);
+    if (const auto* inputs = drawInputs(*item, list); inputs && entry < inputs->size())
+    {
+        const auto& input = (*inputs)[entry];
+        if (part == 0) return copyText(input.id, destination, capacity, outByteCount);
+        if (part == 1) return copyText(input.parameter ? input.parameter->name : std::string{}, destination, capacity, outByteCount);
+    }
+    if (const auto* materials = drawMaterials(*item, list); materials && entry < materials->size() && part == 0)
+        return copyText((*materials)[entry].path, destination, capacity, outByteCount);
+    if (const auto* textures = drawTextures(*item, list); textures && entry < textures->size() && part <= 1)
+        return copyText(part == 0 ? (*textures)[entry].name : (*textures)[entry].path, destination, capacity, outByteCount);
+    return LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
+    LiberaGpuPayloadHandle payload, uint32_t owner, uint32_t index, LiberaGpuTopologyInfo* info)
+{
+    const auto* draw = topology(payload, owner, index);
+    if (!draw) return missing(payload);
+    auto full = LiberaGpuTopologyInfo{};
+    full.structSize = sizeof(full);
+    full.rule = static_cast<std::uint32_t>(draw->rule);
+    full.flags = (draw->includeSelf ? LIBERA_GPU_TOPOLOGY_INCLUDE_SELF : 0u) | (draw->cameraFacing ? LIBERA_GPU_TOPOLOGY_CAMERA_FACING : 0u) |
+        (draw->crossRibbon ? LIBERA_GPU_TOPOLOGY_CROSS_RIBBON : 0u) | (draw->additive ? LIBERA_GPU_TOPOLOGY_ADDITIVE : 0u) |
+        (draw->custom ? LIBERA_GPU_TOPOLOGY_HAS_CUSTOM : 0u) | (draw->custom && draw->custom->wrap ? LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP : 0u) |
+        (draw->renderGraph ? LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH : 0u) | (draw->drawMatrix ? LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX : 0u) |
+        (draw->bounds ? LIBERA_GPU_TOPOLOGY_HAS_BOUNDS : 0u);
+    std::memcpy(full.nodeId, draw->nodeId.data(), 16);
+    full.trailPoints = draw->trailPoints;
+    full.subdivisions = draw->subdivisions;
+    full.maxNeighbors = draw->maxNeighbors;
+    full.metric = draw->metric;
+    full.falloff = draw->falloff;
+    full.aggregate = draw->aggregate;
+    full.passes = draw->passes;
+    full.uvMode = draw->uvMode;
+    full.radius = draw->radius;
+    full.maxDistance = draw->maxDistance;
+    full.blendWeight = draw->blendWeight;
+    full.filterLength = draw->filterLength;
+    full.maxAge = draw->maxAge;
+    full.maxSegment = draw->maxSegment;
+    full.tailWidth = draw->tailWidth;
+    full.tailAlpha = draw->tailAlpha;
+    full.minDistance = draw->minDistance;
+    full.width = draw->width;
+    full.sizeScale = draw->sizeScale;
+    std::copy(draw->uv.begin(), draw->uv.end(), full.uv);
+    std::copy(draw->center.begin(), draw->center.end(), full.center);
+    std::copy(draw->up.begin(), draw->up.end(), full.up);
+    std::copy(draw->tint.begin(), draw->tint.end(), full.tint);
+    if (draw->custom)
+    {
+        full.customStride = draw->custom->stride;
+        full.customLinkTo = draw->custom->linkTo;
+        full.customWidth = draw->custom->width;
+        full.customColor = draw->custom->color;
+        full.customInstructions = draw->custom->instructions;
+        full.customRegisters = draw->custom->registers;
+        full.customInputCount = static_cast<std::uint32_t>(draw->custom->inputs.size());
+    }
+    if (draw->renderGraph)
+    {
+        full.renderInstructions = draw->renderGraph->instructions;
+        full.renderRegisters = draw->renderGraph->registers;
+    }
+    if (draw->drawMatrix) copyRows(full.drawMatrixRows, draw->drawMatrix->data(), 4);
+    copyTarget(draw->target, full);
+    copyBounds(draw->bounds.value_or(Bounds{}), full);
+    return copyOut(full, info);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_particle_field(
+    LiberaGpuPayloadHandle payload, uint32_t owner, uint32_t index, LiberaGpuParticleField* field)
+{
+    const auto* item = program(payload, owner);
+    const auto* row = item ? at(item->particleFields, index) : nullptr;
+    if (!row) return missing(payload);
+    auto full = LiberaGpuParticleField{};
+    full.structSize = sizeof(full);
+    full.field = row->field;
+    full.channel = row->channel;
+    full.customOffset = row->customOffset;
+    full.customWidth = row->customWidth;
+    std::copy(row->dims.begin(), row->dims.end(), full.dims);
+    std::copy(row->boxMin.begin(), row->boxMin.end(), full.boxMin);
+    full.cell = row->cell;
+    return copyOut(full, field);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid(
+    LiberaGpuPayloadHandle payload, uint32_t volume, uint32_t index, LiberaGpuFluidInfo* info)
+{
+    if (!payload) return LIBERA_INVALID_HANDLE;
+    const auto* plane = volume == 0 ? at(payload->payload.fluids2D, index) : nullptr;
+    const auto* box = volume == 1 ? at(payload->payload.fluids3D, index) : nullptr;
+    if (!plane && !box) return LIBERA_INVALID_ARGUMENT;
+    auto full = LiberaGpuFluidInfo{};
+    full.structSize = sizeof(full);
+    const auto& drawMatrix = plane ? plane->drawMatrix : box->drawMatrix;
+    const auto& field = plane ? plane->field : box->field;
+    std::memcpy(full.nodeId, (plane ? plane->nodeId : box->nodeId).data(), 16);
+    full.flags = (drawMatrix ? LIBERA_GPU_FLUID_HAS_DRAW_MATRIX : 0u) | (plane && plane->automaticPlane ? LIBERA_GPU_FLUID_AUTOMATIC_PLANE : 0u) |
+        (box && box->fieldSource ? LIBERA_GPU_FLUID_HAS_FIELD_SOURCE : 0u);
+    full.sizeScale = plane ? plane->sizeScale : 0.0;
+    if (drawMatrix) copyRows(full.drawMatrixRows, drawMatrix->data(), 4);
+    full.fieldTagCount = static_cast<std::uint32_t>(field.tags.size());
+    full.fieldFactor = field.grid.factor;
+    std::copy(std::begin(field.grid.dims), std::end(field.grid.dims), full.fieldDims);
+    std::copy(std::begin(field.grid.boxMin), std::end(field.grid.boxMin), full.fieldBoxMin);
+    std::copy(std::begin(field.grid.boxSize), std::end(field.grid.boxSize), full.fieldBoxSize);
+    if (box && box->fieldSource)
+    {
+        full.fieldSourceTagCount = static_cast<std::uint32_t>(box->fieldSource->tags.size());
+        full.fieldSourceSlots = box->fieldSource->slots;
+        full.fieldSourceCell = box->fieldSource->cell;
+    }
+    return copyOut(full, info);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid2d_settings(
+    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuFluid2DSettings* settings)
+{
+    const auto* fluid = payload ? at(payload->payload.fluids2D, index) : nullptr;
+    if (!fluid) return missing(payload);
+    const auto& s = fluid->settings;
+    auto full = LiberaGpuFluid2DSettings{};
+    full.structSize = sizeof(full);
+    full.version = s.version;
+    full.width = s.width;
+    full.height = s.height;
+    full.pressureIterations = s.pressureIterations;
+    full.maximumSubsteps = s.maximumSubsteps;
+    full.sourceEnabled = s.sourceEnabled ? 1u : 0u;
+    full.model = s.model;
+    full.domainWidth = s.domainWidth;
+    full.domainHeight = s.domainHeight;
+    full.maximumStep = s.maximumStep;
+    full.velocityDissipation = s.velocityDissipation;
+    full.densityDissipation = s.densityDissipation;
+    full.sourceX = s.sourceX;
+    full.sourceY = s.sourceY;
+    full.sourceRadius = s.sourceRadius;
+    full.sourceDensity = s.sourceDensity;
+    full.sourceVelocityX = s.sourceVelocityX;
+    full.sourceVelocityY = s.sourceVelocityY;
+    full.buoyancy = s.buoyancy;
+    full.vorticity = s.vorticity;
+    full.gravity = s.gravity;
+    full.initialWaterDepth = s.initialWaterDepth;
+    full.maximumWaterSpeed = s.maximumWaterSpeed;
+    full.fuelBurnRate = s.fuelBurnRate;
+    full.ignitionTemperature = s.ignitionTemperature;
+    full.heatYield = s.heatYield;
+    full.coolingRate = s.coolingRate;
+    full.sourceTemperature = s.sourceTemperature;
+    full.colorR = s.colorR;
+    full.colorG = s.colorG;
+    full.colorB = s.colorB;
+    full.colorA = s.colorA;
+    full.forceCount = s.forceCount;
+    full.worldForceCount = s.worldForceCount;
+    copyForces(s.forces.data(), s.forceCount, full.forces);
+    copyWorldForces(s.worldForces.data(), s.worldForceCount, full.worldForces);
+    return copyOut(full, settings);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_settings(
+    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuFluid3DSettings* settings)
+{
+    const auto* fluid = payload ? at(payload->payload.fluids3D, index) : nullptr;
+    if (!fluid) return missing(payload);
+    const auto& s = fluid->settings;
+    auto full = LiberaGpuFluid3DSettings{};
+    full.structSize = sizeof(full);
+    full.version = s.version;
+    full.model = s.model;
+    full.width = s.width;
+    full.height = s.height;
+    full.depth = s.depth;
+    full.pressureIterations = s.pressureIterations;
+    full.maximumSubsteps = s.maximumSubsteps;
+    full.sourceEnabled = s.sourceEnabled ? 1u : 0u;
+    full.marchSteps = s.marchSteps;
+    full.domainWidth = s.domainWidth;
+    full.domainHeight = s.domainHeight;
+    full.domainDepth = s.domainDepth;
+    full.maximumStep = s.maximumStep;
+    full.velocityDissipation = s.velocityDissipation;
+    full.densityDissipation = s.densityDissipation;
+    full.buoyancy = s.buoyancy;
+    full.vorticity = s.vorticity;
+    full.sourceX = s.sourceX;
+    full.sourceY = s.sourceY;
+    full.sourceZ = s.sourceZ;
+    full.sourceRadius = s.sourceRadius;
+    full.sourceAmount = s.sourceAmount;
+    full.sourceVelocityX = s.sourceVelocityX;
+    full.sourceVelocityY = s.sourceVelocityY;
+    full.sourceVelocityZ = s.sourceVelocityZ;
+    full.fuelBurnRate = s.fuelBurnRate;
+    full.ignitionTemperature = s.ignitionTemperature;
+    full.heatYield = s.heatYield;
+    full.coolingRate = s.coolingRate;
+    full.sourceTemperature = s.sourceTemperature;
+    full.gravity = s.gravity;
+    full.initialWaterLevel = s.initialWaterLevel;
+    full.maximumWaterSpeed = s.maximumWaterSpeed;
+    full.colorR = s.colorR;
+    full.colorG = s.colorG;
+    full.colorB = s.colorB;
+    full.colorA = s.colorA;
+    full.absorption = s.absorption;
+    full.emission = s.emission;
+    full.foam = s.foam;
+    full.publishThreshold = s.publishThreshold;
+    full.forceCount = s.forceCount;
+    full.worldForceCount = s.worldForceCount;
+    copyForces(s.forces.data(), s.forceCount, full.forces);
+    copyWorldForces(s.worldForces.data(), s.worldForceCount, full.worldForces);
+    return copyOut(full, settings);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_generated_draw_binding(
+    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuGeneratedDrawBinding* binding)
+{
+    const auto* item = payload ? at(payload->payload.generatedDrawBindings, index) : nullptr;
+    if (!item) return missing(payload);
+    auto full = LiberaGpuGeneratedDrawBinding{};
+    full.structSize = sizeof(full);
+    std::memcpy(full.nodeId, item->nodeId.data(), 16);
+    std::memcpy(full.producer, item->producer.data(), 16);
+    full.slot = item->slot;
+    full.association = item->association;
+    full.index = item->index;
+    full.output = static_cast<std::uint32_t>(item->output);
+    full.mainTexture = item->mainTexture ? 1u : 0u;
+    return copyOut(full, binding);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_ancestor_producer(
+    LiberaGpuPayloadHandle payload, uint32_t index, LiberaGpuAncestorProducer* producer)
+{
+    const auto* item = payload ? at(payload->payload.ancestorProducers, index) : nullptr;
+    if (!item) return missing(payload);
+    auto full = LiberaGpuAncestorProducer{};
+    full.structSize = sizeof(full);
+    std::memcpy(full.nodeId, item->nodeId.data(), 16);
+    full.kind = static_cast<std::uint32_t>(item->kind);
+    full.hasContainer = item->container ? 1u : 0u;
+    if (item->container) std::memcpy(full.container, item->container->data(), 16);
+    return copyOut(full, producer);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner,
+    uint32_t index, uint32_t part, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount)
+{
+    if (!payload) return LIBERA_INVALID_HANDLE;
+    const auto& scope = payload->payload;
+    const std::string* text = nullptr;
+    const auto* item = program(payload, owner);
+    const auto tagOf = [&](const std::vector<std::string>& tags) { return at(tags, part); };
+    switch (which)
+    {
+    case LIBERA_GPU_STRING_RENDER_VIEW: text = &scope.renderView; break;
+    case LIBERA_GPU_STRING_PROGRAM_ID: text = item ? &item->programId : nullptr; break;
+    case LIBERA_GPU_STRING_CONTENT_HASH: text = item ? &item->contentHash : nullptr; break;
+    case LIBERA_GPU_STRING_CANONICAL_JSON: text = item ? &item->canonicalJson : nullptr; break;
+    case LIBERA_GPU_STRING_KERNEL_ID: text = item && index < 2 ? &item->kernels[index].id : nullptr; break;
+    case LIBERA_GPU_STRING_KERNEL_FLOW_MAP_RESOURCE:
+        text = item && index < 2 ? at(item->kernels[index].flowMapResourceIds, part) : nullptr;
+        break;
+    case LIBERA_GPU_STRING_RESOURCE_ID:
+    case LIBERA_GPU_STRING_RESOURCE_PATH:
+    case LIBERA_GPU_STRING_RESOURCE_PROVIDER_OUTPUT:
+    {
+        const auto* resource = item ? at(item->resources, index) : nullptr;
+        if (resource)
+        {
+            text = which == LIBERA_GPU_STRING_RESOURCE_ID ? &resource->id : which == LIBERA_GPU_STRING_RESOURCE_PATH ? &resource->path
+                : resource->field ? &resource->field->providerOutput : nullptr;
+        }
+        break;
+    }
+    case LIBERA_GPU_STRING_RENDERER_FLOW_ID:
+    case LIBERA_GPU_STRING_RENDERER_MATERIAL:
+    case LIBERA_GPU_STRING_RENDERER_TARGET_SLOT:
+    case LIBERA_GPU_STRING_RENDERER_MODEL_ASSET:
+    case LIBERA_GPU_STRING_RENDERER_JSON:
+    {
+        static const std::string empty;
+        const auto* binding = renderer(payload, owner, index);
+        if (!binding) break;
+        text = which == LIBERA_GPU_STRING_RENDERER_FLOW_ID ? &binding->flowId
+            : which == LIBERA_GPU_STRING_RENDERER_MATERIAL ? &binding->material
+            : which == LIBERA_GPU_STRING_RENDERER_TARGET_SLOT ? &binding->target.slot
+            : which == LIBERA_GPU_STRING_RENDERER_JSON ? &binding->json
+            : binding->model ? &binding->model->assetPath : &empty;
+        break;
+    }
+    case LIBERA_GPU_STRING_TOPOLOGY_TEXTURE:
+    case LIBERA_GPU_STRING_TOPOLOGY_TARGET_SLOT:
+    {
+        const auto* draw = topology(payload, owner, index);
+        if (draw) text = which == LIBERA_GPU_STRING_TOPOLOGY_TEXTURE ? &draw->texture : &draw->target.slot;
+        break;
+    }
+    case LIBERA_GPU_STRING_FIELD_SOURCE_TAG: text = item && item->fieldSource ? tagOf(item->fieldSource->tags) : nullptr; break;
+    case LIBERA_GPU_STRING_FLUID2D_MATERIAL:
+        text = at(scope.fluids2D, index) ? &scope.fluids2D[index].material : nullptr;
+        break;
+    case LIBERA_GPU_STRING_FLUID2D_FIELD_TAG:
+        text = at(scope.fluids2D, index) ? tagOf(scope.fluids2D[index].field.tags) : nullptr;
+        break;
+    case LIBERA_GPU_STRING_FLUID3D_SOURCE_TAG:
+        text = at(scope.fluids3D, index) && scope.fluids3D[index].fieldSource ? tagOf(scope.fluids3D[index].fieldSource->tags) : nullptr;
+        break;
+    case LIBERA_GPU_STRING_FLUID3D_FIELD_TAG:
+        text = at(scope.fluids3D, index) ? tagOf(scope.fluids3D[index].field.tags) : nullptr;
+        break;
+    case LIBERA_GPU_STRING_GENERATED_DRAW_NAME:
+        text = at(scope.generatedDrawBindings, index) ? &scope.generatedDrawBindings[index].name : nullptr;
+        break;
+    default: break;
+    }
+    return text ? copyText(*text, destination, capacity, outByteCount) : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner,
+    uint32_t index, void* destination, uint64_t capacity, uint64_t* outCount)
+{
+    if (!payload) return LIBERA_INVALID_HANDLE;
+    const auto& scope = payload->payload;
+    const auto* item = program(payload, owner);
+    const auto bytes = [&](const std::vector<std::uint8_t>& values) {
+        return copyBytes(values.data(), values.size(), 1, destination, capacity, outCount);
+    };
+    switch (which)
+    {
+    case LIBERA_GPU_VALUES_CONTAINERS:
+        return copyBytes(scope.containers.data(), scope.containers.size(), 16, destination, capacity, outCount);
+    case LIBERA_GPU_VALUES_PARENT_SCOPES:
+        return copyBytes(scope.parentScopes.data(), scope.parentScopes.size(), 16, destination, capacity, outCount);
+    case LIBERA_GPU_VALUES_KERNEL_PACKET:
+        if (item && index < 2) return bytes(item->kernels[index].packet);
+        break;
+    case LIBERA_GPU_VALUES_RENDERER_RENDER_GRAPH:
+    case LIBERA_GPU_VALUES_RENDERER_SPRITE_ANIMATION:
+    {
+        const auto* binding = renderer(payload, owner, index);
+        if (!binding) break;
+        if (which == LIBERA_GPU_VALUES_RENDERER_RENDER_GRAPH) return bytes(binding->renderGraph.packet);
+        static const std::vector<double> none;
+        const auto& values = binding->spriteAnimation ? binding->spriteAnimation->values : none;
+        return copyBytes(values.data(), values.size(), sizeof(double), destination, capacity, outCount);
+    }
+    case LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_PACKET:
+    case LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_INPUTS:
+    case LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH:
+    {
+        const auto* draw = topology(payload, owner, index);
+        if (!draw) break;
+        static const std::vector<std::uint8_t> nothing;
+        if (which == LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_PACKET) return bytes(draw->custom ? draw->custom->packet : nothing);
+        if (which == LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH) return bytes(draw->renderGraph ? draw->renderGraph->packet : nothing);
+        const auto count = draw->custom ? draw->custom->inputs.size() * 4 : 0u;
+        return copyBytes(count ? draw->custom->inputs.data() : nullptr, count, sizeof(float), destination, capacity, outCount);
+    }
+    default: break;
+    }
+    return LIBERA_INVALID_ARGUMENT;
+}
+
+#endif

@@ -1,0 +1,329 @@
+#pragma once
+
+// #139 GPU payloads: Core reads one scope's packaged GPU JSON (the GPU container snapshots, the GPU program manifest
+// and the scope's render configuration) once and returns what the engine runs, with every engine-neutral rule
+// applied: canonical hash, strict Base64, LGPK packet validation, resource and Field contracts, renderer bindings
+// (Render Graph contracts, Target and Sort Group, bounds), topology draws (Custom Topology and Ribbon Render Graph
+// packets), Field sources, Particle Fields, constraints, Fluid 2D / 3D programs, generated draw bindings, Local Field
+// ancestors and the per-program bindings of the render configuration (Draw / Emitter Matrix rows, dynamic spawn
+// rates, burst triggers, Owner Discontinuity rows). Adapters create buffers, dispatches and draws from a
+// ScopePayload; they do not parse the JSON.
+//
+// Textures, materials and meshes stay identity strings (engine paths or builtin: tokens): the engine resolves them.
+// Malformed or out-of-range data is an error naming the JSON path; unknown keys are ignored. The C ABI view is
+// liberafx/LbInteropGpuPayload.h; docs/design/custom-engine-core.md lists the rules.
+
+#include "liberafx/LbDrawDescription.h"
+#include "liberafx/LbField.h"
+#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/gpu/LbFluid2D.h"
+#include "liberafx/gpu/LbFluid3D.h"
+#include "liberafx/gpu/LbFluidField.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
+#endif
+
+namespace liberafx::gpu_payload {
+
+using Id = draw::Id; // compiler big-endian GUID bytes
+using MatrixRows = std::array<Id, 4>;
+
+inline constexpr std::uint32_t kLbMaxScopeContainers = 16;     // GPU containers (programs and fluids) per scope
+inline constexpr std::uint32_t kLbMaxResources = 4;            // resource slots per program (kLbGpuMaxFlowResources)
+inline constexpr std::uint32_t kLbMaxTopologyDraws = 8;        // Ribbon Draws of one program's particles
+inline constexpr std::uint32_t kLbMaxParticleFields = 256;
+inline constexpr std::uint32_t kLbMaxGeneratedDrawBindings = 64;
+inline constexpr std::uint32_t kLbMaxParentScopes = 128;
+inline constexpr std::uint32_t kLbMaxIdentityBytes = 1024;     // texture, material and asset identities
+inline constexpr std::uint32_t kLbMaxTagBytes = 256;
+inline constexpr std::uint32_t kLbFieldSourceSlots = 1024;     // World Field readback hash slots
+inline constexpr std::uint32_t kLbMaxCustomTopologyInputs = 32;
+
+enum class Stage : std::uint32_t { Spawn = 0, Update = 1 };
+
+// A simulation kernel: a validated LGPK packet (little-endian, 64-byte blocks) the GpuParticle interpreter runs.
+struct Kernel final {
+    std::string id;
+    std::vector<std::uint8_t> packet;
+    std::uint32_t instructions = 0, registers = 0;
+    std::uint32_t threadsX = 64, dispatchGroupsX = 0; // dispatchGroupsX = ceil(capacity / 64)
+    std::vector<std::string> flowMapResourceIds;       // resources its FlowMap and Field instructions read
+};
+
+enum class ResourceKind : std::uint32_t { Texture2D = 0, FlowMap2D = 1, Field2D = 2, SceneDepth = 3 };
+// The fluid output a generated resource or draw binding reads.
+enum class GeneratedOutput : std::uint32_t { None = 0, Dye = 1, Color = 2, Field = 3, Volume = 4 };
+enum class Axis : std::uint32_t { X = 0, Y = 1, Z = 2 };
+
+// A FlowMap2D slot: a static signed-normalized texture mapped onto world bounds on two axes.
+struct FlowMap final {
+    Axis axisU = Axis::X, axisV = Axis::Z;
+    double worldMinimumU = -1, worldMaximumU = 1, worldMinimumV = -1, worldMaximumV = 1;
+};
+
+// A Field2D slot's contract (Sample Field / Field Inside): current-frame GPU field of a Fluid 2D, or of a Fluid 3D's
+// Published grid (volume).
+struct FieldContract final {
+    field::Descriptor descriptor;  // semantic, value type, unit, sampling, out of bounds, default value
+    std::string providerOutput;    // "Velocity", "Density", "Temperature" or "Volume" + one of them
+    std::uint32_t channel = 0;     // 0 velocity, 2 density, 3 temperature
+    std::uint32_t components = 1;  // the sampled lanes
+    bool volume = false;
+    // The packet word the Field instructions carry: channel | outOfBounds << 4 | nearest << 8 | volume << 9.
+    std::uint32_t encoding = 0;
+};
+
+struct Resource final {
+    std::string id;
+    ResourceKind kind = ResourceKind::Texture2D;
+    std::uint32_t slot = 0; // its register: the index in Program::resources
+    // The engine texture identity from resourceAssetPaths ("builtin:sceneDepth" for SceneDepth); empty when generated.
+    std::string path;
+    // A generated resource: the fluid producer whose output the engine binds.
+    std::optional<Id> producer;
+    GeneratedOutput output = GeneratedOutput::None;
+    std::uint32_t stages = 0; // bit 0 Spawn, bit 1 Update: the kernels whose instructions read this slot
+    std::optional<FlowMap> flowMap;     // FlowMap2D
+    std::optional<FieldContract> field; // Field2D
+};
+
+// metadata.constraints (#108): the constraint solver's settings; offsets lie inside the custom float stride.
+struct Constraints final {
+    std::uint32_t pattern = 0; // 0 Chain, 1 Grid
+    std::uint32_t strand = 16, width = 16;
+    bool bend = false;
+    std::uint32_t iterations = 8, substeps = 1;
+    float compliance = 0, bendCompliance = 0.001f, damping = 0.01f, breakStretch = 0;
+    std::uint32_t idOffset = 0, prevOffset = 0, restOffset = 0, invMassOffset = 0;
+    std::uint32_t scratchFloat4PerParticle = 5;
+};
+
+// A Render-stage LGPK packet (stage 2) with its output row. slots are the offsets of the outputs the consumer needs,
+// in this order (-1 past them):
+//   Sprite:   position 3, right 3, up 3, size 2, color 4
+//   Model:    position 3, xAxis 3, yAxis 3, zAxis 3, scale 3, color 4
+//   Metaball: position 3, radius 1, weight 1, color 4
+//   Ribbon:   position 3 at 0, size 2 at 3, color 4 at 5, normal 3 at 9 (stride 12)
+struct RenderProgram final {
+    std::vector<std::uint8_t> packet;
+    std::uint32_t stride = 0, instructions = 0, registers = 0;
+    std::array<std::int32_t, 6> slots{-1, -1, -1, -1, -1, -1};
+};
+
+enum class RendererKind : std::uint32_t { Sprite = 0, Model = 1, Metaball = 2 };
+
+// A renderer binding (rendererBindings): one per RenderSprite flow step, in flow order.
+struct Renderer final {
+    std::string flowId;
+    RendererKind kind = RendererKind::Sprite;
+    // "builtin:default-sprite-alpha", "builtin:default-sprite-additive", "builtin:default-metaball",
+    // "builtin:procedural-material", "builtin:engine-material" (with materials); a model's own text is kept as is.
+    std::string material;
+    draw::Blend blend = draw::Blend::Alpha; // Additive for builtin:default-sprite-additive
+    std::optional<Id> proceduralMaterial, proceduralTexture;
+    std::vector<draw::MaterialSlot> materials; // Engine Material slots
+    std::vector<draw::Texture> textures;
+    std::vector<draw::Input> inputs;
+    double sizeScale = 1; // optional in the JSON (default 1), (0, 10000]
+    bool frameBlend = false;
+    std::optional<draw::SpriteAnimation> spriteAnimation; // checked with ParticleSpriteAnimation (GPU precision too)
+    RenderProgram renderGraph;
+    draw::Metaball metaball;          // Metaball
+    std::optional<draw::Model> model; // Model: the model with its Material pin already applied by the compiler
+    draw::Target target;              // Global Order resolved from the scope's Sort Groups
+    std::optional<draw::Bounds> bounds; // absent: the engine's own bounds
+    // The binding object as UTF-8 JSON, for engines that read engine-material specifics themselves (the Godot adapter
+    // hands it to its sprite material and model readers, shared with its CPU renderers).
+    std::string json;
+};
+
+enum class TopologyRule : std::uint32_t {
+    Chain = 0, Trail = 1, Radial = 2, Spatial = 3, ShortestPath = 4, Propagation = 5, Sequential = 6, Custom = 7
+};
+
+// A Custom Topology rule graph: a Render-stage packet run once per particle, its output row (Link To, Width, Color
+// offsets) and its inputs (kind, pick, parameter, 0).
+struct CustomTopology final {
+    std::vector<std::uint8_t> packet;
+    std::uint32_t stride = 0, linkTo = 0, width = 0, color = 0, instructions = 0, registers = 0;
+    bool wrap = false;
+    std::vector<std::array<float, 4>> inputs;
+};
+
+// A Ribbon Draw of the program's particles, built on the GPU.
+struct TopologyDraw final {
+    Id nodeId{};
+    TopologyRule rule = TopologyRule::Chain;
+    std::uint32_t trailPoints = 0, subdivisions = 1;
+    float radius = 0, maxDistance = 0, blendWeight = 0, filterLength = 0;
+    std::uint32_t maxNeighbors = 0, metric = 0, falloff = 0, aggregate = 0, passes = 0;
+    bool includeSelf = false;
+    float maxAge = 0, maxSegment = 0, tailWidth = 0, tailAlpha = 0, minDistance = 0, width = 1, sizeScale = 1;
+    std::uint32_t uvMode = 0; // LIBERA_RIBBON_UV_*
+    std::array<float, 4> uv{};
+    std::array<float, 3> center{}, up{};
+    std::array<float, 4> tint{};
+    bool cameraFacing = true, crossRibbon = false, additive = false;
+    std::string texture; // "builtin:white" or an engine texture identity
+    std::optional<CustomTopology> custom;     // rule Custom
+    std::optional<RenderProgram> renderGraph; // the Ribbon Draw's own Render Graph; absent = the default graph
+    std::optional<MatrixRows> drawMatrix;     // its own Draw Matrix rows, on top of the system's
+    draw::Target target;
+    std::optional<draw::Bounds> bounds;
+
+    auto neighbours() const noexcept -> bool
+    {
+        return rule == TopologyRule::Spatial || rule == TopologyRule::ShortestPath || rule == TopologyRule::Propagation;
+    }
+};
+
+// A World Field source through GPU readback: the tags it publishes and the reduction cell (simulation units).
+struct FieldSource final {
+    std::vector<std::string> tags; // 1..64
+    double cell = 0.5;             // 0.001..10000
+    std::uint32_t slots = kLbFieldSourceSlots;
+};
+
+// A Particle Field row this system feeds (GPU gather and readback).
+struct ParticleField final {
+    std::uint32_t field = 0; // the effect's World Field table row, 0..255
+    std::array<double, 3> boxMin{};
+    double cell = 0.5;
+    std::array<std::uint32_t, 3> dims{1, 1, 1};
+    std::uint32_t channel = 0; // 0 density, 1 velocity, 2 custom attribute
+    std::uint32_t customOffset = 0, customWidth = 0;
+};
+
+// A fluid's coarse grid for Collect Libera Fluids Fields (empty tags: not a source).
+struct FluidField final {
+    std::vector<std::string> tags;
+    gpu::FluidFieldGrid grid{};
+};
+
+struct BurstTrigger final {
+    Id countNode{}, valueNode{};
+};
+
+// One GPU particle program.
+struct Program final {
+    Id nodeId{};
+    std::string programId, contentHash, canonicalJson;
+    std::uint32_t capacity = 0, customFloatStride = 0;
+    std::optional<double> spawnRate; // the authored rate (metadata.hasSpawnRate)
+    // A rate wired from the graph (metadata.dynamicSpawnRate with the scope's gpuSpawnRates binding).
+    bool dynamicSpawnRate = false;
+    Id spawnRateSource{};
+    std::uint32_t spawnRateComponent = 0;
+    std::array<Kernel, 2> kernels; // indexed by Stage
+    std::vector<Resource> resources;
+    std::optional<Constraints> constraints;
+    std::vector<Renderer> renderers;
+    std::vector<TopologyDraw> topologyDraws;
+    std::optional<FieldSource> fieldSource;
+    std::vector<ParticleField> particleFields;
+    // The render configuration's bindings of this program.
+    std::optional<MatrixRows> drawMatrix;    // gpuDrawTransforms
+    std::optional<MatrixRows> emitterMatrix; // gpuEmitterTransforms
+    std::optional<std::array<Id, 6>> discontinuity; // gpuDiscontinuity: Happened/Kind/Distance, Offset, Delta rows 0-3
+    std::optional<BurstTrigger> burstTrigger; // gpuBurstTriggers
+};
+
+struct Fluid2D final {
+    Id nodeId{};
+    gpu::Fluid2DSettings settings{};
+    std::string material; // builtin:fluid-alpha, builtin:fluid-water or builtin:fluid-fire (the model's)
+    double sizeScale = 100;
+    bool automaticPlane = true;
+    std::optional<MatrixRows> drawMatrix;
+    FluidField field;
+};
+
+struct Fluid3D final {
+    Id nodeId{};
+    gpu::Fluid3DSettings settings{};
+    std::optional<MatrixRows> drawMatrix;
+    std::optional<FieldSource> fieldSource; // dense cells as World Field points
+    FluidField field;
+};
+
+// A draw texture slot fed by a fluid output of this scope (generatedDrawBindings).
+struct GeneratedDrawBinding final {
+    Id nodeId{}, producer{};
+    std::int32_t slot = 0, association = 2, index = -1;
+    std::string name;
+    GeneratedOutput output = GeneratedOutput::Color;
+    bool mainTexture = false; // a Ribbon Draw's main texture (ColorOutput)
+};
+
+enum class ProducerKind : std::uint32_t { Fluid2D = 0, Fluid3D = 1 };
+
+// A fluid of an ancestor scope that this scope's programs read (Local Field).
+struct AncestorProducer final {
+    Id nodeId{};
+    ProducerKind kind = ProducerKind::Fluid2D;
+    std::optional<Id> container; // the Spawnable Group that owns it; absent for the root
+};
+
+struct ScopePayload final {
+    std::vector<Id> containers; // the scope's GPU container snapshots
+    std::string renderView = "Game";
+    std::vector<std::int32_t> sortGroups;
+    std::vector<Program> programs; // in manifest order
+    std::vector<Fluid2D> fluids2D;
+    std::vector<Fluid3D> fluids3D;
+    std::vector<GeneratedDrawBinding> generatedDrawBindings;
+    std::vector<AncestorProducer> ancestorProducers;
+    // With ancestor producers: the scopes above this one, nearest first; the root is a zero Id and only last.
+    std::vector<Id> parentScopes;
+
+    auto empty() const noexcept -> bool { return programs.empty() && fluids2D.empty() && fluids3D.empty(); }
+};
+
+// The UTF-8 JSON of one scope, as SpawnablePackage carries it (gpuContainersJson, gpuProgramsJson and
+// renderConfiguration; root or template). Empty spans are allowed: a scope without GPU work reads empty.
+struct ScopeJson final {
+    const std::uint8_t* containers = nullptr;
+    std::size_t containerBytes = 0;
+    const std::uint8_t* programs = nullptr;
+    std::size_t programBytes = 0;
+    const std::uint8_t* renderConfiguration = nullptr;
+    std::size_t renderConfigurationBytes = 0;
+};
+
+// Reads one scope. On failure out is unchanged and error (when given) says why: InvalidBinary for malformed or
+// out-of-range data, UnsupportedBinary for another format version, InsufficientWork when a program exceeds the GPU
+// memory budget.
+LIBERA_RUNTIME_CORE_API auto readGpuPayload(const ScopeJson& scope, ScopePayload& out,
+    draw::DescribeError* error = nullptr) -> Result;
+
+// What a simulation packet reads, per resource slot.
+struct PacketUse final {
+    std::array<bool, kLbMaxResources> flowMap{}, field{}, sceneDepth{};
+};
+
+// Validates one simulation LGPK packet against its kernel id, stage (0 Spawn, 1 Update) and custom float stride:
+// header, SSA layout, opcodes, operand types, attribute and uniform slots, immediates, the default age flag. use
+// receives the resource slots it reads. On failure message (when given) says which instruction is wrong.
+LIBERA_RUNTIME_CORE_API auto validateKernelPacket(const std::uint8_t* packet, std::size_t byteCount,
+    const std::string& kernelId, std::uint32_t stage, std::uint32_t customFloatStride, PacketUse& use,
+    std::string* message = nullptr) -> Result;
+
+// The 16-byte key an LGPK header carries for a kernel id: the GUID bytes of a 36- or 32-digit GUID, else the first
+// 16 bytes of the SHA-256 of the id's UTF-8 text.
+LIBERA_RUNTIME_CORE_API auto kernelKey(const std::string& kernelId) -> Id;
+
+// SHA-256 of bytes as 64 lowercase hex digits (the canonicalJson / contentHash rule).
+LIBERA_RUNTIME_CORE_API auto sha256Hex(const std::uint8_t* bytes, std::size_t byteCount) -> std::string;
+
+// Strict canonical Base64 (standard alphabet, required padding, zero unused bits, no whitespace).
+LIBERA_RUNTIME_CORE_API auto decodeBase64(const char* text, std::size_t length, std::vector<std::uint8_t>& out) -> bool;
+
+} // namespace liberafx::gpu_payload

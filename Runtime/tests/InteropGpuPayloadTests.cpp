@@ -1,0 +1,315 @@
+// #139: GPU payloads through the C ABI (liberafx/LbInteropGpuPayload.h). Crafted cases, then (with a fixture
+// directory) every getter on every GPU scope of every compiled package there, read through the spawnable host.
+#include "liberafx/LbInteropGpuPayload.h"
+#include "liberafx/LbInteropPackage.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+#define require(condition) \
+    do { if (!(condition)) { std::fprintf(stderr, "failed: %s (line %d)\n", #condition, __LINE__); std::abort(); } } while (0)
+
+namespace {
+auto text(LiberaGpuPayloadHandle handle, uint32_t which, uint32_t owner, uint32_t index, uint32_t part) -> std::string
+{
+    auto size = std::uint64_t{};
+    const auto first = libera_gpu_payload_string(handle, which, owner, index, part, nullptr, 0, &size);
+    require(first == (size ? LIBERA_INSUFFICIENT_WORK : LIBERA_OK));
+    auto bytes = std::string(size, '\0');
+    if (size)
+        require(libera_gpu_payload_string(handle, which, owner, index, part, reinterpret_cast<uint8_t*>(bytes.data()), size, &size) ==
+            LIBERA_OK);
+    return bytes;
+}
+
+template <typename T>
+auto values(LiberaGpuPayloadHandle handle, uint32_t which, uint32_t owner, uint32_t index, std::size_t width = 1) -> std::vector<T>
+{
+    auto count = std::uint64_t{};
+    const auto first = libera_gpu_payload_values(handle, which, owner, index, nullptr, 0, &count);
+    require(first == (count ? LIBERA_INSUFFICIENT_WORK : LIBERA_OK));
+    auto out = std::vector<T>(static_cast<std::size_t>(count) * width);
+    if (count) require(libera_gpu_payload_values(handle, which, owner, index, out.data(), count, &count) == LIBERA_OK);
+    return out;
+}
+
+auto read(const std::string& containers, const std::string& programs, const std::string& render, LiberaGpuPayloadHandle& handle,
+    char* message, uint64_t capacity) -> LiberaResult
+{
+    return libera_gpu_payload_read(reinterpret_cast<const uint8_t*>(containers.data()), containers.size(),
+        reinterpret_cast<const uint8_t*>(programs.data()), programs.size(), reinterpret_cast<const uint8_t*>(render.data()),
+        render.size(), &handle, message, capacity);
+}
+
+// Every getter on one payload; returns the number of programs.
+auto walk(LiberaGpuPayloadHandle handle) -> std::uint32_t
+{
+    auto info = LiberaGpuPayloadInfo{};
+    info.structSize = sizeof(info);
+    require(libera_gpu_payload_info(handle, &info) == LIBERA_OK && info.structSize == sizeof(info));
+    require(values<std::uint8_t>(handle, LIBERA_GPU_VALUES_CONTAINERS, 0, 0, 16).size() == info.containerCount * 16u);
+    require(values<std::uint8_t>(handle, LIBERA_GPU_VALUES_PARENT_SCOPES, 0, 0, 16).size() == info.parentScopeCount * 16u);
+    require(!text(handle, LIBERA_GPU_STRING_RENDER_VIEW, 0, 0, 0).empty());
+    for (auto p = 0u; p < info.programCount; ++p)
+    {
+        auto program = LiberaGpuProgramInfo{};
+        program.structSize = sizeof(program);
+        require(libera_gpu_payload_program(handle, p, &program) == LIBERA_OK && program.capacity > 0);
+        require(text(handle, LIBERA_GPU_STRING_CONTENT_HASH, p, 0, 0).size() == 64);
+        require(!text(handle, LIBERA_GPU_STRING_CANONICAL_JSON, p, 0, 0).empty());
+        auto constraints = LiberaGpuConstraints{};
+        constraints.structSize = sizeof(constraints);
+        require(libera_gpu_payload_constraints(handle, p, &constraints) ==
+            ((program.flags & LIBERA_GPU_PROGRAM_HAS_CONSTRAINTS) ? LIBERA_OK : LIBERA_INVALID_ARGUMENT));
+        for (auto stage = 0u; stage < 2u; ++stage)
+        {
+            auto kernel = LiberaGpuKernelInfo{};
+            kernel.structSize = sizeof(kernel);
+            require(libera_gpu_payload_kernel(handle, p, stage, &kernel) == LIBERA_OK && kernel.threadsX == 64);
+            const auto packet = values<std::uint8_t>(handle, LIBERA_GPU_VALUES_KERNEL_PACKET, p, stage);
+            require(packet.size() == kernel.packetBytes && packet.size() == (kernel.instructions + 1u) * 64u);
+            require(std::memcmp(packet.data(), "LGPK", 4) == 0 && !text(handle, LIBERA_GPU_STRING_KERNEL_ID, p, stage, 0).empty());
+            for (auto entry = 0u; entry < kernel.flowMapResourceCount; ++entry)
+                require(!text(handle, LIBERA_GPU_STRING_KERNEL_FLOW_MAP_RESOURCE, p, stage, entry).empty());
+        }
+        for (auto r = 0u; r < program.resourceCount; ++r)
+        {
+            auto resource = LiberaGpuResourceInfo{};
+            resource.structSize = sizeof(resource);
+            require(libera_gpu_payload_resource(handle, p, r, &resource) == LIBERA_OK && resource.slot == r);
+            require(!text(handle, LIBERA_GPU_STRING_RESOURCE_ID, p, r, 0).empty());
+            require(text(handle, LIBERA_GPU_STRING_RESOURCE_PATH, p, r, 0).empty() == ((resource.flags & LIBERA_GPU_RESOURCE_GENERATED) != 0));
+        }
+        for (auto r = 0u; r < program.rendererCount; ++r)
+        {
+            auto renderer = LiberaGpuRendererInfo{};
+            renderer.structSize = sizeof(renderer);
+            require(libera_gpu_payload_renderer(handle, p, r, &renderer) == LIBERA_OK && renderer.renderStride > 0);
+            require(values<std::uint8_t>(handle, LIBERA_GPU_VALUES_RENDERER_RENDER_GRAPH, p, r).size() ==
+                (renderer.renderInstructions + 1u) * 64u);
+            require(values<double>(handle, LIBERA_GPU_VALUES_RENDERER_SPRITE_ANIMATION, p, r).empty() ==
+                ((renderer.flags & LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION) == 0));
+            require(text(handle, LIBERA_GPU_STRING_RENDERER_JSON, p, r, 0).front() == '{');
+            (void)text(handle, LIBERA_GPU_STRING_RENDERER_MATERIAL, p, r, 0);
+            (void)text(handle, LIBERA_GPU_STRING_RENDERER_MODEL_ASSET, p, r, 0);
+            const uint32_t counts[] = {renderer.materialCount, renderer.textureCount, renderer.inputCount, renderer.modelMaterialCount,
+                renderer.modelTextureCount, renderer.modelInputCount};
+            for (auto list = 0u; list < 6u; ++list)
+            {
+                for (auto entry = 0u; entry < counts[list]; ++entry)
+                {
+                    auto size = std::uint64_t{};
+                    if (list == LIBERA_DRAW_LIST_INPUTS || list == LIBERA_DRAW_LIST_MODEL_INPUTS)
+                    {
+                        auto input = LiberaDrawInput{};
+                        input.structSize = sizeof(input);
+                        require(libera_gpu_payload_renderer_input(handle, p, r, list, entry, &input) == LIBERA_OK && input.width >= 1);
+                    }
+                    else
+                    {
+                        auto resource = LiberaDrawResource{};
+                        resource.structSize = sizeof(resource);
+                        require(libera_gpu_payload_renderer_resource(handle, p, r, list, entry, &resource) == LIBERA_OK);
+                    }
+                    const auto result = libera_gpu_payload_renderer_list_string(handle, p, r, list, entry, 0, nullptr, 0, &size);
+                    require(result == LIBERA_OK || result == LIBERA_INSUFFICIENT_WORK);
+                }
+            }
+        }
+        for (auto t = 0u; t < program.topologyDrawCount; ++t)
+        {
+            auto draw = LiberaGpuTopologyInfo{};
+            draw.structSize = sizeof(draw);
+            require(libera_gpu_payload_topology(handle, p, t, &draw) == LIBERA_OK && draw.subdivisions >= 1);
+            require(!text(handle, LIBERA_GPU_STRING_TOPOLOGY_TEXTURE, p, t, 0).empty());
+            require(values<std::uint8_t>(handle, LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_PACKET, p, t).empty() ==
+                ((draw.flags & LIBERA_GPU_TOPOLOGY_HAS_CUSTOM) == 0));
+            require(values<float>(handle, LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_INPUTS, p, t).size() == draw.customInputCount * 4u);
+            require(values<std::uint8_t>(handle, LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH, p, t).empty() ==
+                ((draw.flags & LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH) == 0));
+        }
+        for (auto f = 0u; f < program.particleFieldCount; ++f)
+        {
+            auto field = LiberaGpuParticleField{};
+            field.structSize = sizeof(field);
+            require(libera_gpu_payload_particle_field(handle, p, f, &field) == LIBERA_OK && field.cell > 0);
+        }
+        for (auto tag = 0u; tag < program.fieldSourceTagCount; ++tag)
+            require(!text(handle, LIBERA_GPU_STRING_FIELD_SOURCE_TAG, p, 0, tag).empty());
+    }
+    for (auto volume = 0u; volume < 2u; ++volume)
+    {
+        for (auto index = 0u; index < (volume ? info.fluid3DCount : info.fluid2DCount); ++index)
+        {
+            auto fluid = LiberaGpuFluidInfo{};
+            fluid.structSize = sizeof(fluid);
+            require(libera_gpu_payload_fluid(handle, volume, index, &fluid) == LIBERA_OK);
+            if (volume)
+            {
+                auto settings = LiberaGpuFluid3DSettings{};
+                settings.structSize = sizeof(settings);
+                require(libera_gpu_payload_fluid3d_settings(handle, index, &settings) == LIBERA_OK && settings.width >= 8);
+                for (auto tag = 0u; tag < fluid.fieldSourceTagCount; ++tag)
+                    require(!text(handle, LIBERA_GPU_STRING_FLUID3D_SOURCE_TAG, 0, index, tag).empty());
+            }
+            else
+            {
+                auto settings = LiberaGpuFluid2DSettings{};
+                settings.structSize = sizeof(settings);
+                require(libera_gpu_payload_fluid2d_settings(handle, index, &settings) == LIBERA_OK && settings.width > 0);
+                require(text(handle, LIBERA_GPU_STRING_FLUID2D_MATERIAL, 0, index, 0).rfind("builtin:fluid-", 0) == 0);
+            }
+            for (auto tag = 0u; tag < fluid.fieldTagCount; ++tag)
+                require(!text(handle, volume ? LIBERA_GPU_STRING_FLUID3D_FIELD_TAG : LIBERA_GPU_STRING_FLUID2D_FIELD_TAG, 0, index, tag).empty());
+        }
+    }
+    for (auto index = 0u; index < info.generatedDrawBindingCount; ++index)
+    {
+        auto binding = LiberaGpuGeneratedDrawBinding{};
+        binding.structSize = sizeof(binding);
+        require(libera_gpu_payload_generated_draw_binding(handle, index, &binding) == LIBERA_OK && binding.association == 2);
+        (void)text(handle, LIBERA_GPU_STRING_GENERATED_DRAW_NAME, 0, index, 0);
+    }
+    for (auto index = 0u; index < info.ancestorProducerCount; ++index)
+    {
+        auto producer = LiberaGpuAncestorProducer{};
+        producer.structSize = sizeof(producer);
+        require(libera_gpu_payload_ancestor_producer(handle, index, &producer) == LIBERA_OK);
+    }
+    return info.programCount;
+}
+
+auto wrongMaterial(std::string text) -> std::string
+{
+    const auto at = text.find("builtin:fluid-water");
+    require(at != std::string::npos);
+    return text.replace(at, 19, "builtin:fluid-alpha");
+}
+
+void crafted()
+{
+    const auto fluid = std::string("22222222-2222-2222-2222-222222222222");
+    const auto containers = R"([{"id":")" + fluid + R"("}])";
+    const auto programs = R"({"version":1,"programs":[],"fluidPrograms":[{"nodeId":")" + fluid + R"(","settings":{"version":1,)"
+        R"("width":64,"height":32,"domainWidth":2,"domainHeight":1,"pressureIterations":20,"maximumStep":0.0166,"maximumSubsteps":4,)"
+        R"("velocityDissipation":0.1,"densityDissipation":0.2,"sourceEnabled":true,"sourceX":0.5,"sourceY":0.2,"sourceRadius":0.1,)"
+        R"("sourceDensity":10,"sourceVelocityX":0,"sourceVelocityY":2,"buoyancy":1,"colorR":1,"colorG":0.5,"colorB":1,"colorA":1,)"
+        R"("model":"FreeSurface"},"renderer":{"material":"builtin:fluid-water","sizeScale":25},)"
+        R"("fieldGrid":{"tags":["Water"],"factor":1,"dims":[64,32,1]}}]})";
+    auto handle = LiberaGpuPayloadHandle{};
+    char message[256];
+    require(read(containers, programs, "", handle, message, sizeof(message)) == LIBERA_OK && handle);
+    require(walk(handle) == 0);
+    auto info = LiberaGpuPayloadInfo{};
+    info.structSize = 8; // an older, smaller struct: only the fields that fit
+    require(libera_gpu_payload_info(handle, &info) == LIBERA_OK && info.structSize == 8 && info.containerCount == 1);
+    auto fluidInfo = LiberaGpuFluidInfo{};
+    fluidInfo.structSize = sizeof(fluidInfo);
+    require(libera_gpu_payload_fluid(handle, 0, 0, &fluidInfo) == LIBERA_OK && fluidInfo.sizeScale == 25 && fluidInfo.fieldTagCount == 1);
+    require(fluidInfo.fieldDims[0] == 64 && fluidInfo.fieldDims[1] == 32 && (fluidInfo.flags & LIBERA_GPU_FLUID_AUTOMATIC_PLANE));
+    require(libera_gpu_payload_fluid(handle, 1, 0, &fluidInfo) == LIBERA_INVALID_ARGUMENT);
+    auto settings = LiberaGpuFluid2DSettings{};
+    settings.structSize = sizeof(settings);
+    require(libera_gpu_payload_fluid2d_settings(handle, 0, &settings) == LIBERA_OK && settings.model == 1 && settings.colorG == 0.5f);
+    require(text(handle, LIBERA_GPU_STRING_FLUID2D_MATERIAL, 0, 0, 0) == "builtin:fluid-water");
+    require(text(handle, LIBERA_GPU_STRING_FLUID2D_FIELD_TAG, 0, 0, 0) == "Water");
+    require(text(handle, LIBERA_GPU_STRING_RENDER_VIEW, 0, 0, 0) == "Game");
+    auto byteCount = std::uint64_t{};
+    std::uint8_t small[4];
+    require(libera_gpu_payload_string(handle, LIBERA_GPU_STRING_FLUID2D_MATERIAL, 0, 0, 0, small, sizeof(small), &byteCount) ==
+        LIBERA_INSUFFICIENT_WORK && byteCount == 19);
+    const auto ids = values<std::uint8_t>(handle, LIBERA_GPU_VALUES_CONTAINERS, 0, 0, 16);
+    require(ids.size() == 16 && ids[0] == 0x22);
+    auto program = LiberaGpuProgramInfo{};
+    program.structSize = sizeof(program);
+    require(libera_gpu_payload_program(handle, 0, &program) == LIBERA_INVALID_ARGUMENT);
+    require(libera_gpu_payload_string(handle, 99, 0, 0, 0, nullptr, 0, &byteCount) == LIBERA_INVALID_ARGUMENT);
+    libera_gpu_payload_destroy(handle);
+    require(libera_gpu_payload_info(nullptr, &info) == LIBERA_INVALID_HANDLE);
+
+    // Failures leave no handle and say why.
+    handle = reinterpret_cast<LiberaGpuPayloadHandle>(1);
+    require(read(containers, wrongMaterial(programs), "", handle, message, sizeof(message)) == LIBERA_UNSUPPORTED_BINARY);
+    require(handle == nullptr && std::strstr(message, "expected builtin:fluid-water"));
+    require(read("[]", programs, "", handle, message, sizeof(message)) == LIBERA_INVALID_BINARY && !handle);
+    require(std::strstr(message, "container"));
+    require(libera_gpu_payload_read(nullptr, 1, nullptr, 0, nullptr, 0, &handle, nullptr, 0) == LIBERA_INVALID_ARGUMENT);
+    // Empty scopes read empty.
+    require(libera_gpu_payload_read(nullptr, 0, nullptr, 0, nullptr, 0, &handle, nullptr, 0) == LIBERA_OK && handle);
+    require(walk(handle) == 0);
+    libera_gpu_payload_destroy(handle);
+}
+
+auto corpus(const std::filesystem::path& directory) -> int
+{
+    if (!std::filesystem::is_directory(directory))
+    {
+        std::printf("fixture directory %s not found: skipped\n", directory.string().c_str());
+        return 77;
+    }
+    auto scopes = 0, programs = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
+    {
+        if (!entry.is_regular_file() || entry.path().extension() != ".lfxp") continue;
+        auto file = std::ifstream(entry.path(), std::ios::binary);
+        const auto bytes = std::vector<std::uint8_t>{std::istreambuf_iterator<char>(file), {}};
+        auto package = LiberaPackageInfo{};
+        package.structSize = sizeof(package);
+        if (libera_package_read_info(bytes.data(), bytes.size(), &package) != LIBERA_OK) continue;
+        auto host = LiberaSpawnableHostHandle{};
+        if (libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 4 * 1024 * 1024, 128, 10000, &host) != LIBERA_OK) continue;
+        auto templates = std::uint64_t{};
+        require(libera_spawnable_host_template_count(host, &templates) == LIBERA_OK);
+        for (auto index = std::uint64_t{}; index <= templates; ++index)
+        {
+            std::uint8_t container[16]{};
+            if (index < templates) require(libera_spawnable_host_template_id(host, index, container) == LIBERA_OK);
+            // index == templates: the root scope.
+            const auto copy = [&](uint32_t kind) {
+                auto size = std::uint64_t{};
+                const auto get = [&](uint8_t* destination, uint64_t capacity) {
+                    return index == templates ? libera_spawnable_host_copy_root_payload(host, kind, destination, capacity, &size)
+                        : libera_spawnable_host_copy_template_payload(host, container, kind, destination, capacity, &size);
+                };
+                auto json = std::vector<std::uint8_t>{};
+                if (get(nullptr, 0) == LIBERA_INVALID_ARGUMENT || size == 0) return json;
+                json.resize(static_cast<std::size_t>(size));
+                require(get(json.data(), size) == LIBERA_OK);
+                return json;
+            };
+            const auto containers = copy(LIBERA_SPAWNABLE_GPU_CONTAINERS);
+            const auto manifest = copy(LIBERA_SPAWNABLE_GPU_PROGRAMS);
+            const auto render = copy(LIBERA_SPAWNABLE_RENDER_CONFIGURATION);
+            if (containers.empty() && manifest.empty()) continue;
+            if ((!manifest.empty() && manifest.front() != '{') || (!render.empty() && render.front() != '{')) continue; // placeholders
+            auto handle = LiberaGpuPayloadHandle{};
+            char message[512];
+            if (libera_gpu_payload_read(containers.data(), containers.size(), manifest.data(), manifest.size(), render.data(),
+                    render.size(), &handle, message, sizeof(message)) != LIBERA_OK)
+            {
+                std::fprintf(stderr, "%s: %s\n", entry.path().string().c_str(), message);
+                std::abort();
+            }
+            programs += static_cast<int>(walk(handle));
+            ++scopes;
+            libera_gpu_payload_destroy(handle);
+        }
+        require(libera_spawnable_host_release(host) == LIBERA_OK);
+    }
+    std::printf("C ABI: %d GPU scopes, %d programs read\n", scopes, programs);
+    require(scopes > 0 && programs > 0);
+    return 0;
+}
+} // namespace
+
+int main(int argc, char** argv)
+{
+    crafted();
+    return argc >= 2 ? corpus(argv[1]) : 0;
+}

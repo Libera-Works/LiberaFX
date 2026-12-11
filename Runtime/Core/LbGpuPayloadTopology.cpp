@@ -1,0 +1,205 @@
+// #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): a program's topology draws (GPU Ribbon Draws with their Custom
+// Topology and Ribbon Render Graph packets), World Field source and Particle Field rows.
+#include "LbGpuPayloadDetail.h"
+#include "liberafx/LbParticleField.h"
+#include "liberafx/LbRibbonUv.h"
+
+#include <cmath>
+
+namespace liberafx::gpu_payload::detail {
+
+namespace {
+
+constexpr std::uint32_t kLbMaxNeighbourCapacity = 8192;  // spatial, shortest path, propagation and custom rules
+constexpr std::uint32_t kLbMaxTopologyCapacity = 65536;
+constexpr std::uint64_t kLbMaxTrailPoints = 2ull * 1024 * 1024; // capacity x trail points
+
+auto in(double value, double minimum, double maximum) noexcept -> bool
+{
+    return std::isfinite(value) && value >= minimum && value <= maximum;
+}
+
+auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& where, std::uint32_t capacity,
+    TopologyDraw& draw) -> bool
+{
+    if (!entry.isObject() || !nodeId(entry["nodeId"], draw.nodeId)) return reader.fail(where + ".nodeId", "expected a node id");
+    static const char* const rules[] = {"chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom"};
+    auto known = false;
+    for (auto rule = 0u; rule < 8u; ++rule)
+    {
+        if (entry["rule"].string() == rules[rule])
+        {
+            draw.rule = static_cast<TopologyRule>(rule);
+            known = true;
+        }
+    }
+    if (!known) return reader.fail(where + ".rule", "unknown topology rule");
+    const auto number = [&](const char* name) { return entry[name].isNumber() ? entry[name].number() : std::nan(""); };
+    const auto whole = [&](const char* name, double maximum, std::uint32_t& out) {
+        const auto value = number(name);
+        if (!in(value, 0, maximum) || value != std::floor(value)) return false;
+        out = static_cast<std::uint32_t>(value);
+        return true;
+    };
+    const auto real = [&](const char* name, double minimum, double maximum, float& out) {
+        const auto value = number(name);
+        out = static_cast<float>(value);
+        return in(value, minimum, maximum);
+    };
+    const auto flag = [&](const char* name, bool& out) {
+        out = entry[name].boolean();
+        return entry[name].isBool();
+    };
+    const auto vector = [&](const char* name, float* out, std::size_t width) {
+        const auto& items = entry[name];
+        if (!items.isArray() || items.size() != width) return false;
+        for (auto lane = 0u; lane < width; ++lane)
+        {
+            const auto& item = items.at(lane);
+            if (!item.isNumber() || !in(item.number(), -3.0e38, 3.0e38)) return false;
+            out[lane] = static_cast<float>(item.number());
+        }
+        return true;
+    };
+    if (!real("radius", 0, 1e15, draw.radius) || !whole("maxNeighbors", 64, draw.maxNeighbors) ||
+        !real("maxDistance", 0, 1e15, draw.maxDistance) || !whole("metric", 1, draw.metric) || !whole("falloff", 2, draw.falloff) ||
+        !whole("aggregate", 3, draw.aggregate) || !whole("passes", 255, draw.passes) || !real("blendWeight", 0, 1, draw.blendWeight) ||
+        !flag("includeSelf", draw.includeSelf) || !real("filterLength", 0, 1e15, draw.filterLength) ||
+        (draw.neighbours() && (draw.radius <= 0 || draw.maxNeighbors < 1 || capacity > kLbMaxNeighbourCapacity)) ||
+        ((draw.rule == TopologyRule::ShortestPath || draw.rule == TopologyRule::Propagation) && draw.passes < 1) ||
+        (draw.rule == TopologyRule::Custom && capacity > kLbMaxNeighbourCapacity))
+        return reader.fail(where, "neighbour rules need a radius above 0, 1..64 neighbours, capacity up to 8192 and passes 1..255");
+    if (!whole("subdivisions", 16, draw.subdivisions) || draw.subdivisions < 1 || !real("maxAge", 0, 1e6, draw.maxAge) ||
+        !real("maxSegment", 0, 1e15, draw.maxSegment) || !real("tailWidth", 0, 1e6, draw.tailWidth) ||
+        !real("tailAlpha", 0, 1, draw.tailAlpha) || !real("minDistance", 0, 1e6, draw.minDistance) ||
+        !real("width", 0, 1e6, draw.width) || !real("sizeScale", 1e-6, 10000, draw.sizeScale) ||
+        !vector("center", draw.center.data(), 3) || !vector("tint", draw.tint.data(), 4) || !vector("up", draw.up.data(), 3) ||
+        !flag("cameraFacing", draw.cameraFacing) || !flag("crossRibbon", draw.crossRibbon) || !flag("additive", draw.additive) ||
+        !whole("uvMode", 3, draw.uvMode) || !vector("uvParams", draw.uv.data(), 4) || !ribbon::validGpuUv(draw.uvMode, draw.uv.data()))
+        return reader.fail(where, "invalid ribbon settings");
+    draw.texture = std::string(entry["texture"].string());
+    if (!identity(draw.texture) || draw.texture.find_first_not_of(" \t\r\n") == std::string::npos)
+        return reader.fail(where + ".texture", "expected builtin:white or an engine texture");
+    const auto trailPoints = number("trailPoints");
+    if (draw.rule == TopologyRule::Trail)
+    {
+        if (!in(trailPoints, 2, 4096) || trailPoints != std::floor(trailPoints) || draw.maxAge <= 0 ||
+            std::uint64_t{capacity} * static_cast<std::uint64_t>(trailPoints) > kLbMaxTrailPoints)
+            return reader.fail(where, "a trail needs 2..4096 points, a max age above 0 and capacity x points up to 2Mi");
+        draw.trailPoints = static_cast<std::uint32_t>(trailPoints);
+    }
+    else if (trailPoints != 0)
+    {
+        return reader.fail(where + ".trailPoints", "only a trail has trail points");
+    }
+    if (capacity < 1 || capacity > kLbMaxTopologyCapacity) return reader.fail(where, "topology draws need a capacity of 1..65536");
+    if ((draw.rule == TopologyRule::Custom) != entry.has("custom"))
+        return reader.fail(where, "a Custom Topology (and only it) carries its compiled rule graph");
+    if (draw.rule == TopologyRule::Custom)
+    {
+        draw.custom.emplace();
+        if (!customTopology(reader, entry["custom"], where + ".custom", *draw.custom)) return false;
+    }
+    if (entry.has("renderGraph"))
+    {
+        draw.renderGraph.emplace();
+        if (!renderProgram(reader, entry["renderGraph"], where + ".renderGraph", RendererKind::Sprite, true, *draw.renderGraph))
+            return false;
+    }
+    if (entry.has("drawMatrixRowNodeIds"))
+    {
+        auto ids = std::vector<Id>{};
+        if (!rows(entry["drawMatrixRowNodeIds"], 4, ids)) return reader.fail(where + ".drawMatrixRowNodeIds", "expected four row node ids");
+        draw.drawMatrix = MatrixRows{ids[0], ids[1], ids[2], ids[3]};
+    }
+    return reader.target(entry["target"], where, draw.target) && bounds(reader, entry, where, draw.bounds);
+}
+
+} // namespace
+
+auto topologyDraws(Reader& reader, const json::Value& delivery, const std::string& where, std::uint32_t capacity,
+    std::vector<TopologyDraw>& out) -> bool
+{
+    out.clear();
+    const auto& entries = delivery["topologyDraws"];
+    if (entries.isNull()) return true;
+    if (!entries.isArray() || entries.size() > kLbMaxTopologyDraws) return reader.fail(where, "at most 8 topology draws");
+    for (auto index = 0u; index < entries.size(); ++index)
+    {
+        auto draw = TopologyDraw{};
+        if (!topologyDraw(reader, entries.at(index), path(where, index), capacity, draw)) return false;
+        for (const auto& other : out)
+            if (other.nodeId == draw.nodeId) return reader.fail(path(where, index), "duplicate topology draw");
+        out.push_back(std::move(draw));
+    }
+    return true;
+}
+
+auto fieldSource(Reader& reader, const json::Value& owner, const std::string& where, std::optional<FieldSource>& out) -> bool
+{
+    out.reset();
+    const auto& source = owner["fieldSource"];
+    if (source.isNull()) return true;
+    auto result = FieldSource{};
+    const auto& tags = source["tags"];
+    if (!source.isObject() || !tags.isArray() || tags.size() < 1 || tags.size() > 64 || !reader.finite(source["cell"], result.cell) ||
+        result.cell < 1e-3 || result.cell > 1e4 || !source["slots"].isNumber() || source["slots"].number() != kLbFieldSourceSlots)
+        return reader.fail(where, "needs 1 to 64 tags, a cell of 0.001 to 10000 and 1024 slots");
+    for (const auto& item : tags.items())
+    {
+        if (!item.isString() || !tag(item.string())) return reader.fail(where + ".tags", "a tag is 1..256 bytes");
+        result.tags.emplace_back(item.string());
+    }
+    out = std::move(result);
+    return true;
+}
+
+auto particleFields(Reader& reader, const json::Value& delivery, const std::string& where, std::uint32_t customStride,
+    std::vector<ParticleField>& out) -> bool
+{
+    out.clear();
+    const auto& entries = delivery["particleFields"];
+    if (entries.isNull()) return true;
+    const auto invalid = [&](std::size_t index) {
+        out.clear();
+        return reader.fail(path(where, index), "needs a row below 256, a finite box minimum, a cell of 0.001 to 1000, 1 to 64 "
+            "cells an axis (at most 32768), channel 0 to 2 and custom lanes inside the custom data");
+    };
+    if (!entries.isArray() || entries.size() > kLbMaxParticleFields) return reader.fail(where, "at most 256 Particle Fields");
+    for (auto index = 0u; index < entries.size(); ++index)
+    {
+        const auto& entry = entries.at(index);
+        auto row = ParticleField{};
+        auto field = std::int64_t{}, channel = std::int64_t{};
+        if (!entry.isObject() || !entry["boxMin"].isArray() || entry["boxMin"].size() != 3 || !entry["dims"].isArray() ||
+            entry["dims"].size() != 3 || !reader.whole(entry["field"], 0, 255, field) || !reader.finite(entry["cell"], row.cell) ||
+            row.cell < 1e-3 || row.cell > 1e3 || !reader.whole(entry["channel"], 0, 2, channel))
+            return invalid(index);
+        row.field = static_cast<std::uint32_t>(field);
+        row.channel = static_cast<std::uint32_t>(channel);
+        auto total = std::uint64_t{1};
+        for (auto axis = 0u; axis < 3u; ++axis)
+        {
+            auto cells = std::int64_t{};
+            if (!reader.finite(entry["boxMin"].at(axis), row.boxMin[axis]) ||
+                !reader.whole(entry["dims"].at(axis), 1, particle_field::kLbMaxAxisCells, cells))
+                return invalid(index);
+            row.dims[axis] = static_cast<std::uint32_t>(cells);
+            total *= row.dims[axis];
+        }
+        if (total > particle_field::kLbMaxCells) return invalid(index);
+        if (row.channel == 2)
+        {
+            auto offset = std::int64_t{}, width = std::int64_t{};
+            if (!reader.whole(entry["customOffset"], 0, customStride, offset) || !reader.whole(entry["customWidth"], 1, 3, width) ||
+                offset + width > customStride)
+                return invalid(index);
+            row.customOffset = static_cast<std::uint32_t>(offset);
+            row.customWidth = static_cast<std::uint32_t>(width);
+        }
+        out.push_back(row);
+    }
+    return true;
+}
+
+} // namespace liberafx::gpu_payload::detail

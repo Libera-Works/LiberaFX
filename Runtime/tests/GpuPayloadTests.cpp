@@ -1,0 +1,495 @@
+// #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): the codec, the LGPK validator and the scope rules on hand-built
+// payloads, and (with a fixture directory) every GPU scope of every compiled package there.
+#include "liberafx/gpu/LbGpuPayload.h"
+#include "liberafx/LbSpawnablePackage.h"
+
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+#define require(condition) \
+    do { if (!(condition)) { std::fprintf(stderr, "failed: %s (line %d)\n", #condition, __LINE__); std::abort(); } } while (0)
+
+namespace {
+using namespace liberafx;
+using namespace liberafx::gpu_payload;
+
+const std::string program1 = "11111111-1111-1111-1111-111111111111";
+const std::string fluid1 = "22222222-2222-2222-2222-222222222222";
+const std::string row1 = "33333333-3333-3333-3333-333333333333";
+const std::string spawnKernel = "44444444-4444-4444-4444-444444444444";
+const std::string updateKernel = "update-kernel";
+
+auto base64(const std::vector<std::uint8_t>& bytes) -> std::string
+{
+    static constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    auto out = std::string{};
+    for (auto index = std::size_t{}; index < bytes.size(); index += 3)
+    {
+        const auto remaining = bytes.size() - index;
+        const auto bits = std::uint32_t{bytes[index]} << 16 | (remaining > 1 ? std::uint32_t{bytes[index + 1]} << 8 : 0u) |
+            (remaining > 2 ? std::uint32_t{bytes[index + 2]} : 0u);
+        out += alphabet[bits >> 18 & 63];
+        out += alphabet[bits >> 12 & 63];
+        out += remaining > 1 ? alphabet[bits >> 6 & 63] : '=';
+        out += remaining > 2 ? alphabet[bits & 63] : '=';
+    }
+    return out;
+}
+
+void put(std::vector<std::uint8_t>& bytes, std::size_t at, std::uint32_t value)
+{
+    for (auto lane = 0u; lane < 4u; ++lane) bytes[at + lane] = static_cast<std::uint8_t>(value >> (lane * 8));
+}
+
+// An empty simulation kernel: the header only (no instructions). Update kernels without an age store set the
+// default age flag.
+auto kernel(const std::string& id, std::uint32_t stage) -> std::vector<std::uint8_t>
+{
+    auto bytes = std::vector<std::uint8_t>(64);
+    std::memcpy(bytes.data(), "LGPK", 4);
+    put(bytes, 4, 1);
+    put(bytes, 8, 64);
+    put(bytes, 20, stage);
+    put(bytes, 24, 80);
+    put(bytes, 28, 48);
+    const auto key = kernelKey(id);
+    std::memcpy(bytes.data() + 32, key.data(), key.size());
+    put(bytes, 48, stage == 1 ? 1u : 0u);
+    return bytes;
+}
+
+// A Render-stage packet that stores one constant into lane 0 of the output row.
+auto renderPacket(std::uint32_t uniform = 0) -> std::vector<std::uint8_t>
+{
+    auto bytes = std::vector<std::uint8_t>(64 * 3);
+    std::memcpy(bytes.data(), "LGPK", 4);
+    put(bytes, 4, 1);
+    put(bytes, 8, 64);
+    put(bytes, 12, 2);
+    put(bytes, 16, 1);
+    put(bytes, 20, 2);
+    auto* constant = bytes.data() + 64;
+    put(bytes, 64 + 0, uniform != 0 ? 2u : 0u);
+    put(bytes, 64 + 4, 0);
+    for (const auto at : {8u, 12u, 16u, 28u}) put(bytes, 64 + at, 0xffffffffu);
+    put(bytes, 64 + 24, uniform);
+    (void)constant;
+    put(bytes, 128 + 0, 18);
+    put(bytes, 128 + 4, 0xffffffffu);
+    put(bytes, 128 + 8, 0);
+    for (const auto at : {12u, 16u, 28u}) put(bytes, 128 + at, 0xffffffffu);
+    return bytes;
+}
+
+auto replace(std::string text, const std::string& from, const std::string& to) -> std::string
+{
+    const auto at = text.find(from);
+    if (at == std::string::npos)
+    {
+        std::fprintf(stderr, "missing in fixture: %s\n", from.c_str());
+        std::abort();
+    }
+    return text.replace(at, from.size(), to);
+}
+
+const std::string spriteOutputs = R"([{"id":"position","offset":0,"width":3},{"id":"right","offset":3,"width":3},)"
+    R"({"id":"up","offset":6,"width":3},{"id":"size","offset":9,"width":2},{"id":"color","offset":11,"width":4},)"
+    R"({"id":"custom","offset":15,"width":1}])";
+
+auto delivery() -> std::string
+{
+    const auto hash = sha256Hex(reinterpret_cast<const std::uint8_t*>("{}"), 2);
+    auto kernels = R"([{"id":")" + spawnKernel + R"(","stage":"Spawn","threadsX":64,"dispatchGroupsX":2,"flowMapResourceIds":[]},)"
+        R"({"id":")" + updateKernel + R"(","stage":"Update","threadsX":64,"dispatchGroupsX":2}])";
+    auto flow = R"([{"id":"spawn","kind":"Spawn","kernelId":")" + spawnKernel + R"("},{"id":"update","kind":"Update","kernelId":")" +
+        updateKernel + R"("},{"id":"render","kind":"RenderSprite","kernelId":null,"resourceId":null}])";
+    auto metadata = R"({"version":1,"purpose":"SourceExport","runtimeExecuted":false,"particleStride":80,"programId":"p",)"
+        R"("contentHash":")" + hash + R"(","capacity":100,"customFloatStride":0,"hasSpawnRate":true,"spawnRate":10,)"
+        R"("dynamicSpawnRate":false,"unknownKey":[1,2],"kernels":)" + kernels + R"(,"flow":)" + flow + R"(,"resources":[]})";
+    auto renderer = R"({"flowId":"render","renderer":"builtin:sprite","material":"builtin:default-sprite-additive","sizeScale":2,)"
+        R"("frameBlend":true,"renderGraph":{"base64":")" + base64(renderPacket()) + R"(","stride":16,"outputs":)" + spriteOutputs +
+        R"(},"target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","extent":[1,2,3]}})";
+    auto topology = R"([{"nodeId":")" + row1 + R"(","rule":"trail","trailPoints":8,"maxAge":1,"maxSegment":0,"tailWidth":0,)"
+        R"("tailAlpha":1,"minDistance":0,"subdivisions":1,"center":[0,0,0],"width":0.1,"tint":[1,1,1,1],"cameraFacing":true,)"
+        R"("crossRibbon":false,"up":[0,1,0],"uvMode":0,"uvParams":[0,0,0,0],"additive":false,"texture":"res://ribbon.png",)"
+        R"("sizeScale":1,"radius":0,"maxNeighbors":0,"maxDistance":0,"metric":0,"falloff":0,"aggregate":0,"passes":0,)"
+        R"("blendWeight":0,"includeSelf":false,"filterLength":0}])";
+    return R"({"programSequence":1,"nodeId":")" + program1 + R"(","canonicalJson":"{}","metadata":)" + metadata +
+        R"(,"registerKernels":[{"id":")" + spawnKernel + R"(","stage":"Spawn","base64":")" + base64(kernel(spawnKernel, 0)) +
+        R"("},{"id":")" + updateKernel + R"(","stage":"Update","base64":")" + base64(kernel(updateKernel, 1)) +
+        R"("}],"resourceAssetPaths":{},"rendererBindingsVersion":1,"rendererBindings":[)" + renderer +
+        R"(],"topologyDraws":)" + topology + R"(,"fieldSource":{"tags":["Wind"],"cell":0.5,"slots":1024}})";
+}
+
+auto fluidSettings() -> std::string
+{
+    return R"({"version":1,"width":64,"height":64,"domainWidth":2,"domainHeight":2,"pressureIterations":20,)"
+        R"("maximumStep":0.0166,"maximumSubsteps":4,"velocityDissipation":0.1,"densityDissipation":0.2,"sourceEnabled":true,)"
+        R"("sourceX":0.5,"sourceY":0.2,"sourceRadius":0.1,"sourceDensity":10,"sourceVelocityX":0,"sourceVelocityY":2,)"
+        R"("buoyancy":1,"colorR":1,"colorG":1,"colorB":1,"colorA":1,"model":"Combustion"})";
+}
+
+struct Scope final {
+    std::string containers, programs, render;
+};
+
+auto scope() -> Scope
+{
+    auto out = Scope{};
+    out.containers = R"([{"id":")" + program1 + R"("},{"id":")" + fluid1 + R"("}])";
+    out.programs = R"({"version":1,"programs":[{"nodeId":")" + program1 + R"(","delivery":)" + delivery() +
+        R"(}],"fluidPrograms":[{"nodeId":")" + fluid1 + R"(","settings":)" + fluidSettings() +
+        R"(,"renderer":{"material":"builtin:fluid-fire","sizeScale":50},"automaticPlane":false}]})";
+    out.render = R"({"type":"render_config","renderView":"Minimap","sortGroups":[{"globalOrder":0},{"globalOrder":-5}],)"
+        R"("gpuDrawTransforms":[{"nodeId":")" + fluid1 + R"(","rowNodeIds":[")" + row1 + R"(",")" + row1 + R"(",")" + row1 +
+        R"(",")" + row1 + R"("]}],"gpuBurstTriggers":[{"nodeId":")" + program1 + R"(","countNodeId":")" + row1 +
+        R"(","valueNodeId":")" + row1 + R"("}]})";
+    return out;
+}
+
+auto read(const Scope& scope, ScopePayload& out, draw::DescribeError* error = nullptr) -> Result
+{
+    auto json = ScopeJson{};
+    json.containers = reinterpret_cast<const std::uint8_t*>(scope.containers.data());
+    json.containerBytes = scope.containers.size();
+    json.programs = reinterpret_cast<const std::uint8_t*>(scope.programs.data());
+    json.programBytes = scope.programs.size();
+    json.renderConfiguration = reinterpret_cast<const std::uint8_t*>(scope.render.data());
+    json.renderConfigurationBytes = scope.render.size();
+    return readGpuPayload(json, out, error);
+}
+
+void rejects(const Scope& scope, const char* expected = nullptr)
+{
+    auto payload = ScopePayload{};
+    auto error = draw::DescribeError{};
+    if (read(scope, payload, &error) == Result::Ok || error.message.empty() ||
+        (expected && error.message.find(expected) == std::string::npos))
+    {
+        std::fprintf(stderr, "accepted or wrong reason (expected %s, got %s)\n", expected ? expected : "-", error.message.c_str());
+        std::abort();
+    }
+}
+
+auto withPrograms(const std::string& from, const std::string& to) -> Scope
+{
+    auto out = scope();
+    out.programs = replace(out.programs, from, to);
+    return out;
+}
+
+auto withRender(const std::string& from, const std::string& to) -> Scope
+{
+    auto out = scope();
+    out.render = replace(out.render, from, to);
+    return out;
+}
+
+void codec()
+{
+    require(sha256Hex(reinterpret_cast<const std::uint8_t*>("abc"), 3) ==
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    require(sha256Hex(nullptr, 0) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    const auto million = std::string(1000000, 'a');
+    require(sha256Hex(reinterpret_cast<const std::uint8_t*>(million.data()), million.size()) ==
+        "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+    auto bytes = std::vector<std::uint8_t>{};
+    require(decodeBase64("TWFu", 4, bytes) && bytes == (std::vector<std::uint8_t>{'M', 'a', 'n'}));
+    require(decodeBase64("TWE=", 4, bytes) && bytes.size() == 2);
+    require(decodeBase64("TQ==", 4, bytes) && bytes.size() == 1);
+    require(!decodeBase64("TWF=", 4, bytes));  // non-zero dropped bits
+    require(!decodeBase64("TR==", 4, bytes));
+    require(!decodeBase64("TWE", 3, bytes));   // missing padding
+    require(!decodeBase64("TW E", 4, bytes));  // whitespace
+    require(!decodeBase64("T=E=", 4, bytes));  // padding inside
+    require(!decodeBase64("TQ==TQ==", 8, bytes));
+    require(!decodeBase64("TQ======", 8, bytes));
+    require(!decodeBase64("", 0, bytes));
+    const auto key = kernelKey(spawnKernel);
+    require(key[0] == 0x44 && key[15] == 0x44);
+    require(kernelKey("4444444444444444444444444444444A")[15] == 0x4a);
+    const auto hashed = kernelKey("update-kernel");
+    const auto digest = sha256Hex(reinterpret_cast<const std::uint8_t*>("update-kernel"), 13);
+    require(std::strtoul(digest.substr(0, 2).c_str(), nullptr, 16) == hashed[0]);
+}
+
+void packets()
+{
+    auto use = PacketUse{};
+    auto message = std::string{};
+    auto bytes = kernel(spawnKernel, 0);
+    require(validateKernelPacket(bytes.data(), bytes.size(), spawnKernel, 0, 0, use, &message) == Result::Ok);
+    require(validateKernelPacket(bytes.data(), bytes.size(), updateKernel, 0, 0, use, &message) == Result::InvalidBinary);
+    require(message.find("identity") != std::string::npos);
+    require(validateKernelPacket(bytes.data(), bytes.size(), spawnKernel, 1, 0, use, &message) == Result::InvalidBinary);
+    auto update = kernel(updateKernel, 1);
+    put(update, 48, 0); // default age flag must be set when no age store
+    require(validateKernelPacket(update.data(), update.size(), updateKernel, 1, 0, use, &message) == Result::InvalidBinary);
+    auto version = kernel(spawnKernel, 0);
+    put(version, 4, 2);
+    require(validateKernelPacket(version.data(), version.size(), spawnKernel, 0, 0, use, &message) == Result::UnsupportedBinary);
+    // One instruction: a float constant; then an unsupported opcode.
+    auto constant = kernel(spawnKernel, 0);
+    constant.resize(128);
+    put(constant, 12, 1);
+    put(constant, 16, 1);
+    for (const auto at : {8u, 12u, 16u, 28u}) put(constant, 64 + at, 0xffffffffu);
+    require(validateKernelPacket(constant.data(), constant.size(), spawnKernel, 0, 0, use, &message) == Result::Ok);
+    put(constant, 64, 50);
+    require(validateKernelPacket(constant.data(), constant.size(), spawnKernel, 0, 0, use, &message) == Result::UnsupportedBinary);
+    put(constant, 64, 0);
+    put(constant, 64 + 32, 0x7f800000u); // infinity immediate
+    require(validateKernelPacket(constant.data(), constant.size(), spawnKernel, 0, 0, use, &message) == Result::InvalidBinary);
+}
+
+void rules()
+{
+    auto payload = ScopePayload{};
+    auto error = draw::DescribeError{};
+    if (read(scope(), payload, &error) != Result::Ok)
+    {
+        std::fprintf(stderr, "%s\n", error.message.c_str());
+        std::abort();
+    }
+    require(payload.renderView == "Minimap" && payload.sortGroups.size() == 2 && payload.containers.size() == 2);
+    require(payload.programs.size() == 1 && payload.fluids2D.size() == 1 && payload.fluids3D.empty());
+    const auto& program = payload.programs[0];
+    require(program.nodeId[0] == 0x11 && program.capacity == 100 && program.spawnRate && *program.spawnRate == 10);
+    require(program.kernels[0].id == spawnKernel && program.kernels[1].id == updateKernel && program.kernels[1].dispatchGroupsX == 2);
+    require(program.burstTrigger && program.burstTrigger->countNode[0] == 0x33 && !program.drawMatrix);
+    require(program.renderers.size() == 1);
+    const auto& renderer = program.renderers[0];
+    require(renderer.kind == RendererKind::Sprite && renderer.blend == draw::Blend::Additive && renderer.sizeScale == 2);
+    require(renderer.frameBlend && renderer.renderGraph.stride == 16 && renderer.renderGraph.slots[3] == 9 && renderer.renderGraph.slots[4] == 11);
+    require(renderer.target.group == 1 && renderer.target.globalOrder == -5 && renderer.target.order == 3);
+    require(renderer.bounds && renderer.bounds->mode == draw::BoundsMode::Fixed && renderer.bounds->extent[2] == 3);
+    require(renderer.json.find("\"flowId\":\"render\"") != std::string::npos);
+    require(program.topologyDraws.size() == 1 && program.topologyDraws[0].rule == TopologyRule::Trail &&
+        program.topologyDraws[0].trailPoints == 8 && program.topologyDraws[0].texture == "res://ribbon.png");
+    require(program.fieldSource && program.fieldSource->tags.size() == 1 && program.fieldSource->cell == 0.5);
+    const auto& fluid = payload.fluids2D[0];
+    require(fluid.material == "builtin:fluid-fire" && fluid.sizeScale == 50 && !fluid.automaticPlane && fluid.drawMatrix);
+    require(fluid.settings.model == 3 && fluid.settings.width == 64);
+
+    // An empty scope reads empty.
+    require(readGpuPayload(ScopeJson{}, payload) == Result::Ok && payload.empty());
+
+    // Scope: containers, manifest and render configuration bindings.
+    rejects(withPrograms(R"({"version":1,)", R"({"version":2,)"), "unsupported");
+    auto missing = scope();
+    missing.containers = R"([{"id":")" + program1 + R"("}])";
+    rejects(missing, "container snapshots");
+    rejects(withPrograms(R"("nodeId":")" + program1 + R"(","delivery")", R"("nodeId":")" + row1 + R"(","delivery")"));
+    rejects(withRender(R"("gpuBurstTriggers":[{"nodeId":")" + program1, R"("gpuBurstTriggers":[{"nodeId":")" + fluid1), "burst");
+    rejects(withRender(R"("gpuDrawTransforms":[{"nodeId":")" + fluid1, R"("gpuDrawTransforms":[{"nodeId":")" + row1), "Matrix");
+    rejects(withRender(R"("renderView":"Minimap")", R"("renderView":"")"));
+    rejects(withRender(R"({"globalOrder":-5})", R"({"globalOrder":-129})"));
+    rejects(withRender(R"("sortGroups":[{"globalOrder":0},{"globalOrder":-5}])", R"("sortGroups":[{"globalOrder":0}])"), "Sort Group");
+    {
+        auto rate = withRender(R"("gpuBurstTriggers")", R"("gpuSpawnRates":[{"nodeId":")" + program1 + R"(","sourceNodeId":")" +
+            row1 + R"(","sourceComponent":0}],"gpuBurstTriggers")");
+        rejects(rate, "dynamicSpawnRate");
+        rate.programs = replace(rate.programs, R"("dynamicSpawnRate":false)", R"("dynamicSpawnRate":true)");
+        require(read(rate, payload) == Result::Ok && payload.programs[0].dynamicSpawnRate && payload.programs[0].spawnRateSource[0] == 0x33);
+        rejects(withPrograms(R"("dynamicSpawnRate":false)", R"("dynamicSpawnRate":true)"), "dynamicSpawnRate");
+    }
+
+    // Metadata and kernels.
+    rejects(withPrograms(R"("canonicalJson":"{}")", R"("canonicalJson":"{ }")"), "hash");
+    rejects(withPrograms(R"("capacity":100)", R"("capacity":1000001)"), "capacity");
+    rejects(withPrograms(R"("capacity":100)", R"("capacity":100.5)"), "capacity");
+    rejects(withPrograms(R"("spawnRate":10)", R"("spawnRate":-1)"), "spawnRate");
+    rejects(withPrograms(R"("particleStride":80)", R"("particleStride":96)"));
+    rejects(withPrograms(R"("runtimeExecuted":false)", R"("runtimeExecuted":true)"));
+    rejects(withPrograms(R"("rendererBindingsVersion":1)", R"("rendererBindingsVersion":2)"), "version");
+    rejects(withPrograms(R"("dispatchGroupsX":2,"flowMapResourceIds")", R"("dispatchGroupsX":3,"flowMapResourceIds")"));
+    rejects(withPrograms(R"("customFloatStride":0)", R"("customFloatStride":1)"), "kernel");
+    {
+        // The 64-byte header ends "AA=": a non-zero dropped bit, then a padding group inside the text.
+        const auto padded = base64(kernel(spawnKernel, 0));
+        rejects(withPrograms(padded, padded.substr(0, padded.size() - 2) + "B="), "Base64");
+        rejects(withPrograms(padded, padded + "===="), "Base64");
+    }
+    // Constraints: solver words inside the custom attributes (the stride is 0 here).
+    rejects(withPrograms(R"("resources":[]})", R"("resources":[],"constraints":{"pattern":0,"strand":4,"width":2,"bend":false,)"
+        R"("iterations":8,"substeps":1,"compliance":0,"bendCompliance":0,"damping":0,"breakStretch":0,"idOffset":0,)"
+        R"("prevOffset":0,"restOffset":0,"invMassOffset":0,"scratchFloat4PerParticle":5}})"), "solver words");
+    // Resources: a declared slot needs its binding.
+    rejects(withPrograms(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})"), "resource bindings");
+}
+
+void rendererRules()
+{
+    // Renderer bindings: materials, sizeScale, Render Graph contract, target, bounds.
+    rejects(withPrograms(R"("material":"builtin:default-sprite-additive")", R"("material":"res://unknown.tres")"), "material");
+    rejects(withPrograms(R"("material":"builtin:default-sprite-additive")", R"("material":"builtin:procedural-material")"), "procedural");
+    rejects(withPrograms(R"("material":"builtin:default-sprite-additive")", R"("material":"builtin:engine-material")"), "engine material");
+    rejects(withPrograms(R"("sizeScale":2)", R"("sizeScale":0)"), "sizeScale");
+    rejects(withPrograms(R"("sizeScale":2)", R"("sizeScale":10001)"), "sizeScale");
+    rejects(withPrograms(R"("frameBlend":true)", R"("frameBlend":1)"), "frameBlend");
+    rejects(withPrograms(R"({"id":"size","offset":9,"width":2})", R"({"id":"size","offset":9,"width":3})"), "contract");
+    rejects(withPrograms(R"({"id":"size","offset":9,"width":2},)", ""), "size");
+    rejects(withPrograms(R"({"id":"custom","offset":15,"width":1})", R"({"id":"color","offset":15,"width":1})"), "duplicate");
+    rejects(withPrograms(R"("stride":16)", R"("stride":15)"), "stride");
+    rejects(withPrograms(R"("renderer":"builtin:sprite")", R"("renderer":"builtin:metaball")"), "contract");
+    rejects(withPrograms(R"("renderer":"builtin:sprite")", R"("renderer":"builtin:model")"), "needs output xAxis");
+    rejects(withPrograms(R"("flowId":"render")", R"("flowId":"spawn")"), "RenderSprite");
+    rejects(withPrograms(R"("group":1,"order":3)", R"("group":2,"order":3)"), "Sort Group");
+    rejects(withPrograms(R"("group":1,"order":3)", R"("group":1,"order":1048577)"));
+    rejects(withPrograms(R"("mode":"fixed","extent":[1,2,3])", R"("mode":"fixed")"), "extent");
+    rejects(withPrograms(R"("mode":"fixed","extent":[1,2,3])", R"("mode":"sometimes")"), "mode");
+    {
+        // Two render steps need two bindings; a program may carry several renderers.
+        const auto step = R"({"id":"render","kind":"RenderSprite","kernelId":null,"resourceId":null})";
+        auto twice = withPrograms(step, std::string(step) + R"(,{"id":"render2","kind":"RenderSprite"})");
+        rejects(twice, "renderer binding");
+        const auto first = twice.programs.find(R"({"flowId":"render")");
+        const auto end = twice.programs.find(R"(],"topologyDraws")");
+        auto binding = twice.programs.substr(first, end - first);
+        twice.programs.insert(end, "," + replace(binding, R"("flowId":"render")", R"("flowId":"render2")"));
+        auto payload = ScopePayload{};
+        auto error = draw::DescribeError{};
+        require(read(twice, payload, &error) == Result::Ok);
+        require(payload.programs[0].renderers.size() == 2 && payload.programs[0].renderers[1].flowId == "render2");
+    }
+    // Render-stage uniforms: 13..23 for particle renderers; 24 only for ribbons.
+    rejects(withPrograms(base64(renderPacket()), base64(renderPacket(24))), "unsupported instruction");
+
+    // Topology draws.
+    rejects(withPrograms(R"("rule":"trail")", R"("rule":"braid")"), "rule");
+    rejects(withPrograms(R"("trailPoints":8)", R"("trailPoints":1)"), "trail");
+    rejects(withPrograms(R"("tailAlpha":1)", R"("tailAlpha":2)"));
+    rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"chain","trailPoints":8)"), "trail points");
+    rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"custom","trailPoints":0)"), "Custom Topology");
+    rejects(withPrograms(R"("rule":"trail","trailPoints":8)", R"("rule":"spatial","trailPoints":0)"), "neighbour");
+    rejects(withPrograms(R"("texture":"res://ribbon.png")", R"("texture":"")"), "texture");
+    rejects(withPrograms(R"("uvMode":0)", R"("uvMode":4)"));
+    rejects(withPrograms(R"("sizeScale":1,"radius")", R"("sizeScale":0,"radius")"));
+
+    // Field source.
+    rejects(withPrograms(R"("slots":1024)", R"("slots":512)"), "1024 slots");
+    rejects(withPrograms(R"("tags":["Wind"])", R"("tags":[])"));
+    rejects(withPrograms(R"("tags":["Wind"])", R"("tags":[""])"), "tag");
+}
+
+void fluidRules()
+{
+    rejects(withPrograms(R"("material":"builtin:fluid-fire")", R"("material":"builtin:fluid-alpha")"), "fluid-fire");
+    rejects(withPrograms(R"("sizeScale":50)", R"("sizeScale":0)"), "sizeScale");
+    rejects(withPrograms(R"("model":"Combustion")", R"("model":"Lava")"), "model");
+    rejects(withPrograms(R"("width":64,"height":64,"domainWidth")", R"("width":64.5,"height":64,"domainWidth")"), "width");
+    rejects(withPrograms(R"("sourceEnabled":true)", R"("sourceEnabled":1)"), "sourceEnabled");
+    rejects(withPrograms(R"("automaticPlane":false)", R"("automaticPlane":"no")"), "automaticPlane");
+    rejects(withPrograms(R"("automaticPlane":false)", R"("automaticPlane":false,"worldFieldIndices":[1])"), "World forces");
+    rejects(withPrograms(R"("automaticPlane":false)", R"("automaticPlane":false,"fieldGrid":{"tags":["Fluid"],"factor":3,"dims":[1,1,1]})"),
+        "factor");
+    {
+        auto payload = ScopePayload{};
+        // The Field grid of a 64 x 64 Fluid 2D: factor 1, 64 x 64 x 1 cells.
+        auto grid = withPrograms(R"("automaticPlane":false)",
+            R"("automaticPlane":false,"fieldGrid":{"tags":["Fluid"],"factor":1,"dims":[64,64,1],"extra":true})");
+        auto error = draw::DescribeError{};
+        require(read(grid, payload, &error) == Result::Ok);
+        require(payload.fluids2D[0].field.tags.size() == 1 && payload.fluids2D[0].field.grid.dims[0] == 64);
+        // World forces: names in the settings, Field table indices on the program entry.
+        auto forces = withPrograms(R"("model":"Combustion"})", R"("model":"Combustion","worldForces":[{"field":"Wind","output":"Pull","strength":2}]})");
+        rejects(forces, "World forces");
+        forces.programs = replace(forces.programs, R"("automaticPlane":false)", R"("automaticPlane":false,"worldFieldIndices":[7])");
+        require(read(forces, payload, &error) == Result::Ok);
+        require(payload.fluids2D[0].settings.worldForceCount == 1 && payload.fluids2D[0].settings.worldForces[0].fieldIndex == 7 &&
+            payload.fluids2D[0].settings.worldForces[0].output == 1);
+    }
+    // Generated draw bindings need a Fluid 2D of the scope and a target in the render configuration.
+    const auto generated = R"(,"generatedDrawBindings":[{"nodeId":")" + row1 + R"(","producerNodeId":")" + fluid1 +
+        R"(","slot":0,"association":2,"index":-1,"mainTexture":true,"name":"","outputId":"ColorOutput"}])";
+    auto binding = withPrograms(R"("automaticPlane":false}])", std::string(R"("automaticPlane":false}])") + generated);
+    rejects(binding, "draw target");
+    binding.render = replace(binding.render, R"("renderView")", R"("nodes":[{"kind":"ribbon","nodeId":")" + row1 + R"("}],"renderView")");
+    auto payload = ScopePayload{};
+    require(read(binding, payload) == Result::Ok && payload.generatedDrawBindings.size() == 1 &&
+        payload.generatedDrawBindings[0].output == GeneratedOutput::Color && payload.generatedDrawBindings[0].mainTexture);
+    binding.programs = replace(binding.programs, R"("outputId":"ColorOutput")", R"("outputId":"DyeOutput")");
+    rejects(binding, "main texture");
+    // Local Field: ancestors need their parent scopes; the root is null and last.
+    const auto ancestors = std::string(R"(,"ancestorProducers":[{"nodeId":")") + row1 + R"(","kind":"Fluid3D"}])";
+    auto local = withPrograms(R"("automaticPlane":false}])", std::string(R"("automaticPlane":false}])") + ancestors);
+    rejects(local, "parent scopes");
+    local.programs += "";
+    local.programs = replace(local.programs, ancestors, ancestors + R"(,"parentScopes":[")" + program1 + R"(",null])");
+    require(read(local, payload) == Result::Ok && payload.ancestorProducers.size() == 1 && payload.parentScopes.size() == 2 &&
+        payload.parentScopes[1] == Id{});
+    local.programs = replace(local.programs, R"(",null])", R"(",null,null])");
+    rejects(local, "root");
+}
+
+auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
+{
+    std::ifstream stream(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+}
+
+auto corpus(const std::filesystem::path& directory) -> int
+{
+    if (!std::filesystem::is_directory(directory))
+    {
+        std::printf("fixture directory %s not found: skipped\n", directory.string().c_str());
+        return 77;
+    }
+    auto packages = 0, scopes = 0, programs = 0, renderers = 0, topology = 0, fluids = 0, failures = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
+    {
+        if (!entry.is_regular_file() || entry.path().extension() != ".lfxp") continue;
+        const auto bytes = readFile(entry.path());
+        auto package = SpawnablePackage{};
+        if (loadSpawnablePackage(bytes.data(), bytes.size(), package) != Result::Ok) continue; // not a current package
+        ++packages;
+        auto check = [&](const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& manifest,
+                         const std::vector<std::uint8_t>& render, const char* scope) {
+            if (manifest.empty() && containers.empty()) return;
+            // The binary-format fixtures carry placeholder payloads, not compiler output.
+            if ((!manifest.empty() && manifest.front() != '{') || (!render.empty() && render.front() != '{')) return;
+            ++scopes;
+            auto json = ScopeJson{containers.data(), containers.size(), manifest.data(), manifest.size(), render.data(), render.size()};
+            auto payload = ScopePayload{};
+            auto error = draw::DescribeError{};
+            if (readGpuPayload(json, payload, &error) != Result::Ok)
+            {
+                std::fprintf(stderr, "%s (%s): %s\n", entry.path().string().c_str(), scope, error.message.c_str());
+                ++failures;
+                return;
+            }
+            programs += static_cast<int>(payload.programs.size());
+            fluids += static_cast<int>(payload.fluids2D.size() + payload.fluids3D.size());
+            for (const auto& program : payload.programs)
+            {
+                renderers += static_cast<int>(program.renderers.size());
+                topology += static_cast<int>(program.topologyDraws.size());
+            }
+        };
+        check(package.rootGpuContainersJson, package.rootGpuProgramsJson, package.rootRenderConfiguration, "root");
+        for (const auto& item : package.templates)
+            check(item.gpuContainersJson, item.gpuProgramsJson, item.renderConfiguration, "template");
+    }
+    std::printf("%d packages, %d GPU scopes: %d programs (%d renderers, %d topology draws), %d fluids, %d failures\n", packages,
+        scopes, programs, renderers, topology, fluids, failures);
+    require(failures == 0 && scopes > 0 && programs > 0);
+    return 0;
+}
+} // namespace
+
+int main(int argc, char** argv)
+{
+    codec();
+    packets();
+    rules();
+    rendererRules();
+    fluidRules();
+    return argc >= 2 ? corpus(argv[1]) : 0;
+}

@@ -20,6 +20,12 @@ add_library(liberafx_runtime STATIC
     Core/LbJson.cpp
     Core/LbDrawDescription.cpp
     Core/LbDrawDescriptionRibbon.cpp
+    Core/LbGpuPayload.cpp
+    Core/LbGpuPayloadCodec.cpp
+    Core/LbGpuPayloadFluid.cpp
+    Core/LbGpuPayloadPacket.cpp
+    Core/LbGpuPayloadProgram.cpp
+    Core/LbGpuPayloadTopology.cpp
     Core/LbFrameInputs.cpp
     Core/LbDrawPlacement.cpp
     Core/LbLiveGame.cpp
@@ -117,7 +123,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/LbInteropParticleFields.cpp)
     target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropGpuVerification.cpp)
-    target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp Core/LbInteropDrawDescription.cpp Core/LbInteropFrameInputs.cpp Core/LbInteropLiveGame.cpp)
+    target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp Core/LbInteropDrawDescription.cpp Core/LbInteropGpuPayload.cpp Core/LbInteropFrameInputs.cpp Core/LbInteropLiveGame.cpp)
     target_sources(liberafx_native PRIVATE Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp)
     target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralModel.cpp)
     target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralPixel.cpp)
@@ -395,6 +401,15 @@ if(LIBERAFX_BUILD_TESTS)
             add_test(NAME liberafx_interop_draw_description_fixture_tests
                 COMMAND liberafx_interop_draw_description_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
         endif()
+        add_executable(liberafx_interop_gpu_payload_tests tests/InteropGpuPayloadTests.cpp)
+        target_link_libraries(liberafx_interop_gpu_payload_tests PRIVATE liberafx_native)
+        target_compile_features(liberafx_interop_gpu_payload_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+        add_test(NAME liberafx_interop_gpu_payload_tests COMMAND liberafx_interop_gpu_payload_tests)
+        if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+            add_test(NAME liberafx_interop_gpu_payload_fixture_tests
+                COMMAND liberafx_interop_gpu_payload_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
+            set_tests_properties(liberafx_interop_gpu_payload_fixture_tests PROPERTIES SKIP_RETURN_CODE 77)
+        endif()
         add_executable(liberafx_interop_frame_inputs_tests tests/InteropFrameInputsTests.cpp)
         target_link_libraries(liberafx_interop_frame_inputs_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_frame_inputs_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
@@ -481,6 +496,14 @@ if(LIBERAFX_BUILD_TESTS)
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         add_test(NAME liberafx_draw_description_fixture_tests
             COMMAND liberafx_draw_description_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
+    endif()
+    add_executable(liberafx_gpu_payload_tests tests/GpuPayloadTests.cpp)
+    target_link_libraries(liberafx_gpu_payload_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_gpu_payload_tests COMMAND liberafx_gpu_payload_tests)
+    if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+        add_test(NAME liberafx_gpu_payload_fixture_tests
+            COMMAND liberafx_gpu_payload_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
+        set_tests_properties(liberafx_gpu_payload_fixture_tests PROPERTIES SKIP_RETURN_CODE 77)
     endif()
     add_executable(liberafx_frame_inputs_tests tests/FrameInputsTests.cpp)
     target_link_libraries(liberafx_frame_inputs_tests PRIVATE liberafx_runtime)
