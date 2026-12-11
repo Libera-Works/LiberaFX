@@ -225,7 +225,13 @@ Engine glue (development builds only; shipping builds skip it):
     PrewarmEffect and PrewarmFluids; FLiberaLiveGameSession::FImpl::hasAsset
     (bindings, loaded assets' resource overrides, then the path); an on-screen
     line plus a log line on each change (LiberaAssetOverride.cpp).
-  - Unity and Godot: phase B, same three steps (C ABI / C++).
+  - Godot (debug builds: OS.is_debug_build): playedPackage() in
+    LiberaEffectPlayer.play_package, prewarm_package and LiberaFxFluidPool.prewarm;
+    the endpoint's hasAsset (its resource_bindings, any scene LiberaEffectPlayer's
+    bindings, then a res:// resource of the kind; a played override binds the
+    res:// resources it names); a scene-root marker node with an on-screen line
+    and a print on each change (src/Player/LiberaFxGodotAssetOverride.cpp).
+  - Unity: phase B, same three steps (C ABI).
 
 Verification
 ------------
@@ -235,8 +241,9 @@ Verification
   - Asset overrides: liberafx_asset_override_tests (identity, registry checks and
     limits, the spool operations), liberafx_interop_asset_override_tests (C ABI),
     the minimal adapter's AssetOverride log, .NET --live-game-asset-override (the
-    window's Transfer/Revoke against Core's endpoint) and Unreal
-    "Libera.Runtime.LiveGame.AssetOverride".
+    window's Transfer/Revoke against Core's endpoint), Unreal
+    "Libera.Runtime.LiveGame.AssetOverride" and Godot
+    Tests/live_game_asset_override_smoke.gd.
   - Compiler subset: liberafx_live_package_tests with the compiler fixtures.
   - Unreal: Automation "Libera.Runtime.LiveGame.ComponentSession" (real Game UWorld,
     component and renderer transforms, replacement actor destruction, rollback,

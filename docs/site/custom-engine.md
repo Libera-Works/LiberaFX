@@ -198,6 +198,8 @@ The same link carries a second operation. **Transfer** sends the whole open asse
 
 Shipping builds skip all three steps. The minimal adapter's `--asset-override` mode (expected log `AssetOverride.log`) shows the three hosts: one before the transfer, one after it, one after the revoke.
 
+The Godot extension is a complete example (`src/Player/LiberaFxGodotAssetOverride.cpp`). It runs only when `OS.is_debug_build()` is true (the editor and debug export templates). `LiberaEffectPlayer.play_package`, `prewarm_package` and `LiberaFxFluidPool.prewarm` play the override's bytes. `LiberaLiveGameEndpoint` answers the asset check from its `resource_bindings`, the bindings of any `LiberaEffectPlayer` in the scene, then a `res://` resource of the right kind. A scene-root node shows the marker and prints every change. The smoke test `Tests/live_game_asset_override_smoke.gd` checks all of it through the real endpoint.
+
 ## Verify your adapter
 
 - **Native tests** (`ctest`) on your compiler and platform.

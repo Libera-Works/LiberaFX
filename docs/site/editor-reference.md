@@ -393,6 +393,10 @@ effects created from then on. Disconnecting keeps the overrides.
   the game project lacks, the game refuses the transfer and names it.
 - The game shows an "override active" marker while overrides are in force.
   This works only in development builds; shipping builds ignore transfers.
+- Godot: development builds are the editor and debug export templates. The
+  game finds the materials, meshes and textures a transferred asset uses in
+  the resource bindings of its effects or of the Live Game endpoint, or as
+  `res://` resources.
 
 ### Log, AI Chat, and crash reports
 

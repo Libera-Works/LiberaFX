@@ -204,6 +204,8 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 
 出荷ビルドでは 3 つとも行いません。最小アダプターの `--asset-override` モード（期待するログは `AssetOverride.log`）が、転送の前、転送のあと、取り消しのあとの 3 つのホストを見せます。
 
+Godot の拡張機能が、完全な例です（`src/Player/LiberaFxGodotAssetOverride.cpp`）。`OS.is_debug_build()` が true のとき（エディターとデバッグ用のエクスポートテンプレート）だけ動きます。`LiberaEffectPlayer.play_package`、`prewarm_package`、`LiberaFxFluidPool.prewarm` は上書きのバイト列を再生します。`LiberaLiveGameEndpoint` はアセットの確認に、自分の `resource_bindings`、シーン内のいずれかの `LiberaEffectPlayer` のバインド、種類の合う `res://` リソースの順で答えます。シーンのルートに置くノードが印を出し、変わるたびにログに出力します。スモークテスト `Tests/live_game_asset_override_smoke.gd` が、本物の受け口を通してこれらをすべて確かめます。
+
 ## アダプターを確かめる
 
 - 自分のコンパイラーとプラットフォームでの **ネイティブテスト**（`ctest`）。
