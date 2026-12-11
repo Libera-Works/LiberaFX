@@ -49,6 +49,12 @@ Result SpawnableHost::Impl::recycleCpuWorld(TemplateState &state, InstanceInfo &
     retiredDrops.spawns += drops.spawns;
     retiredDrops.events += drops.events;
     retiredDrops.signals += drops.signals;
+    // #128: per-system drop counts and Field truncations outlive the scope too.
+    try { instance.cpuParticles->collectStatistics(retiredSystems, false); }
+    catch (...) { return Result::InsufficientWork; }
+    const auto truncations = instance.cpuParticles->fieldTruncations();
+    retiredTruncations.fields += truncations.fields;
+    retiredTruncations.particleFields += truncations.particleFields;
     if (!retainForPool)
     {
         return Result::Ok;
@@ -132,6 +138,13 @@ namespace liberafx {
 CpuParticleWorld::Drops SpawnableHost::cpuParticleDrops() const noexcept
 {
     auto total = impl_->retiredDrops;
+    if (impl_->cpuParticles)
+    {
+        const auto drops = impl_->cpuParticles->drops();
+        total.spawns += drops.spawns;
+        total.events += drops.events;
+        total.signals += drops.signals;
+    }
     for (const auto& state : impl_->templates)
     {
         if (!state) continue;

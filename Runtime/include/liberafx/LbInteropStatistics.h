@@ -1,0 +1,108 @@
+#ifndef LIBERAFX_INTEROP_STATISTICS_H
+#define LIBERAFX_INTEROP_STATISTICS_H
+
+/* #128 / #94 section 6: limits and costs (docs/design/limits-and-costs.md, liberafx/LbStatistics.h).
+   One effect's statistics (a spawnable host): CPU time of advance, CPU particles, capacity and bytes, what the engine
+   reported (GPU capacity, bytes and time, vertices), and the counters of every drop, truncation and skip. Limits and
+   counters come from Assets/Limits/Limits.json (liberafx/LbLimits.generated.h).
+   Structs start with structSize: the caller sets the size it knows and the runtime reads or writes at most that many
+   bytes, so fields are only ever added at the end. Owner thread of the host, between advances. */
+
+#include "liberafx/LbInterop.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Counters, the "counters" of Limits.json in order. */
+enum {
+    LIBERA_STATISTICS_CPU_SPAWNS = 0,                 /* spawns beyond a CPU system's capacity (dropped) */
+    LIBERA_STATISTICS_CPU_EVENTS = 1,                 /* particle events beyond the event queue (dropped) */
+    LIBERA_STATISTICS_CPU_SIGNALS = 2,                /* signals beyond a system's signal queue (dropped) */
+    LIBERA_STATISTICS_FIELD_TRUNCATIONS = 3,          /* Field binds that left sources out (Max Sources) */
+    LIBERA_STATISTICS_PARTICLE_FIELD_TRUNCATIONS = 4, /* Particle Field gathers beyond 65536 particles */
+    LIBERA_STATISTICS_FLUID_DROPS = 5,                /* engine: fluids that did not run (fluid memory cap) */
+    LIBERA_STATISTICS_VISIBILITY_SKIPS = 6,           /* engine: render data builds skipped (not visible) */
+    LIBERA_STATISTICS_COUNTER_COUNT = 7,
+    LIBERA_STATISTICS_COUNTER_SLOTS = 16              /* room in LiberaEffectStatistics.counters */
+};
+
+/* Limit classes. */
+enum {
+    LIBERA_LIMIT_TEMPORARY = 0,  /* to be lifted later */
+    LIBERA_LIMIT_GUARD = 1,      /* a feature that does not exist yet */
+    LIBERA_LIMIT_CONSTRAINT = 2  /* a real memory, API, index or capacity limit */
+};
+
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEffectStatistics {
+    uint32_t structSize;    /* in: sizeof(LiberaEffectStatistics) as the caller knows it; out: bytes written */
+    uint32_t systems;       /* CPU Particle systems with a live scope */
+    uint32_t scopes;        /* live scopes with CPU Particle worlds */
+    uint32_t counterCount;  /* counters[] entries in use (LIBERA_STATISTICS_COUNTER_COUNT) */
+    uint64_t cpuParticles;
+    uint64_t cpuCapacity;
+    uint64_t cpuBytes;      /* CPU particle storage */
+    uint64_t advanceCount;  /* advances measured since the host started */
+    uint64_t advanceLastNs; /* CPU time of the last advance */
+    uint64_t advanceMaxNs;
+    uint64_t advanceTotalNs;
+    uint64_t gpuCapacity;   /* engine report: GPU particle slots */
+    uint64_t gpuBytes;      /* engine report: GPU buffers and textures of the effect */
+    uint64_t gpuTimeNs;     /* engine report: GPU time of the last frame, when gpuTimeValid */
+    uint64_t vertices;      /* engine report: vertices submitted in the last frame */
+    uint64_t renderBytes;   /* engine report: CPU-side render data */
+    uint32_t gpuTimeValid;
+    uint32_t reserved;
+    uint64_t counters[LIBERA_STATISTICS_COUNTER_SLOTS];
+} LiberaEffectStatistics;
+
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSystemStatistics {
+    uint32_t structSize;    /* written by the runtime: bytes of each element it filled */
+    uint32_t scopes;        /* live scopes running the system (0: only ended scopes; drop counts kept) */
+    uint8_t systemId[16];
+    uint64_t particles;
+    uint64_t capacity;
+    uint64_t bytes;
+    uint64_t droppedSpawns;
+    uint64_t droppedEvents;
+    uint64_t droppedSignals;
+} LiberaSystemStatistics;
+
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaEngineStatistics {
+    uint32_t structSize;
+    uint32_t gpuTimeValid;
+    uint64_t gpuCapacity;
+    uint64_t gpuBytes;
+    uint64_t gpuTimeNs;
+    uint64_t vertices;
+    uint64_t renderBytes;
+} LiberaEngineStatistics;
+
+/* statistics->structSize must be at least 8. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statistics(
+    LiberaSpawnableHostHandle host, LiberaEffectStatistics* statistics);
+/* Per CPU Particle system, merged over scopes. stride = sizeof(LiberaSystemStatistics) as the caller knows it (at
+   least 24). Writes min(capacity, *count) elements; *count = all systems. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_statistics(
+    LiberaSpawnableHostHandle host, void* systems, uint32_t stride, uint32_t capacity, uint32_t* count);
+/* The engine's numbers of the last frame; replaces the previous report. values->structSize at least 8. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_report_engine_statistics(
+    LiberaSpawnableHostHandle host, const LiberaEngineStatistics* values);
+/* Adds to an engine-counted counter (LIBERA_STATISTICS_FLUID_DROPS, LIBERA_STATISTICS_VISIBILITY_SKIPS). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_add_engine_count(
+    LiberaSpawnableHostHandle host, uint32_t counter, uint64_t count);
+
+/* The limit registry. Strings are static (valid for the life of the library). */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_limit_count(void);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_limit_info(
+    uint32_t index, const char** id, uint32_t* limitClass, const char** title, const char** value);
+/* A counter's id, kind (drop, truncation, skip), the limit id that causes it ("" when none) and whether the engine
+   counts it. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_statistics_counter_info(
+    uint32_t counter, const char** id, const char** kind, const char** limit, uint8_t* engine);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

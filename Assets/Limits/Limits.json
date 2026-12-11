@@ -1,0 +1,261 @@
+{
+  "comment": "Limit registry (#128 / #94 section 6, docs/design/limits-and-costs.md). One entry per limit a user can hit. class: temporary (to be lifted later), guard (a feature that does not exist yet), constraint (a real memory, API, index or capacity limit). The editor, the MCP tools and the native runtime (Runtime/include/liberafx/LbLimits.generated.h, written by Tools/Write-LimitsHeader.py) read this file. Counters are the statistics that count each time a limit drops, truncates or skips work.",
+  "classes": [
+    {
+      "id": "temporary",
+      "title": "Temporary limit",
+      "summary": "A limit of the current implementation. It is planned to be raised or removed; the number is not a promise."
+    },
+    {
+      "id": "guard",
+      "title": "Feature not available yet",
+      "summary": "The feature this needs does not exist yet on this path or engine. The check stops it instead of running an unsupported path."
+    },
+    {
+      "id": "constraint",
+      "title": "Real constraint",
+      "summary": "A real memory, graphics API, index or capacity limit. Raising it costs memory or needs a different design; authors work within it."
+    }
+  ],
+  "limits": [
+    {
+      "id": "cpu-particle-capacity",
+      "class": "constraint",
+      "title": "CPU particle capacity",
+      "value": "Capacity of each CPU Particle system (set on the node)",
+      "behavior": "drop",
+      "description": "A CPU Particle system holds at most Capacity live particles. Spawns beyond it are dropped and counted; the effect keeps running.",
+      "fix": "Raise Capacity, lower the rate or shorten the life."
+    },
+    {
+      "id": "cpu-particle-event-queue",
+      "class": "constraint",
+      "title": "CPU particle event queue",
+      "value": "The system's event queue capacity",
+      "behavior": "drop",
+      "description": "Particle events (birth, death, collision) that do not fit the queue in one step are dropped and counted.",
+      "fix": "Send fewer events per step or raise the queue capacity."
+    },
+    {
+      "id": "cpu-particle-signal-queue",
+      "class": "constraint",
+      "title": "CPU particle signal queue",
+      "value": "The system's signal queue capacity",
+      "behavior": "drop",
+      "description": "Signals into a CPU Particle system that do not fit its queue in one step are dropped and counted.",
+      "fix": "Send fewer signals per step."
+    },
+    {
+      "id": "field-max-sources",
+      "class": "constraint",
+      "title": "Field source budget",
+      "value": "Max Sources of the Field (at most 8 fluids a Field)",
+      "behavior": "truncate",
+      "description": "A Collect Field takes at most its Max Sources particles, Fields or fluids in a frame; the rest are left out and the frame is counted as truncated.",
+      "fix": "Raise Max Sources, narrow the tags or the radius."
+    },
+    {
+      "id": "particle-field-points",
+      "class": "constraint",
+      "title": "Particle Field particles",
+      "value": "65536 particles per Particle Field",
+      "behavior": "truncate",
+      "description": "A Particle Field gathers at most 65536 particles. The CPU keeps the lowest ids; the GPU keeps the first slots. Frames that left particles out are counted (CPU).",
+      "fix": "Gather fewer particles (tags, fewer systems) or use several Fields."
+    },
+    {
+      "id": "field-grid-cells",
+      "class": "constraint",
+      "title": "Field grid size",
+      "value": "64 cells along an axis, 32768 cells in all",
+      "behavior": "compileError",
+      "description": "Particle Fields, Simulation Fields, SDF Fields and fluid Fields use grids of at most 64 cells along an axis and 32768 cells in all, so a grid fits the per-frame upload and readback budget.",
+      "fix": "Make the cells larger or the box smaller."
+    },
+    {
+      "id": "fields-per-effect",
+      "class": "constraint",
+      "title": "Fields per effect",
+      "value": "256 Fields (World and Local together)",
+      "behavior": "compileError",
+      "description": "Field rows are addressed with one byte in the package.",
+      "fix": "Merge Fields or move some into another effect."
+    },
+    {
+      "id": "fluid-memory-cap",
+      "class": "constraint",
+      "title": "Fluid memory cap",
+      "value": "fluidMemoryMiB of the platform profile",
+      "behavior": "drop",
+      "description": "Fluid 2D and Fluid 3D grids share the profile's fluid memory. A fluid that does not fit after evicting idle grids does not run; the drop is counted and warned once.",
+      "fix": "Raise fluidMemoryMiB, lower the grid resolution (Scalability) or play fewer fluids at once."
+    },
+    {
+      "id": "gpu-particle-capacity",
+      "class": "constraint",
+      "title": "GPU particle capacity",
+      "value": "Capacity of each GPU Particle system (bytes and 32-bit addressing)",
+      "behavior": "compileError",
+      "description": "A GPU Particle system allocates Capacity slots and spawns into them as a ring: when the ring is full, new particles reuse the oldest slots. A capacity whose buffer exceeds the byte or address limit does not compile.",
+      "diagnosticCodes": ["Capacity", "InitialBurst"],
+      "fix": "Lower Capacity, or raise it when particles disappear early."
+    },
+    {
+      "id": "gpu-registers",
+      "class": "constraint",
+      "title": "GPU interpreter registers",
+      "value": "Unreal 256, Godot 128 registers per kernel",
+      "behavior": "compileError",
+      "description": "The GPU packet interpreter keeps every register of a particle in a fixed register file.",
+      "diagnosticCodes": ["BackendRegisters"],
+      "fix": "Simplify the GPU graph (fewer live values at once)."
+    },
+    {
+      "id": "unreal-srv-64",
+      "class": "constraint",
+      "title": "Unreal shader resource views",
+      "value": "64 SRVs per shader stage (SM5)",
+      "behavior": "designRule",
+      "description": "The Unreal GPU particle kernel already binds 64 shader resource views (the flow maps take most of them). New per-frame data is packed into existing buffers instead of a new binding.",
+      "fix": "Nothing to do as an author; this is why some GPU features share buffers."
+    },
+    {
+      "id": "unity-d3d11-uav-8",
+      "class": "constraint",
+      "title": "Unity D3D11 unordered access views",
+      "value": "8 UAVs per compute kernel on D3D11",
+      "behavior": "designRule",
+      "description": "The Unity GPU particle Simulate kernel already uses the 8 UAVs D3D11 allows. New per-frame data is packed into existing buffers instead of a new binding.",
+      "fix": "Nothing to do as an author; this is why some GPU features share buffers."
+    },
+    {
+      "id": "generated-draw-bindings",
+      "class": "constraint",
+      "title": "Generated draw textures per scope",
+      "value": "64 generated draw texture bindings per scope",
+      "behavior": "compileError",
+      "description": "Generated textures read by draws are bound as shader resources; a scope may use at most 64.",
+      "diagnosticCodes": ["GeneratedDrawBindingLimit"],
+      "fix": "Share generated textures between draws or split the scope."
+    },
+    {
+      "id": "gpu-work-budget",
+      "class": "temporary",
+      "title": "GPU work budget",
+      "value": "256 MiB per GPU program and per execution scope",
+      "behavior": "compileError",
+      "description": "An authoring budget that keeps one effect from allocating most of the GPU memory. It is not a hardware limit.",
+      "diagnosticCodes": ["BackendBudget"],
+      "fix": "Lower capacities or custom attributes."
+    },
+    {
+      "id": "render-scope-draws",
+      "class": "temporary",
+      "title": "Draws per render scope",
+      "value": "128 draws",
+      "behavior": "compileError",
+      "description": "The render configuration of one scope lists at most 128 draws.",
+      "fix": "Move draws into a Spawnable Group."
+    },
+    {
+      "id": "gpu-programs-per-scope",
+      "class": "temporary",
+      "title": "GPU programs per scope",
+      "value": "16 GPU programs",
+      "behavior": "compileError",
+      "description": "One execution scope holds at most 16 GPU programs (GPU Particles, fluids).",
+      "fix": "Move programs into a Spawnable Group."
+    },
+    {
+      "id": "gpu-ribbon-draws",
+      "class": "temporary",
+      "title": "Ribbon Draws per GPU Particle",
+      "value": "8 Ribbon Draws",
+      "behavior": "compileError",
+      "description": "A GPU Particle system feeds at most 8 Ribbon Draws.",
+      "fix": "Share one Ribbon Draw or split the system."
+    },
+    {
+      "id": "post-process-screens",
+      "class": "temporary",
+      "title": "Post Process Screens per effect",
+      "value": "16 Post Process Screen nodes",
+      "behavior": "compileError",
+      "description": "An effect contains at most 16 Post Process Screen nodes.",
+      "fix": "Combine screens."
+    },
+    {
+      "id": "procedural-resources",
+      "class": "temporary",
+      "title": "Procedural resources per scope",
+      "value": "64 procedural resources",
+      "behavior": "compileError",
+      "description": "A scope uses at most 64 procedural models and textures.",
+      "fix": "Reuse procedural resources or split the scope."
+    },
+    {
+      "id": "composite-field-steps",
+      "class": "temporary",
+      "title": "Composite Field chain",
+      "value": "8 chained Composites",
+      "behavior": "compileError",
+      "description": "A Composite Field chains at most 8 Composites.",
+      "fix": "Flatten the chain."
+    },
+    {
+      "id": "render-config-size",
+      "class": "temporary",
+      "title": "Render configuration size",
+      "value": "4 MiB per scope",
+      "behavior": "compileError",
+      "description": "The render configuration sent to engines is at most 4 MiB.",
+      "fix": "Split the effect."
+    },
+    {
+      "id": "gpu-backend-feature",
+      "class": "guard",
+      "title": "GPU operation not on this engine",
+      "value": "Per engine backend",
+      "behavior": "compileError",
+      "description": "Some GPU operations and resources exist on one engine backend only. The compiler stops instead of sending an unsupported program.",
+      "diagnosticCodes": ["BackendOpcode", "BackendResource"],
+      "fix": "Use a CPU Particle for this part or target the engine that has it."
+    },
+    {
+      "id": "gpu-particle-counts",
+      "class": "guard",
+      "title": "GPU particle live count",
+      "value": "Not read back",
+      "behavior": "notMeasured",
+      "description": "GPU Particle statistics show capacity and allocated bytes, not the live count: reading it back needs a buffer the kernel's binding budget has no room for. Ring reuse of the oldest slots is therefore not counted either.",
+      "fix": "Check the look in the engine; size Capacity for rate x life."
+    },
+    {
+      "id": "gpu-time-per-effect",
+      "class": "guard",
+      "title": "GPU time per effect",
+      "value": "Engine-wide only",
+      "behavior": "notMeasured",
+      "description": "GPU time is measured with the engine's profiler scopes for all LIBERA FX GPU work together (Unreal stat GPU, Unity Profiler). Per effect it is not measured yet.",
+      "fix": "Use the engine's GPU profiler with one effect playing."
+    },
+    {
+      "id": "rule-graph-tier",
+      "class": "guard",
+      "title": "Quality tier in rule graphs",
+      "value": "Reads High",
+      "behavior": "designRule",
+      "description": "Custom Topology rule graphs and Point Set colour rules do not follow the quality tier yet; Scalability reads High there.",
+      "fix": "Put tier-dependent values in the particle graph."
+    }
+  ],
+  "counters": [
+    { "id": "cpuSpawns", "kind": "drop", "limit": "cpu-particle-capacity", "source": "runtime", "title": "CPU spawns dropped (capacity)" },
+    { "id": "cpuEvents", "kind": "drop", "limit": "cpu-particle-event-queue", "source": "runtime", "title": "CPU particle events dropped (queue)" },
+    { "id": "cpuSignals", "kind": "drop", "limit": "cpu-particle-signal-queue", "source": "runtime", "title": "CPU particle signals dropped (queue)" },
+    { "id": "fieldTruncations", "kind": "truncation", "limit": "field-max-sources", "source": "runtime", "title": "Field frames truncated (Max Sources)" },
+    { "id": "particleFieldTruncations", "kind": "truncation", "limit": "particle-field-points", "source": "runtime", "title": "Particle Field frames truncated (65536)" },
+    { "id": "fluidDrops", "kind": "drop", "limit": "fluid-memory-cap", "source": "engine", "title": "Fluids not run (memory cap)" },
+    { "id": "visibilitySkips", "kind": "skip", "limit": "", "source": "engine", "title": "Render data builds skipped (not visible)" }
+  ]
+}

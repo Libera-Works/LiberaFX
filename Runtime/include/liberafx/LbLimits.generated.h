@@ -1,0 +1,65 @@
+// Generated from Assets/Limits/Limits.json by Tools/Write-LimitsHeader.py. DO NOT EDIT.
+#pragma once
+
+#include <cstdint>
+
+namespace liberafx::limits {
+
+enum class LimitClass : std::uint8_t { Temporary = 0, Guard = 1, Constraint = 2 };
+
+struct LimitEntry final {
+    const char* id;
+    LimitClass limitClass;
+    const char* title;
+    const char* value;
+};
+
+struct CounterEntry final {
+    const char* id;
+    const char* kind;   // drop, truncation or skip
+    const char* limit;  // a LimitEntry id, empty when no limit causes it
+    const char* title;
+    bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
+};
+
+inline constexpr std::uint32_t kLimitCount = 25;
+inline constexpr LimitEntry kLimits[kLimitCount] = {
+    {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
+    {"cpu-particle-event-queue", LimitClass::Constraint, "CPU particle event queue", "The system's event queue capacity"},
+    {"cpu-particle-signal-queue", LimitClass::Constraint, "CPU particle signal queue", "The system's signal queue capacity"},
+    {"field-max-sources", LimitClass::Constraint, "Field source budget", "Max Sources of the Field (at most 8 fluids a Field)"},
+    {"particle-field-points", LimitClass::Constraint, "Particle Field particles", "65536 particles per Particle Field"},
+    {"field-grid-cells", LimitClass::Constraint, "Field grid size", "64 cells along an axis, 32768 cells in all"},
+    {"fields-per-effect", LimitClass::Constraint, "Fields per effect", "256 Fields (World and Local together)"},
+    {"fluid-memory-cap", LimitClass::Constraint, "Fluid memory cap", "fluidMemoryMiB of the platform profile"},
+    {"gpu-particle-capacity", LimitClass::Constraint, "GPU particle capacity", "Capacity of each GPU Particle system (bytes and 32-bit addressing)"},
+    {"gpu-registers", LimitClass::Constraint, "GPU interpreter registers", "Unreal 256, Godot 128 registers per kernel"},
+    {"unreal-srv-64", LimitClass::Constraint, "Unreal shader resource views", "64 SRVs per shader stage (SM5)"},
+    {"unity-d3d11-uav-8", LimitClass::Constraint, "Unity D3D11 unordered access views", "8 UAVs per compute kernel on D3D11"},
+    {"generated-draw-bindings", LimitClass::Constraint, "Generated draw textures per scope", "64 generated draw texture bindings per scope"},
+    {"gpu-work-budget", LimitClass::Temporary, "GPU work budget", "256 MiB per GPU program and per execution scope"},
+    {"render-scope-draws", LimitClass::Temporary, "Draws per render scope", "128 draws"},
+    {"gpu-programs-per-scope", LimitClass::Temporary, "GPU programs per scope", "16 GPU programs"},
+    {"gpu-ribbon-draws", LimitClass::Temporary, "Ribbon Draws per GPU Particle", "8 Ribbon Draws"},
+    {"post-process-screens", LimitClass::Temporary, "Post Process Screens per effect", "16 Post Process Screen nodes"},
+    {"procedural-resources", LimitClass::Temporary, "Procedural resources per scope", "64 procedural resources"},
+    {"composite-field-steps", LimitClass::Temporary, "Composite Field chain", "8 chained Composites"},
+    {"render-config-size", LimitClass::Temporary, "Render configuration size", "4 MiB per scope"},
+    {"gpu-backend-feature", LimitClass::Guard, "GPU operation not on this engine", "Per engine backend"},
+    {"gpu-particle-counts", LimitClass::Guard, "GPU particle live count", "Not read back"},
+    {"gpu-time-per-effect", LimitClass::Guard, "GPU time per effect", "Engine-wide only"},
+    {"rule-graph-tier", LimitClass::Guard, "Quality tier in rule graphs", "Reads High"},
+};
+
+inline constexpr std::uint32_t kCounterCount = 7;
+inline constexpr CounterEntry kCounters[kCounterCount] = {
+    {"cpuSpawns", "drop", "cpu-particle-capacity", "CPU spawns dropped (capacity)", false},
+    {"cpuEvents", "drop", "cpu-particle-event-queue", "CPU particle events dropped (queue)", false},
+    {"cpuSignals", "drop", "cpu-particle-signal-queue", "CPU particle signals dropped (queue)", false},
+    {"fieldTruncations", "truncation", "field-max-sources", "Field frames truncated (Max Sources)", false},
+    {"particleFieldTruncations", "truncation", "particle-field-points", "Particle Field frames truncated (65536)", false},
+    {"fluidDrops", "drop", "fluid-memory-cap", "Fluids not run (memory cap)", true},
+    {"visibilitySkips", "skip", "", "Render data builds skipped (not visible)", true},
+};
+
+} // namespace liberafx::limits

@@ -137,6 +137,11 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
     {
         impl_->fieldMemory.resize(impl_->worldFields.size());
         view = frame->bind(this, instance, impl_->worldFields, world_field::kIdentity, time, &impl_->fieldMemory);
+        // #128: count every bind that left sources out; truncation is never silent.
+        if (view && view->bindings)
+            for (const auto& binding : *view->bindings)
+                if (binding.truncated)
+                    ++(binding.kind == world_field::Kind::Gather ? impl_->particleFieldTruncations : impl_->fieldTruncations);
         if (impl_->gpuFields)
         {
             world_field::pack(*view, impl_->gpuFieldPack);
@@ -1247,6 +1252,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
     }
     impl_->lifecycleConfigurationOpen = true;
     impl_->lifecycleJournalsEnabled = false;
+    impl_->fieldTruncations = impl_->particleFieldTruncations = 0;
     return Result::Ok;
 }
 

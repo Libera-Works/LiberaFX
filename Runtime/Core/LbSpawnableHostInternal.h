@@ -278,6 +278,13 @@ struct SpawnableHost::Impl final {
   Result recycleCpuWorld(TemplateState &state, InstanceInfo &instance) noexcept;
   std::vector<std::unique_ptr<TemplateState>> templates;
   CpuParticleWorld::Drops retiredDrops{}; // #109: drops of instances that already ended
+  // #128 statistics (LbSpawnableHostStatistics.cpp): counts of ended scopes, the engine's report, advance timing.
+  std::vector<SystemStatistics> retiredSystems;
+  CpuParticleWorld::FieldTruncations retiredTruncations{};
+  EngineStatistics engineStatistics{};
+  std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)> engineCounts{};
+  std::uint64_t advanceCount = 0, advanceLastNs = 0, advanceMaxNs = 0, advanceTotalNs = 0;
+  void resetStatistics() noexcept;
   std::vector<SpawnContextEntry> spawnContexts;
   std::vector<SignalInputContext> signalInputs;
   std::vector<CustomNodeDescriptor> parentDescriptors;

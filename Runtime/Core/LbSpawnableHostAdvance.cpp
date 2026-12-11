@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -303,6 +304,19 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Re
     return Result::Busy;
   }
   auto operation = OwnerOperation(host.operationActive);
+  // #128: the CPU time of every advance (statistics: last, max, total).
+  struct AdvanceTimer final {
+    Impl &host;
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    ~AdvanceTimer() {
+      const auto ns = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+          std::chrono::steady_clock::now() - start).count());
+      ++host.advanceCount;
+      host.advanceLastNs = ns;
+      host.advanceMaxNs = std::max(host.advanceMaxNs, ns);
+      host.advanceTotalNs += ns;
+    }
+  } advanceTimer{host};
   // World Field (#82): advanced on its own, a host is a world of one, so
   // Fields that include this effect (Exclude this effect off) still work,
   // e.g. in the editor preview. EffectWorld binds the shared frame instead.

@@ -49,6 +49,7 @@ add_library(liberafx_runtime STATIC
     Core/LbSpawnableHostInputs.cpp
     Core/LbSpawnableHostPool.cpp
     Core/LbSpawnableHostParticleFields.cpp
+    Core/LbSpawnableHostStatistics.cpp
     Core/LbEffectWorld.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbPreparedPlayback.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbParticleSprite.cpp)
@@ -96,6 +97,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/LbInteropMetaball.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropRuntimeProfile.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropDrawVisibility.cpp)
+    target_sources(liberafx_native PRIVATE Core/LbInteropStatistics.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropPostProcess.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropParticleFields.cpp)
     target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
@@ -172,6 +174,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_draw_visibility_tests tests/DrawVisibilityTests.cpp)
     target_link_libraries(liberafx_draw_visibility_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_draw_visibility_tests COMMAND liberafx_draw_visibility_tests)
+    add_executable(liberafx_statistics_tests tests/StatisticsTests.cpp)
+    target_link_libraries(liberafx_statistics_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_statistics_tests COMMAND liberafx_statistics_tests)
     add_executable(liberafx_point_set_tests tests/PointSetTests.cpp)
     target_link_libraries(liberafx_point_set_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_point_set_tests COMMAND liberafx_point_set_tests)

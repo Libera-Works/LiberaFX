@@ -207,6 +207,16 @@ void poolTests()
     assert(world->advance(root, 1, true, {}) == Result::Ok);
     // #109: emission beyond the capacity (3 requested, 2 fit) is dropped and counted; the effect keeps running.
     assert(world->activeCount() == 2 && world->drops().spawns == 1);
+    {
+        // #128: the same numbers per system (merged by id), with the storage of the two slots.
+        auto systems = std::vector<SystemStatistics>{};
+        world->collectStatistics(systems);
+        assert(systems.size() == 1 && systems[0].scopes == 1 && systems[0].particles == 2 && systems[0].capacity == 2);
+        assert(systems[0].droppedSpawns == 1 && systems[0].bytes >= 2 * 14 * sizeof(double));
+        world->collectStatistics(systems, false);
+        assert(systems.size() == 1 && systems[0].scopes == 1 && systems[0].droppedSpawns == 2);
+        assert(world->fieldTruncations().fields == 0 && world->fieldTruncations().particleFields == 0);
+    }
     bytes[0] = 2;
     assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
     bytes[0] = 0;

@@ -3,6 +3,7 @@
 #include "liberafx/LbProceduralPixel.h"
 #include "liberafx/LbTopology.h"
 #include "liberafx/LbRenderGraph.h"
+#include "liberafx/LbStatistics.h"
 #include <array>
 #include <vector>
 #include <cstdint>
@@ -184,6 +185,13 @@ public:
     /// #109 counted drops since creation (or the last pool reuse), summed over the systems.
     struct Drops final { std::uint64_t spawns = 0, events = 0, signals = 0; };
     [[nodiscard]] Drops drops() const noexcept;
+    /// #128 Field binds that left sources out since creation (or the last pool reuse): Collect Fields over Max
+    /// Sources (fields) and Particle Fields over 65536 particles (particleFields).
+    struct FieldTruncations final { std::uint64_t fields = 0, particleFields = 0; };
+    [[nodiscard]] FieldTruncations fieldTruncations() const noexcept;
+    /// #128 Adds this world's systems to `out`, merged by system id: one scope, live particles, capacity and storage
+    /// bytes (live = true), and the drop counts. live = false adds only the drop counts (a scope that ended).
+    void collectStatistics(std::vector<SystemStatistics>& out, bool live = true) const;
     // At a serialized step boundary, report whether any system has committed
     // undrained lifecycle history. A partial or failed journal is an error;
     // pending is false on every error.

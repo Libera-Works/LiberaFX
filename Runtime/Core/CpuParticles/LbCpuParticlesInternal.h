@@ -590,5 +590,7 @@ struct CpuParticleWorld::Impl final {
     double lastCaptureTime = 0;
     bool gpuFields = false;
     bool usesWorldFields = false;
+    // #128: binds that left sources out (LbStatistics.h FieldTruncations / ParticleFieldTruncations).
+    std::uint64_t fieldTruncations = 0, particleFieldTruncations = 0;
 };
 }

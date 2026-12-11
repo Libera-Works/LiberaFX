@@ -251,6 +251,15 @@ public:
     Result cpuParticleCount(const std::uint8_t systemId[16], std::size_t& out) const noexcept;
     /// #109 counted drops of CPU particles (spawns beyond capacity, full event and signal queues) since the host started.
     CpuParticleWorld::Drops cpuParticleDrops() const noexcept;
+    /// #128 limits and costs (LbStatistics.h): CPU time of advance, CPU particles, capacity and storage bytes, the
+    /// engine's last report and every counter (drops, truncations, skips; ended scopes included). systems, when
+    /// given, is replaced by one entry per CPU Particle system (merged over scopes). Owner thread, between advances.
+    Result statistics(EffectStatistics& out, std::vector<SystemStatistics>* systems = nullptr) const;
+    /// #128 the engine's numbers of the last frame (GPU capacity and bytes, GPU time, vertices, render bytes).
+    /// Replaces the previous report.
+    void reportEngineStatistics(const EngineStatistics& values) noexcept;
+    /// #128 adds to a counter only the engine can count (FluidDrops, VisibilitySkips); InvalidArgument otherwise.
+    Result addEngineCount(StatisticsCounter counter, std::uint64_t count) noexcept;
     // #110 Bake: the root effect's Simulation Field grid (see CpuParticleWorld::fieldGrid).
     // #110 Bake (Flow Map): samples the root effect's World Field `field` at effect-space positions after the last
     // advance (standalone hosts; NotReady inside an EffectWorld or before the first advance).

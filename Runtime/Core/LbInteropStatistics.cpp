@@ -1,0 +1,135 @@
+// #128 limits and costs: the statistics C ABI (liberafx/LbInteropStatistics.h).
+#include "LbInteropInternal.h"
+#include "liberafx/LbInteropStatistics.h"
+#include "liberafx/LbStatistics.h"
+
+#include <algorithm>
+#include <cstring>
+#include <vector>
+
+using namespace liberafx::interop_detail;
+
+static_assert(LIBERA_STATISTICS_COUNTER_COUNT == liberafx::limits::kCounterCount,
+    "LIBERA_STATISTICS_* must follow the counters of Assets/Limits/Limits.json");
+static_assert(LIBERA_STATISTICS_COUNTER_COUNT <= LIBERA_STATISTICS_COUNTER_SLOTS, "grow the counter slots");
+static_assert(sizeof(LiberaEffectStatistics) == 248, "LiberaEffectStatistics layout is ABI");
+static_assert(sizeof(LiberaSystemStatistics) == 72, "LiberaSystemStatistics layout is ABI");
+static_assert(sizeof(LiberaEngineStatistics) == 48, "LiberaEngineStatistics layout is ABI");
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_statistics(
+    LiberaSpawnableHostHandle host, LiberaEffectStatistics* statistics) {
+  if (!statistics || statistics->structSize < 8) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    auto values = liberafx::EffectStatistics{};
+    const auto status = native->statistics(values);
+    if (status != liberafx::Result::Ok) return toLiberaResult(status);
+    auto out = LiberaEffectStatistics{};
+    out.systems = values.systems;
+    out.scopes = values.scopes;
+    out.counterCount = LIBERA_STATISTICS_COUNTER_COUNT;
+    out.cpuParticles = values.cpuParticles;
+    out.cpuCapacity = values.cpuCapacity;
+    out.cpuBytes = values.cpuBytes;
+    out.advanceCount = values.advanceCount;
+    out.advanceLastNs = values.advanceLastNs;
+    out.advanceMaxNs = values.advanceMaxNs;
+    out.advanceTotalNs = values.advanceTotalNs;
+    out.gpuCapacity = values.engine.gpuCapacity;
+    out.gpuBytes = values.engine.gpuBytes;
+    out.gpuTimeNs = values.engine.gpuTimeNs;
+    out.vertices = values.engine.vertices;
+    out.renderBytes = values.engine.renderBytes;
+    out.gpuTimeValid = values.engine.gpuTimeValid ? 1u : 0u;
+    std::copy(values.counters.begin(), values.counters.end(), out.counters);
+    const auto bytes = std::min<uint32_t>(statistics->structSize, sizeof(out));
+    out.structSize = bytes;
+    std::memcpy(statistics, &out, bytes);
+    return LIBERA_OK;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_statistics(
+    LiberaSpawnableHostHandle host, void* systems, uint32_t stride, uint32_t capacity, uint32_t* count) {
+  if (!count || (capacity && (!systems || stride < 24))) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    auto values = liberafx::EffectStatistics{};
+    auto list = std::vector<liberafx::SystemStatistics>{};
+    const auto status = native->statistics(values, &list);
+    if (status != liberafx::Result::Ok) return toLiberaResult(status);
+    *count = static_cast<uint32_t>(list.size());
+    const auto bytes = std::min<uint32_t>(stride, sizeof(LiberaSystemStatistics));
+    for (uint32_t index = 0; index < capacity && index < list.size(); ++index) {
+      const auto& system = list[index];
+      auto out = LiberaSystemStatistics{};
+      out.structSize = bytes;
+      out.scopes = system.scopes;
+      std::copy(system.id.begin(), system.id.end(), out.systemId);
+      out.particles = system.particles;
+      out.capacity = system.capacity;
+      out.bytes = system.bytes;
+      out.droppedSpawns = system.droppedSpawns;
+      out.droppedEvents = system.droppedEvents;
+      out.droppedSignals = system.droppedSignals;
+      std::memcpy(static_cast<uint8_t*>(systems) + static_cast<std::size_t>(index) * stride, &out, bytes);
+    }
+    return LIBERA_OK;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_report_engine_statistics(
+    LiberaSpawnableHostHandle host, const LiberaEngineStatistics* values) {
+  if (!values || values->structSize < 8) return LIBERA_INVALID_ARGUMENT;
+  auto in = LiberaEngineStatistics{};
+  std::memcpy(&in, values, std::min<uint32_t>(values->structSize, sizeof(in)));
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    auto report = liberafx::EngineStatistics{};
+    report.gpuCapacity = in.gpuCapacity;
+    report.gpuBytes = in.gpuBytes;
+    report.gpuTimeNs = in.gpuTimeNs;
+    report.vertices = in.vertices;
+    report.renderBytes = in.renderBytes;
+    report.gpuTimeValid = in.gpuTimeValid != 0;
+    native->reportEngineStatistics(report);
+    return LIBERA_OK;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_add_engine_count(
+    LiberaSpawnableHostHandle host, uint32_t counter, uint64_t count) {
+  if (counter >= LIBERA_STATISTICS_COUNTER_COUNT) return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    return toLiberaResult(native->addEngineCount(static_cast<liberafx::StatisticsCounter>(counter), count));
+  });
+}
+
+uint32_t LIBERA_INTEROP_CALL libera_limit_count(void) { return liberafx::limits::kLimitCount; }
+
+LiberaResult LIBERA_INTEROP_CALL libera_limit_info(
+    uint32_t index, const char** id, uint32_t* limitClass, const char** title, const char** value) {
+  if (index >= liberafx::limits::kLimitCount) return LIBERA_INVALID_ARGUMENT;
+  const auto& entry = liberafx::limits::kLimits[index];
+  if (id) *id = entry.id;
+  if (limitClass) *limitClass = static_cast<uint32_t>(entry.limitClass);
+  if (title) *title = entry.title;
+  if (value) *value = entry.value;
+  return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_statistics_counter_info(
+    uint32_t counter, const char** id, const char** kind, const char** limit, uint8_t* engine) {
+  if (counter >= liberafx::limits::kCounterCount) return LIBERA_INVALID_ARGUMENT;
+  const auto& entry = liberafx::limits::kCounters[counter];
+  if (id) *id = entry.id;
+  if (kind) *kind = entry.kind;
+  if (limit) *limit = entry.limit;
+  if (engine) *engine = entry.engine ? 1 : 0;
+  return LIBERA_OK;
+}
