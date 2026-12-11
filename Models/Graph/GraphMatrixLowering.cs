@@ -46,6 +46,9 @@ public static class GraphMatrixLowering
 
         GraphSnapshot Rewrite(GraphSnapshot current)
         {
+            // #127: a Render Graph's Orient Axes takes a Matrix (Draw Matrix by default). It becomes vector math
+            // (Matrix Axes and friends) first, so the Matrix wire lands on a node this lowering understands.
+            current = LiberaFx.Services.Compilation.RenderGraphOrientationLowering.Lower(current);
             var original = current.Nodes.ToDictionary(node => node.Id);
             var incoming = current.Connections.ToLookup(edge => edge.TargetNodeId);
             var lowered = new List<GraphNodeSnapshot>();
@@ -361,7 +364,7 @@ public static class GraphMatrixLowering
                     continue;
                 }
                 if (source.Count != 1)
-                    throw new InvalidDataException("A Matrix output requires a Matrix-aware input.");
+                    throw new InvalidDataException($"A Matrix output requires a Matrix-aware input ({original[edge.SourceNodeId].Kind.Value}.{edge.SourcePortId} -> {original[edge.TargetNodeId].Kind.Value}.{edge.TargetPortId}).");
                 edges.Add(new(source[0].NodeId, edge.TargetNodeId, edge.TargetPortId, source[0].PortId));
             }
             return new(lowered, edges);
