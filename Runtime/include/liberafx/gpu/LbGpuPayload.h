@@ -186,9 +186,9 @@ struct TopologyDraw final {
     // line, path link or custom link, two per neighbour pair, one per chain point; at least 2.
     auto pointCapacity(std::uint32_t capacity) const noexcept -> std::uint32_t
     {
-        const auto rule = static_cast<std::uint32_t>(this->rule);
-        const auto points = capacity * (rule == 1 ? trailPoints + 1u : rule == 2 || rule == 4 || rule == 7 ? 2u :
-            rule == 3 || rule == 5 ? 2u * maxNeighbors : 1u);
+        const auto kind = static_cast<std::uint32_t>(rule);
+        const auto points = capacity * (kind == 1 ? trailPoints + 1u : kind == 2 || kind == 4 || kind == 7 ? 2u :
+            kind == 3 || kind == 5 ? 2u * maxNeighbors : 1u);
         return points < 2u ? 2u : points;
     }
     auto neighbours() const noexcept -> bool
