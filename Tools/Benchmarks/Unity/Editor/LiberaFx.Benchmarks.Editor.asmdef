@@ -1,0 +1,6 @@
+{
+  "name": "LiberaFx.Benchmarks.Editor",
+  "rootNamespace": "LiberaFx.Benchmarks.Editor",
+  "references": ["LiberaFx.Benchmarks"],
+  "includePlatforms": ["Editor"]
+}

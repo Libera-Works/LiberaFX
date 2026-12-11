@@ -8,6 +8,7 @@ Builds the smoke-test project and the native benchmarks in Release, writes fresh
   CpuFountain-<n>         reference compile (no kernel optimisation)
   CpuFountain-aot-<n>     distribution compile (C# kernel optimisation, "AOT")
   CpuFountain-binary-<n>  reference package optimised offline by CpuParticleBinaryOptimizer
+  CpuFountain-move-<n>    the same Fountain with Particle Move instead of Integrate Motion (the 2026-11 graph shape)
   CpuMatrix-<n>           matrix-heavy Update (TRS build, multiply, inverse, two point transforms, decompose)
 each with automatic execution (batch plan where eligible) and --interpreter, for 1/8/32 hosts, and
 liberafx_math_backend_benchmarks once. Raw output goes to <OutDir>; summary.csv has one row per run.
@@ -39,7 +40,7 @@ $mathExe = Join-Path $build 'Release/liberafx_math_backend_benchmarks.exe'
 $rows = [System.Collections.Generic.List[string]]::new()
 $rows.Add('fixture,particles,hosts,mode,repeat,simulation_mean_ms,simulation_p95_ms,initial_spawn_ms,checksum')
 foreach ($count in $Counts) {
-    foreach ($kind in 'CpuFountain-', 'CpuFountain-aot-', 'CpuFountain-binary-', 'CpuMatrix-') {
+    foreach ($kind in 'CpuFountain-', 'CpuFountain-aot-', 'CpuFountain-binary-', 'CpuFountain-move-', 'CpuMatrix-') {
         $package = Join-Path $fixtures "$kind$count.lfxp"
         if (-not (Test-Path $package)) { continue }
         foreach ($hostCount in $Hosts) {

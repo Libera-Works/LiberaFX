@@ -1,0 +1,19 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "LIBERA FX engine comparison (benchmarks only)",
+  "Description": "Compares a Niagara CPU fountain with its LIBERA FX mirror: Niagara template inventory, asset generation, visual capture and simulation timing. Not shipped; junction it into an isolated project's Plugins folder.",
+  "Category": "FX",
+  "EnabledByDefault": true,
+  "CanContainContent": false,
+  "Installed": false,
+  "Plugins": [
+    { "Name": "Niagara", "Enabled": true },
+    { "Name": "LiberaRuntimeForUnreal", "Enabled": true }
+  ],
+  "Modules": [
+    { "Name": "LiberaEngineComparison", "Type": "Runtime", "LoadingPhase": "Default" },
+    { "Name": "LiberaEngineComparisonEditor", "Type": "Editor", "LoadingPhase": "Default" }
+  ]
+}

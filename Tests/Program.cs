@@ -89,6 +89,12 @@ internal static class Program
             ParticleBenchmarkFixtures.Write(benchmarkDirectory);
             return;
         }
+        if (args is ["--engine-comparison-fixtures", var comparisonDirectory])
+        {
+            InitializeIsolatedUi();
+            EngineComparisonFixtures.Write(comparisonDirectory);
+            return;
+        }
         if (args is ["--regenerate-samples", var regeneratedSamples])
         {
             InitializeIsolatedUi();

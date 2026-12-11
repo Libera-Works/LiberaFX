@@ -1,0 +1,71 @@
+<#
+Engine comparison (#144): Unity Particle System (Shuriken) fountain vs the LIBERA FX Fountain sample.
+
+1. Writes the fixtures (Tests --engine-comparison-fixtures): the sample package, its simulation variants and
+   engine-fountain-spec.json, the values the Shuriken fountain is built from.
+2. Copies a prepared Unity project (Library included, so nothing reimports) to <WorkRoot>\unity, stages the
+   LIBERA FX package and the native DLL (stage-unity.ps1), and adds Tools\Benchmarks\Unity as
+   Assets\LiberaFxBenchmarks.
+3. Runs LiberaFx.Benchmarks.Editor.LiberaShurikenComparison.Capture and/or .Timing in batch mode. Results:
+   <WorkRoot>\results\unity-fountain-comparison.csv, unity-fountain-notes.txt, unity-fountain-frame180.png.
+
+Run one heavy job at a time, on an otherwise idle machine. Timing runs in the Editor's Play Mode
+(a Development-like configuration): see docs/design/vm-typed-values.md, "Engine comparison".
+
+Example:
+  pwsh -NoProfile -File Tools\Benchmarks\Run-UnityFountainComparison.ps1 -WorkRoot C:\lfx-tmp\p144c `
+    -UnityExe "C:\Program Files\Unity\Hub\Editor\6000.3.30f1\Editor\Unity.exe" -TemplateProject C:\lfx-tmp\c139\uk
+#>
+param(
+    [Parameter(Mandatory)] [string]$WorkRoot,
+    [Parameter(Mandatory)] [string]$UnityExe,
+    [Parameter(Mandatory)] [string]$TemplateProject,
+    [string]$NativeDll = "",
+    [ValidateSet('capture', 'timing', 'both')] [string]$Mode = 'both',
+    [switch]$SkipFixtures,
+    [switch]$SkipStage
+)
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+if (-not $NativeDll) { $NativeDll = Join-Path $repo 'Runtime\build-native\Release\liberafx_native.dll' }
+$env:LIBERAFX_PREVIEW_LOOPBACK_ONLY = '1'
+New-Item -ItemType Directory -Force $WorkRoot | Out-Null
+$fixtures = Join-Path $WorkRoot 'fixtures'
+$results = Join-Path $WorkRoot 'results'
+$project = Join-Path $WorkRoot 'unity'
+
+if (-not $SkipFixtures) {
+    if (Test-Path $fixtures) { Remove-Item -Recurse -Force $fixtures }
+    $bin = Join-Path $WorkRoot 'tests-bin'
+    dotnet build (Join-Path $repo 'Tests\CommentImageSmokeTests.csproj') -c Release -o $bin -v q -nologo
+    if ($LASTEXITCODE) { throw 'Tests build failed.' }
+    $env:LIBERAFX_DATA_ROOT = Join-Path $WorkRoot 'data'
+    & (Join-Path $bin 'CommentImageSmokeTests.exe') --engine-comparison-fixtures $fixtures
+    if ($LASTEXITCODE) { throw 'Fixture writer failed.' }
+}
+
+if (-not $SkipStage) {
+    if (-not (Test-Path $project)) {
+        robocopy $TemplateProject $project /E /XD Temp Logs UserSettings /NFL /NDL /NJH /NJS | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
+    }
+    & (Join-Path $repo '.agents\skills\liberafx-local-test-suites\scripts\stage-unity.ps1') -Repo $repo -UnityProject $project -NativeDll $NativeDll
+    if ($LASTEXITCODE) { throw 'stage-unity.ps1 failed.' }
+    robocopy (Join-Path $PSScriptRoot 'Unity') (Join-Path $project 'Assets\LiberaFxBenchmarks') /E /PURGE /XF *.meta /NFL /NDL /NJH /NJS | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
+}
+
+New-Item -ItemType Directory -Force $results | Out-Null
+$env:LIBERAFX_COMPARISON_FIXTURES = $fixtures
+$env:LIBERAFX_COMPARISON_OUTPUT = $results
+$failed = 0
+foreach ($method in @(if ($Mode -ne 'timing') { 'Capture' }; if ($Mode -ne 'capture') { 'Timing' })) {
+    $log = Join-Path $results "unity-$($method.ToLower()).log"
+    # A graphics device is needed for both: Shuriken's simulation and the LIBERA FX draw path run as in a game.
+    $arguments = @('-batchmode', '-projectPath', $project, '-force-d3d11', '-logFile', $log,
+        '-executeMethod', "LiberaFx.Benchmarks.Editor.LiberaShurikenComparison.$method")
+    $process = Start-Process -FilePath $UnityExe -ArgumentList $arguments -PassThru -Wait
+    "$method exit $($process.ExitCode) (log $log)"
+    if ($process.ExitCode) { $failed++ }
+}
+exit $failed

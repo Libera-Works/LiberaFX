@@ -1,0 +1,6 @@
+{
+  "name": "LiberaFx.Benchmarks",
+  "rootNamespace": "LiberaFx.Benchmarks",
+  "references": ["LiberaFx.Unity"],
+  "allowUnsafeCode": true
+}

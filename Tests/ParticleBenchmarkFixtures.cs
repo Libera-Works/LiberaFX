@@ -61,6 +61,11 @@ internal static class ParticleBenchmarkFixtures
             if (count is 1000 or 10000)
                 File.WriteAllBytes(Path.Combine(directory, "CpuMatrix-" + count + ".lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MatrixVariant(graph), options: referenceOptions)));
+            // The same Fountain with the signal command Particle Move instead of Integrate Motion feeding the
+            // attribute card: the 2026-11 benchmark graph shape (regression analysis, #144 stage 0).
+            if (count is 1000 or 10000)
+                File.WriteAllBytes(Path.Combine(directory, "CpuFountain-move-" + count + ".lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MoveVariant(graph), options: referenceOptions)));
             var systemId = new byte[16];
             graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id.TryWriteBytes(systemId, true, out _);
             File.WriteAllBytes(Path.Combine(directory, "CpuFountain-" + count + ".id"), systemId);
@@ -206,6 +211,29 @@ internal static class ParticleBenchmarkFixtures
             edges.Add(new(previous.Id, command.Id, "signal", "then")); previous = command;
         }
         update = update with { ChildGraph = update.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
+        system = system with { ChildGraph = system.ChildGraph with
+            { Nodes = system.ChildGraph.Nodes.Select(node => node.Id == update.Id ? update : node).ToArray() } };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
+    }
+
+    private static GraphSnapshot MoveVariant(GraphSnapshot graph)
+    {
+        var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+        var update = system.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
+        var child = update.ChildGraph!;
+        var motion = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleIntegrateMotion");
+        var tick = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleStageEvent");
+        var output = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleMove");
+        var acceleration = motion.Parameters!.Single(parameter => parameter.Id == "acceleration");
+        var move = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Velocity + gravity", 0, 0, definition.PortType,
+            definition.PortCategory, Parameters: [acceleration]);
+        var nodes = child.Nodes.Where(node => node.Id != motion.Id).Append(move).ToArray();
+        var edges = child.Connections.Where(edge => edge.SourceNodeId != motion.Id && edge.TargetNodeId != motion.Id &&
+                !(edge.SourceNodeId == tick.Id && edge.TargetNodeId == output.Id))
+            .Concat([new GraphConnectionSnapshot(tick.Id, move.Id, "signal", "then"), new GraphConnectionSnapshot(move.Id, output.Id, "signal", "then")])
+            .ToArray();
+        update = update with { ChildGraph = child with { Nodes = nodes, Connections = edges } };
         system = system with { ChildGraph = system.ChildGraph with
             { Nodes = system.ChildGraph.Nodes.Select(node => node.Id == update.Id ? update : node).ToArray() } };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
