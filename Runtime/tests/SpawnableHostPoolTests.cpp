@@ -1,4 +1,5 @@
 #include "ProgramFixture.h"
+#include "../Core/LbWorldField.h"
 #include "liberafx/LbSpawnableHostPool.h"
 #include "liberafx/LbEffectWorld.h"
 #include <algorithm>
@@ -250,6 +251,24 @@ void fixture(const char* path,bool batching) {
     }
 }
 }
+// #143: a World Field frame keeps its sources' buffers across clear(), so captures that copy reserved scratch into it
+// (CPU particle systems, Point Sets, GPU sources) stop allocating once the frame has held as many points.
+static void fieldFrameRecycling()
+{
+    using namespace liberafx;
+    const auto tags=std::vector<std::string>{"wind"};
+    auto points=std::vector<double>(3*64,1.0); auto ids=std::vector<std::uint64_t>(64,7); auto colors=std::vector<std::uint32_t>(64,0x80FF00FFu);
+    auto frame=world_field::Frame{};
+    for (auto step=0;step<3;++step) {
+        const auto before=allocation_check::count.load(); allocation_check::enabled=true;
+        frame.clear();
+        frame.addSourceCopy(1,1,tags,points,ids,colors);
+        frame.addSourceCopy(1,2,tags,points,ids,{});
+        allocation_check::enabled=false;
+        pool_tests::require(frame.sourceCount()==2,"Both copied sources are in the frame.");
+        if (step>=2) pool_tests::require(allocation_check::count.load()==before,"A recycled World Field frame allocated for copied sources.");
+    }
+}
 static void sharedAllocationCheck(const char* path)
 {
     using namespace liberafx;
@@ -305,6 +324,7 @@ int main(int argc,char** argv) {
     try {
         liberafx::pool_tests::instanceCleanup();
         liberafx::pool_tests::contracts();
+        fieldFrameRecycling();
         for (auto index=1;index<argc;++index) {
             if (std::strcmp(argv[index], "--hierarchy") == 0)
             {

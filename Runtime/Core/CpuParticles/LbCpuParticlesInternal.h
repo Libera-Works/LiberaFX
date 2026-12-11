@@ -588,6 +588,12 @@ struct CpuParticleWorld::Impl final {
     Result buildPointSetTopologies(const CpuParticleWorld& world, double time);
     std::vector<std::uint8_t> burstSent;          // §4.6: a Burst with physics sent its impulse
     double lastCaptureTime = 0;
+    // captureWorldFields' scratch for one source (3 world coordinates, an id and a colour a point), reserved for the
+    // largest tagged system at creation; Frame::addSourceCopy copies it into the frame's recycled buffers, so a
+    // steady capture does not allocate. Point Sets grow it once to their size.
+    std::vector<double> capturePoints;
+    std::vector<std::uint64_t> captureIds;
+    std::vector<std::uint32_t> captureColors;
     bool gpuFields = false;
     bool usesWorldFields = false;
     // #128: binds that left sources out (LbStatistics.h FieldTruncations / ParticleFieldTruncations).

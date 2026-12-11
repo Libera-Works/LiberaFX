@@ -286,6 +286,8 @@ struct SpawnableHost::Impl final {
   static constexpr std::size_t kLbMaxScopeDepth = 64;
   mutable std::vector<std::pair<std::uint64_t, const InstanceInfo *>> captureOwners;
   mutable std::vector<double> captureScopeTimes;
+  // GPU sources' world points for Frame::addSourceCopy; grows once to the largest source, then is reused.
+  mutable std::vector<double> captureGpuPoints;
   CpuParticleWorld::FieldTruncations retiredTruncations{};
   EngineStatistics engineStatistics{};
   std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)> engineCounts{};

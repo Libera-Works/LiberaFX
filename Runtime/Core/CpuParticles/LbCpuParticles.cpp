@@ -22,12 +22,15 @@ bool CpuParticleWorld::publishesFields(double time) const noexcept
 void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, double time,
     const std::vector<double>* scopeTimes)
 {
+    auto& points = impl_->capturePoints;
+    auto& ids = impl_->captureIds;
+    auto& colors = impl_->captureColors;
     for (const auto& system : impl_->systems)
     {
         if (system->tags.empty()) continue;
-        auto points = std::vector<double>{};
-        auto ids = std::vector<std::uint64_t>{};
-        auto colors = std::vector<std::uint32_t>{};
+        points.clear();
+        ids.clear();
+        colors.clear();
         const auto slots = std::min<std::size_t>(system->capacity, system->particleData.active.size());
         for (auto slot = std::size_t{}; slot < slots; ++slot)
         {
@@ -43,8 +46,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                 system->particleData.color[2][slot], system->particleData.color[3][slot]};
             colors.push_back(world_field::packColor(color));
         }
-        frame.addSource(instance, reinterpret_cast<std::uintptr_t>(system.get()), system->tags, std::move(points), std::move(ids),
-            nullptr, std::move(colors));
+        frame.addSourceCopy(instance, reinterpret_cast<std::uintptr_t>(system.get()), system->tags, points, ids, colors);
         captureGatherValues(*system, impl_->worldFields, frame);
     }
     // Tagged Point Sets (#103): their points, as of this time, are a source like a tagged system.
@@ -56,9 +58,9 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
             {
                 if (source->tags.empty() || !source->set) continue;
                 const auto count = source->set->count(point_set::Domain::Point);
-                auto points = std::vector<double>{};
-                auto ids = std::vector<std::uint64_t>{};
-                auto colors = std::vector<std::uint32_t>{};
+                points.clear();
+                ids.clear();
+                colors.clear();
                 if (source->set->curve())
                 {
                     // A curve (#105, Curve Field) publishes points along it, kCurveSampleSteps a segment, so a ribbon
@@ -79,8 +81,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                         for (auto step = 0u; step < kCurveSampleSteps; ++step)
                             add(segment, static_cast<float>(step) / kCurveSampleSteps);
                     if (segments > 0) add(segments - 1, 1.0f);
-                    frame.addSource(instance, reinterpret_cast<std::uintptr_t>(source.get()), source->tags, std::move(points), std::move(ids),
-                        nullptr, std::move(colors));
+                    frame.addSourceCopy(instance, reinterpret_cast<std::uintptr_t>(source.get()), source->tags, points, ids, colors);
                     continue;
                 }
                 points.reserve(std::size_t{count} * 3);
@@ -100,8 +101,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                     source->set->read({0, point_set::Domain::Point, index, 0, 0}, 5, color);
                     colors.push_back(world_field::packColor(color));
                 }
-                frame.addSource(instance, reinterpret_cast<std::uintptr_t>(source.get()), source->tags, std::move(points), std::move(ids),
-                    nullptr, std::move(colors));
+                frame.addSourceCopy(instance, reinterpret_cast<std::uintptr_t>(source.get()), source->tags, points, ids, colors);
             }
     }
     // Going back in time (restart, seek) lets a Burst send its impulse again.
@@ -350,11 +350,16 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
                 impl->signals.push_back(descriptor);
             }
         }
+        auto largestTagged = std::size_t{};
         for (auto& system : impl->systems)
         {
             system->worldFields = &impl->worldFields;
             impl->usesWorldFields |= system->usesWorldField || !system->tags.empty();
+            if (!system->tags.empty()) largestTagged = std::max<std::size_t>(largestTagged, system->capacity);
         }
+        impl->capturePoints.reserve(largestTagged * 3);
+        impl->captureIds.reserve(largestTagged);
+        impl->captureColors.reserve(largestTagged);
         impl->usesWorldFields |= !impl->worldFields.empty();
         for (const auto& field : impl->worldFields) impl->gpuFields |= field.gpu;
         impl->rebuildGpuData();

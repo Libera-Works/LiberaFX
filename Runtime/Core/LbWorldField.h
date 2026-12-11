@@ -594,6 +594,12 @@ class Frame final
     void addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
                    std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected = nullptr,
                    std::vector<std::uint32_t> &&colors = {});
+    // The same source, copied into storage recycled from earlier frames' sources (clear() keeps their buffers).
+    // A caller that fills its own reserved scratch and passes it here does not allocate once the frame has held
+    // as many sources and points before. colors: one per point, or empty for white.
+    void addSourceCopy(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+                       const std::vector<double> &worldPoints, const std::vector<std::uint64_t> &ids,
+                       const std::vector<std::uint32_t> &colors, bool *collected = nullptr);
     // A published Field at effect time `time`; nothing when its time shape is over.
     // firstBurst: this is the frame a Burst with physics sends its one impulse.
     void addAttractor(std::uintptr_t instance, const Definition &definition, const Matrix &world, double time = 0,
@@ -629,6 +635,8 @@ class Frame final
     std::shared_ptr<const Fluid> gather(const Definition &definition, std::uint32_t field, std::uintptr_t instance, const Matrix &world,
                                         bool &truncated);
     std::vector<SourceSet> sources_;
+    // Sources of earlier frames, emptied with their capacity kept, for addSourceCopy.
+    std::vector<SourceSet> spareSources_;
     std::vector<Attractor> attractors_;
     std::vector<External> externals_;
     std::vector<std::shared_ptr<const Fluid>> fluids_;

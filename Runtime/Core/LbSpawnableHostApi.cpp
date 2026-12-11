@@ -61,12 +61,11 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
   if (host.rootFinished) return;
   for (const auto &gpu : host.gpuFieldSources) {
     gpu->collected = false;
-    auto points = std::vector<double>(gpu->points.size());
+    auto &points = host.captureGpuPoints;
+    points.assign(gpu->points.size(), 0.0);
     for (std::size_t i = 0; i + 2 < gpu->points.size(); i += 3)
       world_field::transformPoint(gpu->drawMatrix, &gpu->points[i], &points[i]);
-    auto ids = gpu->ids;
-    frame.addSource(instance, reinterpret_cast<std::uintptr_t>(gpu.get()), gpu->tags, std::move(points), std::move(ids),
-                    &gpu->collected);
+    frame.addSourceCopy(instance, reinterpret_cast<std::uintptr_t>(gpu.get()), gpu->tags, points, gpu->ids, {}, &gpu->collected);
   }
   for (const auto &item : host.fluidFieldSources) {
     item->collected = false;

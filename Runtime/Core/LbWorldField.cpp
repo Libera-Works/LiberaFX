@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <new>
 #include <type_traits>
 
 namespace liberafx::world_field
@@ -54,6 +55,23 @@ bool invert(const Matrix &matrix, Matrix &inverse) noexcept
 
 void Frame::clear() noexcept
 {
+    // Keep the source buffers for addSourceCopy. Growing the spare list can fail only before the frame reaches its
+    // steady size; a buffer that cannot be kept is simply freed.
+    for (auto &source : sources_)
+    {
+        source.points.clear();
+        source.ids.clear();
+        source.colors.clear();
+        source.gatherValues.clear();
+        try
+        {
+            spareSources_.push_back(std::move(source));
+        }
+        catch (const std::bad_alloc &)
+        {
+            break;
+        }
+    }
     sources_.clear();
     attractors_.clear();
     externals_.clear();
@@ -72,6 +90,33 @@ void Frame::addSource(std::uintptr_t instance, std::uintptr_t system, const std:
 {
     if (colors.size() != worldPoints.size() / 3) colors.assign(worldPoints.size() / 3, 0xFFFFFFFFu);
     sources_.push_back({instance, system, &tags, std::move(worldPoints), std::move(ids), std::move(colors), collected});
+}
+
+void Frame::addSourceCopy(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
+                          const std::vector<double> &worldPoints, const std::vector<std::uint64_t> &ids,
+                          const std::vector<std::uint32_t> &colors, bool *collected)
+{
+    auto source = SourceSet{};
+    if (!spareSources_.empty())
+    {
+        source = std::move(spareSources_.back());
+        spareSources_.pop_back();
+    }
+    source.instance = instance;
+    source.system = system;
+    source.tags = &tags;
+    source.collected = collected;
+    source.points.assign(worldPoints.begin(), worldPoints.end());
+    source.ids.assign(ids.begin(), ids.end());
+    if (colors.size() == worldPoints.size() / 3)
+    {
+        source.colors.assign(colors.begin(), colors.end());
+    }
+    else
+    {
+        source.colors.assign(worldPoints.size() / 3, 0xFFFFFFFFu);
+    }
+    sources_.push_back(std::move(source));
 }
 
 std::uint32_t packColor(const double rgba[4]) noexcept
