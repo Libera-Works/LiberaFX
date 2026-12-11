@@ -26,7 +26,9 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
 // 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
-// 12-13 aggregate, 14 include self, 16-23 passes, 24-31 this relax pass.
+// 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
+// Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
+// source slot goes into lane y of its third vector (the packed Normal, otherwise 0) for the readback.
 // Neighbour rules: TrailPoints is MaxNeighbors; Neighbors is (radius, reach,
 // blend, filter length); History holds per slot 16 vectors of neighbour slots
 // (4 per vector) and 2 colours; Meta the list's last key (distance bits, slot),
@@ -178,6 +180,12 @@ uint LiberaTopologyMode(uint shift, uint mask)
     return (pc.Rule >> shift) & mask;
 }
 
+// Lane y of a point's third vector: its source slot when the rule identifies (bit 15), else 0.
+float LiberaTopologySourceLane(uint source)
+{
+    return LiberaTopologyMode(15u, 1u) != 0u ? asfloat(source) : 0.0;
+}
+
 bool LiberaTopologyNeighbourRule(uint rule)
 {
     return rule == 3u || rule == 4u || rule == 5u;
@@ -236,6 +244,7 @@ struct LiberaTopologyPoint
     vec3 position;
     float width;
     vec4 color;
+    uint source; // the slot it came from
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
@@ -251,6 +260,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
     result.color = p.color;
+    result.source = slot;
     return result;
 }
 
@@ -269,6 +279,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.position = head.xyz;
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
+            result.source = slot;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -293,7 +304,8 @@ uint LiberaTopologyHistoryBase(uint slot)
 
 uint LiberaTopologyListed(uint slot, uint q)
 {
-    vec4 packed = _History[LiberaTopologyHistoryBase(slot) + q / 4u];
+)LFX"
+R"LFX(    vec4 packed = _History[LiberaTopologyHistoryBase(slot) + q / 4u];
     uint lane = q % 4u;
     return asuint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
 }
@@ -308,8 +320,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
     return d < last || (d == last && other <= meta.y);
 }
 
-)LFX"
-R"LFX(bool LiberaTopologyEdge(uint a, uint b, float d)
+bool LiberaTopologyEdge(uint a, uint b, float d)
 {
     return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
@@ -375,7 +386,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -581,7 +592,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
     }
 }
 
@@ -603,7 +614,8 @@ void NeighborsMain(uvec3 id)
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(self.positionAge.xyz, LiberaTopologyLoad(other).positionAge.xyz);
         if (d > radius) continue;
-        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
+)LFX"
+R"LFX(        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
@@ -620,8 +632,7 @@ void NeighborsMain(uvec3 id)
     for (uint q = 0u; q < 16u; ++q)
     {
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
-)LFX"
-R"LFX(        if (q * 4u < count) lanes.x = slots[q * 4u];
+        if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
         if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];
@@ -749,7 +760,9 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
 // 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
-// 12-13 aggregate, 14 include self, 16-23 passes, 24-31 this relax pass.
+// 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
+// Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
+// source slot goes into lane y of its third vector (the packed Normal, otherwise 0) for the readback.
 // Neighbour rules: TrailPoints is MaxNeighbors; Neighbors is (radius, reach,
 // blend, filter length); History holds per slot 16 vectors of neighbour slots
 // (4 per vector) and 2 colours; Meta the list's last key (distance bits, slot),
@@ -901,6 +914,12 @@ uint LiberaTopologyMode(uint shift, uint mask)
     return (pc.Rule >> shift) & mask;
 }
 
+// Lane y of a point's third vector: its source slot when the rule identifies (bit 15), else 0.
+float LiberaTopologySourceLane(uint source)
+{
+    return LiberaTopologyMode(15u, 1u) != 0u ? asfloat(source) : 0.0;
+}
+
 bool LiberaTopologyNeighbourRule(uint rule)
 {
     return rule == 3u || rule == 4u || rule == 5u;
@@ -959,6 +978,7 @@ struct LiberaTopologyPoint
     vec3 position;
     float width;
     vec4 color;
+    uint source; // the slot it came from
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
@@ -974,6 +994,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
     result.color = p.color;
+    result.source = slot;
     return result;
 }
 
@@ -992,6 +1013,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.position = head.xyz;
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
+            result.source = slot;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -1016,7 +1038,8 @@ uint LiberaTopologyHistoryBase(uint slot)
 
 uint LiberaTopologyListed(uint slot, uint q)
 {
-    vec4 packed = _History[LiberaTopologyHistoryBase(slot) + q / 4u];
+)LFX"
+R"LFX(    vec4 packed = _History[LiberaTopologyHistoryBase(slot) + q / 4u];
     uint lane = q % 4u;
     return asuint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
 }
@@ -1031,8 +1054,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
     return d < last || (d == last && other <= meta.y);
 }
 
-)LFX"
-R"LFX(bool LiberaTopologyEdge(uint a, uint b, float d)
+bool LiberaTopologyEdge(uint a, uint b, float d)
 {
     return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
@@ -1098,7 +1120,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -1304,7 +1326,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
     }
 }
 
@@ -1326,7 +1348,8 @@ void NeighborsMain(uvec3 id)
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(self.positionAge.xyz, LiberaTopologyLoad(other).positionAge.xyz);
         if (d > radius) continue;
-        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
+)LFX"
+R"LFX(        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
@@ -1343,8 +1366,7 @@ void NeighborsMain(uvec3 id)
     for (uint q = 0u; q < 16u; ++q)
     {
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
-)LFX"
-R"LFX(        if (q * 4u < count) lanes.x = slots[q * 4u];
+        if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
         if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];
@@ -1472,7 +1494,9 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
 // 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
-// 12-13 aggregate, 14 include self, 16-23 passes, 24-31 this relax pass.
+// 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
+// Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
+// source slot goes into lane y of its third vector (the packed Normal, otherwise 0) for the readback.
 // Neighbour rules: TrailPoints is MaxNeighbors; Neighbors is (radius, reach,
 // blend, filter length); History holds per slot 16 vectors of neighbour slots
 // (4 per vector) and 2 colours; Meta the list's last key (distance bits, slot),
@@ -1624,6 +1648,12 @@ uint LiberaTopologyMode(uint shift, uint mask)
     return (pc.Rule >> shift) & mask;
 }
 
+// Lane y of a point's third vector: its source slot when the rule identifies (bit 15), else 0.
+float LiberaTopologySourceLane(uint source)
+{
+    return LiberaTopologyMode(15u, 1u) != 0u ? asfloat(source) : 0.0;
+}
+
 bool LiberaTopologyNeighbourRule(uint rule)
 {
     return rule == 3u || rule == 4u || rule == 5u;
@@ -1682,6 +1712,7 @@ struct LiberaTopologyPoint
     vec3 position;
     float width;
     vec4 color;
+    uint source; // the slot it came from
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
@@ -1697,6 +1728,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
     result.color = p.color;
+    result.source = slot;
     return result;
 }
 
@@ -1715,6 +1747,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.position = head.xyz;
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
+            result.source = slot;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -1739,7 +1772,8 @@ uint LiberaTopologyHistoryBase(uint slot)
 
 uint LiberaTopologyListed(uint slot, uint q)
 {
-    vec4 packed = _History[LiberaTopologyHistoryBase(slot) + q / 4u];
+)LFX"
+R"LFX(    vec4 packed = _History[LiberaTopologyHistoryBase(slot) + q / 4u];
     uint lane = q % 4u;
     return asuint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
 }
@@ -1754,8 +1788,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
     return d < last || (d == last && other <= meta.y);
 }
 
-)LFX"
-R"LFX(bool LiberaTopologyEdge(uint a, uint b, float d)
+bool LiberaTopologyEdge(uint a, uint b, float d)
 {
     return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
@@ -1821,7 +1854,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -2027,7 +2060,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
     }
 }
 
@@ -2049,7 +2082,8 @@ void NeighborsMain(uvec3 id)
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(self.positionAge.xyz, LiberaTopologyLoad(other).positionAge.xyz);
         if (d > radius) continue;
-        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
+)LFX"
+R"LFX(        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
@@ -2066,8 +2100,7 @@ void NeighborsMain(uvec3 id)
     for (uint q = 0u; q < 16u; ++q)
     {
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
-)LFX"
-R"LFX(        if (q * 4u < count) lanes.x = slots[q * 4u];
+        if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
         if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];
@@ -2195,7 +2228,9 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
 // 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
-// 12-13 aggregate, 14 include self, 16-23 passes, 24-31 this relax pass.
+// 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
+// Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
+// source slot goes into lane y of its third vector (the packed Normal, otherwise 0) for the readback.
 // Neighbour rules: TrailPoints is MaxNeighbors; Neighbors is (radius, reach,
 // blend, filter length); History holds per slot 16 vectors of neighbour slots
 // (4 per vector) and 2 colours; Meta the list's last key (distance bits, slot),
@@ -2347,6 +2382,12 @@ uint LiberaTopologyMode(uint shift, uint mask)
     return (pc.Rule >> shift) & mask;
 }
 
+// Lane y of a point's third vector: its source slot when the rule identifies (bit 15), else 0.
+float LiberaTopologySourceLane(uint source)
+{
+    return LiberaTopologyMode(15u, 1u) != 0u ? asfloat(source) : 0.0;
+}
+
 bool LiberaTopologyNeighbourRule(uint rule)
 {
     return rule == 3u || rule == 4u || rule == 5u;
@@ -2405,6 +2446,7 @@ struct LiberaTopologyPoint
     vec3 position;
     float width;
     vec4 color;
+    uint source; // the slot it came from
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
@@ -2420,6 +2462,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
     result.color = p.color;
+    result.source = slot;
     return result;
 }
 
@@ -2438,6 +2481,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.position = head.xyz;
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
+            result.source = slot;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -2462,7 +2506,8 @@ uint LiberaTopologyHistoryBase(uint slot)
 
 uint LiberaTopologyListed(uint slot, uint q)
 {
-    vec4 packed = _History[LiberaTopologyHistoryBase(slot) + q / 4u];
+)LFX"
+R"LFX(    vec4 packed = _History[LiberaTopologyHistoryBase(slot) + q / 4u];
     uint lane = q % 4u;
     return asuint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
 }
@@ -2477,8 +2522,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
     return d < last || (d == last && other <= meta.y);
 }
 
-)LFX"
-R"LFX(bool LiberaTopologyEdge(uint a, uint b, float d)
+bool LiberaTopologyEdge(uint a, uint b, float d)
 {
     return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
@@ -2544,7 +2588,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -2750,7 +2794,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
     }
 }
 
@@ -2772,7 +2816,8 @@ void NeighborsMain(uvec3 id)
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(self.positionAge.xyz, LiberaTopologyLoad(other).positionAge.xyz);
         if (d > radius) continue;
-        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
+)LFX"
+R"LFX(        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
@@ -2789,8 +2834,7 @@ void NeighborsMain(uvec3 id)
     for (uint q = 0u; q < 16u; ++q)
     {
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
-)LFX"
-R"LFX(        if (q * 4u < count) lanes.x = slots[q * 4u];
+        if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
         if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];
@@ -2918,7 +2962,9 @@ layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
 // 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
-// 12-13 aggregate, 14 include self, 16-23 passes, 24-31 this relax pass.
+// 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
+// Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
+// source slot goes into lane y of its third vector (the packed Normal, otherwise 0) for the readback.
 // Neighbour rules: TrailPoints is MaxNeighbors; Neighbors is (radius, reach,
 // blend, filter length); History holds per slot 16 vectors of neighbour slots
 // (4 per vector) and 2 colours; Meta the list's last key (distance bits, slot),
@@ -3070,6 +3116,12 @@ uint LiberaTopologyMode(uint shift, uint mask)
     return (pc.Rule >> shift) & mask;
 }
 
+// Lane y of a point's third vector: its source slot when the rule identifies (bit 15), else 0.
+float LiberaTopologySourceLane(uint source)
+{
+    return LiberaTopologyMode(15u, 1u) != 0u ? asfloat(source) : 0.0;
+}
+
 bool LiberaTopologyNeighbourRule(uint rule)
 {
     return rule == 3u || rule == 4u || rule == 5u;
@@ -3128,6 +3180,7 @@ struct LiberaTopologyPoint
     vec3 position;
     float width;
     vec4 color;
+    uint source; // the slot it came from
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
@@ -3143,6 +3196,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
     result.color = p.color;
+    result.source = slot;
     return result;
 }
 
@@ -3161,6 +3215,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.position = head.xyz;
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
+            result.source = slot;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -3185,7 +3240,8 @@ uint LiberaTopologyHistoryBase(uint slot)
 
 uint LiberaTopologyListed(uint slot, uint q)
 {
-    vec4 packed = _History[LiberaTopologyHistoryBase(slot) + q / 4u];
+)LFX"
+R"LFX(    vec4 packed = _History[LiberaTopologyHistoryBase(slot) + q / 4u];
     uint lane = q % 4u;
     return asuint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
 }
@@ -3200,8 +3256,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
     return d < last || (d == last && other <= meta.y);
 }
 
-)LFX"
-R"LFX(bool LiberaTopologyEdge(uint a, uint b, float d)
+bool LiberaTopologyEdge(uint a, uint b, float d)
 {
     return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
@@ -3267,7 +3322,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -3473,7 +3528,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
     }
 }
 
@@ -3495,7 +3550,8 @@ void NeighborsMain(uvec3 id)
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(self.positionAge.xyz, LiberaTopologyLoad(other).positionAge.xyz);
         if (d > radius) continue;
-        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
+)LFX"
+R"LFX(        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
@@ -3512,8 +3568,7 @@ void NeighborsMain(uvec3 id)
     for (uint q = 0u; q < 16u; ++q)
     {
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
-)LFX"
-R"LFX(        if (q * 4u < count) lanes.x = slots[q * 4u];
+        if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
         if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];
@@ -3641,7 +3696,9 @@ layout(local_size_x=1,local_size_y=1,local_size_z=1) in;
 //
 // Rule packs the mode: bits 0-7 rule (0 chain, 1 trail, 2 radial, 3 spatial,
 // 4 shortest path, 5 propagation, 6 sequential), 8-9 metric, 10-11 falloff,
-// 12-13 aggregate, 14 include self, 16-23 passes, 24-31 this relax pass.
+// 12-13 aggregate, 14 include self, 15 identify, 16-23 passes, 24-31 this relax pass.
+// Identify (#88, a CPU particle topology on compute: docs/design/topology-backend.md): each point's
+// source slot goes into lane y of its third vector (the packed Normal, otherwise 0) for the readback.
 // Neighbour rules: TrailPoints is MaxNeighbors; Neighbors is (radius, reach,
 // blend, filter length); History holds per slot 16 vectors of neighbour slots
 // (4 per vector) and 2 colours; Meta the list's last key (distance bits, slot),
@@ -3793,6 +3850,12 @@ uint LiberaTopologyMode(uint shift, uint mask)
     return (pc.Rule >> shift) & mask;
 }
 
+// Lane y of a point's third vector: its source slot when the rule identifies (bit 15), else 0.
+float LiberaTopologySourceLane(uint source)
+{
+    return LiberaTopologyMode(15u, 1u) != 0u ? asfloat(source) : 0.0;
+}
+
 bool LiberaTopologyNeighbourRule(uint rule)
 {
     return rule == 3u || rule == 4u || rule == 5u;
@@ -3851,6 +3914,7 @@ struct LiberaTopologyPoint
     vec3 position;
     float width;
     vec4 color;
+    uint source; // the slot it came from
 };
 
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
@@ -3866,6 +3930,7 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     result.position = p.positionAge.xyz;
     result.width = p.sizeRotation.x;
     result.color = p.color;
+    result.source = slot;
     return result;
 }
 
@@ -3884,6 +3949,7 @@ LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uvec4 meta, uint j)
             result.position = head.xyz;
             result.color = _History[index + 1u];
             result.width = _History[index + 2u].x;
+            result.source = slot;
             return result;
         }
         return LiberaTopologyParticlePoint(slot);
@@ -3909,7 +3975,8 @@ uint LiberaTopologyHistoryBase(uint slot)
 uint LiberaTopologyListed(uint slot, uint q)
 {
     vec4 packed = _History[LiberaTopologyHistoryBase(slot) + q / 4u];
-    uint lane = q % 4u;
+)LFX"
+R"LFX(    uint lane = q % 4u;
     return asuint(lane == 0u ? packed.x : lane == 1u ? packed.y : lane == 2u ? packed.z : packed.w);
 }
 
@@ -3923,8 +3990,7 @@ bool LiberaTopologyInList(uint slot, uint other, float d)
     return d < last || (d == last && other <= meta.y);
 }
 
-)LFX"
-R"LFX(bool LiberaTopologyEdge(uint a, uint b, float d)
+bool LiberaTopologyEdge(uint a, uint b, float d)
 {
     return LiberaTopologyInList(a, b, d) || LiberaTopologyInList(b, a, d);
 }
@@ -3990,7 +4056,7 @@ void LiberaTopologyEmitPair(LiberaTopologyPoint a, LiberaTopologyPoint b)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + 1u));
     }
     if (segment < pc.SegmentCapacity) _Segments[segment]=first;
 }
@@ -4196,7 +4262,7 @@ void BuildMain(uvec3 id)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
     }
 }
 
@@ -4220,7 +4286,8 @@ void NeighborsMain(uvec3 id)
         if (d > radius) continue;
         if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
-        if (count < wanted) count += 1u;
+)LFX"
+R"LFX(        if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
         {
             if (nearest[at - 1u] < d || (nearest[at - 1u] == d && slots[at - 1u] < other)) break;
@@ -4235,8 +4302,7 @@ void NeighborsMain(uvec3 id)
     for (uint q = 0u; q < 16u; ++q)
     {
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
-)LFX"
-R"LFX(        if (q * 4u < count) lanes.x = slots[q * 4u];
+        if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
         if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];

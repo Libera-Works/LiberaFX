@@ -15,7 +15,8 @@
     // Per slot: x ring start, y committed count, z particle seed, w flags (1 head, 2 alive).
     { "name": "Meta", "kind": "rwBuffer", "type": "uint4" },
     // Per point 3 float4: position + width, color, (u, packed Normal, first, last of its strip as bits). The packed
-    // Normal (#128) is 0 here; GpuTopologyRender writes a ribbon Render Graph's Normal (GpuTopologyStrip.lsl).
+    // Normal (#128) is 0 here; GpuTopologyRender writes a ribbon Render Graph's Normal (GpuTopologyStrip.lsl). With
+    // Rule bit 15 (#88, a CPU particle topology read back) it holds the point's source slot instead.
     { "name": "Points", "kind": "rwBuffer", "type": "float4" },
     // Per segment: the point it starts at (the next point ends it).
     { "name": "Segments", "kind": "rwBuffer", "type": "uint" },
