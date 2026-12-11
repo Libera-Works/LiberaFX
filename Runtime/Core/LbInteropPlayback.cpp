@@ -1,0 +1,238 @@
+// #139 prepared playback and effect world options through the C ABI (liberafx/LbInteropPlayback.h).
+#include "LbInteropInternal.h"
+#include "liberafx/LbEffectWorld.h"
+#include "liberafx/LbInteropPlayback.h"
+
+namespace liberafx::interop_detail {
+namespace {
+
+struct NativePreparedCache final {
+    std::thread::id owner = std::this_thread::get_id();
+    std::unique_ptr<host::PreparedPlaybackCache> cache = std::make_unique<host::PreparedPlaybackCache>();
+};
+std::unordered_map<LiberaPreparedCacheHandle, NativePreparedCache> preparedCaches;
+
+auto ownedCache(LiberaPreparedCacheHandle handle, NativePreparedCache*& out) -> LiberaResult
+{
+    const auto found = preparedCaches.find(handle);
+    if (found == preparedCaches.end()) return LIBERA_INVALID_HANDLE;
+    if (found->second.owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    out = &found->second;
+    return LIBERA_OK;
+}
+
+auto hostOptions(const LiberaSpawnableHostOptions* configuration, SpawnableHostOptions& options,
+    host::ProjectNodeRegistry& registry) -> LiberaResult
+{
+    const auto converted = toHostOptions(configuration, options);
+    if (converted != LIBERA_OK) return converted;
+    registry = customNodeRegistry();
+    if (registry.policyCount && !registry.policies) return LIBERA_INVALID_ARGUMENT;
+    options.customNodePolicies.assign(registry.policies, registry.policies + registry.policyCount);
+    return LIBERA_OK;
+}
+
+auto poolOptions(uint32_t capacity, uint32_t workers, const LiberaSpawnableHostOptions* configuration,
+    SpawnableHostPoolOptions& options) -> LiberaResult
+{
+    auto registry = host::ProjectNodeRegistry{};
+    const auto converted = hostOptions(configuration, options.host, registry);
+    if (converted != LIBERA_OK) return converted;
+    if (capacity) options.capacity = capacity;
+    if (workers) options.preparationWorkers = workers;
+    options.registry = registry.descriptors;
+    options.registryCount = registry.count;
+    return LIBERA_OK;
+}
+
+auto adopt(host::PlaybackHost playback, const uint8_t* bytes, uint64_t byteCount, LiberaSpawnableHostHandle* outHost)
+    -> LiberaResult
+{
+    if (!nextHandle) return LIBERA_INSUFFICIENT_WORK;
+    reserveSpawnableHostHandles();
+    auto owner = NativeSpawnableHost{};
+    owner.ownerThread = std::this_thread::get_id();
+    owner.prepared = std::move(playback);
+#if defined(_WIN32)
+    owner.packageIdentity =
+        host::ExecutionDebugProtocol::programIdentity(bytes, static_cast<std::size_t>(byteCount));
+#else
+    (void)bytes;
+    (void)byteCount;
+#endif
+    const auto handle = nextHandle++;
+    spawnableHosts.emplace(handle, std::move(owner));
+    *outHost = handle;
+    return LIBERA_OK;
+}
+
+auto validBytes(const uint8_t* bytes, uint64_t byteCount) -> bool
+{
+    return bytes && byteCount && byteCount <= std::numeric_limits<std::size_t>::max();
+}
+
+struct NativeEffectWorldScheduler final {
+    LiberaEnqueueJob enqueue = nullptr;
+    void* context = nullptr;
+};
+
+// Core's Job and LiberaJob are the same plain C function pointer (one argument, default C convention).
+auto enqueueJob(void* context, Job job, void* data) noexcept -> bool
+{
+    const auto& scheduler = *static_cast<const NativeEffectWorldScheduler*>(context);
+    return scheduler.enqueue(scheduler.context, reinterpret_cast<LiberaJob>(job), data) != 0;
+}
+
+} // namespace
+
+// Effect worlds made by libera_effect_world_create_ex keep their scheduler here (LbInteropEffectWorld.cpp owns
+// the worlds; these records only need to outlive them, so they are kept until the library unloads).
+static std::vector<std::unique_ptr<NativeEffectWorldScheduler>> effectWorldSchedulers;
+
+} // namespace liberafx::interop_detail
+
+using namespace liberafx::interop_detail;
+
+// LbInteropEffectWorld.cpp
+auto createEffectWorld(const liberafx::EffectWorldOptions& options, LiberaEffectWorldHandle* outWorld) -> LiberaResult;
+auto effectWorldStats(LiberaEffectWorldHandle world, liberafx::EffectWorldStats& out) -> LiberaResult;
+
+extern "C" {
+
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_create(LiberaPreparedCacheHandle* outCache)
+{
+    if (!outCache) return LIBERA_INVALID_ARGUMENT;
+    *outCache = 0;
+    return guarded([&]() -> LiberaResult {
+        if (!nextHandle) return LIBERA_INSUFFICIENT_WORK;
+        const auto handle = nextHandle++;
+        preparedCaches.emplace(handle, NativePreparedCache{});
+        *outCache = handle;
+        return LIBERA_OK;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_release(LiberaPreparedCacheHandle cache)
+{
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        const auto found = ownedCache(cache, owner);
+        if (found != LIBERA_OK) return found;
+        preparedCaches.erase(cache);
+        return LIBERA_OK;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_prepare(LiberaPreparedCacheHandle cache, const uint8_t* bytes,
+    uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers, const LiberaSpawnableHostOptions* host)
+{
+    if (!validBytes(bytes, byteCount)) return LIBERA_INVALID_ARGUMENT;
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        auto result = ownedCache(cache, owner);
+        if (result != LIBERA_OK) return result;
+        auto options = liberafx::SpawnableHostPoolOptions{};
+        result = poolOptions(capacity, preparationWorkers, host, options);
+        if (result != LIBERA_OK) return result;
+        return toLiberaResult(owner->cache->prepare(bytes, static_cast<std::size_t>(byteCount), options));
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire(LiberaPreparedCacheHandle cache, const uint8_t* bytes,
+    uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers, const LiberaSpawnableHostOptions* host,
+    LiberaSpawnableHostHandle* outHost)
+{
+    if (!outHost) return LIBERA_INVALID_ARGUMENT;
+    *outHost = 0;
+    if (!validBytes(bytes, byteCount)) return LIBERA_INVALID_ARGUMENT;
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        auto result = ownedCache(cache, owner);
+        if (result != LIBERA_OK) return result;
+        auto options = liberafx::SpawnableHostPoolOptions{};
+        result = poolOptions(capacity, preparationWorkers, host, options);
+        if (result != LIBERA_OK) return result;
+        auto playback = liberafx::host::PlaybackHost{};
+        const auto acquired = owner->cache->acquire(bytes, static_cast<std::size_t>(byteCount), options, playback);
+        if (acquired != liberafx::Result::Ok) return toLiberaResult(acquired);
+        return adopt(std::move(playback), bytes, byteCount, outHost);
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire_compatible(LiberaPreparedCacheHandle cache,
+    const uint8_t* bytes, uint64_t byteCount, const LiberaSpawnableHostOptions* host, LiberaSpawnableHostHandle* outHost)
+{
+    if (!outHost) return LIBERA_INVALID_ARGUMENT;
+    *outHost = 0;
+    if (!validBytes(bytes, byteCount)) return LIBERA_INVALID_ARGUMENT;
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        auto result = ownedCache(cache, owner);
+        if (result != LIBERA_OK) return result;
+        auto options = liberafx::SpawnableHostOptions{};
+        auto registry = liberafx::host::ProjectNodeRegistry{};
+        result = hostOptions(host, options, registry);
+        if (result != LIBERA_OK) return result;
+        auto playback = liberafx::host::PlaybackHost{};
+        const auto acquired = owner->cache->acquireCompatible(bytes, static_cast<std::size_t>(byteCount), options,
+            playback, registry.descriptors, registry.count);
+        if (acquired != liberafx::Result::Ok) return toLiberaResult(acquired);
+        return adopt(std::move(playback), bytes, byteCount, outHost);
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_clear(LiberaPreparedCacheHandle cache)
+{
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        const auto result = ownedCache(cache, owner);
+        if (result != LIBERA_OK) return result;
+        owner->cache->clear();
+        return LIBERA_OK;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_world_create_ex(const LiberaEffectWorldOptions* configuration,
+    LiberaEffectWorldHandle* outWorld)
+{
+    if (!outWorld) return LIBERA_INVALID_ARGUMENT;
+    *outWorld = 0;
+    auto options = liberafx::EffectWorldOptions{};
+    if (configuration) {
+        const auto& c = *configuration;
+        if (c.structSize < sizeof(LiberaEffectWorldOptions) || c.minimumParallelWorkSet > 1 ||
+            c.minimumParallelWork > std::numeric_limits<std::size_t>::max())
+            return LIBERA_INVALID_ARGUMENT;
+        if (c.maximumEffects) options.maximumEffects = c.maximumEffects;
+        if (c.workers) options.workers = c.workers;
+        if (c.minimumParallelWorkSet) options.minimumParallelWork = static_cast<std::size_t>(c.minimumParallelWork);
+        if (c.enqueue) {
+            try {
+                auto lock = std::lock_guard<std::mutex>(registryMutex);
+                effectWorldSchedulers.push_back(
+                    std::make_unique<NativeEffectWorldScheduler>(NativeEffectWorldScheduler{c.enqueue, c.enqueueContext}));
+                options.scheduler = {enqueueJob, effectWorldSchedulers.back().get()};
+            } catch (const std::bad_alloc&) {
+                return LIBERA_OUT_OF_MEMORY;
+            }
+        }
+    }
+    return createEffectWorld(options, outWorld);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_effect_world_stats(LiberaEffectWorldHandle world,
+    LiberaEffectWorldStats* outStats)
+{
+    if (!outStats || outStats->structSize < sizeof(LiberaEffectWorldStats)) return LIBERA_INVALID_ARGUMENT;
+    auto stats = liberafx::EffectWorldStats{};
+    const auto result = effectWorldStats(world, stats);
+    if (result != LIBERA_OK) return result;
+    outStats->reserved = 0;
+    outStats->maximumEffects = stats.maximumEffects;
+    outStats->workers = stats.workers;
+    outStats->lastEffects = stats.lastEffects;
+    outStats->lastExecutingLanes = stats.lastExecutingLanes;
+    return LIBERA_OK;
+}
+
+} // extern "C"

@@ -21,15 +21,10 @@ namespace LiberaFx.Unity
             internal NativeSpawnableHost host;
             internal double time, delta;
         }
-        private sealed class Prepared
-        {
-            internal byte[] bytes;
-            internal PreparedHostOptions options;
-            internal NativePreparedHostPool pool;
-            internal NativeResult result;
-        }
         private static LiberaFxSharedSimulation instance;
-        private readonly List<Prepared> prepared = new List<Prepared>();
+        // Core's prepared playback cache: keyed by the package bytes and host options; acquired hosts keep their pool.
+        private ulong preparedCache;
+        private static readonly Action ReturnedToPreparedPool = () => { };
         private readonly Pending[] pending = new Pending[MaximumEffects], ready = new Pending[MaximumEffects];
         private readonly SharedEffectFrame[] frames = new SharedEffectFrame[MaximumEffects];
         private int count;
@@ -46,12 +41,6 @@ namespace LiberaFx.Unity
         {
             NativeInstance.Check(PreparedNative.libera_effect_world_create(ProfiledMaximumEffects, 4, out world));
         }
-        private static bool SameBytes(byte[] left, byte[] right)
-        {
-            if (left == null || right == null || left.Length != right.Length) return false;
-            for (var i = 0; i < left.Length; ++i) if (left[i] != right[i]) return false;
-            return true;
-        }
         private static LiberaFxSharedSimulation Ensure()
         {
             if (instance) return instance;
@@ -60,31 +49,30 @@ namespace LiberaFx.Unity
             instance = owner.AddComponent<LiberaFxSharedSimulation>();
             return instance;
         }
-        internal static NativeResult Prewarm(byte[] bytes, PreparedHostOptions options)
+        internal static unsafe NativeResult Prewarm(byte[] bytes, PreparedHostOptions options)
         {
+            if (bytes == null || bytes.Length == 0) return NativeResult.InvalidArgument;
             var owner = Ensure();
-            foreach (var entry in owner.prepared)
-                if (SameBytes(entry.bytes, bytes) && entry.options.capacity == options.capacity &&
-                    entry.options.preparationWorkers == options.preparationWorkers &&
-                    entry.options.eventCapacity == options.eventCapacity && entry.options.instructionBudget == options.instructionBudget)
-                    return entry.result;
-            if (owner.prepared.Count >= 64) return NativeResult.InsufficientWork;
-            var next = new Prepared { bytes = (byte[])bytes.Clone(), options = options };
-            next.result = NativePreparedHostPool.Create(bytes, options, out next.pool);
-            if (next.result != NativeResult.Ok && next.result != NativeResult.UnsupportedBinary) return next.result;
-            owner.prepared.Add(next);
-            return next.result;
+            if (owner.preparedCache == 0) NativeInstance.Check(PreparedNative.libera_prepared_cache_create(out owner.preparedCache));
+            var host = SpawnableHostOptions.From(options);
+            fixed (byte* source = bytes)
+                return PreparedNative.libera_prepared_cache_prepare(owner.preparedCache, source, (ulong)bytes.Length,
+                    options.capacity, options.preparationWorkers, ref host);
         }
-        internal static NativeResult Acquire(byte[] bytes, PreparedHostOptions options, out NativeSpawnableHost host)
+        // NotReady when nothing was prepared for these bytes and options (play on a plain host then);
+        // InsufficientWork when every prepared host is playing.
+        internal static unsafe NativeResult Acquire(byte[] bytes, PreparedHostOptions options, out NativeSpawnableHost host)
         {
             host = null;
-            if (!instance) return NativeResult.NotReady;
-            foreach (var entry in instance.prepared)
-                if (SameBytes(entry.bytes, bytes) && entry.options.capacity == options.capacity &&
-                    entry.options.preparationWorkers == options.preparationWorkers &&
-                    entry.options.eventCapacity == options.eventCapacity && entry.options.instructionBudget == options.instructionBudget)
-                    return entry.pool == null ? entry.result : entry.pool.Acquire(out host);
-            return NativeResult.NotReady;
+            if (!instance || instance.preparedCache == 0 || bytes == null || bytes.Length == 0) return NativeResult.NotReady;
+            var settings = SpawnableHostOptions.From(options);
+            NativeResult result;
+            ulong value;
+            fixed (byte* source = bytes)
+                result = PreparedNative.libera_prepared_cache_acquire_compatible(instance.preparedCache, source,
+                    (ulong)bytes.Length, ref settings, out value);
+            if (result == NativeResult.Ok) host = new NativeSpawnableHost(value, ReturnedToPreparedPool);
+            return result;
         }
         internal static bool Queue(LiberaFxSpawnableComponent component, NativeSpawnableHost host, double time, double delta)
         {
@@ -215,8 +203,7 @@ namespace LiberaFx.Unity
         private void OnDestroy()
         {
             if (world != 0) { PreparedNative.libera_effect_world_release(world); world = 0; }
-            foreach (var entry in prepared) entry.pool?.CloseWhenIdle();
-            prepared.Clear();
+            if (preparedCache != 0) { PreparedNative.libera_prepared_cache_release(preparedCache); preparedCache = 0; }
             if (instance == this) instance = null;
         }
     }

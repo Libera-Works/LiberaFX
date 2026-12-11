@@ -67,10 +67,9 @@ static auto createSpawnableHost(
   return createSpawnableHostWith(bytes, byteCount, std::move(options), outHost);
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_create_ex(const uint8_t *bytes,
-    uint64_t byteCount, const LiberaSpawnableHostOptions *configuration, LiberaSpawnableHostHandle *outHost) {
-  if (outHost) *outHost = 0;
-  auto options = liberafx::SpawnableHostOptions{};
+auto liberafx::interop_detail::toHostOptions(const LiberaSpawnableHostOptions *configuration,
+    liberafx::SpawnableHostOptions &options) -> LiberaResult {
+  options = {};
   if (configuration) {
     const auto &c = *configuration;
     if (c.structSize < sizeof(LiberaSpawnableHostOptions) || c.reserved ||
@@ -94,6 +93,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_create_ex(const uint8_t *
     if (c.cpuTopologyMaxCoordinators)
       options.cpuTopologyMaxCoordinators = static_cast<std::size_t>(c.cpuTopologyMaxCoordinators);
   }
+  return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_create_ex(const uint8_t *bytes,
+    uint64_t byteCount, const LiberaSpawnableHostOptions *configuration, LiberaSpawnableHostHandle *outHost) {
+  if (outHost) *outHost = 0;
+  auto options = liberafx::SpawnableHostOptions{};
+  const auto converted = toHostOptions(configuration, options);
+  if (converted != LIBERA_OK) return converted;
   return createSpawnableHostWith(bytes, byteCount, std::move(options), outHost);
 }
 

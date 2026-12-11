@@ -8,6 +8,20 @@ namespace LiberaFx.Unity
     {
         public uint capacity, preparationWorkers, eventCapacity, instructionBudget;
     }
+    // liberafx/LbInteropCustomNodes.h LiberaSpawnableHostOptions (#139); zero keeps Core's defaults.
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct SpawnableHostOptions
+    {
+        public uint structSize, maxActivePerTemplate;
+        public ulong memoryBudgetBytesPerTemplate;
+        public uint eventCapacity, instructionBudget, cpuParticleBatching, cpuTopologyJournal;
+        public ulong cpuTopologyJournalCapacityPerSystem, cpuTopologyMaxStreamsPerEpoch;
+        public uint cpuTopologyRequireCoordinator, reserved;
+        public ulong cpuTopologyMaxCoordinators;
+        internal static SpawnableHostOptions From(PreparedHostOptions options) => new SpawnableHostOptions {
+            structSize = (uint)Marshal.SizeOf<SpawnableHostOptions>(), eventCapacity = options.eventCapacity,
+            instructionBudget = options.instructionBudget, cpuParticleBatching = 1 };
+    }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct SharedEffectFrame
     {
@@ -56,6 +70,17 @@ namespace LiberaFx.Unity
             ref PreparedHostOptions options, ref CpuTopologyJournalOptions journal, out ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_pool_acquire(ulong pool, out ulong host);
+        // Core's prepared playback cache (liberafx/LbInteropPlayback.h, #139).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_prepared_cache_create(out ulong cache);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_prepared_cache_release(ulong cache);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_prepared_cache_prepare(ulong cache, byte* bytes, ulong count, uint capacity,
+            uint preparationWorkers, ref SpawnableHostOptions host);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_prepared_cache_acquire_compatible(ulong cache, byte* bytes, ulong count,
+            ref SpawnableHostOptions host, out ulong outHost);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_pool_release(ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

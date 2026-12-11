@@ -13,21 +13,14 @@ static std::unordered_map<LiberaEffectWorldHandle, NativeEffectWorld> effectWorl
 } // namespace liberafx::interop_detail
 using namespace liberafx::interop_detail;
 static_assert(sizeof(LiberaEffectFrame) == 32 && offsetof(LiberaEffectFrame, result) == 24);
-int32_t LIBERA_INTEROP_CALL libera_effect_world_create(uint32_t maximumEffects, uint32_t workers,
-                                                     LiberaEffectWorldHandle *outWorld)
+auto createEffectWorld(const liberafx::EffectWorldOptions &options, LiberaEffectWorldHandle *outWorld) -> LiberaResult
 {
-    if (!outWorld)
-    {
-        return LIBERA_INVALID_ARGUMENT;
-    }
     *outWorld = 0;
+    const auto maximumEffects = options.maximumEffects;
     return guarded(
         [&]() -> LiberaResult
         {
             auto owner = NativeEffectWorld{};
-            auto options = liberafx::EffectWorldOptions{};
-            options.maximumEffects = maximumEffects;
-            options.workers = workers;
             const auto result = liberafx::EffectWorld::create(options, owner.world);
             if (result != liberafx::Result::Ok)
             {
@@ -43,6 +36,30 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_create(uint32_t maximumEffects, 
             *outWorld = handle;
             return LIBERA_OK;
         });
+}
+auto effectWorldStats(LiberaEffectWorldHandle world, liberafx::EffectWorldStats &out) -> LiberaResult
+{
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            const auto found = effectWorlds.find(world);
+            if (found == effectWorlds.end()) return LIBERA_INVALID_HANDLE;
+            if (found->second.owner != std::this_thread::get_id()) return LIBERA_BUSY;
+            out = found->second.world->stats();
+            return LIBERA_OK;
+        });
+}
+int32_t LIBERA_INTEROP_CALL libera_effect_world_create(uint32_t maximumEffects, uint32_t workers,
+                                                     LiberaEffectWorldHandle *outWorld)
+{
+    if (!outWorld)
+    {
+        return LIBERA_INVALID_ARGUMENT;
+    }
+    auto options = liberafx::EffectWorldOptions{};
+    options.maximumEffects = maximumEffects;
+    options.workers = workers;
+    return createEffectWorld(options, outWorld);
 }
 int32_t LIBERA_INTEROP_CALL libera_spawnable_host_worker_safe(uint64_t handle, uint32_t *outSafe)
 {

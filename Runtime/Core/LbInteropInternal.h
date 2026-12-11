@@ -2,6 +2,7 @@
 
 #include "liberafx/LbExecutionDebugInterop.h"
 #include "liberafx/LbInterop.h"
+#include "liberafx/LbInteropCustomNodes.h"
 #include "liberafx/host/LbSpawnableDebugJob.h"
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -22,6 +23,7 @@
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/host/LbProjectNodes.h"
+#include "liberafx/host/LbPreparedPlayback.h"
 #include <cmath>
 
 #include <algorithm>
@@ -143,11 +145,15 @@ struct NativeSpawnableHostPool;
 struct NativeSpawnableHost final {
   std::thread::id ownerThread;
   std::unique_ptr<liberafx::SpawnableHost> host;
+  // From libera_prepared_cache_*: releasing it returns the host to its prepared pool.
+  liberafx::host::PlaybackHost prepared;
   std::uint64_t packageIdentity = 0;
   liberafx::SpawnableHost* pooledHost = nullptr;
   std::shared_ptr<NativeSpawnableHostPool> poolOwner;
   liberafx::SpawnableHostLease lease{};
-  auto get() const noexcept -> liberafx::SpawnableHost* { return host ? host.get() : pooledHost; }
+  auto get() const noexcept -> liberafx::SpawnableHost* {
+    return host ? host.get() : prepared ? prepared.get() : pooledHost;
+  }
 #if defined(_WIN32)
   std::unique_ptr<NativeSpawnableDebug> debug;
 #endif
@@ -170,6 +176,9 @@ auto releasePooledSpawnableHost(LiberaSpawnableHostHandle handle) -> LiberaResul
 auto toLiberaResult(liberafx::Result result) noexcept -> LiberaResult;
 // Project nodes plus nodes registered through libera_custom_nodes_register (immutable, never freed).
 auto customNodeRegistry() -> liberafx::host::ProjectNodeRegistry;
+// A LiberaSpawnableHostOptions (NULL = defaults) as SpawnableHostOptions, without custom node policies.
+auto toHostOptions(const LiberaSpawnableHostOptions *configuration, liberafx::SpawnableHostOptions &options)
+    -> LiberaResult;
 auto findInstance(LiberaInstance handle) -> NativeInstance *;
 auto findSpawnableHost(LiberaSpawnableHostHandle handle)
     -> liberafx::SpawnableHost *;
