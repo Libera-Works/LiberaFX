@@ -168,9 +168,10 @@ Every save records what the project depends on: custom node types and definition
 revision, engine asset paths, and the editor and format versions. When a project
 opens, the Log lists anything that is missing or different here; the project
 still opens. **File → Export Archive...** gathers the project, its group assets
-(`groups/`) and its custom node definition files (`nodes/`) into one empty folder
-with `archive.json`, which lists the dependencies and what could not be
-collected (engine assets stay in the engine project). To use an archive on
+(`groups/`, a group library holding each linked group with the revisions the project links) and its custom node
+definition files (`nodes/`; two files with the same name keep both, one under a name with its node type id) into
+one empty folder with `archive.json`, which lists the dependencies and what could not be
+collected (engine assets stay in the engine project; standard groups ship with the editor). To use an archive on
 another machine, point a team profile's node folder at `nodes/` and its group
 folder at `groups/`, then open the project. A node whose definition is still
 missing opens as an unknown node (see

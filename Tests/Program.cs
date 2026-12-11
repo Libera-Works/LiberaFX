@@ -994,6 +994,14 @@ internal static class Program
             MissingAssetTests.Run();
             return;
         }
+        if (args is ["--project-archive"])
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
+                throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the project archive checks.");
+            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+            ProjectArchiveTests.Run();
+            return;
+        }
         if (args is ["--unknown-nodes"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

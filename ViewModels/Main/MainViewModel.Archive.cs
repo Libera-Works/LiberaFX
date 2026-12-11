@@ -41,10 +41,14 @@ public sealed partial class MainViewModel
         await _projectFiles.SaveAsync(stream, workspace);
         var bytes = stream.ToArray();
         var loaded = await ProjectDocumentReader.LoadAsync(new MemoryStream(bytes));
-        return ProjectArchive.Export(folder, projectName, bytes, loaded.Dependencies!, id =>
+        static GroupAsset? Optional(Func<GroupAsset> load)
         {
-            try { return GroupAssets.Load(id); }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or KeyNotFoundException or UnauthorizedAccessException or InvalidOperationException) { return null; }
-        });
+            try { return load(); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or KeyNotFoundException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { return null; }
+        }
+        return ProjectArchive.Export(folder, projectName, bytes, loaded.Dependencies!,
+            id => Optional(() => GroupAssets.Load(id)),
+            (id, revision) => Optional(() => GroupAssets.LoadRevision(id, revision)),
+            loaded.Graph);
     }
 }
