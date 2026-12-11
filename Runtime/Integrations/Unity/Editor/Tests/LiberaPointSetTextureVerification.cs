@@ -13,6 +13,8 @@ namespace LiberaFx.Unity.Editor
     /// every particle carries the texture's colour at its UV (u = x / 3 + 0.5, v = y / 3 + 0.5), bilinear between texel
     /// centres. gpu-point-set-texture.lfxp: the same on GPU particles. logo-morph.lfxp / gpu-logo-morph.lfxp (the
     /// CpuLogoMorph / GpuLogoMorph samples): after 3 s every particle is on logo B's disc with logo B's colours.
+    /// gpu-point-set-morph.lfxp (the GpuPointSetMorph sample): its Emission bursts 4,096 and only the sphere's 325
+    /// particles live; after 3 s all have arrived (orange).
     /// Fixtures: CommentImageSmokeTests --morph-color-fixtures DIR; set LIBERAFX_UNITY_MORPH_COLOR_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaPointSetTextureVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -181,14 +183,27 @@ namespace LiberaFx.Unity.Editor
                         stage = 3;
                         return;
                     }
-                    default:
+                    case 3:
                     {
                         if (elapsed < 3.6f) return;
-                        EditorApplication.update -= Check;
                         var particles = ReadGpu();
                         var onLogo = particles.Count(p => OnLogoB(p.Position, p.Color));
                         report += $"GPU logo alive {particles.Length}, {onLogo} on logo B\n";
                         Require(particles.Length == 64 && onLogo == 64, "Every GPU particle arrived on logo B with its colours: " + report);
+                        End();
+                        Begin("gpu-point-set-morph", true, false);
+                        stage = 4;
+                        return;
+                    }
+                    default:
+                    {
+                        // GpuPointSetMorph: the Emission burst spawns; one particle per sphere point (325) lives and has arrived.
+                        if (elapsed < 3.6f) return;
+                        EditorApplication.update -= Check;
+                        var particles = ReadGpu();
+                        var arrived = particles.Count(p => Mathf.Abs(p.Color.r - 1) < 1e-3f && Mathf.Abs(p.Color.g - .55f) < 1e-3f && Mathf.Abs(p.Color.b - .15f) < 1e-3f);
+                        report += $"GPU morph alive {particles.Length}, {arrived} arrived\n";
+                        Require(particles.Length == 325 && arrived == 325, "One GPU morph particle per sphere point arrived: " + report);
                         File.WriteAllText(ResultPath, report + "PASS: Unity morph colours match Unreal\n");
                         Finish(null);
                         return;

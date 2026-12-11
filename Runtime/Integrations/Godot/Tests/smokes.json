@@ -1088,6 +1088,10 @@
         {
           "from": "morph/gpu-logo-morph.lfxp",
           "to": "gpu-logo-morph.lfxp"
+        },
+        {
+          "from": "morph/gpu-point-set-morph.lfxp",
+          "to": "gpu-point-set-morph.lfxp"
         }
       ],
       "repoFiles": [],

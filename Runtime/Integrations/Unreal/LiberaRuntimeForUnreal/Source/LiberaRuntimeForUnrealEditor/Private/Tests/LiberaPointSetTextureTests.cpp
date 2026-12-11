@@ -21,7 +21,9 @@
 // 2 x 2 texture (rows top first: red, green / blue, white) and every particle must carry the texture's colour at its
 // UV (u = x / 3 + 0.5, v = y / 3 + 0.5), bilinear between texel centres. gpu-point-set-texture.lfxp: the same on GPU
 // particles. logo-morph.lfxp / gpu-logo-morph.lfxp (the CpuLogoMorph / GpuLogoMorph samples): after 3 s every particle
-// has arrived on logo B's disc with logo B's colours (Arrive Color reached Target Color).
+// has arrived on logo B's disc with logo B's colours (Arrive Color reached Target Color). gpu-point-set-morph.lfxp (the
+// GpuPointSetMorph sample): its Emission bursts 4,096 and only the sphere's 325 particles live; after 3 s all have
+// arrived (orange).
 // Fixtures: `CommentImageSmokeTests --morph-color-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPointSetTextureTest, "Libera.Runtime.PointSetTexture",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -109,7 +111,7 @@ void TextureStep(UWorld& world, ULiberaSpawnableComponent& effect, int32 steps)
     FlushRenderingCommands();
 }
 
-bool TextureReadGpu(FAutomationTestBase& test, ULiberaSpawnableComponent& effect, TArray<uint8>& particles)
+bool TextureReadGpu(FAutomationTestBase& test, ULiberaSpawnableComponent& effect, TArray<uint8>& particles, int32 count = 64)
 {
     ULiberaGpuEffectRuntime* runtime = nullptr;
     TArray<UObject*> objects;
@@ -117,7 +119,7 @@ bool TextureReadGpu(FAutomationTestBase& test, ULiberaSpawnableComponent& effect
     for (auto* object : objects)
         if (auto* candidate = Cast<ULiberaGpuEffectRuntime>(object); candidate && candidate->HasRuntimeState()) runtime = candidate;
     FString report;
-    if (!test.TestNotNull(TEXT("GPU runtime"), runtime) || !test.TestTrue(TEXT("GPU particle readback"), runtime->ReadParticlesForTest(64, particles, report)))
+    if (!test.TestNotNull(TEXT("GPU runtime"), runtime) || !test.TestTrue(TEXT("GPU particle readback"), runtime->ReadParticlesForTest(count, particles, report)))
     {
         test.AddInfo(report);
         return false;
@@ -275,6 +277,28 @@ bool FLiberaPointSetTextureTest::RunTest(const FString&)
     TestEqual(TEXT("Every GPU logo particle is alive"), alive, 64);
     TestEqual(TEXT("Every GPU particle arrived on logo B with its colours"), gpuOnLogo, 64);
     gpuLogo->Stop();
+
+    // GpuPointSetMorph: the Emission burst spawns; one particle per sphere point (325) lives and has arrived by 3 s.
+    auto* gpuMorph = TextureSpawn(*this, *world, FPaths::Combine(directory, TEXT("gpu-point-set-morph.lfxp")), true, nullptr);
+    if (!gpuMorph) return false;
+    TextureStep(*world, *gpuMorph, 181);
+    TestTrue(FString::Printf(TEXT("GPU morph no error (%s)"), *gpuMorph->LastError), gpuMorph->LastError.IsEmpty());
+    if (!TextureReadGpu(*this, *gpuMorph, particles, 4096)) return false;
+    alive = 0;
+    auto arrived = 0;
+    for (auto index = 0; index < 4096; ++index)
+    {
+        const auto* particle = reinterpret_cast<const float*>(particles.GetData() + index * 80);
+        uint32 flag = 0;
+        FMemory::Memcpy(&flag, particles.GetData() + index * 80 + 68, sizeof(flag));
+        if (flag == 0) continue;
+        ++alive;
+        arrived += FMath::Abs(particle[8] - 1) < 1e-3f && FMath::Abs(particle[9] - 0.55f) < 1e-3f && FMath::Abs(particle[10] - 0.15f) < 1e-3f ? 1 : 0;
+    }
+    AddInfo(FString::Printf(TEXT("GPU morph: %d alive, %d arrived"), alive, arrived));
+    TestEqual(TEXT("One GPU morph particle lives per sphere point"), alive, 325);
+    TestEqual(TEXT("Every GPU morph particle arrived (orange)"), arrived, 325);
+    gpuMorph->Stop();
     return !HasAnyErrors();
 }
 #endif

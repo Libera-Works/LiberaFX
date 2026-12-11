@@ -246,6 +246,10 @@ public static class MorphColorTests
         Write(directory, "logo-morph", logo, logo.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id);
         var gpuLogo = ParticleSamples.GpuLogoMorph(burst: 64, capacity: 64);
         Write(directory, "gpu-logo-morph", gpuLogo, gpuLogo.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id);
+        // The GpuPointSetMorph sample as shipped: its Emission bursts 4,096, particles past the sphere's 325 points get no life,
+        // and after 3 s the 325 that live have arrived (orange). Engines check that it spawns at all.
+        var gpuMorph = ParticleSamples.Create("GpuPointSetMorph");
+        Write(directory, "gpu-point-set-morph", gpuMorph, gpuMorph.Nodes.Single(node => node.Kind.Value == "GpuParticle").Id);
         // liberafx_morph_color_tests: logo A's rule reading the Engine Texture, and the procedural ring rule.
         File.WriteAllBytes(Path.Combine(directory, "point-texture.lfpa"),
             PointSetTable.Extract(cpu).Find(ParticleSamples.LogoFromPointSet)!.AttributeRule!);

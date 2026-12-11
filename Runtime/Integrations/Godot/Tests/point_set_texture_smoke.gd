@@ -5,7 +5,8 @@ extends SceneTree
 # 2 x 2 texture (rows top first: red, green / blue, white) and every particle must carry the texture's colour at its UV
 # (u = x / 3 + 0.5, v = y / 3 + 0.5), bilinear between texel centres. gpu-point-set-texture.lfxp: the same on GPU
 # particles. logo-morph.lfxp / gpu-logo-morph.lfxp (the CpuLogoMorph / GpuLogoMorph samples): after 3 s every particle
-# is on logo B's disc with logo B's colours.
+# is on logo B's disc with logo B's colours. gpu-point-set-morph.lfxp (the GpuPointSetMorph sample): its Emission bursts
+# 4,096 and only the sphere's 325 particles live; after 3 s all have arrived (orange).
 # Fixtures: CommentImageSmokeTests --morph-color-fixtures <dir>; copy the .lfxp and .node.txt files next to this script.
 # Needs a real RenderingDevice (not headless).
 
@@ -168,6 +169,22 @@ func run() -> void:
 	if not check(particles.size() == 64 and gpu_on_logo == 64, "Every GPU particle arrived on logo B with its colours"):
 		return
 	gpu_logo.stop()
+
+	# GpuPointSetMorph: the Emission burst spawns; one particle per sphere point (325) lives and has arrived.
+	var gpu_morph: Variant = spawn("res://gpu-point-set-morph.lfxp", true, false)
+	if gpu_morph == null:
+		return
+	await wait(3600)
+	particles = read_gpu(gpu_morph)
+	var arrived := 0
+	for item in particles:
+		var c: Color = item[1]
+		if absf(c.r - 1.0) < 1e-3 and absf(c.g - 0.55) < 1e-3 and absf(c.b - 0.15) < 1e-3:
+			arrived += 1
+	print("OBS: GPU morph alive ", particles.size(), ", ", arrived, " arrived")
+	if not check(particles.size() == 325 and arrived == 325, "One GPU morph particle per sphere point arrived"):
+		return
+	gpu_morph.stop()
 	print("PASS: Godot morph colours match Unreal")
 	quit(0)
 
