@@ -10,7 +10,7 @@
   "LiveGame.Targets": "更新するゲーム中の実インスタンスを選択",
   "LiveGame.Apply": "アクティブグラフを適用（再起動）",
   "LiveGame.Cancel": "要求をキャンセル",
-  "LiveGame.RestartNotice": "再起動により経過時間・既定値・状態をリセットします。対応するのは手動終了のルート描画・数値グラフのみです。子・寿命 Signal ・ゲーム I/O・GPU・状態移行は旧再生を置換せず拒否します。自動適用や切断時の破棄は行いません。",
+  "LiveGame.RestartNotice": "再起動により経過時間・既定値・状態をリセットします。対応するのは手動終了のルート描画・数値グラフのみです。子・On Start 以外の寿命 Signal ・ゲーム I/O・GPU・状態移行は旧再生を置換せず拒否します。自動適用や切断時の破棄は行いません。",
   "LiveGame.Offline": "未接続です。",
   "LiveGame.DebugClearing": "切断しました。Debug 描画だけの解除確認を待っています。通常のゲーム再生は継続します…",
   "LiveGame.DebugCleared": "切断し、Debug 描画の解除を確認しました。通常のゲーム再生は継続しています。",

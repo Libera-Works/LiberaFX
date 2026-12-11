@@ -25,13 +25,16 @@ public static class LiveGameGraphCompiler
         // Use the SAME package compiler/converter as saved .lfxp, not a bespoke
         // parameter patch or preview payload. Never mutate the source/history.
         var package = SpawnableGroupPackage.Compile(graph, options: options, resourceContext: resourceContext);
+        // The same rule as Core's validateLiveRestart (liberafx/host/LbLivePackage.h), checked here so the editor
+        // reports it before sending: On Start alone is kept (a Direct Draw lowers to a one-particle burst on start;
+        // the restarted instance fires it again), but not with templates it could spawn.
         if (package.HasDeferredSignals || package.HasChildDeferredSignals ||
-            package.OnStartNodeId is not null || package.OnDestroyNodeId is not null ||
+            (package.OnStartNodeId is not null && package.Templates.Count != 0) || package.OnDestroyNodeId is not null ||
             package.DestroyRoutes.Count != 0 ||
             package.SignalRoutes.Count != 0 || package.GameIoPorts.Count != 0 ||
-            !HasPureInstructions(package.ParentBytecode))
+            !IsCurrentProgram(package.ParentBytecode))
         {
-            throw new NotSupportedException("UnsupportedBinary: live Restart does not support lifecycle signals, destroy/signal routes, game I/O, or non-pure root curves.");
+            throw new NotSupportedException("UnsupportedBinary: live Restart does not support deferred signals, On Destroy, On Start with child templates, destroy/signal routes, game I/O, or another program format.");
         }
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
         if (bytes.Length > 16 * 1024 * 1024)
@@ -70,7 +73,9 @@ public static class LiveGameGraphCompiler
         return bytes;
     }
 
-    private static bool HasPureInstructions(byte[] bytecode)
+    // Core loads the root program with binding storage, so custom nodes (the built-in matrix and vector composers a
+    // Direct Draw's Draw Matrix uses) are accepted; only the program format must be the current one.
+    private static bool IsCurrentProgram(byte[] bytecode)
     {
         const int headerSize = 16;
         const int instructionSize = 256;
@@ -81,17 +86,6 @@ public static class LiveGameGraphCompiler
             return false;
         }
         var count = BinaryPrimitives.ReadInt32LittleEndian(bytecode.AsSpan(8));
-        if (count < 0 || count > (bytecode.Length - headerSize) / instructionSize)
-        {
-            return false;
-        }
-        for (var index = 0; index < count; index++)
-        {
-            if (bytecode[headerSize + index * instructionSize + 16] is < 1 or > 39)
-            {
-                return false;
-            }
-        }
-        return true;
+        return count >= 0 && count <= (bytecode.Length - headerSize) / instructionSize;
     }
 }
