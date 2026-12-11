@@ -8,6 +8,7 @@ An evidence-driven Agent Skill for independent, repeatable reviews of the LIBERA
 - `references/` — review dimensions, domain vocabulary, parity, lifecycle, QA, and adversarial protocols
 - `templates/review-report.md` — consistent report structure
 - `scripts/review-preflight.sh` — read-only Git/repository state capture
+- `scripts/review-preflight.ps1` — the same capture for PowerShell 7+ (Windows)
 
 ## Install for Codex
 
@@ -31,7 +32,7 @@ If the CLI supports the Agent Skills convention, install the directory in its do
 
 ## Safety
 
-This skill is review-only. It prohibits repository modifications. The preflight script reads Git metadata and repository directory names; it does not change files.
+This skill is review-only. It prohibits repository modifications. The preflight scripts read Git metadata and repository directory names; they do not change files.
 
 ## Recommended operating model
 

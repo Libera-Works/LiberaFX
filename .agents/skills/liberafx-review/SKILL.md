@@ -41,6 +41,7 @@ If the user does not specify a mode, infer it from the request. For a full revie
 
 ### Phase 0 — Establish review scope
 
+- Run `scripts/review-preflight.sh` (bash) or `scripts/review-preflight.ps1` (PowerShell 7+) from the repository to capture the state below in one step.
 - Inspect `git status --short --branch`, `git rev-parse HEAD`, branch name, and relevant diff/base range.
 - Record whether the checkout is dirty and whether uncommitted changes are included.
 - Confirm the requested target: HEAD, commit range, branch, PR, or named subsystem.
