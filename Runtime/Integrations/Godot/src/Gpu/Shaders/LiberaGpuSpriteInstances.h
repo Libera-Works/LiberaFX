@@ -267,9 +267,9 @@ void InstancesMain(uvec3 id)
         float(p.seedAlive.x >> 8u) / 16777215.0);
     bool valid = LiberaInstanceFinite(r0) && LiberaInstanceFinite(r1) && LiberaInstanceFinite(r2) &&
         LiberaInstanceFinite(color) && LiberaInstanceFinite(current) && LiberaInstanceFinite(next) &&
-        LiberaInstanceFinite(times) && LiberaInstanceFinite(ages);
 )LFX"
-R"LFX(    if (valid) LiberaGpuSpriteStore(i, r0, r1, r2, color, current, next, times, ages);
+R"LFX(        LiberaInstanceFinite(times) && LiberaInstanceFinite(ages);
+    if (valid) LiberaGpuSpriteStore(i, r0, r1, r2, color, current, next, times, ages);
     else LiberaGpuSpriteStore(i, zero, zero, zero, zero, zero, zero, zero, zero);
 }
 void main()
