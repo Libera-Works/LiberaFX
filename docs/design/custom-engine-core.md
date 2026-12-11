@@ -31,6 +31,30 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 | Camera views, Owner Matrix, owner discontinuities, QueueRejected retry, emission window | `host/LbFrameInputs.h`, `LbInteropFrameInputs.h` |
 | GPU program JSON (one scope: containers, manifest, render configuration) → checked payload, C++ and C ABI; Godot uses it | `gpu/LbGpuPayload.h`, `LbInteropGpuPayload.h`; `Core/LbGpuPayload*.cpp`; 316 fixture GPU scopes pass |
 
+## C ABI gaps 1–17 closed (#139, 2026-12-11)
+
+The audit below found 17 C++-only features. Each now has a C ABI with a native ctest (`Runtime/tests/Interop*Tests.cpp`):
+
+| # | Feature | C ABI |
+|---|---|---|
+| 1, 3 | Runtime custom nodes; all `SpawnableHostOptions` | `LbInteropCustomNodes.h` |
+| 2, 4 | `PreparedPlaybackCache` incl. `acquireCompatible`; `EffectWorldOptions` with an engine scheduler, stats | `LbInteropPlayback.h` |
+| 5, 6 | Ribbon adapter from a draw description; procedural resources, adapter and constant identity | `LbInteropAdapters.h` |
+| 7 | Live preview frames, cursor, dispatch, clock, invitation, live restart | `LbInteropPreview.h` |
+| 8 | Particle sprite animation | `LbInteropParticleSprite.h` |
+| 9, 10 | Render View rules; World Field consumer matrix | `LbInteropRenderViews.h` |
+| 11–13 | Fluid 2D / 3D plan, frame, constants, Fluid Field grid; fluid grid pool; Particle Field grid | `LbInteropFluid.h`, `LbInteropGpuLayout.h` |
+| 14, 15 | Execution debug hooks (all platforms); profiling hooks (standalone instances) | `LbInteropHooks.h` |
+| 16 | `profile::apply` onto the `_ex` options | `LbInteropProfile.h` |
+| 17 | GPU particle layout constants | `LbInteropGpuLayout.h` |
+
+Callbacks that run inside evaluation (custom nodes, debug and profiling hooks, the effect world's enqueue) are called
+with the library lock held and must not call back into the library; the others (preview dispatch, fluid grid pool)
+run on the caller's thread without it. Unity uses the prepared cache (shared simulation), sprite animation and the
+World Field consumer matrix through the C ABI. Its other C# copies (ribbon adapter, procedural, preview client,
+fluids, grid pool, Render View rules) are still to move. Item 10 was not a bug in Unity: it already wrote the
+consumer matrix for GPU particles (with a float inverse); it now calls Core's.
+
 ## C++ hooks without a C ABI (audit 2026-12-11)
 
 Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
@@ -42,7 +66,8 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
 - Gap closed: pool creation could not set the per-host limits (above).
 - Not exposed on purpose: `simulationWorkEstimate` (used inside the effect world's scheduler), the coordinator and
   journal internals behind `libera_spawnable_host_*_cpu_topology_*`, and the private `*Impl` methods.
-- Custom node registries reach the C ABI at build time (`LIBERAFX_PROJECT_NODE_SOURCES`), not through a call.
+- Custom node registries reach the C ABI at build time (`LIBERAFX_PROJECT_NODE_SOURCES`) and, since gap 1, at run
+  time through `libera_custom_nodes_register`.
 
 ## Rules Core applies to draw descriptions (decided 2026-12-11, posted on #139)
 

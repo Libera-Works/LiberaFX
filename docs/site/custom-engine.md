@@ -39,7 +39,20 @@ Core has two public surfaces:
 - **C++** (`Runtime/include/liberafx/`): `LbSpawnableHost.h`, `LbSpawnablePackage.h`, `LbRenderGraph.h`, `LbCpuParticles.h`, `LbRenderViews.h` and the helpers under `liberafx/host/`. The Unreal and Godot adapters use it. Choose it when your engine is C++.
 - **C ABI** (`LbInterop.h` and its companions `LbInteropPackage.h`, `LbInteropSession.h`, `LbInteropStatistics.h`, `LbInteropDrawVisibility.h`, `LbRibbonDraw.h`, `LbPostProcess.h`), exported by the shared library `liberafx_native`. The Unity adapter uses only this. Choose it for a managed or scripting host, or when you need a stable binary boundary. Every call returns a `LiberaResult`; handles are opaque 64-bit values; check `libera_abi_version` at startup.
 
-The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Point Set inputs, Fields, the Render Graph, sprite and ribbon helpers, post process and statistics. A few richer hooks (debug, shared simulation pools with options) exist only in C++.
+The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Point Set inputs, Fields, the Render Graph, sprite and ribbon helpers, post process and statistics. Since #139 it also covers what used to be C++ only, one companion header each:
+
+| Header | What it gives a C ABI adapter |
+|---|---|
+| `LbInteropCustomNodes.h` | runtime custom node registration (`libera_custom_nodes_register`) and every host option (`LiberaSpawnableHostOptions`, `libera_spawnable_host_create_ex`) |
+| `LbInteropPlayback.h` | the prepared playback cache (`libera_prepared_cache_*`, including compatible acquires) and effect world options with your engine's job system (`libera_effect_world_create_ex`, stats) |
+| `LbInteropAdapters.h` | ribbon geometry built from a draw description and a host (`libera_ribbon_adapter_*`), procedural resources and their constant identity (`libera_render_description_procedural*`, `libera_procedural_adapter_*`) |
+| `LbInteropPreview.h` | the live preview protocol: frames, sequence cursor, dispatch to your callbacks, preview clock, invitations, live restart check (`libera_preview_*`) |
+| `LbInteropParticleSprite.h` | sprite animation sampling, including the material flipbook channels (`libera_particle_sprite_animation_*`) |
+| `LbInteropRenderViews.h` | Render View rules (names, camera lists, stereo centre, same view) and the World Field consumer matrix (`libera_world_field_set_consumer_matrix`) |
+| `LbInteropFluid.h` | Fluid 2D / 3D plans, substeps, shader constants, the Fluid Field grid and the fluid grid pool |
+| `LbInteropGpuLayout.h` | GPU particle layout constants and the Particle Field grid |
+| `LbInteropHooks.h` | execution debug hooks on every platform and profiling markers |
+| `LbInteropProfile.h` | platform profiles, now also applied to the `_ex` creation options |
 
 ## Step 1: build Core
 
@@ -189,6 +202,7 @@ A practical bring-up order: Core tests → play a CPU sprite fixture → owner m
 
 These parts are not yet shared through Core, so a new adapter has to write them again. They are the first candidates to move into Core:
 
+- **Unity still carries C# copies** of the ribbon adapter, procedural resources, the live preview client and the Fluid 2D / 3D plans and grid pool. The C ABI now has all of them (Step 0); a new C ABI adapter should call it instead of copying Unity.
 - **GPU program JSON** (one scope's GPU containers, program manifest and render configuration: kernels, resources, renderer bindings, topology draws, fluids, generated draw bindings) is read and checked by Core: **`readGpuPayload`** (`liberafx/gpu/LbGpuPayload.h`) or **`libera_gpu_payload_read`** (`LbInteropGpuPayload.h`). Textures, materials and meshes stay identity strings for your engine to resolve. Godot uses it; the Unreal and Unity adapters still carry their own GPU program readers and are moving to it. Render configurations are described by Core (`describeRender`): Unreal reads them only through it; Unity and Godot still carry their own render configuration readers while they move to it.
 - **Handing draw order and bounds to the engine's sorter and culler** is engine code in each adapter. The rules behind them (the sort stack offset, the bounds box), camera views, owner discontinuities, the `QueueRejected` retry and the emission window are in Core (`FrameInputs`, `LbDrawPlacement.h`), and the three built-in adapters use them.
 - The Unreal build compiles Core through per-file wrappers. When you add a Core `.cpp`, add its wrapper too (the CMake build alone does not show a missing one); build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only breakage before the Unreal build does.

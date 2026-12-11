@@ -39,7 +39,20 @@ Core の公開面は 2 つです。
 - **C++**（`Runtime/include/liberafx/`）：`LbSpawnableHost.h`、`LbSpawnablePackage.h`、`LbRenderGraph.h`、`LbCpuParticles.h`、`LbRenderViews.h` と `liberafx/host/` 以下のヘルパー。Unreal と Godot のアダプターはこちらを使います。エンジンが C++ ならこちらです。
 - **C ABI**（`LbInterop.h` と、`LbInteropPackage.h`、`LbInteropSession.h`、`LbInteropStatistics.h`、`LbInteropDrawVisibility.h`、`LbRibbonDraw.h`、`LbPostProcess.h`）。共有ライブラリ `liberafx_native` が公開します。Unity のアダプターはこれだけを使います。マネージドやスクリプトのホスト、安定したバイナリ境界が必要なときはこちらです。どの呼び出しも `LiberaResult` を返し、ハンドルは不透明な 64 ビット値です。起動時に `libera_abi_version` を確認してください。
 
-C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パーティクルの読み出し、Point Set の入力、Field、Render Graph、スプライトとリボンのヘルパー、ポストプロセス、統計をカバーします。一部の拡張フック（デバッグ、オプション付きの共有シミュレーションプール）は C++ だけにあります。
+C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パーティクルの読み出し、Point Set の入力、Field、Render Graph、スプライトとリボンのヘルパー、ポストプロセス、統計をカバーします。#139 からは、以前は C++ にしかなかった機能も、それぞれ専用のヘッダーで使えます。
+
+| ヘッダー | C ABI のアダプターで使えるもの |
+|---|---|
+| `LbInteropCustomNodes.h` | 実行時のカスタムノード登録（`libera_custom_nodes_register`）と、ホストのすべてのオプション（`LiberaSpawnableHostOptions`、`libera_spawnable_host_create_ex`） |
+| `LbInteropPlayback.h` | 準備済み再生のキャッシュ（`libera_prepared_cache_*`。互換のホストの取得も含む）と、エンジンのジョブシステムを使う Effect World のオプション（`libera_effect_world_create_ex`、統計） |
+| `LbInteropAdapters.h` | 描画の記述とホストから作るリボンのジオメトリ（`libera_ribbon_adapter_*`）、プロシージャルのリソースと、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`） |
+| `LbInteropPreview.h` | ライブプレビューのプロトコル。フレーム、シーケンス、コールバックへの振り分け、プレビューの時計、招待、ライブ再起動の判定（`libera_preview_*`） |
+| `LbInteropParticleSprite.h` | スプライトアニメーションのサンプル。マテリアルのフリップブックのチャンネルも含む（`libera_particle_sprite_animation_*`） |
+| `LbInteropRenderViews.h` | Render View の規則（名前、カメラの一覧、ステレオの中心、同じビューの判定）と、World Field を使う側の行列（`libera_world_field_set_consumer_matrix`） |
+| `LbInteropFluid.h` | Fluid 2D / 3D のパスの計画、サブステップ、シェーダーの定数、Fluid Field の格子、Fluid のグリッドプール |
+| `LbInteropGpuLayout.h` | GPU パーティクルのレイアウトの定数と、Particle Field の格子 |
+| `LbInteropHooks.h` | どのプラットフォームでも使える実行デバッグのフックと、プロファイラーのマーカー |
+| `LbInteropProfile.h` | プラットフォームのプロファイル。`_ex` の作成オプションにも適用できます |
 
 ## ステップ 1：Core をビルドする
 
@@ -195,6 +208,7 @@ GPU プログラムの JSON は自分でパースしないでください。`rea
 
 次の部分はまだ Core で共通化されていないので、新しいアダプターでも書き直す必要があります。Core へ移す最初の候補です。
 
+- **Unity には、まだ C# の写し** があります。リボンのアダプター、プロシージャルのリソース、ライブプレビューのクライアント、Fluid 2D / 3D の計画とグリッドプールです。どれも今は C ABI にあるので（ステップ 0）、新しい C ABI のアダプターは Unity を写さずに C ABI を呼んでください。
 - **GPU プログラムの JSON**（スコープごとの GPU コンテナー、プログラムのマニフェスト、レンダー設定。カーネル、リソース、レンダラーの割り当て、トポロジーの描画、流体、生成テクスチャの割り当て）は Core が読み取って検査します。**`readGpuPayload`**（`liberafx/gpu/LbGpuPayload.h`）か **`libera_gpu_payload_read`**（`LbInteropGpuPayload.h`）を使ってください。テクスチャ、マテリアル、メッシュは識別子の文字列のままで、エンジン側で解決します。Godot はこれを使っています。Unreal と Unity のアダプターは、まだ自前の GPU プログラムの読み取りを持っていて、移行中です。レンダー設定は Core が記述します（`describeRender`）。Unreal はこれだけで読み、Unity と Godot は移行の途中なので、まだ自前のレンダー設定の読み取りを持っています。
 - **描画順とバウンズをエンジンの並べ替えとカリングに渡す部分** は、各アダプターのエンジン側のコードです。その元になる規則（並べるためのずらし、バウンズの箱）、カメラのビュー、持ち主の不連続、`QueueRejected` の再試行、発生の時間窓は Core にあり（`FrameInputs`、`LbDrawPlacement.h`）、組み込みの 3 つのアダプターもそれを使っています。
 - Unreal のビルドは、ファイルごとのラッパーで Core をコンパイルします。Core に `.cpp` を足したらラッパーも足してください（CMake のビルドだけでは足りないことに気づけません）。`-DLIBERAFX_CXX_STANDARD=20` でビルドすると、C++20 でだけ壊れる箇所を Unreal のビルドより先に見つけられます。
