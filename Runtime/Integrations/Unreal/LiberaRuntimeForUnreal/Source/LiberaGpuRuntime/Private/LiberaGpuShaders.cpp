@@ -3,6 +3,7 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuSceneDepth.h"
 #include "LiberaGpuPostProcess.h"
+#include "LiberaGpuParticleFieldReadback.h"
 
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuInterpreterCS, "/LiberaGpu/Private/LiberaGpuInterpreter.usf", "Simulate", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaSceneDepthLinearizeCS, "/LiberaGpu/Private/LiberaSceneDepth.usf", "Linearize", SF_Compute);
@@ -39,6 +40,8 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyCustomBuildCS, "/LiberaGpu/Private/Lib
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyDrawVS, "/LiberaGpu/Private/LiberaGpuTopologyDraw.usf", "TopologyVS", SF_Vertex);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyDrawPS, "/LiberaGpu/Private/LiberaGpuTopologyDraw.usf", "TopologyPS", SF_Pixel);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuFieldReduceCS, "/LiberaGpu/Private/LiberaGpuFieldReduce.usf", "Reduce", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuFieldGatherClearCS, "/LiberaGpu/Private/LiberaGpuFieldGather.usf", "Clear", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuFieldGatherCS, "/LiberaGpu/Private/LiberaGpuFieldGather.usf", "Gather", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DClearCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "Clear", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DInitializeWaterCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "InitializeWater", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DAdvectVelocityCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "AdvectVelocity", SF_Compute);

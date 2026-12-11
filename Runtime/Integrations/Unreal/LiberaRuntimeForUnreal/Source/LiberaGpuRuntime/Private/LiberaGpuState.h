@@ -333,6 +333,8 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TUniquePtr<FLiberaGpuFieldReadback> FieldReadback;
     // Fluid Field (field-kinds.md §7.1): a tagged fluid's coarse grid readback; null otherwise.
     TUniquePtr<FLiberaGpuFluidFieldReadback> FluidField;
+    // Particle Field (#120): one gather + readback per Field this program's particles feed.
+    TArray<TUniquePtr<FLiberaGpuParticleFieldReadback>> ParticleFields;
     // Fluid 3D (docs/design/fluid-3d.md); null for particles and Fluid 2D.
     TUniquePtr<FLiberaGpuFluid3D> Volume;
     bool bCanonicalSimulation = false;

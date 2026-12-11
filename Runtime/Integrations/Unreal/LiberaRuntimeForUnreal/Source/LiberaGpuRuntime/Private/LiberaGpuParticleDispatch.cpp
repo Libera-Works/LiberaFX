@@ -337,6 +337,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             AddLiberaGpuTopologyBuildPasses(graph, topology, particles, Capacity, frame.Time, *ProfileName);
         }
         if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, *ProfileName);
+        for (const auto& field : ParticleFields)
+            field->AddPasses(graph, particles, customData, Capacity, CustomFloatStride, *ProfileName);
     }
     if (resourceOwner->PhysicalBudget)
     {

@@ -783,15 +783,18 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
     FLiberaGpuFieldSource newFieldSource;
     if (!LiberaReadGpuFieldSource(root, newFieldSource, error)) return false;
     FLiberaGpuConstraints newConstraints;
+    TArray<FLiberaGpuParticleFieldGather> newParticleFields;
     {
         auto constraintStride = double{};
         (*metadata)->TryGetNumberField(TEXT("customFloatStride"), constraintStride);
-        if (!LiberaReadGpuConstraints(*metadata, FMath::IsFinite(constraintStride) && constraintStride > 0 && constraintStride < MAX_uint32 ? uint32(constraintStride) : 0u,
-            newConstraints, error)) return false;
+        const auto floatStride = FMath::IsFinite(constraintStride) && constraintStride > 0 && constraintStride < MAX_uint32 ? uint32(constraintStride) : 0u;
+        if (!LiberaReadGpuConstraints(*metadata, floatStride, newConstraints, error)) return false;
+        if (!LiberaReadGpuParticleFields(root, floatStride, newParticleFields, error)) return false;
     }
     Capacity = newCapacity;
     TopologyDraws = MoveTemp(newTopologyDraws);
     FieldSource = MoveTemp(newFieldSource);
+    ParticleFields = MoveTemp(newParticleFields);
     Constraints = newConstraints;
     AuthoredSpawnRate = static_cast<float>(newSpawnRate);
     bDynamicSpawnRate = dynamicSpawnRate;

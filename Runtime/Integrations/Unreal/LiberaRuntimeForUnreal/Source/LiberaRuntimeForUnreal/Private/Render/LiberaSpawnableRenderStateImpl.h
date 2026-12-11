@@ -586,6 +586,10 @@ struct FLiberaSpawnableRenderState::FImpl
     // Fluid Field sources (field-kinds.md §7.1): registered, seen this frame, holding a read-back grid.
     TSet<uint32> FluidFieldSources, FluidFieldSourcesSeen, FluidFieldSourcesWithFlow;
     bool PublishFluidField(ULiberaGpuEffectRuntime& gpu, uint32 source, const double* fieldDraw);
+    // Particle Field sources (#120): registered, seen this frame, holding a read-back grid.
+    TSet<uint32> ParticleFieldSources, ParticleFieldSourcesSeen, ParticleFieldSourcesWithCells;
+    bool PublishParticleFields(ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6], const double* fieldDraw);
+    void RetireParticleFieldSources();
     bool bGpuAdmissionClosed = false;
     bool bGpuFrameStaged = false;
     bool bGpuBoundaryOnlyStaged = false;

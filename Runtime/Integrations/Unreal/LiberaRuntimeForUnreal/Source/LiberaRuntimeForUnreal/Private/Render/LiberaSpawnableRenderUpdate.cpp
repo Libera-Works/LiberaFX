@@ -435,6 +435,13 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
                 if (!PublishFluidField(*gpu, FCrc::MemCrc32(key, sizeof(key)), fieldDraw)) return false;
             }
+            if (!instance->GpuRuntimeIsFluid[gpuIndex] && gpu->GetParticleFieldCount() > 0)
+            {
+                const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
+                const uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
+                    instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
+                if (!PublishParticleFields(*gpu, key, fieldDraw)) return false;
+            }
             if (!ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
                     instance->Container, instance->Id, drawTransform, connected))
                 return Fail(TEXT("GPU draw Matrix binding is invalid."));
@@ -516,6 +523,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     FluidFieldSources = FluidFieldSources.Intersect(FluidFieldSourcesSeen);
     FluidFieldSourcesWithFlow = FluidFieldSourcesWithFlow.Intersect(FluidFieldSourcesSeen);
     FluidFieldSourcesSeen.Reset();
+    RetireParticleFieldSources();
     bGpuBoundaryOnlyStaged = boundaryOnly;
     if (!ValidatePendingGpuDispatches())
     {

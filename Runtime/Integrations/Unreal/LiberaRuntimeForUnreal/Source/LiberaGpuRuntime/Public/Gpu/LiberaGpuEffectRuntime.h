@@ -15,6 +15,7 @@ class ULiberaGpuEffectAsset;
 struct FLiberaGpuState;
 struct FLiberaGpuFieldSource;
 struct FLiberaGpuFluidField;
+struct FLiberaGpuParticleFieldGather;
 struct FLiberaGpuFluid2DConfiguration;
 struct FLiberaGpuFluid3DConfiguration;
 struct FStreamableHandle;
@@ -123,6 +124,16 @@ public:
     bool GetFluidFieldBox(double boxMin[3], double boxSize[3]) const;
     void SetFluidFieldEnabled(bool enabled);
     bool ConsumeFluidField(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latencySteps);
+    // Particle Field (#120, docs/design/field-kinds.md §10.6): the Fields this program's particles feed (the asset's
+    // particleFields, in order). While enabled (the Field took the source in the last advance) each step gathers the
+    // particles into gather `index`'s grid on the GPU and queues an async readback; gridRows: simulation position ->
+    // grid coordinates (liberafx::particle_field::gridFromSimulation of the system's Draw Matrix). ConsumeParticleField
+    // returns the newest grid once (4 fixed-point words a cell, x fastest) and how many steps late it is.
+    int32 GetParticleFieldCount() const;
+    const FLiberaGpuParticleFieldGather* GetParticleField(int32 index) const;
+    void SetParticleFieldGather(int32 index, bool enabled, const float gridRows[12]);
+    bool ConsumeParticleField(int32 index, TArray<uint32>& cells, int32& latencySteps);
+    int32 GetParticleFieldDeliveries() const { return ParticleFieldDeliveries; }
     void QueueBurst(uint32 count);
     void ClearPendingBursts();
     /// GPU Model Renderer steps (flow IDs) of the current effect, in flow order.
@@ -238,6 +249,7 @@ private:
     int32 LastFieldPointCount = 0;
     int32 FieldPointDeliveries = 0;
     int32 FluidFieldDeliveries = 0;
+    int32 ParticleFieldDeliveries = 0;
     float LastFluidFieldSpeed = 0;
     TArray<double> LastFieldPoints;
     FMatrix44f DrawTransform = FMatrix44f::Identity;

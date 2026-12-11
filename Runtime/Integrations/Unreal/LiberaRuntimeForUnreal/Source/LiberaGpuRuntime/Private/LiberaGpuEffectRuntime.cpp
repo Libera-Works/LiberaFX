@@ -711,6 +711,8 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
             state->FieldReadback = MakeUnique<FLiberaGpuFieldReadback>();
             state->FieldReadback->Source = Effect->GetFieldSource();
         }
+        for (const auto& gather : Effect->GetParticleFields())
+            state->ParticleFields.Add(MakeUnique<FLiberaGpuParticleFieldReadback>(gather));
     }
     if (State)
     {

@@ -437,6 +437,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         }
         // W6-3: the cell table and its readback ring (GpuFieldReadback.OwnedBytes).
         if (asset->GetFieldSource().IsSource()) topologyBytes += (16 + uint64(asset->GetFieldSource().Slots) * 20) * 4;
+        // #120: each Particle Field's grid and its readback ring (GpuParticleFieldBinding.OwnedBytes).
+        for (const auto& gather : asset->GetParticleFields()) topologyBytes += uint64(gather.CellCount()) * 16 * 4;
         const auto requiredBytes = uint64(asset->GetCapacity()) * (80 + registers * 16) + packetBytes + topologyBytes;
         if (requiredBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU scope exceeds the 256 MiB budget."));

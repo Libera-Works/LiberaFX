@@ -476,6 +476,10 @@ public:
     ELiberaRuntimeResult SetFluidFieldSource(uint32 source, const TArray<FString>& tags, const double* domainToEffect,
         const double* boxMin, const double* boxSize, const uint32* dims, const float* cells);
     bool IsFluidFieldSourceCollected(uint32 source) const;
+    // Particle Field (#120): GPU particle system grid `source` for Field table row `field` (see
+    // SpawnableHost::setParticleFieldSource; dims: 3 counts, cells: 4 fixed-point words a cell); null cells remove it.
+    ELiberaRuntimeResult SetParticleFieldSource(uint32 source, uint32 field, const uint32* dims, const uint32* cells);
+    bool IsParticleFieldSourceCollected(uint32 source) const;
     // #92: the registered source's Draw Matrix (16 doubles, row-major, translation at 3/7/11, effect space;
     // null = identity): its points are captured into effect world through it.
     ELiberaRuntimeResult SetGpuFieldSourceDrawMatrix(uint32 source, const double* matrix);

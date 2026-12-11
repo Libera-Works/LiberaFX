@@ -182,6 +182,29 @@ class FJsonObject;
 // programs and Fluid 3D programs so both accept the same bounds.
 LIBERAGPURUNTIME_API bool LiberaReadGpuFieldSource(const TSharedPtr<FJsonObject>& owner, FLiberaGpuFieldSource& output, FString& error);
 
+// Particle Field (#120, docs/design/field-kinds.md §10.6): one Field this program's particles feed
+// (GpuProgramDelivery.ParticleFields). While the Field takes the source, the runtime gathers the particles into the
+// Field's grid on the GPU (LiberaGpuFieldGather.usf: fixed-point cloud-in-cell, 4 words a cell) and reads it back
+// asynchronously. BoxMin and Cell are in effect world; the pass maps simulation positions there through the
+// system's Draw Matrix (liberafx::particle_field::gridFromSimulation). Channel: 0 density, 1 velocity, 2 a custom
+// attribute (CustomOffset, its first word in CustomData; CustomWidth lanes).
+USTRUCT()
+struct FLiberaGpuParticleFieldGather
+{
+    GENERATED_BODY()
+    UPROPERTY() int32 Field = 0; // the Field table row
+    UPROPERTY() FVector BoxMin = FVector::ZeroVector;
+    UPROPERTY() double Cell = 0.5;
+    UPROPERTY() FIntVector Dims = FIntVector(1, 1, 1);
+    UPROPERTY() int32 Channel = 0;
+    UPROPERTY() int32 CustomOffset = 0;
+    UPROPERTY() int32 CustomWidth = 0;
+    int32 CellCount() const { return Dims.X * Dims.Y * Dims.Z; }
+};
+// Reads `owner.particleFields` when present; attribute lanes must fit the custom float stride.
+LIBERAGPURUNTIME_API bool LiberaReadGpuParticleFields(const TSharedPtr<FJsonObject>& owner, uint32 customFloatStride,
+    TArray<FLiberaGpuParticleFieldGather>& output, FString& error);
+
 // #108 stage 1: the program's constraint solver (metadata.constraints, docs/design/constraints.md). The runtime
 // dispatches LiberaGpuConstraint.usf: Begin after Spawn, then Solve Substeps x Iterations times and Finish after
 // Update. Offsets count custom words (CustomData, the custom float stride per particle).
@@ -333,6 +356,7 @@ public:
     const TArray<FLiberaGpuTextureBinding>& GetTextures() const { return Textures; }
     const TArray<FLiberaGpuTopologyDraw>& GetTopologyDraws() const { return TopologyDraws; }
     const FLiberaGpuFieldSource& GetFieldSource() const { return FieldSource; }
+    const TArray<FLiberaGpuParticleFieldGather>& GetParticleFields() const { return ParticleFields; }
     const FLiberaGpuConstraints& GetConstraints() const { return Constraints; }
     const FString& GetContentHash() const { return ContentHash; }
 
@@ -371,6 +395,9 @@ private:
 
     UPROPERTY()
     FLiberaGpuFieldSource FieldSource;
+
+    UPROPERTY()
+    TArray<FLiberaGpuParticleFieldGather> ParticleFields;
 
     UPROPERTY()
     FLiberaGpuConstraints Constraints;

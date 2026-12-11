@@ -174,6 +174,21 @@ bool ULiberaSpawnableComponent::IsFluidFieldSourceCollected(uint32 source) const
     return NativeHost && NativeHost->fluidFieldSourceCollected(source);
 }
 
+auto ULiberaSpawnableComponent::SetParticleFieldSource(uint32 source, uint32 field, const uint32* dims, const uint32* cells)
+    -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    return ToLiberaResult(NativeHost->setParticleFieldSource(source, field, dims, cells));
+}
+
+bool ULiberaSpawnableComponent::IsParticleFieldSourceCollected(uint32 source) const
+{
+    check(IsInGameThread());
+    return NativeHost && NativeHost->particleFieldSourceCollected(source);
+}
+
 auto ULiberaSpawnableComponent::ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
     SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const -> ELiberaRuntimeResult
 {
