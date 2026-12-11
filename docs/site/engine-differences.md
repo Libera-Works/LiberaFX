@@ -76,16 +76,18 @@ checked in all three engines.
 * **Render targets:** Unreal and Unity (built-in pipeline and URP with
   `LiberaFxPostProcessFeature`) draw CPU, GPU and Direct sprites with a
   Procedural or default material into their slot and run the Distortion
-  composite. Under a Render Texture target, Unreal draws Model and Ribbon
-  renderers and Engine Material sprites into the slot with their own material,
+  composite. Under a Render Texture target, Unreal draws Model, Ribbon and
+  Metaball renderers and Engine Material sprites into the slot with their own
+  material,
   unlit or translucent only (emissive to RGB, opacity to A; a lit opaque
   material, such as an engine mesh's default, draws nothing there, logged
   once); GPU particle Ribbons are still skipped (logged once).
   Unity draws them into the slot with their own material (the slot blend is
-  set on a material copy through its blend properties). Godot draws Model and
-  Ribbon renderers and Engine Material sprites into their slot through a layer
-  view (their own Godot materials; signed values and the depth test need
-  Forward+). Godot's Distortion composite needs Forward+ (on Mobile the slots
+  set on a material copy through its blend properties). Godot draws Model,
+  Metaball and Ribbon renderers and Engine Material sprites into their slot
+  through a layer view (their own Godot materials; signed values and the depth
+  test need Forward+; a lit material, such as the built-in metaball surface,
+  gets the scene's lights but no ambient light). Godot's Distortion composite needs Forward+ (on Mobile the slots
   are drawn but the composite is skipped). All three keep **InUse** slots
   while something draws into them. Framebuffer renderers draw as usual
   everywhere.

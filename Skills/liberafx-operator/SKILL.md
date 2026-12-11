@@ -455,20 +455,21 @@ and refreshes the graph context before the next shared message.
   Render Texture it writes its material's RGBA into the slot. Set the
   renderer node's hidden `renderTarget` parameter (`''` = Framebuffer, or a
   slot name) with `libera_graph_set_parameter`; in the UI use a Target card's
-  **+ Add Renderer** or **+ Add Target**. Sprite, Model and Ribbon cards take
-  both targets, Metaball only the Framebuffer. An unknown slot fails to
+  **+ Add Renderer** or **+ Add Target**. Sprite, Model, Metaball and Ribbon
+  cards take both targets. An unknown slot fails to
   compile. Slots blend Add, Max, Alpha or Multiply and clear `EveryFrame`
   (default) or `InUse` (kept while drawn into, cleared once when nothing
   draws). Engines: Unreal and Unity (built-in; URP with the Libera
   Fx Post Process Feature) draw CPU/GPU/Direct sprites with a Procedural or
-  default material into slots. Unreal also draws models, CPU/Direct ribbons
-  and Engine Material sprites there with their material (unlit or
+  default material into slots. Unreal also draws models, metaballs,
+  CPU/Direct ribbons and Engine Material sprites there with their material (unlit or
   translucent only: emissive to RGB, opacity to A; GPU particle ribbons are
   skipped). Unity draws them
   into slots with their own material (slot blend set through the material's
   blend properties). Godot also
-  draws Model/Ribbon renderers and Engine Material sprites into slots through
-  a per-camera layer view (their own materials; use unshaded ones; depth test
+  draws Model/Metaball/Ribbon renderers and Engine Material sprites into slots
+  through a per-camera layer view (their own materials; use unshaded ones, the
+  built-in metaball surface is lit and gets no ambient light there; depth test
   and signed values need Forward+; slots use visibility layers 21-28). A renderer may override its slot's blend with the parameter
   `targetBlend` (`''` = the slot's, or Add/Max/Alpha/Multiply; Inspector
   "Slot blend"; ignored under the Framebuffer). A fade: InUse slot + a

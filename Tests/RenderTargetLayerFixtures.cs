@@ -44,7 +44,7 @@ public static class RenderTargetLayerFixtures
     /// Writes slot-direct-model.lfxp (Direct Model Renderer, cube at (1, 2, 3)), slot-direct-ribbon.lfxp (Direct
     /// Ribbon Renderer), slot-gpu-model.lfxp (GPU Model Renderer, cube), slot-engine-material.lfxp (CPU Sprite
     /// Renderer with the Engine Material /Game/Materials/M_SlotLayer), every renderer under the Distortion slot.
-    /// Metaball renderers take the Framebuffer only (a compile error under a Render Texture target).
+    /// Metaball cards under the slot are in RenderTargetMeshFixtures (direct- and gpu-metaball-distortion.lfxp).
     /// </summary>
     public static void Write(string directory)
     {

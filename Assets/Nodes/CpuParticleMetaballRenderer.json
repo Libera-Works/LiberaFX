@@ -9,8 +9,8 @@
   "group": "Rendering",
   "rendererTarget": "Cpu",
   "rendererCards": {
-    "cpuParticle": { "name": "CPU Metaball Renderer", "displayNameKey": "Editor.Node.CpuParticleMetaballRenderer" },
-    "directDraw": { "name": "Direct Metaball Renderer", "displayNameKey": "DirectDraw.Renderer.CpuParticleMetaballRenderer" }
+    "cpuParticle": { "name": "CPU Metaball Renderer", "displayNameKey": "Editor.Node.CpuParticleMetaballRenderer", "targets": ["framebuffer", "renderTexture"] },
+    "directDraw": { "name": "Direct Metaball Renderer", "displayNameKey": "DirectDraw.Renderer.CpuParticleMetaballRenderer", "targets": ["framebuffer", "renderTexture"] }
   },
   "portType": "Float",
   "portCategory": "Parameter",

@@ -117,8 +117,8 @@ public static class RenderTargetTests
         Write("framebuffer-default.lfxp", CpuSample(out _, null, material: false));
         foreach (var file in new[] { "cpu-distortion.lfxp", "gpu-distortion.lfxp", "direct-distortion.lfxp", "framebuffer-default.lfxp" })
             Require(new FileInfo(Path.Combine(directory, file)).Length > 0, $"{file} was written.");
-        RenderTargetLayerFixtures.Write(directory); // #132: models, ribbons, metaballs, Engine Materials under the slot
-        // R4 (#132): models, ribbons and Engine Material sprites under the Distortion slot.
+        RenderTargetLayerFixtures.Write(directory); // #132: models, ribbons, Engine Materials under the slot (Godot layers)
+        // R4 (#132): models, ribbons, metaballs and Engine Material sprites under the Distortion slot.
         RenderTargetMeshFixtures.Write(directory);
     }
 
@@ -133,6 +133,7 @@ public static class RenderTargetTests
             Cpu();
             Direct();
             Gpu();
+            Metaballs();
             NoTargets();
             UnknownSlot();
             OutputMapping();
@@ -227,7 +228,8 @@ public static class RenderTargetTests
             RenderTargets.Card(RenderTargets.Framebuffer) is { Removable: true, PicksSlot: false } &&
             RenderTargets.Card(RenderTargets.RenderTexture) is { Removable: true, PicksSlot: true },
             "Target cards come from Assets/RenderTargets: Framebuffer and Render Texture (picks a slot), both removable.");
-        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "CpuParticleModelDraw", "RibbonDraw", "GpuParticleSpriteRenderer", "GpuParticleModelRenderer" })
+        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", "RibbonDraw",
+                     "GpuParticleSpriteRenderer", "GpuParticleModelRenderer", "GpuParticleMetaballRenderer" })
         {
             var definition = Definition(typeName);
             Require(definition.RendererCards!.Values.All(card => card.Accepts(RenderTargets.Framebuffer) && card.Accepts(RenderTargets.RenderTexture)),
@@ -235,9 +237,9 @@ public static class RenderTargetTests
             Require(definition.Parameters.Single(p => p.Id == RenderTargets.ParameterId) is { Hidden: true, Type: "string" },
                 $"{typeName} has the hidden renderTarget parameter.");
         }
-        foreach (var definition in GraphNodeDefinition.All.Where(item => item.RendererCards is { Count: > 0 } && item.TypeName.Contains("Metaball")))
-            Require(definition.RendererCards!.Values.All(card => card.Accepts(RenderTargets.Framebuffer) && !card.Accepts(RenderTargets.RenderTexture)),
-                $"{definition.TypeName} draws into the Framebuffer only.");
+        // A card without a targets list sits under the Framebuffer only.
+        Require(new RendererCard("Project renderer", null) is var bare && bare.Accepts(RenderTargets.Framebuffer) &&
+            !bare.Accepts(RenderTargets.RenderTexture), "A card without rendererCards.*.targets takes the Framebuffer only.");
     }
 
     private static void Menus()
@@ -248,8 +250,8 @@ public static class RenderTargetTests
         {
             var framebuffer = RendererCardContext.Offered(all, context, Label, RenderTargets.Framebuffer);
             var texture = RendererCardContext.Offered(all, context, Label, RenderTargets.RenderTexture);
-            Require(texture.Count > 0 && texture.All(framebuffer.Contains) && texture.All(def => !def.TypeName.Contains("Metaball")),
-                $"{context}: a Render Texture target offers a subset of the Framebuffer's renderers, no Metaball.");
+            Require(texture.Count > 0 && texture.All(framebuffer.Contains) && texture.Any(def => def.TypeName.Contains("Metaball")),
+                $"{context}: a Render Texture target offers a subset of the Framebuffer's renderers, Metaball included (#132).");
             Require(framebuffer.Any(def => def.TypeName.Contains("Sprite")) && texture.Any(def => def.TypeName.Contains("Sprite")) &&
                 texture.Any(def => CpuParticleSchema.IsRibbonRenderer(def.Kind)),
                 $"{context}: both targets offer a sprite and a ribbon.");
@@ -258,9 +260,9 @@ public static class RenderTargetTests
         }
         var gpu = GpuWorkspaceView.OfferedRenderers(RenderTargets.RenderTexture).Select(def => def.TypeName).ToArray();
         Require(gpu.Contains("GpuParticleSpriteRenderer") && gpu.Contains("GpuParticleModelRenderer") && gpu.Contains("RibbonDraw") &&
-            !gpu.Any(name => name.Contains("Metaball")) &&
+            gpu.Contains("GpuParticleMetaballRenderer") &&
             GpuWorkspaceView.OfferedRenderers(RenderTargets.Framebuffer).Any(def => def.TypeName.Contains("Metaball")),
-            "GPU Target cards: Sprite / Model / Ribbon under a Render Texture, Metaball under the Framebuffer: " + string.Join(", ", gpu));
+            "GPU Target cards: Sprite / Model / Metaball / Ribbon under both targets: " + string.Join(", ", gpu));
 
         // Target card text and + Add Target.
         var text = LocalizationService.Shared;
@@ -369,6 +371,37 @@ public static class RenderTargetTests
             "A default GPU sprite binding");
     }
 
+    // #132: CPU and GPU Metaball cards under a Render Texture target carry the slot like every other renderer.
+    private static void Metaballs()
+    {
+        var cpu = MetaballRendererTests.CpuSample(out var system);
+        cpu = cpu with
+        {
+            Nodes = cpu.Nodes.Select(node => node.Id != system.Id ? node : node with { ChildGraph = Targeted(node.ChildGraph!, Slot) }).ToArray()
+        };
+        var render = Render(cpu);
+        var item = render.GetProperty("cpuParticles").EnumerateArray().Single(entry => entry.GetProperty("nodeId").GetGuid() == system.Id);
+        Require(item.GetProperty("kind").GetString() == "metaball", "The CPU metaball payload keeps its kind under a slot.");
+        RequireTarget(item, Slot, "A CPU metaball under the Distortion target");
+        Require(render.GetProperty(RenderTargetCompilation.SlotsProperty)[0].GetString() == Slot, "A CPU metaball lists its slot.");
+
+        var gpu = MetaballRendererTests.GpuSample(out var gpuNode);
+        gpu = gpu with
+        {
+            Nodes = gpu.Nodes.Select(node => node.Id != gpuNode.Id ? node : node with
+            {
+                ChildGraph = node.ChildGraph! with
+                {
+                    Nodes = node.ChildGraph.Nodes.Select(child => GpuRenderGraph.IsRenderer(child.Kind) ? WithTarget(child, Slot) : child).ToArray()
+                }
+            }).ToArray()
+        };
+        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(gpu).RootGpuPrograms);
+        var binding = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings").EnumerateArray().Single();
+        Require(binding.GetProperty("renderer").GetString() == "builtin:metaball", "The GPU metaball binding keeps its renderer under a slot.");
+        RequireTarget(binding, Slot, "A GPU metaball binding under the Distortion target");
+    }
+
     // A place with no Targets (no renderers) draws nothing; it is not an error (it may only write Fields).
     private static void NoTargets()
     {
@@ -410,11 +443,14 @@ public static class RenderTargetTests
             "A GPU renderer drawing into an unknown slot");
         RequireRejected(() => SpawnableGroupPackage.Compile(DirectSample(out _, "Missing")), "which this project does not define",
             "A Direct Draw renderer drawing into an unknown slot");
-        // A renderer whose card cannot take a Render Texture (Metaball) is rejected under one.
-        var metaball = GraphNodeDefinition.All.First(def => def.TypeName.Contains("Metaball") && def.RendererCards is { Count: > 0 });
-        var node = new GraphNodeSnapshot(Guid.NewGuid(), metaball.Kind, metaball.Name, 0, 0, metaball.PortType, metaball.PortCategory,
-            Parameters: [TargetParameter(Slot)]);
-        RequireRejected(() => RenderTargets.Resolve(node), "Framebuffer", "A Metaball under a Render Texture");
+        // Metaball cards take a Render Texture (#132): the slot reaches the payload like any renderer's.
+        foreach (var metaball in GraphNodeDefinition.All.Where(def => def.TypeName.Contains("Metaball") && def.RendererCards is { Count: > 0 }))
+        {
+            var node = new GraphNodeSnapshot(Guid.NewGuid(), metaball.Kind, metaball.Name, 0, 0, metaball.PortType, metaball.PortCategory,
+                Parameters: [TargetParameter(Slot)]);
+            Require(RenderTargets.Resolve(node) is { Kind: RenderTargets.RenderTexture, Slot: Slot },
+                $"{metaball.TypeName} under a Render Texture resolves to the slot.");
+        }
         // A slot removed from the project list fails the next compile.
         RenderTargets.Current = [RenderTargets.DefaultSlots[0] with { Name = "Other" }];
         try

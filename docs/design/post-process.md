@@ -279,10 +279,11 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   the opaque and the transparent pass, and copies the linear pre-tonemap colour after the transparent pass. The
   main slot pass composites the layer once per slot (blend of the first layer renderer, at its order; all-zero
   texels discarded). Limits: in-layer blending is the materials' own; lit materials get lights but no ambient;
-  depth test and signed values need Forward+; materials with the depth test off ignore it. Metaballs stay
-  Framebuffer-only (compile error under a Render Texture target), though the runtime would layer them too.
+  depth test and signed values need Forward+; materials with the depth test off ignore it. CPU, Direct and GPU
+  metaball surfaces take the same layer (their instance / MultiMesh node on the slot's layer).
   Test: `render_target_smoke.gd` with `slot-direct-model`, `slot-direct-ribbon`, `slot-gpu-model`,
-  `slot-engine-material` (`--render-target-fixtures`).
+  `slot-engine-material`, `direct-metaball-distortion`, `gpu-metaball-distortion` (`--render-target-fixtures`; the
+  metaball runs add a directional light, as the built-in surface is lit and the layer view has no ambient light).
   Unity done (#132): `LiberaFxRenderTargetDraw` is the per-slot registry (sprites and the new
   `LiberaFxRenderTargetMeshDraw`). Renderer submissions (CPU / Direct models, ribbons, metaballs, Engine Material
   sprites), GPU models, GPU metaballs, GPU Engine Material sprites and GPU topology ribbons under a Render Texture
@@ -292,9 +293,9 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   depth-test. The slot or override blend is set on a cached material copy through whichever of `_BlendOp`,
   `_SrcBlend`, `_DstBlend` (and `_Libera*` / alpha variants) exist; a fixed-blend shader keeps its own blend, and
   the shader's own ZTest is used. `LiberaProcedural`, `LiberaMetaball`, `LiberaSprite` and `GpuTopologyDraw`
-  (blend `dynamic`) expose these properties. Metaball cards stay Framebuffer-only in the editor; the runtime
-  path is tested with a hand-made submission. Test: `LiberaRenderTargetVerification.Run` (mesh slot checks plus
-  the model, GPU model, ribbon and Engine Material sprite fixtures from `--render-target-fixtures`).
+  (blend `dynamic`) expose these properties. Test: `LiberaRenderTargetVerification.Run` (mesh slot checks with a
+  hand-made `Libera/Metaball` submission, plus the model, GPU model, ribbon, Engine Material sprite and Direct / GPU
+  metaball fixtures from `--render-target-fixtures`).
   Unreal done (#132): a native primitive whose placement names a slot (`FLiberaDrawPlacement::Slot`) stays in the
   scene (GPU Scene instances, mesh gathering) but out of every scene pass (main, depth, shadows, captures, ray
   tracing) and registers a mesh source with the world's registry (`LiberaNativeRenderTargets`). Static proxies (CPU /
@@ -308,7 +309,15 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   none, so the slot clears once and the consumer stops (views without a view state behave as Every Frame);
   `SetLiberaRenderTargetSlots` replaces the slot list (tests). GPU Ribbon Draws (global-shader topology pass) are
   still skipped with one log line. Test: `Libera.Runtime.RenderTargets` (the `--render-target-fixtures` mesh
-  fixtures, host bindings to an unlit material, and an In Use run).
+  fixtures, host bindings to an unlit material, the Direct / GPU metaball fixtures with the built-in unlit surface,
+  and an In Use run).
+  Metaball cards under a Render Texture target (#132, decided 2026-12-11): `CpuParticleMetaballRenderer` (CPU and
+  Direct cards) and `GpuParticleMetaballRenderer` declare `targets: [framebuffer, renderTexture]`, so + Add Renderer
+  and + Add Target offer them under a slot and `RenderTargets.Resolve` accepts them. The compiler already wrote the
+  `target` of CPU metaball payloads and GPU `builtin:metaball` bindings, and all three engines already routed
+  them (Unreal: the dynamic proxy's batches; Unity: `LiberaFxRenderTargetMeshDraw`; Godot: the layer view). Fixtures
+  `direct-metaball-distortion.lfxp` (the DirectMetaball sample at (1, 2, 3)) and `gpu-metaball-distortion.lfxp`
+  (`RenderTargetMeshFixtures`), checked by `--render-targets` and each engine's slot test.
   Samples done (#132, `Services/Samples/ParticleSamples.RenderTargets.cs`): `DistortionShockwave` (a CPU particle,
   one quad every 2 s, Render Graph grows the quad and fades alpha, `builtin:distortion-ring`) and
   `DistortionTrailFade` (a Direct Draw ring orbiting the owner, Strength `0.05 × (1 − f)`, plus a Direct Draw fade

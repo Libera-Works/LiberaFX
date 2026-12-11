@@ -33,7 +33,8 @@ namespace LiberaFx.Unity.Editor
         const string UrpKey = "LiberaRenderTargetVerification.Urp";
         const int Size = 256;
         static readonly string[] Names = { "framebuffer-default", "cpu-distortion", "gpu-distortion", "direct-distortion",
-            "direct-model-distortion", "gpu-model-distortion", "direct-ribbon-distortion", "cpu-engine-distortion" };
+            "direct-model-distortion", "gpu-model-distortion", "direct-ribbon-distortion", "cpu-engine-distortion",
+            "direct-metaball-distortion", "gpu-metaball-distortion" };
         static readonly List<string> failures = new List<string>();
         static readonly List<GameObject> stripes = new List<GameObject>();
         static LiberaFxSpawnableComponent effect;

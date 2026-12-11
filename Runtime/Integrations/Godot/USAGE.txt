@@ -384,13 +384,14 @@ is_render_target_bound, get_slot_names and get_unbound_slots_in_use. A game
 texture is a RenderingDevice texture with sampling and colour attachment usage;
 it is drawn at its own size. A player with slot draws adds LiberaPostProcessEffect
 to its camera's compositor; the effect draws the slots after transparency and
-feeds the Distortion slot to the composite (Forward+ only). Models, ribbons and
-Engine Material sprites under a Render Texture target (#132) draw with their own
+feeds the Distortion slot to the composite (Forward+ only). Models, metaballs,
+ribbons and Engine Material sprites under a Render Texture target (#132) draw with their own
 materials through a layer view per camera and slot: their instances sit on the
 slot's visibility layer (layers 21-28; keep them out of your cameras' cull
 masks), a hidden viewport with the camera's view renders that layer before the
-main view, and the slot pass blends it into the slot. Use unshaded materials;
-the depth test (previous frame's depth) and signed values need Forward+.
+main view, and the slot pass blends it into the slot. Use unshaded materials
+(lit ones, such as the built-in metaball surface, get the scene's lights but no
+ambient light); the depth test (previous frame's depth) and signed values need Forward+.
 Smoke: Tests\render_target_smoke.gd
 (fixtures: CommentImageSmokeTests --render-target-fixtures <dir>).
 

@@ -12,6 +12,9 @@ extends SceneTree
 # Direct ribbon, a GPU model and an Engine Material sprite under the Distortion target. Godot draws them with their own
 # materials into the slot's layer view; the slot texels (game texture) must hold their values, signed ones included,
 # nothing may draw into the scene, and on Forward+ an opaque quad in front of the effect must hide it from the slot.
+# direct-metaball-distortion and gpu-metaball-distortion.lfxp (RenderTargetMeshFixtures) put a Direct and a GPU Metaball
+# card under the slot with the built-in surface, which is lit: their scene gets a directional light (the layer view has
+# no ambient light), and the same layer checks apply.
 # Needs a real window (GPU sprites); set LIBERAFX_PIXEL_ARTIFACTS to keep the captures.
 const SIZE := Vector2i(256, 256)
 const SLOT := "Distortion"
@@ -43,13 +46,14 @@ func run() -> void:
 			return
 		if not await distortion(name, false):
 			return
-	for name in ["slot-direct-model", "slot-direct-ribbon", "slot-gpu-model", "slot-engine-material"]:
+	for name in ["slot-direct-model", "slot-direct-ribbon", "slot-gpu-model", "slot-engine-material",
+			"direct-metaball-distortion", "gpu-metaball-distortion"]:
 		if not await layer(name, false):
 			return
 	if RenderingServer.get_current_rendering_method() == "forward_plus" and not await layer("slot-direct-model", true):
 		return
 	print("PASS: Godot draws sprites under a Render Texture target into the slot and composites the distortion")
-	print("PASS: Godot draws models, ribbons and Engine Material sprites under a Render Texture target through the slot's layer")
+	print("PASS: Godot draws models, ribbons, metaballs and Engine Material sprites under a Render Texture target through the slot's layer")
 	quit(0)
 
 
@@ -169,6 +173,10 @@ func layer(name: String, occluded: bool) -> bool:
 		cover.material_override = grey
 		cover.position = Vector3(0, 0, 10)
 		scene.viewport.add_child(cover)
+	if name.contains("metaball"):
+		# The built-in metaball surface is lit; the light looks along -z, at the faces the camera sees.
+		var light := DirectionalLight3D.new()
+		scene.viewport.add_child(light)
 	var rd := RenderingServer.get_rendering_device()
 	var format := RDTextureFormat.new()
 	format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT

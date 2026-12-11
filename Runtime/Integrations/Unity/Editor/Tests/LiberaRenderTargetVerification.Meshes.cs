@@ -10,7 +10,8 @@ namespace LiberaFx.Unity.Editor
     // Libera/Procedural quads (the CPU model / ribbon / metaball procedural material) with the slot blend and per-renderer
     // overrides in target.order, mixed with a sprite in the same slot, the depth test against the opaque cube, and a
     // Libera/Metaball surface (the metaball default material); none of them may reach the scene colour. The packages
-    // (Names: direct-model-, gpu-model-, direct-ribbon- and cpu-engine-distortion) bind their engine assets here.
+    // (Names: direct-model-, gpu-model-, direct-ribbon- and cpu-engine-distortion) bind their engine assets here; the
+    // metaball packages (direct- and gpu-metaball-distortion) draw the built-in Libera/Metaball surface and need none.
     public static partial class LiberaRenderTargetVerification
     {
         const string CubeIdentity = "/Engine/BasicShapes/Cube.Cube";

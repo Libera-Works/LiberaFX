@@ -2157,7 +2157,7 @@
       "id": "render-targets",
       "title": "Render Targets",
       "group": "render",
-      "summary": "Project render target slots, Target cards above CPU / GPU / Direct Draw renderers, the per-renderer target in packages, the Procedural Material RGBA output mapping, the builtin:distortion-ring preset, and Unreal, Godot and Unity slot drawing (sprites into slots; in Unity also models, ribbons, metaballs and Engine Material sprites; slot registry and settings, distortion composite input).",
+      "summary": "Project render target slots, Target cards above CPU / GPU / Direct Draw renderers (Sprite, Model, Metaball and Ribbon cards take a Render Texture target), the per-renderer target in packages, the Procedural Material RGBA output mapping, the builtin:distortion-ring preset, and Unreal, Godot and Unity slot drawing (sprites into slots; models, ribbons, metaballs and Engine Material sprites with their own materials; slot registry and settings, distortion composite input).",
       "paths": [
         "Assets/RenderTargets/**",
         "Models/Graph/RenderTargets.cs",
@@ -2200,9 +2200,10 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderTargets.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderTargetRegistry.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderTargets.cpp",
-        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaRenderTargetTests.cpp"
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaRenderTargetTests.cpp",
+        "Tests/RenderTargetLayerFixtures.cs"
       ],
-      "dependsOn": ["post-process", "render-graph", "cpu-particles", "gpu-particles", "direct-draw", "procedural-resources", "shader-sdk"],
+      "dependsOn": ["post-process", "render-graph", "cpu-particles", "gpu-particles", "direct-draw", "procedural-resources", "shader-sdk", "metaball"],
       "tests": {
         "dotnet": ["--render-targets"],
         "unreal": ["Libera.Runtime.RenderTargets"],

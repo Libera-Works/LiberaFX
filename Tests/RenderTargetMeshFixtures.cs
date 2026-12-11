@@ -10,6 +10,8 @@ namespace LiberaFx.Tests;
 //   gpu-model-distortion.lfxp     the default GPU particle drawn by a GPU Model Renderer (the engine cube)
 //   direct-ribbon-distortion.lfxp a Direct Draw at (1, 2, 3) with a camera-facing Ribbon card over a Ribbon Point List
 //   cpu-engine-distortion.lfxp    the default CPU particle whose sprite draws with an Engine Material (EngineMaterialPath)
+//   direct-metaball-distortion.lfxp the DirectMetaball sample (one 0.65 m droplet) moved to (1, 2, 3), built-in surface
+//   gpu-metaball-distortion.lfxp  a GPU particle drawn by a GPU Metaball Renderer, built-in surface
 // Every renderer sits under the Distortion slot only, so nothing may reach the scene colour.
 public static class RenderTargetMeshFixtures
 {
@@ -17,7 +19,8 @@ public static class RenderTargetMeshFixtures
     private const string Slot = "Distortion";
 
     public static readonly string[] Files =
-        ["direct-model-distortion.lfxp", "gpu-model-distortion.lfxp", "direct-ribbon-distortion.lfxp", "cpu-engine-distortion.lfxp"];
+        ["direct-model-distortion.lfxp", "gpu-model-distortion.lfxp", "direct-ribbon-distortion.lfxp", "cpu-engine-distortion.lfxp",
+         "direct-metaball-distortion.lfxp", "gpu-metaball-distortion.lfxp"];
 
     public static void Write(string directory)
     {
@@ -30,6 +33,10 @@ public static class RenderTargetMeshFixtures
         var ribbon = DirectDrawTests.Sample(out var ribbonDraw, "ribbon");
         Save(Files[2], Replace(ribbon, ribbonDraw.Id, node => Targeted(node, CpuParticleSchema.IsRibbonRenderer, facing: true)));
         Save(Files[3], EngineSprite());
+        // #132: Metaball cards under the slot (their surfaces draw with the built-in metaball material).
+        Save(Files[4], DirectMetaball());
+        var metaball = MetaballRendererTests.GpuSample(out var metaballNode);
+        Save(Files[5], Replace(metaball, metaballNode.Id, node => Targeted(node, GpuRenderGraph.IsRenderer)));
         foreach (var file in Files)
             if (new FileInfo(Path.Combine(directory, file)).Length == 0) throw new InvalidOperationException($"{file} was not written.");
     }
@@ -47,6 +54,27 @@ public static class RenderTargetMeshFixtures
             definition.PortCategory, Parameters: [new("materialSchema", "string", JsonSerializer.SerializeToElement(
                 RenderNodeSchema.EncodeMaterials([new(0, EngineMaterialPath, "M_SlotSprite", [])])))]);
         return new([material, system], [new(material.Id, system.Id, CpuParticleSchema.PortId(input.Id), "value")]) { AutoDestroyWhenIdle = false };
+    }
+
+    // The DirectMetaball sample with its Direct Draw at (1, 2, 3) (as the other Direct fixtures) and its card under the slot.
+    private static GraphSnapshot DirectMetaball()
+    {
+        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("DirectMetaball");
+        var draw = sample.Nodes.Single(node => node.Kind == DirectDrawSchema.Kind);
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "MatrixCompose");
+        // Translation (1, 2, 3) in each row's w: the Draw Matrix maps column vectors.
+        var matrix = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Draw at (1, 2, 3)", 80, 80, definition.PortType,
+            definition.PortCategory, Parameters:
+            [new("row0", "vector4", JsonSerializer.SerializeToElement(new double[] { 1, 0, 0, 1 })),
+                new("row1", "vector4", JsonSerializer.SerializeToElement(new double[] { 0, 1, 0, 2 })),
+                new("row2", "vector4", JsonSerializer.SerializeToElement(new double[] { 0, 0, 1, 3 }))]);
+        var graph = sample with
+        {
+            Nodes = [matrix, .. sample.Nodes],
+            Connections = [.. sample.Connections.Where(edge => edge.TargetNodeId != draw.Id || edge.TargetPortId != "drawMatrix"),
+                new(matrix.Id, draw.Id, "drawMatrix", "value")]
+        };
+        return Replace(graph, draw.Id, node => Targeted(node, CpuParticleSchema.IsRenderer));
     }
 
     private static GraphSnapshot Replace(GraphSnapshot graph, Guid id, Func<GraphNodeSnapshot, GraphNodeSnapshot> change) => graph with

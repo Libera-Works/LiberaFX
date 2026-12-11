@@ -33,8 +33,8 @@ Target: Render Texture “Distortion”
 ```
 
 - Each Target card has its own **+ Add Renderer**. It offers only the
-  renderers that Target can take: Sprite, Model and Ribbon under any Target,
-  Metaball under the Framebuffer only.
+  renderers that Target can take. Sprite, Model, Metaball and Ribbon cards go
+  under any Target.
 - **+ Add Target** at the bottom adds a target: pick **Framebuffer** or a
   Render Texture slot, then the first renderer under it. A particle or Direct
   Draw has at most one Framebuffer target and one target per slot, so the menu
@@ -168,8 +168,9 @@ also lists the slot names its renderers use (`renderTargetSlots`). See
 ## Engine support
 
 **Unreal** draws into slots: CPU, GPU and Direct Sprite Renderers with a
-Procedural Material or the default sprite material, Model Renderers (CPU,
-GPU, Direct), CPU and Direct Ribbons, and sprites with an Engine Material.
+Procedural Material or the default sprite material, Model and Metaball
+Renderers (CPU, GPU, Direct), CPU and Direct Ribbons, and sprites with an
+Engine Material.
 Each view clears the slot, draws its renderers in `target.order` with the
 slot's blend (or each renderer's override, Multiply included) and depth test
 after translucency, then runs the slot's consumer (the Distortion composite
@@ -177,7 +178,8 @@ bends the image). A renderer under a Render Texture target never draws into
 the screen, shadows or reflections. Meshes write their material's emissive
 colour to R, G, B and its opacity to A, so the material must be **unlit or
 translucent**; a lit opaque material (an engine mesh's default material, for
-example) draws nothing into the slot and the log says so once. Ribbons of a
+example) draws nothing into the slot and the log says so once. The built-in
+metaball surface is unlit, so it draws its colour. Ribbons of a
 GPU particle are skipped under a Render Texture target for now (logged once).
 **InUse** slots keep each view's content while any renderer draws into them;
 when none does, the slot is cleared once and its consumer stops.
@@ -190,8 +192,8 @@ into them and are cleared once when none does. The Distortion composite needs
 the Forward+ renderer; on Mobile the slots are drawn but the composite is
 skipped with a warning.
 
-Godot also draws **Model** and **Ribbon** renderers (CPU, GPU and Direct) and
-sprites with an **Engine Material** into slots. They draw with their own
+Godot also draws **Model**, **Metaball** and **Ribbon** renderers (CPU, GPU
+and Direct) and sprites with an **Engine Material** into slots. They draw with their own
 Godot materials through a *layer view*: for each camera and slot, Godot renders
 them on the slot's visibility layer, with the camera's view, on a black,
 transparent background, before the main view. The slot then gets that layer
@@ -202,7 +204,9 @@ renderer's place in the slot's order. Limits:
   blend applies once, to the whole layer. Texels the layer does not touch
   leave the slot as it is.
 - Use unshaded materials for slot data. Lit materials get the scene's lights
-  but no ambient light.
+  but no ambient light. The built-in metaball surface is lit, so without a
+  light it writes black (zero) into the slot: give a Metaball card a
+  material for slot data.
 - The depth test uses the main view's depth of the previous frame and needs
   Forward+. Materials that turn off the depth test ignore it. Signed values
   (a negative R or G) also need Forward+.
@@ -225,7 +229,7 @@ game's material is never changed) through its blend properties
 a shader with a fixed blend keeps its own, and Max needs a `_BlendOp`
 property. These draws test against a slot depth buffer filled from the camera
 depth (cleared when the slot does not depth-test) using the shader's own
-ZTest. The editor still offers Metaball cards only under the Framebuffer.
+ZTest.
 
 See [Engine differences](engine-differences.md).
 
