@@ -127,8 +127,10 @@ public static partial class ParticleSamples
             Id = "pointSetMorph", InitialBurst = 4096, SpawnRate = 0, Attributes = attributes, Kernels = [spawn, update]
         };
         var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
-        root.Add("GpuParticle", "GPU Morph", (GpuParticleEditorService.ParameterId, "gpuState",
-            JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
+        // The Emission stage carries the burst (one burst of 4,096 at play), as on CPU particles: a GPU program has no
+        // initial burst of its own.
+        root.AddChild("GpuParticle", "GPU Morph", new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, 4096)], []),
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", MorphShapes());
         return root.Graph;
     }
