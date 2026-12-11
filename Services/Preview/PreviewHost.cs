@@ -49,6 +49,9 @@ public sealed class PreviewHost : IDisposable
 
     public PreviewHost(int port = Port) => _port = port;
 
+    /// <summary>Listen on 127.0.0.1 and ::1 only (LIBERAFX_PREVIEW_LOOPBACK_ONLY=1; the test runners set it).</summary>
+    public static bool LoopbackOnly => Environment.GetEnvironmentVariable("LIBERAFX_PREVIEW_LOOPBACK_ONLY") == "1";
+
     public async Task StartAsync(MainViewModel model)
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
@@ -62,7 +65,11 @@ public sealed class PreviewHost : IDisposable
         {
             options.Limits.MaxConcurrentConnections = 64;
             options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(10);
-            options.Listen(IPAddress.Any, _port, listen => listen.UseHttps(_certificate));
+            // Every network by default, so engines on other computers can preview. Tests set
+            // LIBERAFX_PREVIEW_LOOPBACK_ONLY=1: a loopback-only listener needs no firewall permission, so a test build in a
+            // new folder never stops on Windows' "allow this app" dialog.
+            if (LoopbackOnly) options.ListenLocalhost(_port, listen => listen.UseHttps(_certificate));
+            else options.Listen(IPAddress.Any, _port, listen => listen.UseHttps(_certificate));
         });
 
         var app = builder.Build();

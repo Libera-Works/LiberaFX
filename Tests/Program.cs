@@ -49,6 +49,9 @@ internal static class Program
     {
         // The suites drive the timeline themselves; an engine connecting must not start it (#113).
         LiberaFx.ViewModels.Main.MainViewModel.AutoPlayOnEngineConnect = false;
+        // Preview listeners stay on loopback, so no test build asks for firewall permission; editors and engines
+        // this process starts inherit it.
+        Environment.SetEnvironmentVariable("LIBERAFX_PREVIEW_LOOPBACK_ONLY", "1");
         try { MainCore(args); }
         catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
         finally { CompleteTestApplication(); }

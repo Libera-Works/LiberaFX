@@ -63,11 +63,17 @@ internal static class CompiledPreviewProtocolTests
         var livePackage = LiveGameGraphCompiler.Compile(new(liveGraph, "live"));
         Require(livePackage.AsSpan(0, 4).SequenceEqual("LFXP"u8),
             "Live Game must accept a pure numeric current-version package.");
+        // Core's validateLiveRestart loads any current-format root program, curves included: a restarted instance
+        // evaluates its curves again from age zero.
         graph.CreateNode(GraphNodeKind.FloatFCurve);
+        Require(LiveGameGraphCompiler.Compile(new(graph.CreateSnapshot() with { AutoDestroyWhenIdle = false }, "curve"))
+            .AsSpan(0, 4).SequenceEqual("LFXP"u8), "Live Game must accept a current-format curve program.");
+        // Game I/O cannot be restarted: the game holds the port's values, so the editor refuses it before sending.
+        graph.SetParameter(graph.CreateNode(GraphNodeKind.InputProperty), "name", JsonSerializer.SerializeToElement("speed"));
         try
         {
-            _ = LiveGameGraphCompiler.Compile(new(graph.CreateSnapshot() with { AutoDestroyWhenIdle = false }, "curve"));
-            throw new InvalidOperationException("Live Game accepted a non-restartable curve program.");
+            _ = LiveGameGraphCompiler.Compile(new(graph.CreateSnapshot() with { AutoDestroyWhenIdle = false }, "game-io"));
+            throw new InvalidOperationException("Live Game accepted a program with game I/O.");
         }
         catch (NotSupportedException)
         {

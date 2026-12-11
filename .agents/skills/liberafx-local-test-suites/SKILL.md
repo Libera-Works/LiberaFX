@@ -20,6 +20,7 @@ Use isolated projects and short paths (for example `C:\lfx-tmp\...`). Never touc
    - Rebuild the binary after every C# change. A stale binary is the most common reason a fix seems not to work.
 3. **Environment.**
    - `LIBERAFX_DATA_ROOT`: an isolated absolute folder.
+   - `LIBERAFX_PREVIEW_LOOPBACK_ONLY=1`: the preview listener binds 127.0.0.1 and ::1 only, so Windows never asks to allow a test build through the firewall (a build in a new folder is a new app to the firewall). `CommentImageSmokeTests` sets it itself; set it for anything else that starts the editor in a test. The editor without it listens on every network so engines on other computers can preview.
    - `LIBERAFX_PREVIEW_NATIVE_LIBRARY` and `LIBERAFX_NATIVE_TEST_LIBRARY`: a freshly built `liberafx_native.dll`. The copy under `Tests/bin` goes stale.
 4. **Fixtures.**
    - Engine tests consume fixtures produced by the compiler.
