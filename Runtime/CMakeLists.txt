@@ -86,7 +86,7 @@ target_sources(liberafx_runtime PRIVATE Core/LbSpawnableHostReuse.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbLogicalNodes.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbInstanceSession.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbPhasePrimitives.cpp)
-target_sources(liberafx_runtime PRIVATE Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp Core/LbMetaballMesher.cpp)
+target_sources(liberafx_runtime PRIVATE Core/LbMetaballMesher.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbPreviewConnectionInvitation.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbDrawVisibility.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbRenderViews.cpp)
@@ -102,6 +102,30 @@ target_link_libraries(liberafx_runtime PUBLIC Threads::Threads)
 set_target_properties(liberafx_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 option(LIBERAFX_BUILD_INTEROP "Build the native C ABI plugin" ON)
+
+# C entry points that both the static runtime and the native DLL carry (ribbon and procedural), compiled once.
+# With the DLL they are built exported (LIBERA_INTEROP_BUILD: dllexport on Windows, default visibility elsewhere)
+# into an object library that both targets take: the DLL links the objects directly, so it exports every entry
+# point whether or not its own code calls it, and the static library's copies are never pulled in beside them.
+# Without the DLL (engine builds such as Godot) they are plain static code, and nothing extra is exported.
+set(LIBERAFX_EXPORTED_C_SOURCES
+    Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp
+    Core/ProceduralModel/LbProceduralModel.cpp Core/ProceduralModel/LbProceduralPixel.cpp)
+if(LIBERAFX_BUILD_INTEROP)
+    add_library(liberafx_exported_c OBJECT ${LIBERAFX_EXPORTED_C_SOURCES})
+    # The runtime's own settings (generator expressions, so later additions such as LIBERAFX_MATH_FORCE_SCALAR count).
+    target_include_directories(liberafx_exported_c PRIVATE $<TARGET_PROPERTY:liberafx_runtime,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(liberafx_exported_c PRIVATE $<TARGET_PROPERTY:liberafx_runtime,COMPILE_DEFINITIONS>
+        LIBERA_INTEROP_BUILD=1 LIBERA_RIBBON_API=LIBERA_INTEROP_API LIBERA_PROCEDURAL_API=LIBERA_INTEROP_API)
+    target_compile_options(liberafx_exported_c PRIVATE $<TARGET_PROPERTY:liberafx_runtime,COMPILE_OPTIONS>)
+    target_compile_features(liberafx_exported_c PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+    target_link_libraries(liberafx_exported_c PRIVATE Threads::Threads)
+    set_target_properties(liberafx_exported_c PROPERTIES POSITION_INDEPENDENT_CODE ON
+        CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+    target_sources(liberafx_runtime PRIVATE $<TARGET_OBJECTS:liberafx_exported_c>)
+else()
+    target_sources(liberafx_runtime PRIVATE ${LIBERAFX_EXPORTED_C_SOURCES})
+endif()
 set(LIBERAFX_PROJECT_NODE_SOURCES "" CACHE STRING "Project C++ sources (absolute paths) for native adapters")
 if(LIBERAFX_BUILD_INTEROP)
     add_library(liberafx_native SHARED
@@ -131,9 +155,8 @@ if(LIBERAFX_BUILD_INTEROP)
         Core/LbInteropParticleSprite.cpp Core/LbInteropRenderViews.cpp
         Core/LbInteropFluid.cpp Core/LbInteropGpuLayout.cpp
         Core/LbInteropHooks.cpp)
-    target_sources(liberafx_native PRIVATE Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp)
-    target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralModel.cpp)
-    target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralPixel.cpp)
+    # The exported ribbon and procedural entry points (see LIBERAFX_EXPORTED_C_SOURCES): the same objects as the static library's.
+    target_sources(liberafx_native PRIVATE $<TARGET_OBJECTS:liberafx_exported_c>)
     target_compile_definitions(liberafx_native PRIVATE LIBERA_PROCEDURAL_API=LIBERA_INTEROP_API)
     target_compile_definitions(liberafx_native PRIVATE LIBERA_RIBBON_API=LIBERA_INTEROP_API)
     target_link_libraries(liberafx_native PRIVATE liberafx_runtime Threads::Threads)
