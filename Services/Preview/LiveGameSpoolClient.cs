@@ -5,10 +5,13 @@ using System.Text.RegularExpressions;
 namespace LiberaFx.Services.Preview;
 
 public sealed record LiveGameEndpoint(int Protocol, string Session, string Engine, string Transport,
-    string SupportedUpdate, int Process, string? DebugDisconnect = null);
+    string SupportedUpdate, int Process, string? DebugDisconnect = null, string? AssetOverride = null);
 public sealed record LiveGameInstance(string Target, string Label, bool Finished, int RenderCount);
+// #141: an asset the game plays a transferred package for (from the next instance on), until it exits or a revoke.
+public sealed record LiveGameAssetOverride(string Asset, string Label, long Bytes, long Revision);
 public sealed record LiveGameResponse(int Protocol, string Session, string Sequence, string Result,
-    string? Error, string? Target, LiveGameInstance[] Instances);
+    string? Error, string? Target, LiveGameInstance[] Instances, string? Asset = null,
+    LiveGameAssetOverride[]? Overrides = null);
 public sealed class LiveGameOutcomeUnknownException(Exception inner)
     : IOException("The command was published but its outcome is unknown. Refresh the live list before applying again.", inner);
 
@@ -22,6 +25,8 @@ public sealed class LiveGameSpoolClient : IDisposable
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Regex SessionPattern = new("^[0-9a-fA-F]{32}$", RegexOptions.CultureInvariant);
     private static readonly Regex TargetPattern = new("^[0-9a-fA-F]{16}:[0-9a-fA-F]{16}$", RegexOptions.CultureInvariant);
+    private static readonly Regex AssetPattern = new("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        RegexOptions.CultureInvariant);
     private readonly SemaphoreSlim operation = new(1, 1);
     private readonly string directory;
     private long sequence;
@@ -30,6 +35,8 @@ public sealed class LiveGameSpoolClient : IDisposable
     private readonly object disconnectGate = new();
     private Task<LiveGameResponse?>? disconnect;
     public bool SupportsDebugDisconnect => Endpoint.DebugDisconnect == "debug-lease-v1";
+    // #141: the game takes asset overrides (the second operation on the same link).
+    public bool SupportsAssetOverride => Endpoint.AssetOverride == "asset-override-v1";
     public Task DebugDisconnectCompletion => (Task?)disconnect ?? Task.CompletedTask;
     public LiveGameEndpoint Endpoint { get; }
     public bool RequiresRefresh { get; private set; }
@@ -88,7 +95,31 @@ public sealed class LiveGameSpoolClient : IDisposable
         if (RequiresRefresh) throw new InvalidOperationException("Refresh the live list after the previous uncertain operation.");
         return SendAsync("replace", target, package, cancellationToken);
     }
-    private async Task<LiveGameResponse> SendAsync(string kind, string? target, byte[]? bytes, CancellationToken cancellationToken)
+    // #141: the game keeps the package as an override of its asset (named by the identity inside the package) and
+    // plays it from the next instance it creates; running instances keep theirs. The response lists every override.
+    public Task<LiveGameResponse> OverrideAssetAsync(byte[] package, string label, CancellationToken cancellationToken)
+    {
+        if (!SupportsAssetOverride) throw new InvalidOperationException("This game does not take asset transfers; update its LIBERA FX runtime.");
+        if (package.Length == 0 || package.Length > 16 * 1024 * 1024)
+            throw new ArgumentException("Compiled package must be nonempty and at most 16 MiB.");
+        if (RequiresRefresh) throw new InvalidOperationException("Refresh the live list after the previous uncertain operation.");
+        return SendAsync("asset-override", null, package, cancellationToken, label: label.Length > 128 ? label[..128] : label);
+    }
+    public Task<LiveGameResponse> RevokeAssetAsync(string asset, CancellationToken cancellationToken)
+    {
+        if (!SupportsAssetOverride) throw new InvalidOperationException("This game does not take asset transfers.");
+        if (!AssetPattern.IsMatch(asset)) throw new ArgumentException("Select an asset override returned by this endpoint.");
+        if (RequiresRefresh) throw new InvalidOperationException("Refresh the live list after the previous uncertain operation.");
+        return SendAsync("asset-revoke", null, null, cancellationToken, asset: asset);
+    }
+    public Task<LiveGameResponse> RevokeAllAssetsAsync(CancellationToken cancellationToken)
+    {
+        if (!SupportsAssetOverride) throw new InvalidOperationException("This game does not take asset transfers.");
+        if (RequiresRefresh) throw new InvalidOperationException("Refresh the live list after the previous uncertain operation.");
+        return SendAsync("asset-revoke-all", null, null, cancellationToken);
+    }
+    private async Task<LiveGameResponse> SendAsync(string kind, string? target, byte[]? bytes, CancellationToken cancellationToken,
+        string? label = null, string? asset = null)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         ObjectDisposedException.ThrowIf(closing && kind != "debug-disconnect", this);
@@ -127,7 +158,7 @@ public sealed class LiveGameSpoolClient : IDisposable
             var command = new
             {
                 protocol = 1, session = Endpoint.Session, sequence = requestSequence,
-                operation = kind, target, policy = kind == "replace" ? "restart" : null,
+                operation = kind, target, policy = kind == "replace" ? "restart" : null, label, asset,
                 debugOwner = SupportsDebugDisconnect ? debugOwner : null,
                 packageBase64 = bytes is null ? null : Convert.ToBase64String(bytes)
             };
@@ -152,6 +183,8 @@ public sealed class LiveGameSpoolClient : IDisposable
                         ValidateResponse(response);
                         if (kind == "replace" && response.Result == "Ok" && response.Target != target)
                             throw new InvalidDataException("Replacement acknowledgement names a different instance.");
+                        if (kind == "asset-override" && response.Result == "Ok" && response.Asset is null)
+                            throw new InvalidDataException("Asset transfer acknowledgement names no asset.");
                         acknowledged = true;
                         if (kind == "list" && response.Result == "Ok") RequiresRefresh = false;
                         return response;
@@ -181,6 +214,8 @@ public sealed class LiveGameSpoolClient : IDisposable
             throw new InvalidDataException("Unsupported or malformed development endpoint descriptor.");
         if (endpoint.DebugDisconnect is not (null or "debug-lease-v1"))
             throw new InvalidDataException("Unsupported debug cleanup capability.");
+        if (endpoint.AssetOverride is not (null or "asset-override-v1"))
+            throw new InvalidDataException("Unsupported asset transfer capability.");
     }
     private static void ValidateResponse(LiveGameResponse response)
     {
@@ -192,6 +227,14 @@ public sealed class LiveGameSpoolClient : IDisposable
             if (instance is null || instance.Target is null || !TargetPattern.IsMatch(instance.Target) ||
                 !seen.Add(instance.Target) || instance.Label?.Length > 128 || instance.RenderCount < 0)
                 throw new InvalidDataException("Malformed live instance identity.");
+        if (response.Asset is not null && !AssetPattern.IsMatch(response.Asset))
+            throw new InvalidDataException("Malformed asset identity.");
+        if (response.Overrides is { Length: > 64 }) throw new InvalidDataException("Malformed asset override list.");
+        var assets = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in response.Overrides ?? [])
+            if (item is null || item.Asset is null || !AssetPattern.IsMatch(item.Asset) || !assets.Add(item.Asset) ||
+                item.Label?.Length > 128 || item.Bytes <= 0 || item.Revision <= 0)
+                throw new InvalidDataException("Malformed asset override.");
     }
     private static async Task<T> ReadAsync<T>(string path, int maximumBytes, CancellationToken token)
     {

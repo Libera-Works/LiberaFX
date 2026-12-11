@@ -7,6 +7,7 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
 using LiberaFx.Services.Compilation;
+using LiberaFx.Models.Resources;
 
 namespace LiberaFx.ViewModels.Panels;
 
@@ -14,17 +15,21 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
 {
     private readonly Func<LiveGameGraphSource> captureActiveGraph;
     private readonly Func<GraphSnapshot, string, CancellationToken, Task<ResourceIdentityRenderContext?>>? resolveResources;
+    private readonly Func<string, EngineProjectIdentity?>? connectedProject;
     private readonly TimeSpan timeout;
     private LiveGameSpoolClient? client;
     private CancellationTokenSource? operation;
     private string endpointDirectory = string.Empty, statusKey = "Offline";
     private object?[] statusValues = [];
     private LiveGameInstance? selectedInstance;
+    private LiveGameAssetOverride? selectedOverride;
     private bool busy, consent, disposed;
     private bool includeDebugDraw;
     private long connectionVersion;
     public Task DebugDisconnectCompletion { get; private set; } = Task.CompletedTask;
     public ObservableCollection<LiveGameInstance> Instances { get; } = [];
+    // #141: the game's asset overrides (transferred assets it plays from the next instance on).
+    public ObservableCollection<LiveGameAssetOverride> Overrides { get; } = [];
     public string EndpointDirectory
     {
         get => endpointDirectory;
@@ -46,6 +51,7 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
         set => SetProperty(ref includeDebugDraw, value && CanIncludeDebugDraw);
     }
     public bool RequiresRefresh => client?.RequiresRefresh == true;
+    public bool SupportsAssetOverride => client?.SupportsAssetOverride == true;
     public bool Consent
     {
         get => consent;
@@ -53,24 +59,38 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
     }
     public LiveGameInstance? SelectedInstance
     { get => selectedInstance; set { if (SetProperty(ref selectedInstance, value)) NotifyCommands(); } }
+    public LiveGameAssetOverride? SelectedOverride
+    { get => selectedOverride; set { if (SetProperty(ref selectedOverride, value)) NotifyCommands(); } }
     public IAsyncRelayCommand ConnectCommand { get; }
     public IAsyncRelayCommand RefreshCommand { get; }
     public IAsyncRelayCommand ApplyCommand { get; }
     public IRelayCommand DisconnectCommand { get; }
+    // #141: transfer the active asset (the second operation on the same link), revoke one or all overrides.
+    public IAsyncRelayCommand TransferCommand { get; }
+    public IAsyncRelayCommand RevokeCommand { get; }
+    public IAsyncRelayCommand RevokeAllCommand { get; }
     public IRelayCommand CancelCommand { get; }
 
     public LiveGameWindowViewModel(Func<LiveGameGraphSource> captureActiveGraph, TimeSpan? timeout = null,
-        Func<GraphSnapshot, string, CancellationToken, Task<ResourceIdentityRenderContext?>>? resolveResources = null)
+        Func<GraphSnapshot, string, CancellationToken, Task<ResourceIdentityRenderContext?>>? resolveResources = null,
+        Func<string, EngineProjectIdentity?>? connectedProject = null)
     {
         this.captureActiveGraph = captureActiveGraph;
         this.timeout = timeout ?? TimeSpan.FromSeconds(10);
         this.resolveResources = resolveResources;
+        this.connectedProject = connectedProject;
         ConnectCommand = new AsyncRelayCommand(ConnectAsync, () => !disposed && !Busy && Consent && !string.IsNullOrWhiteSpace(EndpointDirectory));
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !disposed && !Busy && Connected);
         ApplyCommand = new AsyncRelayCommand(ApplyAsync, () => !disposed && !Busy && Connected && Consent &&
             !RequiresRefresh && SelectedInstance is not null);
         DisconnectCommand = new RelayCommand(Disconnect, () => !disposed && !Busy && Connected);
         CancelCommand = new RelayCommand(() => operation?.Cancel(), () => Busy);
+        TransferCommand = new AsyncRelayCommand(TransferAsync, () => !disposed && !Busy && Connected && Consent &&
+            !RequiresRefresh && SupportsAssetOverride);
+        RevokeCommand = new AsyncRelayCommand(RevokeAsync, () => !disposed && !Busy && Connected && Consent &&
+            !RequiresRefresh && SelectedOverride is not null);
+        RevokeAllCommand = new AsyncRelayCommand(RevokeAllAsync, () => !disposed && !Busy && Connected && Consent &&
+            !RequiresRefresh && Overrides.Count > 0);
     }
     private async Task ConnectAsync()
     {
@@ -88,6 +108,7 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
             client = null;
             Instances.Clear();
             SelectedInstance = null;
+            ClearOverrides();
             OnPropertyChanged(nameof(Destination));
             LiveGameSpoolClient connected;
             try
@@ -141,6 +162,33 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
         SetStatus("Applying", source.Name, target);
         Accept(await destination.ReplaceAsync(target, package, token), "Applied");
     });
+    // #141: the whole open asset, exported for the game's engine, becomes the game's override of that asset. Only
+    // instances created afterwards play it; nothing running is replaced, so there is no restart restriction.
+    private async Task TransferAsync() => await RunAsync(async token =>
+    {
+        var source = captureActiveGraph(); // on the UI thread, before compiling
+        var destination = client ?? throw new InvalidOperationException(Text("Offline"));
+        if (source.Graph.AssetId is null) throw new InvalidOperationException(Text("TransferNeedsAsset"));
+        var engine = destination.Endpoint.Engine;
+        var project = connectedProject?.Invoke(engine);
+        var name = Path.GetFileNameWithoutExtension(source.Name);
+        SetStatus("TransferCompiling", name, engine);
+        var package = await Task.Run(() => LiveGameGraphCompiler.CompileAssetOverride(source, engine, project), token)
+            .WaitAsync(token);
+        token.ThrowIfCancellationRequested();
+        SetStatus("Transferring", name);
+        var response = await destination.OverrideAssetAsync(package, name, token);
+        Accept(response, "Transferred", name);
+    });
+    private async Task RevokeAsync() => await RunAsync(async token =>
+    {
+        var selected = SelectedOverride ?? throw new InvalidOperationException(Text("SelectOverride"));
+        Accept(await client!.RevokeAssetAsync(selected.Asset, token), "Revoked", OverrideName(selected));
+    });
+    private async Task RevokeAllAsync() => await RunAsync(async token =>
+        Accept(await client!.RevokeAllAssetsAsync(token), "RevokedAll"));
+    private static string OverrideName(LiveGameAssetOverride item) =>
+        string.IsNullOrWhiteSpace(item.Label) ? item.Asset : item.Label;
     private async Task RunAsync(Func<CancellationToken, Task> action)
     {
         Dispatcher.UIThread.VerifyAccess();
@@ -162,21 +210,37 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
             NotifyCommands();
         }
     }
-    private void Accept(LiveGameResponse response, string success)
+    private void Accept(LiveGameResponse response, string success, string? name = null)
     {
         if (disposed || operation?.IsCancellationRequested == true) return;
         var selected = SelectedInstance?.Target;
         Instances.Clear();
         foreach (var instance in response.Instances) Instances.Add(instance);
         SelectedInstance = Instances.FirstOrDefault(instance => instance.Target == selected);
-        if (response.Result == "Ok") SetStatus(success, Instances.Count);
-        else SetStatus("Rejected", response.Result, response.Error ?? string.Empty);
+        if (response.Overrides is { } overrides)
+        {
+            var selectedAsset = SelectedOverride?.Asset;
+            Overrides.Clear();
+            foreach (var item in overrides) Overrides.Add(item);
+            SelectedOverride = Overrides.FirstOrDefault(item => item.Asset == selectedAsset);
+        }
+        var assetOperation = name is not null || success == "RevokedAll";
+        if (response.Result == "Ok")
+            SetStatus(success, assetOperation ? new object?[] { name, Overrides.Count } : [Instances.Count]);
+        else SetStatus(assetOperation ? "TransferRejected" : "Rejected", response.Result, response.Error ?? string.Empty);
+    }
+    private void ClearOverrides()
+    {
+        Overrides.Clear();
+        SelectedOverride = null;
     }
     private void NotifyCommands()
     {
         ConnectCommand.NotifyCanExecuteChanged(); RefreshCommand.NotifyCanExecuteChanged();
         ApplyCommand.NotifyCanExecuteChanged(); DisconnectCommand.NotifyCanExecuteChanged(); CancelCommand.NotifyCanExecuteChanged();
+        TransferCommand.NotifyCanExecuteChanged(); RevokeCommand.NotifyCanExecuteChanged(); RevokeAllCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanIncludeDebugDraw));
+        OnPropertyChanged(nameof(SupportsAssetOverride));
     }
     private void Disconnect()
     {
@@ -188,6 +252,7 @@ public sealed class LiveGameWindowViewModel : ObservableObject, IDisposable
         client = null;
         Instances.Clear();
         SelectedInstance = null;
+        ClearOverrides(); // the game keeps its overrides; this window just stops showing them
         SetStatus(detached is null ? "Offline" : detached.SupportsDebugDisconnect ? "DebugClearing" : "DebugClearUnsupported");
         OnPropertyChanged(nameof(Destination));
         OnPropertyChanged(nameof(Connected)); OnPropertyChanged(nameof(RequiresRefresh));

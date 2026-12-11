@@ -30,5 +30,20 @@
   "LiveGame.NoDocument": "変換するアクティブ文書がありません。",
   "LiveGame.InstanceState": "描画オブジェクト {0} 個・{1}",
   "LiveGame.Playing": "再生中",
-  "LiveGame.Finished": "終了済み"
+  "LiveGame.Finished": "終了済み",
+  "LiveGame.TransferHeader": "開いているアセットを転送（遊びながら調整）",
+  "LiveGame.TransferNotice": "「転送」は、開いているアセット全体をゲームのエンジン向けに書き出して、接続中のゲームへ送ります。ゲームはそれを、そのアセットの上書きとして、ゲームを終えるか取り消すまで持ちます。転送のあとにそのアセットから作られたエフェクトが新しい版を使い、再生中のエフェクトは変わりません。ゲーム側のコードは変えません。使うマテリアル、メッシュ、テクスチャは、ゲームのプロジェクトにすでにあるものだけです。接続を切っても上書きは残ります。",
+  "LiveGame.Transfer": "開いているアセットを転送",
+  "LiveGame.Revoke": "選んだ上書きを取り消す",
+  "LiveGame.RevokeAll": "すべて取り消す",
+  "LiveGame.Overrides": "ゲームが転送された版を使うアセット",
+  "LiveGame.OverrideState": "{0} · {1} バイト",
+  "LiveGame.TransferNeedsAsset": "このアセットにはまだ識別子がありません。保存して書き出し、書き出したものを一度ゲームのプロジェクトに入れてください。そのあとの転送がこのアセットに反映されます。",
+  "LiveGame.TransferCompiling": "「{0}」を {1} 向けに書き出しています…",
+  "LiveGame.Transferring": "「{0}」をゲームへ転送しています…",
+  "LiveGame.Transferred": "「{0}」を転送しました。これから作られるエフェクトは新しい版を使います。再生中のものは変わりません。上書き {1} 件。",
+  "LiveGame.TransferRejected": "ゲームが断りました（{0}）：{1}。ゲームでは何も変わっていません。",
+  "LiveGame.Revoked": "「{0}」の上書きを取り消しました。これから作られるエフェクトはゲームのアセットを使います。上書き {1} 件。",
+  "LiveGame.RevokedAll": "すべての上書きを取り消しました。これから作られるエフェクトはゲームのアセットを使います。",
+  "LiveGame.SelectOverride": "先に上書きを選んでください。"
 }

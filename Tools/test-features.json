@@ -2692,15 +2692,32 @@
         "Tests/LiveGameDebugDisconnectTests.cs",
         "Tests/LiveGameSessionFixtures.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaLiveGameSessionTests.cpp",
-        "Runtime/Integrations/Unity/Editor/Tests/LiberaFxLiveGameVerification.cs"
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaFxLiveGameVerification.cs",
+        "Runtime/Core/LbLiveGame.cpp",
+        "Runtime/Core/LbInteropLiveGame.cpp",
+        "Runtime/include/liberafx/host/LbLiveGame.h",
+        "Runtime/include/liberafx/LbInteropLiveGame.h",
+        "Runtime/Core/LbAssetOverrides.cpp",
+        "Runtime/Core/LbInteropAssetOverrides.cpp",
+        "Runtime/include/liberafx/host/LbAssetOverrides.h",
+        "Runtime/include/liberafx/LbInteropAssetOverrides.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealAssetOverrides.cpp",
+        "Runtime/tests/AssetOverrideTests.cpp",
+        "Runtime/tests/InteropAssetOverrideTests.cpp",
+        "Runtime/examples/MinimalAdapter/expected/AssetOverride.log",
+        "Tests/LiveGameAssetOverrideTests.cs"
       ],
       "dependsOn": ["live-preview", "execution-debugger"],
       "tests": {
-        "unreal": ["Libera.Runtime.LiveGame.ComponentSession"],
+        "dotnet": ["--live-game-asset-override"],
+        "ctest": ["liberafx_live_game_tests", "liberafx_asset_override_tests", "liberafx_interop_asset_override_tests", "liberafx_minimal_adapter_AssetOverride"],
+        "unreal": ["Libera.Runtime.LiveGame.ComponentSession", "Libera.Runtime.LiveGame.AssetOverride"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunPlayModeBatch", "LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch"]
       },
       "smoke": {
-        "unreal": ["Libera.Runtime.LiveGame.ComponentSession"],
+        "dotnet": ["--live-game-asset-override"],
+        "ctest": ["liberafx_asset_override_tests"],
+        "unreal": ["Libera.Runtime.LiveGame.ComponentSession", "Libera.Runtime.LiveGame.AssetOverride"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch"]
       }
     },

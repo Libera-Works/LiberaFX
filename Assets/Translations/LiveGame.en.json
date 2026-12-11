@@ -30,5 +30,20 @@
   "LiveGame.NoDocument": "No active document to convert.",
   "LiveGame.InstanceState": "{0} render object(s) · {1}",
   "LiveGame.Playing": "Playing",
-  "LiveGame.Finished": "Finished"
+  "LiveGame.Finished": "Finished",
+  "LiveGame.TransferHeader": "Transfer the open asset (tune while playing)",
+  "LiveGame.TransferNotice": "Transfer sends the whole open asset, exported for the game's engine, to the connected game. The game keeps it as an override of that asset until it exits or you revoke it: effects created from the asset after the transfer use it, effects already playing are not changed. Game code does not change. The materials, meshes and textures it uses must already exist in the game project. Disconnecting keeps the overrides.",
+  "LiveGame.Transfer": "Transfer open asset",
+  "LiveGame.Revoke": "Revoke selected",
+  "LiveGame.RevokeAll": "Revoke all",
+  "LiveGame.Overrides": "Assets the game plays transferred versions of",
+  "LiveGame.OverrideState": "{0} · {1} bytes",
+  "LiveGame.TransferNeedsAsset": "This asset has no identity yet. Save it, export it and put the export in the game project once; then transfers apply to it.",
+  "LiveGame.TransferCompiling": "Exporting “{0}” for {1}…",
+  "LiveGame.Transferring": "Transferring “{0}” to the game…",
+  "LiveGame.Transferred": "“{0}” transferred. Effects created from it from now on use the new version; playing ones are unchanged. {1} override(s) active.",
+  "LiveGame.TransferRejected": "The game refused ({0}): {1}. Nothing was changed in the game.",
+  "LiveGame.Revoked": "Override of “{0}” revoked. Effects created from now on use the game's own asset. {1} override(s) active.",
+  "LiveGame.RevokedAll": "All overrides revoked. Effects created from now on use the game's own assets.",
+  "LiveGame.SelectOverride": "Select an override first."
 }

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Assets;
+using LiberaFx.Models.Resources;
 
 namespace LiberaFx.Services.Preview;
 
@@ -36,6 +37,35 @@ public static class LiveGameGraphCompiler
         {
             throw new NotSupportedException("UnsupportedBinary: live package exceeds 16 MiB.");
         }
+        return bytes;
+    }
+
+    // #141 Transfer (tune while playing): the WHOLE asset as an export for the game's engine writes it
+    // (Name.<engine>.lfxp: that engine's asset references, its target engine, the asset's identity). The game keeps
+    // it as an override of the asset and plays it from the next instance; there is no restart restriction because
+    // no running instance is replaced. Child-template-only edits replace the whole package too.
+    public static byte[] CompileAssetOverride(LiveGameGraphSource source, string engine,
+        EngineProjectIdentity? connectedProject = null)
+    {
+        if (source.Graph.AssetId is not { } assetId || assetId == Guid.Empty)
+            throw new InvalidOperationException("The asset has no identity yet: save it and export it to the game once.");
+        var definition = EngineTargets.Find(engine) ?? throw new InvalidDataException($"Unknown game engine '{engine}'.");
+        var libraries = string.IsNullOrWhiteSpace(source.GroupDirectory)
+            ? Array.Empty<GroupAssetLibrary>() : [new GroupAssetLibrary(source.GroupDirectory)];
+        // The resolver rebuilds the root; keep the document state the export reads (as the converter does).
+        var graph = new GroupCompilationResolver(libraries).Resolve(source.Graph) with
+        {
+            ResourceIdentities = source.Graph.ResourceIdentities,
+            TargetEngines = source.Graph.TargetEngines,
+            SortGroups = source.Graph.SortGroups,
+            RenderView = source.Graph.RenderView,
+            AssetId = assetId
+        };
+        if (!EngineTargets.Effective(graph).Contains(definition.Id, StringComparer.Ordinal))
+            throw new InvalidDataException($"The effect does not target {definition.DisplayName}; turn it on in Target engines first.");
+        var bytes = EnginePackageExport.CompileFor(graph, definition, connectedProject);
+        if (bytes.Length > 16 * 1024 * 1024)
+            throw new NotSupportedException("The package exceeds the 16 MiB a transfer can carry.");
         return bytes;
     }
 

@@ -577,6 +577,25 @@ internal static class Program
             LifecycleAuthoringInterfaceTests.Run();
             return;
         }
+        if (args is ["--live-game-asset-override", var assetOverrideRoot])
+        {
+            // #141: needs a fresh liberafx_native (LIBERAFX_NATIVE_TEST_LIBRARY or LIBERAFX_PREVIEW_NATIVE_LIBRARY).
+            InitializeIsolatedUi();
+            var task = LiveGameAssetOverrideTests.RunAsync(assetOverrideRoot);
+            var frame = new Avalonia.Threading.DispatcherFrame();
+            var timedOut = false;
+            using var timeout = Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+            {
+                timedOut = true;
+                frame.Continue = false;
+            }, TimeSpan.FromSeconds(90));
+            _ = task.ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() => frame.Continue = false),
+                TaskScheduler.Default);
+            if (!task.IsCompleted) Avalonia.Threading.Dispatcher.UIThread.PushFrame(frame);
+            if (timedOut) throw new TimeoutException("Live game asset override checks timed out.");
+            task.GetAwaiter().GetResult();
+            return;
+        }
         if (args is ["--live-game-fixtures", var liveFixtureDirectory])
         {
             InitializeIsolatedUi();

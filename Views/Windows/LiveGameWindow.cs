@@ -33,6 +33,13 @@ public sealed class LiveGameWindow : UserControl, IDisposable
     private readonly Button apply = new() { Name = "LiveGameApply" };
     private readonly Button cancel = new() { Name = "LiveGameCancel" };
     private readonly ListBox instances = new() { Name = "LiveGameInstances", MinHeight = 120 };
+    // #141: transfer the open asset (the game plays it from the next instance), revoke overrides.
+    private readonly TextBlock transferHeader = new() { FontWeight = FontWeight.SemiBold };
+    private readonly TextBlock transferNotice = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly Button transfer = new() { Name = "LiveGameTransfer" };
+    private readonly Button revoke = new() { Name = "LiveGameRevoke" };
+    private readonly Button revokeAll = new() { Name = "LiveGameRevokeAll" };
+    private readonly ListBox overrides = new() { Name = "LiveGameOverrides", MinHeight = 48 };
     public LiveGameWindowViewModel Model => model;
 
     public LiveGameWindow(LiveGameWindowViewModel model, Func<CancellationToken, Task<string?>>? chooseDirectory = null)
@@ -48,6 +55,9 @@ public sealed class LiveGameWindow : UserControl, IDisposable
         instances.Bind(ListBox.SelectedItemProperty, new Binding(nameof(model.SelectedInstance)) { Mode = BindingMode.TwoWay });
         connect.Command = model.ConnectCommand; disconnect.Command = model.DisconnectCommand;
         refresh.Command = model.RefreshCommand; apply.Command = model.ApplyCommand; cancel.Command = model.CancelCommand;
+        transfer.Command = model.TransferCommand; revoke.Command = model.RevokeCommand; revokeAll.Command = model.RevokeAllCommand;
+        overrides.ItemsSource = model.Overrides;
+        overrides.Bind(ListBox.SelectedItemProperty, new Binding(nameof(model.SelectedOverride)) { Mode = BindingMode.TwoWay });
         var destination = new TextBlock { Name = "LiveGameDestination", TextWrapping = TextWrapping.Wrap };
         destination.Bind(TextBlock.TextProperty, new Binding(nameof(model.Destination)));
         var status = new TextBox { Name = "LiveGameStatus", IsReadOnly = true, AcceptsReturn = true,
@@ -65,6 +75,9 @@ public sealed class LiveGameWindow : UserControl, IDisposable
         {
             restartNotice, includeDebugDraw,
             new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { apply, cancel } },
+            transferHeader, transferNotice,
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { transfer, revoke, revokeAll } },
+            overrides,
             status
         } };
         var content = new Grid { Margin = new Thickness(12), RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 10 };
@@ -115,7 +128,7 @@ public sealed class LiveGameWindow : UserControl, IDisposable
     private void ModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(model.Busy))
-            directory.IsEnabled = browse.IsEnabled = consent.IsEnabled = instances.IsEnabled = !model.Busy;
+            directory.IsEnabled = browse.IsEnabled = consent.IsEnabled = instances.IsEnabled = overrides.IsEnabled = !model.Busy;
     }
     private void LanguageChanged(object? sender, EventArgs args) { RefreshLabels(); model.RefreshLocalizedText(); }
     private void RefreshLabels()
@@ -124,6 +137,15 @@ public sealed class LiveGameWindow : UserControl, IDisposable
         restartNotice.Text = Text("RestartNotice"); targetLabel.Text = Text("Targets");
         browse.Content = Text("ChooseDirectory"); connect.Content = Text("Connect"); disconnect.Content = Text("Disconnect");
         refresh.Content = Text("Refresh"); apply.Content = Text("Apply"); cancel.Content = Text("Cancel");
+        transferHeader.Text = Text("TransferHeader"); transferNotice.Text = Text("TransferNotice");
+        transfer.Content = Text("Transfer"); revoke.Content = Text("Revoke"); revokeAll.Content = Text("RevokeAll");
+        AutomationProperties.SetName(overrides, Text("Overrides"));
+        overrides.ItemTemplate = new FuncDataTemplate<LiveGameAssetOverride>((item, _) => item is null ? null :
+            new StackPanel { Margin = new Thickness(4), Spacing = 3, Children =
+            {
+                new TextBlock { Text = string.IsNullOrWhiteSpace(item.Label) ? item.Asset : item.Label },
+                new TextBlock { Text = Text("OverrideState", item.Asset, item.Bytes) }
+            } });
         consent.Content = new TextBlock { Text = Text("Consent"), TextWrapping = TextWrapping.Wrap };
         includeDebugDraw.Content = new TextBlock { Text = Text("IncludeDebugDraw"), TextWrapping = TextWrapping.Wrap };
         AutomationProperties.SetName(includeDebugDraw, Text("IncludeDebugDraw"));

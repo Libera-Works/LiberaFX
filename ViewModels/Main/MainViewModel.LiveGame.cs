@@ -33,7 +33,7 @@ public partial class MainViewModel
                 .Where(peer => peer.Engine == engine && PreviewAssets.Supports(peer.ClientId, "resourceIdentity")).ToArray();
             if (peers.Length != 1) return null;
             return await PreviewResourceBindings.ResolveUnrealRibbonEffectAsync(snapshot, PreviewAssets, peers[0].ClientId, token);
-        });
+        }, connectedProject: ConnectedEngineProject); // #141: Transfer exports for the connected engine project
         return new LiveGameWindow(model);
     }
 }
