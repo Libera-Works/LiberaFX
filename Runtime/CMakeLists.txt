@@ -37,6 +37,11 @@ add_library(liberafx_runtime STATIC
     Core/LbBuiltinSignalNodes.cpp
     Core/LbBuiltinTimeNodes.cpp
     Core/LbMatrixMath.cpp
+    Core/LbDeterministicMath.cpp
+    Core/LbTypedMath.cpp
+    Core/LbTypedRotation.cpp
+    Core/LbVmReference.cpp
+    Core/LbMathDeterminism.cpp
     Core/LbCoordinateBasis.cpp
     Core/LbField.cpp
     Core/LbBake.cpp
@@ -100,6 +105,18 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/Core/ProceduralModel/ProceduralModel.cmake"
 include("${CMAKE_CURRENT_SOURCE_DIR}/Core/QuaternionRandom/QuaternionRandomNodes.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/Core/UnityCheck.cmake")
 add_library(LiberaRuntimeCore ALIAS liberafx_runtime)
+# #144 determinism rule 1: no fast-math and no FMA contraction anywhere in Core (LbFloatPolicy.h repeats this as
+# pragmas). PRIVATE options also reach liberafx_exported_c through its COMPILE_OPTIONS generator expression, and the
+# Godot and Unity native builds take this target as is.
+if(MSVC)
+    target_compile_options(liberafx_runtime PRIVATE /fp:precise)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        # /fp:precise means contraction "on" in clang-cl; turn it off (the warning about overriding it is expected).
+        target_compile_options(liberafx_runtime PRIVATE -Wno-overriding-option /clang:-ffp-contract=off)
+    endif()
+else()
+    target_compile_options(liberafx_runtime PRIVATE -ffp-contract=off -fno-fast-math)
+endif()
 target_include_directories(liberafx_runtime PUBLIC include)
 target_compile_features(liberafx_runtime PUBLIC cxx_std_${LIBERAFX_CXX_STANDARD})
 target_link_libraries(liberafx_runtime PUBLIC Threads::Threads)
@@ -154,6 +171,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/LbInteropGpuPointSets.cpp)
     target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropGpuVerification.cpp)
+    target_sources(liberafx_native PRIVATE Core/LbInteropMath.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp Core/LbInteropDrawDescription.cpp Core/LbInteropGpuPayload.cpp Core/LbInteropFrameInputs.cpp Core/LbInteropLiveGame.cpp
         Core/LbInteropAssetOverrides.cpp Core/LbInteropCustomNodes.cpp Core/LbInteropPlayback.cpp
         Core/LbInteropAdapters.cpp Core/LbInteropPreview.cpp
@@ -407,6 +425,17 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_live_preview_tests tests/LivePreviewTests.cpp)
     target_link_libraries(liberafx_live_preview_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_live_preview_tests COMMAND liberafx_live_preview_tests)
+    add_executable(liberafx_deterministic_math_tests tests/DeterministicMathTests.cpp)
+    target_link_libraries(liberafx_deterministic_math_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_deterministic_math_tests COMMAND liberafx_deterministic_math_tests)
+    add_executable(liberafx_typed_math_tests tests/TypedMathTests.cpp)
+    target_link_libraries(liberafx_typed_math_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_typed_math_tests COMMAND liberafx_typed_math_tests)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME liberafx_vm_operations_generated
+            COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/../Tools/Write-VmOperations.py" --check)
+    endif()
     add_executable(liberafx_vector_math_tests tests/VectorMathTests.cpp)
     target_link_libraries(liberafx_vector_math_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_vector_math_tests COMMAND liberafx_vector_math_tests)

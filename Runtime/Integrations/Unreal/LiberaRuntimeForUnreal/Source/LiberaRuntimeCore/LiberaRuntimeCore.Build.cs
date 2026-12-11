@@ -12,6 +12,9 @@ public class LiberaRuntimeCore : ModuleRules
         }
 
         PCHUsage = PCHUsageMode.NoPCHs;
+        // #144: Core results are bit-identical on every platform. UBT's MSVC default is /fp:fast; Precise gives
+        // /fp:precise on MSVC and -ffp-contract=off on clang (requires NoPCHs or a private PCH, as here).
+        FPSemantics = FPSemanticsMode.Precise;
         bUseUnity = false;
         ForceIncludeFiles.Add("HAL/Platform.h");
         // Core catches allocation failures and translates them into runtime results.

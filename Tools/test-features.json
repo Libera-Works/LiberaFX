@@ -284,6 +284,39 @@
       }
     },
     {
+      "id": "vm-typed-math",
+      "title": "VM Typed Math and Determinism",
+      "group": "core",
+      "summary": "#144 float VM math: typed matrices and quaternions, the deterministic math library, the operation table and the golden bits every platform must reproduce.",
+      "paths": [
+        "Assets/Vm/**",
+        "Tools/Write-VmOperations.py",
+        "Runtime/include/liberafx/LbVmOperations.generated.h",
+        "Runtime/include/liberafx/LbVmReference.h",
+        "Runtime/include/liberafx/LbInteropMath.h",
+        "Runtime/include/liberafx/math/LbFloatPolicy.h",
+        "Runtime/include/liberafx/math/LbDeterministicMath.h",
+        "Runtime/include/liberafx/math/LbMathDeterminism.h",
+        "Runtime/include/liberafx/math/LbTypedMath.h",
+        "Runtime/Core/LbDeterministicMath.cpp",
+        "Runtime/Core/LbInteropMath.cpp",
+        "Runtime/Core/LbMathDeterminism.cpp",
+        "Runtime/Core/LbTypedMath.cpp",
+        "Runtime/Core/LbTypedMathInternal.h",
+        "Runtime/Core/LbTypedRotation.cpp",
+        "Runtime/Core/LbVmReference.cpp",
+        "Runtime/tests/DeterministicMathTests.cpp",
+        "Runtime/tests/TypedMathTests.cpp"
+      ],
+      "dependsOn": [],
+      "tests": {
+        "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests", "liberafx_vm_operations_generated"]
+      },
+      "smoke": {
+        "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests"]
+      }
+    },
+    {
       "id": "matrix-transforms",
       "title": "Matrices and Transforms",
       "group": "core",

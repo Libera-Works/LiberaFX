@@ -18,6 +18,7 @@ flowchart LR
     shader_sdk["Shader SDK"]
     vfx_program["VFX Program Compiler and VM"]
     builtin_nodes["Built-in Math Nodes"]
+    vm_typed_math["VM Typed Math and Determinism"]
     matrix_transforms["Matrices and Transforms"]
     spawnable_package["Spawnable Package"]
     runtime_host["Runtime Host and Engine Adapters"]
@@ -340,6 +341,18 @@ Scalar, vector, integer, quaternion and random nodes with their native implement
 | ctest | `liberafx_builtin_math_tests` (smoke), `liberafx_vector_math_tests`, `liberafx_quaternion_random_tests` |
 | Unreal | `Libera.GPU.Compute.ExtendedMathCanonicalReferences`, `Libera.GPU.Compute.NoiseCanonicalReferencesAndCurlDivergence` |
 | Unity | `LiberaFx.Unity.Editor.LiberaGpuMathNoiseVerification.Run` |
+
+#### VM Typed Math and Determinism (`vm-typed-math`)
+
+#144 float VM math: typed matrices and quaternions, the deterministic math library, the operation table and the golden bits every platform must reproduce.
+
+- Depends on: nothing
+- Used by: nothing
+- Files: `Assets/Vm/**`, `Tools/Write-VmOperations.py`, `Runtime/include/liberafx/LbVmOperations.generated.h`, `Runtime/include/liberafx/LbVmReference.h`, `Runtime/include/liberafx/LbInteropMath.h`, `Runtime/include/liberafx/math/LbFloatPolicy.h`, `Runtime/include/liberafx/math/LbDeterministicMath.h`, `Runtime/include/liberafx/math/LbMathDeterminism.h`, `Runtime/include/liberafx/math/LbTypedMath.h`, `Runtime/Core/LbDeterministicMath.cpp`, `Runtime/Core/LbInteropMath.cpp`, `Runtime/Core/LbMathDeterminism.cpp`, `Runtime/Core/LbTypedMath.cpp`, `Runtime/Core/LbTypedMathInternal.h`, `Runtime/Core/LbTypedRotation.cpp`, `Runtime/Core/LbVmReference.cpp`, `Runtime/tests/DeterministicMathTests.cpp`, `Runtime/tests/TypedMathTests.cpp`
+
+| Engine | Tests |
+| --- | --- |
+| ctest | `liberafx_deterministic_math_tests` (smoke), `liberafx_typed_math_tests` (smoke), `liberafx_vm_operations_generated` |
 
 #### Matrices and Transforms (`matrix-transforms`)
 
