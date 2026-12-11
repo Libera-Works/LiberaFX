@@ -566,6 +566,7 @@ Signals, branches and phases keep their current semantics but use the same opera
   - One `RWByteAddressBuffer` (GLSL: `uint[]` SSBO).
   - Accessors are `LbParticleLoadFloat3(particle, offset)` and so on, with the offsets in the system's constant block.
   - The interpreter, sprite and model instance shaders, topology, metaball, Field gather and reduce, constraints and the UE billboard all read through these accessors. No shader names a byte offset.
+  - This also covers the #140 GPU particle → Point Set source (`LbGpuPointSetSource.cpp`, the engines' Point Set install passes), which landed after this survey.
 - **Package and limits:**
   - The layout is part of the `LGPK` packet: attribute id, type and offset.
   - `kLbGpuParticleStrideBytes` becomes a maximum in `Limits.json` (proposal 256 bytes). The memory estimate (`limits-and-costs.md`) uses the real stride.
