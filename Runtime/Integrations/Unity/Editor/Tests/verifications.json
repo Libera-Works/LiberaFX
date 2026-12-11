@@ -576,6 +576,13 @@
       ],
       "$comment": "Optional LIBERA_GPU_SELECTED_VERIFICATION=1 needs D3D12. VALIDATION.txt: also needs Runtime/Resources/LiberaParticlePayloadCopy in the project (part of the staged runtime)."
     },
+    "LiberaFx.Unity.Editor.LiberaGpuPointSetSourceVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
     "LiberaFx.Unity.Editor.LiberaGpuScopedVerification.Run": {
       "env": {
         "LIBERA_GPU_VERIFICATION_DIR": "{artifacts}"

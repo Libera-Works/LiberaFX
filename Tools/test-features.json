@@ -1574,6 +1574,10 @@
         "Runtime/Integrations/Godot/Tests/point_set_skeletal_mesh_smoke.gd",
         "Runtime/Integrations/Godot/Tests/engine_mesh_preview_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetGpuVerification.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuPointSetSourceVerification.cs",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuPointSetPublish.cs",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.PointSets.cs",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderScope.PointSets.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetEngineMeshVerification.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetSkeletalMeshVerification.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaEngineMeshPreviewVerification.cs",
@@ -1607,6 +1611,7 @@
         "godot": ["point_set_gpu_smoke", "point_set_engine_mesh_smoke", "point_set_skeletal_mesh_smoke", "engine_mesh_preview_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaPointSetGpuVerification.Run",
+          "LiberaFx.Unity.Editor.LiberaGpuPointSetSourceVerification.Run",
           "LiberaFx.Unity.Editor.LiberaPointSetEngineMeshVerification.Run",
           "LiberaFx.Unity.Editor.LiberaPointSetSkeletalMeshVerification.Run",
           "LiberaFx.Unity.Editor.LiberaEngineMeshPreviewVerification.Run"
