@@ -361,8 +361,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_complete(LiberaR
             for (auto point = first; point <= last; ++point)
             {
                 const auto* p = readback->points + static_cast<std::size_t>(point) * 12u;
-                const auto slot = wordAt(p + 8, 1);
-                if (slot >= slots) return LIBERA_INVALID_ARGUMENT;
+                // The source slot is a float value (exact below 2^24; its bits would be a denormal).
+                const auto value = p[9];
+                if (!(value >= 0.0f) || !(value < static_cast<float>(slots)) || value != std::floor(value))
+                    return LIBERA_INVALID_ARGUMENT;
+                const auto slot = static_cast<std::uint32_t>(value);
                 strip.points.push_back({p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]});
                 if (point == first) strip.key[0] = rule == LIBERA_RIBBON_TOPOLOGY_TRAIL ? state.slotIds[slot] : slot;
                 if (point == first + 1) strip.key[1] = slot;

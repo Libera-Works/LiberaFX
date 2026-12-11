@@ -43,7 +43,8 @@ How Core keeps that promise:
    Max Age (double comparison on the CPU side). The kernel's `w >= Time - MaxAge` then keeps exactly the points the CPU
    keeps. The same time twice replaces the last point; a time that goes back resets, as on the CPU.
 5. **Strip order is canonical.** The Build kernel allocates strips with atomics, so their order on the GPU is not
-   fixed. With rule bit 15 ("identify") set, Build writes each point's source slot into the point's spare lane; Core
+   fixed. With rule bit 15 ("identify") set, Build writes each point's source slot into the point's spare lane (as a
+   float value, exact below 2^24: raw slot bits would be denormals, which D3D11 shader compilers may flush); Core
    sorts the strips the way the CPU emits them: Chain / Sequential / Radial by the first slot, Trail by particle id,
    Spatial / Propagation by (lower slot, higher slot), Shortest Path by the head's slot.
 6. **Shortest Path converges.** Relax runs n-1 times (n live particles), enough for any path, so the reach equals the
