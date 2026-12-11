@@ -5,7 +5,7 @@ param([Parameter(Mandatory)] [string]$Repo, [Parameter(Mandatory)] [string]$Unit
 $src = Join-Path $Repo "Runtime\Integrations\Unity"
 $dst = Join-Path $UnityProject "Assets\LiberaFx"
 # Tracked .meta files carry fixed GUIDs and must come along; build outputs must not.
-robocopy $src $dst /E /XD bin obj Native /XF *.csproj package.json | Out-Null
+robocopy $src $dst /E /XD bin obj /XF *.csproj package.json | Out-Null
 # robocopy exit codes below 8 mean success.
 if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
 # Remove what was deleted or renamed in the repository: a file whose source is gone, and a .meta whose

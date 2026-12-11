@@ -90,7 +90,7 @@ typedef struct LiberaCoordinateBasis {
     double unitsPerMetre;
 } LiberaCoordinateBasis;
 /* Signed host axes for effect X/right,Y/up,Z/forward. Unity={1,2,3,1},
-   Unreal/BS2={2,3,1,100}, Godot={1,2,-3,1}. Spatial kinds: position=0,
+   Unreal (Z up, X forward)={2,3,1,100}, Godot={1,2,-3,1}. Spatial kinds: position=0,
    physical vector=1, direction=2, normal=3, angular vector=4, transform=5,
    canonical-vertex draw transform=6. Numeric colours are not spatial values. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_coordinate_convert(

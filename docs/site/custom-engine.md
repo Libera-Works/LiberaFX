@@ -37,7 +37,7 @@ Rule of thumb: when you are about to write *logic* in the adapter (a formula, a 
 Core has two public surfaces:
 
 - **C++** (`Runtime/include/liberafx/`): `LbSpawnableHost.h`, `LbSpawnablePackage.h`, `LbRenderGraph.h`, `LbCpuParticles.h`, `LbRenderViews.h` and the helpers under `liberafx/host/`. The Unreal and Godot adapters use it. Choose it when your engine is C++.
-- **C ABI** (`LbInterop.h` and its companions `LbInteropSession.h`, `LbInteropStatistics.h`, `LbInteropDrawVisibility.h`, `LbRibbonDraw.h`, `LbPostProcess.h`), exported by the shared library `liberafx_native`. The Unity adapter uses only this. Choose it for a managed or scripting host, or when you need a stable binary boundary. Every call returns a `LiberaResult`; handles are opaque 64-bit values; check `libera_abi_version` at startup.
+- **C ABI** (`LbInterop.h` and its companions `LbInteropPackage.h`, `LbInteropSession.h`, `LbInteropStatistics.h`, `LbInteropDrawVisibility.h`, `LbRibbonDraw.h`, `LbPostProcess.h`), exported by the shared library `liberafx_native`. The Unity adapter uses only this. Choose it for a managed or scripting host, or when you need a stable binary boundary. Every call returns a `LiberaResult`; handles are opaque 64-bit values; check `libera_abi_version` at startup.
 
 The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Point Set inputs, Fields, the Render Graph, sprite and ribbon helpers, post process and statistics. A few richer hooks (debug, shared simulation pools with options) exist only in C++.
 
@@ -50,8 +50,8 @@ ctest --test-dir build -C Release
 ```
 
 - `liberafx_runtime` (alias `LiberaRuntimeCore`) is a **static** library: C++17, threads, position-independent, hidden visibility. Link it into your engine module for the C++ API.
-- `liberafx_native` is the **shared** library with the C ABI (`LIBERAFX_BUILD_INTEROP`, on by default).
-- Options: `LIBERAFX_PROJECT_NODE_SOURCES` (your project's C++ nodes), `LIBERAFX_BUILD_TESTS`, `LIBERAFX_BUILD_BENCHMARKS`, `LIBERAFX_MATH_FORCE_SCALAR` (no SIMD, for unusual targets).
+- `liberafx_native` is the **shared** library with the C ABI (`LIBERAFX_BUILD_INTEROP`, on by default). It is built from Core sources only; no engine's files are compiled into it.
+- Options: `LIBERAFX_PROJECT_NODE_SOURCES` (your project's C++ nodes), `LIBERAFX_BUILD_TESTS`, `LIBERAFX_BUILD_BENCHMARKS`, `LIBERAFX_MATH_FORCE_SCALAR` (no SIMD, for unusual targets), `LIBERAFX_CXX_STANDARD` (`17`, the floor, or `20`: builds Core and its tests as C++20, as the Unreal plugin compiles it).
 - If your engine does not use CMake, compile the sources the CMake lists name (`Runtime/CMakeLists.txt` and the `*.cmake` files it includes) in your own build. The Unreal plugin does this with one wrapper `.cpp` per Core file; any build system that compiles those files with C++17 or later works.
 - Run the native tests (`Runtime/tests`, about 80 programs) on every new compiler and platform before anything else. They need no engine.
 
@@ -65,7 +65,7 @@ The editor learns about engines from JSON files. The built-in ones are `Assets/E
 ```
 
 - `id` is the engine name your adapter reports when it connects (see [Live preview](#live-preview)).
-- `fileSuffix` names exported packages: `Fire.myengine.lfxp`. A package records its target engine; your importer should refuse packages made for another engine, as the three built-in importers do.
+- `fileSuffix` names exported packages: `Fire.myengine.lfxp`. A package records its target engine; your importer should refuse packages made for another engine, as the three built-in importers do. Read it with `libera_package_read_info` (`LbInteropPackage.h`: target engine, package version, template and Game I/O port counts, flags) or, in C++, from `loadSpawnablePackage`'s `targetEngine`; do not parse the header yourself.
 - `binding` is `path` (assets are referenced by a path string, with `pathPrefix`) or `engine` (the engine resolves an opaque identity).
 
 Packages are made with the editor's export or the converter ([Batch conversion](batch-conversion.md)). Effects reference engine assets (materials, meshes, textures) by **identity strings** the package keeps opaque; your adapter resolves them. See `docs/design/engine-resources.md` and `docs/asset-references.md` in the repository.
@@ -177,6 +177,5 @@ These parts are not yet shared through Core, so a new adapter has to write them 
 
 - **Render configuration and GPU program JSON** are parsed separately by each adapter; there is no Core parser or C ABI that returns draw descriptions.
 - **Camera views** (the per-view property convention and camera-cut detection), **emission-end clamping**, **owner discontinuity**, the **`QueueRejected` retry**, and **draw order and bounds** submission are implemented in each adapter by the same rules.
-- The **C ABI** has no query for package metadata (target engine, Game I/O ports), so a C-only host reads the package header itself.
 - **Live preview** names the three built-in engines' package-preview capabilities in the editor; a fourth engine cannot use package preview without an editor change. **Live Game** (debugging a running game) exists for Unity and Unreal only, with no shared transport in Core.
-- The Unreal build compiles Core as C++20 with exceptions through per-file wrappers; the CMake build uses C++17. Both work, but they must be kept in step.
+- The Unreal build compiles Core through per-file wrappers. When you add a Core `.cpp`, add its wrapper too (the CMake build alone does not show a missing one); build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only breakage before the Unreal build does.

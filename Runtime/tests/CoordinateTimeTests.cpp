@@ -38,7 +38,7 @@ void coordinates() {
     } while (std::next_permutation(permutation.begin(), permutation.end()));
     auto position = std::array<double, 3>{1,2,3};
     assert(convertCoordinates(CoordinateBasis::unreal(), SpatialValueKind::Position, true, position.data(), 3, position.data()) == Result::Ok);
-    assert((position == std::array<double,3>{300,100,200})); // BS2: depth X, horizontal Y, up Z.
+    assert((position == std::array<double,3>{300,100,200})); // Z-up basis: depth X, horizontal Y, up Z.
     auto direction = std::array<double,3>{0,1,0};
     assert(convertCoordinates(CoordinateBasis::unreal(), SpatialValueKind::Direction, true, direction.data(), 3, direction.data()) == Result::Ok);
     assert((direction == std::array<double,3>{0,0,1}));

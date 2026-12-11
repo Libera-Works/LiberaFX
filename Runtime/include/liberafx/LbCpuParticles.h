@@ -171,7 +171,7 @@ public:
     // Identity domains and conversion to topology events remain the caller's
     // duty. SpawnableHost provides a separate C++ capture/commit boundary for
     // host-owned worlds; do not drain those worlds directly. Explicit C ABI
-    // and Unity bindings expose this host boundary, not a renderer.
+    // bindings (Unity today) expose this host boundary, not a renderer.
     Result enableLifecycleJournal(const std::uint8_t systemId[16], std::size_t capacity) noexcept;
     // Enables all systems before first advance, with capacity per system.
     // Any already enabled system returns InvalidArgument, and a closed

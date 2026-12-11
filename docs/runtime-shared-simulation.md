@@ -191,7 +191,7 @@ these fixtures under AddressSanitizer.
 
 Extended preparation tests cover repeated nested ownership/capture/retirement,
 subtree Force, child CPU storage return, static and animated procedural mesh
-emission in canonical and BS2 bases, and fresh versus shared/reused snapshots.
+emission in canonical and Z-up (X forward) bases, and fresh versus shared/reused snapshots.
 `liberafx_prepared_execution_tests` also checks callback policy identity,
 independent permissions, mixed owner/worker execution and exact cleanup.
 The allocation counter covers acquire/return with active child CPU systems.
@@ -240,7 +240,7 @@ in ignored `build/shared-world-benchmarks-final.json`.
   fixtures passed separately. AddressSanitizer checked the shared/pool paths.
   The allocation counter also covered joined Core frames after preparation.
 - Released 2026.11.63 AoS DLL versus the new SoA DLL: seven CPU fixtures matched
-  snapshots, timings, events and error outcomes in canonical and BS2 bases,
+  snapshots, timings, events and error outcomes in canonical and Z-up (X forward) bases,
   including pause/slow, retirement and error cases.
 - Godot 4.7.2, RX 6700 XT/OpenGL: 16 prepared players shared a frame with at most
   four lanes. A nondefault reservation was shared by newly created players;

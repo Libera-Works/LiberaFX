@@ -1,4 +1,4 @@
-// Package-only validation retained for Unity's transactional LFXP restart path.
+// Package-only validation for a C ABI host's transactional LFXP restart (Unity uses it).
 #if defined(LIBERA_INTEROP_BUILD)
 #include "liberafx/LbInteropSession.h"
 #include "liberafx/host/LbLivePackage.h"

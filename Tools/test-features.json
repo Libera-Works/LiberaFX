@@ -848,7 +848,7 @@
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaParticlePayloadCopy.compute",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaGeneratedTexture*",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxGpuProgramResolution.cs",
-        "Runtime/Integrations/Unity/Native/**",
+        "Runtime/Core/LbInteropGpuVerification.cpp",
         "Runtime/Integrations/Unity/Editor/Importers/LiberaGpuParticleRuntimeEditor.cs",
         "Tests/GpuParticleEditorTests.cs",
         "Tests/GpuParticleDragTests.cs",

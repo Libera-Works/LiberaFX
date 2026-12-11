@@ -286,11 +286,6 @@
       "suites": ["shader-sdk"]
     },
     {
-      "name": "Unity native bridge built into liberafx_native",
-      "globs": ["Runtime/Integrations/Unity/Native/**"],
-      "suites": ["native-ctest", "dotnet-smoke", "packaging-verify"]
-    },
-    {
       "name": "Unity sources compiled into the .NET tests",
       "globs": [
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxParticleSpriteAnimation.cs",

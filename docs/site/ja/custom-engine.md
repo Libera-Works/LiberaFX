@@ -37,7 +37,7 @@ LIBERA FX には Unreal Engine、Unity、Godot 向けのアダプターがあり
 Core の公開面は 2 つです。
 
 - **C++**（`Runtime/include/liberafx/`）：`LbSpawnableHost.h`、`LbSpawnablePackage.h`、`LbRenderGraph.h`、`LbCpuParticles.h`、`LbRenderViews.h` と `liberafx/host/` 以下のヘルパー。Unreal と Godot のアダプターはこちらを使います。エンジンが C++ ならこちらです。
-- **C ABI**（`LbInterop.h` と、`LbInteropSession.h`、`LbInteropStatistics.h`、`LbInteropDrawVisibility.h`、`LbRibbonDraw.h`、`LbPostProcess.h`）。共有ライブラリ `liberafx_native` が公開します。Unity のアダプターはこれだけを使います。マネージドやスクリプトのホスト、安定したバイナリ境界が必要なときはこちらです。どの呼び出しも `LiberaResult` を返し、ハンドルは不透明な 64 ビット値です。起動時に `libera_abi_version` を確認してください。
+- **C ABI**（`LbInterop.h` と、`LbInteropPackage.h`、`LbInteropSession.h`、`LbInteropStatistics.h`、`LbInteropDrawVisibility.h`、`LbRibbonDraw.h`、`LbPostProcess.h`）。共有ライブラリ `liberafx_native` が公開します。Unity のアダプターはこれだけを使います。マネージドやスクリプトのホスト、安定したバイナリ境界が必要なときはこちらです。どの呼び出しも `LiberaResult` を返し、ハンドルは不透明な 64 ビット値です。起動時に `libera_abi_version` を確認してください。
 
 C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パーティクルの読み出し、Point Set の入力、Field、Render Graph、スプライトとリボンのヘルパー、ポストプロセス、統計をカバーします。一部の拡張フック（デバッグ、オプション付きの共有シミュレーションプール）は C++ だけにあります。
 
@@ -50,8 +50,8 @@ ctest --test-dir build -C Release
 ```
 
 - `liberafx_runtime`（別名 `LiberaRuntimeCore`）は **静的** ライブラリです。C++17、スレッド、位置独立コード、シンボル非公開。C++ API を使うなら、エンジンのモジュールにリンクします。
-- `liberafx_native` は C ABI を持つ **共有** ライブラリです（`LIBERAFX_BUILD_INTEROP`、既定で ON）。
-- オプション：`LIBERAFX_PROJECT_NODE_SOURCES`（プロジェクトの C++ ノード）、`LIBERAFX_BUILD_TESTS`、`LIBERAFX_BUILD_BENCHMARKS`、`LIBERAFX_MATH_FORCE_SCALAR`（SIMD なし。特殊なターゲット向け）。
+- `liberafx_native` は C ABI を持つ **共有** ライブラリです（`LIBERAFX_BUILD_INTEROP`、既定で ON）。Core のソースだけからビルドし、特定のエンジンのファイルは含みません。
+- オプション：`LIBERAFX_PROJECT_NODE_SOURCES`（プロジェクトの C++ ノード）、`LIBERAFX_BUILD_TESTS`、`LIBERAFX_BUILD_BENCHMARKS`、`LIBERAFX_MATH_FORCE_SCALAR`（SIMD なし。特殊なターゲット向け）、`LIBERAFX_CXX_STANDARD`（下限の `17` か `20`。`20` は Unreal のプラグインと同じく Core とテストを C++20 でビルドします）。
 - エンジンが CMake を使わないときは、CMake のリスト（`Runtime/CMakeLists.txt` と、そこから読み込む `*.cmake`）にあるソースを自分のビルドでコンパイルします。Unreal のプラグインは Core のファイル 1 つにつきラッパーの `.cpp` を 1 つ置いてこれをしています。C++17 以上でそれらのファイルをコンパイルできるビルドシステムなら何でもかまいません。
 - 新しいコンパイラーやプラットフォームでは、まずネイティブテスト（`Runtime/tests`、約 80 本）を流してください。エンジンは要りません。
 
@@ -65,7 +65,7 @@ ctest --test-dir build -C Release
 ```
 
 - `id` は、アダプターが接続するときに名乗るエンジン名です（[ライブプレビュー](#live-preview) を参照）。
-- `fileSuffix` は書き出すパッケージの名前になります：`Fire.myengine.lfxp`。パッケージは対象エンジンを記録しているので、インポーターはほかのエンジン向けのパッケージを拒否してください。組み込みの 3 つのインポーターもそうしています。
+- `fileSuffix` は書き出すパッケージの名前になります：`Fire.myengine.lfxp`。パッケージは対象エンジンを記録しているので、インポーターはほかのエンジン向けのパッケージを拒否してください。組み込みの 3 つのインポーターもそうしています。対象エンジンは `libera_package_read_info`（`LbInteropPackage.h`：対象エンジン、パッケージの版、テンプレートと Game I/O のポートの数、フラグ）か、C++ なら `loadSpawnablePackage` の `targetEngine` で読みます。ヘッダーを自分で読まないでください。
 - `binding` は `path`（アセットをパス文字列で参照し、`pathPrefix` を付ける）か `engine`（エンジンが不透明な識別子を解決する）です。
 
 パッケージはエディターの書き出しかコンバーターで作ります（[一括変換](batch-conversion.md)）。エフェクトはエンジンのアセット（マテリアル、メッシュ、テクスチャ）を **識別子の文字列** で参照し、パッケージはその中身を解釈しません。解決するのはアダプターです。リポジトリの `docs/design/engine-resources.md` と `docs/asset-references.md` を参照してください。
@@ -177,6 +177,5 @@ GPU パーティクルは、エフェクトごとにシェーダーをコンパ�
 
 - **レンダー設定と GPU プログラムの JSON** は、アダプターごとに別々にパースしています。描画の記述を返す Core のパーサーや C ABI はありません。
 - **カメラのビュー**（ビューごとのプロパティの約束とカメラカットの判定）、**発生終了の切り詰め**、**持ち主の不連続**、**`QueueRejected` の再試行**、**描画順とバウンズ** の発行は、同じ規則で各アダプターに実装されています。
-- **C ABI** にはパッケージのメタデータ（対象エンジン、Game I/O のポート）を問い合わせる手段がないので、C だけのホストはパッケージのヘッダーを自分で読みます。
 - **ライブプレビュー** は、エディターが組み込み 3 エンジンのパッケージプレビューの機能名を名指ししています。4 つ目のエンジンは、エディターを変えないとパッケージプレビューを使えません。**Live Game**（動いているゲームのデバッグ）は Unity と Unreal にだけあり、Core に共通の通信路はありません。
-- Unreal のビルドは、ファイルごとのラッパーで Core を C++20・例外ありでコンパイルし、CMake のビルドは C++17 です。どちらも動きますが、そろえておく必要があります。
+- Unreal のビルドは、ファイルごとのラッパーで Core をコンパイルします。Core に `.cpp` を足したらラッパーも足してください（CMake のビルドだけでは足りないことに気づけません）。`-DLIBERAFX_CXX_STANDARD=20` でビルドすると、C++20 でだけ壊れる箇所を Unreal のビルドより先に見つけられます。
