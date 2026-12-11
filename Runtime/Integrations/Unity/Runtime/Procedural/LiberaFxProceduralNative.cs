@@ -161,8 +161,10 @@ namespace LiberaFx.Unity
                             definition.textures[slot] = NativeDescriptions.Guid(info.textureProducers + slot * 16);
                     if (info.constant != 0)
                     {
-                        LiberaProceduralNative.Check(LiberaProceduralNative.libera_render_description_procedural_identity(
-                            description.Handle, index, null, 0, out var bytes), "identity");
+                        // The size query answers LIBERA_INSUFFICIENT_WORK with the byte count (the usual copy rule).
+                        var query = LiberaProceduralNative.libera_render_description_procedural_identity(
+                            description.Handle, index, null, 0, out var bytes);
+                        if (query != NativeDescriptions.InsufficientWork) LiberaProceduralNative.Check(query, "identity");
                         var identity = new byte[bytes];
                         fixed (byte* destination = identity)
                             LiberaProceduralNative.Check(LiberaProceduralNative.libera_render_description_procedural_identity(
