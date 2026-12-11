@@ -2705,7 +2705,9 @@
         "Runtime/tests/AssetOverrideTests.cpp",
         "Runtime/tests/InteropAssetOverrideTests.cpp",
         "Runtime/examples/MinimalAdapter/expected/AssetOverride.log",
-        "Tests/LiveGameAssetOverrideTests.cs"
+        "Tests/LiveGameAssetOverrideTests.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Assets/LiberaAssetOverride.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaAssetOverrideTests.cpp"
       ],
       "dependsOn": ["live-preview", "execution-debugger"],
       "tests": {
