@@ -9,7 +9,7 @@ Check what the session is authorized to do before building or launching an engin
 - .NET and native tests are always fine.
 - Unreal, Unity and Godot builds and runs need the user's go-ahead.
 
-Use isolated projects and short paths (for example `C:\lfx-tmp\...`). Never touch the user's own project or editor data.
+Use isolated projects under the test workspace **`G:\libera_agent_test_work_space`** (decided 2026-12-12): engine project copies, builds, fixtures, data roots, logs, benchmark results and build temp folders all go there, never on drive C (C is nearly full). Keep paths short inside it (for example `G:\libera_agent_test_work_space\a144\...`). Never touch the user's own project or editor data.
 
 ## Pieces and order
 
@@ -54,7 +54,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
 - `pwsh Tools/Select-Tests.ps1` lists them. It reads `git diff --name-only origin/main...HEAD` plus staged, unstaged and untracked files, then prints the suites grouped by tier with the paths that selected them.
   - `-Base <ref>` changes the base. `-Paths a,b` checks a hypothetical change. `-ShowCommands` prints the exact commands.
 - `-Run` runs them in tier order: L0 .NET, Docs, L1 ctest, L2 fixtures/packaging, L3 engines. It stops at the first failure.
-  - The work folder defaults to `C:\lfx-tmp\select-<time>` (`-WorkRoot` to override). The script builds the test binary and `liberafx_native` there once.
+  - The work folder defaults to `G:\libera_agent_test_work_space\select-<time>` (`-WorkRoot` to override). The script builds the test binary and `liberafx_native` there once.
   - Engine suites are always listed, but they only run with `-IncludeEngines`. Pass it only when the user has allowed engine builds and launches. `-Engines Unreal,Godot` narrows the list, and `-Engines None` drops engines.
   - An engine suite pulls in fixture regeneration. `-Fixtures <dir>` reuses fixtures from this commit, unless the change itself needs new fixtures.
   - Engine runs need `-UnrealProject`, `-GodotExe`/`-GodotBuildDir` or `-UnityExe`/`-UnityProject`. The script checks for them before it starts.

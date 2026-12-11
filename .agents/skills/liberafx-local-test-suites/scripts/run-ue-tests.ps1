@@ -1,6 +1,6 @@
 # Run Unreal automation for LIBERA FX with every fixture argument mapped.
 # Fixtures come from regen-fixtures.sh. Example:
-#   run-ue-tests.ps1 -Project C:\UE\Test\Test.uproject -Fixtures C:\lfx-tmp\fx -Output C:\lfx-tmp\fx-out -Filter Libera
+#   run-ue-tests.ps1 -Project C:\UE\Test\Test.uproject -Fixtures G:\libera_agent_test_work_space\fx -Output G:\libera_agent_test_work_space\fx-out -Filter Libera
 # LiveDisconnect reads -LiberaDebugTextFixture (text-preview.lfxp), so one run covers it and EngineAssetPreview.
 param(
     [Parameter(Mandatory)] [string]$Project,

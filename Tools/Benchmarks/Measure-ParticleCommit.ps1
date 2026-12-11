@@ -12,7 +12,7 @@ Writes <OutDir>/<commit>/summary.csv with one row per run and the raw outputs ne
 Runs strictly one build or measurement at a time.
 
 Example:
-  pwsh -NoProfile -File Tools/Benchmarks/Measure-ParticleCommit.ps1 -Commit 3caccaf6 -WorkRoot C:\lfx-tmp\p144a
+  pwsh -NoProfile -File Tools/Benchmarks/Measure-ParticleCommit.ps1 -Commit 3caccaf6 -WorkRoot G:\libera_agent_test_work_space\p144a
 #>
 param(
     [Parameter(Mandatory)] [string] $Commit,

@@ -281,7 +281,7 @@ $placeholderParameters = @{
 function New-Placeholders {
     if (-not $WorkRoot) {
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-        $script:WorkRoot = if ($IsWindows) { "C:\lfx-tmp\select-$stamp" } else { Join-Path ([IO.Path]::GetTempPath()) "lfx-select-$stamp" }
+        $script:WorkRoot = if ($IsWindows) { "G:\libera_agent_test_work_space\select-$stamp" } else { Join-Path ([IO.Path]::GetTempPath()) "lfx-select-$stamp" }
     }
     $work = [IO.Path]::GetFullPath($WorkRoot)
     $nativeBuild = Join-Path $work 'native'

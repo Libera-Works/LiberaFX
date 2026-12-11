@@ -13,8 +13,8 @@ Run one heavy job at a time, on an otherwise idle machine. Timing runs in the Ed
 (a Development-like configuration): see docs/design/vm-typed-values.md, "Engine comparison".
 
 Example:
-  pwsh -NoProfile -File Tools\Benchmarks\Run-UnityFountainComparison.ps1 -WorkRoot C:\lfx-tmp\p144c `
-    -UnityExe "C:\Program Files\Unity\Hub\Editor\6000.3.30f1\Editor\Unity.exe" -TemplateProject C:\lfx-tmp\c139\uk
+  pwsh -NoProfile -File Tools\Benchmarks\Run-UnityFountainComparison.ps1 -WorkRoot G:\libera_agent_test_work_space\p144c `
+    -UnityExe "C:\Program Files\Unity\Hub\Editor\6000.3.30f1\Editor\Unity.exe" -TemplateProject G:\libera_agent_test_work_space\c139\uk
 #>
 param(
     [Parameter(Mandatory)] [string]$WorkRoot,
