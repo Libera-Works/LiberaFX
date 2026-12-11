@@ -1102,11 +1102,6 @@
           "slot": -1
         },
         {
-          "name": "EffectValues",
-          "engineName": "LiberaGpuEffectValues",
-          "slot": -1
-        },
-        {
           "name": "Capacity",
           "engineName": "LiberaGpuCapacity",
           "slot": -1

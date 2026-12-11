@@ -969,7 +969,7 @@ Per-renderer bounds (#133): boundsMode / boundsPadding / boundsCenter / boundsEx
 
 #### Camera Weather and Owner Discontinuity (`camera-weather`)
 
-#128 rain and snow as independent options: Camera Wrap (Render Graph draw-time wrap around the camera, Edge Fade), Camera Anchor (camera matrix to emitter matrix, Follow position / yaw / full), Camera bounds mode, and the general Owner Discontinuity signal (reserved __LFX_DISCONTINUITY properties, engine report APIs and auto-detection) with graph-side reactions (CPU and GPU: GPU Particle Discontinuity inputs, EffectValues rows); samples CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead.
+#128 rain and snow as independent options: Camera Wrap (Render Graph draw-time wrap around the camera, Edge Fade), Camera Anchor (camera matrix to emitter matrix, Follow position / yaw / full), Camera bounds mode, and the general Owner Discontinuity signal (reserved __LFX_DISCONTINUITY properties, engine report APIs and auto-detection) with graph-side reactions (CPU and GPU: GPU Particle Discontinuity inputs, FieldMappings rows 256-261); samples CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead.
 
 - Depends on: `render-graph`, `game-io`, `bounds`, `cpu-particles`, `gpu-particles`, `matrix-transforms`
 - Used by: nothing

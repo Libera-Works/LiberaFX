@@ -5,6 +5,13 @@
 
 LIBERA_DECLARATIONS
 
+// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 64 flow-map / field rows:
+// +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows. FieldMappings holds 262 rows.
+uint LiberaGpuDiscontinuityRow()
+{
+    return 256u;
+}
+
 uint LiberaGpuCustomCount()
 {
     return LIBERA_LOAD(Instructions, 3u).y;
@@ -380,14 +387,14 @@ void LiberaGpuRunParticle(uint i, bool tracing)
             // which spawned some particles at garbage positions once an Emitter Matrix was connected.
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? LIBERA_CONST(EmitterRows)[0] :
                 aux == 4u ? LIBERA_CONST(EmitterRows)[1] : aux == 5u ? LIBERA_CONST(EmitterRows)[2] : LIBERA_CONST(EmitterRows)[3]);
-            // #128 Owner Discontinuity (EffectValues): 24 Happened, 25 Kind, 26 Distance (row 0 lanes), 27 Offset (row 1),
-            // 28-31 the Delta Matrix rows (rows 2-5).
+            // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
+            // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
             else if (aux >= 24u && aux <= 26u)
             {
-                float4 row = LIBERA_LOAD(EffectValues, 0u);
+                float4 row = LIBERA_LOAD(FieldMappings, LiberaGpuDiscontinuityRow());
                 result = asuint(float4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
             }
-            else if (aux >= 27u && aux <= 31u) result = asuint(LIBERA_LOAD(EffectValues, aux - 26u));
+            else if (aux >= 27u && aux <= 31u) result = asuint(LIBERA_LOAD(FieldMappings, LiberaGpuDiscontinuityRow() + aux - 26u));
         }
         else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, i, type);
         else if (op == 41u) result = LiberaGpuFlowMap(type, aux, dIndex, immediate, asfloat(a));

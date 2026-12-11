@@ -1034,11 +1034,6 @@
           "slot": 71
         },
         {
-          "name": "EffectValues",
-          "engineName": "_EffectValues",
-          "slot": 72
-        },
-        {
           "name": "Capacity",
           "engineName": "pc.Capacity",
           "slot": -1

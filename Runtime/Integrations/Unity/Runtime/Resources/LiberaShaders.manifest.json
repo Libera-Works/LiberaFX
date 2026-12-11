@@ -1019,11 +1019,6 @@
           "slot": -1
         },
         {
-          "name": "EffectValues",
-          "engineName": "_EffectValues",
-          "slot": -1
-        },
-        {
           "name": "Capacity",
           "engineName": "_Capacity",
           "slot": -1

@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
             var words = new uint[packet.Length / 4];
             Buffer.BlockCopy(packet, 0, words, 0, packet.Length);
             ComputeBuffer particleBuffer = null, custom = null, registers = null, instructions = null,
-                volume = null, world = null, mappings = null, trace = null, effects = null;
+                volume = null, world = null, mappings = null, trace = null;
             try
             {
                 var count = particles.Length;
@@ -38,12 +38,10 @@ namespace LiberaFx.Unity
                 instructions.SetData(words);
                 volume = new ComputeBuffer(1, 16);
                 world = new ComputeBuffer(1, 4);
-                mappings = new ComputeBuffer(256, 16);
+                // Field rows, then the #128 Owner Discontinuity rows (none: zeros, identity Delta Matrix).
+                mappings = new ComputeBuffer(LiberaGpuParticleRuntime.FieldMappingRowCount, 16);
+                mappings.SetData(LiberaGpuParticleRuntime.NewFieldMappings());
                 trace = new ComputeBuffer(1, 4);
-                // #128: Owner Discontinuity rows (none: zeros, identity Delta Matrix).
-                effects = new ComputeBuffer(6, 16);
-                effects.SetData(new[] { Vector4.zero, Vector4.zero, new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0),
-                    new Vector4(0, 0, 1, 0), new Vector4(0, 0, 0, 1) });
                 var kernel = compute.FindKernel("Simulate");
                 compute.SetBuffer(kernel, "_Particles", particleBuffer);
                 compute.SetBuffer(kernel, "_CustomData", custom);
@@ -53,7 +51,6 @@ namespace LiberaFx.Unity
                 compute.SetBuffer(kernel, "_WorldFieldData", world);
                 compute.SetBuffer(kernel, "_FieldMappings", mappings);
                 compute.SetBuffer(kernel, "_Trace", trace);
-                compute.SetBuffer(kernel, "_EffectValues", effects);
                 for (var slot = 0; slot < 64; ++slot)
                 {
                     var texture = flowMaps != null && slot < flowMaps.Length ? flowMaps[slot] : null;
@@ -78,7 +75,7 @@ namespace LiberaFx.Unity
             finally
             {
                 particleBuffer?.Release(); custom?.Release(); registers?.Release(); instructions?.Release();
-                volume?.Release(); world?.Release(); mappings?.Release(); trace?.Release(); effects?.Release();
+                volume?.Release(); world?.Release(); mappings?.Release(); trace?.Release();
                 UnityEngine.Object.DestroyImmediate(compute);
             }
         }

@@ -167,7 +167,7 @@ public static class RenderProgramBindings
                     .Select(row => emitterBindings.Single(edge => edge.TargetPortId == $"emitterRow{row}").SourceNodeId).ToArray() });
             }
             // #128: the Owner Discontinuity rows (GpuDiscontinuityLowering.ComposeRows): six FloatX4 values the engine
-            // uploads to the GPU Particle's EffectValues buffer every frame.
+            // writes to the GPU Particle's FieldMappings rows 256-261 every frame.
             string[] discontinuityPorts = [GpuDiscontinuityLowering.Row0Port, GpuDiscontinuityLowering.Row1Port,
                 "discontinuityDeltaRow0", "discontinuityDeltaRow1", "discontinuityDeltaRow2", "discontinuityDeltaRow3"];
             var discontinuityRows = discontinuityPorts.Select(port =>

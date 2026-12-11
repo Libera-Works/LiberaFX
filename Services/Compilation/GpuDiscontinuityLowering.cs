@@ -11,7 +11,7 @@ namespace LiberaFx.Services.Compilation;
 /// as the uniforms <c>discontinuity</c>, <c>discontinuityKind</c>, <c>discontinuityDistance</c>,
 /// <c>discontinuityOffset</c> and <c>discontinuityDeltaRow0..3</c>. They travel like the Emitter Matrix: Effect Graph
 /// values the engine reads every frame (render configuration <c>gpuDiscontinuity</c>) and uploads to the GPU
-/// Particle's EffectValues buffer (row 0 = Happened, Kind, Distance, 0; row 1 = Offset, 0; rows 2-5 = Delta rows).
+/// Particle's FieldMappings buffer at rows 256-261 (row 0 = Happened, Kind, Distance, 0; row 1 = Offset, 0; rows 2-5 = Delta rows).
 /// <para>
 /// <see cref="WirePorts"/> (before compilation): when the program reads any of them, an unconnected input takes the
 /// effect's Owner Discontinuity output of the same name, so the default needs no wiring; a connected input wins (a

@@ -139,7 +139,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     {
         beforeCustom = impl_->device->buffer_get_data(resourceOwner.customStorage);
         beforeMappings = impl_->device->buffer_get_data(resourceOwner.fieldMappingStorage);
-        return beforeCustom.size() > 0 && beforeMappings.size() == 4096 ? Result::Ok : Result::NotReady;
+        return beforeCustom.size() > 0 && beforeMappings.size() == static_cast<std::int64_t>(fieldMappingBytes) ? Result::Ok : Result::NotReady;
     }, stageError) == Result::Ok;
     if (contract)
     {

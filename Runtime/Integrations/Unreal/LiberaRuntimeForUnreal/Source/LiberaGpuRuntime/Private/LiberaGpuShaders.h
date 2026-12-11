@@ -86,10 +86,9 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuWorldFieldData)
         // Recorded frames: two words per slot (passes, births) + failure flags; a stand-in otherwise.
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaGpuTrace)
-        // Four rows per Field slot (effect space to uv / normalized volume).
+        // Four rows per Field slot (effect space to uv / normalized volume), then the six #128 Owner
+        // Discontinuity rows at FLiberaGpuEffectValues::FieldMappingsRow (256).
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuFieldMappings)
-        // #128 Owner Discontinuity: six read-only rows (the UAV budget is full), see FLiberaGpuFrame::EffectValues.
-        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, LiberaGpuEffectValues)
         LIBERA_GPU_FLOWMAP_PARAMETER(0)
         LIBERA_GPU_FLOWMAP_PARAMETER(1)
         LIBERA_GPU_FLOWMAP_PARAMETER(2)

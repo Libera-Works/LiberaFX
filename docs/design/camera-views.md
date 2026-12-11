@@ -120,8 +120,10 @@ policy:
   Discontinuity node; a connected one wins (the snow's far-jump gate). After matrix lowering the values are composed into
   six FloatX4 rows (row 0 = Happened, Kind, Distance; row 1 = Offset; rows 2-5 = Delta Matrix, identity when unwired)
   listed in render_config `gpuDiscontinuity` {nodeId, rowNodeIds[6]} (effect-package playback only). Engines read the six
-  effect values each frame and upload them to the GpuParticle module's read-only `EffectValues` buffer (appended last;
-  always six rows, zeros + identity when the effect has none). Born-this-step: Update ages a particle by dt before its
+  effect values each frame and write them to rows 256-261 of the GpuParticle module's `FieldMappings` buffer, after the
+  4 × 64 flow-map rows (`LiberaGpuDiscontinuityRow()`; the buffer holds 262 rows; always six rows, zeros + identity
+  when the effect has none). No buffer of their own: Unreal's 64 SRVs go to the flow maps and Unity's D3D11 Simulate
+  kernel already uses the 8 UAVs it may, so a separate buffer broke one engine either way. Born-this-step: Update ages a particle by dt before its
   packet, so a newborn has `Age == dt`; programs gate with `greaterthan(@Age, dt)`. The GPU Emitter Delta Matrix stays
   unsupported, so `GpuCameraDustAhead` wires the anchor's change (Camera Anchor(New) × Camera Anchor(Previous)⁻¹) into
   Delta Matrix; on a jump frame that equals the CPU twin's emitter delta. `GpuCameraSnowFollow` / `GpuCameraDustAhead`

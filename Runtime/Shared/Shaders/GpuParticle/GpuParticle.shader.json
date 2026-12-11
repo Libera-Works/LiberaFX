@@ -25,6 +25,11 @@
     { "name": "Trace", "kind": "rwBuffer", "type": "uint" },
     // Four rows per field: 2D fields map effect space to uv (rows 0-1) with the texel size in
     // rows 2-3 .w; volumes map to the normalized domain (rows 0-2) with (W, H, D, cells) in row 3.
+    // 262 rows: 4 x 64 field rows, then at 256 (LiberaGpuDiscontinuityRow in the .lsl) the #128 Owner
+    // Discontinuity rows, per frame from the Effect Graph (render configuration gpuDiscontinuity):
+    // 256 = (Happened, Kind, Distance, 0), 257 = (Offset, 0), 258-261 = the Delta Matrix rows. Engines always
+    // write them (zeros, identity delta, when unused). No buffer of their own: Unreal's 64 SRVs go to the
+    // flow maps and Unity's D3D11 Simulate kernel already uses 8 UAVs, so a new buffer fits neither budget.
     { "name": "FieldMappings", "kind": "rwBuffer", "type": "float4" },
     { "name": "FlowMapSampler", "kind": "sampler" },
     { "name": "FlowMap0", "kind": "texture2D", "sampler": "FlowMapSampler" },
@@ -90,12 +95,7 @@
     { "name": "FlowMap60", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap61", "kind": "texture2D", "sampler": "FlowMapSampler" },
     { "name": "FlowMap62", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    { "name": "FlowMap63", "kind": "texture2D", "sampler": "FlowMapSampler" },
-    // #128 Owner Discontinuity, per frame from the Effect Graph (render configuration gpuDiscontinuity): row 0 =
-    // (Happened, Kind, Distance, 0), row 1 = (Offset, 0), rows 2-5 = the Delta Matrix rows. Last, so the other bindings
-    // keep their numbers. Read-write like every buffer here: Unreal's 64 SRVs go to the flow maps, so a read-only
-    // buffer would be the 65th. Engines always bind six rows (zeros, identity delta, when unused).
-    { "name": "EffectValues", "kind": "rwBuffer", "type": "float4" }
+    { "name": "FlowMap63", "kind": "texture2D", "sampler": "FlowMapSampler" }
   ],
   // 128 bytes: Godot passes them as push constants, so every dispatch of one compute list sets
   // its own. Counts, stage and the default-age flag come from the packet header instead.

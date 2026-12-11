@@ -362,7 +362,7 @@ auto PackageGpuRenderer::Impl::recordInactiveFrame(const Emitter& source, const 
     const auto sourcePhysical = gpu::captureGeneration(source.epoch);
     const auto presentationRows = (source.capacity + source.presentationColumns - 1u) / source.presentationColumns;
     const auto bytes = std::uint64_t{source.capacity} * particleStride +
-        std::max(std::uint64_t{4}, std::uint64_t{source.capacity} * source.customFloatStride * 4) + 4096 +
+        std::max(std::uint64_t{4}, std::uint64_t{source.capacity} * source.customFloatStride * 4) + fieldMappingBytes +
         std::uint64_t{source.presentationColumns} * source.presentationStride * presentationRows * 16 +
         source.kernelResources[0].packetBytes + source.kernelResources[1].packetBytes +
         (std::uint64_t{source.capacity} + 1) * 8 + std::uint64_t{source.capacity} * 12 + 84 +
@@ -446,7 +446,7 @@ auto PackageGpuRenderer::Impl::recordInactiveFrame(const Emitter& source, const 
         {
             return fail(error, "Could not allocate receipt push constants", Result::InsufficientWork);
         }
-        if (device->buffer_update(candidate->fieldMappingStorage, 0, 4096, candidate->fieldMappingData) != OK)
+        if (device->buffer_update(candidate->fieldMappingStorage, 0, fieldMappingBytes, candidate->fieldMappingData) != OK)
         {
             return fail(error, "Could not upload inactive field mappings", Result::NotReady);
         }

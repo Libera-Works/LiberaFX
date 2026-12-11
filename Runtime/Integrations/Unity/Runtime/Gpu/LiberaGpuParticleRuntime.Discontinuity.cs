@@ -4,24 +4,26 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     // #128 Owner Discontinuity on GPU particles (docs/design/camera-views.md "Owner discontinuity"): the GPU Particle's
-    // discontinuity inputs reach Spawn and Update as uniforms 24-31, read from the EffectValues buffer of
-    // Resources/LiberaGpuParticle.compute. Six float4 rows: 0 = (Happened, Kind, Distance, 0), 1 = (Offset, 0),
-    // 2-5 = the Delta Matrix rows. The render scope uploads them every frame from the render configuration's
+    // discontinuity inputs reach Spawn and Update as uniforms 24-31, read from the _FieldMappings buffer of
+    // Resources/LiberaGpuParticle.compute at rows 256-261, after the 4 x 64 field rows (no buffer of their own: the
+    // D3D11 Simulate kernel already uses 8 UAVs). Six float4 rows: 0 = (Happened, Kind, Distance, 0), 1 = (Offset, 0),
+    // 2-5 = the Delta Matrix rows. The render scope sets them every frame from the render configuration's
     // gpuDiscontinuity rows (LiberaFxRenderScope); without a binding they stay zero / identity.
     public sealed partial class LiberaGpuParticleRuntime
     {
         internal const int EffectValueRowCount = 6;
-        static readonly int EffectValuesId = Shader.PropertyToID("_EffectValues");
+        // The first discontinuity row in _FieldMappings (LiberaGpuDiscontinuityRow() in GpuParticle.lsl).
+        internal const int DiscontinuityRow = 256;
+        internal const int FieldMappingRowCount = DiscontinuityRow + EffectValueRowCount;
         static readonly Vector4[] DefaultEffectValues =
         {
             Vector4.zero, Vector4.zero,
             new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, 1, 0), new Vector4(0, 0, 0, 1)
         };
-        ComputeBuffer effectValues;
         readonly Vector4[] effectValueRows = new Vector4[EffectValueRowCount];
         bool effectValuesDirty;
 
-        /// <summary>The six EffectValues rows the next Spawn / Update dispatches read (finite values).</summary>
+        /// <summary>The six Owner Discontinuity rows the next Spawn / Update dispatches read (finite values).</summary>
         internal void SetDiscontinuityValues(Vector4[] rows)
         {
             RejectSelectedMutation();
@@ -40,30 +42,19 @@ namespace LiberaFx.Unity
                 }
         }
 
-        void AdoptEffectValues(ComputeBuffer buffer)
+        // A zeroed _FieldMappings with the default (no discontinuity) rows at DiscontinuityRow.
+        internal static Vector4[] NewFieldMappings()
         {
-            effectValues = buffer;
+            var rows = new Vector4[FieldMappingRowCount];
+            Array.Copy(DefaultEffectValues, 0, rows, DiscontinuityRow, EffectValueRowCount);
+            return rows;
+        }
+
+        // A new program's stand-in starts with the default rows (NewFieldMappings).
+        void ResetEffectValues()
+        {
             Array.Copy(DefaultEffectValues, effectValueRows, EffectValueRowCount);
             effectValuesDirty = false;
-            simulate.SetBuffer(simulateKernel, EffectValuesId, effectValues);
-        }
-
-        // Before every Spawn / Update dispatch: the rows of this frame, bound to the simulation kernel.
-        void BindEffectValues()
-        {
-            if (effectValues == null) return;
-            if (effectValuesDirty)
-            {
-                effectValues.SetData(effectValueRows);
-                effectValuesDirty = false;
-            }
-            simulate.SetBuffer(simulateKernel, EffectValuesId, effectValues);
-        }
-
-        void ReleaseEffectValues()
-        {
-            effectValues?.Release();
-            effectValues = null;
         }
     }
 }

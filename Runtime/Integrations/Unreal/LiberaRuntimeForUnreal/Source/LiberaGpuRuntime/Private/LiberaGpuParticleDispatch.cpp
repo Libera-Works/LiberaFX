@@ -201,9 +201,6 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     const auto worldFieldWords = frame.WorldFields ? frame.WorldFields->Num() : 0;
     auto worldFields = CreateStructuredBuffer(graph, TEXT("LiberaGpu.WorldFields"), 4, FMath::Max(worldFieldWords, 1),
         worldFieldWords ? frame.WorldFields->GetData() : &noWorldFields, worldFieldWords ? worldFieldWords * 4 : 4);
-    // #128: the six Owner Discontinuity rows (EffectValues), always bound; the defaults when the effect provides none.
-    auto effectValues = CreateStructuredBuffer(graph, TEXT("LiberaGpu.EffectValues"), sizeof(FVector4f),
-        FLiberaGpuEffectValues::RowCount, frame.EffectValues.Rows, sizeof(frame.EffectValues.Rows));
     // Fluid 3D: the one volume producer's Published buffer (validated per asset), else a cleared stand-in.
     auto volumeFields = FRDGBufferRef{};
     for (const auto& texture : Textures)
@@ -233,7 +230,10 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             RDG_EVENT_SCOPE(graph, "LiberaGpu.Simulate");
             auto parameters = graph.AllocParameters<FLiberaGpuInterpreterCS::FParameters>();
             auto fieldMappings = TArray<FVector4f>{};
-            fieldMappings.Init(FVector4f(0, 0, 0, 0), 256);
+            fieldMappings.Init(FVector4f(0, 0, 0, 0), FLiberaGpuEffectValues::FieldMappingsRowCount);
+            // #128: the six Owner Discontinuity rows after the flow-map rows; the defaults when the effect provides none.
+            for (auto row = 0; row < FLiberaGpuEffectValues::RowCount; ++row)
+                fieldMappings[FLiberaGpuEffectValues::FieldMappingsRow + row] = frame.EffectValues.Rows[row];
             parameters->LiberaGpuParticles = graph.CreateUAV(particles);
             parameters->LiberaGpuCustomData = graph.CreateUAV(customData);
             parameters->LiberaGpuRegisters = graph.CreateUAV(registers);
@@ -244,7 +244,6 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuWorldFieldData = graph.CreateUAV(worldFields);
             parameters->LiberaGpuWorldFieldWordCount = uint32(worldFieldWords);
             parameters->LiberaGpuVolumeFields = graph.CreateUAV(volumeFields);
-            parameters->LiberaGpuEffectValues = graph.CreateUAV(effectValues);
             for (auto textureIndex = 0; textureIndex < LiberaGpuFlowMapTextureCount; ++textureIndex)
             {
                 auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;

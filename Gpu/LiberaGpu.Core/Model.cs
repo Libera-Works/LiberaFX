@@ -280,7 +280,7 @@ public static class ParticleAbi
             ["emitterDeltaPosition"] = GpuType.Float3,
             // #109: the live quality tier, 0 Low .. 4 Cinematic (High when the host provides none). Spawn and Update only.
             ["qualityTier"] = GpuType.Float,
-            // #128: Owner Discontinuity, per frame through the GPU Particle's discontinuity inputs (EffectValues rows,
+            // #128: Owner Discontinuity, per frame through the GPU Particle's discontinuity inputs (FieldMappings rows 256-261,
             // docs/design/camera-views.md "Owner discontinuity"): Happened (1 on the frame, else 0), Kind, Distance,
             // Offset (new - previous position) and the Delta Matrix rows (new x previous^-1), effect space. Spawn and Update only.
             ["discontinuity"] = GpuType.Float, ["discontinuityKind"] = GpuType.Float,
@@ -288,7 +288,7 @@ public static class ParticleAbi
             ["discontinuityDeltaRow0"] = GpuType.Float4, ["discontinuityDeltaRow1"] = GpuType.Float4,
             ["discontinuityDeltaRow2"] = GpuType.Float4, ["discontinuityDeltaRow3"] = GpuType.Float4 });
 
-    /// <summary>#128: the uniforms that read the GPU Particle's Owner Discontinuity inputs (EffectValues rows 0-5).</summary>
+    /// <summary>#128: the uniforms that read the GPU Particle's Owner Discontinuity inputs (FieldMappings rows 256-261).</summary>
     public static bool IsDiscontinuityUniform(string? uniform) =>
         uniform?.StartsWith("discontinuity", StringComparison.Ordinal) == true;
 

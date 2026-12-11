@@ -197,7 +197,7 @@ namespace LiberaFx.Unity
             LiberaGpuParticleResources nextResources;
             ComputeBuffer[] nextInstructions;
             ComputeBuffer nextRegisters, nextRenderInstructions = null, nextRenderRegisters = null, nextOutputs;
-            ComputeBuffer nextVolume, nextWorld, nextMappings, nextTrace, nextOperations, nextEffectValues;
+            ComputeBuffer nextVolume, nextWorld, nextMappings, nextTrace, nextOperations;
             LiberaGpuConstraintPasses nextConstraints = null;
             try
             {
@@ -229,15 +229,13 @@ namespace LiberaFx.Unity
                 nextOutputs = Buffer(checked(capacity * Math.Max(1, next.renderStride)), sizeof(float));
                 nextVolume = Buffer(1, 16);
                 nextWorld = Buffer(1, sizeof(uint));
-                nextMappings = Buffer(256, 16);
+                nextMappings = Buffer(FieldMappingRowCount, 16);
                 nextTrace = Buffer(1, sizeof(uint));
                 nextWorld.SetData(new uint[1]);
-                nextMappings.SetData(new Vector4[256]);
+                nextMappings.SetData(NewFieldMappings());
                 nextTrace.SetData(new uint[1]);
                 nextOperations = Buffer(1, 64);
                 nextOperations.SetData(new uint[16]);
-                nextEffectValues = Buffer(EffectValueRowCount, 16);
-                nextEffectValues.SetData(DefaultEffectValues);
                 nextConstraints = CreateConstraintPasses(metadata);
                 created.Remove(particles); created.Remove(custom); created.Remove(args);
                 nextResources = new LiberaGpuParticleResources(particles, custom, null, args, nextQuad);
@@ -263,7 +261,7 @@ namespace LiberaFx.Unity
             instructions = nextInstructions; registers = nextRegisters;
             renderInstructions = nextRenderInstructions; renderRegisters = nextRenderRegisters; renderOutputs = nextOutputs;
             volumeStandIn = nextVolume; worldFieldStandIn = nextWorld; mappingStandIn = nextMappings; traceStandIn = nextTrace; operationsStandIn = nextOperations;
-            AdoptEffectValues(nextEffectValues);
+            ResetEffectValues();
             fieldSources = metadata.resources.Select(r => r.kind == "Field2D"
                 ? bindings.FirstOrDefault(b => b != null && b.resourceId == r.id)?.generatedSource : null).ToArray();
             if (fieldSources.All(source => source == null)) fieldSources = null;
@@ -606,7 +604,6 @@ namespace LiberaFx.Unity
             simulate.SetBuffer(simulateKernel, ParticlesId, state.particles);
             simulate.SetBuffer(simulateKernel, CustomDataId, state.custom);
             UploadFieldMappings();
-            BindEffectValues();
             simulate.SetInt(SpawnStartId, (int)(spawnStart % (uint)program.capacity));
             simulate.SetInt(SpawnCountId, (int)spawnCount);
             if (traced)
@@ -881,7 +878,6 @@ namespace LiberaFx.Unity
             volumeStandIn?.Release(); worldFieldStandIn?.Release(); mappingStandIn?.Release(); traceStandIn?.Release();
             worldFieldData?.Release(); worldFieldData = null;
             operationsStandIn?.Release(); operationsStandIn = null;
-            ReleaseEffectValues();
             instructions = null; registers = renderInstructions = renderRegisters = renderOutputs = null;
             volumeStandIn = worldFieldStandIn = mappingStandIn = traceStandIn = null;
             fieldSources = null; volumeSources = null; fieldMappings = null; sceneDepthSlots = null;

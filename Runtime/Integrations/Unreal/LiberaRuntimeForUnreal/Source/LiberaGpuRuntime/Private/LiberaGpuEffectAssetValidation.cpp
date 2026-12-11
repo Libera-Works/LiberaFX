@@ -193,7 +193,7 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
             }
         }
         // 12 particle index, 22 quality tier (#109): Float.
-        // #128 Owner Discontinuity (EffectValues): 24 Happened, 25 Kind, 26 Distance (Float), 27 Offset (Float3),
+        // #128 Owner Discontinuity (FieldMappings rows 256-261): 24 Happened, 25 Kind, 26 Distance (Float), 27 Offset (Float3),
         // 28-31 the Delta Matrix rows (Float4).
         else if (op == 2 && aux >= 24 && aux <= 31) valid = type == (aux <= 26 ? 0u : aux == 27 ? 5u : 6u);
         else if (op == 2) valid = aux == 12 || aux == 22 ? type == 0 : aux < UE_ARRAY_COUNT(uniformTypes) && type == uniformTypes[aux];

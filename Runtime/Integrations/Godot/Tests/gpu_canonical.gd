@@ -147,8 +147,12 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		data.encode_u32(i * 80 + 64, int(item.get("seed", 0)))
 		data.encode_u32(i * 80 + 68, 1)
 	var zero := PackedByteArray()
-	zero.resize(4096)
+	zero.resize(4192)
 	zero.fill(0)
+	# FieldMappings: 4 x 64 field rows, then the #128 Owner Discontinuity rows 256-261 (none: identity Delta Matrix).
+	var mappings := zero.duplicate()
+	for row in 4:
+		mappings.encode_float((258 + row) * 16 + row * 4, 1.0)
 	var registers := maxi(1, packet.decode_u32(16)) * cases.size() * 16
 	# gpu-particle bindings: 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 VolumeFields,
 	# 5 WorldFieldData, 6 Trace, 7 FieldMappings, 8..71 FlowMap0..63 (sampler + texture).
@@ -160,7 +164,7 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		device.storage_buffer_create(32, zero.slice(0, 32)),
 		device.storage_buffer_create(32, zero.slice(0, 32)),
 		device.storage_buffer_create(32, zero.slice(0, 32)),
-		device.storage_buffer_create(zero.size(), zero)]
+		device.storage_buffer_create(mappings.size(), mappings)]
 	var format := RDTextureFormat.new()
 	format.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
 	format.width = 1

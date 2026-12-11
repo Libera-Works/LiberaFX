@@ -474,7 +474,7 @@ struct FDefinition
     TArray<int32> SortGroups;
     TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
     TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
-    // #128: the six Owner Discontinuity FloatX4 rows of a GPU Particle ("gpuDiscontinuity"), uploaded as EffectValues.
+    // #128: the six Owner Discontinuity FloatX4 rows of a GPU Particle ("gpuDiscontinuity"), uploaded as FieldMappings rows 256-261.
     TMap<FGuid, TArray<FGuid>> GpuDiscontinuity;
     TMap<FGuid, FGuid> GpuEmitterPositions;
     TMap<FGuid, TPair<FGuid, FGuid>> GpuBurstTriggers;

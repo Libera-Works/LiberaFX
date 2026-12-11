@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
         public int cpuParticleVersion;
         public LiberaFxGpuDrawTransformPayload[] gpuDrawTransforms;
         public LiberaFxGpuDrawTransformPayload[] gpuEmitterTransforms;
-        // #128: per GPU Particle, the six Owner Discontinuity rows (FloatX4 values) uploaded to its EffectValues buffer.
+        // #128: per GPU Particle, the six Owner Discontinuity rows (FloatX4 values) uploaded to its _FieldMappings rows 256-261.
         public LiberaFxGpuDrawTransformPayload[] gpuDiscontinuity;
         public LiberaFxGpuBurstTriggerPayload[] gpuBurstTriggers;
         public LiberaFxGpuSpawnRatePayload[] gpuSpawnRates;

@@ -41,7 +41,7 @@ public enum GpuUniformSlot : uint
     QualityTier = 22,
     // #124, render stage only: the view's projection (Float4, effect space; docs/design/camera-views.md).
     ViewProjection = 23,
-    // #128, Spawn and Update: the GPU Particle's Owner Discontinuity inputs, read from the EffectValues buffer
+    // #128, Spawn and Update: the GPU Particle's Owner Discontinuity inputs, read from FieldMappings rows 256-261
     // (row 0 = Happened, Kind, Distance; row 1 = Offset; rows 2-5 = Delta Matrix rows).
     DiscontinuityHappened = 24, DiscontinuityKind = 25, DiscontinuityDistance = 26, DiscontinuityOffset = 27,
     DiscontinuityDeltaRow0 = 28, DiscontinuityDeltaRow1 = 29, DiscontinuityDeltaRow2 = 30, DiscontinuityDeltaRow3 = 31,

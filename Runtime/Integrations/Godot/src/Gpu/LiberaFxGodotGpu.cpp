@@ -942,23 +942,22 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     for (auto& emitter : impl_->emitters) {
         const auto inputs = readFrameInputs(emitter, host, error); // burst, Emitter Matrix, Owner Discontinuity
         if (inputs != Result::Ok) return inputs;
+        // #128: the Owner Discontinuity rows travel in FieldMappings (rows 256-261), uploaded with the field rows below.
+        if (!writeEffectValues(emitter))
+            return fail(error, "GPU Owner Discontinuity rows are not allocated", Result::NotReady);
     }
     const auto dispatchResult = impl_->runOnRenderThread([&]() -> Result {
         auto& device = *impl_->device;
         for (auto& emitter : impl_->emitters)
         {
             auto& resourceOwner = emitter.particleResources();
-            if (device.buffer_update(resourceOwner.fieldMappingStorage, 0, 4096, resourceOwner.fieldMappingData) != OK)
+            if (device.buffer_update(resourceOwner.fieldMappingStorage, 0, fieldMappingBytes, resourceOwner.fieldMappingData) != OK)
             {
                 return fail(error, "Could not upload generated field coordinates", Result::NotReady);
             }
             if (!uploadWorldFields(device, impl_->shader, impl_->fieldSampler, impl_->emptyField, impl_->standIns, resourceOwner))
             {
                 return fail(error, "Could not upload World Fields", Result::NotReady);
-            }
-            if (!uploadEffectValues(device, emitter))
-            {
-                return fail(error, "Could not upload GPU Owner Discontinuity", Result::NotReady);
             }
         }
         const auto list = device.compute_list_begin();

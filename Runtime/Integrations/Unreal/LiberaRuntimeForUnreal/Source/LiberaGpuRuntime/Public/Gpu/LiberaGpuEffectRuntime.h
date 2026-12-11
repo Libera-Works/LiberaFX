@@ -27,12 +27,15 @@ struct FPrimitiveSceneDesc;
 class FLiberaGpuMetaballSurface;
 namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; }
 
-/// #128: the GPU Particle's EffectValues rows (Owner Discontinuity, render_config gpuDiscontinuity): row 0 =
+/// #128: the GPU Particle's Owner Discontinuity rows (render_config gpuDiscontinuity): row 0 =
 /// (Happened, Kind, Distance, 0), row 1 = (Offset, 0), rows 2-5 = the Delta Matrix rows. The default is no
-/// discontinuity: zero rows 0-1 and the identity Delta Matrix.
+/// discontinuity: zero rows 0-1 and the identity Delta Matrix. They travel in the FieldMappings buffer at
+/// FieldMappingsRow, after the 4 x 64 flow-map rows (no buffer of their own: the 64 SRVs go to the flow maps).
 struct FLiberaGpuEffectValues
 {
     static constexpr int32 RowCount = 6;
+    static constexpr int32 FieldMappingsRow = 256;
+    static constexpr int32 FieldMappingsRowCount = FieldMappingsRow + RowCount;
     FVector4f Rows[RowCount] = {FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(1, 0, 0, 0),
         FVector4f(0, 1, 0, 0), FVector4f(0, 0, 1, 0), FVector4f(0, 0, 0, 1)};
     bool operator==(const FLiberaGpuEffectValues& other) const

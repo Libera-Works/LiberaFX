@@ -1,5 +1,5 @@
 // Per-frame Effect Graph inputs of a GPU Particle, read on the main thread before the simulation is recorded:
-// burst triggers, the Emitter Matrix and the Owner Discontinuity rows (#128, the EffectValues buffer).
+// burst triggers, the Emitter Matrix and the Owner Discontinuity rows (#128, FieldMappings rows 256-261).
 #include "LiberaFxGodotGpuDetail.h"
 
 namespace liberafx::godot_adapter::gpu_detail {
@@ -70,33 +70,13 @@ auto readFrameInputs(Emitter& emitter, SpawnableHost& host, String& error) -> Re
     return Result::Ok;
 }
 
-namespace {
-
-auto effectValueBytes(const Emitter& emitter, PackedByteArray& bytes) -> bool
+auto writeEffectValues(Emitter& emitter) -> bool
 {
-    if (bytes.resize(effectValueBufferBytes) != OK) return false;
+    auto& bytes = emitter.particleResources().fieldMappingData;
+    if (bytes.size() < static_cast<std::int64_t>(fieldMappingBytes)) return false;
     for (auto lane = 0u; lane < emitter.effectValueRows.size(); ++lane)
-        putFloat(bytes.ptrw() + lane * 4u, emitter.effectValueRows[lane]);
+        putFloat(bytes.ptrw() + discontinuityRow * 16u + lane * 4u, emitter.effectValueRows[lane]);
     return true;
-}
-
-} // namespace
-
-auto createEffectValues(RenderingDevice& device, Emitter& emitter) -> bool
-{
-    auto bytes = PackedByteArray{};
-    if (!effectValueBytes(emitter, bytes)) return false;
-    emitter.particleResources().effectValueBuffer = device.storage_buffer_create(effectValueBufferBytes, bytes);
-    return emitter.particleResources().effectValueBuffer.is_valid();
-}
-
-auto uploadEffectValues(RenderingDevice& device, const Emitter& emitter) -> bool
-{
-    const auto& buffer = emitter.particleResources().effectValueBuffer;
-    auto bytes = PackedByteArray{};
-    if (!emitter.hasDiscontinuity) return true; // the defaults written at creation stay
-    return buffer.is_valid() && effectValueBytes(emitter, bytes) &&
-        device.buffer_update(buffer, 0, effectValueBufferBytes, bytes) == OK;
 }
 
 } // namespace liberafx::godot_adapter::gpu_detail

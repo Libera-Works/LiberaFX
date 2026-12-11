@@ -293,7 +293,6 @@ auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID&
         bindings.append(samplerUniform(flowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
             resourceOwner.flowMaps[slot].is_valid() ? resourceOwner.flowMaps[slot] : emptyField));
     }
-    bindings.append(storageUniform(effectValueBinding, resourceOwner.effectValueBuffer)); // #128, after FlowMap63
     return device.uniform_set_create(bindings, shader, 0);
 }
 
@@ -389,12 +388,13 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     {
         return fail(error, "Could not allocate GPU particle registers", Result::InsufficientWork);
     }
-    if (resourceOwner.fieldMappingData.resize(4096) != OK)
+    if (resourceOwner.fieldMappingData.resize(fieldMappingBytes) != OK)
     {
         return fail(error, "Could not stage field mappings", Result::InsufficientWork);
     }
     resourceOwner.fieldMappingData.fill(0);
-    resourceOwner.fieldMappingStorage = device.storage_buffer_create(4096, resourceOwner.fieldMappingData);
+    writeEffectValues(emitter); // #128: rows 256-261, the emitter's current Owner Discontinuity rows
+    resourceOwner.fieldMappingStorage = device.storage_buffer_create(fieldMappingBytes, resourceOwner.fieldMappingData);
     if (!resourceOwner.fieldMappingStorage.is_valid())
     {
         return fail(error, "Could not allocate field mappings", Result::NotReady);
@@ -413,10 +413,6 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         {
             return fail(error, "Could not allocate execution evidence", Result::NotReady);
         }
-    }
-    if (!createEffectValues(device, emitter))
-    {
-        return fail(error, "Could not allocate GPU Owner Discontinuity values", Result::NotReady);
     }
     for (auto index = std::size_t{}; index < emitter.kernels.size(); ++index) {
         auto& kernel = emitter.kernels[index];
@@ -617,7 +613,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         if (device.buffer_copy(copySource->particles, resourceOwner.particles, 0, 0, bytes) != OK ||
             device.buffer_copy(copySource->customStorage, resourceOwner.customStorage, 0, 0,
                 static_cast<std::uint32_t>(customBytes)) != OK ||
-            device.buffer_copy(copySource->fieldMappingStorage, resourceOwner.fieldMappingStorage, 0, 0, 4096) != OK)
+            device.buffer_copy(copySource->fieldMappingStorage, resourceOwner.fieldMappingStorage, 0, 0, fieldMappingBytes) != OK)
         {
             return fail(error, "Could not copy inactive particle payload", Result::NotReady);
         }
@@ -683,7 +679,7 @@ auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, Packa
     const auto any = [](const auto& slots) { return std::any_of(slots.begin(), slots.end(), [](bool slot) { return slot; }); };
     if (!any(emitter.fieldSlots) && !any(emitter.sceneDepthSlots)) return Result::Ok;
     auto& resourceOwner = emitter.particleResources();
-    if (resourceOwner.fieldMappingData.size() < 4096) return fail(error, "GPU field mappings are not allocated", Result::NotReady);
+    if (resourceOwner.fieldMappingData.size() < static_cast<std::int64_t>(fieldMappingBytes)) return fail(error, "GPU field mappings are not allocated", Result::NotReady);
     // Scene Depth slots (W7c): the captured depth texture and simulation → view rows.
     if (any(emitter.sceneDepthSlots))
     {
