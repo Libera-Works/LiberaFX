@@ -30,6 +30,18 @@ the shipped include:
       ALBEDO = c.rgb; ALPHA = c.a;
   }
 
+A GPU Metaball Renderer's surface is built on the GPU and fetched in the
+vertex shader, so its Engine Material is a ShaderMaterial whose shader uses
+the shipped metaball include and calls LIBERA_METABALL_VERTEX first in
+vertex() (it sets VERTEX, NORMAL, COLOR and UV); any other material draws the
+built-in surface and Godot warns once. CPU and Direct Metaball Renderers take
+any material:
+
+  shader_type spatial;
+  #include "res://addons/liberafx/shaders/libera_metaball.gdshaderinc"
+  void vertex() { LIBERA_METABALL_VERTEX }
+  void fragment() { ALBEDO = COLOR.rgb; }
+
 Sprite editor sequences/compositions play on the material: each composition
 part is its own quad instance. CPU particle version 1 and GPU renderer
 bindings version 1 require the matching GDExtension.
@@ -601,14 +613,16 @@ checks Stop cleanup.
 Metaball Renderer smoke (CPU and GPU, needs LIBERAFX_GODOT_TEST_HOOKS and a
 Vulkan device): write the fixtures with
 `dotnet run --project Tests -- --metaball-fixture <dir>`, copy
-`cpu-metaball.lfxp`, `gpu-metaball.lfxp` and `Tests\metaball_smoke.gd` to the
-scratch project, and run:
+`cpu-metaball.lfxp`, `gpu-metaball.lfxp`, `gpu-metaball-engine.lfxp`,
+`direct-metaball.lfxp` and `Tests\metaball_smoke.gd` to the scratch project and
+`shaders\libera_metaball.gdshaderinc` to `addons\liberafx\shaders`, and run:
 
   --path C:\LiberaBuild\Smoke --rendering-method forward_plus --rendering-driver vulkan --script res://metaball_smoke.gd --quit-after 120
 
 It checks the CPU mesh (triangles, outward Godot winding, effect-space mesh
 drawn under the coordinate basis once) and the GPU surface (non-zero clamped
-vertex count equal to the published count, finite outward triangles).
+vertex count equal to the published count, finite outward triangles), and the
+GPU surface under an Engine Material with and without the metaball include.
 
 GPU constraint solver smoke (#108 stage 1, needs LIBERAFX_GODOT_TEST_HOOKS and
 a Vulkan device): write the fixtures with

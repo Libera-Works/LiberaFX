@@ -23,6 +23,9 @@ auto proceduralCpuShader(bool additive, bool doubleSided) -> godot::Ref<godot::S
 auto defaultGpuShader() -> godot::Ref<godot::Shader>;
 // A Procedural Material on the GPU surface.
 auto proceduralGpuShader(bool additive, bool doubleSided) -> godot::Ref<godot::Shader>;
+// True for an Engine Material that can draw the GPU surface: a ShaderMaterial whose shader includes
+// shaders/libera_metaball.gdshaderinc (it declares libera_metaball_gpu) and so fetches the vertices.
+auto fetchesGpuSurface(const godot::Ref<godot::Material>& material) -> bool;
 // Drops the cached shaders (extension unload, before the RenderingServer goes away).
 void releaseShaders();
 } // namespace liberafx::godot_adapter::metaball_shaders

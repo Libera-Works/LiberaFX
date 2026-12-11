@@ -855,18 +855,23 @@
         {
           "from": "metaball/direct-metaball.lfxp",
           "to": "direct-metaball.lfxp"
+        },
+        {
+          "from": "metaball/gpu-metaball-engine.lfxp",
+          "to": "gpu-metaball-engine.lfxp"
         }
       ],
       "repoFiles": [],
       "renderers": [
-        "forward_plus"
+        "forward_plus",
+        "mobile"
       ],
       "window": true,
       "env": {},
       "args": [],
       "timeoutSeconds": 180,
       "testHooks": true,
-      "$comment": "USAGE.txt lists Forward+ (Vulkan); it saves res://metaball-*.png."
+      "$comment": "Forward+ and Mobile; it saves res://metaball-*.png and checks the GPU surface under an Engine Material with and without libera_metaball.gdshaderinc."
     },
     "model_draw_smoke": {
       "files": [

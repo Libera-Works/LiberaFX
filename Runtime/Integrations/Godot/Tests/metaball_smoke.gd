@@ -7,10 +7,16 @@ extends SceneTree
 # applying the basis twice fails).
 # GPU: the metaball kernels build a non-empty surface: DrawArgs[0] > 0, the published count equals it
 # (whole triangles, within the vertex budget), published vertices are finite and wound outward.
-# Fixtures: dotnet run --project Tests -- --metaball-fixture <dir>; copy cpu-metaball.lfxp and
-# gpu-metaball.lfxp next to this script. Requires LIBERAFX_GODOT_TEST_HOOKS.
+# GPU Engine Material: a ShaderMaterial whose shader includes libera_metaball.gdshaderinc and calls
+# LIBERA_METABALL_VERTEX draws the surface with its own fragment (red here); one without the include
+# cannot fetch the vertices, so the built-in surface draws instead (no red) and Godot warns.
+# Fixtures: dotnet run --project Tests -- --metaball-fixture <dir>; copy cpu-metaball.lfxp,
+# gpu-metaball.lfxp, gpu-metaball-engine.lfxp and direct-metaball.lfxp next to this script, and
+# shaders/libera_metaball.gdshaderinc to METABALL_INCLUDE. Requires LIBERAFX_GODOT_TEST_HOOKS.
 
 const POSITION := 0
+const METABALL_INCLUDE := "res://addons/liberafx/shaders/libera_metaball.gdshaderinc"
+const ENGINE_MATERIAL := "/Game/LiberaTests/M_MetaballSurface"
 
 
 func _initialize() -> void:
@@ -128,7 +134,13 @@ func run() -> void:
 		return
 	if not await capture_surface("direct", "res://direct-metaball.lfxp", direct):
 		return
-	print("PASS: Godot draws CPU, GPU and Direct metaball surfaces; Stop clears each")
+	if not check(FileAccess.file_exists(METABALL_INCLUDE), "Stage shaders/libera_metaball.gdshaderinc at " + METABALL_INCLUDE):
+		return
+	if not await capture_engine_material(true):
+		return
+	if not await capture_engine_material(false):
+		return
+	print("PASS: Godot draws CPU, GPU and Direct metaball surfaces and GPU Engine Materials; Stop clears each")
 	quit(0)
 
 
@@ -147,6 +159,55 @@ func capture_surface(label: String, _fixture: String, player: Variant) -> bool:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	return check(coverage(root.get_texture().get_image()) < 10, label + " Stop removes pixels")
+
+
+# The GPU surface under an Engine Material. With the include its red fragment draws the surface;
+# without it the built-in surface (vertex colour) draws instead.
+func capture_engine_material(with_include: bool) -> bool:
+	var label := "gpu-engine" if with_include else "gpu-engine-fallback"
+	var shader := Shader.new()
+	shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\n" \
+			+ ("#include \"" + METABALL_INCLUDE + "\"\nvoid vertex() { LIBERA_METABALL_VERTEX }\n" if with_include else "") \
+			+ "void fragment() { ALBEDO = vec3(1.0, 0.0, 0.0); }\n"
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	root.add_child(player)
+	if not check(player.set_material_binding(ENGINE_MATERIAL, material) == 0, label + ": bind the Engine Material"):
+		return false
+	if not check(player.play_package(FileAccess.get_file_as_bytes("res://gpu-metaball-engine.lfxp")) == 0,
+			label + ": play " + player.get_gpu_error()):
+		return false
+	for frame in 60:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var picture := root.get_texture().get_image()
+	picture.save_png("res://metaball-" + label + ".png")
+	var red := 0
+	for y in picture.get_height():
+		for x in picture.get_width():
+			var color := picture.get_pixel(x, y)
+			if color.r > 0.6 and color.g < 0.2 and color.b < 0.2:
+				red += 1
+	var count := coverage(picture)
+	print("OBS: ", label, " coverage=", count, " red=", red)
+	if not check(count > 50, label + " surface is visible"):
+		return false
+	if with_include:
+		if not check(red > 50 and red * 2 > count, label + ": the Engine Material's fragment draws the surface"):
+			return false
+	elif not check(red == 0, label + ": a material without the include falls back to the built-in surface"):
+		return false
+	if not check(player.get_gpu_error() == "", label + ": no GPU error: " + player.get_gpu_error()):
+		return false
+	player.stop()
+	for frame in 5:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	if not check(coverage(root.get_texture().get_image()) < 10, label + " Stop removes pixels"):
+		return false
+	player.queue_free()
+	return true
 
 
 func coverage(picture: Image) -> int:

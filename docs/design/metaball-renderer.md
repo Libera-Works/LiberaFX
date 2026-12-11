@@ -88,7 +88,7 @@ Every engine: the CPU renderer evaluates the Render Graph with the Draw Matrix a
 - **Godot**:
   - CPU: `ArrayMesh` in effect space under the draw transform (the basis is applied once); visibility follows the CPU scope.
   - GPU: one compute list (Render Graph, the seven kernels, a publish kernel into an RGBA32F texture with the vertex count in its last row); a `MultiMeshInstance3D` of index-only chunks whose vertex shader fetches by vertex index.
-  - Built-in surface: lit, vertex colour. A GPU surface cannot take an Engine Material (it falls back to the built-in surface with a warning).
+  - Built-in surface: lit, vertex colour. Godot cannot write a mesh's vertices from the GPU, so a GPU surface's Engine Material must fetch them: a `ShaderMaterial` whose shader includes `shaders/libera_metaball.gdshaderinc` and calls `LIBERA_METABALL_VERTEX` first in `vertex()` (the built-in GPU shaders embed the same include; the runtime turns `libera_metaball_gpu` on only for the GPU surface, so the material also draws CPU meshes). Any other material falls back to the built-in surface with one warning.
 - **Unity**:
   - CPU: a reused `Mesh` in Unity world space, triangle winding reversed for a mirrored basis.
   - GPU: `LiberaGpuMetaballMesh.compute` copies the SDK vertices into the mesh's raw vertex buffer and writes `IndirectDrawIndexedArgs`; drawn with `Graphics.RenderMeshIndirect`.

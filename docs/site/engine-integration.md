@@ -363,6 +363,16 @@ Graph colour, 4–19 the flipbook cells, blend, age and random values.
 Bind each texture the material uses in the engine like any other resource.
 See [Sprite animation](sprite-animation.md) for flipbooks made in the Sprite editor.
 
+**Metaballs** draw their surface with the material on the Metaball card's
+Material pin, or with the built-in lit vertex-colour surface. The GPU Metaball
+Renderer builds the surface on the GPU. In Godot an Engine Material for it must
+be a `ShaderMaterial` whose spatial shader includes
+`res://addons/liberafx/shaders/libera_metaball.gdshaderinc` and calls
+`LIBERA_METABALL_VERTEX` first in `vertex()`; that call fetches the surface's
+position, normal, colour and UV. Any other Godot material draws the built-in
+surface instead, and Godot warns once. The CPU and Direct Metaball Renderers
+take any material.
+
 **Models** draw with the model's own material slots or the materials connected
 to the renderer. Model renderers send the Render Graph colour as per-instance
 custom data (Unreal `PerInstanceCustomData` 0–3, Unity `_LiberaCustomData`,

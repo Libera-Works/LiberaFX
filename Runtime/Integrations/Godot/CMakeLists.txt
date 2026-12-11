@@ -121,6 +121,21 @@ inline constexpr auto include = R\"LIBERA(
     "${LIBERAFX_SPRITE_INCLUDE_TEXT})LIBERA\";
 }
 ")
+# The GPU metaball include ships the same way (shaders/libera_metaball.gdshaderinc): user Engine Materials
+# of a GPU Metaball Renderer include it, and the built-in GPU metaball shaders embed its text.
+set(LIBERAFX_METABALL_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/shaders/libera_metaball.gdshaderinc")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LIBERAFX_METABALL_INCLUDE}")
+file(READ "${LIBERAFX_METABALL_INCLUDE}" LIBERAFX_METABALL_INCLUDE_TEXT)
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/LiberaMetaballInclude.h"
+    "// Generated from shaders/libera_metaball.gdshaderinc by CMake. DO NOT EDIT.
+#pragma once
+"
+    "namespace liberafx::godot_adapter::metaball_include {
+inline constexpr auto include = R\"LIBERA(
+"
+    "${LIBERAFX_METABALL_INCLUDE_TEXT})LIBERA\";
+}
+")
 # #112: the default render target slots (a copy of Assets/RenderTargets/RenderTargets.json; --render-targets checks it).
 set(LIBERAFX_RENDER_TARGETS "${CMAKE_CURRENT_SOURCE_DIR}/RenderTargets.json")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LIBERAFX_RENDER_TARGETS}")

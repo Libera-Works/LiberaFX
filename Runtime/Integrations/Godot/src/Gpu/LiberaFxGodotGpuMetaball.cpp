@@ -250,6 +250,7 @@ auto attachMetaball(Node3D& root, const Ref<ShaderMaterial>& material, GpuMetaba
     material->set_shader_parameter("metaball_vertices", resources.texture);
     material->set_shader_parameter("metaball_count_row", static_cast<int>(resources.rows));
     material->set_shader_parameter("metaball_chunk_vertices", static_cast<int>(metaball_shaders::kLbChunkVertices));
+    material->set_shader_parameter("libera_metaball_gpu", true); // the include fetches the GPU vertices
     auto vertices = PackedVector3Array{};
     vertices.resize(metaball_shaders::kLbChunkVertices);
     for (auto vertex = 0u; vertex < metaball_shaders::kLbChunkVertices; ++vertex)

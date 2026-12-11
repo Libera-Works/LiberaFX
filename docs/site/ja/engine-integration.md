@@ -343,6 +343,13 @@ LIBERA FX はエンジンのマテリアル、または自分で生成したマ�
 マテリアルが使うテクスチャは、ほかのリソースと同じようにエンジン側で割り当てます。
 スプライトエディターで作るフリップブックは[パーティクルのアニメーション](sprite-animation.md)を参照してください。
 
+**メタボール**は、Metaball カードの Material ピンのマテリアルか、組み込みの面（ライティングありの頂点カラー）で描きます。
+GPU Metaball Renderer は面を GPU で作ります。Godot でこれに Engine Material を付けるときは、
+spatial シェーダーで `res://addons/liberafx/shaders/libera_metaball.gdshaderinc` を include し、
+`vertex()` の最初で `LIBERA_METABALL_VERTEX` を呼ぶ `ShaderMaterial` にしてください。
+この呼び出しが面の位置・法線・色・UV を読み出します。それ以外の Godot のマテリアルでは組み込みの面で描き、
+Godot が 1 回警告を出します。CPU と Direct の Metaball Renderer は、どのマテリアルでも描けます。
+
 **モデル**は、モデル自身のマテリアルスロットか、レンダラーにつないだマテリアルで描きます。
 モデルのレンダラーは Render Graph の色をインスタンスごとのカスタムデータとして渡します
 （Unreal は `PerInstanceCustomData` 0〜3、Unity は `_LiberaCustomData`、Godot は `INSTANCE_CUSTOM`）。

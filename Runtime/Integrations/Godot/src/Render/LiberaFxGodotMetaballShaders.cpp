@@ -1,7 +1,11 @@
 // Metaball Renderer materials in Godot. See LiberaFxGodotMetaballShaders.h.
 #include "LiberaFxGodotMetaballShaders.h"
+#include "LiberaMetaballInclude.h"
 #include "LiberaProceduralMaterialShader.h"
 #include <godot_cpp/classes/base_material3d.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <array>
@@ -28,32 +32,15 @@ auto proceduralHeader(bool additive, bool doubleSided) -> godot::String
         (additive ? "blend_add, " : "blend_mix, ") + (doubleSided ? "cull_disabled;\n" : "cull_back;\n");
 }
 
-// The GPU surface's vertex fetch: the mesh is a chunk of vertices whose VERTEX.x is the index inside
-// the chunk; the MultiMesh instance (identity transform) picks the chunk. Vertices at or past the
-// published count collapse to the origin (degenerate triangles draw nothing). Positions and normals
-// are already in the host scene (the kernels map effect world through the coordinate basis).
-constexpr auto gpuVertexSource = R"(
-uniform sampler2D metaball_vertices : filter_nearest, repeat_disable;
-uniform int metaball_count_row = 0;
-uniform int metaball_chunk_vertices = 6144;
-vec4 metaball_texel(int index, int lane) {
-    return texelFetch(metaball_vertices, ivec2((index % 1024) * 4 + lane, index / 1024), 0);
+// The GPU surface's vertex fetch (shaders/libera_metaball.gdshaderinc, which user Engine Materials
+// include too): the mesh is a chunk of vertices whose VERTEX.x is the index inside the chunk; the
+// MultiMesh instance (identity transform) picks the chunk. Vertices at or past the published count
+// collapse to the origin (degenerate triangles draw nothing). Positions and normals are already in
+// the host scene (the kernels map effect world through the coordinate basis).
+auto gpuVertexSource() -> godot::String
+{
+    return godot::String::utf8(metaball_include::include) + "\nvoid vertex() { LIBERA_METABALL_VERTEX }\n";
 }
-void vertex() {
-    int index = INSTANCE_ID * metaball_chunk_vertices + int(VERTEX.x + 0.5);
-    int count = int(texelFetch(metaball_vertices, ivec2(0, metaball_count_row), 0).x + 0.5);
-    VERTEX = vec3(0.0);
-    NORMAL = vec3(0.0, 1.0, 0.0);
-    COLOR = vec4(0.0);
-    UV = vec2(0.0);
-    if (index < count) {
-        VERTEX = metaball_texel(index, 0).xyz;
-        NORMAL = metaball_texel(index, 1).xyz;
-        COLOR = metaball_texel(index, 2);
-        UV = metaball_texel(index, 3).xy;
-    }
-}
-)";
 
 // The Procedural Material's pixel program times the surface colour (the Render Graph's Color blended
 // across the fused particles); a metaball has no single particle, so the other values are zero.
@@ -99,7 +86,7 @@ auto defaultGpuShader() -> godot::Ref<godot::Shader>
 {
     if (defaultGpu.is_null())
     {
-        defaultGpu = make(godot::String("shader_type spatial;\nrender_mode cull_back;\n") + gpuVertexSource + R"(
+        defaultGpu = make(godot::String("shader_type spatial;\nrender_mode cull_back;\n") + gpuVertexSource() + R"(
 void fragment() {
     ALBEDO = COLOR.rgb;
     ROUGHNESS = 1.0;
@@ -114,9 +101,23 @@ auto proceduralGpuShader(bool additive, bool doubleSided) -> godot::Ref<godot::S
     auto& shader = proceduralGpuShaders[(additive ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
-        shader = make(proceduralHeader(additive, doubleSided) + gpuVertexSource + godot::String(procedural_shader::kLbMaterial) +
+        shader = make(proceduralHeader(additive, doubleSided) + gpuVertexSource() + godot::String(procedural_shader::kLbMaterial) +
             proceduralFragmentSource);
     }
     return shader;
+}
+
+auto fetchesGpuSurface(const godot::Ref<godot::Material>& material) -> bool
+{
+    const auto* shaderMaterial = godot::Object::cast_to<godot::ShaderMaterial>(material.ptr());
+    const auto shader = shaderMaterial ? shaderMaterial->get_shader() : godot::Ref<godot::Shader>{};
+    if (shader.is_null() || shader->get_mode() != godot::Shader::MODE_SPATIAL) return false;
+    const auto uniforms = shader->get_shader_uniform_list(true);
+    for (auto index = 0; index < uniforms.size(); ++index)
+    {
+        const auto uniform = godot::Dictionary(uniforms[index]);
+        if (godot::String(uniform.get("name", "")) == "libera_metaball_gpu") return true;
+    }
+    return false;
 }
 } // namespace liberafx::godot_adapter::metaball_shaders

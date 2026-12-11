@@ -5,6 +5,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
+using LiberaFx.Services.Sprite;
 
 namespace LiberaFx.Tests;
 
@@ -62,6 +63,28 @@ public static class MetaballRendererTests
             ParticleSamples.SaveAsync(source, sample).GetAwaiter().GetResult();
             File.WriteAllBytes(Path.Combine(directory, file + ".lfxp"), EffectBinary.Compile(ParticleSamples.Create(sample)));
         }
+        File.WriteAllBytes(Path.Combine(directory, "gpu-metaball-engine.lfxp"), EffectBinary.Compile(GpuEngineMaterialSample()));
+    }
+
+    /// <summary>The material path the engine smokes bind for <see cref="GpuEngineMaterialSample"/>.</summary>
+    public const string GpuEngineMaterialPath = "/Game/LiberaTests/M_MetaballSurface";
+
+    // The GpuMetaball sample with an Engine Material on the GPU Particle's Material pin.
+    public static GraphSnapshot GpuEngineMaterialSample()
+    {
+        var graph = ParticleSamples.Create("GpuMetaball");
+        var gpu = graph.Nodes.Single(node => GpuParticleEditorService.IsGpu(node.Kind));
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "EngineMaterial");
+        var material = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, gpu.X - 320, gpu.Y + 200,
+            definition.PortType, definition.PortCategory, Parameters:
+            [new("materialSchema", "string", JsonSerializer.SerializeToElement(
+                RenderNodeSchema.EncodeMaterials([new(0, GpuEngineMaterialPath, "M_MetaballSurface", [])])))]);
+        return graph with
+        {
+            Nodes = [.. graph.Nodes, material],
+            Connections = [.. graph.Connections.Where(edge => !(edge.TargetNodeId == gpu.Id && edge.TargetPortId == "proceduralMaterial")),
+                new(material.Id, gpu.Id, "proceduralMaterial", "value")]
+        };
     }
 
     public static void Run()
@@ -100,6 +123,16 @@ public static class MetaballRendererTests
             binding["renderGraph"]!["outputs"]!.AsArray().Select(output => (string)output!["id"]!).Order()
                 .SequenceEqual(["color", "position", "radius", "weight"]),
             "GPU Metaball Renderer packages its metaball settings and Render Graph outputs: " + binding.ToJsonString());
+
+        // 2b. An Engine Material on the GPU Metaball Renderer packages as the engine material (Godot draws it
+        // when its shader includes libera_metaball.gdshaderinc; engine-differences.md).
+        var enginePkg = SpawnableGroupPackage.Compile(GpuEngineMaterialSample());
+        using var enginePayload = JsonDocument.Parse(enginePkg.RootGpuPrograms);
+        var engineBinding = enginePayload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
+        Require(engineBinding.GetProperty("renderer").GetString() == "builtin:metaball" &&
+            engineBinding.GetProperty("material").GetString() == SpriteMaterial.Engine &&
+            engineBinding.GetProperty("materials").GetRawText().Contains(GpuEngineMaterialPath, StringComparison.Ordinal),
+            "GPU Metaball Renderer packages its Engine Material: " + engineBinding.GetRawText());
 
         // 3. Particle material links: a fused surface has no single particle to read, so both renderers
         // reject them with a diagnostic instead of dropping them.
