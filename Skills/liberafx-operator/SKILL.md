@@ -370,6 +370,16 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   and `floor(particleId * countB / countA)` by hand. Read Point Attributes has
   BoneIndices / BoneWeights (Skeletal Mesh; GPU `pointSetRead("BoneIndices", l)`).
   Samples: `CpuPointSetMorph`, `GpuPointSetMorph`.
+- Texture colour per point (#102): inside a Point Attributes graph,
+  **Point Texture** (`PointSetTexture`; a Procedural Texture wired into its
+  `proceduralTexture` pin, or an engine texture identity in `texture`, not
+  both; `uvSet` uv0|uv1, `address` wrap|clamp) outputs the linear colour at
+  the point's UV, read once when the set is built; wire it into Color. An
+  engine texture reads (0,0,0,0) until the engine sends it. It is a
+  simulation input, never a renderer texture (renderers take textures only
+  through materials). Logo-to-logo colour morph: `CpuLogoMorph`,
+  `GpuLogoMorph` (Point Texture → Point Set Weight on Color alpha; Spawn reads
+  Color from logo A and Target / Target Color from logo B; Arrive's Color).
 - To emit along a curve: use a **Procedural Spline** as the Point Set's source
   (`knots` is a JSON list of `{"position":[x,y,z]}`, Catmull-Rom by default;
   `closed` loops it). Surface sampling spreads particles evenly by length;
@@ -400,10 +410,15 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   to the other forces (World Field, Local Field) or a ready Velocity;
   **Arrive** (`CpuParticleArrive`; `arrivalTime`, `ease` = EasingType,
   `timeMode` Age|NormalizedAge) outputs the Position that lands exactly at
-  the arrival time and a Progress (0..1) for colour blends. Writing Arrive's
-  Position overrides forces. Read the stored values with Particle Stage
-  Input's Target / Target Color / Home pins. Attraction alone needs no goal:
-  use a World Field Attractor.
+  the arrival time, a Progress (0..1), and a Color = lerp(Source Color,
+  Target Color, saturate(Progress)) per channel (advanced `startColor` /
+  `targetColor` inputs override the stored ones). **Source Color** is recorded
+  from the Spawn Color automatically when something reads it (white when Spawn
+  writes no Color). Writing Arrive's Position overrides forces. Read the stored
+  values with Particle Stage Input's Target / Target Color / Home / Source
+  Color pins. GPU: declare `SourceColor` (Float4) next to `TargetColor`; the
+  `arriveColor(@SourceColor, @TargetColor, @Age, time, ease)` op gives the
+  colour. Attraction alone needs no goal: use a World Field Attractor.
 - Ropes, chains and cloth (CPU particles): put a **Constraint Solver**
   (`CpuParticleConstraintSolver`) at the end of the Update chain (wire the last
   node's Then, usually Particle Stage Output, into its `signal`/Solve pin; one

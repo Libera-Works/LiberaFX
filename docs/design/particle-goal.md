@@ -8,7 +8,7 @@ Status: implemented for CPU and GPU particles (#99, part of #93). Decisions agre
 - **Home**: the position where the particle was born, readable later in Update.
 - **Spring** pulls a particle toward a target (its stored Target, its Home, or any wired Float3) with a stiffness and a damping ratio (1 = critical: arrives without oscillating). It is an acceleration, so it sums with the existing World Field / Local Field forces.
 - **Arrive** moves a particle so it reaches the target exactly at a set time (seconds since spawn, or normalized age), shaped by an easing curve from the existing EasingType set. It outputs Progress (0..1) so colour can be blended toward the target colour. Arrive sets the position directly, so it overrides forces while it is written.
-- Out of scope: a seek-only attraction force (World Field Attractor already does it); Point Sets as goal sources are done in #101 (Sample → Read → Target, Index mode Fit, Point Set Count; see `point-sets-attributes.md`); morph colours are #102.
+- Out of scope: a seek-only attraction force (World Field Attractor already does it); Point Sets as goal sources are done in #101 (Sample → Read → Target, Index mode Fit, Point Set Count; see `point-sets-attributes.md`); morph colours are #102 (Source Color and the Arrive Color blend, see `morph-colors.md`).
 
 ## 2. Storage
 

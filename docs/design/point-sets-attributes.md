@@ -15,7 +15,7 @@ Status: design, approved 2026-12-09 (Attribute layer, plain attribute names, Loc
 | Attribute → Topology → Emission | particles along lines built from points |
 | Attribute → Field → Topology → Emission | particles along a topology built from that field |
 
-- Values that never change (UV, texture colour at the UV, vertex colour, bone weights, rest position) are baked once, per element index. Only deforming positions and normals are computed per frame.
+- Values that never change (UV, texture colour at the UV (Point Texture, see `morph-colors.md`), vertex colour, bone weights, rest position) are baked once, per element index. Only deforming positions and normals are computed per frame.
 - Moving meshes are a **GPU particle** feature. CPU particles read static meshes and rest poses.
 
 ## Before Point Sets (survey, 2026-12-09)

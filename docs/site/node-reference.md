@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 368 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 369 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -62,7 +62,7 @@ This reference covers 368 built-in authoring definitions. Some typed variants ar
   - [Custom Topology (3)](#family-group-custom-topology)
   - [Field (13)](#family-group-field)
   - [Flow (3)](#family-group-flow)
-  - [Point Attributes (2)](#family-group-point-attributes)
+  - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (10)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Procedural (3)](#family-group-procedural)
@@ -2880,10 +2880,10 @@ This reference covers 368 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticlearrive"></span>
 #### Arrive
 
-`CpuParticleArrive` — Moves the particle from Start to Target so it arrives exactly at Arrival Time, shaped by Easing. Time is the particle's Age in seconds, or its normalized age (Age / Life) when Time is Normalized Age; connect Time to drive it yourself. Unconnected Start is the particle's Home and unconnected Target its Target. Write Position to Particle Stage Output: while it is written, Arrive overrides forces. Progress (0 to 1, eased) is for blending colour, for example toward Target Color.
+`CpuParticleArrive` — Moves the particle from Start to Target so it arrives exactly at Arrival Time, shaped by Easing. Time is the particle's Age in seconds, or its normalized age (Age / Life) when Time is Normalized Age; connect Time to drive it yourself. Unconnected Start is the particle's Home and unconnected Target its Target. Write Position to Particle Stage Output: while it is written, Arrive overrides forces. Progress (0 to 1, eased) is for blending other values. Color blends from Start Color to Target Color by Progress (clamped to 0 to 1, so overshooting easings keep the colours in range); unconnected, they are the particle's Source Color (its colour at birth, recorded automatically) and its Target Color.
 
-- **Inputs:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, Time `time`: `Float`
-- **Outputs:** Position `position`: `FloatX3`, Progress `progress`: `Float`
+- **Inputs:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, Time `time`: `Float`, Start Color `startColor`: `Color`, Target Color `targetColor`: `Color`
+- **Outputs:** Position `position`: `FloatX3`, Progress `progress`: `Float`, Color `color`: `Color`
 - **Usable in:** CPU stage
 - **Settings and defaults:**
   - Arrival Time `arrivalTime` (`float`): `1`
@@ -2896,7 +2896,7 @@ This reference covers 368 built-in authoring definitions. Some typed variants ar
 `CpuParticleAttributesInput` — Reads the current particle's attributes at the start of a CPU Spawn/Update stage.
 
 - **Inputs:** None
-- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 - **Usable in:** CPU stage
 
 <span id="node-cpuparticleattributesoutput"></span>
@@ -2904,7 +2904,7 @@ This reference covers 368 built-in authoring definitions. Some typed variants ar
 
 `CpuParticleAttributesOutput` — On Signal arrival, writes the current particle attribute and continues through Then. Valid only in CPU Spawn/Update graphs.
 
-- **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
+- **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float` (dynamic 0–∞, default 0)
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** CPU stage
 
@@ -2931,7 +2931,7 @@ This reference covers 368 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — Holds particles together as ropes, chains and cloth. Place it at the end of the Update chain (after Particle Stage Output); after every particle has run Update, it pulls linked particles back to the distance they had when both were first alive. Links come from the spawn order: Chain links each particle to the one before and after it within a strand of Strand particles; Grid links neighbours in rows of Width particles and the particles one row above and below. Bend adds weaker links two particles away so the shape resists folding. InvMass (Particle Stage Output, advanced) scales how much a particle moves: 0 pins it, so it only follows its own Update. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link for good when it stretches past that ratio; 0 never breaks. One per particle system; Update only.
+`CpuParticleConstraintSolver` — Holds particles together as ropes, chains and cloth. Place it at the end of the Update chain (after Particle Stage Output); after every particle has run Update, it pulls linked particles back to the distance they had when both were first alive. Links come from the spawn order: Chain links each particle to the one before and after it within a strand of Strand particles; Grid links neighbours in rows of Width particles and the particles one row above and below. Bend adds weaker links two particles away so the shape resists folding. InvMass (Particle Stage Output, advanced) scales how much a particle moves: 0 (or a negative or non-finite value) pins it, so it only follows its own Update. Only particles with a live link are corrected and damped; the others keep their Update motion. Compliance sets the stiffness (0 is rigid, larger values stretch); Iterations and Substeps make the links reach it and cost more. Damping slows the motion each step. Break Stretch above 1 breaks a link for good when it stretches past that ratio; 0 never breaks. One per particle system; Update only.
 
 - **Inputs:** Solve `signal`: `Signal`
 - **Outputs:** Then `then`: `Signal`
@@ -4001,6 +4001,19 @@ This reference covers 368 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Position `position`: `FloatX3`, Normal `normal`: `FloatX3`, Color `color`: `Color`, U `u`: `Float`, V `v`: `Float`, Index `index`: `Float`, Count `count`: `Float`, Fraction (index / (count - 1)) `fraction`: `Float`
 - **Usable in:** Point Attributes
 
+<span id="node-pointsettexture"></span>
+#### Point Texture
+
+`PointSetTexture` — The colour of a texture at the point's UV, read once when the Point Set is built (a simulation input, not a renderer texture). Wire a Procedural Texture into its pin, or pick an engine texture in Engine texture; the engine sends its pixels. Wire Color into the card's Color to colour the points, so particles born there read it with Read Point Attributes. The colour is linear; between points it blends, so use a finely divided source for detail. Only inside a Point Attributes card.
+
+- **Inputs:** Procedural Texture `proceduralTexture`: `ProceduralTexture`
+- **Outputs:** Color `color`: `Color`
+- **Usable in:** Point Attributes
+- **Settings and defaults:**
+  - Engine texture `texture` (`string`): `""`
+  - UV `uvSet` (`string`): `"uv0"`
+  - Outside 0 to 1 `address` (`string`): `"wrap"`
+
 <span id="family-group-point-sets"></span>
 ### Point Sets
 
@@ -4185,7 +4198,7 @@ This reference covers 368 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Output `value`: `ProceduralTexture`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, Point Attributes
 
 <span id="family-group-render-graph"></span>
 ### Render Graph

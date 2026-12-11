@@ -126,6 +126,13 @@ checked in all three engines.
   stack place toward each camera): culling stays correct but is looser when
   particles move far from the owner. In Unreal a Ribbon Draw of GPU particles
   draws after the scene's translucency, outside the order.
+* **Point Texture with an engine texture:** each engine sends the image's
+  rows in the order its own UVs use (Unreal and Godot: top row at v = 0;
+  Unity: bottom row at v = 0), so on an engine mesh the colours land where
+  that engine draws the texture. On a shape built in the editor, whose UVs
+  are the same everywhere, an engine texture is therefore upside down in
+  Unreal and Godot compared with Unity. Procedural Textures read the same in
+  every engine.
 
 ## Same feature, different call
 

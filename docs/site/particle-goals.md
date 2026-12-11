@@ -22,7 +22,9 @@ In a CPU particle's **Spawn** graph, open the advanced pins of **Particle Stage 
 
 **Home** needs no wiring. When something reads it (a Spring set to Home, an Arrive without Start, or **Particle Stage Input → Home**), each particle remembers the Position it was given in Spawn. Wire **Home** yourself to store another point. A Spawn that writes no Position cannot record Home; the compiler says so.
 
-In **Update**, **Particle Stage Input → Target / Target Color / Home** gives the stored values back for your own calculations.
+**Source Color** needs no wiring either. When something reads it (Arrive's **Color** output, or **Particle Stage Input → Source Color**), each particle remembers the Color it had when Spawn finished: the colour Spawn wrote, or white when Spawn wrote none. Wire **Source Color** yourself to store another colour.
+
+In **Update**, **Particle Stage Input → Target / Target Color / Home / Source Color** gives the stored values back for your own calculations.
 
 ## Spring back home
 
@@ -43,15 +45,16 @@ Add **Arrive** to Update and wire its **Position** into **Particle Stage Output 
 
 - **Time** chooses the clock when the Time pin is unconnected: **Age** counts seconds since spawn; **Normalized Age** counts from 0 at birth to 1 at the end of life, so Arrival Time 1 means "at death".
 - **Easing** shapes the trip (the same easings as the Ease node). Back and Elastic swing past the goal on the way and still end on it.
-- **Progress** goes from 0 to 1 with the same easing. Blend the colour with it: turn Color and Target Color into vectors with **Color To Vector4**, mix them with **Lerp Vector4** (T = Progress), and wire **Vector4 To Color** of the result into Particle Stage Output's Color.
+- **Color** blends **Source Color** into **Target Color** by the same progress: wire it into Particle Stage Output's Color. Each channel, alpha included, is mixed in linear space, and the progress is held between 0 and 1 for colour, so Back and Elastic swing the position but never push the colour past either end. The advanced inputs **Start Color** and **Target Color** replace the stored colours.
+- **Progress** goes from 0 to 1 with the same easing, for anything else you want to drive with the trip.
 
 Arrive sets the position directly, so forces (gravity, Fields, Spring) have no effect while its Position is written. To hand the particle back to forces after it lands, stop writing Arrive's Position (for example with a branch on Progress) and let a Spring hold it.
 
 ## GPU particles
 
-GPU particles store goals as custom attributes. In the stage settings, **+ Add Custom Attribute**: `Target` (Float3), `TargetColor` (Float4) and `Home` (Float3). Write Target and TargetColor in the Spawn kernel; a declared `Home` records the Spawn position by itself.
+GPU particles store goals as custom attributes. In the stage settings, **+ Add Custom Attribute**: `Target` (Float3), `TargetColor` (Float4), `Home` (Float3) and `SourceColor` (Float4). Write Target and TargetColor in the Spawn kernel; a declared `Home` records the Spawn position by itself, and a declared `SourceColor` records the Spawn colour.
 
-The **Spring**, **Arrive** and **Arrive Progress** operations work like the CPU nodes. When you place one, the editor wires the particle's Position, Velocity, Age, Home and Target for you. Spring gives an acceleration: multiply it by `DeltaTime` and add it to Velocity with your other forces, and use Arrive Progress to blend Color toward `TargetColor`.
+The **Spring**, **Arrive**, **Arrive Progress** and **Arrive Color** operations work like the CPU nodes. When you place one, the editor wires the particle's Position, Velocity, Age, Home, Target, SourceColor and TargetColor for you. Spring gives an acceleration: multiply it by `DeltaTime` and add it to Velocity with your other forces. Arrive Color (`arriveColor(@SourceColor, @TargetColor, @Age, time, easing)` in the kernel text) gives the blended colour: write it to `@Color`.
 
 ## Morph between shapes {#morph-between-shapes}
 
@@ -64,6 +67,16 @@ A [Point Set](point-sets.md) gives every particle both a birth point and a goal.
 Change either shape in the Attribute Graph to morph between other forms. A **Point Set Weight** on either set narrows the count and the picks to the selected part (one section of a mesh, say). With engine meshes, the count is 0 until the engine has sent the mesh.
 
 On GPU particles (`GpuPointSetMorph`), the kernels do the same by hand: one burst of 4,096, `@Lifetime` 0 for a `particleId` past `pointSetCount("MorphFrom:points")`, and `pointSetSample("MorphTo:vertex", floor(particleId * to / from))` for `@Target`.
+
+## Morph between two logos {#morph-between-logos}
+
+Particles can carry colour from one picture to another. Open the `CpuLogoMorph` sample: particles born on a blue ring fly onto an orange and magenta checked disc and take its colours on the way.
+
+1. **Attribute Graph**: each logo is a flat plane → **Point Attributes** → **Point Set Weight** → **Point Set Output** (`LogoA`, `LogoB`). Inside each Point Attributes card a **Point Texture** reads a **Procedural Texture** (the logo) at every point's UV and wires its Color into **Color** (see [Read a texture](point-sets.md#read-a-texture)). The Point Set Weight keeps the points whose alpha is at least 0.5, so only the logo's shape emits and receives.
+2. **Spawn**: a **Point Set Sample** on `LogoA` gives the Position and, through **Read Point Attributes → Color**, the particle's Color. A second Point Set Sample on `LogoB` (Stream 1, so it picks independently) gives **Target** and **Target Color**.
+3. **Update**: **Arrive** (2.5 s, In-Out Cubic) wires **Position** into Position and **Color** into Color. Source Color is the colour Spawn gave, so each particle turns from its place on logo A into its place on logo B.
+
+Edit either Procedural Texture to morph between your own logos, or pick an engine texture in a Point Texture's **Engine texture** to read an image from the engine. `GpuLogoMorph` is the same on GPU particles: `@Color` and `@TargetColor` from `pointSetRead("Color", …)` in Spawn, then `arrive` and `arriveColor` in Update.
 
 ## Not covered here
 

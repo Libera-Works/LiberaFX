@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 368 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 369 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -62,7 +62,7 @@ title: 標準ノード図鑑
   - [カスタムトポロジー (3)](#family-group-custom-topology)
   - [Field (13)](#family-group-field)
   - [Flow (3)](#family-group-flow)
-  - [Point Attributes (2)](#family-group-point-attributes)
+  - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (10)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プロシージャル (3)](#family-group-procedural)
@@ -2880,10 +2880,10 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlearrive"></span>
 #### Arrive
 
-`CpuParticleArrive` — パーティクルを Start から Target へ動かし、Arrival Time ちょうどに着かせます。動き方は Easing で決めます。時間は粒の Age（秒）か、Time を Normalized Age にしたときは正規化した年齢（Age / Life）です。Time をつなげば自分で進め方を決められます。Start をつながなければ粒の Home、Target をつながなければ粒の Target を使います。Position を Particle Stage Output に書き込んで使います。書き込んでいる間は、力による動きより Arrive が優先されます。Progress（0〜1、イージング後）は、Target Color へ色を近づけるなどの補間に使えます。
+`CpuParticleArrive` — パーティクルを Start から Target へ動かし、Arrival Time ちょうどに着かせます。動き方は Easing で決めます。時間は粒の Age（秒）か、Time を Normalized Age にしたときは正規化した年齢（Age / Life）です。Time をつなげば自分で進め方を決められます。Start をつながなければ粒の Home、Target をつながなければ粒の Target を使います。Position を Particle Stage Output に書き込んで使います。書き込んでいる間は、力による動きより Arrive が優先されます。Progress（0〜1、イージング後）は、ほかの値の補間に使えます。Color は Progress で Start Color から Target Color へ色を移します（Progress を 0〜1 に収めるので、行き過ぎるイージングでも色は範囲を出ません）。つながなければ、粒の Source Color（生まれたときの色。自動で記録）と Target Color を使います。
 
-- **入力:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, Time `time`: `Float`
-- **出力:** Position `position`: `FloatX3`, Progress `progress`: `Float`
+- **入力:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, Time `time`: `Float`, Start Color `startColor`: `Color`, Target Color `targetColor`: `Color`
+- **出力:** Position `position`: `FloatX3`, Progress `progress`: `Float`, Color `color`: `Color`
 - **使える場所:** CPU ステージ
 - **設定と既定値:**
   - Arrival Time `arrivalTime` (`float`): `1`
@@ -2896,7 +2896,7 @@ title: 標準ノード図鑑
 `CpuParticleAttributesInput` — CPU Spawn・Update ステージ開始時の現在のパーティクル属性を読み取ります。
 
 - **入力:** なし
-- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleattributesoutput"></span>
@@ -2904,7 +2904,7 @@ title: 標準ノード図鑑
 
 `CpuParticleAttributesOutput` — Signal 到着時に現在のパーティクル属性を書き換え、Then へ進みます。CPU Spawn・Update 専用です。
 
-- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
+- **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, Custom 0–∞ `custom0..∞`: `Float`（動的 0〜∞、既定 0）
 - **出力:** Then `then`: `Signal`
 - **使える場所:** CPU ステージ
 
@@ -2931,7 +2931,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、布にします。Update チェーンの最後（Particle Stage Output の後ろ）に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、両方が最初にそろったときの距離へ引き戻します。つながりは生まれた順番で決まります。Chain は Strand 個ずつの紐の中で前後の粒をつなぎます。Grid は Width 個ずつの行の中で隣どうしと、上下の行の粒をつなぎます。Bend をオンにすると 2 つ先の粒とも弱くつながり、折れ曲がりにくくなります。InvMass（Particle Stage Output の詳細ピン）は粒の動きやすさで、0 にすると固定され、自分の Update にだけ従います。硬さは Compliance で決まり、0 で伸びず、大きいほど伸びます。Iterations と Substeps は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。Damping は毎ステップ動きを弱めます。Break Stretch を 1 より大きくすると、その比率より伸びたつながりが切れ、元に戻りません。0 なら切れません。パーティクルシステムに 1 つ、Update でのみ使えます。
+`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、布にします。Update チェーンの最後（Particle Stage Output の後ろ）に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、両方が最初にそろったときの距離へ引き戻します。つながりは生まれた順番で決まります。Chain は Strand 個ずつの紐の中で前後の粒をつなぎます。Grid は Width 個ずつの行の中で隣どうしと、上下の行の粒をつなぎます。Bend をオンにすると 2 つ先の粒とも弱くつながり、折れ曲がりにくくなります。InvMass（Particle Stage Output の詳細ピン）は粒の動きやすさで、0（または負の値や有限でない値）にすると固定され、自分の Update にだけ従います。補正と減衰を受けるのは生きたつながりを持つ粒だけで、ほかの粒は Update の動きのままです。硬さは Compliance で決まり、0 で伸びず、大きいほど伸びます。Iterations と Substeps は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。Damping は毎ステップ動きを弱めます。Break Stretch を 1 より大きくすると、その比率より伸びたつながりが切れ、元に戻りません。0 なら切れません。パーティクルシステムに 1 つ、Update でのみ使えます。
 
 - **入力:** Solve `signal`: `Signal`
 - **出力:** Then `then`: `Signal`
@@ -4001,6 +4001,19 @@ title: 標準ノード図鑑
 - **出力:** 位置 `position`: `FloatX3`, 法線 `normal`: `FloatX3`, 色 `color`: `Color`, U `u`: `Float`, V `v`: `Float`, Index `index`: `Float`, Count `count`: `Float`, Fraction（Index ÷ (Count − 1)） `fraction`: `Float`
 - **使える場所:** Point Attributes
 
+<span id="node-pointsettexture"></span>
+#### Point Texture
+
+`PointSetTexture` — 点の UV の位置にあるテクスチャの色です。Point Set を作るときに 1 回だけ読みます（描画用ではなく、シミュレーションの入力です）。ピンに Procedural Texture をつなぐか、Engine texture でエンジンのテクスチャを選びます（画素はエンジンが送ります）。Color をカードの Color につなぐと点に色がつき、そこで生まれた粒は Read Point Attributes で読めます。色はリニアです。点と点のあいだは混ざるので、細かい絵には細かく分けた元を使います。Point Attributes カードの中でだけ使えます。
+
+- **入力:** Procedural Texture `proceduralTexture`: `ProceduralTexture`
+- **出力:** 色 `color`: `Color`
+- **使える場所:** Point Attributes
+- **設定と既定値:**
+  - Engine texture `texture` (`string`): `""`
+  - UV `uvSet` (`string`): `"uv0"`
+  - 0〜1 の外 `address` (`string`): `"wrap"`
+
 <span id="family-group-point-sets"></span>
 ### Point Set
 
@@ -4185,7 +4198,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Output `value`: `ProceduralTexture`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、Point Attributes
 
 <span id="family-group-render-graph"></span>
 ### Render Graph

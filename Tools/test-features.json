@@ -953,6 +953,38 @@
       }
     },
     {
+      "id": "morph-colors",
+      "title": "Morph Colours",
+      "group": "particles",
+      "summary": "Texture colour at a point's UV as a Point Attribute (Point Texture: procedural and engine textures), Source Color recorded like Home, and the Arrive Color blend on CPU and GPU (#102).",
+      "paths": [
+        "Assets/Nodes/PointSetTexture.json",
+        "Runtime/Core/LbPointSetTexture.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSetTexture.cpp",
+        "Services/Samples/ParticleSamples.LogoMorph.cs",
+        "Assets/Samples/CpuLogoMorph.lfxproj",
+        "Assets/Samples/GpuLogoMorph.lfxproj",
+        "Tests/MorphColorTests.cs",
+        "Runtime/tests/MorphColorTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetTextureTests.cpp",
+        "Runtime/Integrations/Godot/Tests/point_set_texture_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetTextureVerification.cs",
+        "docs/design/morph-colors.md"
+      ],
+      "dependsOn": ["particle-goal", "point-sets", "procedural-resources"],
+      "tests": {
+        "dotnet": ["--morph-color"],
+        "ctest": ["liberafx_morph_color_tests"],
+        "unreal": ["Libera.Runtime.PointSetTexture"],
+        "godot": ["point_set_texture_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaPointSetTextureVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--morph-color"],
+        "ctest": ["liberafx_morph_color_tests"]
+      }
+    },
+    {
       "id": "constraints",
       "title": "Particle Constraints",
       "group": "particles",
@@ -3310,6 +3342,7 @@
     {"kind": "dotnet", "name": "--metaball-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--particle-benchmark-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--particle-goal-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--morph-color-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--point-set-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--post-process-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--procedural-fixtures", "reason": "fixture writer"},

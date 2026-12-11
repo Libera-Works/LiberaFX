@@ -22,7 +22,9 @@ CPU パーティクルの **生成（Spawn）** グラフで、**Particle Stage 
 
 **Home** は配線不要です。Home を読むもの（Goal が Home の Spring、Start をつないでいない Arrive、**Particle Stage Input → Home**）があると、各パーティクルは生成時に与えられた Position を覚えます。別の点を覚えさせたいときは **Home** に自分でつなぎます。生成で Position を書いていないと Home を記録できず、コンパイル時にそう表示されます。
 
-**更新（Update）** では **Particle Stage Input → Target / Target Color / Home** で覚えた値を読み出し、自由に計算に使えます。
+**Source Color** も配線不要です。Source Color を読むもの（Arrive の **Color** 出力、**Particle Stage Input → Source Color**）があると、各パーティクルは生成を終えたときの Color を覚えます。生成で書いた色、何も書いていなければ白です。別の色を覚えさせたいときは **Source Color** に自分でつなぎます。
+
+**更新（Update）** では **Particle Stage Input → Target / Target Color / Home / Source Color** で覚えた値を読み出し、自由に計算に使えます。
 
 ## バネで Home に戻す
 
@@ -43,15 +45,16 @@ Spring は強いバネや低いフレームレートでも安定します。ほ�
 
 - **Time** は Time ピンが未接続のときの時計です。**Age** は生成からの秒数、**Normalized Age** は誕生 0・寿命の終わり 1 で数えるので、Arrival Time 1 は「消えるとき」です。
 - **Easing** で途中の動きを変えます（Ease ノードと同じ種類）。Back と Elastic は途中で目標を通り過ぎますが、最後は目標で止まります。
-- **Progress** は同じイージングで 0 から 1 へ進みます。色はこれで混ぜます。Color と Target Color を **Color To Vector4** でベクトルにし、**Lerp Vector4**（T = Progress）で混ぜ、結果を **Vector4 To Color** で Particle Stage Output の Color へつなぎます。
+- **Color** は同じ進み具合で **Source Color** から **Target Color** へ色を移します。Particle Stage Output の Color へつなぎます。アルファも含めて各チャンネルをリニア空間で混ぜ、色に使う進み具合は 0〜1 に収めるので、Back や Elastic でも位置は行き過ぎますが、色が両端の外に出ることはありません。詳細入力の **Start Color** と **Target Color** をつなぐと、覚えた色の代わりにそれを使います。
+- **Progress** は同じイージングで 0 から 1 へ進みます。移動に合わせてほかの値を動かすときに使います。
 
 Arrive は位置を直接決めるので、その Position を書いている間は力（重力・Field・Spring）が効きません。到着後に力へ戻すには、Arrive の Position を書くのをやめ（たとえば Progress で分岐）、Spring で保持します。
 
 ## GPU パーティクル {#gpu-particles}
 
-GPU パーティクルでは目標をカスタム属性に持たせます。ステージ設定の **+ カスタム属性を追加** で `Target`（Float3）、`TargetColor`（Float4）、`Home`（Float3）を作ります。Target と TargetColor は Spawn カーネルで書きます。`Home` を宣言すると、Spawn の位置が自動で記録されます。
+GPU パーティクルでは目標をカスタム属性に持たせます。ステージ設定の **+ カスタム属性を追加** で `Target`（Float3）、`TargetColor`（Float4）、`Home`（Float3）、`SourceColor`（Float4）を作ります。Target と TargetColor は Spawn カーネルで書きます。`Home` を宣言すると Spawn の位置が、`SourceColor` を宣言すると Spawn の色が自動で記録されます。
 
-**Spring**・**Arrive**・**Arrive Progress** の演算は CPU のノードと同じ働きです。置くと、エディターがパーティクルの Position・Velocity・Age・Home・Target を自動で配線します。Spring は加速度を返すので、`DeltaTime` を掛けてほかの力と一緒に Velocity へ足し、色の補間には Arrive Progress を使って `TargetColor` へ近づけます。
+**Spring**・**Arrive**・**Arrive Progress**・**Arrive Color** の演算は CPU のノードと同じ働きです。置くと、エディターがパーティクルの Position・Velocity・Age・Home・Target・SourceColor・TargetColor を自動で配線します。Spring は加速度を返すので、`DeltaTime` を掛けてほかの力と一緒に Velocity へ足します。Arrive Color（カーネルのテキストでは `arriveColor(@SourceColor, @TargetColor, @Age, 時間, イージング)`）は混ぜた色を返すので、`@Color` に書きます。
 
 ## 形から形へモーフ {#morph-between-shapes}
 
@@ -64,6 +67,16 @@ GPU パーティクルでは目標をカスタム属性に持たせます。ス�
 Attribute Graph の形を変えると、別の形どうしのモーフになります。どちらかの集合に **Point Set Weight** をつけると、数と番号は選んだ部分（メッシュの 1 セクションなど）だけになります。エンジンのメッシュは、エンジンが送ってくるまで数が 0 です。
 
 GPU パーティクル（`GpuPointSetMorph`）では、カーネルで同じことを書きます。4,096 個を一度に出し、`particleId` が `pointSetCount("MorphFrom:points")` 以上なら `@Lifetime` を 0 にし、`@Target` は `pointSetSample("MorphTo:vertex", floor(particleId * to / from))` から読みます。
+
+## ロゴからロゴへモーフ {#morph-between-logos}
+
+粒は絵から絵へ色を運べます。サンプル `CpuLogoMorph` を開くと、青いリングの上に生まれた粒が、オレンジとマゼンタの市松模様の円へ飛びながら色を変えます。
+
+1. **Attribute Graph**：ロゴごとに平面 → **Point Attributes** → **Point Set Weight** → **Point Set Output**（`LogoA`・`LogoB`）。各 Point Attributes カードの中で **Point Texture** が **Procedural Texture**（ロゴ）を各点の UV で読み、その Color を **Color** につなぎます（[テクスチャを読む](point-sets.md#read-a-texture)）。Point Set Weight がアルファ 0.5 以上の点だけを残すので、ロゴの形の上だけで生まれ、ロゴの形の上だけに着きます。
+2. **Spawn**：`LogoA` の **Point Set Sample** が Position を、**Read Point Attributes → Color** が粒の Color を決めます。`LogoB` の 2 つ目の Point Set Sample（Stream 1 なので別々に選ぶ）が **Target** と **Target Color** を決めます。
+3. **Update**：**Arrive**（2.5 秒、In-Out Cubic）の **Position** を Position へ、**Color** を Color へつなぎます。Source Color は生成時の色なので、各粒はロゴ A の自分の場所の色からロゴ B の着く場所の色へ変わります。
+
+どちらかの Procedural Texture を編集すると自分のロゴどうしのモーフになります。Point Texture の **Engine texture** でエンジンのテクスチャを選ぶと、エンジンの画像を読みます。`GpuLogoMorph` は同じものを GPU パーティクルで作ったものです。Spawn で `pointSetRead("Color", …)` から `@Color` と `@TargetColor` を書き、Update で `arrive` と `arriveColor` を使います。
 
 ## このページで扱わないこと
 

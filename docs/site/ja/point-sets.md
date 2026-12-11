@@ -116,6 +116,16 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 - 名前は英字か `_` で始め、組み込みの名前（Position、Normal、Tangent、UV0、UV1、Color、Binormal、Scale）は使えません。1 枚のカードに 16 個までです。
 - 同じ名前はエフェクトの中のどの Point Set でも同じアトリビュートなので、型をそろえます。宣言していない Point Set では 0 を読むので、1 つのパーティクルのグラフで複数のセットを読めます。
 
+### テクスチャを読む {#read-a-texture}
+
+絵で点に色を付けることもできます。Point Attributes のグラフに **Point Texture** を置き、その **Color** を **Color**（または自分のアトリビュート）につなぎます。点の UV の位置のテクスチャの色を、Point Set を作るときに 1 回だけ読みます。
+
+- ピンに **Procedural Texture** をつなぐと、LIBERA FX で作ったテクスチャを読みます。エディターのプレビューでも使え、どのエンジンでも同じに読みます。
+- または **Engine texture** でエンジンのテクスチャを選びます（Engine Mesh と同じように割り当てます）。エフェクトの再生時に、エンジンが画素を 1 回送ります（1 辺 2048 まで）。届くまでの色は (0, 0, 0, 0) で、届くと集合を作り直します。エディターのプレビューでは (0, 0, 0, 0) です。
+- **UV** で UV0 か UV1 を選びます。**0〜1 の外** は、**繰り返す（Wrap）** で絵を繰り返し、**端の色（Clamp）** で端の色を使います。
+
+色はリニアで、テクセルのあいだは混ざります。細かさは点の細かさで決まります。三角形の上では角の色を混ぜるので、細かい絵には細かく分けた形を使います。Point Texture はシミュレーションの入力で、何も描きません。パーティクルにテクスチャを描くにはマテリアルを使います（[プロシージャルモデル・テクスチャ・マテリアル](procedural-resources.md)）。`CpuLogoMorph` は 2 つの Point Texture で[ロゴからロゴへモーフ](particle-goals.md#morph-between-logos)します。エンジンごとの違いは[エンジンごとの違い](engine-differences.md)を参照してください。
+
 ## 4. さらに：Field と Topology（1 分）
 
 `Assets/Samples/CpuPointSetFieldTopology.lfxproj` を開きます。4 つのグラフを順につないだサンプルです。

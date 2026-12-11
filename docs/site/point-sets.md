@@ -116,6 +116,16 @@ To read it on a particle, add **Read Point Attribute** after Point Set Sample (o
 - Names start with a letter or `_` and may not be a built-in name (Position, Normal, Tangent, UV0, UV1, Color, Binormal, Scale). Up to 16 a card.
 - The same name means the same attribute in every Point Set of the effect, so give it the same type everywhere. A Point Set whose card does not declare it reads 0, so one particle graph can read several sets.
 
+### Read a texture {#read-a-texture}
+
+A picture can colour the points too. Inside a Point Attributes graph, add **Point Texture** and wire its **Color** into **Color** (or into one of your own attributes). It reads the texture at the point's UV, once when the Point Set is built:
+
+- Wire a **Procedural Texture** into its pin to read one made in LIBERA FX. It works in the editor preview and reads the same in every engine.
+- Or pick an engine texture in **Engine texture** (assigned like an Engine Mesh). The engine sends the picture's pixels once when the effect plays (at most 2048 on a side). Until it arrives the colour is (0, 0, 0, 0), and the set is built again when it does. The editor preview shows (0, 0, 0, 0).
+- **UV** chooses UV0 or UV1; **Outside 0 to 1** repeats the picture (**Wrap**) or uses its edge (**Clamp**).
+
+The colour is linear and blends between texels. Detail follows the points: on a triangle the colour is blended from the corners, so use a finely divided shape for a detailed picture. A Point Texture is a simulation input; it never draws anything. To draw a texture on particles, use a material ([Procedural models, textures and materials](procedural-resources.md)). `CpuLogoMorph` uses two Point Textures to [morph between two logos](particle-goals.md#morph-between-logos). See [Engine differences](engine-differences.md) for what differs between engines.
+
 ## 4. Go further: Field and Topology (1 minute)
 
 Open `Assets/Samples/CpuPointSetFieldTopology.lfxproj`. It chains all four graphs:

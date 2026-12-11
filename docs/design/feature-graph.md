@@ -36,6 +36,7 @@ flowchart LR
     cpu_particles["CPU Particles"]
     gpu_particles["GPU Particles"]
     particle_goal["Particle Goal"]
+    morph_colors["Morph Colours"]
     constraints["Particle Constraints"]
     scalability["Scalability and Quality"]
   end
@@ -115,6 +116,9 @@ flowchart LR
   gpu_particles --> point_sets
   particle_goal --> cpu_particles
   particle_goal --> gpu_particles
+  morph_colors --> particle_goal
+  morph_colors --> point_sets
+  morph_colors --> procedural_resources
   constraints --> cpu_particles
   constraints --> gpu_particles
   scalability --> runtime_host
@@ -521,7 +525,7 @@ GPU particle compiler (LiberaGpu.Core), GPU editor workspace, program delivery a
 Goal-seeking particle behaviour (arrive at targets) for CPU and GPU particles.
 
 - Depends on: `cpu-particles`, `gpu-particles`
-- Used by: nothing
+- Used by: `morph-colors`
 - Files: `Services/Compilation/CpuParticleCompilation.Goal.cs`, `Gpu/LiberaGpu.Core/GpuGoalLowering.cs`, `Tests/ParticleGoalTests.cs`, `Runtime/tests/ParticleGoalTests.cpp`, `Assets/Nodes/CpuParticleArrive.json`
 
 | Engine | Tests |
@@ -529,18 +533,34 @@ Goal-seeking particle behaviour (arrive at targets) for CPU and GPU particles.
 | .NET | `--particle-goal` (smoke) |
 | ctest | `liberafx_particle_goal_tests` (smoke) |
 
+#### Morph Colours (`morph-colors`)
+
+Texture colour at a point's UV as a Point Attribute (Point Texture: procedural and engine textures), Source Color recorded like Home, and the Arrive Color blend on CPU and GPU (#102).
+
+- Depends on: `particle-goal`, `point-sets`, `procedural-resources`
+- Used by: nothing
+- Files: `Assets/Nodes/PointSetTexture.json`, `Runtime/Core/LbPointSetTexture.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSetTexture.cpp`, `Services/Samples/ParticleSamples.LogoMorph.cs`, `Assets/Samples/CpuLogoMorph.lfxproj`, `Assets/Samples/GpuLogoMorph.lfxproj`, `Tests/MorphColorTests.cs`, `Runtime/tests/MorphColorTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetTextureTests.cpp`, `Runtime/Integrations/Godot/Tests/point_set_texture_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetTextureVerification.cs`, `docs/design/morph-colors.md`
+
+| Engine | Tests |
+| --- | --- |
+| .NET | `--morph-color` (smoke) |
+| ctest | `liberafx_morph_color_tests` (smoke) |
+| Unreal | `Libera.Runtime.PointSetTexture` |
+| Godot | `point_set_texture_smoke` |
+| Unity | `LiberaFx.Unity.Editor.LiberaPointSetTextureVerification.Run` |
+
 #### Particle Constraints (`constraints`)
 
 Distance/spring constraint solving between particles (ropes, cloth) on CPU and GPU.
 
 - Depends on: `cpu-particles`, `gpu-particles`
 - Used by: `samples`
-- Files: `Services/Compilation/CpuParticleCompilation.Constraints.cs`, `Runtime/Core/CpuParticles/LbCpuParticleConstraints.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleConstraints.cpp`, `Gpu/LiberaGpu.Core/GpuConstraints.cs`, `Gpu/LiberaGpu.Core/GpuConstraintSamples.cs`, `Runtime/Shared/Shaders/GpuConstraint/**`, `Services/Samples/ParticleSamples.Constraints.cs`, `Views/Gpu/GpuWorkspaceView.Constraints.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuConstraints.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuConstraint.usf`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuConstraints.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuConstraint.h`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuConstraints.cs`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Constraints.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuConstraint.compute`, `Tests/ConstraintTests.cs`, `Tests/GpuConstraintTests.cs`, `Runtime/tests/ConstraintTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuConstraintTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_constraint_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuConstraintVerification.cs`, `Assets/Nodes/CpuParticleConstraintRuntime.json`, `Assets/Nodes/CpuParticleConstraintSolver.json`, `Assets/Nodes/CpuParticleSpring.json`
+- Files: `Services/Compilation/CpuParticleCompilation.Constraints.cs`, `Runtime/Core/CpuParticles/LbCpuParticleConstraints.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleConstraints.cpp`, `Gpu/LiberaGpu.Core/GpuConstraints.cs`, `Gpu/LiberaGpu.Core/GpuConstraintSamples.cs`, `Runtime/Shared/Shaders/GpuConstraint/**`, `Services/Samples/ParticleSamples.Constraints.cs`, `Views/Gpu/GpuWorkspaceView.Constraints.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuConstraints.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuConstraint.usf`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuConstraints.*`, `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuConstraint.h`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuConstraints.cs`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Constraints.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuConstraint.compute`, `Tests/ConstraintTests.cs`, `Tests/GpuConstraintTests.cs`, `Runtime/tests/ConstraintTests.cpp`, `Runtime/tests/ConstraintParityTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuConstraintTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_constraint_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuConstraintVerification.cs`, `Assets/Nodes/CpuParticleConstraintRuntime.json`, `Assets/Nodes/CpuParticleConstraintSolver.json`, `Assets/Nodes/CpuParticleSpring.json`
 
 | Engine | Tests |
 | --- | --- |
 | .NET | `--constraints` (smoke), `--gpu-constraints` |
-| ctest | `liberafx_constraint_tests` (smoke) |
+| ctest | `liberafx_constraint_tests` (smoke), `liberafx_constraint_parity_tests` (smoke) |
 | Unreal | `Libera.Runtime.GpuConstraints` (smoke) |
 | Godot | `gpu_constraint_smoke` (smoke) |
 | Unity | `LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run` (smoke) |
@@ -727,7 +747,7 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 Point Sets from meshes, skeletal meshes, particles and procedural shapes, point attributes (LFPA rule) and their CPU/GPU reads.
 
 - Depends on: `runtime-host`, `procedural-resources`, `shader-sdk`
-- Used by: `bake`, `cpu-particles`, `gpu-particles`, `samples`, `splines-curves`, `topology`
+- Used by: `bake`, `cpu-particles`, `gpu-particles`, `morph-colors`, `samples`, `splines-curves`, `topology`
 - Files: `Models/Graph/PointAttributeColumns.cs`, `Models/Graph/PointAttributeReadSchema.cs`, `Services/Compilation/PointSetTable.cs`, `Services/Compilation/PointSetMeshResolution.cs`, `Services/Compilation/PointAttributeCompilation.cs`, `Services/Compilation/CpuParticleCompilation.PointSets.cs`, `Services/PointSets/PointSetCardStats.cs`, `Services/PointSets/PointSetPreviewTable.cs`, `Services/PointSets/EngineMeshPreviews.cs`, `Services/Gpu/GpuPointSetBinding.cs`, `Gpu/LiberaGpu.Core/GpuPointSets.cs`, `Services/Samples/ParticleSamples.PointAttributes.cs`, `Runtime/Core/LbPointSet.cpp`, `Runtime/Core/LbPointSetFreeze.cpp`, `Runtime/Core/LbPointRule.*`, `Runtime/Core/CpuParticles/LbCpuParticleHost.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleHostPointSets.cpp`, `Runtime/Core/CpuParticles/LbCpuParticlePointSets.cpp`, `Runtime/include/liberafx/LbPointSet.h`, `Runtime/Shared/Shaders/PointSet/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleHost.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleHostPointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticlePointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSet.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSetFreeze.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointRule.cpp`, `Views/PointSets/PointSetSheetView.cs`, `Views/PointSets/PointSetViewer*.cs`, `Views/Graph/GraphNodeView.PointSets.cs`, `Views/Graph/LayerFlowView.Attributes.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPointSets.cpp`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerPointSets.cpp`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.PointSets.cs`, `Tests/PointSetCompilationTests.cs`, `Tests/PointSetCompilationTests.Attributes.cs`, `Tests/PointSetGpuTests.cs`, `Tests/PointSetViewerTests.cs`, `Runtime/tests/PointSetTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetGpuTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetEngineMeshTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetSkeletalMeshTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineMeshPreviewTests.cpp`, `Runtime/Integrations/Godot/Tests/point_set_gpu_smoke.gd`, `Runtime/Integrations/Godot/Tests/point_set_engine_mesh_smoke.gd`, `Runtime/Integrations/Godot/Tests/point_set_skeletal_mesh_smoke.gd`, `Runtime/Integrations/Godot/Tests/engine_mesh_preview_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetGpuVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetEngineMeshVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetSkeletalMeshVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaEngineMeshPreviewVerification.cs`, `Assets/Nodes/CpuParticlePointSetRuntimeRead*.json`, `Assets/Nodes/AttributeLayer.json`, `Assets/Nodes/CpuParticlePointSetRuntimeCount.json`, `Assets/Nodes/CpuParticlePointSetRuntimeSample.json`, `Assets/Nodes/PointSetAttributes.json`, `Assets/Nodes/PointSetCount.json`, `Services/Compilation/PointSetCountBinding.cs`, `Services/Samples/ParticleSamples.Morph.cs`, `Tests/PointSetMorphTests.cs`, `Assets/Nodes/PointSetEngineMesh.json`, `Assets/Nodes/PointSetExternalPoints.json`, `Assets/Nodes/PointSetInfo.json`, `Assets/Nodes/PointSetNoise.json`, `Assets/Nodes/PointSetOutput.json`, `Assets/Nodes/PointSetParticles.json`, `Assets/Nodes/PointSetPoint.json`, `Assets/Nodes/PointSetRead.json`, `Assets/Nodes/PointSetReadAttribute.json`, `Assets/Nodes/PointSetSample.json`, `Assets/Nodes/PointSetSkeletalMesh.json`, `Assets/Nodes/PointSetWeight.json`
 
 | Engine | Tests |
@@ -885,7 +905,7 @@ Metaball surface meshing of particles on CPU (native mesher) and GPU (compute ma
 Procedural models, textures and materials: graph lowering, native pixel/model evaluation, caches and per-engine resources.
 
 - Depends on: `runtime-host`, `shader-sdk`, `engine-resources`
-- Used by: `point-sets`, `render-targets`
+- Used by: `morph-colors`, `point-sets`, `render-targets`
 - Files: `Models/Graph/ProceduralResourceSchema.cs`, `Services/Compilation/ProceduralDefinitionWriter.cs`, `Services/Compilation/ProceduralLowering.cs`, `Services/Compilation/ProceduralPixelCompilation.cs`, `Services/Compilation/ProceduralProgramBindings.cs`, `Services/Procedural/**`, `Services/Samples/ProceduralSamples.cs`, `Runtime/Core/ProceduralModel/**`, `Runtime/include/liberafx/LbProceduralModel.h`, `Runtime/include/liberafx/LbProceduralPixel.h`, `Runtime/include/liberafx/host/LbProceduralAdapter.h`, `Runtime/include/liberafx/host/LbProceduralCache.h`, `Runtime/include/liberafx/procedural/LbProceduralNoise.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealProcedural*.cpp`, `Runtime/Core/LbDrawDescriptionProcedural.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealDrawDescriptionProcedural.cpp`, `Runtime/Shared/Shaders/Procedural/**`, `Views/Procedural/**`, `ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaProceduralGpu.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Procedural/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaProcedural.usf`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaPixelMaterial.ush`, `Runtime/Integrations/Godot/src/Procedural/**`, `Runtime/Integrations/Unity/Runtime/Procedural/**`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaProcedural*`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaPixelProgram.hlsl`, `Tests/ProceduralResourceTests.cs`, `Tests/ProceduralTexturePreviewTests.cs`, `Runtime/tests/ProceduralResourceTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaNativeRenderRhiTests.cpp`, `Runtime/Integrations/Godot/Tests/procedural_resources_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaProceduralVerification.cs`, `Assets/Nodes/Procedural*.json`
 
 | Engine | Tests |
@@ -1213,6 +1233,7 @@ Headless editor captures that render the screenshots used by the documentation, 
 | dotnet | `--metaball-fixture` | fixture writer |
 | dotnet | `--particle-benchmark-fixtures` | fixture writer |
 | dotnet | `--particle-goal-fixtures` | fixture writer |
+| dotnet | `--morph-color-fixtures` | fixture writer |
 | dotnet | `--point-set-fixtures` | fixture writer |
 | dotnet | `--post-process-fixtures` | fixture writer |
 | dotnet | `--procedural-fixtures` | fixture writer |
