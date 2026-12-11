@@ -286,8 +286,9 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
             }
 
             const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->Particles));
+            const auto customData = consumer->Owner->CustomData ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->CustomData)) : nullptr;
             const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
-            const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, featureLevel, *state->ProfileName);
+            const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, featureLevel, *state->ProfileName);
             if (outputs)
             {
                 const auto bounds = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(uint32), 16), TEXT("LiberaGpu.MetaballBounds"));

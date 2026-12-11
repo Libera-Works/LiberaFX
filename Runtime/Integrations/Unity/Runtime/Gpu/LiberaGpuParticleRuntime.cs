@@ -699,6 +699,7 @@ namespace LiberaFx.Unity
                 renderRows[4 + row] = rows.GetRow(row);
             }
             render.SetBuffer(renderKernel, ParticlesId, state.particles);
+            render.SetBuffer(renderKernel, CustomDataId, state.custom); // #127: Render Particle Orientation (gpu-render-graph@3).
             render.SetFloat(TimeId, time);
             render.SetFloat(RenderSizeScaleId, sizeScale);
             render.SetVectorArray(RowsId, renderRows);

@@ -150,6 +150,8 @@ auto payload(std::uint32_t capacity, std::uint32_t burst, double rate) -> Bytes
     }
     u32(bytes, 0); // No tags.
     bytes.push_back(0); // No Draw Matrix rows.
+    u32(bytes, 0xffffffffu); // No Rotation channel (#127).
+    u32(bytes, 0xffffffffu); // No Orientation channel (#127).
     u32(bytes, 0); // No Fields.
     u32(bytes, 0); // No Point Set table.
     u32(bytes, 0); // No Local Fields (#120).
@@ -1568,6 +1570,8 @@ auto pathWorldPayload(std::uint32_t capacity, std::uint32_t burst, double rate, 
     }
     u32(bytes, 0); // No tags.
     bytes.push_back(0); // No Draw Matrix rows.
+    u32(bytes, 0xffffffffu); // No Rotation channel (#127).
+    u32(bytes, 0xffffffffu); // No Orientation channel (#127).
     u32(bytes, 0); // No Fields.
     u32(bytes, 0); // No Point Set table.
     u32(bytes, 0); // No Local Fields (#120).

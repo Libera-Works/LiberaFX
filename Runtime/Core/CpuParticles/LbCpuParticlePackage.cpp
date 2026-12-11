@@ -337,6 +337,15 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                 for (auto& row : system->drawRowIds)
                     if (!reader.id(row) || !nonzero(row)) return Result::InvalidBinary;
         }
+        // #127: the custom channels of Rotation (1) and Orientation (4), 0xffffffff when unused.
+        {
+            const auto none = System::kNoRenderChannel;
+            if (!reader.u32(system->rotationChannel) || !reader.u32(system->orientationChannel) ||
+                (system->rotationChannel != none && system->rotationChannel >= system->customCount) ||
+                (system->orientationChannel != none && (system->orientationChannel > system->customCount ||
+                    system->customCount - system->orientationChannel < 4)))
+                return Result::InvalidBinary;
+        }
         systems.push_back(std::move(system));
     }
     auto fields = std::vector<world_field::Definition>{};
@@ -662,6 +671,8 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         stage.defaults.allocate(stage.defaultStride * sizeof(double) * capacity,stage.program.defaultsAlignment());
     }
     particleData.initialize(capacity, customCount);
+    // #127: a new particle's Orientation is the identity quaternion (w = 1).
+    if (orientationChannel != kNoRenderChannel) particleData.customDefaults[orientationChannel + 3] = 1;
     if (constraints.used)
     {
         if (const auto bound = constraints.bind(particleData, customCount); bound != Result::Ok) return bound;

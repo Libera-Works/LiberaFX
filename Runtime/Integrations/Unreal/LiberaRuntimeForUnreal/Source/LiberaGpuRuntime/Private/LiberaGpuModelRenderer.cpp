@@ -187,8 +187,9 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
         RDG_EVENT_SCOPE(graph, "LiberaGpu.RendererInstances");
         const auto featureLevel = GMaxRHIFeatureLevel;
         const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->Particles));
+        const auto customData = consumer->Owner->CustomData ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->CustomData)) : nullptr;
         const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
-        const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, featureLevel, *state->ProfileName);
+        const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, featureLevel, *state->ProfileName);
         if (!outputs) return;
         const auto sprite = !step->bModel;
         const auto parts = sprite && step->bSpriteAnimation ? FMath::Max(step->SpritePartCount, 1) : 1;
@@ -254,9 +255,10 @@ FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSourc
         if (!consumer || !consumer->Owner->Particles) return false;
         RDG_EVENT_SCOPE(graph, "LiberaGpu.RenderTargetSprites");
         const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->Particles));
+        const auto customData = consumer->Owner->CustomData ? graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->CustomData)) : nullptr;
         // The Render Graph for this view's camera (a camera-facing quad faces every view it is drawn in).
         const auto render = state->RenderView(view, *step);
-        const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, view.GetFeatureLevel(), *state->ProfileName);
+        const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, customData, count, render, view.GetFeatureLevel(), *state->ProfileName);
         if (!outputs) return false;
         const auto parts = step->bSpriteAnimation ? FMath::Max(step->SpritePartCount, 1) : 1;
         FVector4f rows[6];

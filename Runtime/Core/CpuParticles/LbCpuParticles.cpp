@@ -909,6 +909,12 @@ auto CpuParticleWorld::readRender(const std::uint8_t systemId[16], std::size_t f
             particle.age = data.age[slot];
             particle.life = data.life[slot];
             particle.id = data.id[slot];
+            // #127: Rotation and Orientation live in custom channels only when a stage uses them.
+            particle.rotation = system->rotationChannel != System::kNoRenderChannel ?
+                data.custom[system->rotationChannel][slot] : 0.0;
+            for (auto lane = 0u; lane < 4; ++lane)
+                particle.orientation[lane] = system->orientationChannel != System::kNoRenderChannel ?
+                    data.custom[system->orientationChannel + lane][slot] : lane == 3 ? 1.0 : 0.0;
             for (auto lane = std::size_t{}; lane < customStride; ++lane)
                 custom[index * customStride + lane] = lane < data.custom.size() ? data.custom[lane][slot] : 0.0;
         }

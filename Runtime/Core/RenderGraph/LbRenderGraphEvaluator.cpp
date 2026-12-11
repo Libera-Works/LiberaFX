@@ -205,6 +205,18 @@ auto RenderGraphEvaluator::evaluate(const RenderParticle* particles, std::size_t
                     break;
                 case RenderParticleAttribute::Id: values[0] = static_cast<double>(particle.id); break;
                 case RenderParticleAttribute::Seed: values[0] = seedOf(particle.id); break;
+                case RenderParticleAttribute::Rotation: values[0] = particle.rotation; break;
+                case RenderParticleAttribute::Orientation: {
+                    // #127: unit quaternion; a zero (or non-finite length) one reads identity.
+                    const auto* q = particle.orientation;
+                    const auto length = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+                    if (std::isfinite(length) && length > 1e-12) {
+                        for (auto lane = 0u; lane < 4; ++lane) values[lane] = q[lane] / length;
+                    } else {
+                        values[3] = 1;
+                    }
+                    break;
+                }
                 }
                 break;
             }

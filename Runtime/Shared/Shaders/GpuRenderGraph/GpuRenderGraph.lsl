@@ -1,8 +1,24 @@
 // Render Graph evaluation. Shared operations come from GpuInterpreterCore.lsl; this kernel adds
-// the render globals (time, view and draw rows, size scale, quality tier, view projection) and op 18, which writes an output.
+// the render globals (time, view and draw rows, size scale, quality tier, view projection), custom particle
+// attributes (#127: slots 12 and up read CustomData, Instructions[3].y words per particle, as in GpuParticle.lsl)
+// and op 18, which writes an output.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 LIBERA_DECLARATIONS
+
+uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint type)
+{
+    if (slot < 12u) return LiberaGpuParticleAttribute(p, slot);
+    uint4 result = uint4(0u, 0u, 0u, 0u);
+    uint stride = LIBERA_LOAD(Instructions, 3u).y;
+    uint base = particle * stride + slot - 12u;
+    uint width = type >= 4u ? type - 2u : 1u;
+    result.x = LIBERA_LOAD(CustomData, base);
+    if (width > 1u) result.y = LIBERA_LOAD(CustomData, base + 1u);
+    if (width > 2u) result.z = LIBERA_LOAD(CustomData, base + 2u);
+    if (width > 3u) result.w = LIBERA_LOAD(CustomData, base + 3u);
+    return result;
+}
 
 LIBERA_KERNELS
 
@@ -28,7 +44,7 @@ void RenderMain(uint3 id)
         uint4 d = LiberaGpuLoadRegister(i, second.w);
         uint4 result = uint4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, first, second, immediate, integer, a, b, c, d, result)) { }
-        else if (op == 1u) result = LiberaGpuParticleAttribute(p, aux);
+        else if (op == 1u) result = LiberaGpuRenderAttribute(p, aux, i, type);
         else if (op == 2u)
         {
             if (aux == 1u) result = asuint(float4(LIBERA_CONST(Time), 0.0, 0.0, 0.0));

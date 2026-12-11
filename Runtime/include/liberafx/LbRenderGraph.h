@@ -35,9 +35,11 @@ inline constexpr double defaultRenderProjection[renderProjectionLanes]{0, 1.5707
 LIBERA_RUNTIME_CORE_API bool validRenderProjection(const double projection[4]) noexcept;
 
 // Particle attribute indices of RenderGraphInputSource::Particle (C# RenderGraphContract.ParticleAttributes).
+// #127: Rotation is the roll in radians (sprites roll their facing axes by it); Orientation is the
+// particle's quaternion (x, y, z, w) in simulation space, normalized on read (a zero one reads identity).
 enum class RenderParticleAttribute : std::uint8_t {
     Position = 0, LocalPosition = 1, Velocity = 2, Color = 3, Size = 4,
-    Age = 5, Life = 6, NormalizedAge = 7, Id = 8, Seed = 9
+    Age = 5, Life = 6, NormalizedAge = 7, Id = 8, Seed = 9, Rotation = 10, Orientation = 11
 };
 
 // One particle as simulated (simulation space). The evaluator derives world
@@ -50,8 +52,11 @@ struct RenderParticle final {
     double age = 0;
     double life = 0;
     std::uint64_t id = 0;
+    // #127: roll in radians and the orientation quaternion (x, y, z, w), both in simulation space.
+    double rotation = 0;
+    double orientation[4]{0, 0, 0, 1};
 };
-static_assert(sizeof(RenderParticle) == 120, "RenderParticle ABI size must remain stable.");
+static_assert(sizeof(RenderParticle) == 160, "RenderParticle ABI size must match LiberaRenderParticle.");
 
 struct RenderGraphOutput final {
     char id[64]{};

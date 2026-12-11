@@ -316,6 +316,13 @@ public static partial class CpuParticleCompilation
                         connections[connections.IndexOf(edge)] = edge with { SourceNodeId = readerId, SourcePortId = "value" };
                         continue;
                     }
+                    // #127: Rotation and Orientation read custom channels placed after the goals (AssignRenderAttributeSlots).
+                    if (RenderAttributeIndex(portId) is var renderAttribute and >= 0)
+                    {
+                        nodes.Add(RenderAttributePlaceholder(false, readerId, inputNode, renderAttribute));
+                        connections[connections.IndexOf(edge)] = edge with { SourceNodeId = readerId, SourcePortId = "value" };
+                        continue;
+                    }
                     var (kindName, customSlot) = portId switch
                     {
                         "position" => ("CpuParticlePosition", -1),
@@ -358,6 +365,8 @@ public static partial class CpuParticleCompilation
             ("target", GoalWriteKind, GoalTarget),
             ("targetColor", GoalWriteKind, GoalTargetColor),
             ("home", GoalWriteKind, GoalHome),
+            ("rotation", RenderAttributeWriteKind, RenderRotation),
+            ("orientation", RenderAttributeWriteKind, RenderOrientation),
             ("invMass", InvMassWriteKind, -1)
         };
 
@@ -396,6 +405,14 @@ public static partial class CpuParticleCompilation
                 if (kindName == InvMassWriteKind)
                 {
                     nodes.Add(InvMassPlaceholder(true, setterId, outputNode));
+                    connections[connections.IndexOf(paramEdge)] = paramEdge with { TargetNodeId = setterId, TargetPortId = "value" };
+                    chainIds.Add(setterId);
+                    continue;
+                }
+                if (kindName == RenderAttributeWriteKind)
+                {
+                    // customSlot carries the attribute; the channels are placed later (AssignRenderAttributeSlots).
+                    nodes.Add(RenderAttributePlaceholder(true, setterId, outputNode, customSlot));
                     connections[connections.IndexOf(paramEdge)] = paramEdge with { TargetNodeId = setterId, TargetPortId = "value" };
                     chainIds.Add(setterId);
                     continue;

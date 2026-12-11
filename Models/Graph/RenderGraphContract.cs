@@ -50,7 +50,10 @@ public sealed record RenderGraphContract(IReadOnlyList<RenderGraphOutputDefiniti
         ("life", "Float"),
         ("normalizedAge", "Float"),
         ("id", "Float"),
-        ("seed", "Float")
+        ("seed", "Float"),
+        // #127: the roll in radians and the orientation quaternion (x, y, z, w; identity when the particle has none).
+        ("rotation", "Float"),
+        ("orientation", "FloatX4")
     ];
 
     public static int Width(string portType) => portType switch

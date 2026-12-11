@@ -92,9 +92,10 @@ public static class RenderGraphSchema
             : $" (unconnected: {string.Join(", ", output.Default.Value!)})";
 
     /// <summary>
-    /// The default graph of every new renderer: an explicit camera-facing billboard.
-    /// <c>Render View → Matrix Axes (X = right, Y = up) → Render Output</c>, with the
-    /// particle's position, size and colour wired explicitly. Nothing is implicit.
+    /// The default graph of every new renderer, wired explicitly (nothing is implicit): the particle's
+    /// attributes go to the slots that default to them; a sprite gets
+    /// <c>Facing (Camera) → Roll Axes (angle = Render Particle Rotation) → Right / Up</c> and a model
+    /// <c>Render Context Draw Matrix → Orient Axes (Render Particle Orientation) → X / Y / Z Axis</c> (#127).
     /// </summary>
     public static GraphSnapshot CreateDefault(GraphNodeKind rendererKind)
     {
@@ -110,12 +111,10 @@ public static class RenderGraphSchema
             return new(Guid.NewGuid(), definition.Kind, definition.Name, x, y, definition.PortType,
                 definition.PortCategory, Parameters: parameters.Length == 0 ? null : parameters);
         }
-        var view = Node(ViewKind, 80, 60);
-        var axes = Node("MatrixAxes", 360, 60);
         var particle = Node(ParticleKind, 80, 260);
         var output = Node(OutputKind, 680, 140, new NodeParameterSnapshot(RendererTypeParameter, "string",
             JsonSerializer.SerializeToElement(renderer.TypeId.ToString("D"))));
-        var edges = new List<GraphConnectionSnapshot> { new(view.Id, axes.Id, "matrix", "matrix") };
+        var edges = new List<GraphConnectionSnapshot>();
         foreach (var slot in contract.Outputs)
         {
             if (slot.Default.Particle is { } attribute)
@@ -123,24 +122,33 @@ public static class RenderGraphSchema
                 edges.Add(new(particle.Id, output.Id, slot.Id, attribute));
             }
         }
-        if (contract.Find("right") is { PortType: "FloatX3" })
+        if (contract.Find("right") is { PortType: "FloatX3" } && contract.Find("up") is { PortType: "FloatX3" })
         {
-            edges.Add(new(axes.Id, output.Id, "right", "xAxis"));
+            // #127: a sprite faces the camera (Facing, mode Camera) and rolls by the particle's Rotation.
+            var facing = Node(Services.Compilation.RenderGraphOrientationLowering.FacingKind, 80, 60);
+            var roll = Node(Services.Compilation.RenderGraphOrientationLowering.RollAxesKind, 360, 60);
+            edges.Add(new(facing.Id, roll.Id, "right", "right"));
+            edges.Add(new(facing.Id, roll.Id, "up", "up"));
+            edges.Add(new(particle.Id, roll.Id, "angle", "rotation"));
+            edges.Add(new(roll.Id, output.Id, "right", "right"));
+            edges.Add(new(roll.Id, output.Id, "up", "up"));
+            return new GraphSnapshot([facing, roll, particle, output], edges);
         }
-        if (contract.Find("up") is { PortType: "FloatX3" })
+        if (contract.Find("xAxis") is { PortType: "FloatX3" } && contract.Find("yAxis") is { PortType: "FloatX3" } &&
+            contract.Find("zAxis") is { PortType: "FloatX3" })
         {
-            edges.Add(new(axes.Id, output.Id, "up", "yAxis"));
-        }
-        if (renderer.TypeName == "CpuParticleModelDraw")
-        {
-            // A CPU or Direct Draw model turns and scales with its Draw Matrix (a Direct Draw's Transform),
-            // as its position does: the model axes are the Draw Matrix columns.
+            // #127: a model's axes are Draw Matrix x Orientation (a CPU or Direct Draw model turns and scales with its
+            // Draw Matrix, a Direct Draw's Transform, as its position does; then by the particle's Orientation).
             var context = Node(ContextKind, 80, 460);
-            var drawAxes = Node("MatrixAxes", 360, 460);
-            edges.Add(new(context.Id, drawAxes.Id, "matrix", "drawMatrix"));
-            foreach (var axis in new[] { "xAxis", "yAxis", "zAxis" }) edges.Add(new(drawAxes.Id, output.Id, axis, axis));
-            return new GraphSnapshot([view, axes, particle, output, context, drawAxes], edges);
+            var orient = Node(Services.Compilation.RenderGraphOrientationLowering.OrientAxesKind, 360, 460);
+            edges.Add(new(context.Id, orient.Id, "matrix", "drawMatrix"));
+            edges.Add(new(particle.Id, orient.Id, "orientation", "orientation"));
+            foreach (var axis in new[] { "xAxis", "yAxis", "zAxis" }) edges.Add(new(orient.Id, output.Id, axis, axis));
+            return new GraphSnapshot([particle, output, context, orient], edges);
         }
+        var view = Node(ViewKind, 80, 60);
+        var axes = Node("MatrixAxes", 360, 60);
+        edges.Add(new(view.Id, axes.Id, "matrix", "matrix"));
         return new GraphSnapshot([view, axes, particle, output], edges);
     }
 

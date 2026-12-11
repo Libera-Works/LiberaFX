@@ -109,7 +109,7 @@ internal static class ScalabilityTests
         if (created != 0) throw new Exception($"The Scalability Render Graph did not load ({created}).");
         try
         {
-            var particle = new byte[120]; // RenderParticle: position, velocity, color, size, age, life, id.
+            var particle = new byte[160]; // RenderParticle: position, velocity, color, size, age, life, id, rotation, orientation (#127).
             foreach (var (offset, value) in new[] { (48, 1.0), (56, 1.0), (64, 1.0), (72, 1.0), (80, 1.0), (88, 1.0) })
                 BitConverter.TryWriteBytes(particle.AsSpan(offset), value);
             var output = new double[cpu.Stride];
@@ -136,7 +136,7 @@ internal static class ScalabilityTests
         if (easedCreated != 0) throw new Exception($"A Render Graph with Ease did not load ({easedCreated}).");
         try
         {
-            var particle = new byte[120];
+            var particle = new byte[160];
             var output = new double[eased.Stride];
             if (evaluate(easedGraph, particle, 1, IntPtr.Zero, 0, output) != 0 || Math.Abs(output[easedSize] - 0.25) > 1e-9)
                 throw new Exception($"Linear Ease of 0.25 must give 0.25 ({output[easedSize]}).");

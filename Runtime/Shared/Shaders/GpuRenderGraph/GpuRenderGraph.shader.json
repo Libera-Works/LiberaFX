@@ -4,12 +4,15 @@
   // simulation interpreter) for every live particle and writes its output row. It never writes particles.
   "schemaVersion": 1,
   "id": "gpu-render-graph",
-  "version": 2,
+  "version": 3,
   "prefix": "LiberaGpuRender",
   "source": "GpuRenderGraph.lsl",
   "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaParticle" },
+    // #127: the program's custom attributes (the simulation's CustomData), Instructions[3].y words per particle.
+    // Engines bind the GPU Particle's buffer, or a one-word stand-in when the program declares none.
+    { "name": "CustomData", "kind": "buffer", "type": "uint" },
     { "name": "Instructions", "kind": "buffer", "type": "uint4" },
     { "name": "Registers", "kind": "rwBuffer", "type": "uint4" },
     // OutputStride floats per particle; op 18 writes an output's components at its offset (aux).

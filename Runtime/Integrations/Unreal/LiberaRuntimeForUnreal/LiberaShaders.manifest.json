@@ -1215,13 +1215,18 @@
     },
     {
       "module": "gpu-render-graph",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuRenderGraph.usf",
       "bindings": [
         {
           "name": "Particles",
           "engineName": "LiberaGpuRenderParticles",
+          "slot": -1
+        },
+        {
+          "name": "CustomData",
+          "engineName": "LiberaGpuRenderCustomData",
           "slot": -1
         },
         {

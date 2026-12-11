@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4e7d6a10-5c1f-4b7e-9a10-000000000008",
+  "namespace": "LiberaFx", "kind": "RenderOrientAxes", "name": "Orient Axes",
+  "displayNameKey": "RenderGraph.Node.OrientAxes", "descriptionKey": "RenderGraph.Help.OrientAxes",
+  "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
+  "portType": "FloatX3", "portCategory": "Parameter",
+  "places": { "cpuRender": "usable", "gpuRender": "usable" },
+  "inputPorts": [
+    { "id": "matrix", "name": "Matrix", "displayNameKey": "RenderGraph.Port.Matrix", "portType": "Matrix" },
+    { "id": "orientation", "name": "Orientation", "displayNameKey": "RenderGraph.Port.Orientation", "portType": "FloatX4" }
+  ],
+  "outputPorts": [
+    { "id": "xAxis", "name": "X Axis", "displayNameKey": "RenderGraph.Output.XAxis", "portType": "FloatX3" },
+    { "id": "yAxis", "name": "Y Axis", "displayNameKey": "RenderGraph.Output.YAxis", "portType": "FloatX3" },
+    { "id": "zAxis", "name": "Z Axis", "displayNameKey": "RenderGraph.Output.ZAxis", "portType": "FloatX3" }
+  ],
+  "parameters": [
+    { "id": "orientation", "name": "Orientation", "displayNameKey": "RenderGraph.Port.Orientation", "type": "vector4", "defaultValue": [0, 0, 0, 1] }
+  ]
+}

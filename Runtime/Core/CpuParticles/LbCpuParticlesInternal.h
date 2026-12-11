@@ -505,6 +505,10 @@ struct System final {
     // when connected; Field capture and sampling use it. ownView shares the world's bindings.
     bool hasDrawRows = false;
     std::array<Id, 4> drawRowIds{};
+    // #127: the custom channels holding Rotation (1) and Orientation (4: x, y, z, w; w starts at 1),
+    // kNoRenderChannel when no stage reads or writes them. Render reads (copyRenderParticles) use them.
+    static constexpr std::uint32_t kNoRenderChannel = 0xffffffffu;
+    std::uint32_t rotationChannel = kNoRenderChannel, orientationChannel = kNoRenderChannel;
     liberafx::world_field::Matrix drawMatrix = liberafx::world_field::kIdentity;
     liberafx::world_field::View ownView;
     const std::vector<liberafx::world_field::Definition>* worldFields = nullptr;

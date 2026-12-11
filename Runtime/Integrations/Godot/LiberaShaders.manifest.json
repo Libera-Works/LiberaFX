@@ -1147,7 +1147,7 @@
     },
     {
       "module": "gpu-render-graph",
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuRenderGraph.h",
       "bindings": [
@@ -1157,24 +1157,29 @@
           "slot": 0
         },
         {
+          "name": "CustomData",
+          "engineName": "_CustomData",
+          "slot": 1
+        },
+        {
           "name": "Instructions",
           "engineName": "_Instructions",
-          "slot": 1
+          "slot": 2
         },
         {
           "name": "Registers",
           "engineName": "_Registers",
-          "slot": 2
+          "slot": 3
         },
         {
           "name": "Outputs",
           "engineName": "_Outputs",
-          "slot": 3
+          "slot": 4
         },
         {
           "name": "Parameters",
           "engineName": "Parameters",
-          "slot": 4
+          "slot": 5
         },
         {
           "name": "Capacity",

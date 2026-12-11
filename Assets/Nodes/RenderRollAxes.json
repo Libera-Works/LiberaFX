@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4e7d6a10-5c1f-4b7e-9a10-000000000007",
+  "namespace": "LiberaFx", "kind": "RenderRollAxes", "name": "Roll Axes",
+  "displayNameKey": "RenderGraph.Node.RollAxes", "descriptionKey": "RenderGraph.Help.RollAxes",
+  "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
+  "portType": "FloatX3", "portCategory": "Parameter",
+  "places": { "cpuRender": "usable", "gpuRender": "usable" },
+  "inputPorts": [
+    { "id": "right", "name": "Right", "displayNameKey": "RenderGraph.Output.Right", "portType": "FloatX3" },
+    { "id": "up", "name": "Up", "displayNameKey": "RenderGraph.Output.Up", "portType": "FloatX3" },
+    { "id": "angle", "name": "Angle", "displayNameKey": "RenderGraph.Port.Angle", "portType": "Float" }
+  ],
+  "outputPorts": [
+    { "id": "right", "name": "Right", "displayNameKey": "RenderGraph.Output.Right", "portType": "FloatX3" },
+    { "id": "up", "name": "Up", "displayNameKey": "RenderGraph.Output.Up", "portType": "FloatX3" }
+  ],
+  "parameters": [
+    { "id": "right", "name": "Right", "displayNameKey": "RenderGraph.Output.Right", "type": "vector3", "defaultValue": [1, 0, 0] },
+    { "id": "up", "name": "Up", "displayNameKey": "RenderGraph.Output.Up", "type": "vector3", "defaultValue": [0, 1, 0] },
+    { "id": "angle", "name": "Angle", "displayNameKey": "RenderGraph.Port.Angle", "type": "float", "defaultValue": 0 }
+  ]
+}

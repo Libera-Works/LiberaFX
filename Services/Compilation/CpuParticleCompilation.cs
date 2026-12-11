@@ -126,7 +126,8 @@ public static partial class CpuParticleCompilation
             edge.TargetNodeId == system.Id && edge.TargetPortId == "rate"));
         var world = options?.WorldFields ?? WorldFieldTable.Empty;
         // One layout (LbCpuParticlePackage.cpp parse): per system the rate source, the emission byte, tags and the
-        // Draw Matrix rows (World Fields map the system's space by its Draw Matrix, #92); then the scope's Field
+        // Draw Matrix rows (World Fields map the system's space by its Draw Matrix, #92) and the Rotation / Orientation
+        // channels (#127); then the scope's Field
         // table and its Point Set table, each empty when unused.
         writer.Write((uint)LiberaFx.Models.FormatVersions.CpuParticlePackage);
         writer.Write(systems.Length);
@@ -209,6 +210,10 @@ public static partial class CpuParticleCompilation
             // Particle Goal channels follow the Location's (Target 3, Target Color 4, Home 3; only those used).
             var goalGraphs = AssignGoalSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount);
             stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = goalGraphs[index] }).ToArray();
+            // #127: Rotation and Orientation channels follow the goals' (Rotation 1, Orientation 4; only those used).
+            var renderGraphs = AssignRenderAttributeSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount,
+                out var renderChannels);
+            stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = renderGraphs[index] }).ToArray();
             // Constraint Solver channels come last (PrevPosition 3, InvMass 1, eight rest lengths); the runtime finds them there.
             var constraintGraphs = AssignConstraintSlots(stageEntries.Select(entry => entry.LoweredAttrs).ToArray(), ref customCount);
             stageEntries = stageEntries.Select((entry, index) => entry with { LoweredAttrs = constraintGraphs[index] }).ToArray();
@@ -320,6 +325,9 @@ public static partial class CpuParticleCompilation
                 var rows = drawRows[system.Id];
                 writer.Write((byte)(rows.Length == 4 ? 1 : 0));
                 if (rows.Length == 4) foreach (var row in rows) GuidId(writer, row);
+                // #127: the custom channels of Rotation and Orientation (0xffffffff when unused).
+                writer.Write(renderChannels[RenderRotation]);
+                writer.Write(renderChannels[RenderOrientation]);
             }
         }
         world.WriteFields(writer);

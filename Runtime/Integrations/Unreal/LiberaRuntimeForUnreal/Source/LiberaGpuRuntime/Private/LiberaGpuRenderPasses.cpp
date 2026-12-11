@@ -189,7 +189,7 @@ FLiberaGpuRenderView LiberaGpuDiagnosticView(const FVector3f& right, const FVect
     return render;
 }
 
-FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, int32 count,
+FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData, int32 count,
     const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName)
 {
     const auto* step = render.Step;
@@ -218,6 +218,12 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
     AddClearUAVFloatPass(graph, graph.CreateUAV(outputs), 0.0f);
     auto evaluate = graph.AllocParameters<FLiberaGpuRenderGraphCS::FParameters>();
     evaluate->LiberaGpuRenderParticles = particles;
+    if (!customData)
+    {
+        const auto zero = 0u;
+        customData = graph.CreateSRV(CreateStructuredBuffer(graph, TEXT("LiberaGpu.RenderGraphNoCustom"), 4, 1, &zero, sizeof(zero)));
+    }
+    evaluate->LiberaGpuRenderCustomData = customData;
     evaluate->LiberaGpuRenderInstructions = graph.CreateSRV(program);
     evaluate->LiberaGpuRenderRegisters = graph.CreateUAV(registers);
     evaluate->LiberaGpuRenderOutputs = graph.CreateUAV(outputs);
@@ -276,7 +282,7 @@ void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPass
     auto shaderMap = GetGlobalShaderMap(featureLevel);
     // The Render Graph decides position, axes, size and colour per view; without it nothing is drawn.
     const auto* step = render.Step;
-    auto outputs = AddLiberaGpuRenderGraphPass(graph, parameters->VS.ParticleData, count, render, featureLevel, profileName);
+    auto outputs = AddLiberaGpuRenderGraphPass(graph, parameters->VS.ParticleData, nullptr, count, render, featureLevel, profileName);
     if (!outputs)
     {
         return;

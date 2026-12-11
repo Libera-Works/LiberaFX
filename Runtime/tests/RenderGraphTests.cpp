@@ -1,4 +1,7 @@
 #include "liberafx/LbRenderGraph.h"
+#include "liberafx/LbSpawnableHost.h"
+#include "liberafx/LbSpawnablePackage.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -130,6 +133,86 @@ void verifyRotated(const std::filesystem::path& folder)
     require(evaluator->evaluate(&value, 1, nullptr, 0, out.data()) == Result::Ok, "Evaluate failed.");
     requireVector(out.data() + 3, {0, 1, 0}, "Authored right = view up");
     requireVector(out.data() + 6, {0, 0, 1}, "Authored up = -view right");
+}
+
+// #127: the default sprite rolls by Rotation; Facing Velocity / Axis turn Right toward the viewer and fall back to the
+// camera axes; the default model's axes are Draw Matrix x Orientation.
+void verifyOrientation(const std::filesystem::path& folder)
+{
+    const auto evaluate = [](const char* name, const std::filesystem::path& path, const RenderParticle& value,
+                              const double* projection, const double* drawMatrix) {
+        auto program = load(read(path));
+        auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+        require(RenderGraphEvaluator::create(program, evaluator) == Result::Ok, std::string(name) + ": evaluator creation failed.");
+        require(evaluator->setView(view, projection) == Result::Ok && evaluator->setContext(drawMatrix, 1) == Result::Ok,
+            std::string(name) + ": context failed.");
+        auto out = std::vector<double>(program->stride());
+        require(evaluator->evaluate(&value, 1, nullptr, 0, out.data()) == Result::Ok, std::string(name) + ": evaluate failed.");
+        return out;
+    };
+    constexpr auto pi = 3.14159265358979323846;
+    const auto half = std::sqrt(0.5);
+
+    auto rolled = particle();
+    rolled.rotation = pi / 2;
+    auto out = evaluate("Roll", folder / "SpriteBillboard.lfrg", rolled, perspective, draw);
+    requireVector(out.data() + 3, {0, 1, 0}, "Rotation 90 degrees: Right turns to the view Up");
+    requireVector(out.data() + 6, {0, 0, 1}, "Rotation 90 degrees: Up turns to -view Right");
+
+    // Velocity (4, 0, 0) at world (11, 2, 3), camera at (5, 6, 7): Up = velocity, Right = Up x (particle - camera).
+    out = evaluate("Velocity", folder / "SpriteVelocityFacing.lfrg", particle(), perspective, draw);
+    requireVector(out.data() + 3, {0, half, -half}, "Velocity facing Right turns toward the camera");
+    requireVector(out.data() + 6, {1, 0, 0}, "Velocity facing Up follows the velocity");
+    // Orthographic: the view looks along Forward (1, 0, 0), parallel to the velocity, so it falls back to the camera.
+    out = evaluate("Velocity ortho", folder / "SpriteVelocityFacing.lfrg", particle(), orthographic, draw);
+    requireVector(out.data() + 3, {0, 0, -1}, "Velocity along the view falls back to the camera Right");
+    requireVector(out.data() + 6, {0, 1, 0}, "Velocity along the view falls back to the camera Up");
+    auto still = particle();
+    still.velocity[0] = 0;
+    out = evaluate("Velocity zero", folder / "SpriteVelocityFacing.lfrg", still, perspective, draw);
+    requireVector(out.data() + 3, {0, 0, -1}, "Zero velocity falls back to the camera Right");
+    requireVector(out.data() + 6, {0, 1, 0}, "Zero velocity falls back to the camera Up");
+
+    out = evaluate("Axis", folder / "SpriteAxisFacing.lfrg", particle(), perspective, draw);
+    // World position (11, 2, 3) - camera (5, 6, 7) = (6, -4, -4); Up (0, 1, 0) x that = (-4, 0, -6).
+    requireVector(out.data() + 3, {-2 / std::sqrt(13.0), 0, -3 / std::sqrt(13.0)}, "Axis facing Right turns toward the camera");
+    requireVector(out.data() + 6, {0, 1, 0}, "Axis facing Up is the fixed axis");
+
+    // 90 degrees about Z (unnormalized on purpose), Draw Matrix = scale 2: X -> 2Y, Y -> -2X, Z -> 2Z.
+    constexpr double scaled[16]{2, 0, 0, 10, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1};
+    auto turned = particle();
+    turned.orientation[2] = 2; turned.orientation[3] = 2;
+    out = evaluate("Model", folder / "ModelOrientation.lfrg", turned, perspective, scaled);
+    requireVector(out.data() + 3, {0, 2, 0}, "Model X axis = Draw Matrix x Orientation");
+    requireVector(out.data() + 6, {-2, 0, 0}, "Model Y axis = Draw Matrix x Orientation");
+    requireVector(out.data() + 9, {0, 0, 2}, "Model Z axis = Draw Matrix x Orientation");
+    out = evaluate("Model identity", folder / "ModelOrientation.lfrg", particle(), perspective, scaled);
+    requireVector(out.data() + 3, {2, 0, 0}, "Identity Orientation keeps the Draw Matrix X axis");
+    requireVector(out.data() + 9, {0, 0, 2}, "Identity Orientation keeps the Draw Matrix Z axis");
+}
+
+// #127: a CPU stage that writes Rotation and Orientation stores them in compiler-assigned channels, and the render
+// read hands them to the Render Graph as they were written (the evaluator normalizes Orientation).
+void verifyCpuRenderAttributes(const std::filesystem::path& folder)
+{
+    const auto bytes = read(folder / "CpuRenderAttributes.lfxp");
+    auto package = SpawnablePackage{};
+    require(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok && package.cpuPrograms.size() > 24,
+        "CpuRenderAttributes package load failed.");
+    std::uint8_t system[16]{};
+    std::copy_n(package.cpuPrograms.data() + 8, 16, system);
+    auto host = std::unique_ptr<SpawnableHost>{};
+    require(SpawnableHost::create(std::move(package), {}, host) == Result::Ok, "Host creation failed.");
+    for (auto frame = 0; frame <= 10; ++frame)
+        require(host->advance(frame * 0.1, frame == 0 ? 0 : 0.1) == Result::Ok, "Advance failed.");
+    RenderParticle particles[16]{};
+    auto written = std::size_t{};
+    require(host->cpuParticleReadRender(SpawnableScope{}, system, 0, particles, 16, written) == Result::Ok && written > 0,
+        "The CPU particles have no render particles.");
+    for (auto index = std::size_t{}; index < written; ++index) {
+        require(near(particles[index].rotation, 0.5), "Render Particle Rotation is the written channel.");
+        requireVector(particles[index].orientation, {0, 0, 1, 1}, "Render Particle Orientation is the written channel");
+    }
 }
 
 // #109: size = Scalability(0.5, 1, 2, 4, 8). Without a snapshot (or when the tier is not Known) the graph reads High.
@@ -269,6 +352,8 @@ auto main(int argc, char** argv) -> int
         }
         verifyBillboard(folder);
         verifyRotated(folder);
+        verifyOrientation(folder);
+        verifyCpuRenderAttributes(folder);
         verifyScalability(folder);
         verifyProjection(folder);
         verifyRejects(folder);

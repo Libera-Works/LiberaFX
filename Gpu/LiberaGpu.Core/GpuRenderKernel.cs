@@ -50,7 +50,7 @@ public static class GpuRenderKernel
     public const int SpriteStride = 15;
 
     /// <summary>
-    /// The default Sprite Render Graph (Render View -> Matrix Axes -> Right/Up, particle Position,
+    /// The default Sprite Render Graph (Facing Camera -> Roll Axes by Rotation -> Right/Up, particle Position,
     /// Size and Color) as a render kernel, for source-only exports that carry no authored graph.
     /// The editor compiles the same default graph from its nodes.
     /// </summary>
@@ -75,8 +75,16 @@ public static class GpuRenderKernel
             Node(GpuOp.Dot, GpuType.Float, [Node(GpuOp.ReadUniform, GpuType.Float4, uniform: $"drawRow{row}"), point])).ToArray());
         string Axis(int column) => Node(GpuOp.Compose, GpuType.Float3, Enumerable.Range(0, 3).Select(row =>
             Node(GpuOp.Component, GpuType.Float, [Node(GpuOp.ReadUniform, GpuType.Float4, uniform: $"viewRow{row}")], component: column)).ToArray());
-        var right = Axis(0);
-        var up = Axis(1);
+        // #127: the camera axes rolled by the particle's Rotation (radians): Right turns toward Up.
+        var cameraRight = Axis(0);
+        var cameraUp = Axis(1);
+        var rotation = Node(GpuOp.ReadAttribute, GpuType.Float, attribute: "Rotation");
+        var cos = Node(GpuOp.Cos, GpuType.Float, [rotation]);
+        var sin = Node(GpuOp.Sin, GpuType.Float, [rotation]);
+        var right = Node(GpuOp.Add, GpuType.Float3, [Node(GpuOp.Mul, GpuType.Float3, [cameraRight, cos]),
+            Node(GpuOp.Mul, GpuType.Float3, [cameraUp, sin])]);
+        var up = Node(GpuOp.Sub, GpuType.Float3, [Node(GpuOp.Mul, GpuType.Float3, [cameraUp, cos]),
+            Node(GpuOp.Mul, GpuType.Float3, [cameraRight, sin])]);
         var size = Node(GpuOp.Mul, GpuType.Float2, [Node(GpuOp.ReadAttribute, GpuType.Float2, attribute: "Size"),
             Node(GpuOp.Mul, GpuType.Float, [Node(GpuOp.ReadUniform, GpuType.Float, uniform: "sizeScale"), Node(GpuOp.Constant, GpuType.Float, value: [2])])]);
         var color = Node(GpuOp.ReadAttribute, GpuType.Float4, attribute: "Color");

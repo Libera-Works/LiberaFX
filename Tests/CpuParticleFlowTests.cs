@@ -104,7 +104,7 @@ internal static class CpuParticleFlowTests
             Open("CpuParticleSpriteDraw");
             Require(!graph.IsCpuParticleOverview && graph.CurrentGraphPath.Count == 2 &&
                 graph.Nodes.Any(node => node.Definition.Kind.Value == RenderGraphSchema.OutputKind) &&
-                graph.Nodes.Any(node => node.Definition.Kind.Value == RenderGraphSchema.ViewKind),
+                graph.Nodes.Any(node => node.Definition.Kind.Value == LiberaFx.Services.Compilation.RenderGraphOrientationLowering.FacingKind),
                 "The renderer card must open its real, editable Render Graph child graph.");
             Require(!graph.CanCreateNode(GraphNodeDefinition.All.Single(d => d.TypeName == "CpuParticleSpawn").Kind, out _) &&
                 !graph.CanCreateNode(GraphNodeDefinition.All.Single(d => d.TypeName == RenderGraphSchema.OutputKind).Kind, out _) &&

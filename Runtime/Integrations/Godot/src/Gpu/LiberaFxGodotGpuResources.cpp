@@ -468,14 +468,17 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     if (renderRegisterCount != 0)
     {
         auto bindings = TypedArray<RDUniform>{};
+        // gpu-render-graph@3: 0 Particles, 1 CustomData (#127, Render Particle Orientation), 2 Instructions,
+        // 3 Registers, 4 Outputs, 5 Parameters.
         bindings.append(storageUniform(0, resourceOwner.particles));
-        bindings.append(storageUniform(1, resourceOwner.renderStorage));
-        bindings.append(storageUniform(2, resourceOwner.renderRegisters));
-        bindings.append(storageUniform(3, resourceOwner.renderOutputs));
+        bindings.append(storageUniform(1, resourceOwner.customStorage));
+        bindings.append(storageUniform(2, resourceOwner.renderStorage));
+        bindings.append(storageUniform(3, resourceOwner.renderRegisters));
+        bindings.append(storageUniform(4, resourceOwner.renderOutputs));
         auto parameters = Ref<RDUniform>{};
         parameters.instantiate();
         parameters->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        parameters->set_binding(4);
+        parameters->set_binding(5);
         parameters->add_id(resourceOwner.renderParameters);
         bindings.append(parameters);
         resourceOwner.renderUniforms = device.uniform_set_create(bindings, renderShader, 0);

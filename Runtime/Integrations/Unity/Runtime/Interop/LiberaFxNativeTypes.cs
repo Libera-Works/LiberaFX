@@ -87,6 +87,8 @@ namespace LiberaFx.Unity
         public fixed double size[2];
         public double age, life;
         public ulong id;
+        public double rotation; // #127: roll in radians.
+        public fixed double orientation[4]; // #127: quaternion (x, y, z, w), identity when unset.
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4, Size = 76)]

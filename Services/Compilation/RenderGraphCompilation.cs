@@ -71,6 +71,9 @@ public static class RenderGraphCompilation
         var contract = RenderGraphSchema.Contract(renderer);
         var graph = GroupBoundaryLowering.Lower(RerouteLowering.Lower(renderer.ChildGraph!));
         graph = graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() };
+        // #127: Facing, Roll Axes and Orient Axes become vector math (and the Render View / Render Particle reads
+        // they need) before the context nodes below are lowered.
+        graph = RenderGraphOrientationLowering.Lower(graph);
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();
         var inputs = new List<RenderGraphInputBinding>();

@@ -368,6 +368,7 @@ class FLiberaGpuRenderGraphCS : public FGlobalShader
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         // Generated from Runtime/Shared/Shaders/GpuRenderGraph (gpu-render-graph).
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<LiberaParticle>, LiberaGpuRenderParticles)
+        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint>, LiberaGpuRenderCustomData)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, LiberaGpuRenderInstructions)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint4>, LiberaGpuRenderRegisters)
         SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, LiberaGpuRenderOutputs)
@@ -435,7 +436,9 @@ auto RegisterLiberaGpuSelectedConsumer(
 
 /// Evaluates a renderer's Render Graph for every particle slot (count): one output row of
 /// RenderStride floats per slot, zero for dead slots. Null when the step has no valid graph.
-FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, int32 count,
+/// customData is the particles' custom attribute words (#127: Render Particle Orientation); null binds
+/// a one-word stand-in, which is only right for graphs that read no custom attribute.
+FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferSRVRef customData, int32 count,
     const FLiberaGpuRenderView& render, ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName);
 
 void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPassParameters *parameters,

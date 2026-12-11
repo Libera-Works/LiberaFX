@@ -17,6 +17,8 @@
     { "id": "life", "name": "Life", "displayNameKey": "RenderGraph.Port.Life", "portType": "Float" },
     { "id": "normalizedAge", "name": "Normalized Age", "displayNameKey": "RenderGraph.Port.NormalizedAge", "portType": "Float" },
     { "id": "id", "name": "ID", "displayNameKey": "RenderGraph.Port.Id", "portType": "Float", "advanced": true },
-    { "id": "seed", "name": "Seed", "displayNameKey": "RenderGraph.Port.Seed", "portType": "Float", "advanced": true }
+    { "id": "seed", "name": "Seed", "displayNameKey": "RenderGraph.Port.Seed", "portType": "Float", "advanced": true },
+    { "id": "rotation", "name": "Rotation", "displayNameKey": "RenderGraph.Port.Rotation", "portType": "Float" },
+    { "id": "orientation", "name": "Orientation", "displayNameKey": "RenderGraph.Port.Orientation", "portType": "FloatX4" }
   ]
 }

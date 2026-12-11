@@ -93,12 +93,19 @@ public static class GpuCompiler
         var canonicalJson = Serialize(program, limits);
         var snapshot = Parse(canonicalJson, limits);
         // Emitter shapes first: Home (Particle Goal) records the final Spawn position.
-        var lowered = GpuScalabilityLowering.Lower(GpuConstraints.Lower(GpuGoalLowering.Lower(GpuEmitterShapeLowering.Lower(snapshot))));
+        var lowered = Lower(snapshot);
         var loweredDiagnostics = Validate(lowered, limits);
         if (loweredDiagnostics.Count != 0) throw new GpuValidationException(loweredDiagnostics);
         return new CompiledGpuProgram(lowered, canonicalJson);
     }
     public static CompiledGpuProgram Compile(string json, GpuLimits? limits = null) => Compile(Parse(json, limits), limits);
+
+    /// <summary>
+    /// The program as the engines run it: emitter shapes, goals, constraints, the Orientation default (#127) and
+    /// scalability lowered. Its attributes fix the custom attribute layout that Render Graph kernels read.
+    /// </summary>
+    public static GpuProgram Lower(GpuProgram program) =>
+        GpuScalabilityLowering.Lower(GpuOrientation.Lower(GpuConstraints.Lower(GpuGoalLowering.Lower(GpuEmitterShapeLowering.Lower(program)))));
 
     private static GpuValidationException Error(string code, string message) => new([new(code, message)]);
     private static void CheckLimits(GpuLimits l)
@@ -155,6 +162,7 @@ public static class GpuCompiler
         foreach (var required in ParticleAbi.Attributes)
             if (!attributes.ContainsKey(required.Id)) Add("AttributeAbi", $"Missing ABI attribute '{required.Id}'.");
         GpuConstraints.Validate(p, attributes, d);
+        GpuOrientation.Validate(attributes, d);
         var resources = new Dictionary<string, ResourceDeclaration>(StringComparer.Ordinal);
         foreach (var r in p.Resources)
         {

@@ -53,10 +53,21 @@ internal static class RenderGraphTests
             "Render Output pins come from the renderer contract.");
         Require(graph.Connections.Count(edge => edge.TargetNodeId == output.Id) == 5,
             "The default graph wires every output explicitly.");
-        var axes = graph.Nodes.Single(node => node.Kind.Value == "MatrixAxes");
-        Require(graph.Connections.Any(edge => edge.SourceNodeId == axes.Id && edge.SourcePortId == "xAxis" && edge.TargetPortId == "right") &&
-                graph.Connections.Any(edge => edge.SourceNodeId == axes.Id && edge.SourcePortId == "yAxis" && edge.TargetPortId == "up"),
-            "Camera billboard uses the view's X/Y axes.");
+        // #127: Facing (Camera) -> Roll Axes (angle = Render Particle Rotation) -> Right / Up.
+        var facing = graph.Nodes.Single(node => node.Kind.Value == RenderGraphOrientationLowering.FacingKind);
+        var roll = graph.Nodes.Single(node => node.Kind.Value == RenderGraphOrientationLowering.RollAxesKind);
+        var particle = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind);
+        Require(graph.Connections.Any(edge => edge.SourceNodeId == facing.Id && edge.TargetNodeId == roll.Id && edge.TargetPortId == "right") &&
+                graph.Connections.Any(edge => edge.SourceNodeId == particle.Id && edge.SourcePortId == "rotation" && edge.TargetNodeId == roll.Id) &&
+                graph.Connections.Any(edge => edge.SourceNodeId == roll.Id && edge.SourcePortId == "right" && edge.TargetPortId == "right") &&
+                graph.Connections.Any(edge => edge.SourceNodeId == roll.Id && edge.SourcePortId == "up" && edge.TargetPortId == "up"),
+            "A sprite faces the camera and rolls by the particle's Rotation.");
+        var model = RenderGraphSchema.CreateDefault(Definition("CpuParticleModelDraw").Kind);
+        var orient = model.Nodes.Single(node => node.Kind.Value == RenderGraphOrientationLowering.OrientAxesKind);
+        Require(model.Connections.Count(edge => edge.SourceNodeId == orient.Id) == 3 &&
+                model.Connections.Any(edge => edge.TargetNodeId == orient.Id && edge.TargetPortId == "orientation" && edge.SourcePortId == "orientation") &&
+                model.Connections.Any(edge => edge.TargetNodeId == orient.Id && edge.TargetPortId == "matrix" && edge.SourcePortId == "drawMatrix"),
+            "A model's axes are Draw Matrix x Orientation.");
         var container = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind);
         var renderer = container.Nodes.Single(node => CpuParticleSchema.IsRenderer(node.Kind));
         Require(renderer.ChildGraph?.Nodes.Any(node => node.Kind.Value == RenderGraphSchema.OutputKind) == true,
@@ -78,7 +89,7 @@ internal static class RenderGraphTests
         Require(compiled.Inputs.Count(item => item.Source == RenderGraphInputSource.ViewRow) == 4,
             "The view matrix is sampled as four rows.");
         Require(compiled.Inputs.Where(item => item.Source == RenderGraphInputSource.Particle).Select(item => item.Index).Order()
-                .SequenceEqual([0, 3, 4]), "Only used particle attributes are sampled (position, color, size).");
+                .SequenceEqual([0, 3, 4, 10]), "Only used particle attributes are sampled (position, color, size, rotation).");
         Require(BitConverter.ToUInt32(compiled.Binary, 0) == RenderGraphCompilation.Magic, "LFRG magic.");
 
         // Unconnected outputs use the declared defaults: right/up constants, particle attributes otherwise.
@@ -92,18 +103,30 @@ internal static class RenderGraphTests
 
         // Any ordinary numeric node works: rotate the billboard in its plane by 90 degrees (Right' = Up).
         var custom = RenderGraphSchema.CreateDefault(Definition("CpuParticleSpriteDraw").Kind);
-        var axes = custom.Nodes.Single(node => node.Kind.Value == "MatrixAxes");
+        var axes = custom.Nodes.Single(node => node.Kind.Value == RenderGraphOrientationLowering.FacingKind);
         var outputNode = custom.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var negate = Node("MultiplyVector3", ("b", (object)new double[] { -1, -1, -1 }));
         var rotated = custom with
         {
             Nodes = [.. custom.Nodes, negate],
             Connections = [.. custom.Connections.Where(edge => edge.TargetNodeId != outputNode.Id || edge.TargetPortId is not ("right" or "up")),
-                new(axes.Id, outputNode.Id, "right", "yAxis"),
-                new(axes.Id, negate.Id, "a", "xAxis"),
+                new(axes.Id, outputNode.Id, "right", "up"),
+                new(axes.Id, negate.Id, "a", "right"),
                 new(negate.Id, outputNode.Id, "up", null)]
         };
         RenderGraphCompilation.Compile(Renderer(rotated));
+
+        // #127: Facing, Roll Axes and Orient Axes lower to vector math on the CPU and the GPU.
+        var velocity = RenderGraphCompilation.Compile(FacingRenderer(RenderGraphOrientationLowering.Velocity));
+        Require(velocity.Inputs.Any(item => item.Source == RenderGraphInputSource.Particle && item.Index == 2) &&
+                velocity.Inputs.Count(item => item.Source == RenderGraphInputSource.ViewProjection) == 1,
+            "Velocity facing reads the particle velocity and the view projection.");
+        var modelGraph = RenderGraphCompilation.Compile(ModelRenderer());
+        Require(modelGraph.Inputs.Any(item => item.Source == RenderGraphInputSource.Particle && item.Index == 11 && item.Width == 4) &&
+                modelGraph.Inputs.Count(item => item.Source == RenderGraphInputSource.DrawRow) == 4,
+            "The default model graph reads Orientation and the Draw Matrix.");
+        foreach (var gpuRenderer in new[] { FacingRenderer(RenderGraphOrientationLowering.Axis, "GpuParticleSpriteRenderer"), ModelRenderer("GpuParticleModelRenderer") })
+            LiberaFx.Services.Gpu.GpuRenderGraph.Compile(gpuRenderer, new LiberaFx.Services.Gpu.GpuEditorState());
 
         var customRead = Node("RenderParticleCustom", ("slot", (object)3));
         var scaled = custom with
@@ -163,6 +186,8 @@ internal static class RenderGraphTests
         Require(draw["billboard"] is null, "The hidden fixed billboard flag no longer exists.");
         var binary = Convert.FromBase64String(draw["renderGraph"]!.GetValue<string>());
         Require(BitConverter.ToUInt32(binary, 0) == RenderGraphCompilation.Magic, "Every CPU draw carries its compiled Render Graph.");
+        // #127: Rotation and Orientation written by a stage take compiler-assigned channels.
+        SpawnableGroupPackage.Compile(RenderAttributeEffect());
     }
 
     private static void VerifyPersistence()
@@ -181,15 +206,15 @@ internal static class RenderGraphTests
         Directory.CreateDirectory(directory);
         File.WriteAllBytes(Path.Combine(directory, "SpriteBillboard.lfrg"), RenderGraphCompilation.Compile(Renderer()).Binary);
         var custom = RenderGraphSchema.CreateDefault(Definition("CpuParticleSpriteDraw").Kind);
-        var axes = custom.Nodes.Single(node => node.Kind.Value == "MatrixAxes");
+        var axes = custom.Nodes.Single(node => node.Kind.Value == RenderGraphOrientationLowering.FacingKind);
         var output = custom.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var negate = Node("MultiplyVector3", ("b", (object)new double[] { -1, -1, -1 }));
         var rotated = custom with
         {
             Nodes = [.. custom.Nodes, negate],
             Connections = [.. custom.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId is not ("right" or "up")),
-                new(axes.Id, output.Id, "right", "yAxis"),
-                new(axes.Id, negate.Id, "a", "xAxis"),
+                new(axes.Id, output.Id, "right", "up"),
+                new(axes.Id, negate.Id, "a", "right"),
                 new(negate.Id, output.Id, "up", null)]
         };
         File.WriteAllBytes(Path.Combine(directory, "SpriteRotated90.lfrg"), RenderGraphCompilation.Compile(Renderer(rotated)).Binary);
@@ -198,6 +223,14 @@ internal static class RenderGraphTests
             RenderGraphCompilation.Compile(ScalabilityTests.ScalableRenderer(Definition("CpuParticleSpriteDraw").Kind)).Binary);
         // #124: color = Render View Projection; the Core test sets perspective and orthographic views.
         File.WriteAllBytes(Path.Combine(directory, "SpriteProjection.lfrg"), RenderGraphCompilation.Compile(ProjectionRenderer()).Binary);
+        // #127: Facing Velocity and Axis sprites and the default model (Draw Matrix x Orientation).
+        File.WriteAllBytes(Path.Combine(directory, "SpriteVelocityFacing.lfrg"),
+            RenderGraphCompilation.Compile(FacingRenderer(RenderGraphOrientationLowering.Velocity)).Binary);
+        File.WriteAllBytes(Path.Combine(directory, "SpriteAxisFacing.lfrg"),
+            RenderGraphCompilation.Compile(FacingRenderer(RenderGraphOrientationLowering.Axis)).Binary);
+        File.WriteAllBytes(Path.Combine(directory, "ModelOrientation.lfrg"), RenderGraphCompilation.Compile(ModelRenderer()).Binary);
+        File.WriteAllBytes(Path.Combine(directory, "CpuRenderAttributes.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RenderAttributeEffect())));
         var graph = Effect();
         File.WriteAllBytes(Path.Combine(directory, "CpuSpriteRenderGraph.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
@@ -207,17 +240,63 @@ internal static class RenderGraphTests
     internal static GraphNodeSnapshot ProjectionRenderer(string rendererType = "CpuParticleSpriteDraw")
     {
         var graph = RenderGraphSchema.CreateDefault(Definition(rendererType).Kind);
-        var view = graph.Nodes.First(node => node.Kind.Value == RenderGraphSchema.ViewKind);
+        var view = Node(RenderGraphSchema.ViewKind);
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var color = Node("Vector4ToColor");
         var renderer = Definition(rendererType);
         return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Sprite", 0, 0, renderer.PortType, renderer.PortCategory,
             ChildGraph: graph with
             {
-                Nodes = [.. graph.Nodes, color],
+                Nodes = [.. graph.Nodes, view, color],
                 Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "color"),
                     new(view.Id, color.Id, "a", "projection"), new(color.Id, output.Id, "color", null)]
             });
+    }
+
+    /// <summary>
+    /// #127: the CPU Fountain whose Update writes Rotation = 0.5 and Orientation = (0, 0, 1, 1) (unnormalized on
+    /// purpose: storage keeps it, the Render Graph normalizes). The Core test reads them back as Render Particles.
+    /// </summary>
+    internal static GraphSnapshot RenderAttributeEffect()
+    {
+        var graph = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
+        var system = graph.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticle");
+        var child = system.ChildGraph!;
+        var update = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate");
+        var stage = update.ChildGraph!;
+        var output = stage.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+        var rotation = Node("Float", ("value", (object)0.5));
+        var orientation = Node("FloatX4", ("value", (object)new double[] { 0, 0, 1, 1 }));
+        stage = stage with
+        {
+            Nodes = [.. stage.Nodes, rotation, orientation],
+            Connections = [.. stage.Connections, new(rotation.Id, output.Id, "rotation", null), new(orientation.Id, output.Id, "orientation", null)]
+        };
+        update = update with { ChildGraph = stage };
+        system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == update.Id ? update : node).ToArray() } };
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
+    }
+
+    /// <summary>#127: the default sprite graph with its Facing node set to a mode.</summary>
+    internal static GraphNodeSnapshot FacingRenderer(int mode, string rendererType = "CpuParticleSpriteDraw")
+    {
+        var renderer = Definition(rendererType);
+        var graph = RenderGraphSchema.CreateDefault(renderer.Kind);
+        var parameter = new NodeParameterSnapshot("mode", "enum:4e7d6a10-5c1f-4b7e-9a10-000000000e01", JsonSerializer.SerializeToElement(mode));
+        graph = graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Kind.Value == RenderGraphOrientationLowering.FacingKind
+                ? node with { Parameters = [parameter] } : node).ToArray()
+        };
+        return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Sprite", 0, 0, renderer.PortType, renderer.PortCategory, ChildGraph: graph);
+    }
+
+    /// <summary>#127: a model renderer with its default graph (Draw Matrix x Orientation).</summary>
+    internal static GraphNodeSnapshot ModelRenderer(string rendererType = "CpuParticleModelDraw")
+    {
+        var renderer = Definition(rendererType);
+        return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Model", 0, 0, renderer.PortType, renderer.PortCategory,
+            ChildGraph: RenderGraphSchema.CreateDefault(renderer.Kind));
     }
 
     private static GraphNodeSnapshot Node(string typeName, params (string Id, object Value)[] values)

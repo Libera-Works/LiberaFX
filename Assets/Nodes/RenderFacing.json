@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4e7d6a10-5c1f-4b7e-9a10-000000000006",
+  "namespace": "LiberaFx", "kind": "RenderFacing", "name": "Facing",
+  "displayNameKey": "RenderGraph.Node.Facing", "descriptionKey": "RenderGraph.Help.Facing",
+  "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
+  "portType": "FloatX3", "portCategory": "Parameter",
+  "places": { "cpuRender": "usable", "gpuRender": "usable" },
+  "inputPorts": [
+    { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Port.Position", "portType": "FloatX3" },
+    { "id": "velocity", "name": "Velocity", "displayNameKey": "RenderGraph.Port.Velocity", "portType": "FloatX3" },
+    { "id": "axis", "name": "Axis", "displayNameKey": "RenderGraph.Port.Axis", "portType": "FloatX3" }
+  ],
+  "outputPorts": [
+    { "id": "right", "name": "Right", "displayNameKey": "RenderGraph.Output.Right", "portType": "FloatX3" },
+    { "id": "up", "name": "Up", "displayNameKey": "RenderGraph.Output.Up", "portType": "FloatX3" }
+  ],
+  "parameters": [
+    { "id": "mode", "name": "Facing", "displayNameKey": "RenderGraph.Parameter.Facing", "type": "enum:4e7d6a10-5c1f-4b7e-9a10-000000000e01", "defaultValue": 0 },
+    { "id": "axis", "name": "Axis", "displayNameKey": "RenderGraph.Port.Axis", "type": "vector3", "defaultValue": [0, 1, 0],
+      "enabledWhen": { "parameter": "mode", "equals": 2 } }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4e7d6a10-5c1f-4b7e-9a10-000000000e01",
+  "namespace": "LiberaFx",
+  "name": "RenderFacingMode",
+  "values": [
+    { "value": 0, "name": "Camera", "displayNameKey": "RenderGraph.Facing.Camera" },
+    { "value": 1, "name": "Velocity", "displayNameKey": "RenderGraph.Facing.Velocity" },
+    { "value": 2, "name": "Axis", "displayNameKey": "RenderGraph.Facing.Axis" }
+  ]
+}

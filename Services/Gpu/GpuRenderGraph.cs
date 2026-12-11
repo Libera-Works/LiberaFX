@@ -151,8 +151,16 @@ public static class GpuRenderGraph
         if (!IsRenderer(renderer.Kind))
             throw new InvalidDataException($"'{renderer.Name}' is not a GPU renderer.");
         var lowered = RenderGraphCompilation.Lower(renderer, requireUsable);
-        var kernel = new GpuRenderKernelBuilder(renderer).Build(lowered);
-        var compiled = GpuRenderKernel.Compile(kernel, state.Program.Attributes);
+        // #127: custom attributes (Orientation) are read at their offsets in the lowered program's layout, the one
+        // the engines allocate (constraints and goals add hidden attributes).
+        // A program the lowering rejects fails its own compile with a better message; read the declarations then.
+        IReadOnlyList<AttributeDeclaration> attributes;
+        try { attributes = GpuCompiler.Lower(state.Program).Attributes; }
+        catch (Exception exception) when (exception is InvalidOperationException or InvalidDataException or GpuValidationException
+            or ArgumentException or NullReferenceException)
+        { attributes = state.Program.Attributes; }
+        var kernel = new GpuRenderKernelBuilder(renderer, attributes: attributes).Build(lowered);
+        var compiled = GpuRenderKernel.Compile(kernel, attributes);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
             lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
     }
@@ -195,7 +203,8 @@ public static class GpuRenderGraph
         }
     }
 
-    private sealed class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false)
+    private sealed class GpuRenderKernelBuilder(GraphNodeSnapshot renderer, bool topology = false,
+        IReadOnlyList<AttributeDeclaration>? attributes = null)
     {
         private readonly List<GpuNode> _nodes = [];
         private readonly Dictionary<string, GpuType> _types = new(StringComparer.Ordinal);
@@ -274,10 +283,27 @@ public static class GpuRenderGraph
                 "life" => Attribute("Lifetime", GpuType.Float),
                 "normalizedAge" => Emit(GpuOp.Div, GpuType.Float, [Attribute("Age", GpuType.Float), Attribute("Lifetime", GpuType.Float)]),
                 "seed" => Emit(GpuOp.Random, GpuType.Float, [Attribute("Seed", GpuType.UInt)]),
+                // #127: Rotation is the built-in roll; Orientation is the custom Float4 attribute "Orientation" when the
+                // program declares it (normalized; a zero quaternion reads identity), else the identity.
+                "rotation" => Attribute("Rotation", GpuType.Float),
+                "orientation" => Orientation(),
                 "id" => throw new InvalidDataException(
                     $"Render Particle ID is not available on GPU particles ('{renderer.Name}'). Use Seed for a stable per-particle value."),
                 _ => throw new InvalidDataException($"Render Particle '{attribute}' is not available on GPU particles.")
             };
+        }
+
+        /// <summary>The particle's unit quaternion: the declared Orientation attribute, normalized, or the identity.</summary>
+        private string Orientation()
+        {
+            var identity = Constant(GpuType.Float4, 0, 0, 0, 1);
+            if (attributes?.FirstOrDefault(item => item.Id == GpuOrientation.Attribute) is not { } declared) return identity;
+            if (declared.Type != GpuType.Float4)
+                throw new InvalidDataException($"The GPU attribute '{GpuOrientation.Attribute}' must be Float4 (a quaternion x, y, z, w).");
+            var value = Attribute(GpuOrientation.Attribute, GpuType.Float4);
+            var length = Emit(GpuOp.Length, GpuType.Float, [value]);
+            return Emit(GpuOp.Select, GpuType.Float4, [Emit(GpuOp.GreaterThan, GpuType.Bool, [length, Scalar(1e-12)]),
+                Emit(GpuOp.Div, GpuType.Float4, [value, length]), identity]);
         }
 
         public KernelGraph Build(RenderGraphCompilation.LoweredGraph lowered)
