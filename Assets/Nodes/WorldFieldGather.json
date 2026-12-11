@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c55",
+  "namespace": "LiberaFx",
+  "kind": "WorldFieldGather",
+  "name": "Particle Field",
+  "displayNameKey": "Editor.Node.WorldFieldGather",
+  "descriptionKey": "Field.Help.Gather",
+  "group": "Field",
+  "groupNameKey": "Field.Group",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": { "field": "usable", "localField": "usable" },
+  "outputPorts": [
+    {
+      "id": "field",
+      "name": "Field",
+      "portType": "Field",
+      "category": "Parameter",
+      "displayNameKey": "Field.Port.Field"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "fieldName",
+      "name": "Field name",
+      "type": "string",
+      "defaultValue": "Crowd",
+      "displayNameKey": "Field.Param.Name"
+    },
+    {
+      "id": "system",
+      "name": "Particle system",
+      "type": "string",
+      "defaultValue": "",
+      "displayNameKey": "Field.Param.GatherSystem"
+    },
+    {
+      "id": "channel",
+      "name": "Gather",
+      "type": "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e35",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.GatherChannel"
+    },
+    {
+      "id": "attribute",
+      "name": "Attribute",
+      "type": "string",
+      "defaultValue": "",
+      "displayNameKey": "Field.Param.GatherAttribute",
+      "enabledWhen": {
+        "parameter": "channel",
+        "equals": 2
+      }
+    },
+    {
+      "id": "attributeWidth",
+      "name": "Attribute lanes (CPU, 1-3)",
+      "type": "int",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.GatherWidth",
+      "enabledWhen": {
+        "parameter": "channel",
+        "equals": 2
+      }
+    },
+    {
+      "id": "offset",
+      "name": "Offset",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ],
+      "displayNameKey": "Field.Param.Offset"
+    },
+    {
+      "id": "extent",
+      "name": "Half size",
+      "type": "vector3",
+      "defaultValue": [
+        4,
+        4,
+        4
+      ],
+      "displayNameKey": "Field.Param.BoxHalfSize"
+    },
+    {
+      "id": "cell",
+      "name": "Cell size (m)",
+      "type": "float",
+      "defaultValue": 0.5,
+      "displayNameKey": "Field.Param.Cell"
+    },
+    {
+      "id": "fullDensity",
+      "name": "Full density (particles a cell)",
+      "type": "float",
+      "defaultValue": 4,
+      "displayNameKey": "Field.Param.FullDensity"
+    },
+    {
+      "id": "strength",
+      "name": "Strength",
+      "type": "float",
+      "defaultValue": 1,
+      "displayNameKey": "Field.Param.Strength"
+    }
+  ]
+}

@@ -457,6 +457,16 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fl
    (engines reduce and read back only then). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_field_source_collected(
     LiberaSpawnableHostHandle host, uint32_t source, uint32_t* collected);
+/* Particle Field (docs/design/field-kinds.md 10.6): GPU particle system grid `source` (engine-chosen id) for Field
+   table row `field` (the program's particleFields entry), gathered by the GPU pass (shader module GpuFieldGather) and
+   read back: dims[3] cells (each 1..64, at most 32768 in all), 4 fixed-point words a cell, x fastest
+   (liberafx/LbParticleField.h). Null dims or cells remove the source. Owner thread, between advances. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_particle_field_source(
+    LiberaSpawnableHostHandle host, uint32_t source, uint32_t field, const uint32_t* dims, const uint32_t* cells);
+/* *collected = 1 when a Particle Field took source `source` in the last advance (engines gather and read back only
+   then; register once with a zero grid to find out). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_particle_field_source_collected(
+    LiberaSpawnableHostHandle host, uint32_t source, uint32_t* collected);
 /* Optional animation timing. The existing 80-byte particle snapshot is unchanged.
    A zero container UUID and instanceId=0 select the root effect. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_timing(

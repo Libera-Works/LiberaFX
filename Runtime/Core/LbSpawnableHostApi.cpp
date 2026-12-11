@@ -56,6 +56,12 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
     item->fluid->collected = &item->collected;
     frame.addFluid(item->fluid);
   }
+  for (const auto &item : host.particleFieldSources) {
+    item->collected = false;
+    item->grid->instance = instance;
+    item->grid->collected = &item->collected;
+    frame.addParticleGrid(item->grid);
+  }
 }
 
 auto SpawnableHost::setFluidFieldSource(std::uint32_t source, const char *const *tags, std::size_t tagCount,
@@ -165,7 +171,7 @@ bool SpawnableHost::gpuFieldSourceCollected(std::uint32_t source) const noexcept
 auto SpawnableHost::usesWorldFields() const noexcept -> bool {
   const auto &host = *impl_;
   if (host.cpuParticles && host.cpuParticles->usesWorldFields()) return true;
-  if (!host.gpuFieldSources.empty() || !host.fluidFieldSources.empty()) return true;
+  if (!host.gpuFieldSources.empty() || !host.fluidFieldSources.empty() || !host.particleFieldSources.empty()) return true;
   for (const auto &state : host.templates)
     for (const auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields()) return true;

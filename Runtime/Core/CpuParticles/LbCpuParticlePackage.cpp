@@ -1,5 +1,6 @@
 #include "LbCpuParticlesInternal.h"
 #include "liberafx/LbFormatVersions.h"
+#include "liberafx/LbParticleField.h"
 
 namespace liberafx::cpu_particle_detail {
 class Reader final {
@@ -94,6 +95,27 @@ static auto readTags(Reader& reader, std::vector<std::string>& tags) -> bool
 // count (1..8), steps (u8 op, u32 b, u32 weight or kNoField, f64 blend); Procedural: u8 pattern, f64 frequency,
 // u32 octaves, f64 speed, u32 seed, f64 end xyz, f64 falloff; Simulation: u8 solver, f64 cell, decay, diffusion,
 // u32 source or kNoField. A selfOnly (Derived) collect then has f64 flow, f64 swirl (Curve Field, #105).
+// Particle Field (#120, docs/design/field-kinds.md §10.6): u8 source (0 CPU, 1 GPU), u8 channel (0 density, 1 velocity,
+// 2 attribute), u32 a CPU source's first custom channel, u8 its lanes (1-3, attribute only), f64 cell, f64 full density.
+// A CPU source is found by its one internal tag; the grid (extent / cell) keeps to 64 cells an axis and 32768 in all.
+static auto readGather(Reader& reader, world_field::Definition& field) -> bool
+{
+    auto source = std::uint8_t{}, channel = std::uint8_t{};
+    if (!reader.u8(source) || source > 1 || !reader.u8(channel) || channel > 2 || !reader.u32(field.gatherAttribute) ||
+        !reader.u8(field.gatherWidth) || (channel == 2) != (field.gatherWidth >= 1) || field.gatherWidth > 3 ||
+        !reader.number(field.cell) || !reader.number(field.fullDensity) || !std::isfinite(field.fullDensity) ||
+        field.fullDensity <= 0 || field.fullDensity > 1e6)
+        return false;
+    field.gatherSource = static_cast<world_field::GatherSource>(source);
+    field.gatherChannel = channel;
+    std::uint32_t dims[3];
+    if (!particle_field::gridDims(field.extent.data(), field.cell, dims) || field.cell < 1e-3 || field.cell > 1e3) return false;
+    if (field.gatherSource == world_field::GatherSource::Cpu)
+        return field.queryTags.size() == 1 && world_field::tagMatches(field.queryTags[0], world_field::kInternalTag) &&
+            field.publishTags.empty();
+    return field.queryTags.empty() && field.publishTags.empty();
+}
+
 static auto readFieldKind(Reader& reader, world_field::Definition& field, std::uint32_t fieldCount) -> bool
 {
     auto selfOnly = std::uint8_t{};
@@ -153,6 +175,8 @@ static auto readFieldKind(Reader& reader, world_field::Definition& field, std::u
         for (auto axis = 0; axis < 3; ++axis) cells *= std::max(1.0, std::ceil(2 * field.extent[axis] / field.cell));
         if (cells > 32768) return false;
     }
+    else if (field.kind == world_field::Kind::Gather)
+        return readGather(reader, field);
     else if (field.kind == world_field::Kind::Sdf)
     {
         // SDF (#111, docs/design/sdf.md §3): u8 source, u8 force mode, f64 hover, then shapes or an LFBK Sdf grid.
@@ -239,7 +263,7 @@ static auto readLocalFields(Reader& reader, std::vector<world_field::Definition>
         if (field.local || !reader.id(field.localId) || !nonzero(field.localId) || !reader.u8(field.localDepth)) return false;
         const auto kind = field.kind;
         const auto allowed = kind == world_field::Kind::PublishAttractor || kind == world_field::Kind::Composite ||
-            kind == world_field::Kind::Procedural || kind == world_field::Kind::Sdf ||
+            kind == world_field::Kind::Procedural || kind == world_field::Kind::Sdf || kind == world_field::Kind::Gather ||
             (kind == world_field::Kind::CollectParticles && field.selfOnly);
         if (!allowed || !field.publishTags.empty() || field.physics || field.linger != 0) return false;
         field.local = true;
@@ -356,7 +380,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         for (auto& field : fields)
         {
             auto kind = std::uint8_t{}, mode = std::uint8_t{}, excludeSelf = std::uint8_t{}, shape = std::uint8_t{};
-            if (!reader.u8(kind) || kind < 1 || kind > 9 || !reader.u8(mode) || mode > 2 ||
+            if (!reader.u8(kind) || kind < 1 || kind > 10 || !reader.u8(mode) || mode > 2 ||
                 !readTags(reader, field.publishTags) || !readTags(reader, field.queryTags) ||
                 !reader.number(field.radius) || !std::isfinite(field.radius) || field.radius <= 0 ||
                 !reader.number(field.strength) || !std::isfinite(field.strength) ||

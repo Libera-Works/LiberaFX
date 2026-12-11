@@ -58,6 +58,8 @@ void Frame::clear() noexcept
     attractors_.clear();
     externals_.clear();
     fluids_.clear();
+    particleGrids_.clear();
+    gathered_.clear();
     physics_.clear();
     tagStore_.clear();
     linger_ = nullptr;
@@ -473,6 +475,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
         else if (definition.kind == Kind::Procedural) detail::bindProcedural(definition, world, binding);
         else if (definition.kind == Kind::Sdf) detail::bindSdf(definition, world, binding);
         else if (definition.kind == Kind::CollectFluids) detail::bindFluids(definition, fluids_, instance, binding);
+        else if (definition.kind == Kind::Gather) binding.fluids.assign(1, gather(definition, static_cast<std::uint32_t>(index), instance, world, binding.truncated));
         else if (definition.kind == Kind::Simulation)
         {
             double offset[3] = {definition.offset[0], definition.offset[1], definition.offset[2]}, center[3];
@@ -648,7 +651,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
             out[base + 14] = bits(binding.speed);
             out[base + 15] = bits(binding.falloff);
         }
-        else if (binding.kind == Kind::CollectFluids) detail::packFluids(binding, out, base);
+        else if (binding.kind == Kind::CollectFluids || binding.kind == Kind::Gather) detail::packFluids(binding, out, base);
         else if (binding.kind == Kind::Sdf) detail::packSdf(binding, out, base);
         else if (binding.kind == Kind::CollectExternal)
         {
@@ -982,7 +985,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
         transformVector(view.inverse, worldVelocity, result.velocity);
     }
     else if (binding.kind == Kind::Sdf) detail::sampleSdf(binding, p, result, worldDirection, worldForce, worldNearest);
-    else if (binding.kind == Kind::CollectFluids)
+    else if (binding.kind == Kind::CollectFluids || binding.kind == Kind::Gather)
     {
         double worldVelocity[3]{};
         detail::sampleFluids(binding, p, result, worldDirection, worldForce, worldVelocity);

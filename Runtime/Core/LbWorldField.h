@@ -38,6 +38,15 @@ enum class Kind : std::uint8_t
     // SDF Field (#111, docs/design/sdf.md): a signed distance to analytic shapes or a baked grid, sampled like
     // the External shapes (distance, outward normal, nearest surface point).
     Sdf = 9,
+    // Particle Field (#120, field-kinds.md §10.6): one particle system's density, velocity or custom attribute
+    // gathered into a grid (fixed-point cloud-in-cell, liberafx/LbParticleField.h). Read like a Fluid Field grid.
+    Gather = 10,
+};
+
+enum class GatherSource : std::uint8_t
+{
+    Cpu = 0, // a CPU particle system of the scope, carrying the Field's internal tag (captured at the frame start)
+    Gpu = 1, // a GPU particle system: the engine gathers on the GPU and hands the grid back (2-3 frames late)
 };
 
 enum class SdfSource : std::uint8_t
@@ -243,6 +252,13 @@ struct Definition final
     SdfForce sdfForce = SdfForce::Repel;
     double hover = 0;
     std::vector<SdfShape> sdfShapes;
+    // Particle Field (offset, extent, cell and strength above; queryTags[0] = the internal tag of a CPU source): where
+    // the particles come from, the channel (liberafx::particle_field::Channel), a CPU source's first custom channel and
+    // lane count (Attribute), and the particles a cell that read as Influence 1.
+    GatherSource gatherSource = GatherSource::Cpu;
+    std::uint8_t gatherChannel = 0, gatherWidth = 0;
+    std::uint32_t gatherAttribute = 0;
+    double fullDensity = 1;
     // Local Field (#120, field-kinds.md §10): a row of a scope's Local Field graph, never published. Collect Libera
     // Fields and engine queries skip it. localDepth: how many scopes up from this package's scope its owner is
     // (0 = this scope; kLocalHidden = this scope cannot read it). localId: its node id.
@@ -276,6 +292,20 @@ struct SourceSet final
     // W6-3: set when a Collect Libera Particles definition matched this source in a
     // bind (GPU sources reduce and read back only while something collects them).
     bool *collected = nullptr;
+    // Particle Field (§10.6): per Field table row this source feeds, 3 values a point (effect-world velocity or a
+    // custom attribute), captured with the points.
+    std::vector<std::pair<std::uint32_t, std::vector<double>>> gatherValues;
+};
+
+// Particle Field (§10.6): a GPU particle system's grid for one Field table row, gathered on the GPU and read back by
+// the engine (liberafx::particle_field::kWordsPerCell fixed-point words a cell, x fastest).
+struct ParticleGrid final
+{
+    std::uintptr_t instance = 0;
+    std::uint32_t field = 0;
+    std::array<std::uint32_t, 3> dims{};
+    std::vector<std::uint32_t> cells;
+    bool *collected = nullptr; // set when a Particle Field definition took it in a bind
 };
 
 // A published Field this frame, in world space. axes are unit vectors.
@@ -382,7 +412,7 @@ struct Binding final
     double frequency = 0.5, speed = 0.2, falloff = 1;
     std::uint32_t octaves = 2, seed = 0;
     // Simulation: the velocity grid as the linger block above (lingerOrigin / lingerCell / lingerDims / linger).
-    // CollectFluids: the matching fluids of this frame (shared: the frame keeps them alive).
+    // CollectFluids: the matching fluids of this frame (shared: the frame keeps them alive). Gather: its one grid.
     std::vector<std::shared_ptr<const Fluid>> fluids;
     // SDF: world-to-local rows 0..2, world metres per local metre, Flow's world direction (unit) and the source.
     std::array<double, 12> sdfWorldToLocal{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
@@ -486,6 +516,7 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //   Procedural: 1 pattern, 3 radius, 4..6 end, 8..10 origin, 11 frequency, 12 octaves, 13 seed,
 //     14 speed, 15 falloff, 17 time, 19 strength.
 //   Simulation: 19 strength, 20 the velocity grid as a lingering wind block.
+//   Gather (Particle Field) packs as CollectFluids (kind word 8) with its one grid.
 //   CollectFluids: 4 fluid count, 5 fluid headers (16 words each: world-to-grid rows 0..2 as 12 floats,
 //     dims.xyz, cells offset), 19 strength; cells 4 floats each (world velocity xyz, density).
 //   Data: points 4 words (xyz, carried colour RGBA8); segments 8 floats (a.xyz, start length,
@@ -571,6 +602,9 @@ class Frame final
     void addExternal(const std::vector<std::string> &tags, const External &shape);
     // A tagged engine fluid (§7.1), already in world space.
     void addFluid(std::shared_ptr<const Fluid> fluid);
+    // Particle Field (§10.6): values for Field table row `field` of the source added last; a GPU-gathered grid.
+    void addGatherValues(std::uint32_t field, std::vector<double> &&values);
+    void addParticleGrid(std::shared_ptr<const ParticleGrid> grid);
     // Resolves every definition of one consumer (one CPU particle world) at
     // effect time `time`. memory (one per definition) is updated for the
     // definitions that remember.
@@ -591,10 +625,23 @@ class Frame final
         std::vector<Binding> bindings;
         View view;
     };
+    // Particle Field (LbWorldFieldGather.cpp): the grid of row `field` for this instance, gathered once a frame.
+    std::shared_ptr<const Fluid> gather(const Definition &definition, std::uint32_t field, std::uintptr_t instance, const Matrix &world,
+                                        bool &truncated);
     std::vector<SourceSet> sources_;
     std::vector<Attractor> attractors_;
     std::vector<External> externals_;
     std::vector<std::shared_ptr<const Fluid>> fluids_;
+    std::vector<std::shared_ptr<const ParticleGrid>> particleGrids_;
+    // Particle Fields gathered this frame, by (instance, row): every consumer of an instance reads the same grid.
+    struct Gathered final
+    {
+        std::uintptr_t instance = 0;
+        std::uint32_t field = 0;
+        bool truncated = false;
+        std::shared_ptr<const Fluid> grid;
+    };
+    std::vector<Gathered> gathered_;
     std::vector<PhysicsEvent> physics_;
     // Published tags are copied: the engine may query after an instance is gone.
     std::deque<std::vector<std::string>> tagStore_;

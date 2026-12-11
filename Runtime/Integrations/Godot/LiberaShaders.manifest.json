@@ -441,6 +441,64 @@
       ]
     },
     {
+      "module": "gpu-field-gather",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "src/Gpu/Shaders/LiberaGpuFieldGather.h",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "_Particles",
+          "slot": 0
+        },
+        {
+          "name": "CustomData",
+          "engineName": "_CustomData",
+          "slot": 1
+        },
+        {
+          "name": "Cells",
+          "engineName": "_Cells",
+          "slot": 2
+        },
+        {
+          "name": "GridRow0",
+          "engineName": "pc.GridRow0",
+          "slot": -1
+        },
+        {
+          "name": "GridRow1",
+          "engineName": "pc.GridRow1",
+          "slot": -1
+        },
+        {
+          "name": "GridRow2",
+          "engineName": "pc.GridRow2",
+          "slot": -1
+        },
+        {
+          "name": "Dims",
+          "engineName": "pc.Dims",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "pc.Source",
+          "slot": -1
+        },
+        {
+          "name": "Layout",
+          "engineName": "pc.Layout",
+          "slot": -1
+        },
+        {
+          "name": "Scale",
+          "engineName": "pc.Scale",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-field-reduce",
       "moduleVersion": 1,
       "profile": "compute",

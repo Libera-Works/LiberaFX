@@ -151,6 +151,8 @@ void sampleFluids(const Binding &binding, const double p[3], Sample &result, dou
 
 void packFluids(const Binding &binding, std::vector<std::uint32_t> &out, std::size_t base)
 {
+    // A Particle Field (Gather) reads on the GPU exactly like a one-grid Collect Libera Fluids.
+    out[base] = static_cast<std::uint32_t>(Kind::CollectFluids);
     out[base + 4] = static_cast<std::uint32_t>(binding.fluids.size());
     if (binding.fluids.empty()) return;
     const auto headers = out.size();

@@ -556,6 +556,9 @@ struct System final {
     static Result invoke(CustomNodeInvocation& call) noexcept;
     static Result observe(void* context, const std::uint8_t nodeId[16]) noexcept;
 };
+// Particle Field (LbCpuParticleGather.cpp): the values this system's captured points give the Particle Fields it feeds.
+void captureGatherValues(const System& system, const std::vector<liberafx::world_field::Definition>& fields,
+    liberafx::world_field::Frame& frame);
 Result parse(const std::uint8_t* bytes, std::size_t count,
     std::vector<std::unique_ptr<System>>& systems,
     std::vector<liberafx::world_field::Definition>* worldFields = nullptr,

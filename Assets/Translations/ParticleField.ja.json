@@ -1,0 +1,15 @@
+{
+  "Editor.Node.WorldFieldGather": "Particle Field",
+  "Field.Help.Gather": "1 つのパーティクル システムの粒から作る Field です。同じスコープ（World Field グラフならルート）の CPU か GPU のパーティクル システムを選びます。毎フレーム、粒を格子（Offset のまわりの箱の半分の大きさ、セルの大きさ。1 軸 64 セル、全部で 32768 セル、粒は 65536 個まで）に集めます。集めるもの Density: 力は混み合ったセルから押しのけます（密度の勾配を下る向き）。Velocity: Velocity は粒の平均の速度で、力 = Velocity × 強さ。Attribute: カスタム属性の平均（GPU は属性の名前、CPU はカスタム スロットの番号と属性のレーン数）。影響度 = セルの粒の数 ÷ 満杯の密度（1 まで）。Velocity と Attribute は、粒が満杯の密度より少ないセルでは弱まります。遅れ: CPU のシステムはフレーム開始時の粒を読みます（1 フレーム遅れ。自分の Field を自分が読むときも同じ）。GPU のシステムは GPU で集めて読み戻します（2〜3 フレーム遅れ）。",
+  "Field.Param.GatherSystem": "パーティクル システム",
+  "Field.Param.GatherChannel": "集めるもの",
+  "Field.Param.GatherAttribute": "属性",
+  "Field.Param.GatherWidth": "属性のレーン数（CPU、1〜3）",
+  "Field.Param.FullDensity": "満杯の密度（1 セルの粒の数）",
+  "Field.Gather.Density": "密度（混み合いから押しのける）",
+  "Field.Gather.Velocity": "速度",
+  "Field.Gather.Attribute": "カスタム属性",
+  "Field.Gather.Cpu": "Particle Field · フレーム開始時の CPU パーティクルを読む · 1 フレーム遅れ",
+  "Field.Gather.Gpu": "GPU 読み戻し · {0}〜{1} フレーム遅れ · 約 {2} KB/フレーム",
+  "Field.Gather.NoSystem": "Particle Field · このスコープの CPU か GPU のパーティクル システムを選んでください"
+}

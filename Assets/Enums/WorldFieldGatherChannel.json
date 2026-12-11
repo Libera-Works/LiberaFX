@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5e35",
+  "namespace": "LiberaFx",
+  "name": "WorldFieldGatherChannel",
+  "values": [
+    {
+      "value": 0,
+      "name": "Density",
+      "displayNameKey": "Field.Gather.Density"
+    },
+    {
+      "value": 1,
+      "name": "Velocity",
+      "displayNameKey": "Field.Gather.Velocity"
+    },
+    {
+      "value": 2,
+      "name": "Attribute",
+      "displayNameKey": "Field.Gather.Attribute"
+    }
+  ]
+}

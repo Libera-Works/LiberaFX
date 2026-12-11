@@ -177,6 +177,14 @@ public:
     // Whether a Collect Libera Fluids Field took fluid source `source` in the last advance. Engines
     // reduce and read back only while this is true (and once to find out).
     [[nodiscard]] bool fluidFieldSourceCollected(std::uint32_t source) const noexcept;
+    // Particle Field (field-kinds.md §10.6): GPU particle system grid `source` (engine-chosen id) for Field table row
+    // `field`, gathered by the engine's GPU pass (shader module GpuFieldGather) and read back: dims cells (each axis
+    // 1..64, at most 32768), 4 fixed-point words a cell (liberafx/LbParticleField.h), x fastest. Owner thread, between
+    // advances; replaces the previous grid. Null cells (or dims) remove the source.
+    Result setParticleFieldSource(std::uint32_t source, std::uint32_t field, const std::uint32_t* dims, const std::uint32_t* cells);
+    // Whether a Particle Field took source `source` in the last advance. Engines gather and read back only while
+    // this is true (and once to find out).
+    [[nodiscard]] bool particleFieldSourceCollected(std::uint32_t source) const noexcept;
     Result setCoordinateBasis(const CoordinateBasis& basis);
     CoordinateBasis coordinateBasis() const noexcept;
     Result setGameSpatialProperty(const char* name, SpatialValueKind kind, const double* values, std::size_t width);

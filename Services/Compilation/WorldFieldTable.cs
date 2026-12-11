@@ -14,7 +14,9 @@ public enum WorldFieldKind : byte { CollectParticles = 1, PublishAttractor = 2, 
     // Fluid Field (field-kinds.md §7.1): tagged Fluid 2D / 3D velocity and density grids, read back from the GPU.
     CollectFluids = 8,
     // SDF Field (#111, docs/design/sdf.md): a signed distance to analytic shapes or a baked grid.
-    Sdf = 9 }
+    Sdf = 9,
+    // Particle Field (#120, field-kinds.md §10.6): one particle system gathered into a grid.
+    Gather = 10 }
 
 // Published Fields (world-layers.md §4.6) and how readers combine them.
 // Primitive Field (docs/design/field-kinds.md): a point (sphere), box or capsule core (a segment along the
@@ -50,6 +52,7 @@ public sealed record WorldFieldDefinition(string Name, WorldFieldKind Kind, Libe
     public WorldFieldProcedural? Procedural { get; init; }
     public WorldFieldSimulation? Simulation { get; init; }
     public WorldFieldSdf? Sdf { get; init; }
+    public WorldFieldGather? Gather { get; init; }
     // Derived Field: the CPU particle system its ribbon follows, or the topology whose lines it reads
     // (through a hidden Point Set, PointSetTable.Extract).
     public string? DerivedSystem { get; init; }
@@ -116,6 +119,7 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
         if (container?.ChildGraph is { } worldGraph) ReadGraph(worldGraph, fields, depths, ref derived, null);
         // Local Fields (#120) follow the World Field rows, scope by scope (root first, depth first).
         foreach (var scope in locals) ReadGraph(scope.Container!.ChildGraph!, fields, depths, ref derived, scope);
+        ResolveGatherSources(root, fields);
         if (fields.Count > 256) throw new InvalidDataException("An effect has at most 256 Fields (World and Local together).");
         return new WorldFieldTable(effectTags, fields) { SceneDepths = depths };
     }
@@ -128,8 +132,8 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
         foreach (var node in graph.Nodes)
         {
             if (local is not null && IsFieldKind(node.Kind.Value) && !IsLocalKind(node.Kind.Value))
-                throw new InvalidDataException($"'{node.Name}' cannot be used in a Local Field graph ({local.Name}). Local Fields are Primitive, Procedural, Composite, SDF and Derived Fields.");
-            if (node.Kind.Value is CompositeKind or ProceduralKind or DerivedKind or SimulationKind or SdfKind)
+                throw new InvalidDataException($"'{node.Name}' cannot be used in a Local Field graph ({local.Name}). Local Fields are Primitive, Procedural, Composite, SDF, Derived and Particle Fields.");
+            if (node.Kind.Value is CompositeKind or ProceduralKind or DerivedKind or SimulationKind or SdfKind or GatherKind)
             {
                 var kindName = Text(node, "fieldName").Trim();
                 if (kindName.Length == 0) throw new InvalidDataException($"Field node '{node.Name}' needs a Field name.");
@@ -238,7 +242,8 @@ public sealed partial record WorldFieldTable(IReadOnlyList<string> EffectTags, I
         var tags = !WritesToWorldField(system) ? [] :
             EffectTags.Concat(Normalize(GraphLayers.ReadTags(system), $"CPU Particle '{system.Name}'"))
                 .Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).Take(GraphLayers.MaxTags).ToArray();
-        var derived = Fields.Where(field => field.DerivedSystem == system.Name).SelectMany(field => field.QueryTags).ToArray();
+        var derived = Fields.Where(field => field.DerivedSystem == system.Name || field.Gather?.System == system.Name)
+            .SelectMany(field => field.QueryTags).ToArray();
         return derived.Length == 0 ? tags : derived.Concat(tags).Distinct(StringComparer.Ordinal).OrderBy(tag => tag, StringComparer.Ordinal).ToArray();
     }
 

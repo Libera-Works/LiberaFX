@@ -509,6 +509,64 @@
       ]
     },
     {
+      "module": "gpu-field-gather",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuFieldGather.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuFieldGatherParticles",
+          "slot": -1
+        },
+        {
+          "name": "CustomData",
+          "engineName": "LiberaGpuFieldGatherCustomData",
+          "slot": -1
+        },
+        {
+          "name": "Cells",
+          "engineName": "LiberaGpuFieldGatherCells",
+          "slot": -1
+        },
+        {
+          "name": "GridRow0",
+          "engineName": "LiberaGpuFieldGatherGridRow0",
+          "slot": -1
+        },
+        {
+          "name": "GridRow1",
+          "engineName": "LiberaGpuFieldGatherGridRow1",
+          "slot": -1
+        },
+        {
+          "name": "GridRow2",
+          "engineName": "LiberaGpuFieldGatherGridRow2",
+          "slot": -1
+        },
+        {
+          "name": "Dims",
+          "engineName": "LiberaGpuFieldGatherDims",
+          "slot": -1
+        },
+        {
+          "name": "Source",
+          "engineName": "LiberaGpuFieldGatherSource",
+          "slot": -1
+        },
+        {
+          "name": "Layout",
+          "engineName": "LiberaGpuFieldGatherLayout",
+          "slot": -1
+        },
+        {
+          "name": "Scale",
+          "engineName": "LiberaGpuFieldGatherScale",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-field-reduce",
       "moduleVersion": 1,
       "profile": "compute",

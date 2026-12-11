@@ -26,6 +26,7 @@ add_library(liberafx_runtime STATIC
     Core/LbSpawnableHostPostProcess.cpp
     Core/LbPointSetFreeze.cpp
     Core/LbWorldFieldFluids.cpp
+    Core/LbWorldFieldGather.cpp
     Core/LbPointSet.cpp
     Core/LbPointSetCurve.cpp
     Core/LbPointRule.cpp
@@ -47,6 +48,7 @@ add_library(liberafx_runtime STATIC
     Core/LbSpawnableHostAdvance.cpp
     Core/LbSpawnableHostInputs.cpp
     Core/LbSpawnableHostPool.cpp
+    Core/LbSpawnableHostParticleFields.cpp
     Core/LbEffectWorld.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbPreparedPlayback.cpp)
 target_sources(liberafx_runtime PRIVATE Core/LbParticleSprite.cpp)
@@ -95,6 +97,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/LbInteropRuntimeProfile.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropDrawVisibility.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropPostProcess.cpp)
+    target_sources(liberafx_native PRIVATE Core/LbInteropParticleFields.cpp)
     target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
     target_sources(liberafx_native PRIVATE Integrations/Unity/Native/LiberaGpuVerificationHostInterop.cpp)
     target_sources(liberafx_native PRIVATE Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp)
@@ -246,6 +249,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_world_field_fluids_tests tests/WorldFieldFluidsTests.cpp)
     target_link_libraries(liberafx_world_field_fluids_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_world_field_fluids_tests COMMAND liberafx_world_field_fluids_tests)
+    add_executable(liberafx_world_field_gather_tests tests/WorldFieldGatherTests.cpp)
+    target_link_libraries(liberafx_world_field_gather_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_world_field_gather_tests COMMAND liberafx_world_field_gather_tests)
     add_executable(liberafx_world_field_draw_matrix_tests tests/WorldFieldDrawMatrixTests.cpp)
     target_link_libraries(liberafx_world_field_draw_matrix_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_world_field_draw_matrix_tests COMMAND liberafx_world_field_draw_matrix_tests)

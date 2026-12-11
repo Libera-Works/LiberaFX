@@ -17,7 +17,7 @@ public sealed partial record WorldFieldTable
     public const byte LocalHidden = 0xff;
 
     /// <summary>The Field kinds a Local Field graph holds (node places "localField").</summary>
-    public static bool IsLocalKind(string kind) => kind is "WorldFieldPublishAttractor" or CompositeKind or ProceduralKind or DerivedKind or SdfKind;
+    public static bool IsLocalKind(string kind) => kind is "WorldFieldPublishAttractor" or CompositeKind or ProceduralKind or DerivedKind or SdfKind or GatherKind;
 
     public IEnumerable<WorldFieldDefinition> LocalFields => Fields.Where(row => row.IsLocal);
 

@@ -99,6 +99,9 @@ public sealed record GpuProgramDelivery(
     /// <summary>W6-3: World Field source through GPU readback (Unreal; Unity and Godot in W8).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuFieldSource? FieldSource { get; init; }
+    /// <summary>Particle Fields this program feeds (field-kinds.md §10.6): gathered on the GPU and read back.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<GpuParticleFieldGather>? ParticleFields { get; init; }
 }
 public sealed record GpuExecutableProgram(Guid NodeId, GpuProgramDelivery Delivery);
 /// <summary>How a Fluid 2D plane is drawn: one of the builtin:fluid-* looks and the plane scale. Nothing else.</summary>
@@ -399,6 +402,7 @@ public static class GpuProgramDeliveryService
                 foreach (var draw in topologyDraws.GetValueOrDefault(item.Node.Id) ?? [])
                     ownedBytes += GpuTopologyBytes(TopologyLayer.ParticleRoute.Decode(draw)!, compiled.Capacity);
                 if (GpuFieldReadback.Tags(item.Node).Count != 0) ownedBytes += GpuFieldReadback.OwnedBytes;
+                ownedBytes += GpuParticleFieldBinding.OwnedBytes(item.Node);
             }
         }
         if (ownedBytes > 256UL * 1024 * 1024)
@@ -488,6 +492,8 @@ public static class GpuProgramDeliveryService
                 RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
                 delivery = delivery with { FieldSource = new GpuFieldSource(fieldTags, GpuFieldReadback.Cell(node), GpuFieldReadback.Slots) };
             }
+            if (GpuParticleFieldBinding.Resolve(node, delivery.Metadata.CustomAttributes) is { Count: > 0 } particleFields)
+                delivery = delivery with { ParticleFields = particleFields };
             if (flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate"))
                 delivery = delivery with
                 {

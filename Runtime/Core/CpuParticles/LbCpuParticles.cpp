@@ -45,6 +45,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
         }
         frame.addSource(instance, reinterpret_cast<std::uintptr_t>(system.get()), system->tags, std::move(points), std::move(ids),
             nullptr, std::move(colors));
+        captureGatherValues(*system, impl_->worldFields, frame);
     }
     // Tagged Point Sets (#103): their points, as of this time, are a source like a tagged system.
     if (impl_->hasPointSets && std::any_of(impl_->pointSets.sources.begin(), impl_->pointSets.sources.end(),

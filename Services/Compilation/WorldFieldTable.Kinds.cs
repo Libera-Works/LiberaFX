@@ -36,7 +36,7 @@ public sealed partial record WorldFieldTable
 
     public static bool IsFieldKind(string kind) => kind is "WorldFieldCollectParticles" or "WorldFieldPublishAttractor" or
         "WorldFieldCollectFields" or "WorldFieldSceneDepth" or "WorldFieldCollectExternal" or "WorldFieldCollectFluids" or CompositeKind or ProceduralKind or
-        DerivedKind or SimulationKind or SdfKind;
+        DerivedKind or SimulationKind or SdfKind or GatherKind;
 
     // A Derived Field's internal tag: the k-th Derived Field node of the Field graph. Under LiberaTag.InternalRoot,
     // which authors cannot type, so only the Field itself (self-only) collects it.
@@ -138,6 +138,8 @@ public sealed partial record WorldFieldTable
             }
             case SdfKind:
                 return ReadSdf(node, name, strength, offset);
+            case GatherKind:
+                return ReadGather(node, name, strength, offset);
             default:
             {
                 var solver = Choice(node, "solver", 1, name, "Solver must be 0 (velocity) or 1 (fluid)");
@@ -289,6 +291,7 @@ public sealed partial record WorldFieldTable
             writer.Write(procedural.Falloff);
         }
         else if (field.Sdf is { } sdf) WriteSdf(writer, sdf);
+        else if (field.Gather is { } gather) WriteGather(writer, gather);
         else if (field.Simulation is { } simulation)
         {
             writer.Write((byte)simulation.Solver);

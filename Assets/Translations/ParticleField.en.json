@@ -1,0 +1,15 @@
+{
+  "Editor.Node.WorldFieldGather": "Particle Field",
+  "Field.Help.Gather": "A Field made from one particle system's particles. Choose a CPU or GPU particle system of the same scope (the root for the World Field graph). Each frame its particles are gathered into a grid (Half size around Offset, Cell size; at most 64 cells along an axis, 32768 in all, 65536 particles). Gather Density: Force pushes away from crowded cells (down the density gradient). Gather Velocity: Velocity is the particles' mean velocity and Force = Velocity × Strength. Gather Attribute: the mean of a custom attribute (a GPU attribute name, or a CPU custom slot number with Attribute lanes). Influence = particles in the cell ÷ Full density (at most 1); Velocity and Attribute fade where a cell holds fewer than Full density. Lag: a CPU system is read as of the frame start (1 frame late, also when a system reads its own Field); a GPU system is gathered on the GPU and read back (2–3 frames late).",
+  "Field.Param.GatherSystem": "Particle system",
+  "Field.Param.GatherChannel": "Gather",
+  "Field.Param.GatherAttribute": "Attribute",
+  "Field.Param.GatherWidth": "Attribute lanes (CPU, 1-3)",
+  "Field.Param.FullDensity": "Full density (particles a cell)",
+  "Field.Gather.Density": "Density (push away from crowds)",
+  "Field.Gather.Velocity": "Velocity",
+  "Field.Gather.Attribute": "Custom attribute",
+  "Field.Gather.Cpu": "Particle Field · CPU particles as of the frame start · 1 frame late",
+  "Field.Gather.Gpu": "GPU readback · {0}–{1} frames late · ~{2} KB/frame",
+  "Field.Gather.NoSystem": "Particle Field · choose a CPU or GPU particle system of this scope"
+}

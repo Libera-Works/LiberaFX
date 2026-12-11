@@ -332,6 +332,13 @@ struct SpawnableHost::Impl final {
     bool collected = false; // a Collect Libera Fluids definition took it in the last bind
   };
   std::vector<std::unique_ptr<FluidFieldSource>> fluidFieldSources;
+  // Particle Field (field-kinds.md §10.6): a GPU particle system's gathered grid for one Field table row.
+  struct ParticleFieldSource {
+    std::uint32_t source = 0;
+    std::shared_ptr<world_field::ParticleGrid> grid;
+    bool collected = false; // a Particle Field definition took it in the last bind
+  };
+  std::vector<std::unique_ptr<ParticleFieldSource>> particleFieldSources;
   double frameDelta = 0;
   double realElapsed = 0, effectElapsed = 0, realFrameDelta = 0, timeScale = 1;
   auto realTimeAt(double effectAt) const noexcept -> double {

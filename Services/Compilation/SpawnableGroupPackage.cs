@@ -134,6 +134,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = GpuPointSetBinding.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
         // Tagged GPU particle systems become World Field sources through GPU readback (W6-3).
         graph = GpuFieldReadback.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
+        // GPU particle systems that feed Particle Fields gather on the GPU and read the grid back (#120 §10.6).
+        graph = GpuParticleFieldBinding.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
         // Ribbon Draw Matrices are bound after the topology lowering, so every Merge branch's copy of a
         // Ribbon Draw gets its own rows (#92).
         graph = RibbonDrawSchema.BindDrawMatrices(GraphLayers.StripLayers(TopologyLayer.Lower(graph)));
