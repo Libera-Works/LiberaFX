@@ -323,6 +323,15 @@ Native ABI, coordinate systems, resource bindings, and runtime architecture.
 </div>
 <div class="doc-card" markdown="1">
 
+[Integrate into Your Own Engine](custom-engine.md)
+{: .doc-card-title}
+
+For engine programmers: put Core into an in-house engine — build, frame loop, drawing, shaders, GPU, engine data.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Quality & Platform Limits](scalability.md)
 {: .doc-card-title}
 

@@ -323,6 +323,15 @@ SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フ
 </div>
 <div class="doc-card" markdown="1">
 
+[独自エンジンへの組み込み](custom-engine.md)
+{: .doc-card-title}
+
+エンジンプログラマー向け。社内エンジンなどに Core を組み込む：ビルド、フレームの流れ、描画、シェーダー、GPU、エンジンのデータ。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [品質とプラットフォームの上限](scalability.md)
 {: .doc-card-title}
 

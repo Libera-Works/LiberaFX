@@ -415,7 +415,7 @@ Godot と Unity は、ブロックのすべてを Libera 共通の合成シェ�
   同じ評価中に計算結果が必要な場合はこちらを使います。
 
 - **終了制御とドロップ数:** 自然終了は `RequestNaturalEnd`（Unreal / Unity）または `request_natural_end`（Godot）、即時停止は `Stop` / `ForceTerminate` を使います。Spawnable の CPU パーティクルドロップ数は `SpawnableHost::cpuParticleDrops` または `libera_spawnable_host_cpu_particle_drops` で取得できます。
-- **独自エンジンの追加:** 組み込みの Unreal・Unity・Godot に加え、エディターは `%LOCALAPPDATA%\LiberaFx\Engines\*.json`（または `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines`）を読み込みます。
+- **独自エンジンの追加**（詳しくは [独自エンジンへの組み込み](custom-engine.md)）: 組み込みの Unreal・Unity・Godot に加え、エディターは `%LOCALAPPDATA%\LiberaFx\Engines\*.json`（または `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines`）を読み込みます。
 
 ```json
 { "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",

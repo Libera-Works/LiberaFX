@@ -1,0 +1,182 @@
+---
+title: 独自エンジンへの組み込み
+---
+
+[ドキュメントのトップ](index.md) · [SDK とランタイムのリファレンス](engine-integration.md) · [エンジンごとの違い](engine-differences.md)
+
+# 独自エンジンへの組み込み
+
+> **対象:** 用意されたアダプターがない社内エンジンやほかのエンジンで LIBERA FX のエフェクトを使いたい、エンジンプログラマー向けです。エンジンのレンダラー、アセットパイプライン、ジョブシステムを知っていることを前提にしています。
+
+LIBERA FX には Unreal Engine、Unity、Godot 向けのアダプターがありますが、どれも特別扱いはしていません。3 つとも同じ移植可能なランタイム **Core** の上に乗っています。Core はエンジン・JSON・外部ライブラリに依存しない C++17 のライブラリで、シミュレーション、すべてのグラフと Render Graph の評価、パッケージ形式を受け持ちます。アダプターは **つなぎ（グルー）** です。エンジンの入力（時間、持ち主の変換行列、カメラ、メッシュ）を Core に渡し、Core の出力を描画コールにし、アセットを結びつけます。このページは、4 つ目のエンジンのためにそのグルーを書くための地図です。
+
+<details class="page-toc" markdown="1">
+<summary>このページの内容</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## Core がやること、あなたが書くこと
+
+| Core（移植可能・共通） | あなたのアダプター（エンジンごと） |
+| --- | --- |
+| `.lfxp` パッケージの読み込み（`loadSpawnablePackage`） | アセットシステムからのファイル読み出し |
+| Signal、ライフサイクル、Spawnable Group、Game I/O | 毎フレームの `advance` 呼び出し、ゲームの値と Signal の受け渡し |
+| CPU パーティクル、Field、Topology、Point Set、Fluid（CPU 側） | Core から見えないエンジンのデータの受け渡し：持ち主の行列、カメラ、メッシュ、スキン、スプライン |
+| Render Graph の評価（レンダラー × ビュー × 粒） | 頂点・インスタンスバッファの作成と描画の発行 |
+| 描画順のキー、ビューごとの規則、見えない描画の省略（`LbRenderViews.h`、`LbDrawVisibility.h`） | シーンのバウンズを使ったソートとカリング |
+| 移植可能な言語（`.lsl`、Shader SDK）で書いたシェーダーモジュール | そのエンジンのシェーディング言語を出すシェーダーバックエンド、または既存の出力の流用 |
+| GPU パーティクルのプログラムパケット（インタープリターシェーダー 1 本） | RHI 上の GPU バッファ、ディスパッチ、同期 |
+
+目安：アダプターに *ロジック*（計算式、どの粒を描くかの規則、評価の順番）を書きそうになったら、まず Core を探してください。いま複数のアダプターに同じものがある規則は、[まだ共通化されていない部分](#known-gaps) にまとめています。
+
+## ステップ 0：API を選ぶ
+
+Core の公開面は 2 つです。
+
+- **C++**（`Runtime/include/liberafx/`）：`LbSpawnableHost.h`、`LbSpawnablePackage.h`、`LbRenderGraph.h`、`LbCpuParticles.h`、`LbRenderViews.h` と `liberafx/host/` 以下のヘルパー。Unreal と Godot のアダプターはこちらを使います。エンジンが C++ ならこちらです。
+- **C ABI**（`LbInterop.h` と、`LbInteropSession.h`、`LbInteropStatistics.h`、`LbInteropDrawVisibility.h`、`LbRibbonDraw.h`、`LbPostProcess.h`）。共有ライブラリ `liberafx_native` が公開します。Unity のアダプターはこれだけを使います。マネージドやスクリプトのホスト、安定したバイナリ境界が必要なときはこちらです。どの呼び出しも `LiberaResult` を返し、ハンドルは不透明な 64 ビット値です。起動時に `libera_abi_version` を確認してください。
+
+C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パーティクルの読み出し、Point Set の入力、Field、Render Graph、スプライトとリボンのヘルパー、ポストプロセス、統計をカバーします。一部の拡張フック（デバッグ、オプション付きの共有シミュレーションプール）は C++ だけにあります。
+
+## ステップ 1：Core をビルドする
+
+```sh
+cmake -S Runtime -B build -DLIBERAFX_BUILD_INTEROP=ON -DLIBERAFX_BUILD_TESTS=ON
+cmake --build build --config Release
+ctest --test-dir build -C Release
+```
+
+- `liberafx_runtime`（別名 `LiberaRuntimeCore`）は **静的** ライブラリです。C++17、スレッド、位置独立コード、シンボル非公開。C++ API を使うなら、エンジンのモジュールにリンクします。
+- `liberafx_native` は C ABI を持つ **共有** ライブラリです（`LIBERAFX_BUILD_INTEROP`、既定で ON）。
+- オプション：`LIBERAFX_PROJECT_NODE_SOURCES`（プロジェクトの C++ ノード）、`LIBERAFX_BUILD_TESTS`、`LIBERAFX_BUILD_BENCHMARKS`、`LIBERAFX_MATH_FORCE_SCALAR`（SIMD なし。特殊なターゲット向け）。
+- エンジンが CMake を使わないときは、CMake のリスト（`Runtime/CMakeLists.txt` と、そこから読み込む `*.cmake`）にあるソースを自分のビルドでコンパイルします。Unreal のプラグインは Core のファイル 1 つにつきラッパーの `.cpp` を 1 つ置いてこれをしています。C++17 以上でそれらのファイルをコンパイルできるビルドシステムなら何でもかまいません。
+- 新しいコンパイラーやプラットフォームでは、まずネイティブテスト（`Runtime/tests`、約 80 本）を流してください。エンジンは要りません。
+
+## ステップ 2：エディターにエンジンを登録する
+
+エディターは JSON ファイルでエンジンを知ります。組み込みは `Assets/Engines/unreal.json`、`unity.json`、`godot.json` です。自分のエンジンは `%LOCALAPPDATA%\LiberaFx\Engines\`（または `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines\`）に置きます。
+
+```json
+{ "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
+  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/" }
+```
+
+- `id` は、アダプターが接続するときに名乗るエンジン名です（[ライブプレビュー](#live-preview) を参照）。
+- `fileSuffix` は書き出すパッケージの名前になります：`Fire.myengine.lfxp`。パッケージは対象エンジンを記録しているので、インポーターはほかのエンジン向けのパッケージを拒否してください。組み込みの 3 つのインポーターもそうしています。
+- `binding` は `path`（アセットをパス文字列で参照し、`pathPrefix` を付ける）か `engine`（エンジンが不透明な識別子を解決する）です。
+
+パッケージはエディターの書き出しかコンバーターで作ります（[一括変換](batch-conversion.md)）。エフェクトはエンジンのアセット（マテリアル、メッシュ、テクスチャ）を **識別子の文字列** で参照し、パッケージはその中身を解釈しません。解決するのはアダプターです。リポジトリの `docs/design/engine-resources.md` と `docs/asset-references.md` を参照してください。
+
+## ステップ 3：エフェクトを再生する
+
+最小限は、パッケージを読み、ホストを作り、毎フレーム進めることです。
+
+```cpp
+#include <liberafx/LbSpawnablePackage.h>
+#include <liberafx/LbSpawnableHost.h>
+
+liberafx::SpawnablePackage package;
+if (liberafx::loadSpawnablePackage(bytes, size, package) != liberafx::Result::Ok) { /* 報告 */ }
+std::unique_ptr<liberafx::SpawnableHost> host;
+liberafx::SpawnableHostOptions options; // テンプレートごとの同時数、メモリ予算、イベントと命令の予算
+liberafx::SpawnableHost::create(std::move(package), options, host);
+host->advance(0.0, 0.0);                 // 最初のフレームで、ルートが時刻 0 から始まる
+```
+
+C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, memoryBudgetBytes, eventCapacity, instructionBudget, &host)` と `libera_spawnable_host_advance(host, time, delta)` です。
+
+### フレームの流れ
+
+3 つのアダプターは毎フレーム同じ順番で動きます。この順番を守ってください。
+
+1. 進める前に **入力を渡す**。
+   - 持ち主の行列（`setOwnerMatrix`）。エフェクトはメートル単位、X 右・Y 上・Z 前で作られています。グラフの中で変換せず、エンジンの符号付きの軸と単位を `setCoordinateBasis` で一度だけ Core に伝えます（[座標と単位](engine-integration.md#coordinates-and-units)）。
+   - カメラのビュー（名前付きのビューごとにビュー行列と射影行列。カメラが飛んだときはカットのフラグ）。
+   - 持ち主の不連続（テレポート）。
+   - スキン付き Point Set のポーズとモーフの重み、スプライン、ゲームの点。
+   - 品質レベルとタイムスケール（`setHostQuality`、`setTimeScale`）。
+2. 単調増加でスケール前の時間とフレームの経過時間で **進める**：`advance(time, delta)`。`QueueRejected` が返ったら、イベントを取り出してから再試行します（アダプターは最大 16 回）。
+3. **出力を取り出す**：`popEvent`（ライフサイクル、生成、終了）、`popGameIoEvent`（ゲームプレイのコード向けの Output Signal とプロパティ）、CPU パーティクルのイベント、統計。
+4. **描く**：スコープごとに粒を読み、描画します（次のステップ）。エンジンにポストプロセスがあれば、ポストプロセスのエントリも読みます。
+5. **終える**：ルートの終了が報告されたら、ホストを解放するかプールに戻します。
+
+スレッド：ふつうの呼び出しは所有スレッドからだけで、並行には呼びません。入力と出力の区切りのあいだはホストをワーカーに渡せます（共有シミュレーション）。アダプターはこれで多くのエフェクトを複数コアに分けています。最初はシングルスレッドで始めてください。
+
+## ステップ 4：CPU パーティクルを描く
+
+Core は描画コールを渡しません。渡すのは **データと規則** です。
+
+- スコープごとの **レンダー設定**（レンダラーごとの種類、ブレンド、マテリアルの識別子、テクスチャ、Render Graph、スプライトアニメーション、モデル、リボンの設定）は、パッケージから UTF-8 の JSON で取れます（C ABI では `copy_root_payload` / `copy_template_payload`、C++ では `renderConfiguration`）。いまは各アダプターが自分でパースしています。
+- **粒**：`cpuParticleRead` / `libera_spawnable_host_scoped_cpu_particle_read` で、生きている粒（位置、色、サイズ、回転、カスタムデータ）をページ単位で読みます。
+- **Render Graph**：レンダラーごとに評価器を作り（`LbRenderGraph.h`、`libera_render_graph_*`）、ビューとコンテキストを設定して、粒ごとに評価します。マテリアルが読むインスタンスごとの値（向き、サイズ、色、最大 32 のカスタムチャンネル）ができます。
+
+あとはレンダラーの種類ごとに描きます。
+
+| レンダラー | 作るもの | 注意 |
+| --- | --- | --- |
+| スプライト | 単位四角形 1 枚をインスタンス描画 | チャンネル 0〜3 が色、続いてフリップブックのデータ（`cur/next/blend`）。テクスチャはレンダラーではなく、必ずマテリアルから渡します。 |
+| モデル | エンジンのメッシュのインスタンス | Render Graph の色とカスタム値を、インスタンスごとのカスタムデータとして送ります（3 つのアダプターは、それぞれのエンジンのインスタンス別カスタムデータの枠を使っています）。 |
+| リボン | 三角形ストリップ | `libera_ribbon_generate` が点から作ります。`ribbon_adapter::HistoryScope` がインスタンスごとに点の履歴を持ちます。[独自ホストでのリボン形状](engine-integration.md#ribbon-geometry-in-a-custom-host) を参照。 |
+| メタボール | 表面のメッシュ | `libera_metaball_build`。 |
+| Fluid、ポストプロセス、レンダーターゲット | テクスチャと全画面パス | 任意です。最初はなしで始めてください。 |
+
+**順番とカリング**：Core の描画順のキーとビューごとの規則（`LbRenderViews.h`、`LbDrawVisibility.h`、[描画順](draw-order.md)）を使います。見えない描画は、すべて描かずに表示判定の API で省けます。
+
+## ステップ 5：シェーダーとマテリアル
+
+ランタイムのシェーダーはすべて移植可能なモジュールです（`Runtime/Shared/Shaders/<Module>/<Module>.shader.json` と `.lsl`、約 30 個）。コンバーターの `shaders` コマンドが、**バックエンド**（`LiberaFx.Shaders.Backends`）を通して各エンジンの言語に変換します：Unreal の USF、Unity の HLSL/compute、Godot の GLSL。自分のエンジンでは、次のどちらかです。
+
+- 合う出力をそのまま使う（HLSL と GLSL の出力は、バインディングのマニフェスト `LiberaShaders.manifest.json` 付きのふつうのシェーダーコードです）。
+- バックエンドを書く：`IShaderBackend`（`LiberaFx.Shaders.Abstractions`）を実装し、`mycompany.myengine` のような id を付けて、`LiberaFxConverter shaders --plugins <dir>` で読み込みます。`docs/design/shader-sdk.md` を参照してください。
+
+マテリアルは、生成されたヘルパーをインクルードします。Unity と Godot のスプライトマテリアルと同じやり方です（[エンジンのマテリアル](engine-integration.md#engine-materials)）。
+
+## ステップ 6：GPU パーティクル（任意）
+
+GPU パーティクルは、エフェクトごとにシェーダーをコンパイルしません。GPU のプログラムはすべて、プログラムパケットを読む **インタープリターシェーダー 1 本**（`GpuParticle` モジュール）で動きます。アダプターが持つものは次のとおりです。
+
+- 読み書きのバッファ：粒（1 粒 80 バイト）、カスタムデータ、レジスタ、トレース。
+- 読み取り専用のバッファ：命令パケット、ボリュームの Field、World Field のデータブロック（`worldFieldGpuData`。Point Set もここに入ります）、Field のマッピング、フローマップ。
+- 64 スレッド単位のディスパッチ：Spawn（ステージ 0）、Update（ステージ 1）、Render Graph とインスタンスのカーネル、描画の順。
+- GPU パーティクルが書く Field のための、必要に応じた読み戻し。
+
+段階（Admit、Advance、Submit、Retire）、リソースの寿命、基準となるテストは `docs/gpu-backends.md` と `Runtime/Integrations/GPU-PARTICLE-RESOURCES.txt` にあります。いちばん短い完全な例は Godot のアダプター（`PackageGpuRenderer::advance`）です。まず CPU パーティクルを出してください。CPU パーティクルだけのエフェクトなら、ここは要りません。
+
+## ステップ 7：エンジンのデータ
+
+エフェクトは、エンジンだけが知っているものを読めます。どれも、Core が求めたときにホストに対して呼びます。
+
+- **エンジンのメッシュ**（Point Set）：`pointSetMeshIdentities` がエフェクトに必要なものを列挙します。`setPointSetMesh`（頂点は 18 float：位置、法線、接線、UV0、UV1、色。インデックスは 32 ビット）で答え、必要なら `setPointSetMeshSections`（セクションごとの最初の三角形とマテリアルスロット名）、`setPointSetMeshSkin`（頂点ごとに 4 つのボーンと重み、ボーン名）、`setPointSetMeshMorphs` を続けます。スキン付きのメッシュには、毎フレーム `setPointSetMeshPose` と `setPointSetMeshMorphWeights` を送ります。
+- **スプラインとゲームの点**：スロットごとに `setPointSetCurve`、`setPointSetPoints`。
+- **Field**：GPU や Fluid の Field ソース、シーンの深度。
+- **描画用のマテリアル、テクスチャ、メッシュ**：レンダー設定の識別子から解決します。
+
+それぞれの Unreal・Unity・Godot のコードは、各アダプターの `*PointSets*` という名前のファイルにあります。インポート時に何を焼き込み、毎フレーム何を送るかの参考になります。
+
+## ステップ 8：ライブプレビュー {#live-preview}
+
+エディターは、ローカルの認証付き WebSocket 接続で、動いているエンジンにエフェクトをプレビューします（TLS フィンガープリント付きの招待。Windows では名前付きパイプでエディターを見つけます）。エンジンは接続し、エンジンの `id` と機能を名乗る hello を送ると、コンパイル済みのパッケージとシーンのコマンド（アセット一覧、サムネイル、パラメーターの差分）を受け取ります。読むなら、いちばん小さいクライアントは Godot のスクリプト `liberafx_live_preview.gd` です。
+
+ライブプレビューは任意です。書き出した `.lfxp` を再生するだけのアダプターでも完成です。4 つ目のエンジンでまだ足りないところは [まだ共通化されていない部分](#known-gaps) にあります。
+
+## アダプターを確かめる
+
+- 自分のコンパイラーとプラットフォームでの **ネイティブテスト**（`ctest`）。
+- **フィクスチャ**：テストプログラムが機能ごとにパッケージを書き出します（`--spawnable-adapter-fixtures`、`--cpu-particle-fixture`、`--draw-order-fixtures`、`--bounds-fixtures`、`--point-set-fixtures`、`--render-target-fixtures` など。`Tests/Program.cs`）。3 つのアダプターは同じフィクスチャを再生し、同じ期待値と比べています。あなたのアダプターも同じことができます。
+- **GPU の基準テスト**（`Gpu/LiberaGpu.Core.Tests`）が、インタープリターの出すべき結果を決めています。
+- `Tools/test-features.json` は、機能ごとに各エンジンのどのテストが確かめているかを対応づけています。チェックリストとして使ってください。
+
+立ち上げの順番の目安：Core のテスト → CPU スプライトのフィクスチャを再生 → 持ち主の行列と座標 → Game I/O とイベント → ソートとバウンズ → モデルとリボン → エンジンのメッシュ → 自分のバックエンドでシェーダー → GPU パーティクル → ライブプレビュー。
+
+## まだ共通化されていない部分 {#known-gaps}
+
+次の部分はまだ Core で共通化されていないので、新しいアダプターでも書き直す必要があります。Core へ移す最初の候補です。
+
+- **レンダー設定と GPU プログラムの JSON** は、アダプターごとに別々にパースしています。描画の記述を返す Core のパーサーや C ABI はありません。
+- **カメラのビュー**（ビューごとのプロパティの約束とカメラカットの判定）、**発生終了の切り詰め**、**持ち主の不連続**、**`QueueRejected` の再試行**、**描画順とバウンズ** の発行は、同じ規則で各アダプターに実装されています。
+- **C ABI** にはパッケージのメタデータ（対象エンジン、Game I/O のポート）を問い合わせる手段がないので、C だけのホストはパッケージのヘッダーを自分で読みます。
+- **ライブプレビュー** は、エディターが組み込み 3 エンジンのパッケージプレビューの機能名を名指ししています。4 つ目のエンジンは、エディターを変えないとパッケージプレビューを使えません。**Live Game**（動いているゲームのデバッグ）は Unity と Unreal にだけあり、Core に共通の通信路はありません。
+- Unreal のビルドは、ファイルごとのラッパーで Core を C++20・例外ありでコンパイルし、CMake のビルドは C++17 です。どちらも動きますが、そろえておく必要があります。

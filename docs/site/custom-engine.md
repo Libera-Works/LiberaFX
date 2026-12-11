@@ -1,0 +1,182 @@
+---
+title: Integrate into your own engine
+---
+
+[Documentation home](index.md) · [SDK and runtime reference](engine-integration.md) · [Engine differences](engine-differences.md)
+
+# Integrate into your own engine
+
+> **Audience:** engine programmers who want LIBERA FX effects in an in-house or other engine that has no ready-made adapter. This page assumes you know your engine's renderer, asset pipeline and job system.
+
+LIBERA FX ships adapters for Unreal Engine, Unity and Godot, but none of them is special. All three sit on the same portable runtime, **Core**: a C++17 library without engine, JSON or third-party dependencies. Core simulates, evaluates every graph and Render Graph, and owns the package format. An adapter is **glue**: it feeds Core the engine's inputs (time, owner transform, cameras, meshes), turns Core's outputs into draw calls, and connects assets. This page is the map for writing that glue for a fourth engine.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## What Core does and what you write
+
+| Core (portable, shared) | Your adapter (per engine) |
+| --- | --- |
+| Loading `.lfxp` packages (`loadSpawnablePackage`) | Reading the file through your asset system |
+| Signals, lifecycle, Spawnable Groups, Game I/O | Calling `advance` once a frame; forwarding game values and signals |
+| CPU particles, Fields, Topology, Point Sets, Fluids (CPU side) | Publishing engine data Core cannot see: owner matrix, cameras, meshes, skins, splines |
+| Render Graph evaluation (per renderer × view × particle) | Building vertex/instance buffers and submitting draws |
+| Draw order keys, per-view rules, unseen-draw skipping (`LbRenderViews.h`, `LbDrawVisibility.h`) | Sorting and culling with your scene's bounds |
+| Shader modules in a portable language (`.lsl`, Shader SDK) | A shader backend that emits your shading language, or use of an existing output |
+| GPU particle program packets (one interpreter shader) | GPU buffers, dispatches and synchronisation on your RHI |
+
+Rule of thumb: when you are about to write *logic* in the adapter (a formula, a rule about which particle is drawn, an evaluation order), look for it in Core first. Every rule that lives in more than one adapter today is listed in [Known gaps](#known-gaps).
+
+## Step 0: choose the API
+
+Core has two public surfaces:
+
+- **C++** (`Runtime/include/liberafx/`): `LbSpawnableHost.h`, `LbSpawnablePackage.h`, `LbRenderGraph.h`, `LbCpuParticles.h`, `LbRenderViews.h` and the helpers under `liberafx/host/`. The Unreal and Godot adapters use it. Choose it when your engine is C++.
+- **C ABI** (`LbInterop.h` and its companions `LbInteropSession.h`, `LbInteropStatistics.h`, `LbInteropDrawVisibility.h`, `LbRibbonDraw.h`, `LbPostProcess.h`), exported by the shared library `liberafx_native`. The Unity adapter uses only this. Choose it for a managed or scripting host, or when you need a stable binary boundary. Every call returns a `LiberaResult`; handles are opaque 64-bit values; check `libera_abi_version` at startup.
+
+The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Point Set inputs, Fields, the Render Graph, sprite and ribbon helpers, post process and statistics. A few richer hooks (debug, shared simulation pools with options) exist only in C++.
+
+## Step 1: build Core
+
+```sh
+cmake -S Runtime -B build -DLIBERAFX_BUILD_INTEROP=ON -DLIBERAFX_BUILD_TESTS=ON
+cmake --build build --config Release
+ctest --test-dir build -C Release
+```
+
+- `liberafx_runtime` (alias `LiberaRuntimeCore`) is a **static** library: C++17, threads, position-independent, hidden visibility. Link it into your engine module for the C++ API.
+- `liberafx_native` is the **shared** library with the C ABI (`LIBERAFX_BUILD_INTEROP`, on by default).
+- Options: `LIBERAFX_PROJECT_NODE_SOURCES` (your project's C++ nodes), `LIBERAFX_BUILD_TESTS`, `LIBERAFX_BUILD_BENCHMARKS`, `LIBERAFX_MATH_FORCE_SCALAR` (no SIMD, for unusual targets).
+- If your engine does not use CMake, compile the sources the CMake lists name (`Runtime/CMakeLists.txt` and the `*.cmake` files it includes) in your own build. The Unreal plugin does this with one wrapper `.cpp` per Core file; any build system that compiles those files with C++17 or later works.
+- Run the native tests (`Runtime/tests`, about 80 programs) on every new compiler and platform before anything else. They need no engine.
+
+## Step 2: register the engine in the editor
+
+The editor learns about engines from JSON files. The built-in ones are `Assets/Engines/unreal.json`, `unity.json` and `godot.json`; add yours to `%LOCALAPPDATA%\LiberaFx\Engines\` (or `<LIBERAFX_DATA_ROOT>\LiberaFx\Engines\`):
+
+```json
+{ "id": "MyEngine", "displayName": "My Engine", "fileSuffix": "myengine",
+  "bindingFormat": "myengine.path.v1", "binding": "path", "pathPrefix": "content/" }
+```
+
+- `id` is the engine name your adapter reports when it connects (see [Live preview](#live-preview)).
+- `fileSuffix` names exported packages: `Fire.myengine.lfxp`. A package records its target engine; your importer should refuse packages made for another engine, as the three built-in importers do.
+- `binding` is `path` (assets are referenced by a path string, with `pathPrefix`) or `engine` (the engine resolves an opaque identity).
+
+Packages are made with the editor's export or the converter ([Batch conversion](batch-conversion.md)). Effects reference engine assets (materials, meshes, textures) by **identity strings** the package keeps opaque; your adapter resolves them. See `docs/design/engine-resources.md` and `docs/asset-references.md` in the repository.
+
+## Step 3: play an effect
+
+The minimum: load the package, create a host, advance it every frame.
+
+```cpp
+#include <liberafx/LbSpawnablePackage.h>
+#include <liberafx/LbSpawnableHost.h>
+
+liberafx::SpawnablePackage package;
+if (liberafx::loadSpawnablePackage(bytes, size, package) != liberafx::Result::Ok) { /* report */ }
+std::unique_ptr<liberafx::SpawnableHost> host;
+liberafx::SpawnableHostOptions options; // per-template active limit, memory budget, event and instruction budgets
+liberafx::SpawnableHost::create(std::move(package), options, host);
+host->advance(0.0, 0.0);                 // the first frame starts the root at time 0
+```
+
+With the C ABI the same is `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, memoryBudgetBytes, eventCapacity, instructionBudget, &host)` and `libera_spawnable_host_advance(host, time, delta)`.
+
+### The frame loop
+
+All three adapters run the same order every frame. Keep it:
+
+1. **Publish inputs** before advancing:
+   - the owner matrix (`setOwnerMatrix`). Effects are authored in metres, X right, Y up, Z forward; tell Core your engine's signed axes and units once with `setCoordinateBasis` instead of converting inside graphs ([Coordinates and units](engine-integration.md#coordinates-and-units));
+   - camera views (view and projection per named view, plus a cut flag when the camera jumps);
+   - owner discontinuity (teleports);
+   - skeletal poses and morph weights for skinned Point Sets, splines and game points;
+   - quality level and time scale (`setHostQuality`, `setTimeScale`).
+2. **Advance** with monotonic, unscaled time and the unscaled frame delta: `advance(time, delta)`. If it returns `QueueRejected`, drain events and retry (the adapters retry up to 16 times).
+3. **Drain outputs**: `popEvent` (lifecycle, spawns, ends) and `popGameIoEvent` (Output Signals and properties for gameplay code), CPU particle events, statistics.
+4. **Render**: read each scope's particles and draw them (next step). Read the post-process entries if your engine has a post stack.
+5. **Finish**: when the root reports finished, release or return the host to a pool.
+
+Ownership: ordinary calls are owner-thread only and never concurrent. A host may be handed to a worker between input and publication boundaries (shared simulation), which is how the adapters spread many effects over cores; start single-threaded.
+
+## Step 4: draw CPU particles
+
+Core does not hand you draw calls; it hands you **data and rules**:
+
+- Each scope's **render configuration** (per renderer: kind, blend mode, material identity, textures, Render Graph, sprite animation, model, ribbon settings) comes from the package as UTF-8 JSON (`copy_root_payload` / `copy_template_payload` in the C ABI; `renderConfiguration` in C++). The adapters parse it themselves today.
+- **Particles**: `cpuParticleRead` / `libera_spawnable_host_scoped_cpu_particle_read` pages through the live particles (position, colour, size, rotation, custom data).
+- **Render Graph**: create one evaluator per renderer (`LbRenderGraph.h`, `libera_render_graph_*`), set the view and context, and evaluate per particle. It produces the per-instance values your material reads: facing, size, colour and up to 32 custom channels.
+
+Then draw by renderer kind:
+
+| Renderer | What you build | Notes |
+| --- | --- | --- |
+| Sprite | One unit quad, instanced | Channels 0-3 colour, then flipbook data (`cur/next/blend`); textures come through the material, never the renderer. |
+| Model | Instances of the engine mesh | Send the Render Graph colour and custom values as per-instance custom data (the three adapters use their engine's per-instance custom data slot). |
+| Ribbon | Triangle strips | `libera_ribbon_generate` builds them from points; `ribbon_adapter::HistoryScope` keeps point history per instance. See [Ribbon geometry in a custom host](engine-integration.md#ribbon-geometry-in-a-custom-host). |
+| Metaball | A surface mesh | `libera_metaball_build`. |
+| Fluid, post process, render targets | Textures and full-screen passes | Optional; start without them. |
+
+**Order and culling:** use the draw order keys and the per-view rules from Core (`LbRenderViews.h`, `LbDrawVisibility.h`, [Draw order](draw-order.md)). Unseen draws can be skipped with the visibility API instead of drawing everything.
+
+## Step 5: shaders and materials
+
+Every runtime shader is a portable module (`Runtime/Shared/Shaders/<Module>/<Module>.shader.json` + `.lsl`, about 30 modules). The converter's `shaders` command turns them into each engine's language through **backends** (`LiberaFx.Shaders.Backends`): Unreal USF, Unity HLSL/compute, Godot GLSL. For your engine you either
+
+- reuse an output that already fits (the HLSL or GLSL outputs are plain shader code with a binding manifest, `LiberaShaders.manifest.json`), or
+- write a backend: implement `IShaderBackend` (`LiberaFx.Shaders.Abstractions`), give it an id like `mycompany.myengine`, and load it with `LiberaFxConverter shaders --plugins <dir>`. See `docs/design/shader-sdk.md`.
+
+Your materials then include the generated helpers, the same way the Unity and Godot sprite materials include theirs ([Engine materials](engine-integration.md#engine-materials)).
+
+## Step 6: GPU particles (optional)
+
+GPU particles do not compile a shader per effect. Every GPU program runs in **one interpreter shader** (`GpuParticle` module) that reads a program packet. Your adapter owns:
+
+- read/write buffers: particles (80 bytes a particle), custom data, registers, trace;
+- read-only buffers: the instruction packet, volume fields, the World Field data block (`worldFieldGpuData`, which also carries Point Sets), field mappings, flow maps;
+- dispatches of 64 threads: spawn (stage 0), then update (stage 1), then the Render Graph and instance kernels, then draws;
+- optional readback for Fields that GPU particles write.
+
+The phases (Admit, Advance, Submit, Retire), resource lifetimes and the canonical fixtures are in `docs/gpu-backends.md` and `Runtime/Integrations/GPU-PARTICLE-RESOURCES.txt`. The Godot adapter (`PackageGpuRenderer::advance`) is the shortest complete example. Ship CPU particles first; an effect with only CPU particles needs none of this.
+
+## Step 7: engine data
+
+Effects can read what only your engine knows. Each is a call on the host, made when Core asks for it:
+
+- **Engine meshes** (Point Sets): `pointSetMeshIdentities` lists what the effect needs; answer with `setPointSetMesh` (vertices of 18 floats: position, normal, tangent, UV0, UV1, colour; 32-bit indices), then optionally `setPointSetMeshSections` (first triangle and material slot name of each section), `setPointSetMeshSkin` (4 bones and weights a vertex, bone names), `setPointSetMeshMorphs`. Every frame, `setPointSetMeshPose` and `setPointSetMeshMorphWeights` for skinned meshes.
+- **Splines and game points**: `setPointSetCurve`, `setPointSetPoints` by slot.
+- **Fields**: GPU and fluid field sources, scene depth.
+- **Materials, textures, meshes for drawing**: resolved by identity from the render configuration.
+
+The Unreal, Unity and Godot code for each of these lives in files named `*PointSets*` in their adapters; they are good references for what to bake at import time and what to send each frame.
+
+## Step 8: live preview {#live-preview}
+
+The editor previews effects in a running engine over a local, authenticated WebSocket link (an invitation with a TLS fingerprint; on Windows the editor is discovered through a named pipe). Your engine connects, sends a hello naming its engine `id` and capabilities, and then receives compiled packages and scene commands (asset catalog, thumbnails, parameter deltas). The Godot script `liberafx_live_preview.gd` is the smallest client to read.
+
+Live preview is optional: an adapter that only plays exported `.lfxp` files is complete. See [Known gaps](#known-gaps) for what still needs work for a fourth engine.
+
+## Verify your adapter
+
+- **Native tests** (`ctest`) on your compiler and platform.
+- **Fixtures**: the test program writes packages for every feature (`--spawnable-adapter-fixtures`, `--cpu-particle-fixture`, `--draw-order-fixtures`, `--bounds-fixtures`, `--point-set-fixtures`, `--render-target-fixtures` and more; `Tests/Program.cs`). The three adapters play the same fixtures and compare against the same expectations, so yours can too.
+- **GPU canonical tests** (`Gpu/LiberaGpu.Core.Tests`) define what the interpreter must produce.
+- `Tools/test-features.json` maps every feature to the tests that cover it in each engine; use it as a checklist.
+
+A practical bring-up order: Core tests → play a CPU sprite fixture → owner matrix and coordinates → Game I/O and events → sorting and bounds → models and ribbons → engine meshes → shaders through your backend → GPU particles → live preview.
+
+## Known gaps {#known-gaps}
+
+These parts are not yet shared through Core, so a new adapter has to write them again. They are the first candidates to move into Core:
+
+- **Render configuration and GPU program JSON** are parsed separately by each adapter; there is no Core parser or C ABI that returns draw descriptions.
+- **Camera views** (the per-view property convention and camera-cut detection), **emission-end clamping**, **owner discontinuity**, the **`QueueRejected` retry**, and **draw order and bounds** submission are implemented in each adapter by the same rules.
+- The **C ABI** has no query for package metadata (target engine, Game I/O ports), so a C-only host reads the package header itself.
+- **Live preview** names the three built-in engines' package-preview capabilities in the editor; a fourth engine cannot use package preview without an editor change. **Live Game** (debugging a running game) exists for Unity and Unreal only, with no shared transport in Core.
+- The Unreal build compiles Core as C++20 with exceptions through per-file wrappers; the CMake build uses C++17. Both work, but they must be kept in step.
