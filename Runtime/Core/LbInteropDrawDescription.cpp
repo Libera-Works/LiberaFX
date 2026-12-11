@@ -1,17 +1,12 @@
 // #139 draw descriptions through the C ABI (liberafx/LbInteropDrawDescription.h).
 #if defined(LIBERA_INTEROP_BUILD)
-#include "liberafx/LbInteropDrawDescription.h"
-#include "liberafx/LbDrawDescription.h"
+#include "LbInteropDrawDescriptionInternal.h"
 
 #include <algorithm>
 #include <cstring>
 #include <new>
 #include <string>
 #include <vector>
-
-struct LiberaRenderDescription final {
-    liberafx::draw::RenderDescription description;
-};
 
 namespace {
 using namespace liberafx::draw;
@@ -78,8 +73,21 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_describe(const uint8_t* json, uin
     auto* handle = new (std::nothrow) LiberaRenderDescription{};
     if (!handle) return LIBERA_OUT_OF_MEMORY;
     auto error = DescribeError{};
-    const auto result = describeRender(json, static_cast<std::size_t>(byteCount), handle->description,
+    auto result = describeRender(json, static_cast<std::size_t>(byteCount), handle->description,
         includePreview != 0, &error);
+    if (result == liberafx::Result::Ok)
+    {
+        try
+        {
+            result = liberafx::interop_detail::describeProcedural(json, static_cast<std::size_t>(byteCount),
+                handle->procedural, error.message);
+        }
+        catch (const std::bad_alloc&)
+        {
+            delete handle;
+            return LIBERA_OUT_OF_MEMORY;
+        }
+    }
     if (result != liberafx::Result::Ok)
     {
         delete handle;
