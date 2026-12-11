@@ -180,13 +180,4 @@ internal static class ProceduralProgramBindings
         }
         return inputs.ToArray();
     }
-
-    internal static object Draw(GraphNodeSnapshot node, Guid source, Guid? material,
-        IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes, ILookup<Guid, GraphConnectionSnapshot> incoming)
-    {
-        var definition = GraphNodeDefinition.All.Single(d => d.Kind == node.Kind);
-        return new { nodeId = node.Id, kind = "proceduralModel", assetPath = "builtin:procedural-model",
-            proceduralModel = source, proceduralMaterial = material,
-            inputs = Inputs(node, definition, nodes, incoming) };
-    }
 }
