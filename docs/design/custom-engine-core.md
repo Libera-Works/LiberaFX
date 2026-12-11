@@ -26,6 +26,7 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 | C++20 build option | `Runtime/CMakeLists.txt` |
 | Core JSON reader (strict, escapes, depth 64) | `liberafx/detail/LbJson.h` |
 | Render configuration → draw descriptions, C++ and C ABI | `LbDrawDescription.h`, `LbInteropDrawDescription.h`; 313 fixture configurations pass |
+| Camera views, Owner Matrix, owner discontinuities, QueueRejected retry, emission window | `host/LbFrameInputs.h`, `LbInteropFrameInputs.h` |
 
 ## C++ hooks without a C ABI (audit 2026-12-11)
 
@@ -55,10 +56,23 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
   model's textures and material parameters for those slots; placement inputs stay last.
 - Ribbons are read into `ribbon_adapter::Definition` and checked by `ribbon_adapter::validate`.
 
+## Frame input rules (decided 2026-12-11)
+
+- Camera cut per view = the engine's own cut flag, or a move farther than `cameraCutDistance` metres (default 10)
+  since the last valid sample. A Game view cut is also an owner discontinuity (-3).
+- Owner: a new parent identity is a reattach (-1); otherwise a move farther than `teleportDistance` metres (default
+  0 = off) is a teleport (-2). Reattach wins in one frame. Game reports clamp to >= 0.
+- Several reports before one publish keep the first previous transform and the latest next transform and kind.
+- `beginFrame` starts a frame; a second `publish` in the same frame writes the same values (the cut is no longer
+  lost when the shared queue refuses a frame).
+- The Owner Matrix is written only when the package has an Owner Matrix or Post Process port; NotReady and
+  NodeNotFound are tolerated.
+- Emission window in effect time: births in [max(stepStart, scopeStart), min(now, end)]; a released child has ended.
+
 ## Open
 
 1. Draw descriptions: GPU program JSON (renderer bindings, topology draws); move the three adapters onto
    `describeRender` and delete their readers.
-2. Shared adapter rules and a frame-loop helper in `liberafx/host/`.
+2. Draw order and bounds submission (sort offsets, the bounds box); move the three adapters onto `FrameInputs`.
 3. A minimal engine-less adapter as the reference integration and test.
 4. Live preview selected by the engine definition JSON; Live Game transport in Core.

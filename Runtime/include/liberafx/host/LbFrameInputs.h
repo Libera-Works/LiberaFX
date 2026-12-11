@@ -1,0 +1,140 @@
+#pragma once
+
+// #139 the per-frame rules every adapter shared by copy (docs/design/custom-engine-core.md, camera-views.md,
+// sort-order.md): camera views (__LFX_CAMERA*), the Owner Matrix, owner discontinuities (__LFX_DISCONTINUITY*), the
+// QueueRejected retry and the GPU emission window. The adapter samples its engine (cameras, owner transform, parent
+// identity) and Core decides what the package sees. One FrameInputs per playing effect, used on its owner thread.
+//
+// Transforms here are host transforms: row-major 4x4 with column vectors (columns Right, Up, Forward, Position), in
+// host axes and host units, unscaled for cameras. Core converts them with the host's CoordinateBasis.
+
+#include "liberafx/LbRuntimeResult.h"
+#include "liberafx/LbSpawnableHost.h"
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
+#endif
+
+namespace liberafx::host {
+
+using HostTransform = std::array<double, 16>;
+
+inline constexpr const char* gameView = "Game";
+// The Core contract for QueueRejected (LbInterop.h): drain events and advance again at the same time.
+inline constexpr int queueRejectedRetries = 16;
+
+enum class DiscontinuityKind : std::int32_t { Reattach = -1, Teleport = -2, CameraCut = -3 };
+
+struct CameraSample final {
+    bool valid = false;
+    HostTransform transform{};
+    // mode (0 perspective, 1 orthographic), vertical field of view in radians or orthographic height in host units,
+    // aspect (width / height), near plane in host units.
+    std::array<double, 4> projection{};
+    // The engine itself reported a camera cut this frame (a cut flag, a camera switch). Core adds the distance rule.
+    bool engineCut = false;
+};
+
+struct FrameInputSettings final {
+    double cameraCutDistance = 10; // metres a view's camera may move in one frame before it counts as a cut; 0 off
+    double teleportDistance = 0;   // metres the owner may move in one frame before it counts as a teleport; 0 off
+    bool detectReattach = true;    // a new parent identity is a discontinuity
+    bool cameraCutDiscontinuity = true; // a Game view cut is also an owner discontinuity (-3)
+};
+
+class LIBERA_RUNTIME_CORE_API FrameInputs final {
+public:
+    // The views whose cameras the package reads (Game first when read), from its __LFX_CAMERA* ports. Empty: the
+    // adapter need not sample cameras. InvalidBinary when a reserved port has the wrong kind or width.
+    static auto cameraViews(const SpawnableHost& host, std::vector<std::string>& views) -> Result;
+    // The package reads the owner transform (an Owner Matrix port, or Post Process screens measured from it).
+    static auto needsOwner(const SpawnableHost& host) -> bool;
+
+    FrameInputSettings settings;
+
+    // Forget everything (a new playback): the next frame only primes the detection.
+    void reset();
+    // Start a new frame. Publishing twice in one frame (for example after a shared queue refused it) writes the same
+    // values both times, cuts and discontinuities included.
+    void beginFrame();
+    void setCamera(std::string_view view, const CameraSample& sample);
+    // The owner's world transform (scale kept) and the identity of what it is attached to (0: nothing).
+    void setOwner(const HostTransform& transform, std::uint64_t parentIdentity);
+    // The game reported a discontinuity (kind >= 0; negative values are clamped to 0).
+    void reportDiscontinuity(std::int32_t kind);
+
+    // Writes the camera views, the Owner Matrix (when the package reads it) and the discontinuity ports. Call after
+    // the setters and before advance.
+    auto publish(SpawnableHost& host) -> Result;
+
+    // What this frame decided (for adapters that mirror it, and tests).
+    auto cut(std::string_view view) const noexcept -> bool;
+    auto discontinuityPublished() const noexcept -> bool { return frameDiscontinuity_; }
+    auto discontinuityKind() const noexcept -> std::int32_t { return report_.kind; }
+
+private:
+    struct View final {
+        std::string name;
+        CameraSample sample;
+        bool sampled = false;     // set this frame
+        bool hasLast = false;
+        HostTransform last{};
+        bool cut = false;
+    };
+    struct Report final {
+        bool pending = false;
+        std::int32_t kind = 0;
+        HostTransform previous{}, next{};
+    };
+    void decide(double unitsPerMetre);
+    void queue(const HostTransform& previous, const HostTransform& next, std::int32_t kind);
+    auto view(std::string_view name) -> View&;
+
+    std::vector<View> views_;
+    HostTransform owner_{};
+    std::uint64_t parent_ = 0;
+    bool hasOwner_ = false;
+    bool primed_ = false;
+    HostTransform lastOwner_{};
+    std::uint64_t lastParent_ = 0;
+    Report report_;
+    bool gameReported_ = false;
+    std::int32_t gameKind_ = 0;
+    bool decided_ = false;
+    bool frameDiscontinuity_ = false;
+};
+
+// Advances once, and again at the same time while the host answers QueueRejected (at most queueRejectedRetries
+// times), calling drain() between attempts as the contract requires.
+template <typename Drain>
+auto advanceRetrying(SpawnableHost& host, double time, double delta, Drain&& drain) -> Result
+{
+    auto result = host.advance(time, delta);
+    for (auto attempt = 0; result == Result::QueueRejected && attempt < queueRejectedRetries; ++attempt)
+    {
+        drain();
+        result = host.advance(time, delta);
+    }
+    return result;
+}
+
+// The GPU emission window of one scope for the step that ends at now (#128 emission end, the rule every adapter
+// shared): births are limited to the part of [max(stepStart, scopeStart), now] before end. open is false once the
+// step starts at or after end; then the scope samples no emission inputs and its pending bursts are dropped.
+struct EmissionWindow final {
+    bool open = false;
+    double seconds = 0;
+};
+LIBERA_RUNTIME_CORE_API auto emissionWindow(double stepStart, double scopeStart, double now, double end) noexcept
+    -> EmissionWindow;
+// Reads scope's emission end from the host: a released child (InvalidHandle) has already ended.
+LIBERA_RUNTIME_CORE_API auto scopeEmissionWindow(const SpawnableHost& host, const SpawnableScope& scope,
+    double stepStart, double scopeStart, double now, EmissionWindow& out) -> Result;
+
+} // namespace liberafx::host

@@ -93,12 +93,10 @@ With the C ABI the same is `libera_spawnable_host_create(bytes, size, maxActiveP
 All three adapters run the same order every frame. Keep it:
 
 1. **Publish inputs** before advancing:
-   - the owner matrix (`setOwnerMatrix`). Effects are authored in metres, X right, Y up, Z forward; tell Core your engine's signed axes and units once with `setCoordinateBasis` instead of converting inside graphs ([Coordinates and units](engine-integration.md#coordinates-and-units));
-   - camera views (view and projection per named view, plus a cut flag when the camera jumps);
-   - owner discontinuity (teleports);
+   - the owner matrix, camera views and owner discontinuities through **`FrameInputs`** (`liberafx/host/LbFrameInputs.h`; C ABI `libera_frame_inputs_*`). Each frame call `beginFrame`, give it each view's camera (`cameraViews` lists the views the package reads) and the owner's transform with the identity of what it hangs from, then `publish`. Core decides camera cuts (your engine's own cut flag, or a jump past `cameraCutDistance`), teleports, re-attachments and game-reported discontinuities, writes the `__LFX_CAMERA*` and `__LFX_DISCONTINUITY*` inputs, and writes the Owner Matrix only when the package reads it. Publishing twice in one frame writes the same values. Effects are authored in metres, X right, Y up, Z forward; tell Core your engine's signed axes and units once with `setCoordinateBasis` instead of converting yourself ([Coordinates and units](engine-integration.md#coordinates-and-units));
    - skeletal poses and morph weights for skinned Point Sets, splines and game points;
    - quality level and time scale (`setHostQuality`, `setTimeScale`).
-2. **Advance** with monotonic, unscaled time and the unscaled frame delta: `advance(time, delta)`. If it returns `QueueRejected`, drain events and retry (the adapters retry up to 16 times).
+2. **Advance** with monotonic, unscaled time and the unscaled frame delta: `advance(time, delta)`. If it returns `QueueRejected`, drain events and advance again at the same time, at most 16 times: `host::advanceRetrying(host, time, delta, drain)` does exactly that. GPU particles take their births from `host::scopeEmissionWindow` (`libera_spawnable_host_emission_window`), which applies each scope's emission end.
 3. **Drain outputs**: `popEvent` (lifecycle, spawns, ends) and `popGameIoEvent` (Output Signals and properties for gameplay code), CPU particle events, statistics.
 4. **Render**: read each scope's particles and draw them (next step). Read the post-process entries if your engine has a post stack.
 5. **Finish**: when the root reports finished, release or return the host to a pool.
@@ -176,6 +174,6 @@ A practical bring-up order: Core tests → play a CPU sprite fixture → owner m
 These parts are not yet shared through Core, so a new adapter has to write them again. They are the first candidates to move into Core:
 
 - **GPU program JSON** (GPU renderer bindings and topology draws) is still parsed by each adapter; render configurations are described by Core. The three built-in adapters still carry their own render configuration readers while they move to `describeRender`.
-- **Camera views** (the per-view property convention and camera-cut detection), **emission-end clamping**, **owner discontinuity**, the **`QueueRejected` retry**, and **draw order and bounds** submission are implemented in each adapter by the same rules.
+- **Draw order and bounds submission** (the sort offsets and the bounds box) is still computed by each adapter. Camera views, owner discontinuities, the `QueueRejected` retry and the emission window are in Core (`FrameInputs`); the three built-in adapters are moving onto it.
 - **Live preview** names the three built-in engines' package-preview capabilities in the editor; a fourth engine cannot use package preview without an editor change. **Live Game** (debugging a running game) exists for Unity and Unreal only, with no shared transport in Core.
 - The Unreal build compiles Core through per-file wrappers. When you add a Core `.cpp`, add its wrapper too (the CMake build alone does not show a missing one); build with `-DLIBERAFX_CXX_STANDARD=20` to catch C++20-only breakage before the Unreal build does.

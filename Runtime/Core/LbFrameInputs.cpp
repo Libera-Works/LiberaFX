@@ -1,0 +1,294 @@
+// #139 per-frame rules shared by every adapter (liberafx/host/LbFrameInputs.h).
+#include "liberafx/host/LbFrameInputs.h"
+
+#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/LbNamedIo.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace liberafx::host {
+
+namespace {
+const std::string cameraPrefix = "__LFX_CAMERA";
+constexpr const char* flagPort = "__LFX_DISCONTINUITY";
+constexpr const char* kindPort = "__LFX_DISCONTINUITY_KIND";
+constexpr const char* previousPort = "__LFX_DISCONTINUITY_PREVIOUS";
+constexpr const char* nextPort = "__LFX_DISCONTINUITY_NEXT";
+
+auto inputProperty(const SpawnablePackageGameIoPort& port, std::uint32_t width) -> bool
+{
+    return port.kind == static_cast<std::uint8_t>(NamedIoKind::InputProperty) && port.width == width;
+}
+
+// A camera port's base name and view ("__LFX_CAMERA_CUT.Minimap" → "__LFX_CAMERA_CUT", "Minimap").
+auto splitCameraPort(const std::string& name, std::string& base, std::string& view) -> bool
+{
+    if (name.compare(0, cameraPrefix.size(), cameraPrefix) != 0) return false;
+    const auto dot = name.find('.');
+    base = name.substr(0, dot);
+    view = dot == std::string::npos ? std::string(gameView) : name.substr(dot + 1);
+    return true;
+}
+
+auto cameraPortWidth(const std::string& base) -> std::uint32_t
+{
+    if (base == cameraPrefix) return 16;
+    if (base == cameraPrefix + "_PROJECTION") return 4;
+    if (base == cameraPrefix + "_VALID" || base == cameraPrefix + "_CUT") return 1;
+    return 0;
+}
+
+auto metresPerUnit(const SpawnableHost& host) -> double
+{
+    const auto units = host.coordinateBasis().unitsPerMetre;
+    return units > 0 ? units : 1.0;
+}
+
+auto distance(const HostTransform& a, const HostTransform& b) -> double
+{
+    const auto x = a[3] - b[3], y = a[7] - b[7], z = a[11] - b[11];
+    return std::sqrt(x * x + y * y + z * z);
+}
+
+auto effectLanes(const SpawnableHost& host, const HostTransform& transform, std::array<double, 16>& lanes) -> Result
+{
+    lanes = transform;
+    return convertCoordinates(host.coordinateBasis(), SpatialValueKind::Transform, false, lanes.data(), lanes.size(),
+        lanes.data());
+}
+} // namespace
+
+auto FrameInputs::cameraViews(const SpawnableHost& host, std::vector<std::string>& views) -> Result
+{
+    views.clear();
+    auto base = std::string{}, view = std::string{};
+    for (const auto& port : host.package().gameIoPorts)
+    {
+        if (!splitCameraPort(port.name, base, view)) continue;
+        const auto width = cameraPortWidth(base);
+        if (width == 0 || !inputProperty(port, width)) return Result::InvalidBinary;
+        if (std::find(views.begin(), views.end(), view) == views.end()) views.push_back(view);
+    }
+    const auto game = std::find(views.begin(), views.end(), gameView);
+    if (game != views.end()) std::rotate(views.begin(), game, game + 1);
+    return Result::Ok;
+}
+
+auto FrameInputs::needsOwner(const SpawnableHost& host) -> bool
+{
+    const auto& ports = host.package().gameIoPorts;
+    return std::any_of(ports.begin(), ports.end(), [](const SpawnablePackageGameIoPort& port) {
+        return port.kind == static_cast<std::uint8_t>(NamedIoKind::OwnerMatrix) ||
+            port.kind == static_cast<std::uint8_t>(NamedIoKind::PostProcess);
+    });
+}
+
+void FrameInputs::reset()
+{
+    const auto keep = settings;
+    *this = FrameInputs{};
+    settings = keep;
+}
+
+void FrameInputs::beginFrame()
+{
+    decided_ = false;
+    frameDiscontinuity_ = false;
+    for (auto& entry : views_)
+    {
+        entry.sampled = false;
+        entry.cut = false;
+    }
+}
+
+auto FrameInputs::view(std::string_view name) -> View&
+{
+    for (auto& entry : views_)
+        if (entry.name == name) return entry;
+    views_.push_back(View{std::string(name)});
+    return views_.back();
+}
+
+void FrameInputs::setCamera(std::string_view name, const CameraSample& sample)
+{
+    auto& entry = view(name);
+    entry.sample = sample;
+    entry.sampled = true;
+}
+
+void FrameInputs::setOwner(const HostTransform& transform, std::uint64_t parentIdentity)
+{
+    owner_ = transform;
+    parent_ = parentIdentity;
+    hasOwner_ = true;
+}
+
+void FrameInputs::reportDiscontinuity(std::int32_t kind)
+{
+    gameReported_ = true;
+    gameKind_ = std::max<std::int32_t>(0, kind);
+}
+
+auto FrameInputs::cut(std::string_view name) const noexcept -> bool
+{
+    for (const auto& entry : views_)
+        if (entry.name == name) return entry.cut;
+    return false;
+}
+
+// Several reports before one publish keep the first previous transform and the latest next transform and kind.
+void FrameInputs::queue(const HostTransform& previous, const HostTransform& next, std::int32_t kind)
+{
+    if (!report_.pending) report_.previous = previous;
+    report_.next = next;
+    report_.kind = kind;
+    report_.pending = true;
+}
+
+// Once per frame: camera cuts and owner discontinuities against the last frame. The first frame only primes.
+void FrameInputs::decide(double metres)
+{
+    if (decided_) return;
+    decided_ = true;
+    for (auto& entry : views_)
+    {
+        const auto valid = entry.sampled && entry.sample.valid;
+        entry.cut = valid && (entry.sample.engineCut ||
+            (settings.cameraCutDistance > 0 && entry.hasLast &&
+                distance(entry.sample.transform, entry.last) / metres > settings.cameraCutDistance));
+        if (entry.cut && settings.cameraCutDiscontinuity && entry.name == gameView && primed_)
+            queue(entry.hasLast ? entry.last : entry.sample.transform, entry.sample.transform,
+                static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
+        entry.hasLast = valid;
+        if (valid) entry.last = entry.sample.transform;
+    }
+    if (hasOwner_)
+    {
+        if (primed_)
+        {
+            // A reattach wins over a teleport found in the same frame.
+            if (settings.detectReattach && parent_ != lastParent_)
+                queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Reattach));
+            else if (settings.teleportDistance > 0 && distance(owner_, lastOwner_) / metres > settings.teleportDistance)
+                queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Teleport));
+        }
+        if (gameReported_) queue(primed_ ? lastOwner_ : owner_, owner_, gameKind_);
+        primed_ = true;
+        lastOwner_ = owner_;
+        lastParent_ = parent_;
+    }
+    else if (gameReported_)
+        queue(report_.pending ? report_.previous : lastOwner_, lastOwner_, gameKind_);
+    gameReported_ = false;
+    frameDiscontinuity_ = report_.pending;
+    report_.pending = false;
+}
+
+auto FrameInputs::publish(SpawnableHost& host) -> Result
+{
+    const auto metres = metresPerUnit(host);
+    decide(metres);
+    auto base = std::string{}, viewName = std::string{};
+    const char* flag = nullptr;
+    const char* kind = nullptr;
+    const char* previous = nullptr;
+    const char* next = nullptr;
+    for (const auto& port : host.package().gameIoPorts)
+    {
+        if (port.name == flagPort || port.name == kindPort)
+        {
+            if (!inputProperty(port, 1)) return Result::InvalidBinary;
+            (port.name == flagPort ? flag : kind) = port.name.c_str();
+            continue;
+        }
+        if (port.name == previousPort || port.name == nextPort)
+        {
+            if (!inputProperty(port, 16)) return Result::InvalidBinary;
+            (port.name == previousPort ? previous : next) = port.name.c_str();
+            continue;
+        }
+        if (!splitCameraPort(port.name, base, viewName)) continue;
+        const auto width = cameraPortWidth(base);
+        if (width == 0 || !inputProperty(port, width)) return Result::InvalidBinary;
+        const View* entry = nullptr;
+        for (const auto& candidate : views_)
+            if (candidate.name == viewName && candidate.sampled) entry = &candidate;
+        const auto valid = entry && entry->sample.valid;
+        auto result = Result::Ok;
+        if (width == 16)
+        {
+            auto lanes = std::array<double, 16>{};
+            if (valid && (result = effectLanes(host, entry->sample.transform, lanes)) != Result::Ok) return result;
+            result = host.setGameProperty(port.name.c_str(), lanes.data(), lanes.size());
+        }
+        else if (width == 4)
+        {
+            // #124: lengths in metres; mode 1 (orthographic) carries a height, mode 0 a vertical angle.
+            auto values = std::array<double, 4>{};
+            if (valid)
+            {
+                const auto& lens = entry->sample.projection;
+                values = {lens[0], lens[0] == 1 ? lens[1] / metres : lens[1], lens[2], lens[3] / metres};
+            }
+            result = host.setGameProperty(port.name.c_str(), values.data(), values.size());
+        }
+        else
+        {
+            const auto value = (base == cameraPrefix + "_VALID" ? valid : valid && entry->cut) ? 1.0 : 0.0;
+            result = host.setGameProperty(port.name.c_str(), &value, 1);
+        }
+        if (result != Result::Ok) return result;
+    }
+
+    if (hasOwner_ && needsOwner(host))
+    {
+        const auto result = host.setOwnerMatrix(owner_.data(), owner_.size());
+        // A forced root no longer reads inputs; without an Owner Matrix port the host still keeps the owner for the
+        // Post Process falloffs and answers NodeNotFound.
+        if (result != Result::Ok && result != Result::NotReady && result != Result::NodeNotFound) return result;
+    }
+
+    if (frameDiscontinuity_)
+    {
+        auto lanes = std::array<double, 16>{};
+        const auto kindValue = static_cast<double>(report_.kind);
+        auto result = kind ? host.setGameProperty(kind, &kindValue, 1) : Result::Ok;
+        if (result == Result::Ok && previous && (result = effectLanes(host, report_.previous, lanes)) == Result::Ok)
+            result = host.setGameProperty(previous, lanes.data(), lanes.size());
+        if (result == Result::Ok && next && (result = effectLanes(host, report_.next, lanes)) == Result::Ok)
+            result = host.setGameProperty(next, lanes.data(), lanes.size());
+        if (result != Result::Ok) return result;
+    }
+    const auto flagValue = frameDiscontinuity_ ? 1.0 : 0.0;
+    return flag ? host.setGameProperty(flag, &flagValue, 1) : Result::Ok;
+}
+
+auto emissionWindow(double stepStart, double scopeStart, double now, double end) noexcept -> EmissionWindow
+{
+    const auto previous = std::max(stepStart, scopeStart);
+    auto window = EmissionWindow{};
+    window.open = previous < end;
+    window.seconds = window.open ? std::max(0.0, std::min(now, end) - previous) : 0.0;
+    return window;
+}
+
+auto scopeEmissionWindow(const SpawnableHost& host, const SpawnableScope& scope, double stepStart, double scopeStart,
+    double now, EmissionWindow& out) -> Result
+{
+    auto end = 0.0;
+    auto result = host.scopeEmissionEnd(scope, end);
+    // A released child whose Stop is still queued has already ended.
+    if (result == Result::InvalidHandle && scope.kind == SpawnableScopeKind::Instance)
+    {
+        end = -std::numeric_limits<double>::infinity();
+        result = Result::Ok;
+    }
+    if (result != Result::Ok) return result;
+    if (std::isnan(end)) return Result::InvalidArgument;
+    out = emissionWindow(stepStart, scopeStart, now, end);
+    return Result::Ok;
+}
+
+} // namespace liberafx::host

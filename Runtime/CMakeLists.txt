@@ -20,6 +20,7 @@ add_library(liberafx_runtime STATIC
     Core/LbJson.cpp
     Core/LbDrawDescription.cpp
     Core/LbDrawDescriptionRibbon.cpp
+    Core/LbFrameInputs.cpp
     Core/LbBuiltinNodes.cpp
     Core/LbBuiltinMathNodes.cpp
     Core/LbBuiltinMatrixNodes.cpp
@@ -114,7 +115,7 @@ if(LIBERAFX_BUILD_INTEROP)
     target_sources(liberafx_native PRIVATE Core/LbInteropParticleFields.cpp)
     target_sources(liberafx_native PRIVATE Core/RenderGraph/LbInteropRenderGraph.cpp)
     target_sources(liberafx_native PRIVATE Core/LbInteropGpuVerification.cpp)
-    target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp Core/LbInteropDrawDescription.cpp)
+    target_sources(liberafx_native PRIVATE Core/LbInteropPackage.cpp Core/LbInteropDrawDescription.cpp Core/LbInteropFrameInputs.cpp)
     target_sources(liberafx_native PRIVATE Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp)
     target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralModel.cpp)
     target_sources(liberafx_native PRIVATE Core/ProceduralModel/LbProceduralPixel.cpp)
@@ -392,6 +393,14 @@ if(LIBERAFX_BUILD_TESTS)
             add_test(NAME liberafx_interop_draw_description_fixture_tests
                 COMMAND liberafx_interop_draw_description_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
         endif()
+        add_executable(liberafx_interop_frame_inputs_tests tests/InteropFrameInputsTests.cpp)
+        target_link_libraries(liberafx_interop_frame_inputs_tests PRIVATE liberafx_native)
+        target_compile_features(liberafx_interop_frame_inputs_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+        add_test(NAME liberafx_interop_frame_inputs_tests COMMAND liberafx_interop_frame_inputs_tests)
+        if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+            add_test(NAME liberafx_interop_frame_inputs_fixture_tests COMMAND liberafx_interop_frame_inputs_tests
+                "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CameraSnowFollow.lfxp")
+        endif()
         add_executable(liberafx_interop_package_info_tests tests/InteropPackageInfoTests.cpp)
         target_link_libraries(liberafx_interop_package_info_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_package_info_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
@@ -446,6 +455,13 @@ if(LIBERAFX_BUILD_TESTS)
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         add_test(NAME liberafx_draw_description_fixture_tests
             COMMAND liberafx_draw_description_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
+    endif()
+    add_executable(liberafx_frame_inputs_tests tests/FrameInputsTests.cpp)
+    target_link_libraries(liberafx_frame_inputs_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_frame_inputs_tests COMMAND liberafx_frame_inputs_tests)
+    if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+        add_test(NAME liberafx_frame_inputs_fixture_tests
+            COMMAND liberafx_frame_inputs_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CameraSnowFollow.lfxp")
     endif()
     add_executable(liberafx_json_tests tests/JsonTests.cpp)
     target_link_libraries(liberafx_json_tests PRIVATE liberafx_runtime)
