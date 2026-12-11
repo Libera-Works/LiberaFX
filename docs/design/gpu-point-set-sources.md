@@ -110,4 +110,4 @@ Per engine:
 ## 7. Progress
 
 - Core, compiler, shaders: done.
-- Engines: see `docs/ENGINE_PARITY_MATRIX.md`.
+- Engines: Unreal, Godot and Unity done (`docs/ENGINE_PARITY_MATRIX.md`); each engine test compares the GPU snapshot region word for word with Core's reference over the same read-back buffers.
