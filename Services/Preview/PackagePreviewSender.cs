@@ -117,7 +117,9 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
 
     public void Sent(CompiledPreviewMessage message)
     {
-        if (message.Kind is CompiledPreviewKind.Program or CompiledPreviewKind.Playback or CompiledPreviewKind.Scene or CompiledPreviewKind.Control)
+        // Control frames (Editor Send) stand outside the frame sequence: engines never record them, so the next
+        // Playback still builds on the last Program, Playback or Scene frame.
+        if (message.Kind is CompiledPreviewKind.Program or CompiledPreviewKind.Playback or CompiledPreviewKind.Scene)
         {
             _lastSent = message.Publication.Sequence;
             _lastTransport = message.Publication;

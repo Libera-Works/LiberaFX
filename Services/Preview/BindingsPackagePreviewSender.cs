@@ -93,8 +93,11 @@ internal sealed class BindingsPackagePreviewSender(string signalControl = "unity
 
     public void Sent(CompiledPreviewMessage message)
     {
+        _signalSequence = message.Publication.SignalRequestSequence;
+        // Control frames stand outside the frame sequence (header sequence 0; Core's cursor never records them), so
+        // the next Playback still builds on the last Program, Playback or Scene frame the engine took.
+        if (message.Kind == CompiledPreviewKind.Control) return;
         _last = message.Publication;
         _loaded = message.Kind != CompiledPreviewKind.CompileError;
-        _signalSequence = message.Publication.SignalRequestSequence;
     }
 }

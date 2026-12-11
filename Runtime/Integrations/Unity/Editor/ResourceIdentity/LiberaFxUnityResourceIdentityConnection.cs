@@ -297,6 +297,8 @@ namespace LiberaFx.Unity
                 try
                 {
                     var changed = preview.Apply(frame, out var sequence, out var error);
+                    if (preview.TakeResyncRequest())
+                        _ = SendResponseAsync(client, "{\"type\":\"resync\"}", stop.Token);
                     if (changed || error != null)
                     {
                         status = error ?? "Connected · Unity is rendering the desktop preview.";

@@ -19,6 +19,9 @@ var _time := 0.0
 var _target := 0.0
 var _finished := false
 var _seeking := false
+# #109 editor tier preview: the editor's tier (-1: none) and the player's own quality_tier before the preview set it.
+var _quality_tier := -1
+var _saved_quality: Variant = null
 var error := ""
 
 
@@ -33,6 +36,11 @@ func initialize(player: Node) -> void:
 func close() -> void:
 	if _owns_player() and _player.call("is_playing"):
 		_player.call("stop")
+	# The preview's tier leaves with it: the player gets its own quality_tier back.
+	if _saved_quality != null and is_instance_valid(_player):
+		_player.set("quality_tier", int(_saved_quality))
+	_saved_quality = null
+	_quality_tier = -1
 	_player = null
 	_package = PackedByteArray()
 	_generation = -1
@@ -72,6 +80,19 @@ func _parse_nonnegative_i64(text: String) -> int:
 	if text.length() == 19 and text > "9223372036854775807":
 		return -1
 	return text.to_int()
+
+
+# Applies the editor's tier to the reserved player (-1 gives the player its own quality_tier back).
+func _apply_quality() -> void:
+	if not is_instance_valid(_player):
+		return
+	if _quality_tier >= 0:
+		if _saved_quality == null:
+			_saved_quality = int(_player.get("quality_tier"))
+		_player.set("quality_tier", _quality_tier)
+	elif _saved_quality != null:
+		_player.set("quality_tier", int(_saved_quality))
+		_saved_quality = null
 
 
 func _fail(message: String, result: int = ERR_INVALID_DATA) -> Dictionary:
@@ -119,8 +140,10 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 			var tier: Variant = control.get("tier")
 			if not (tier is float or tier is int) or float(tier) != floor(float(tier)) or int(tier) < -1 or int(tier) > 4:
 				return _fail("Invalid preview quality tier.")
+			# The editor sends the tier before a program, so the first spawns already see it.
+			_quality_tier = int(tier)
 			if _owns_player():
-				_player.set("quality_tier", int(tier))
+				_apply_quality()
 			return {"result": 0, "resync": false}
 		if control is Dictionary and control.get("type") == "preview_reset" and control.size() == 1:
 			if _owns_player():
@@ -173,6 +196,7 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 			if _player.call("is_playing"):
 				_player.call("stop")
 			ResourceAdapter.bind_resources(_player, resources)
+		_apply_quality()
 		var result: int = _player.call("play_package", package, -1.0)
 		if result != 0:
 			return _fail("Godot rejected the preview package (result %d): %s" % [
@@ -237,7 +261,7 @@ func _consume_signals(payload: PackedByteArray) -> Dictionary:
 				advance_result)
 	_signal_sequence = expected
 	_target = time
-	_sequence = sequence
+	# Control frames stand outside the frame sequence: the next Playback still builds on the last frame.
 	error = ""
 	return {"result": 0, "resync": false, "signals": requests, "sequence": sequence}
 

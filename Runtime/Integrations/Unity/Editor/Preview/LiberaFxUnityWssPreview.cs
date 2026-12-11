@@ -19,10 +19,17 @@ namespace LiberaFx.Unity
         private readonly LiberaFxPreviewClient client = new LiberaFxPreviewClient();
         private double time;
         private double targetTime;
+        // #109/#145: the editor's tier preview, -1 = the project's mapping. Only this preview's effect uses it, and the
+        // editor sends it before a program, so the first spawns already run at it.
+        private int qualityTier = -1;
+        // A frame the sequence cursor could not place: ask the editor once for a fresh program (as Unreal and Godot do).
+        private bool resyncWanted;
+        private bool resyncSent;
 
         internal GameObject PreviewObject => effect ? effect.gameObject : null;
         internal bool IsSeeking => effect && !effect.IsRootFinished && effect.ElapsedTime + 1e-6 < targetTime;
         internal double TargetTime => targetTime;
+        internal int QualityTier => qualityTier;
 
         internal LiberaFxUnityWssPreview()
         {
@@ -51,9 +58,14 @@ namespace LiberaFx.Unity
                     return false;
                 case LiberaFxPreviewOutcome.Applied:
                     break;
+                case LiberaFxPreviewOutcome.Resync:
+                    // Playback that does not build on the frame Unity holds (scene commands are not frames of the sequence).
+                    if (!resyncSent && message.kind == NativePreview.FramePlayback) resyncWanted = true;
+                    return false;
                 default:
                     return false;
             }
+            if (message.kind == NativePreview.FrameProgram) resyncSent = false;
             if (message.kind == NativePreview.FrameScene) return true;
             var target = message.timeSeconds;
             if (target < 0)
@@ -69,6 +81,15 @@ namespace LiberaFx.Unity
             targetTime = target;
             StepTowardTarget();
             acknowledgement = message.kind == NativePreview.FrameProgram ? message.sequence : 0;
+            return true;
+        }
+
+        /// <summary>True once per lost frame sequence: the caller sends {"type":"resync"} to the editor.</summary>
+        internal bool TakeResyncRequest()
+        {
+            if (!resyncWanted) return false;
+            resyncWanted = false;
+            resyncSent = true;
             return true;
         }
 
@@ -91,7 +112,8 @@ namespace LiberaFx.Unity
             {
                 // #109 editor tier preview: -1 returns to the project's quality mapping.
                 if (control.tier < -1 || control.tier > 4) return false;
-                UnityHostQuality.Override = control.tier;
+                qualityTier = control.tier;
+                if (effect) effect.PreviewQualityTier = qualityTier;
                 return true;
             }
             if (control?.type == "unity_preview_signals")
@@ -194,6 +216,7 @@ namespace LiberaFx.Unity
             owner.SetActive(false);
             effect = owner.AddComponent<LiberaFxSpawnableComponent>();
             effect.EffectCameraOverride = viewport.camera;
+            effect.PreviewQualityTier = qualityTier;
             if (effect.ConfigureForSession(package, bindings, true) != NativeResult.Ok)
             {
                 throw new InvalidOperationException("Could not configure Unity preview.");

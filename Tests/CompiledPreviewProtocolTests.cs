@@ -78,6 +78,46 @@ internal static class CompiledPreviewProtocolTests
         catch (NotSupportedException)
         {
         }
+        VerifyEditorSendKeepsPlaybackSequence();
+    }
+
+    // #145: Program -> Editor Send -> Playback. Control frames carry sequence 0 and no engine's cursor records them,
+    // so the Playback after an Editor Send must still build on the Program (Unity rejected it for good otherwise).
+    private static void VerifyEditorSendKeepsPlaybackSequence()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.CreateNode(GraphNodeKind.Float);
+        var snapshot = graph.CreateSnapshot();
+        var signal = Guid.NewGuid();
+        PreviewPublication Publication(long sequence, long sends) =>
+            new(sequence, "send", snapshot, GraphNodeDefinition.All, new(true, sequence, 60, 0, 120, true))
+            {
+                SignalRequests = sends == 0 ? [] : [new(1, signal)],
+                SignalRequestSequence = sends
+            };
+        var package = new PackagePreviewSender();
+        var bindings = new BindingsPackagePreviewSender();
+        foreach (var (name, prepare, sent) in new (string, Func<PreviewPublication, CompiledPreviewMessage?>, Action<CompiledPreviewMessage>)[]
+                 {
+                     ("package", publication => package.Prepare(publication, false), package.Sent),
+                     ("packageWithBindings", publication => bindings.Prepare(publication, false, null), bindings.Sent)
+                 })
+        {
+            var program = prepare(Publication(1, 0))!;
+            Require(program.Kind == CompiledPreviewKind.Program, name + ": the first frame must be a Program.");
+            sent(program);
+            var send = prepare(Publication(2, 1))!;
+            Require(send.Kind == CompiledPreviewKind.Control && U64(send.Bytes, 8) == 0,
+                name + ": Editor Send must be a control frame outside the frame sequence.");
+            sent(send);
+            var playback = prepare(Publication(3, 1))!;
+            Require(playback.Kind == CompiledPreviewKind.Playback && U64(playback.Bytes, 8) == 3 && U64(playback.Bytes, 16) == 1,
+                $"{name}: Playback after Editor Send must build on the Program (base {U64(playback.Bytes, 16)}).");
+            sent(playback);
+            var next = prepare(Publication(4, 1))!;
+            Require(next.Kind == CompiledPreviewKind.Playback && U64(next.Bytes, 16) == 3,
+                name + ": the next Playback must build on the last Playback.");
+        }
     }
 
     public static void RunUnityMappedPackage() => RunWithDispatcher(VerifyUnityMappedPackageAsync(), 210);

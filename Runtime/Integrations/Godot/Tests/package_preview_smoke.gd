@@ -23,8 +23,15 @@ func run() -> void:
 	if not check(identities is Dictionary and identities.has("rootSignalNodeId"),
 			"Root Signal identity is available for Editor Send"):
 		return
+	# #145: the editor's tier arrives before the program, so the first spawns already run at it.
+	var own_tier: int = player.get("quality_tier")
+	var quality := JSON.stringify({"type": "preview_quality", "tier": 0}).to_utf8_buffer()
+	if not check(preview.consume(control_frame(quality))["result"] == 0, "Quality before the program is kept"):
+		return
 	if not check(preview.consume(frame(1, 1, 0, 0.1, package))["result"] == 0 and preview.tick() == 0,
 			"Compiled preview package plays at the editor time"):
+		return
+	if not check(int(player.get("quality_tier")) == 0, "The program starts at the tier sent before it"):
 		return
 	if not check(player.get_node_or_null("LiberaFxRootScope") != null, "Preview rendered the root scene"):
 		return
@@ -46,8 +53,15 @@ func run() -> void:
 			"Editor Send packet dispatches the authored root Signal through the Godot package player: %s" %
 			preview.error):
 		return
+	# #145: Editor Send is a control frame outside the frame sequence; playback still builds on frame 2.
+	var after_send: Dictionary = preview.consume(frame(2, 4, 2, 0.05))
+	if not check(after_send["result"] == 0 and not after_send["resync"] and preview.tick() == 0,
+			"Playback after Editor Send continues from the last frame: %s" % after_send):
+		return
 	preview.close()
 	if not check(not player.is_playing(), "Preview detaches its package"):
+		return
+	if not check(int(player.get("quality_tier")) == own_tier, "Closing the preview gives the player its own tier back"):
 		return
 	# A package that names a Godot resource by res:// path (a mapped Godot export) previews without bindings:
 	# the dock preview loads and binds it. Here the cube identity is swapped for a same-length res:// mesh.
@@ -73,7 +87,7 @@ func run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MESH_PATH))
 	if not check(mapped_ok, "The preview binds the package's res:// resources (%d swapped): %s" % [swapped, mapped_result]):
 		return
-	print("PASS: Godot package preview scene, seek, resync, Editor Send and res:// resources")
+	print("PASS: Godot package preview scene, quality before program, seek, resync, Editor Send then playback and res:// resources")
 	quit(0)
 
 

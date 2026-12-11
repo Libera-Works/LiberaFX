@@ -175,6 +175,8 @@ The Unreal, Unity and Godot code for each of these lives in files named `*PointS
 
 The editor previews effects in a running engine over a local, authenticated WebSocket link (an invitation with a TLS fingerprint; on Windows the editor is discovered through a named pipe). Your engine connects, sends a hello naming its engine `id` and capabilities, and then receives compiled packages and scene commands (asset catalog, thumbnails, parameter deltas). The Godot script `liberafx_live_preview.gd` is the smallest client to read.
 
+Package frames form one sequence: a Playback frame builds on the frame before it, and Core's sequence cursor (`libera_preview_*`) reports anything else as a resync, after which your client sends `{"type":"resync"}` once and waits for a fresh Program. Control frames (Editor Send, `preview_motion`, `preview_quality`, `preview_reset`) carry sequence 0 and stand outside that sequence: do not record them as the last frame. `preview_quality` (`tier` 0 Low … 4 Cinematic, -1 = the engine's own setting) arrives before the Program it applies to; keep it, apply it to the previewed effect when that Program starts, and drop it when the connection closes.
+
 Live preview is optional: an adapter that only plays exported `.lfxp` files is complete. [What stays in the adapter](#known-gaps) lists the engine work a fourth engine still writes itself.
 
 ## Step 9: Live Game {#live-game}

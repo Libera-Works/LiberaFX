@@ -34,6 +34,15 @@ namespace LiberaFx.Unity
         private bool skipUnseenDraws = true;
         [SerializeField, Tooltip("Explicit mapping from this project's Unity quality indices to LIBERA FX tiers. Unmapped levels remain Unknown.")]
         private HostQualityTier[] qualityTierMapping = Array.Empty<HostQualityTier>();
+        // #109/#145: the editor's tier preview for this component only (the editor's preview effect); -1 = the mapping.
+        private int previewQualityTier = -1;
+        internal int PreviewQualityTier
+        {
+            get => previewQualityTier;
+            set => previewQualityTier = value >= 0 && value <= (int)HostQualityTier.Cinematic ? value : -1;
+        }
+        private HostQualitySnapshot ReadHostQuality() =>
+            UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount, previewQualityTier);
 
         private NativeSpawnableHost host;
         public bool UsesPreparedStorage => host != null && host.UsesPreparedStorage;
@@ -291,7 +300,7 @@ namespace LiberaFx.Unity
 
         private PreparedHostOptions PreparedOptions => new PreparedHostOptions {
             capacity = (uint)Math.Min(1024UL, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedHostPool,
-                LiberaFxRuntimeProfile.Tier(UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount)), (ulong)Math.Max(1, preparedHostCapacity))), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
+                LiberaFxRuntimeProfile.Tier(ReadHostQuality()), (ulong)Math.Max(1, preparedHostCapacity))), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
             eventCapacity = (uint)Math.Max(1, eventCapacity), instructionBudget = instructionBudget };
 
         // Call while loading, before actors start casting. Awake also prepares
@@ -318,7 +327,7 @@ namespace LiberaFx.Unity
             {
                 if (!PublishFrameInputs(current)) return;
                 var quality = current.SetHostQuality(
-                    UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount));
+                    ReadHostQuality());
                 if (quality != NativeResult.Ok)
                 {
                     FailPlayback(quality, "Publishing host quality failed: " + quality + ".", current);
@@ -362,7 +371,7 @@ namespace LiberaFx.Unity
                 PreparedNative.libera_spawnable_host_execution_capabilities(current.RuntimeHandle, out var capabilities) == NativeResult.Ok && (capabilities & 1) != 0)
             {
                 if (!PublishFrameInputs(current)) return;
-                var quality = current.SetHostQuality(UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount));
+                var quality = current.SetHostQuality(ReadHostQuality());
                 if (quality != NativeResult.Ok) { FailPlayback(quality, "Publishing host quality failed.", current); return; }
                 if (LiberaFxSharedSimulation.Queue(this, current, realElapsed + frameDelta, frameDelta)) return;
             }
@@ -423,7 +432,7 @@ namespace LiberaFx.Unity
                 return NativeResult.NotReady;
             }
             realElapsed = time;
-            var qualityResult = current.SetHostQuality(UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount));
+            var qualityResult = current.SetHostQuality(ReadHostQuality());
             if (qualityResult != NativeResult.Ok)
             {
                 FailPlayback(qualityResult, "Publishing host quality failed: " + qualityResult + ".", current);
@@ -498,7 +507,7 @@ namespace LiberaFx.Unity
             }
             if (!PublishFrameInputs(current)) return;
             var status = current.SetTimeScale(playRate);
-            if (status == NativeResult.Ok) status = current.SetHostQuality(UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount));
+            if (status == NativeResult.Ok) status = current.SetHostQuality(ReadHostQuality());
             if (status == NativeResult.Ok) status = current.SubmitDebugger(0, debugTime, debugDelta);
             if (status == NativeResult.Ok) { debugPending = debugAdvance = true; debugRetries = 0; }
             else FailPlayback(status, "Could not queue debug Advance: " + status, current);
@@ -591,7 +600,7 @@ namespace LiberaFx.Unity
                     return Report(acquired, "Prepared host acquisition failed.");
                 if (runtimeProfile != null && !LiberaFxRuntimeProfile.SetText(runtimeProfile.text, out var profileError))
                     Debug.LogError("LIBERA FX profile " + runtimeProfile.name + ": " + profileError, this);
-                var profileTier = LiberaFxRuntimeProfile.Tier(UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount));
+                var profileTier = LiberaFxRuntimeProfile.Tier(ReadHostQuality());
                 if (candidate == null) candidate = new NativeSpawnableHost(packageBytes,
                     (uint)Math.Min(uint.MaxValue, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MaxActivePerTemplate, profileTier, (ulong)Math.Max(1, maxActivePerTemplate))),
                     LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MemoryPerTemplateKiB, profileTier, ulong.MaxValue) is var kib && kib != ulong.MaxValue
@@ -636,7 +645,7 @@ namespace LiberaFx.Unity
                 // The first step births the burst: Skeletal Mesh poses and Engine Splines must already be there.
                 NativeInstance.Check(PublishPointSetPoses(current));
                 NativeInstance.Check(current.SetHostQuality(
-                    UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount)));
+                    ReadHostQuality()));
                 var result = NativeResult.QueueRejected;
                 for (var attempt = 0; attempt < 16; ++attempt)
                 {

@@ -47,7 +47,7 @@ A Custom Topology rule graph does not take them: on GPU particles it is rejected
 
 ### Try a tier in the editor
 
-The timeline bar has a **Quality** selector. **Engine** uses the connected engine's own quality setting; choosing a tier makes every connected engine run that tier, so you can watch the effect at Low next to High without touching the game's options.
+The timeline bar has a **Quality** selector. **Engine** uses the connected engine's own quality setting; choosing a tier makes every connected engine run that tier, so you can watch the effect at Low next to High without touching the game's options. The previewed effect runs the tier from its first particles, and the engine returns to the game's quality setting when the editor disconnects.
 
 ## For programmers: platform profiles
 

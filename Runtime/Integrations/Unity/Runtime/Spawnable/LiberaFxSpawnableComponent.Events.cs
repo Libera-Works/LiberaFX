@@ -204,7 +204,7 @@ namespace LiberaFx.Unity
         // #109: the tier GPU Scalability reads, as the CPU nodes read it: a Known tier, otherwise -1 (High).
         private int GpuQualityTier()
         {
-            var snapshot = UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount);
+            var snapshot = ReadHostQuality();
             return snapshot.Availability == HostQualityAvailability.Known ? (int)snapshot.Tier : -1;
         }
 

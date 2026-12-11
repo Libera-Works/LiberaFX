@@ -200,6 +200,13 @@
       "timeoutSeconds": 600,
       "quit": true
     },
+    "LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run": {
+      "env": {
+        "LIBERAFX_QUALITY_FIXTURE_DIR": "{fixtures}/quality"
+      },
+      "timeoutSeconds": 600,
+      "quit": true
+    },
     "LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run": {
       "env": {
         "LIBERAFX_BILLBOARD_FIXTURE": "{fixtures}/billboard/moving-camera.lfxp"

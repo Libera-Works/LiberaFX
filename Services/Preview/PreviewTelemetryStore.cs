@@ -309,6 +309,11 @@ public sealed class PreviewTelemetryStore
             case "preview_reset":
                 if (root.EnumerateObject().Count() != 1) throw new InvalidOperationException("Invalid preview reset.");
                 break;
+            case "preview_quality":
+                // #109 tier preview (#145: it was missing here, so choosing a tier dropped the connection).
+                if (root.EnumerateObject().Count() != 2 || Int(root, "tier") is < -1 or > 4)
+                    throw new InvalidOperationException("Invalid preview quality.");
+                break;
             case "profile_control":
                 if (root.EnumerateObject().Count() != 5 || Int(root, "intervalMs") is < 100 or > 5000)
                     throw new InvalidOperationException("Invalid profile control.");

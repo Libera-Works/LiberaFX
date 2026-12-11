@@ -37,6 +37,8 @@ struct FLiberaEditorConnectionState final
     double lastValueTime = 0;
     double nextFeedback = 0;
     FVector previewMotionOffset = FVector::ZeroVector;
+    // #145: this connection set the editor's tier preview; closing it gives the game its Effects Quality back.
+    bool qualityOverridden = false;
     FString lastTransportStatus;
 };
 
@@ -101,6 +103,7 @@ bool ApplyControl(FLiberaEditorConnectionState& state, const liberafx::liveprevi
             return false;
         }
         SetLiberaQualityOverride(static_cast<int32>(tier));
+        state.qualityOverridden = tier >= 0;
         return true;
     }
     if (type != TEXT("watch_values"))
@@ -301,6 +304,7 @@ void ULiberaEditorConnectionComponent::CloseConnection(bool restoreEffect)
             }
         }
         previous->transport.Stop();
+        if (previous->qualityOverridden) SetLiberaQualityOverride(-1);
     }
     PreviewPackage = nullptr;
     OriginalPackage = nullptr;

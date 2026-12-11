@@ -8,6 +8,7 @@ LIBERARUNTIMEFORUNREAL_API liberafx::Result ReadLiberaQualitySnapshot(
     uint64 frameSerial, liberafx::HostQualitySnapshot& snapshot);
 
 // #109: the editor's tier preview (0 Low … 4 Cinematic) replaces Effects Quality for every effect; -1 clears it.
+// The editor connection that set it clears it when it closes (#145).
 LIBERARUNTIMEFORUNREAL_API void SetLiberaQualityOverride(int32 tier);
 LIBERARUNTIMEFORUNREAL_API int32 GetLiberaQualityOverride();
 

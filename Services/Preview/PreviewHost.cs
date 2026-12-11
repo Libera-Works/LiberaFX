@@ -432,6 +432,15 @@ public sealed class PreviewHost : IDisposable
                 resourceFailed = true;
                 message = CompiledPreviewProtocol.CreateError(publication, ex.Message);
             }
+            // #109/#145: the tier goes out before the frame, so an engine that starts a program while applying it
+            // spawns the first particles at the chosen tier (engines hold it until a program arrives).
+            if (publication.Playback is { } tierPlayback && (tierPlayback.QualityTier != lastQuality ||
+                    message?.Kind == CompiledPreviewKind.Program && tierPlayback.QualityTier >= 0))
+            {
+                var quality = CompiledPreviewProtocol.CreateControl(JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_quality", tier = tierPlayback.QualityTier }));
+                await SendSerializedAsync(socket, client, quality, WebSocketMessageType.Binary, cancellation);
+                lastQuality = tierPlayback.QualityTier;
+            }
             if (message is not null)
             {
                 if (message.Kind == CompiledPreviewKind.Program)
@@ -453,13 +462,6 @@ public sealed class PreviewHost : IDisposable
                 await SendSerializedAsync(socket, client, message.Bytes, WebSocketMessageType.Binary, cancellation);
                 if (withBindings) bindingsPackage.Sent(message);
                 else package.Sent(message);
-            }
-            if (publication.Playback is { } tierPlayback && (tierPlayback.QualityTier != lastQuality ||
-                    message?.Kind == CompiledPreviewKind.Program && tierPlayback.QualityTier >= 0))
-            {
-                var quality = CompiledPreviewProtocol.CreateControl(JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_quality", tier = tierPlayback.QualityTier }));
-                await SendSerializedAsync(socket, client, quality, WebSocketMessageType.Binary, cancellation);
-                lastQuality = tierPlayback.QualityTier;
             }
             if (publication.Playback is { } playback && (playback.Motion != 0 || lastMotion is not null))
             {

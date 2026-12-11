@@ -13,12 +13,13 @@ using LiberaFx.Services.Project;
 using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Main;
 
-internal static class PreviewProtocolTests
+internal static partial class PreviewProtocolTests
 {
     public static void Run()
     {
         VerifyPackageParameterDelta();
         RunWithDispatcher(VerifyUnrealPackagePreviewDoesNotResendProgramAsync());
+        RunWithDispatcher(VerifyQualityBeforeProgramAsync());
         VerifyAutoPlayOnFirstEngine();
     }
 

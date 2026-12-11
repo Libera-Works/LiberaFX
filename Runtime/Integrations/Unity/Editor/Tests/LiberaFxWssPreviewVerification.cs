@@ -1,0 +1,131 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace LiberaFx.Unity.Editor
+{
+    // #145 desktop preview (LiberaFxUnityWssPreview), driven with the editor's frames:
+    // - the tier sent before a program is in effect for the first spawns (AuthoredQuality fails with no tier);
+    // - Editor Send is a control frame outside the frame sequence: Playback after it builds on the Program, and a
+    //   Playback that does not fit asks the editor once for a fresh program;
+    // - the tier belongs to the preview's effect only: a normal component keeps the project's mapping, during the
+    //   preview and after it.
+    public static class LiberaFxWssPreviewVerification
+    {
+        [Serializable] private sealed class QualityIds { public string quality; }
+
+        public static void Run()
+        {
+            var directory = Environment.GetEnvironmentVariable("LIBERAFX_QUALITY_FIXTURE_DIR");
+            Require(Path.IsPathRooted(directory ?? ""), "Set LIBERAFX_QUALITY_FIXTURE_DIR to the compiler-produced quality fixtures.");
+            var ids = JsonUtility.FromJson<QualityIds>(File.ReadAllText(Path.Combine(directory, "AuthoredQuality.json")));
+            var package = File.ReadAllBytes(Path.Combine(directory, "AuthoredQuality.lfxp"));
+            var preview = new LiberaFxUnityWssPreview();
+            try
+            {
+                Require(preview.Apply(Control("{\"type\":\"preview_quality\",\"tier\":2}"), out _, out _) && preview.QualityTier == 2,
+                    "The preview did not keep the tier sent before its program.");
+                Require(preview.Apply(Program(1, package), out var acknowledged, out var diagnostic) && acknowledged == 1,
+                    "The preview did not play the program: " + diagnostic);
+                var effect = preview.PreviewObject.GetComponent<LiberaFxSpawnableComponent>();
+                Require(effect.PreviewQualityTier == 2, "The preview's effect did not take the tier.");
+                Require(Quality(effect, ids) == 1, "The first spawns did not run at the tier sent before the program (High).");
+                Require(NormalComponentQuality(package, ids) == 0,
+                    "A normal component took the preview's tier instead of its project mapping (Low).");
+
+                Require(preview.Apply(Control("{\"type\":\"unity_preview_signals\",\"requests\":[]}"), out _, out _),
+                    "Editor Send was refused.");
+                Require(preview.Apply(Playback(3, 1, 0.05), out _, out _) && !preview.TakeResyncRequest(),
+                    "Playback after Editor Send did not build on the program.");
+                Require(!preview.Apply(Playback(5, 4, 0.1), out _, out _) && preview.TakeResyncRequest() &&
+                    !preview.Apply(Playback(6, 5, 0.1), out _, out _) && !preview.TakeResyncRequest(),
+                    "A Playback that does not fit must ask for a fresh program once.");
+                Require(preview.Apply(Program(7, package), out acknowledged, out _) && acknowledged == 7 &&
+                    preview.Apply(Playback(8, 7, 0.05), out _, out _), "A fresh program did not resume the preview.");
+            }
+            finally
+            {
+                preview.Dispose();
+            }
+            Require(NormalComponentQuality(package, ids) == 0,
+                "After the preview closed, a normal component still ran at the preview's tier.");
+            Debug.Log("PASS WssPreview: tier before program, Editor Send keeps the frame sequence, resync once, tier per preview.");
+        }
+
+        private static double Quality(LiberaFxSpawnableComponent component, QualityIds ids)
+        {
+            Require(component.ReadRootValue(ids.quality, out var value) == NativeResult.Ok, component.LastError);
+            return value.X;
+        }
+
+        // A component with every project quality level mapped to Low.
+        private static double NormalComponentQuality(byte[] bytes, QualityIds ids)
+        {
+            var owner = new GameObject("LIBERA FX normal component beside the preview");
+            owner.SetActive(false);
+            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            try
+            {
+                package.SetPackageBytes(bytes);
+                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                typeof(LiberaFxSpawnableComponent).GetField("qualityTierMapping", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(component, Enumerable.Repeat(HostQualityTier.Low, Math.Max(1, QualitySettings.names.Length)).ToArray());
+                Require(component.ConfigureForSession(package, bindings) == NativeResult.Ok, component.LastError);
+                owner.SetActive(true);
+                Require(component.Play() == NativeResult.Ok, component.LastError);
+                return Quality(component, ids);
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(package);
+                Object.DestroyImmediate(bindings);
+            }
+        }
+
+        private static byte[] Control(string json) => Frame(4, 0, 0, 0, 0, 0, Encoding.UTF8.GetBytes(json));
+
+        private static byte[] Program(ulong sequence, byte[] package)
+        {
+            var metadata = Encoding.UTF8.GetBytes("null");
+            var payload = new byte[8 + metadata.Length + package.Length];
+            Encoding.ASCII.GetBytes("LFXU").CopyTo(payload, 0);
+            BinaryPrimitives.WriteInt32LittleEndian(payload.AsSpan(4), metadata.Length);
+            metadata.CopyTo(payload, 8);
+            package.CopyTo(payload, 8 + metadata.Length);
+            return Frame(1, sequence, 0, 0, 1, 1, payload);
+        }
+
+        private static byte[] Playback(ulong sequence, ulong baseSequence, double time) =>
+            Frame(2, sequence, baseSequence, time, 1, 1, Array.Empty<byte>());
+
+        // The LFXP preview frame header (48 bytes) the editor writes (CompiledPreviewProtocol).
+        private static byte[] Frame(ushort kind, ulong sequence, ulong baseSequence, double time, double rate, uint flags,
+            byte[] payload)
+        {
+            var bytes = new byte[48 + payload.Length];
+            Encoding.ASCII.GetBytes("LFXP").CopyTo(bytes, 0);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), 1);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(6), kind);
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(8), sequence);
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(16), baseSequence);
+            BinaryPrimitives.WriteInt64LittleEndian(bytes.AsSpan(24), BitConverter.DoubleToInt64Bits(time));
+            BinaryPrimitives.WriteInt64LittleEndian(bytes.AsSpan(32), BitConverter.DoubleToInt64Bits(rate));
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(40), flags);
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(44), (uint)payload.Length);
+            payload.CopyTo(bytes, 48);
+            return bytes;
+        }
+
+        private static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+    }
+}
