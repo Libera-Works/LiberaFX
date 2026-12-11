@@ -104,6 +104,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_report_discontinuity(Libera
     return LIBERA_OK;
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_report_jump(
+    LiberaFrameInputsHandle inputs, const double previous[16], const double next[16], int32_t kind)
+{
+    if (!inputs) return LIBERA_INVALID_HANDLE;
+    if (!previous || !next) return LIBERA_INVALID_ARGUMENT;
+    auto from = liberafx::host::HostTransform{}, to = liberafx::host::HostTransform{};
+    std::copy(previous, previous + 16, from.begin());
+    std::copy(next, next + 16, to.begin());
+    inputs->inputs.reportDiscontinuity(from, to, kind);
+    return LIBERA_OK;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_publish(LiberaFrameInputsHandle inputs, LiberaSpawnableHostHandle host)
 {
     if (!inputs) return LIBERA_INVALID_HANDLE;

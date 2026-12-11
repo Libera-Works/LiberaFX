@@ -4,6 +4,7 @@
 
 #include "liberafx/LbCoordinateBasis.h"
 #include "liberafx/LbRuntimeResult.h"
+#include "liberafx/host/LbFrameInputs.h"
 #include "LiberaFxGodotSpawnableDebug.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpu.h"
@@ -39,89 +40,37 @@ using godot::PackedByteArray;
 using godot::PackedFloat64Array;
 using godot::String;
 
-// A host transform as the 16 effect-space lanes the package reads (row-major, column vectors, translation in the
-// 4th column, effect axes and metres): the convention of __LFX_CAMERA, OwnerMatrix and __LFX_DISCONTINUITY_*.
-inline Result effectTransformLanes(const CoordinateBasis& basis, const godot::Transform3D& transform,
-    std::array<double, 16>& lanes)
+// A Godot transform as a Core host transform (row-major, column vectors, Godot axes and units).
+inline auto hostTransform(const godot::Transform3D& transform) -> host::HostTransform
 {
-    lanes = {};
+    auto lanes = host::HostTransform{};
     for (auto row = 0; row < 3; ++row) {
-        for (auto column = 0; column < 3; ++column) {
-            lanes[row * 4 + column] = transform.basis.rows[row][column];
-        }
+        for (auto column = 0; column < 3; ++column) lanes[row * 4 + column] = transform.basis.rows[row][column];
         lanes[row * 4 + 3] = transform.origin[row];
     }
     lanes[15] = 1;
-    return convertCoordinates(basis, SpatialValueKind::Transform, false, lanes.data(), lanes.size(), lanes.data());
+    return lanes;
 }
 
-// Named camera views (#94, docs/design/camera-views.md). Per view the package may declare the world transform
-// (16 lanes, row-major, column vectors), Valid, Projection (mode 0 perspective / 1 orthographic, vertical FOV in
-// radians or orthographic height in metres, aspect, near) and Cut. The Game view uses the base names; another view V
-// appends ".V". resolve(view) returns the camera or null; lastPositions (optional) gives Cut by distance.
-template <typename Resolve>
-inline Result publishLiberaCameraViews(SpawnableHost& host, Resolve&& resolve,
-    std::map<std::string, godot::Vector3>* lastPositions = nullptr, double cutDistance = 10)
+// A camera for Core's frame inputs (#139; camera views #94, docs/design/camera-views.md): its unscaled transform and
+// the Render View's projection (#124: vertical, keep_aspect respected; zeros when it has none). Null: no camera.
+inline auto cameraSample(godot::Camera3D* camera) -> host::CameraSample
 {
-    static const std::string prefix = "__LFX_CAMERA";
-    const auto metres = host.coordinateBasis().unitsPerMetre > 0 ? host.coordinateBasis().unitsPerMetre : 1.0;
-    std::string sampled;
-    bool sampledOnce = false;
-    godot::Camera3D* camera = nullptr;
-    bool cut = false;
-    for (const auto& port : host.package().gameIoPorts) {
-        if (port.name.compare(0, prefix.size(), prefix) != 0) continue;
-        const auto dot = port.name.find('.');
-        const auto base = port.name.substr(0, dot);
-        const auto view = dot == std::string::npos ? std::string("Game") : port.name.substr(dot + 1);
-        const auto width = base == prefix ? 16u : base == prefix + "_PROJECTION" ? 4u : 1u;
-        if (port.kind != static_cast<std::uint8_t>(NamedIoKind::InputProperty) || port.width != width) {
-            return Result::InvalidBinary;
-        }
-        if (!sampledOnce || view != sampled) {
-            sampledOnce = true;
-            sampled = view;
-            camera = resolve(view);
-            cut = false;
-            if (lastPositions) {
-                if (camera) {
-                    const auto position = camera->get_global_transform().origin;
-                    const auto last = lastPositions->find(view);
-                    cut = last != lastPositions->end() && (position - last->second).length() / metres > cutDistance;
-                    (*lastPositions)[view] = position;
-                } else {
-                    lastPositions->erase(view);
-                }
-            }
-        }
-        auto result = Result::Ok;
-        if (base == prefix) {
-            auto lanes = std::array<double, 16>{};
-            if (camera) {
-                const auto converted = effectTransformLanes(host.coordinateBasis(),
-                    camera->get_global_transform().orthonormalized(), lanes);
-                if (converted != Result::Ok) return converted;
-            }
-            result = host.setGameProperty(port.name.c_str(), lanes.data(), lanes.size());
-        } else if (base == prefix + "_PROJECTION") {
-            // #124: the same projection as the Render View (vertical, keep_aspect respected), lengths in metres.
-            auto lens = std::array<double, 4>{};
-            const auto valid = hostProjection(camera, lens);
-            const double values[4] = {valid ? lens[0] : 0.0, valid ? (lens[0] == 1 ? lens[1] / metres : lens[1]) : 0.0,
-                valid ? lens[2] : 0.0, valid ? lens[3] / metres : 0.0};
-            result = host.setGameProperty(port.name.c_str(), values, 4);
-        } else if (base == prefix + "_VALID" || base == prefix + "_CUT") {
-            const auto value = (base == prefix + "_VALID" ? camera != nullptr : cut) ? 1.0 : 0.0;
-            result = host.setGameProperty(port.name.c_str(), &value, 1);
-        }
-        if (result != Result::Ok) return result;
-    }
-    return Result::Ok;
+    auto sample = host::CameraSample{};
+    if (!camera || !camera->is_inside_tree()) return sample;
+    sample.valid = true;
+    sample.transform = hostTransform(camera->get_global_transform().orthonormalized());
+    if (!hostProjection(camera, sample.projection)) sample.projection = {};
+    return sample;
 }
 
+// The Game camera only, without cut detection (debug playback).
 inline Result publishLiberaCurrentCamera(SpawnableHost& host, godot::Camera3D* camera)
 {
-    return publishLiberaCameraViews(host, [camera](const std::string& view) { return view == "Game" ? camera : nullptr; });
+    auto inputs = host::FrameInputs{};
+    inputs.settings.cameraCutDistance = 0;
+    inputs.setCamera(host::gameView, cameraSample(camera));
+    return inputs.publish(host);
 }
 
 // Package-only debug player. Loading is separate from debugger attach:

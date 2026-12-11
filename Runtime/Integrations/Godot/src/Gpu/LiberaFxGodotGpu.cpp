@@ -1,4 +1,5 @@
 // PackageGpuRenderer: creation from a package, attachment, events and the per-frame advance.
+#include "liberafx/host/LbFrameInputs.h"
 #include "LiberaFxGodotGpuSpatial.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotMetaballShaders.h"
@@ -778,7 +779,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     if (host.rootFinished()) {
         return Result::Ok;
     }
-    // Same rule in every engine adapter: births are limited to the part of
+    // Core's rule (host::scopeEmissionWindow, #139): births are limited to the part of
     // [previous, current] before the host emission end; a step that starts at or
     // after it neither samples emission inputs nor emits. Released child scopes
     // whose Stop is still queued are treated as already ended.
@@ -792,15 +793,12 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             std::copy(emitter.containerId.begin(), emitter.containerId.end(), scope.containerId);
             scope.instanceId = emitter.instanceId;
         }
-        auto endTime = 0.0;
-        const auto endResult = host.scopeEmissionEnd(scope, endTime);
-        if (endResult == Result::InvalidHandle && emitter.instanceId != 0)
-            endTime = -std::numeric_limits<double>::infinity();
-        else if (endResult != Result::Ok || std::isnan(endTime))
-            return fail(error, "Could not read GPU scope emission end", endResult == Result::Ok ? Result::InvalidArgument : endResult);
-        const auto previous = std::max(elapsed - delta, emitter.startTime);
-        emitter.emissionOpen = previous < endTime;
-        emitter.emissionSeconds = emitter.emissionOpen ? std::max(0.0, std::min(elapsed, endTime) - previous) : 0.0;
+        auto window = host::EmissionWindow{};
+        const auto endResult = host::scopeEmissionWindow(host, scope, elapsed - delta, emitter.startTime, elapsed, window);
+        if (endResult != Result::Ok)
+            return fail(error, "Could not read GPU scope emission end", endResult);
+        emitter.emissionOpen = window.open;
+        emitter.emissionSeconds = window.seconds;
         if (!emitter.emissionOpen) emitter.pendingBurst = 0;
     }
     for (auto& emitter : impl_->emitters)

@@ -112,6 +112,10 @@ void rules(SpawnableHost& host)
     require(inputs.discontinuityPublished() && inputs.discontinuityKind() == 0);
     frame(21, 20, 8);
     require(!inputs.discontinuityPublished());
+    // A game report with transforms and a camera cut in one frame: the camera cut is the latest.
+    inputs.reportDiscontinuity(at(0, 0, 0), at(1, 0, 0), 3);
+    frame(90, 20, 8);
+    require(inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
     // No camera this frame: no cut, and the next valid sample primes again.
     inputs.beginFrame();
     inputs.setOwner(at(20, 0, 0), 8);
@@ -126,7 +130,7 @@ void rules(SpawnableHost& host)
 
     // QueueRejected retry: an ordinary advance does not need the drain.
     auto drains = 0;
-    require(advanceRetrying(host, 0, 0, [&] { ++drains; }) == Result::Ok && drains == 0);
+    require(advanceRetrying(host, 0, 0, [&] { ++drains; return true; }) == Result::Ok && drains == 0);
 }
 } // namespace
 

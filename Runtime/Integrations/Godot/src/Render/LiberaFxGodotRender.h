@@ -321,6 +321,11 @@ private:
                               bool exiting = false);
     auto currentRibbonCamera() const -> godot::Camera3D*;
 public:
+    // #139: handles the host's queued lifecycle events now (between QueueRejected retries).
+    auto drainEvents(SpawnableHost& host, PackageGpuRenderer* gpu, godot::String& gpuError) -> Result
+    {
+        return handleEvents(host, gpu, gpuError);
+    }
     // #128: the root scope's Render View (Post Process Screens merge into the camera that draws it).
     auto rootRenderView() const -> const godot::String& { return rootRenderView_; }
 private:

@@ -1,6 +1,7 @@
 // Bounds per renderer (docs/design/bounds.md, #133): the package box as an instance's custom AABB.
 #include "LiberaFxGodotBounds.h"
 #include "LiberaFxGodotRenderViews.h"
+#include "liberafx/host/LbDrawPlacement.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/node.hpp>
@@ -34,14 +35,16 @@ auto vector3(const godot::Variant& value, std::array<double, 3>& out) -> bool
     return true;
 }
 
-auto toHost(const CoordinateBasis& coordinates, SpatialValueKind kind, const std::array<double, 3>& value,
-    godot::Vector3& out) -> bool
+auto hostMatrix(const godot::Transform3D& transform) -> host::HostTransform
 {
-    auto converted = std::array<double, 3>{};
-    if (convertCoordinates(coordinates, kind, true, value.data(), value.size(), converted.data()) != Result::Ok) return false;
-    out = godot::Vector3(static_cast<godot::real_t>(converted[0]), static_cast<godot::real_t>(converted[1]),
-        static_cast<godot::real_t>(converted[2]));
-    return true;
+    auto lanes = host::HostTransform{};
+    for (auto row = 0; row < 3; ++row)
+    {
+        for (auto column = 0; column < 3; ++column) lanes[row * 4 + column] = transform.basis.rows[row][column];
+        lanes[row * 4 + 3] = transform.origin[row];
+    }
+    lanes[15] = 1;
+    return lanes;
 }
 
 } // namespace
@@ -98,48 +101,23 @@ auto resolve(const Box& box, const Owner& owner, const godot::Transform3D& insta
         out = measured;
         return true;
     }
-    const auto determinant = instance.basis.determinant();
-    if (!std::isfinite(determinant) || determinant == 0) return false;
-    auto result = measured;
-    if (box.fixed)
-    {
-        // The eight corners in the owner's host space (Camera: world axes at the camera), then in the instance's space.
-        auto center = godot::Vector3{}, extent = godot::Vector3{};
-        if (!toHost(owner.coordinates, SpatialValueKind::Position, box.center, center) ||
-            !toHost(owner.coordinates, SpatialValueKind::Vector, box.extent, extent))
-            return false;
-        extent = extent.abs();
-        const auto camera = box.view == "Game" ? owner.camera : render_views::viewPosition(box.view, nullptr, owner.camera);
-        const auto frame = box.camera ? godot::Transform3D(godot::Basis(), camera) : owner.transform;
-        const auto toInstance = instance.affine_inverse() * frame;
-        for (auto corner = 0; corner < 8; ++corner)
-        {
-            const auto local = center + godot::Vector3((corner & 1) ? extent.x : -extent.x,
-                (corner & 2) ? extent.y : -extent.y, (corner & 4) ? extent.z : -extent.z);
-            const auto point = toInstance.xform(local);
-            if (corner == 0) result = godot::AABB(point, godot::Vector3{});
-            else result.expand_to(point);
-        }
-    }
-    // Padding: metres (host units) on every side, measured along each of the instance's axes.
-    const auto padding = box.padding * owner.coordinates.unitsPerMetre;
-    if (padding > 0)
-    {
-        auto grow = godot::Vector3{};
-        for (auto axis = 0; axis < 3; ++axis)
-        {
-            const auto length = static_cast<double>(instance.basis.get_column(axis).length());
-            if (!(length > 0)) return false;
-            grow[axis] = static_cast<godot::real_t>(padding / length);
-        }
-        result = godot::AABB(result.position - grow, result.size + grow * 2);
-    }
-    for (auto axis = 0; axis < 3; ++axis)
-        if (!std::isfinite(result.position[axis]) || !std::isfinite(result.size[axis]) ||
-            std::abs(result.position[axis]) > std::numeric_limits<godot::real_t>::max() / 4 ||
-            result.size[axis] > std::numeric_limits<godot::real_t>::max() / 4)
-            return false;
-    out = result;
+    // Core's rule (host::resolveBounds, #139).
+    auto bounds = draw::Bounds{};
+    bounds.mode = box.camera ? draw::BoundsMode::Camera : box.fixed ? draw::BoundsMode::Fixed : draw::BoundsMode::Auto;
+    bounds.padding = box.padding;
+    bounds.center = box.center;
+    bounds.extent = box.extent;
+    const auto camera = box.view == "Game" ? owner.camera : render_views::viewPosition(box.view, nullptr, owner.camera);
+    const auto end = measured.position + measured.size;
+    auto result = host::Box{};
+    if (!host::resolveBounds(bounds, owner.coordinates, hostMatrix(owner.transform), {camera.x, camera.y, camera.z},
+            hostMatrix(instance), host::Box{{measured.position.x, measured.position.y, measured.position.z}, {end.x, end.y, end.z}},
+            result))
+        return false;
+    const auto minimum = godot::Vector3(static_cast<godot::real_t>(result.min[0]), static_cast<godot::real_t>(result.min[1]),
+        static_cast<godot::real_t>(result.min[2]));
+    out = godot::AABB(minimum, godot::Vector3(static_cast<godot::real_t>(result.max[0]),
+        static_cast<godot::real_t>(result.max[1]), static_cast<godot::real_t>(result.max[2])) - minimum);
     return true;
 }
 

@@ -170,16 +170,6 @@ int LiberaEffectPlayer::advance(double delta)
         if (result != Result::Ok) {
             return code(result);
         }
-        // Godot has no single built-in Effects Quality tier: the game sets quality_tier; until then it is Unprovided.
-        result = playback_->packageHost->setHostQuality(liberafx::HostQualitySnapshot{
-            qualityTier_ < 0 ? liberafx::HostQualityAvailability::Unprovided : liberafx::HostQualityAvailability::Known,
-            qualityTier_ < 0 ? liberafx::HostQualityTier::Low : static_cast<liberafx::HostQualityTier>(qualityTier_),
-            liberafx::HostQualitySource::HostPolicy,
-            ++hostQualitySerial_
-        });
-        if (result != Result::Ok) {
-            return code(result);
-        }
         result = playback_->packageHost->advance(elapsed, delta);
         return complete_shared(generation, elapsed, result);
     }
@@ -233,6 +223,16 @@ SpawnableHost* LiberaEffectPlayer::shared_host(uint64_t generation, uint64_t rev
 int LiberaEffectPlayer::complete_shared(uint64_t generation, double elapsed, Result result)
 {
     if (!playback_ || generation != playbackGeneration_) { return code(Result::NotReady); }
+    if (result == Result::QueueRejected && playback_->packageHost) {
+        // #139: the event queue was full. Handle the events, then advance again at the same time.
+        const auto delta = std::max(0.0, elapsed - playback_->elapsed);
+        result = host::retryQueueRejected(*playback_->packageHost, elapsed, delta, result, [&] {
+            if (!playback_ || generation != playbackGeneration_ || !playback_->renderer) return false;
+            return playback_->renderer->drainEvents(*playback_->packageHost, playback_->gpu.get(), gpuError_) == Result::Ok &&
+                playback_ && generation == playbackGeneration_;
+        });
+        if (!playback_ || generation != playbackGeneration_) { return code(Result::NotReady); }
+    }
         if (result == Result::Ok) {
             const auto clock = playback_->packageHost->timeSnapshot();
             playback_->elapsed = elapsed;
@@ -413,38 +413,18 @@ int LiberaEffectPlayer::set_preview_offset(const PackedFloat64Array& values)
     const auto result = convertCoordinates(coordinateBasis_, SpatialValueKind::Position, true, lanes.data(), 3, lanes.data());
     if (result != Result::Ok) return code(result);
     previewOffset_ = godot::Vector3(lanes[0], lanes[1], lanes[2]);
-    return code(publishOwnerMatrix(*playback_->packageHost));
+    frameInputs_.setOwner(hostTransform(ownerHostTransform()), ownerParentIdentity());
+    return code(frameInputs_.publish(*playback_->packageHost));
 }
 
-// Owner Matrix (#92): the nearest Node3D ancestor's global transform (the world origin without one), moved
-// by the preview offset in its own frame. Written before every advance; set_owner_matrix is overwritten.
-Result LiberaEffectPlayer::publishOwnerMatrix(SpawnableHost& host) const
+Result LiberaEffectPlayer::publishHostQuality(SpawnableHost& host) const
 {
-    // Post Process Screens (#112) also need the owner: their distance and screen falloffs are measured from it.
-    const auto& ports = host.package().gameIoPorts;
-    const auto hasOwnerPort = std::any_of(ports.begin(), ports.end(), [](const auto& port) {
-        return static_cast<NamedIoKind>(port.kind) == NamedIoKind::OwnerMatrix;
+    return host.setHostQuality(liberafx::HostQualitySnapshot{
+        qualityTier_ < 0 ? liberafx::HostQualityAvailability::Unprovided : liberafx::HostQualityAvailability::Known,
+        qualityTier_ < 0 ? liberafx::HostQualityTier::Low : static_cast<liberafx::HostQualityTier>(qualityTier_),
+        liberafx::HostQualitySource::HostPolicy,
+        ++hostQualitySerial_
     });
-    const auto hasPostProcess = std::any_of(ports.begin(), ports.end(), [](const auto& port) {
-        return static_cast<NamedIoKind>(port.kind) == NamedIoKind::PostProcess;
-    });
-    if (!hasOwnerPort && !hasPostProcess) {
-        return Result::Ok;
-    }
-    const auto owner = ownerHostTransform();
-    double matrix[16]{};
-    for (auto row = 0; row < 3; ++row) {
-        for (auto column = 0; column < 3; ++column) matrix[row * 4 + column] = owner.basis.rows[row][column];
-        matrix[row * 4 + 3] = owner.origin[row];
-    }
-    matrix[15] = 1;
-    const auto result = host.setOwnerMatrix(matrix, 16);
-    // A Forced root no longer reads inputs. Without an Owner Matrix port the host still keeps the owner for the
-    // Post Process falloffs and reports NodeNotFound.
-    if (result == Result::NotReady || (!hasOwnerPort && result == Result::NodeNotFound)) {
-        return Result::Ok;
-    }
-    return result;
 }
 
 godot::Dictionary LiberaEffectPlayer::get_render_stats() const
@@ -483,10 +463,10 @@ void LiberaEffectPlayer::_process(double delta)
         const auto input = updateCurrentCamera(*playback_->packageHost);
         if (input == Result::Ok && std::isfinite(time) && delta >= 0 &&
             shared_world()->queue(*this, playbackGeneration_, time, delta)) { return; }
-        repeatDiscontinuity_ = input == Result::Ok; // advance() publishes this frame again (#128)
+        repeatFrame_ = input == Result::Ok; // advance() publishes this frame again (#128, #139)
     }
     const auto result = advance(delta);
-    repeatDiscontinuity_ = false;
+    repeatFrame_ = false;
     if (cpuPlayback && result != code(Result::Ok)) {
         godot::UtilityFunctions::push_error(
             String("Libera FX CPU package advance failed: ") + String::num_int64(result));
@@ -494,23 +474,39 @@ void LiberaEffectPlayer::_process(double delta)
     }
 }
 
+// Owner Matrix (#92): the nearest Node3D ancestor's global transform (the world origin without one), moved by the
+// preview offset in its own frame; Core writes it only when the package reads it. Written before every advance;
+// set_owner_matrix is overwritten.
 Result LiberaEffectPlayer::updateCurrentCamera(SpawnableHost& host) const
 {
+    if (!repeatFrame_) frameInputs_.beginFrame();
+    frameInputs_.settings.cameraCutDistance = cameraCutDistance_;
+    frameInputs_.settings.teleportDistance = teleportDistance_;
+    frameInputs_.settings.detectReattach = detectReattach_;
+    frameInputs_.settings.cameraCutDiscontinuity = detectCameraCut_;
     auto* camera = gameCamera();
-    auto result = publishLiberaCameraViews(host, [&](const std::string& view) -> Camera3D* {
-        if (view == "Game") return camera;
-        if (view == "Menu" && !menuCameraPath_.is_empty())
-            return godot::Object::cast_to<Camera3D>(get_node_or_null(menuCameraPath_));
-        const auto found = cameraViews_.find(view);
-        return found == cameraViews_.end() ? nullptr : godot::Object::cast_to<Camera3D>(get_node_or_null(found->second));
-    }, &lastViewPositions_, cameraCutDistance_);
+    auto views = std::vector<std::string>{};
+    auto result = host::FrameInputs::cameraViews(host, views);
+    if (result != Result::Ok) return result;
+    frameInputs_.setCamera(host::gameView, cameraSample(camera));
+    for (const auto& view : views) {
+        if (view == host::gameView) continue;
+        auto* viewCamera = static_cast<Camera3D*>(nullptr);
+        if (view == "Menu" && !menuCameraPath_.is_empty()) {
+            viewCamera = godot::Object::cast_to<Camera3D>(get_node_or_null(menuCameraPath_));
+        } else if (const auto found = cameraViews_.find(view); found != cameraViews_.end()) {
+            viewCamera = godot::Object::cast_to<Camera3D>(get_node_or_null(found->second));
+        }
+        frameInputs_.setCamera(view, cameraSample(viewCamera));
+    }
     // #128: a camera an effect maps to a view draws that view (its cull mask gets the view's layer).
     if (!menuCameraPath_.is_empty())
         render_views::map("Menu", godot::Object::cast_to<Camera3D>(get_node_or_null(menuCameraPath_)));
     for (const auto& [view, path] : cameraViews_)
         render_views::map(String::utf8(view.c_str()), godot::Object::cast_to<Camera3D>(get_node_or_null(path)));
-    if (result == Result::Ok) result = publishOwnerMatrix(host);
-    if (result == Result::Ok) result = publishOwnerDiscontinuity(host, camera);
+    frameInputs_.setOwner(hostTransform(ownerHostTransform()), ownerParentIdentity());
+    result = frameInputs_.publish(host);
+    if (result == Result::Ok) result = publishHostQuality(host);
     return result == Result::Ok ? publishPointSetPoses(host) : result;
 }
 

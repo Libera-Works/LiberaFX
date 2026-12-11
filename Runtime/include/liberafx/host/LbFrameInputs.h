@@ -63,11 +63,18 @@ public:
     // Start a new frame. Publishing twice in one frame (for example after a shared queue refused it) writes the same
     // values both times, cuts and discontinuities included.
     void beginFrame();
+    // Give the Game view every frame you have a camera, even when cameraViews does not list it: its cuts are owner
+    // discontinuities. A view not set this frame reads as no camera.
     void setCamera(std::string_view view, const CameraSample& sample);
     // The owner's world transform (scale kept) and the identity of what it is attached to (0: nothing).
     void setOwner(const HostTransform& transform, std::uint64_t parentIdentity);
-    // The game reported a discontinuity (kind >= 0; negative values are clamped to 0).
+    // The game reported a discontinuity (kind >= 0; negative values are clamped to 0): the owner jumped from where
+    // it was last frame to where setOwner puts it this frame.
     void reportDiscontinuity(std::int32_t kind);
+    // The same with the transforms given (host transforms, as setOwner).
+    void reportDiscontinuity(const HostTransform& previous, const HostTransform& next, std::int32_t kind);
+    // Merging: several reports before one publish keep the first previous transform and the latest next transform
+    // and kind, in the order game reports, then reattach or teleport, then the Game view's camera cut.
 
     // Writes the camera views, the Owner Matrix (when the package reads it) and the discontinuity ports. Call after
     // the setters and before advance.
@@ -110,18 +117,24 @@ private:
     bool frameDiscontinuity_ = false;
 };
 
-// Advances once, and again at the same time while the host answers QueueRejected (at most queueRejectedRetries
-// times), calling drain() between attempts as the contract requires.
+// QueueRejected (the event queue is full): drain() the events, then advance again at the same time, at most
+// queueRejectedRetries times. result is the first advance's answer (a shared frame already advanced). drain() returns
+// false to stop retrying (for example when the playback went away while handling events).
 template <typename Drain>
-auto advanceRetrying(SpawnableHost& host, double time, double delta, Drain&& drain) -> Result
+auto retryQueueRejected(SpawnableHost& host, double time, double delta, Result result, Drain&& drain) -> Result
 {
-    auto result = host.advance(time, delta);
     for (auto attempt = 0; result == Result::QueueRejected && attempt < queueRejectedRetries; ++attempt)
     {
-        drain();
+        if (!drain()) return result;
         result = host.advance(time, delta);
     }
     return result;
+}
+// Advances once, with the QueueRejected retry.
+template <typename Drain>
+auto advanceRetrying(SpawnableHost& host, double time, double delta, Drain&& drain) -> Result
+{
+    return retryQueueRejected(host, time, delta, host.advance(time, delta), drain);
 }
 
 // The GPU emission window of one scope for the step that ends at now (#128 emission end, the rule every adapter

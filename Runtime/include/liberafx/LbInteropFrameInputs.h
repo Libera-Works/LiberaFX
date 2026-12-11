@@ -50,6 +50,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_set_owne
     LiberaFrameInputsHandle inputs, const double transform[16], uint64_t parentIdentity);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_report_discontinuity(
     LiberaFrameInputsHandle inputs, int32_t kind);
+/* The same with the owner's transforms before and after the jump given. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_report_jump(
+    LiberaFrameInputsHandle inputs, const double previous[16], const double next[16], int32_t kind);
 /* Writes the camera views, Owner Matrix and discontinuity ports into host. Publishing twice in one frame writes the
    same values. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_publish(

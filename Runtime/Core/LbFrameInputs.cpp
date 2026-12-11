@@ -131,6 +131,11 @@ void FrameInputs::reportDiscontinuity(std::int32_t kind)
     gameKind_ = std::max<std::int32_t>(0, kind);
 }
 
+void FrameInputs::reportDiscontinuity(const HostTransform& previous, const HostTransform& next, std::int32_t kind)
+{
+    queue(previous, next, std::max<std::int32_t>(0, kind));
+}
+
 auto FrameInputs::cut(std::string_view name) const noexcept -> bool
 {
     for (const auto& entry : views_)
@@ -147,41 +152,43 @@ void FrameInputs::queue(const HostTransform& previous, const HostTransform& next
     report_.pending = true;
 }
 
-// Once per frame: camera cuts and owner discontinuities against the last frame. The first frame only primes.
+// Once per frame: game reports, then owner jumps, then camera cuts, against the last frame. The first frame only
+// primes the detection.
 void FrameInputs::decide(double metres)
 {
     if (decided_) return;
     decided_ = true;
+    if (gameReported_)
+    {
+        const auto& next = hasOwner_ ? owner_ : lastOwner_;
+        queue(primed_ ? lastOwner_ : next, next, gameKind_);
+        gameReported_ = false;
+    }
+    if (hasOwner_ && primed_)
+    {
+        // A reattach wins over a teleport found in the same frame.
+        if (settings.detectReattach && parent_ != lastParent_)
+            queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Reattach));
+        else if (settings.teleportDistance > 0 && distance(owner_, lastOwner_) / metres > settings.teleportDistance)
+            queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Teleport));
+    }
     for (auto& entry : views_)
     {
         const auto valid = entry.sampled && entry.sample.valid;
         entry.cut = valid && (entry.sample.engineCut ||
             (settings.cameraCutDistance > 0 && entry.hasLast &&
                 distance(entry.sample.transform, entry.last) / metres > settings.cameraCutDistance));
-        if (entry.cut && settings.cameraCutDiscontinuity && entry.name == gameView && primed_)
-            queue(entry.hasLast ? entry.last : entry.sample.transform, entry.sample.transform,
-                static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
+        if (entry.cut && entry.hasLast && settings.cameraCutDiscontinuity && entry.name == gameView && primed_)
+            queue(entry.last, entry.sample.transform, static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
         entry.hasLast = valid;
         if (valid) entry.last = entry.sample.transform;
     }
     if (hasOwner_)
     {
-        if (primed_)
-        {
-            // A reattach wins over a teleport found in the same frame.
-            if (settings.detectReattach && parent_ != lastParent_)
-                queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Reattach));
-            else if (settings.teleportDistance > 0 && distance(owner_, lastOwner_) / metres > settings.teleportDistance)
-                queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Teleport));
-        }
-        if (gameReported_) queue(primed_ ? lastOwner_ : owner_, owner_, gameKind_);
         primed_ = true;
         lastOwner_ = owner_;
         lastParent_ = parent_;
     }
-    else if (gameReported_)
-        queue(report_.pending ? report_.previous : lastOwner_, lastOwner_, gameKind_);
-    gameReported_ = false;
     frameDiscontinuity_ = report_.pending;
     report_.pending = false;
 }

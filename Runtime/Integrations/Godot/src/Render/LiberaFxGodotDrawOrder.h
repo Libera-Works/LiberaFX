@@ -1,5 +1,6 @@
 #pragma once
 
+#include "liberafx/host/LbDrawPlacement.h"
 #include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/ref.hpp>
@@ -25,7 +26,7 @@ namespace liberafx::godot_adapter::draw_order {
 //   - sorts by that origin (use_aabb_center = false) with sorting offset order x epsilon,
 //   - its Sort Group's Global Order is its materials' render_priority.
 // Culling keeps each draw's true AABB.
-inline constexpr double epsilon = 0.001; // metres, one stack position
+inline constexpr double epsilon = host::sortStackMetres; // metres, one stack position (Core, #139)
 
 struct Key final {
     // Dense rank inside the scope x Framebuffer x Sort Group (the package's target.order).

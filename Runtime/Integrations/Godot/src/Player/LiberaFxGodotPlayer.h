@@ -2,6 +2,7 @@
 // all players' native hosts in one frame. Methods: LiberaFxGodotPlayer.cpp (playback),
 // LiberaFxGodotPlayerGameIo.cpp, LiberaFxGodotPlayerBindings.cpp, LiberaFxGodotPlayerTestHooks.cpp.
 #pragma once
+#include "liberafx/host/LbFrameInputs.h"
 #include "liberafx/host/LbProjectNodes.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include "liberafx/LbCpuParticles.h"
@@ -345,33 +346,20 @@ public:
     void set_point_set_splines(const String& slot, const godot::Array& paths);
     void set_point_set_points(const String& slot, const godot::PackedVector3Array& positions, const godot::PackedColorArray& colors);
 private:
-    Result publishOwnerMatrix(SpawnableHost& host) const;
     // The owner's host transform: the nearest Node3D ancestor's global transform, moved by the preview offset.
     godot::Transform3D ownerHostTransform() const;
+    // What the owner hangs from, for reattach detection (#128): the parent node's instance id.
+    std::uint64_t ownerParentIdentity() const;
     // The camera the Game view and the renderers use: camera_path, else the viewport's current Camera3D.
     Camera3D* gameCamera() const;
-    // #128: detection and the reserved __LFX_DISCONTINUITY* inputs, before every advance (from updateCurrentCamera).
-    Result publishOwnerDiscontinuity(SpawnableHost& host, Camera3D* camera) const;
-    void queueDiscontinuity(const godot::Transform3D& previous, const godot::Transform3D& next, int64_t kind) const;
+    // #139: camera views, the Owner Matrix and owner discontinuities are decided by Core (liberafx/host/LbFrameInputs.h)
+    // from what updateCurrentCamera samples. One frame per _process (or script advance); when the shared queue refuses
+    // a frame, advance() publishes the same frame again (repeatFrame_), cuts and discontinuities included.
+    mutable host::FrameInputs frameInputs_;
+    bool repeatFrame_ = false;
     void resetDiscontinuity();
-    struct OwnerDiscontinuity final {
-        bool pending = false;
-        int64_t kind = 0;
-        godot::Transform3D previous, next;
-    };
-    struct DiscontinuityWatch final {
-        bool primed = false; // false until the first frame was seen: detection is skipped on it
-        godot::ObjectID parent;
-        godot::Transform3D owner;
-        bool hasCamera = false;
-        godot::Transform3D camera;
-    };
-    mutable OwnerDiscontinuity discontinuity_;
-    mutable DiscontinuityWatch discontinuityWatch_;
-    // Set by _process when the shared queue refuses a frame and advance() publishes the same frame again: the flag
-    // already written for this frame is written once more instead of consuming new reports.
-    mutable bool repeatDiscontinuity_ = false;
-    mutable double lastDiscontinuityFlag_ = 0;
+    // The host quality before every advance, shared or not (Godot has no single built-in tier: quality_tier).
+    Result publishHostQuality(SpawnableHost& host) const;
     bool detectReattach_ = true;
     double teleportDistance_ = 0;
     bool detectCameraCut_ = true;
@@ -414,7 +402,7 @@ private:
     TextureBindings textureBindings_;
     MaterialBindings materialBindings_;
     String gpuError_;
-    uint64_t hostQualitySerial_ = 0;
+    mutable uint64_t hostQualitySerial_ = 0;
     int qualityTier_ = -1;
     bool skipUnseenDraws_ = true;
     uint8_t reportedDrops_ = 0; // #109/#128: counters (LbStatistics.h) already warned about
@@ -426,7 +414,6 @@ private:
     NodePath menuCameraPath_;
     double cameraCutDistance_ = 10;
     std::map<std::string, NodePath> cameraViews_;
-    mutable std::map<std::string, godot::Vector3> lastViewPositions_;
     NodePath cameraPath_;
     double gpuSpawnPerSecond_ = 100.0;
     std::uint64_t playbackGeneration_ = 0;
