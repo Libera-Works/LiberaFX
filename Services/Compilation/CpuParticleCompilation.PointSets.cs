@@ -236,7 +236,7 @@ public static partial class CpuParticleCompilation
     private static readonly Guid PointSetOwnerKey = Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5d01");
 
     private static void WritePointSetTable(BinaryWriter writer, PointSetTable table, bool used, bool gpu, GraphNodeSnapshot[] systems,
-        Guid[] ownerRows)
+        Guid[] ownerRows, GraphSnapshot scope)
     {
         if (!used || table.Sets.Count == 0)
         {
@@ -293,6 +293,18 @@ public static partial class CpuParticleCompilation
                     table_.Write(identity.Length);
                     table_.Write(identity);
                 }
+                else if (set.TopologyRoute is { Gpu: true } gpuRoute)
+                {
+                    // 10 GPU Topology Points (#140): u32 points, u32 segments, u8 flags (1: CPU readers, read back).
+                    var system = Gpu.GpuPointSetSources.ParticleSourceById(scope, gpuRoute.System, set.Name);
+                    Gpu.GpuPointSetSources.RequireNoCpuRules(set);
+                    var slots = Gpu.GpuPointSetSources.TopologyPointCapacity(gpuRoute, (int)Gpu.GpuParticleEditorService.ReadState(system).Program.Capacity);
+                    var kept = Math.Min(slots, Gpu.GpuPointSetSources.MaximumPoints);
+                    table_.Write((byte)10);
+                    table_.Write((uint)kept);
+                    table_.Write((uint)kept);
+                    table_.Write((byte)(set.CpuRead ? 1 : 0));
+                }
                 else if (set.TopologyRoute is { } route)
                 {
                     table_.Write((byte)2);
@@ -312,13 +324,22 @@ public static partial class CpuParticleCompilation
                 }
                 else if (set.ParticleSystem is { } name)
                 {
-                    var matches = systems.Where(system => system.Name == name).ToArray();
-                    if (matches.Length != 1)
-                        throw new InvalidDataException(matches.Length == 0
-                            ? $"Point Set '{set.Name}' reads the particles of '{name}', which is not a CPU particle system of this effect."
-                            : $"Point Set '{set.Name}': more than one CPU particle system is named '{name}'. Rename one.");
-                    table_.Write((byte)1);
-                    GuidId(table_, matches[0].Id);
+                    // 1 CPU Particle Points (the system's id), 9 GPU Particle Points (#140: u32 points, u8 flags).
+                    var source = Gpu.GpuPointSetSources.ParticleSource(scope, name, set.Name);
+                    if (Gpu.GpuPointSetSources.IsGpuSystem(source))
+                    {
+                        Gpu.GpuPointSetSources.RequireNoCpuRules(set);
+                        table_.Write((byte)9);
+                        table_.Write((uint)Gpu.GpuPointSetSources.ParticlePoints(source));
+                        table_.Write((byte)(set.CpuRead ? 1 : 0));
+                    }
+                    else
+                    {
+                        if (!systems.Any(system => system.Id == source.Id))
+                            throw new InvalidDataException($"Point Set '{set.Name}' reads the particles of '{name}', which is not a particle system of this effect.");
+                        table_.Write((byte)1);
+                        GuidId(table_, source.Id);
+                    }
                 }
                 else
                 {

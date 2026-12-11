@@ -81,6 +81,9 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     public GpuRenderProgram? RenderGraph { get; init; }
     /// <summary>Bounds (bounds.md §4): GPU renderers are Fixed only, a box in the scope owner's space.</summary>
     public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.GpuDefault;
+    /// <summary>#140: built only for GPU Topology Points (a pointSetPublishes entry names it); never drawn.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PublishOnly { get; init; }
 }
 /// <summary>
 /// W6-3: this program's particles are a World Field source with these tags. The engine reduces them
@@ -92,6 +95,12 @@ public sealed record GpuFieldSource(IReadOnlyList<string> Tags, double Cell, int
 /// One GPU Particle for every engine: its register packets run on the shared interpreter (shader
 /// SDK module GpuParticle) and each sprite's Render Graph on GpuRenderGraph; no per-effect shader.
 /// </summary>
+/// <summary>
+/// One Point Set a GPU particle program publishes (#140, docs/design/gpu-point-set-sources.md): the scope table index
+/// Set, from its particles (Topology = -1) or from its publish-only TopologyDraws[Topology]; Points and Primitives are
+/// the region's capacities (Core's liberafx/LbGpuPointSetSource.h and the engines' snapshot use the same numbers).
+/// </summary>
+public sealed record GpuPointSetPublish(int Set, int Topology, int Points, int Primitives);
 public sealed record GpuProgramDelivery(
     long ProgramSequence, Guid NodeId, string CanonicalJson, GpuExportMetadata Metadata,
     IReadOnlyList<GpuKernelPacket> RegisterKernels,
@@ -109,6 +118,9 @@ public sealed record GpuProgramDelivery(
     /// <summary>Particle Fields this program feeds (field-kinds.md §10.6): gathered on the GPU and read back.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuParticleFieldGather>? ParticleFields { get; init; }
+    /// <summary>#140: Point Sets this program publishes on the GPU (docs/design/gpu-point-set-sources.md).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<GpuPointSetPublish>? PointSetPublishes { get; init; }
 }
 public sealed record GpuExecutableProgram(Guid NodeId, GpuProgramDelivery Delivery);
 /// <summary>How a Fluid 2D plane is drawn: one of the builtin:fluid-* looks and the plane scale. Nothing else.</summary>
@@ -410,6 +422,7 @@ public static class GpuProgramDeliveryService
                     ownedBytes += GpuTopologyBytes(TopologyLayer.ParticleRoute.Decode(draw)!, compiled.Capacity);
                 if (GpuFieldReadback.Tags(item.Node).Count != 0) ownedBytes += GpuFieldReadback.OwnedBytes;
                 ownedBytes += GpuParticleFieldBinding.OwnedBytes(item.Node);
+                ownedBytes += GpuPointSetSources.OwnedBytes(item.Node, compiled.Capacity);
             }
         }
         if (ownedBytes > 256UL * 1024 * 1024)
@@ -501,6 +514,8 @@ public static class GpuProgramDeliveryService
             }
             if (GpuParticleFieldBinding.Resolve(node, delivery.Metadata.CustomAttributes) is { Count: > 0 } particleFields)
                 delivery = delivery with { ParticleFields = particleFields };
+            if (GpuPointSetSources.Deliver(node, delivery.TopologyDraws, compiled.Capacity) is { } published)
+                delivery = delivery with { TopologyDraws = published.Draws, PointSetPublishes = published.Publishes };
             if (flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate"))
                 delivery = delivery with
                 {

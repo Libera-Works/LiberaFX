@@ -27,6 +27,7 @@
     <Compile Include="..\..\Services\Gpu\GpuWorldFieldBinding.cs" Link="Services\GpuWorldFieldBinding.cs" />
     <Compile Include="..\..\Services\Gpu\GpuSdfCollide.cs" Link="Services\GpuSdfCollide.cs" />
     <Compile Include="..\..\Services\Gpu\GpuPointSetBinding.cs" Link="Services\GpuPointSetBinding.cs" />
+    <Compile Include="..\..\Services\Gpu\GpuPointSetSources.cs" Link="Services\GpuPointSetSources.cs" />
     <Compile Include="..\..\Services\Gpu\GpuFieldReadback.cs" Link="Services\GpuFieldReadback.cs" />
     <Compile Include="..\..\Services\Gpu\GpuParticleFieldBinding.cs" Link="Services\GpuParticleFieldBinding.cs" />
     <Compile Include="..\..\Services\Gpu\GpuFluidField.cs" Link="Services\GpuFluidField.cs" />

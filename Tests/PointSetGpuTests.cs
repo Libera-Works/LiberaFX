@@ -291,6 +291,8 @@ internal static class PointSetGpuTests
         File.WriteAllBytes(Path.Combine(directory, "gpu-point-set-attributes.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 Attributes(Graph(ColorSpawn, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id)))));
+        // #140 GPU Point Set sources: Swarm publishes Swarm Points and Swarm Lines; Copy reads them on the GPU, Echo on the CPU.
+        GpuPointSetSourceTests.WriteFixture(directory);
         // Unity binds the GPU Particle node by id.
         File.WriteAllText(Path.Combine(directory, "gpu-point-set.node.txt"),
             graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id.ToString("D"));
@@ -436,7 +438,7 @@ internal static class PointSetGpuTests
     }
 
     // PointSet.lsl in C#: the same words, the same arithmetic.
-    private sealed class Reference(uint[] words)
+    internal sealed class Reference(uint[] words)
     {
         private float Fl(uint index) => F(words[index]);
         private uint Header(uint set)
@@ -669,7 +671,7 @@ internal static class PointSetGpuTests
         }
     }
 
-    private static float F(uint word) => BitConverter.Int32BitsToSingle((int)word);
+    internal static float F(uint word) => BitConverter.Int32BitsToSingle((int)word);
 
     private static void Check(int result)
     {

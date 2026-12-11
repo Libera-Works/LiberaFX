@@ -1,0 +1,73 @@
+using System.Text.Json;
+using LiberaGpu.Core;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Gpu;
+
+namespace LiberaFx.Services.Samples;
+
+// #140 GPU Point Set sources (docs/design/gpu-point-set-sources.md): the test effect behind gpu-point-set-source.lfxp.
+// GPU "Swarm" keeps 16 still particles on a row; Particle Points make them the Point Set "Swarm Points" and Topology
+// Points make the Chain topology "Swarm Chain" through them the line set "Swarm Lines". GPU "Copy" moves particle i onto
+// point i of Swarm Points every frame (one frame late, on the GPU); the CPU system "Echo" is born on Swarm Points (read
+// back, 2-3 frames late).
+public static partial class ParticleSamples
+{
+    public const string GpuPointSetSwarm = "Swarm", GpuPointSetPoints = "Swarm Points", GpuPointSetChain = "Swarm Chain",
+        GpuPointSetLines = "Swarm Lines", GpuPointSetCopy = "Copy";
+    public const int GpuPointSetParticles = 16;
+
+    public static GraphSnapshot GpuPointSetSources()
+    {
+        var root = new Builder();
+        root.Comment("GPU Point Set sources (#140) · GPU Swarm → Particle Points / Topology Points → GPU Copy (GPU, 1 frame) and CPU Echo (readback, 2-3 frames)\n" +
+            "GPU Swarm に 16 個の静止した粒を並べ、Particle Points で Point Set「Swarm Points」、Chain トポロジーを Topology Points で線の Point Set「Swarm Lines」にします。GPU Copy は i 番目の粒を Swarm Points の i 番目の点に毎フレーム移し（GPU、1 フレーム遅れ）、CPU Echo は Swarm Points の点から生まれます（読み戻し、2〜3 フレーム遅れ）。");
+        root.System(false, 0, 30, 1, [1, .6, .2, 1], pointSet: GpuPointSetPoints, pointSetDomain: "vertex", name: "Echo", size: .05);
+        var swarm = root.AddChild("GpuParticle", GpuPointSetSwarm, new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, GpuPointSetParticles)], []),
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(State("swarm", 64, """
+                @Position = float3(particleId * 0.25 - 2, 1, 0);
+                @Velocity = float3(0, 0, 0);
+                @Lifetime = 1000;
+                @Size = float2(0.1, 0.2);
+                @Color = float4(0.2, 0.4, 0.6, 1);
+                """, "@Velocity = float3(0, 0, 0);"), GpuParticleEditorService.Json)));
+        root.SetParameter(swarm, TopologyLayer.ProducerParameter, "string", GpuPointSetSwarm);
+        root.AddChild("GpuParticle", GpuPointSetCopy, new GraphSnapshot([ParticleEmission.Create(Guid.NewGuid(), 0, GpuPointSetParticles)], []),
+            (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(State("copy", GpuPointSetParticles, """
+                @Position = float3(0, -5, 0);
+                @Velocity = float3(0, 0, 0);
+                @Lifetime = 1000;
+                @Size = float2(0.05, 0.05);
+                @Color = float4(1, 1, 1, 1);
+                """, $$"""
+                let at = pointSetSample("{{GpuPointSetPoints}}:vertex", particleId);
+                @Position = pointSetRead("Position", at) + float3(0, 0, 1);
+                @Velocity = float3(0, 0, 0);
+                """), GpuParticleEditorService.Json)));
+
+        var attributes = new Builder();
+        var points = attributes.Add(PointSetTable.ParticlesKind, "Swarm as points", ("system", "string", GpuPointSetSwarm));
+        var pointsOut = attributes.Add(PointSetTable.OutputKind, "Point Set", ("name", "string", GpuPointSetPoints));
+        attributes.Wire(points, pointsOut, "model", "points");
+        var lines = attributes.Add(PointSetTable.TopologyKind, "Chain as lines", ("topology", "string", GpuPointSetChain));
+        var linesOut = attributes.Add(PointSetTable.OutputKind, "Point Set (lines)", ("name", "string", GpuPointSetLines));
+        attributes.Wire(lines, linesOut, "model", "points");
+        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
+        var topology = new Builder();
+        var source = topology.Add("TopologySource", GpuPointSetSwarm, (TopologyLayer.SourceParameter, "string", GpuPointSetSwarm));
+        var rule = topology.Add("TopologyChain", "Birth order", ("maxSegment", "float", 1d));
+        var output = topology.Add("TopologyOutput", GpuPointSetChain, (TopologyLayer.OutputParameter, "string", GpuPointSetChain));
+        topology.Wire(source, rule, TopologyLayer.DrawPort);
+        topology.Wire(rule, output, TopologyLayer.DrawPort);
+        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Topology, out var layer);
+        return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
+
+        static GpuEditorState State(string id, int capacity, string spawnCode, string updateCode)
+        {
+            var spawn = GpuDsl.Compile(spawnCode, "spawn", KernelStage.Spawn);
+            var update = GpuDsl.Compile(updateCode, "update", KernelStage.Update);
+            var program = GpuSamples.CreateEmitter((uint)capacity) with { Id = id, InitialBurst = GpuPointSetParticles, SpawnRate = 0, Kernels = [spawn, update] };
+            return new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
+        }
+    }
+}

@@ -411,6 +411,22 @@ public sealed partial class GraphWorkspaceViewModel
                 LiberaFx.Services.Gpu.GpuFieldReadback.MaximumLatencyFrames, kilobytes, systems);
     }
 
+    // #140: a Particle Points / Topology Points node of GPU particles: GPU readers see the previous frame; CPU readers
+    // (if any) read it back 2-3 frames late. Empty for CPU sources (their readers see the previous frame, as documented).
+    public string PointSetSourceLag(GraphNodeViewModel node)
+    {
+        var source = new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0, node.BaseDefinition.PortType,
+            node.BaseDefinition.PortCategory, Parameters: node.Parameters);
+        var text = LiberaFx.Services.Settings.LocalizationService.Shared;
+        return LiberaFx.Services.Gpu.GpuPointSetSources.Lag(_document._rootSnapshot, source) switch
+        {
+            null => string.Empty,
+            { ReadBack: false } => text.Get("PointSet.Gpu.Lag"),
+            { Kilobytes: var kilobytes } => text.Get("PointSet.Gpu.Readback", LiberaFx.Services.Gpu.GpuPointSetSources.MinimumLatencyFrames,
+                LiberaFx.Services.Gpu.GpuPointSetSources.MaximumLatencyFrames, kilobytes)
+        };
+    }
+
     // #120 §10.6: a Particle Field's lag (and its Local readers'): CPU source 1 frame, GPU source readback 2-3 frames.
     internal static string ParticleFieldLag(GraphSnapshot root, GraphNodeSnapshot gather)
     {

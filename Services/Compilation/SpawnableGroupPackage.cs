@@ -144,6 +144,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         graph = GpuPointSetBinding.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
         // Point Set Count nodes (#101) read the same table by index.
         graph = PointSetCountBinding.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
+        // #140 GPU particle systems and GPU topologies that are Point Set sources publish them on the GPU.
+        graph = GpuPointSetSources.Bind(graph, options?.PointSets ?? PointSetTable.Empty);
         // Tagged GPU particle systems become World Field sources through GPU readback (W6-3).
         graph = GpuFieldReadback.Bind(graph, options?.WorldFields ?? WorldFieldTable.Empty);
         // GPU particle systems that feed Particle Fields gather on the GPU and read the grid back (#120 §10.6).

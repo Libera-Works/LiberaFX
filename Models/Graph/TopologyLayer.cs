@@ -428,7 +428,7 @@ public static class TopologyLayer
         var lowered = LowerBranch(root.Nodes.ToList(), draw, topology, routes[0], fields, pointSets, []);
         var route = ParticleRoute.Decode(lowered)
             ?? throw new InvalidDataException($"Point Set '{pointSet}': topology '{topology}' draws a Ribbon Point List or Point History. Topology Points need particles, a Field or a Point Set as the Source.");
-        if (route.Gpu) throw new InvalidDataException($"Point Set '{pointSet}': topology '{topology}' is built by GPU particles. Topology Points read CPU particles, a Field or a Point Set.");
+        // #140: a topology built by GPU particles is published on the GPU (GpuPointSetSources); CPU readers read it back.
         if (route.PointSet >= 0 && pointSets.Sets[route.PointSet].Name == pointSet)
             throw new InvalidDataException($"Point Set '{pointSet}' is built from its own topology.");
         return route;

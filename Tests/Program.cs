@@ -334,6 +334,12 @@ internal static class Program
             LiberaFx.Tests.MorphColorTests.WriteFixtures(morphColorDirectory);
             return;
         }
+        if (args is ["--gpu-point-set-sources"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.GpuPointSetSourceTests.Run();
+            return;
+        }
         if (args is ["--point-set-fixtures", var pointSetDirectory])
         {
             InitializeIsolatedUi();

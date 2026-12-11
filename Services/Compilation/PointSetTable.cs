@@ -30,6 +30,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public byte[]? AttributeRule { get; init; }
     // #110 Use Frozen: the Point Set LFBK the output froze (bake.md §2.1); the live source is not read.
     public byte[]? Frozen { get; init; }
+    // #140: something on the CPU reads this set (GpuPointSetSources.CpuReads); a GPU source is read back only then.
+    public bool CpuRead { get; init; }
 }
 
 // An attribute lane (Position, Normal, Tangent, UV0, UV1, Color; x..w) mapped to weight 0 at Low and 1 at High.
@@ -303,7 +305,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             if (model.Kind.Value == ParticlesKind)
             {
                 var system = Parameter(model, "system").Trim();
-                if (system.Length == 0) throw new InvalidDataException($"Point Set '{name}': choose the CPU particle system of its Particle Points.");
+                if (system.Length == 0) throw new InvalidDataException($"Point Set '{name}': choose the particle system of its Particle Points.");
                 sets.Add(new PointSetDefinition(name, [], system) { Tags = tags, Weighting = weighting });
                 continue;
             }
@@ -352,6 +354,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                     sets[index] = sets[index] with { TopologyRoute = route };
                 }
         }
+        // #140: GPU sources are read back only when something on the CPU reads them.
+        for (var index = 0; index < sets.Count; index++)
+            sets[index] = sets[index] with { CpuRead = LiberaFx.Services.Gpu.GpuPointSetSources.CpuReads(root, sets, index) };
         return new PointSetTable(sets) { Columns = columns };
     }
 

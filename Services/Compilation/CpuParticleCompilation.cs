@@ -337,7 +337,7 @@ public static partial class CpuParticleCompilation
             }
         }
         world.WriteFields(writer);
-        WritePointSetTable(writer, pointSetTable, pointSets, gpuPointSets, systems, pointSetOwnerRows);
+        WritePointSetTable(writer, pointSetTable, pointSets, gpuPointSets, systems, pointSetOwnerRows, graph);
         world.WriteLocalFields(writer, options?.FieldScopes);
         writer.Flush();
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);

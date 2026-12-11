@@ -100,7 +100,10 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     // Also a World Field node that reads a Local Field (#120): its lag note.
     public bool IsFieldCollect => CollectsField || FieldReadbackSummary.Length > 0;
     public string FieldReadbackSummary => CollectsField ? _workspace.FieldReadbackSummary(this)
-        : BaseDefinition.Kind == GraphWorkspaceViewModel.WorldFieldReadKind ? _workspace.LocalFieldLagSummary(this) : string.Empty;
+        : BaseDefinition.Kind == GraphWorkspaceViewModel.WorldFieldReadKind ? _workspace.LocalFieldLagSummary(this)
+        // #140: Particle Points / Topology Points of GPU particles note how their readers see them.
+        : BaseDefinition.Kind.Value is LiberaFx.Services.Compilation.PointSetTable.ParticlesKind or LiberaFx.Services.Compilation.PointSetTable.TopologyKind
+            ? _workspace.PointSetSourceLag(this) : string.Empty;
     public bool IsPreviewSignal => SignalTimeline.Supports(BaseDefinition.Kind);
     public bool CanSendPreviewSignal => _workspace.CanSendPreviewSignal(this);
     public string PreviewSignalSendHelp => LocalizationService.Shared.Get(CanSendPreviewSignal

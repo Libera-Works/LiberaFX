@@ -23,7 +23,7 @@
   "parameters": [
     {
       "id": "system",
-      "name": "CPU Particle system",
+      "name": "Particle system",
       "displayNameKey": "PointSet.ParticleSystem",
       "type": "string",
       "defaultValue": ""
