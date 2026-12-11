@@ -11,6 +11,8 @@ using LiberaFx.Extensions.Abstractions;
 
 [assembly: InternalsVisibleTo("CommentImageSmokeTests")]
 [assembly: InternalsVisibleTo("ProviderUiChecks")]
+// Live Game window checks: Tests/LiveGameEditorUiTests.cs builds its graphs with Tests/DrawJson.cs (compiler internals).
+[assembly: InternalsVisibleTo("LiveGameEditorChecks")]
 
 namespace LiberaFx.Services.Crash;
 

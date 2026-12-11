@@ -21,8 +21,12 @@ mkdir -p "$out"
 rm -rf -- "${out:?}/data"
 rm -f -- "${out:?}"/*.log "${out:?}/summary.txt" "${out:?}/parallel.txt"
 
-all=$(grep -o '"--[a-z0-9-]*"' Tests/Program.cs | tr -d '"' | sort -u |
-    grep -v "fixture\|save-sample\|godot\|unity\|unreal\|viewer-discovery\|real-rhi\|live-game\|write-authoring\|inspector-plugins-\|breakpoint\|engine-parity\|ui-review\|audit\|crash-report-extension\|regenerate\|past-assets-\|^--shader-sdk$")
+# Suites that take an isolated artifacts directory (run_one passes <data root>/artifacts); the other live-game
+# switches write fixtures for engine runs.
+dir_switches="--live-game-asset-override --live-game-editor-ui"
+all=$( (grep -o '"--[a-z0-9-]*"' Tests/Program.cs | tr -d '"' |
+    grep -v "fixture\|save-sample\|godot\|unity\|unreal\|viewer-discovery\|real-rhi\|live-game\|write-authoring\|inspector-plugins-\|breakpoint\|engine-parity\|ui-review\|audit\|crash-report-extension\|regenerate\|past-assets-\|^--shader-sdk$";
+    printf '%s\n' $dir_switches) | sort -u)
 if [ $# -gt 0 ]; then
   selected=$(printf '%s\n' "$@" | sort -u)
   shader=$(printf '%s\n' "$selected" | grep -c '^--shader-sdk$')
@@ -34,12 +38,17 @@ fi
 
 run_one() {
   local sw=$1 name=${1#--} started=$SECONDS
+  local args=("$sw")
   mkdir -p "$out/data/$name"
-  LIBERAFX_DATA_ROOT="$out/data/$name" timeout 600 "$B" "$sw" < /dev/null > "$out/$name.log" 2>&1
+  case " $dir_switches " in
+    *" $sw "*) mkdir -p "$out/data/$name/artifacts"
+      args+=("$(cygpath -w "$out/data/$name/artifacts" 2>/dev/null || echo "$out/data/$name/artifacts")") ;;
+  esac
+  LIBERAFX_DATA_ROOT="$out/data/$name" timeout 600 "$B" "${args[@]}" < /dev/null > "$out/$name.log" 2>&1
   echo "$? $sw $((SECONDS - started))s"
 }
 export -f run_one
-export out B
+export out B dir_switches
 
 # Suites that drive a real window with OS keyboard messages need the focus: they run one at a time after
 # the parallel pass (a focus change from another suite's window loses their key presses).

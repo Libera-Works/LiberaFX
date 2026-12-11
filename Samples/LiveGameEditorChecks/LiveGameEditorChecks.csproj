@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\LiberaFx.csproj" />
     <Compile Include="..\..\Tests\LiveGameEditorUiTests.cs" Link="LiveGameEditorUiTests.cs" />
+    <Compile Include="..\..\Tests\DrawJson.cs" Link="DrawJson.cs" />
   </ItemGroup>
 </Project>

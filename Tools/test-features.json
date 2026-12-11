@@ -2689,6 +2689,7 @@
         "Runtime/Integrations/Unity/Runtime/LiveGame/**",
         "Runtime/tools/*LiveGameSession*.ps1",
         "Tests/LiveGameEditorUiTests.cs",
+        "Samples/LiveGameEditorChecks/**",
         "Tests/LiveGameDebugDisconnectTests.cs",
         "Tests/LiveGameSessionFixtures.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaLiveGameSessionTests.cpp",
@@ -2711,22 +2712,23 @@
         "Runtime/Integrations/Godot/src/Player/LiberaFxGodotLiveGame.*",
         "Runtime/Integrations/Godot/src/Player/LiberaFxGodotAssetOverride.*",
         "Runtime/Integrations/Godot/Tests/live_game_smoke.gd",
-        "Runtime/Integrations/Godot/Tests/live_game_asset_override_smoke.gd"
+        "Runtime/Integrations/Godot/Tests/live_game_asset_override_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaFxAssetOverrideVerification.cs"
       ],
       "dependsOn": ["live-preview", "execution-debugger"],
       "tests": {
-        "dotnet": ["--live-game-asset-override"],
+        "dotnet": ["--live-game-asset-override", "--live-game-editor-ui"],
         "ctest": ["liberafx_live_game_tests", "liberafx_asset_override_tests", "liberafx_interop_asset_override_tests", "liberafx_minimal_adapter_AssetOverride"],
         "unreal": ["Libera.Runtime.LiveGame.ComponentSession", "Libera.Runtime.LiveGame.AssetOverride"],
         "godot": ["live_game_smoke", "live_game_asset_override_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunPlayModeBatch", "LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunPlayModeBatch", "LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunPlayModeBatch", "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunBatch"]
       },
       "smoke": {
-        "dotnet": ["--live-game-asset-override"],
+        "dotnet": ["--live-game-asset-override", "--live-game-editor-ui"],
         "ctest": ["liberafx_asset_override_tests"],
         "unreal": ["Libera.Runtime.LiveGame.ComponentSession", "Libera.Runtime.LiveGame.AssetOverride"],
         "godot": ["live_game_asset_override_smoke"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch"]
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxLiveGameVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxAssetOverrideVerification.RunBatch"]
       }
     },
     {

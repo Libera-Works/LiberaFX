@@ -27,6 +27,23 @@ internal static class Program
         AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
     }
 
+    // Pumps the UI thread until an async UI suite finishes (or times out), then surfaces its result.
+    private static void RunOnUiThread(Task task, TimeSpan limit, string timeoutMessage)
+    {
+        var frame = new Avalonia.Threading.DispatcherFrame();
+        var timedOut = false;
+        using var timeout = Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+        {
+            timedOut = true;
+            frame.Continue = false;
+        }, limit);
+        _ = task.ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() => frame.Continue = false),
+            TaskScheduler.Default);
+        if (!task.IsCompleted) Avalonia.Threading.Dispatcher.UIThread.PushFrame(frame);
+        if (timedOut) throw new TimeoutException(timeoutMessage);
+        task.GetAwaiter().GetResult();
+    }
+
     [STAThread]
     private static void Main(string[] args)
     {
@@ -581,19 +598,16 @@ internal static class Program
         {
             // #141: needs a fresh liberafx_native (LIBERAFX_NATIVE_TEST_LIBRARY or LIBERAFX_PREVIEW_NATIVE_LIBRARY).
             InitializeIsolatedUi();
-            var task = LiveGameAssetOverrideTests.RunAsync(assetOverrideRoot);
-            var frame = new Avalonia.Threading.DispatcherFrame();
-            var timedOut = false;
-            using var timeout = Avalonia.Threading.DispatcherTimer.RunOnce(() =>
-            {
-                timedOut = true;
-                frame.Continue = false;
-            }, TimeSpan.FromSeconds(90));
-            _ = task.ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() => frame.Continue = false),
-                TaskScheduler.Default);
-            if (!task.IsCompleted) Avalonia.Threading.Dispatcher.UIThread.PushFrame(frame);
-            if (timedOut) throw new TimeoutException("Live game asset override checks timed out.");
-            task.GetAwaiter().GetResult();
+            RunOnUiThread(LiveGameAssetOverrideTests.RunAsync(assetOverrideRoot), TimeSpan.FromSeconds(90),
+                "Live game asset override checks timed out.");
+            return;
+        }
+        if (args is ["--live-game-editor-ui", var liveEditorRoot])
+        {
+            // The Live Game window against an isolated loopback spool (no engine, no native library).
+            InitializeIsolatedUi();
+            RunOnUiThread(LiveGameEditorUiTests.RunAsync(liveEditorRoot), TimeSpan.FromSeconds(45),
+                "Live game editor UI checks timed out.");
             return;
         }
         if (args is ["--live-game-fixtures", var liveFixtureDirectory])
