@@ -70,7 +70,12 @@ public sealed class ShaderBackendRegistry
 
 public sealed record GeneratedShader(IShaderBackend Backend, ShaderModule Module, string Profile, ShaderOutput Output)
 {
-    public string FullPath(string repositoryRoot) => Path.GetFullPath(Path.Combine(repositoryRoot, Backend.PluginRoot, Output.Path));
+    public string FullPath(string repositoryRoot) => FullPath(repositoryRoot, Output.Path);
+    public string FullPath(string repositoryRoot, string outputPath) => Path.GetFullPath(Path.Combine(repositoryRoot, Backend.PluginRoot, outputPath));
+
+    /// <summary>Every generated file of this output: the main file, then its sources.</summary>
+    public IEnumerable<(string Path, string Content)> Files =>
+        Output.Sources.Select(item => (item.Path, item.Content)).Prepend((Output.Path, Output.Content));
 }
 
 /// <summary>Generates every module for every backend that has an output for it.</summary>
@@ -89,7 +94,11 @@ public static class ShaderGenerator
                         if (!backend.Profiles.Contains(profileName))
                             throw new InvalidDataException($"Shader backend '{backend.Id}' cannot emit profile '{profileName}' of '{module.Id}'.");
                         var output = backend.Emit(module, profileName, context);
-                        result.Add(new(backend, module, profileName, output with { Content = output.Content.Replace("\r\n", "\n") }));
+                        result.Add(new(backend, module, profileName, output with
+                        {
+                            Content = output.Content.Replace("\r\n", "\n"),
+                            Sources = [.. output.Sources.Select(item => item with { Content = item.Content.Replace("\r\n", "\n") })]
+                        }));
                     }
         return result;
     }
@@ -110,15 +119,21 @@ public static class ShaderGenerator
                 moduleVersion = item.Module.Version,
                 profile = item.Profile,
                 path = item.Output.Path.Replace('\\', '/'),
+                // Only outputs with sources list them (Godot), so the other manifests stay as they were.
+                sources = item.Output.Sources.Count == 0 ? null : item.Output.Sources.Select(source => source.Path.Replace('\\', '/')),
                 bindings = item.Output.Bindings.Select(binding => new { name = binding.Name, engineName = binding.EngineName, slot = binding.Slot })
             })
-        }, new JsonSerializerOptions { WriteIndented = true }).Replace("\r\n", "\n") + "\n");
+        }, new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        }).Replace("\r\n", "\n") + "\n");
     }
 
     /// <summary>Writes (or, with verify, compares) every output and manifest. Returns stale paths.</summary>
     public static IReadOnlyList<string> Write(string repositoryRoot, IReadOnlyList<GeneratedShader> shaders, bool verify)
     {
-        var files = shaders.Select(item => (Path: item.FullPath(repositoryRoot), item.Output.Content))
+        var files = shaders.SelectMany(item => item.Files.Select(file => (Path: item.FullPath(repositoryRoot, file.Path), file.Content)))
             .Concat(Manifests(shaders).Select(item => (Path: Path.GetFullPath(Path.Combine(repositoryRoot, item.Key)), Content: item.Value)))
             .ToArray();
         var duplicate = files.GroupBy(file => file.Path, StringComparer.OrdinalIgnoreCase).FirstOrDefault(group => group.Count() > 1);

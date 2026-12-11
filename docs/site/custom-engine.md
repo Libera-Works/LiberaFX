@@ -144,7 +144,7 @@ Then draw by renderer kind:
 
 Every runtime shader is a portable module (`Runtime/Shared/Shaders/<Module>/<Module>.shader.json` + `.lsl`, about 30 modules). The converter's `shaders` command turns them into each engine's language through **backends** (`LiberaFx.Shaders.Backends`): Unreal USF, Unity HLSL/compute, Godot GLSL. For your engine you either
 
-- reuse an output that already fits (the HLSL or GLSL outputs are plain shader code with a binding manifest, `LiberaShaders.manifest.json`), or
+- reuse an output that already fits (the HLSL or GLSL outputs are plain shader code with a binding manifest, `LiberaShaders.manifest.json`; the Godot GLSL comes as a C++ header that declares one constant per kernel and a `.cpp` beside it that holds the text, listed under `sources` in the manifest), or
 - write a backend: implement `IShaderBackend` (`LiberaFx.Shaders.Abstractions`), give it an id like `mycompany.myengine`, and load it with `LiberaFxConverter shaders --plugins <dir>`. See `docs/design/shader-sdk.md`.
 
 Your materials then include the generated helpers, the same way the Unity and Godot sprite materials include theirs ([Engine materials](engine-integration.md#engine-materials)).

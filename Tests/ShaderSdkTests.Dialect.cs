@@ -22,7 +22,7 @@ internal static partial class ShaderSdkTests
 
         var module = ShaderModule.Load(Path.Combine(root, DialectFixture));
         var shaders = ShaderGenerator.Generate([module], BuiltInShaderBackends.CreateRegistry());
-        string Of(string profile) => shaders.Single(item => item.Profile == profile).Output.Content;
+        string Of(string profile) => shaders.Single(item => item.Profile == profile).AllText();
         var compute = Of(ShaderProfiles.Compute);
         var material = Of(ShaderProfiles.Material);
         foreach (var text in new[] { compute, material })
@@ -57,7 +57,7 @@ internal static partial class ShaderSdkTests
         var bindings = shaders.Single(item => item.Profile == ShaderProfiles.Compute).Output.Bindings;
         Require(bindings.Select(item => item.Name).SequenceEqual(["Values", "Rows", "Basis", "Flags", "Scale"]) &&
             bindings[0] == new ShaderBinding("Values", "_Values", 0) &&
-            Regex.Matches(compute, @"inline constexpr auto kLbDialect(First|Second) =").Count == 2,
+            Regex.Matches(compute, @"const char\* const kLbDialect(First|Second) =").Count == 2,
             "Bindings of several kernels merge into one list: " + string.Join(", ", bindings));
         var merged = new List<ShaderBinding> { new("A", "_A", 0) };
         ModuleAssembler.MergeBindings(module, merged, [new("A", "_A", 0), new("B", "_B", 1)], "kernel Second");

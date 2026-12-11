@@ -281,7 +281,8 @@
       "name": "Generated Shader SDK outputs inside an engine (drift check)",
       "globs": [
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/**", "Runtime/Integrations/*/**/LiberaShaders.manifest.json*",
-        "Runtime/Integrations/Unity/**/*.compute", "Runtime/Integrations/Godot/src/Gpu/Shaders/**", "Runtime/Integrations/Godot/src/**/*ShaderSource.h"
+        "Runtime/Integrations/Unity/**/*.compute", "Runtime/Integrations/Godot/src/Gpu/Shaders/**", "Runtime/Integrations/Godot/src/**/*ShaderSource.h",
+        "Runtime/Integrations/Godot/src/**/*ShaderSource.cpp"
       ],
       "suites": ["shader-sdk"]
     },

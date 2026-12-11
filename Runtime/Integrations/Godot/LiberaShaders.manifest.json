@@ -9,6 +9,9 @@
       "moduleVersion": 1,
       "profile": "material",
       "path": "src/Gpu/Shaders/LiberaDistortion.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaDistortion.cpp"
+      ],
       "bindings": []
     },
     {
@@ -16,6 +19,9 @@
       "moduleVersion": 1,
       "profile": "material",
       "path": "src/Fluid2D/LiberaFluid2DShading.h",
+      "sources": [
+        "src/Fluid2D/LiberaFluid2DShading.cpp"
+      ],
       "bindings": []
     },
     {
@@ -23,6 +29,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Fluid2D/LiberaFluid2DShaderSource.h",
+      "sources": [
+        "src/Fluid2D/LiberaFluid2DShaderSource.cpp"
+      ],
       "bindings": [
         {
           "name": "Read0",
@@ -116,6 +125,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Fluid3D/LiberaFluid3DVolumeTextureShader.h",
+      "sources": [
+        "src/Fluid3D/LiberaFluid3DVolumeTextureShader.cpp"
+      ],
       "bindings": [
         {
           "name": "Published",
@@ -144,6 +156,9 @@
       "moduleVersion": 2,
       "profile": "raster",
       "path": "src/Fluid3D/LiberaFluid3DVolumeShader.h",
+      "sources": [
+        "src/Fluid3D/LiberaFluid3DVolumeShader.cpp"
+      ],
       "bindings": [
         {
           "name": "Fields",
@@ -212,6 +227,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Fluid3D/LiberaFluid3DShaderSource.h",
+      "sources": [
+        "src/Fluid3D/LiberaFluid3DShaderSource.cpp"
+      ],
       "bindings": [
         {
           "name": "Read0",
@@ -335,6 +353,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuConstraint.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuConstraint.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -478,6 +499,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuFieldGather.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuFieldGather.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -536,6 +560,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuFieldReduce.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuFieldReduce.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -569,6 +596,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuMetaball.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuMetaball.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -652,6 +682,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuModelInstances.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuModelInstances.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -705,6 +738,9 @@
       "moduleVersion": 3,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuParticle.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuParticle.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -838,6 +874,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuRecordedReceipt.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuRecordedReceipt.cpp"
+      ],
       "bindings": [
         {
           "name": "SourceParticles",
@@ -941,6 +980,9 @@
       "moduleVersion": 3,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuRenderGraph.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuRenderGraph.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1014,6 +1056,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuSpriteInstances.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuSpriteInstances.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1082,6 +1127,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopologyCustom.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuTopologyCustom.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1205,6 +1253,9 @@
       "moduleVersion": 1,
       "profile": "raster",
       "path": "src/Gpu/Shaders/LiberaGpuTopologyDraw.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuTopologyDraw.cpp"
+      ],
       "bindings": [
         {
           "name": "Points",
@@ -1288,6 +1339,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopologyPublish.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuTopologyPublish.cpp"
+      ],
       "bindings": [
         {
           "name": "Points",
@@ -1336,6 +1390,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopologyRender.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuTopologyRender.cpp"
+      ],
       "bindings": [
         {
           "name": "Points",
@@ -1399,6 +1456,9 @@
       "moduleVersion": 1,
       "profile": "material",
       "path": "src/Gpu/Shaders/LiberaGpuTopologyStrip.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuTopologyStrip.cpp"
+      ],
       "bindings": []
     },
     {
@@ -1406,6 +1466,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuTopology.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaGpuTopology.cpp"
+      ],
       "bindings": [
         {
           "name": "Particles",
@@ -1549,6 +1612,9 @@
       "moduleVersion": 1,
       "profile": "material",
       "path": "src/Gpu/Shaders/LiberaParticleSprite.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaParticleSprite.cpp"
+      ],
       "bindings": []
     },
     {
@@ -1556,6 +1622,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaPostProcess.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaPostProcess.cpp"
+      ],
       "bindings": [
         {
           "name": "SceneColor",
@@ -1614,6 +1683,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Procedural/LiberaProceduralShaderSource.h",
+      "sources": [
+        "src/Procedural/LiberaProceduralShaderSource.cpp"
+      ],
       "bindings": [
         {
           "name": "Operations",
@@ -1672,6 +1744,9 @@
       "moduleVersion": 1,
       "profile": "material",
       "path": "src/Procedural/LiberaProceduralMaterialShader.h",
+      "sources": [
+        "src/Procedural/LiberaProceduralMaterialShader.cpp"
+      ],
       "bindings": []
     },
     {
@@ -1679,6 +1754,9 @@
       "moduleVersion": 1,
       "profile": "raster",
       "path": "src/Gpu/Shaders/LiberaRenderTargetSprite.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaRenderTargetSprite.cpp"
+      ],
       "bindings": [
         {
           "name": "Instances",
@@ -1772,6 +1850,9 @@
       "moduleVersion": 1,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaSceneDepth.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaSceneDepth.cpp"
+      ],
       "bindings": [
         {
           "name": "Depth",
@@ -1805,6 +1886,9 @@
       "moduleVersion": 1,
       "profile": "material",
       "path": "src/Gpu/Shaders/LiberaSpriteMaterial.h",
+      "sources": [
+        "src/Gpu/Shaders/LiberaSpriteMaterial.cpp"
+      ],
       "bindings": []
     }
   ]

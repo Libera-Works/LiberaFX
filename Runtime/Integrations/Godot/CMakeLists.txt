@@ -86,6 +86,26 @@ add_library(liberafx_godot SHARED
     src/Procedural/LiberaFxGodotProcedural.cpp
     src/Procedural/LiberaFxGodotProceduralMesh.cpp
     src/Procedural/LiberaFxGodotProceduralGpu.cpp)
+# Shader SDK outputs (#143): each generated header only declares its shader texts; the .cpp beside it holds them.
+# The converter lists those .cpp files under "sources" in the Godot shader manifest, so new modules build here too.
+set(LIBERAFX_SHADER_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/LiberaShaders.manifest.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LIBERAFX_SHADER_MANIFEST}")
+file(READ "${LIBERAFX_SHADER_MANIFEST}" LIBERAFX_SHADER_MANIFEST_TEXT)
+string(JSON LIBERAFX_SHADER_COUNT LENGTH "${LIBERAFX_SHADER_MANIFEST_TEXT}" shaders)
+math(EXPR LIBERAFX_SHADER_LAST "${LIBERAFX_SHADER_COUNT} - 1")
+foreach(LIBERAFX_SHADER_INDEX RANGE ${LIBERAFX_SHADER_LAST})
+    string(JSON LIBERAFX_SHADER_SOURCE_COUNT ERROR_VARIABLE LIBERAFX_SHADER_NO_SOURCES
+        LENGTH "${LIBERAFX_SHADER_MANIFEST_TEXT}" shaders ${LIBERAFX_SHADER_INDEX} sources)
+    if(LIBERAFX_SHADER_NO_SOURCES OR LIBERAFX_SHADER_SOURCE_COUNT EQUAL 0)
+        continue()
+    endif()
+    math(EXPR LIBERAFX_SHADER_SOURCE_LAST "${LIBERAFX_SHADER_SOURCE_COUNT} - 1")
+    foreach(LIBERAFX_SHADER_SOURCE_INDEX RANGE ${LIBERAFX_SHADER_SOURCE_LAST})
+        string(JSON LIBERAFX_SHADER_SOURCE GET "${LIBERAFX_SHADER_MANIFEST_TEXT}"
+            shaders ${LIBERAFX_SHADER_INDEX} sources ${LIBERAFX_SHADER_SOURCE_INDEX})
+        target_sources(liberafx_godot PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/${LIBERAFX_SHADER_SOURCE}")
+    endforeach()
+endforeach()
 # The sprite material include ships with the addon (shaders/libera_sprite.gdshaderinc) for user
 # materials; the built-in sprite shaders embed the same text.
 set(LIBERAFX_SPRITE_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/shaders/libera_sprite.gdshaderinc")

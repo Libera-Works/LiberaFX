@@ -117,8 +117,10 @@ public sealed class UnityShaderBackend : BuiltInShaderBackend
 
 /// <summary>
 /// Godot: compute kernels as GLSL 4.50 for RenderingDevice, materials in the
-/// Godot shading language. Both are embedded in a C++ header as raw strings
-/// (one per kernel; a single kernel uses the configured symbol name).
+/// Godot shading language. Each text is a C++ constant (one per kernel; a single
+/// kernel uses the configured symbol name): the header at the configured path
+/// declares them extern, and a generated .cpp beside it holds the raw strings, so
+/// files that include the header do not parse megabytes of shader text.
 /// </summary>
 public sealed class GodotShaderBackend : BuiltInShaderBackend
 {
@@ -130,8 +132,10 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
     {
         var output = OutputOf(module, profile, Id);
         var symbol = output.CppSymbol ?? "source";
-        var text = new StringBuilder().Append(context.Banner(module)).Append('\n').Append("#pragma once\n");
-        text.Append("namespace ").Append(output.CppNamespace ?? throw new InvalidDataException($"Shader module '{module.Id}': Godot outputs need cppNamespace.")).Append(" {\n");
+        var cppNamespace = output.CppNamespace ?? throw new InvalidDataException($"Shader module '{module.Id}': Godot outputs need cppNamespace.");
+        if (!output.Path.EndsWith(".h", StringComparison.Ordinal))
+            throw new InvalidDataException($"Shader module '{module.Id}': the Godot output path must name a .h header.");
+        var sources = new List<(string Symbol, string Text)>();
         var bindings = new List<ShaderBinding>();
         if (profile == ShaderProfiles.Compute)
         {
@@ -140,7 +144,7 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
                 var assembled = ModuleAssembler.Assemble(module, profile, Id, new GlslDialect(material: false), kernel.Name);
                 ModuleAssembler.MergeBindings(module, bindings, assembled.Bindings, "kernel " + kernel.Name);
                 var glsl = $"#version 450\nlayout(local_size_x={kernel.Threads[0]},local_size_y={kernel.Threads[1]},local_size_z={kernel.Threads[2]}) in;\n{assembled.Body}";
-                Raw(text, module.Kernels.Count == 1 ? symbol : symbol + kernel.Name, glsl);
+                sources.Add((module.Kernels.Count == 1 ? symbol : symbol + kernel.Name, glsl));
             }
         }
         else if (profile == ShaderProfiles.Raster)
@@ -151,7 +155,7 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
                 {
                     var assembled = ModuleAssembler.Assemble(module, profile, Id, new GlslDialect(material: false), onlyPass: pass, stage: stage);
                     ModuleAssembler.MergeBindings(module, bindings, assembled.Bindings, $"pass {pass.Name} ({suffix})");
-                    Raw(text, symbol + pass.Name + suffix, "#version 450\n" + assembled.Body);
+                    sources.Add((symbol + pass.Name + suffix, "#version 450\n" + assembled.Body));
                 }
             }
         }
@@ -159,20 +163,34 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
         {
             var assembled = ModuleAssembler.Assemble(module, profile, Id, new GlslDialect(material: true));
             bindings.AddRange(assembled.Bindings);
-            Raw(text, symbol, assembled.Body);
+            sources.Add((symbol, assembled.Body));
         }
+        var sourcePath = output.Path[..^2] + ".cpp";
+        var header = new StringBuilder().Append(context.Banner(module)).Append('\n').Append("#pragma once\n");
+        header.Append("// The text of each constant is in ").Append(System.IO.Path.GetFileName(sourcePath)).Append(", generated with this header.\n");
+        header.Append("namespace ").Append(cppNamespace).Append(" {\n");
+        var text = new StringBuilder().Append(context.Banner(module)).Append('\n');
+        text.Append("#include \"").Append(System.IO.Path.GetFileName(output.Path)).Append("\"\n");
+        text.Append("namespace ").Append(cppNamespace).Append(" {\n");
+        foreach (var (name, content) in sources)
+        {
+            // Header constants carry the kLb prefix so they never collide with engine or game names.
+            var constant = "kLb" + char.ToUpperInvariant(name[0]) + name[1..];
+            header.Append("extern const char* const ").Append(constant).Append(";\n");
+            Raw(text, constant, content);
+        }
+        header.Append("}\n");
         text.Append("}\n");
-        return new(output.Path, text.ToString(), bindings);
+        return new(output.Path, header.ToString(), bindings) { Sources = [new(sourcePath, text.ToString())] };
     }
 
-    private static void Raw(StringBuilder text, string symbol, string content)
+    private static void Raw(StringBuilder text, string constant, string content)
     {
         if (content.Contains(")LFX\"", StringComparison.Ordinal)) throw new InvalidDataException("Shader text contains the raw-string delimiter.");
         // MSVC limits one string literal to 16380 bytes (C2026): emit adjacent raw literals,
         // each ending after a newline, which the compiler concatenates into the same text.
         const int MaximumPiece = 12000;
-        // Header constants carry the kLb prefix so they never collide with engine or game names.
-        text.Append("inline constexpr auto kLb").Append(char.ToUpperInvariant(symbol[0])).Append(symbol, 1, symbol.Length - 1).Append(" =\n");
+        text.Append("const char* const ").Append(constant).Append(" =\n");
         var body = "\n" + content;
         for (var start = 0; start < body.Length;)
         {

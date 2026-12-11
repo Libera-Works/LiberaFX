@@ -49,7 +49,17 @@ public sealed record ShaderEmitContext(string SdkVersion, int ShaderAbi)
 }
 
 /// <summary>One generated file plus how the engine binds each resource and constant.</summary>
-public sealed record ShaderOutput(string Path, string Content, IReadOnlyList<ShaderBinding> Bindings);
+public sealed record ShaderOutput(string Path, string Content, IReadOnlyList<ShaderBinding> Bindings)
+{
+    /// <summary>
+    /// Further files of the same output that the engine build compiles, relative to the plugin root like Path
+    /// (Godot: the .cpp that holds the shader text its header declares). Listed as "sources" in the manifest.
+    /// </summary>
+    public IReadOnlyList<ShaderSourceFile> Sources { get; init; } = [];
+}
+
+/// <summary>A generated file that belongs to a ShaderOutput.</summary>
+public sealed record ShaderSourceFile(string Path, string Content);
 
 /// <summary>Engine-side name of a resource or constant; Slot is a binding index when the engine binds by number (else -1).</summary>
 public sealed record ShaderBinding(string Name, string EngineName, int Slot);
