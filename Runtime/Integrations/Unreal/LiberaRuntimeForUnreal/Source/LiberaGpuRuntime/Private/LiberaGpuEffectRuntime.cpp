@@ -123,8 +123,9 @@ public:
             // W6-2: Ribbon Draws of these particles, from the points the last step built.
             static const FLiberaGpuFlowStep topologyStep{};
             for (const auto& topology : State->Topologies)
-                AddLiberaGpuTopologyDrawPass(graph, view, topology, State->RenderView(view, topologyStep),
-                    output.Texture, output.ViewRect, *State->ProfileName);
+                if (!topology.Draw.bPublishOnly) // #140: built only for Topology Points, never drawn
+                    AddLiberaGpuTopologyDrawPass(graph, view, topology, State->RenderView(view, topologyStep),
+                        output.Texture, output.ViewRect, *State->ProfileName);
         }
         if (State->bFluid2D && State->bFluidVisible && State->FluidOutput)
         {
@@ -743,6 +744,8 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         }
         for (const auto& gather : Effect->GetParticleFields())
             state->ParticleFields.Add(MakeUnique<FLiberaGpuParticleFieldReadback>(gather));
+        for (const auto& publish : Effect->GetPointSetPublishes())
+            state->PointSetPublishes.Add(MakeShared<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>(publish));
     }
     if (State)
     {
@@ -856,6 +859,8 @@ void ULiberaGpuEffectRuntime::Stop()
         });
     }
     State.Reset();
+    PointSetInstalls.Reset();
+    PointSetHandOffs.Reset();
     SpawnCursor = FrameIndex = 0;
     Elapsed = SpawnRemainder = 0;
     PendingBurst = 0;
@@ -939,6 +944,7 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.EmitterTransform = EmitterTransform;
     frame.EffectValues = EffectValues;
     frame.WorldFields = WorldFieldData;
+    frame.PointSets = PointSetInstalls;
     frame.QualityTier = QualityTier;
     SpawnCursor = (SpawnCursor + count) % uint32(State->Capacity);
     auto state = State;

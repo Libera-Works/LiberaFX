@@ -4,6 +4,7 @@
 #include "LiberaGpuSceneDepth.h"
 #include "LiberaGpuPostProcess.h"
 #include "LiberaGpuParticleFieldReadback.h"
+#include "LiberaGpuPointSetPublish.h"
 
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuInterpreterCS, "/LiberaGpu/Private/LiberaGpuInterpreter.usf", "Simulate", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaSceneDepthLinearizeCS, "/LiberaGpu/Private/LiberaSceneDepth.usf", "Linearize", SF_Compute);
@@ -44,6 +45,13 @@ IMPLEMENT_GLOBAL_SHADER(FLiberaGpuTopologyDrawPS, "/LiberaGpu/Private/LiberaGpuT
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuFieldReduceCS, "/LiberaGpu/Private/LiberaGpuFieldReduce.usf", "Reduce", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuFieldGatherClearCS, "/LiberaGpu/Private/LiberaGpuFieldGather.usf", "Clear", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuFieldGatherCS, "/LiberaGpu/Private/LiberaGpuFieldGather.usf", "Gather", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuPointSetParticlesCountCS, "/LiberaGpu/Private/LiberaGpuPointSetParticles.usf", "Count", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuPointSetParticlesScanCS, "/LiberaGpu/Private/LiberaGpuPointSetParticles.usf", "Scan", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuPointSetParticlesWriteCS, "/LiberaGpu/Private/LiberaGpuPointSetParticles.usf", "Write", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuPointSetTopologyCountCS, "/LiberaGpu/Private/LiberaGpuPointSetTopology.usf", "Count", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuPointSetTopologyScanCS, "/LiberaGpu/Private/LiberaGpuPointSetTopology.usf", "Scan", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuPointSetTopologyWriteCS, "/LiberaGpu/Private/LiberaGpuPointSetTopology.usf", "Write", SF_Compute);
+IMPLEMENT_GLOBAL_SHADER(FLiberaGpuPointSetInstallCS, "/LiberaGpu/Private/LiberaGpuPointSetInstall.usf", "Install", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DClearCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "Clear", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DInitializeWaterCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "InitializeWater", SF_Compute);
 IMPLEMENT_GLOBAL_SHADER(FLiberaFluid3DAdvectVelocityCS, "/LiberaGpu/Private/LiberaFluid3D.usf", "AdvectVelocity", SF_Compute);

@@ -3,6 +3,7 @@
 #pragma once
 #include "LiberaGpuFluid3D.h"
 #include "LiberaGpuSceneDepth.h"
+#include "LiberaGpuPointSetPublish.h"
 
 inline uint32 ComponentPacketWord(const TArray<uint8>& bytes, int32 offset)
 {
@@ -25,6 +26,8 @@ struct FLiberaGpuFrame
     // #128 the gpu-particle Owner Discontinuity rows (FieldMappings rows 16-21): 0 (Happened, Kind, Distance, 0), 1 (Offset, 0), 2-5 the Delta Matrix rows.
     FLiberaGpuEffectValues EffectValues;
     TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFields;
+    // #140: the GPU Point Set sources of the scope, installed into WorldFields before the step.
+    TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSets;
 };
 
 inline bool IsFiniteAffineDrawTransform(const FMatrix44f& matrix)
@@ -337,6 +340,12 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TUniquePtr<FLiberaGpuFluidFieldReadback> FluidField;
     // Particle Field (#120): one gather + readback per Field this program's particles feed.
     TArray<TUniquePtr<FLiberaGpuParticleFieldReadback>> ParticleFields;
+    // #140: the Point Sets this program publishes (pointSetPublishes, in order); shared with the readers of its scope.
+    TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSetPublishes;
+    // #140 render thread: records every publish's snapshot from the particles of the last step and the topologies it
+    // built; the particle lease is kept in `leases` until the graph executes.
+    void AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBack,
+        TArray<TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>>& leases);
     // Fluid 3D (docs/design/fluid-3d.md); null for particles and Fluid 2D.
     TUniquePtr<FLiberaGpuFluid3D> Volume;
     bool bCanonicalSimulation = false;

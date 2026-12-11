@@ -522,6 +522,10 @@ public:
     // Valid until the next native advance. Bound in effect world: set each consumer's Draw Matrix in a copy
     // (liberafx/LbWorldFieldPack.h) before uploading it (#92).
     ELiberaRuntimeResult ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, const uint32*& words, int32& count) const;
+    // #140 GPU Point Set sources: whether a CPU reader of the scope reads Point Set `set` (false when the scope has no CPU
+    // world), and a read-back region (gpu_point_set::regionWords words) handed to the CPU readers from the next advance.
+    ELiberaRuntimeResult ReadGpuPointSetReadBack(FGuid containerId, int64 instanceId, uint32 set, bool& wanted) const;
+    ELiberaRuntimeResult SetGpuPointSet(FGuid containerId, int64 instanceId, uint32 set, const uint32* words, int32 count);
     // W6-3: GPU particle system `source` as a World Field source (points: effect-space xyz triples,
     // one id each). Empty tags remove it. Whether a Field took it in the last native advance.
     ELiberaRuntimeResult SetGpuFieldSource(uint32 source, const TArray<FString>& tags, const TArray<double>& points, const TArray<uint64>& ids);

@@ -114,6 +114,7 @@ FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
         for (const auto& row : *source.drawMatrix) draw.DrawRows.Add(LiberaGpuGuid(row));
     if (source.renderGraph)
         draw.RenderPacket = TArray<uint8>(source.renderGraph->packet.data(), static_cast<int32>(source.renderGraph->packet.size()));
+    draw.bPublishOnly = source.publishOnly;
     return draw;
 }
 }
@@ -291,6 +292,28 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
         gather.CustomWidth = static_cast<int32>(field.customWidth);
         newParticleFields.Add(gather);
     }
+    // #140: Core checked the capacities against the program; the snapshot walks exactly the buffers the runtime builds.
+    auto newPointSetPublishes = TArray<FLiberaGpuPointSetPublishDesc>{};
+    for (const auto& publish : program.pointSetPublishes)
+    {
+        auto desc = FLiberaGpuPointSetPublishDesc{};
+        desc.Set = publish.set;
+        desc.Topology = publish.topology == lbgpu::kLbNoTopologyDraw ? -1 : static_cast<int32>(publish.topology);
+        desc.Points = publish.points;
+        desc.Primitives = publish.primitives;
+        desc.Slots = publish.slots;
+        desc.RegionWords = publish.regionWords;
+        desc.ScratchWords = publish.scratchWords;
+        const auto slots = desc.Topology < 0 ? program.capacity
+            : newTopologyDraws.IsValidIndex(desc.Topology) && newTopologyDraws[desc.Topology].bPublishOnly
+                ? FMath::Max(newTopologyDraws[desc.Topology].PointCapacity(static_cast<int32>(program.capacity)), 2u) : 0u;
+        if (slots == 0 || slots != desc.Slots || desc.RegionWords == 0)
+        {
+            error = TEXT("GPU Point Set publish does not match its particles or publish-only topology.");
+            return false;
+        }
+        newPointSetPublishes.Add(desc);
+    }
     auto newConstraints = FLiberaGpuConstraints{};
     if (program.constraints)
     {
@@ -322,6 +345,7 @@ bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& 
     TopologyDraws = MoveTemp(newTopologyDraws);
     FieldSource = LiberaGpuFieldSourceFrom(program.fieldSource);
     ParticleFields = MoveTemp(newParticleFields);
+    PointSetPublishes = MoveTemp(newPointSetPublishes);
     Constraints = newConstraints;
     error.Reset();
     return true;

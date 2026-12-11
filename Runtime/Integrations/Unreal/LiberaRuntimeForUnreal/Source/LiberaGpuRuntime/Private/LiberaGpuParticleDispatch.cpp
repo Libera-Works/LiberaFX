@@ -199,11 +199,10 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         traceBuffer = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 2), TEXT("LiberaGpu.NoExecutionTrace"));
         AddClearUAVPass(graph, graph.CreateUAV(traceBuffer), 0u);
     }
-    // W6-1: one upload of the World Field bindings for every kernel this frame (a zero word when none).
-    static const uint32 noWorldFields = 0;
+    // W6-1: one upload of the World Field bindings for every kernel this frame (a zero word when none). #140: only the
+    // words before the GPU Point Set regions are uploaded; the scope's sources install their snapshots there.
     const auto worldFieldWords = frame.WorldFields ? frame.WorldFields->Num() : 0;
-    auto worldFields = CreateStructuredBuffer(graph, TEXT("LiberaGpu.WorldFields"), 4, FMath::Max(worldFieldWords, 1),
-        worldFieldWords ? frame.WorldFields->GetData() : &noWorldFields, worldFieldWords ? worldFieldWords * 4 : 4);
+    auto worldFields = AddLiberaGpuWorldFieldUpload(graph, frame.WorldFields.Get(), frame.PointSets, *ProfileName);
     // Fluid 3D: the one volume producer's Published buffer (validated per asset), else a cleared stand-in.
     auto volumeFields = FRDGBufferRef{};
     for (const auto& texture : Textures)

@@ -17,6 +17,8 @@ struct FLiberaGpuState;
 struct FLiberaGpuFieldSource;
 struct FLiberaGpuFluidField;
 struct FLiberaGpuParticleFieldGather;
+struct FLiberaGpuPointSetPublishDesc;
+class FLiberaGpuPointSetPublish;
 struct FLiberaGpuFluid2DConfiguration;
 struct FLiberaGpuFluid3DConfiguration;
 struct FStreamableHandle;
@@ -163,6 +165,22 @@ public:
     void SetParticleFieldGather(int32 index, bool enabled, const float gridRows[12]);
     bool ConsumeParticleField(int32 index, TArray<uint32>& cells, int32& latencySteps);
     int32 GetParticleFieldDeliveries() const { return ParticleFieldDeliveries; }
+    // #140 GPU Point Set sources (docs/design/gpu-point-set-sources.md): the Point Sets this program publishes (the
+    // asset's pointSetPublishes, in order). Readers: SetPointSetScope gives a runtime the sources of its scope (every GPU
+    // particle runtime of the scope, itself included); each step installs their snapshots into its World Field data.
+    // RecordPointSetSnapshots records the snapshot of every source among `runtimes` in one render command: call it once
+    // a frame before the first Tick of the frame. While SetPointSetReadBack(index, true) (a CPU reader reads the set),
+    // the snapshot is read back asynchronously; ConsumePointSet returns the newest region once (regionWords words).
+    int32 GetPointSetPublishCount() const;
+    const FLiberaGpuPointSetPublishDesc* GetPointSetPublish(int32 index) const;
+    void SetPointSetScope(TConstArrayView<ULiberaGpuEffectRuntime*> scope);
+    static void RecordPointSetSnapshots(TConstArrayView<ULiberaGpuEffectRuntime*> runtimes);
+    void SetPointSetReadBack(int32 index, bool readBack);
+    bool ConsumePointSet(int32 index, TArray<uint32>& words);
+    // Tests: the CPU hand-offs Core accepted (counted by the caller) and the readbacks queued, per publish.
+    void CountPointSetHandOff(int32 index);
+    int32 GetPointSetHandOffs(int32 index) const;
+    int32 GetPointSetReadbacksQueued(int32 index) const;
     void QueueBurst(uint32 count);
     void ClearPendingBursts();
     /// GPU Model Renderer steps (flow IDs) of the current effect, in flow order.
@@ -222,6 +240,11 @@ public:
     // first `pointCount` built points (3 float4 each: position + width, color, u / along / strip).
     int32 GetTopologyCount() const;
     bool ReadTopologyForTest(int32 index, int32 pointCount, TArray<uint32>& counters, TArray<FVector4f>& points, FString& report);
+    // Tests (#140): records publish `index`'s snapshot from the current buffers (no readback), then copies its region and
+    // the inputs it read: the particle buffer (capacity x 80 bytes), or the topology's points (point capacity x 12
+    // floats), segments (point capacity words) and the 8 shared counters.
+    bool ReadPointSetPublishForTest(int32 index, TArray<uint32>& region, TArray<uint8>& particles, TArray<FVector4f>& points,
+        TArray<uint32>& segments, TArray<uint32>& counters, FString& report);
     bool VerifyFluid2DReadback(TArray<FLinearColor>& pixels, FString& report);
     bool VerifyFluid2DSettings(uint32 width, uint32 height, uint32 pressureIterations);
     bool VerifyFluid2DPresentation(const FMatrix44f& localToWorld, bool visible);
@@ -286,6 +309,9 @@ private:
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
     FLiberaGpuEffectValues EffectValues;
     TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFieldData;
+    // #140: the GPU Point Set sources of this runtime's scope (SetPointSetScope), passed to each step.
+    TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSetInstalls;
+    TArray<int32> PointSetHandOffs;
     FMatrix44f AuthoredDrawTransform = FMatrix44f::Identity;
     bool bHasDrawTransform = false;
     bool bCanonicalSimulation = false;

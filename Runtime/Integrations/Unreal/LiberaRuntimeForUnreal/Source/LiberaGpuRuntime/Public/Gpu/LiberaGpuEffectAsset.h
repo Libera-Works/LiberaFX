@@ -203,6 +203,23 @@ struct FLiberaGpuParticleFieldGather
     int32 CellCount() const { return Dims.X * Dims.Y * Dims.Z; }
 };
 
+// #140 (docs/design/gpu-point-set-sources.md): a Point Set this program publishes (GpuProgramDelivery.pointSetPublishes).
+// Set is the index in its scope's Point Set table; the source is the particles (Topology = -1) or the publish-only
+// GetTopologyDraws()[Topology]. Points / Primitives are the region's capacities, Slots the elements the publish kernels
+// walk (the particle capacity or the topology's point buffer), RegionWords + ScratchWords the snapshot buffer's words.
+USTRUCT()
+struct FLiberaGpuPointSetPublishDesc
+{
+    GENERATED_BODY()
+    UPROPERTY() uint32 Set = 0;
+    UPROPERTY() int32 Topology = -1;
+    UPROPERTY() uint32 Points = 0;
+    UPROPERTY() uint32 Primitives = 0;
+    UPROPERTY() uint32 Slots = 0;
+    UPROPERTY() uint32 RegionWords = 0;
+    UPROPERTY() uint32 ScratchWords = 0;
+};
+
 // #108 stage 1: the program's constraint solver (metadata.constraints, docs/design/constraints.md). The runtime
 // dispatches LiberaGpuConstraint.usf: Begin after Spawn, then Solve Substeps x Iterations times and Finish after
 // Update. Offsets count custom words (CustomData, the custom float stride per particle).
@@ -299,6 +316,8 @@ struct FLiberaGpuTopologyDraw
     // #128: the Ribbon Draw's non-default Render Graph (Render-stage register packet, Ribbon contract, stride 12),
     // evaluated per built point by GpuTopologyRender. Empty: the default graph, the built points draw as they are.
     UPROPERTY() TArray<uint8> RenderPacket;
+    // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.
+    UPROPERTY() bool bPublishOnly = false;
     // Null draws with the built-in white texture.
     UPROPERTY() TObjectPtr<UTexture2D> Texture;
     uint32 Planes() const { return bCrossRibbon ? 2u : 1u; }
@@ -358,6 +377,7 @@ public:
     const TArray<FLiberaGpuTopologyDraw>& GetTopologyDraws() const { return TopologyDraws; }
     const FLiberaGpuFieldSource& GetFieldSource() const { return FieldSource; }
     const TArray<FLiberaGpuParticleFieldGather>& GetParticleFields() const { return ParticleFields; }
+    const TArray<FLiberaGpuPointSetPublishDesc>& GetPointSetPublishes() const { return PointSetPublishes; }
     const FLiberaGpuConstraints& GetConstraints() const { return Constraints; }
     const FString& GetContentHash() const { return ContentHash; }
 
@@ -397,6 +417,9 @@ private:
 
     UPROPERTY()
     TArray<FLiberaGpuParticleFieldGather> ParticleFields;
+
+    UPROPERTY()
+    TArray<FLiberaGpuPointSetPublishDesc> PointSetPublishes;
 
     UPROPERTY()
     FLiberaGpuConstraints Constraints;

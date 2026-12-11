@@ -238,6 +238,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         }
         auto delta = time - instance->Previous;
         if (!FMath::IsFinite(delta) || delta < 0 || delta > MAX_flt) return Fail(TEXT("Invalid GPU local time."));
+        if (!PublishGpuPointSets(*instance)) return false;
         auto* ownerActor = Owner.GetOwner();
         auto* ownerRoot = ownerActor ? ownerActor->GetRootComponent() : nullptr;
         if (!ownerActor) return Fail(TEXT("GPU presentation lost its actor owner."));

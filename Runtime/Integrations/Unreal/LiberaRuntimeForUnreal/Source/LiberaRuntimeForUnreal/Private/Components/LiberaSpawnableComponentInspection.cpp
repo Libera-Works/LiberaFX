@@ -125,6 +125,33 @@ auto ULiberaSpawnableComponent::ReadWorldFieldGpuData(FGuid containerId, int64 i
     return ELiberaRuntimeResult::Ok;
 }
 
+auto ULiberaSpawnableComponent::ReadGpuPointSetReadBack(FGuid containerId, int64 instanceId, uint32 set, bool& wanted) const
+    -> ELiberaRuntimeResult
+{
+    check(IsInGameThread()); wanted=false;
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (instanceId<0 || containerId.IsValid()!=(instanceId>0)) return ELiberaRuntimeResult::InvalidArgument;
+    auto scope=liberafx::SpawnableScope{};
+    if (containerId.IsValid()) { scope.kind=liberafx::SpawnableScopeKind::Instance; LiberaNodeIdBytes(containerId,scope.containerId); scope.instanceId=instanceId; }
+    const auto result=NativeHost->gpuPointSetReadBack(scope,set,wanted);
+    // No CPU world in this scope: no CPU reader, no readback.
+    if (result==liberafx::Result::InvalidHandle) { wanted=false; return ELiberaRuntimeResult::Ok; }
+    return ToLiberaResult(result);
+}
+
+auto ULiberaSpawnableComponent::SetGpuPointSet(FGuid containerId, int64 instanceId, uint32 set, const uint32* words, int32 count)
+    -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    if (!NativeHost) return ELiberaRuntimeResult::NotReady;
+    if (!words || count<=0 || instanceId<0 || containerId.IsValid()!=(instanceId>0)) return ELiberaRuntimeResult::InvalidArgument;
+    auto scope=liberafx::SpawnableScope{};
+    if (containerId.IsValid()) { scope.kind=liberafx::SpawnableScopeKind::Instance; LiberaNodeIdBytes(containerId,scope.containerId); scope.instanceId=instanceId; }
+    return ToLiberaResult(NativeHost->setGpuPointSet(scope,set,words,static_cast<std::uint64_t>(count)));
+}
+
 auto ULiberaSpawnableComponent::SetGpuFieldSource(uint32 source, const TArray<FString>& tags, const TArray<double>& points,
     const TArray<uint64>& ids) -> ELiberaRuntimeResult
 {

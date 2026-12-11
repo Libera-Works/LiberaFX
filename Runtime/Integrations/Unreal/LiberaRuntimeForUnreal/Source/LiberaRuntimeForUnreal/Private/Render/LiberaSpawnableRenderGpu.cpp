@@ -234,15 +234,24 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             if (!ReadGpuRenderer(renderer, gpuIndex, definition)) return false;
         }
         // #112: a GPU Ribbon Draw under a Render Texture target is not drawn yet (its global-shader pass has no slot
-        // path, #132 remaining): the program does not get it.
+        // path, #132 remaining): the program does not get it. #140: a publish-only topology is never drawn, so it stays;
+        // the pointSetPublishes entries follow the kept draws' new indices.
         auto kept = std::vector<lbgpu::TopologyDraw>{};
-        for (auto& draw : program.topologyDraws)
+        auto keptIndex = std::vector<std::uint32_t>(program.topologyDraws.size(), lbgpu::kLbNoTopologyDraw);
+        for (std::size_t index = 0; index < program.topologyDraws.size(); ++index)
         {
+            auto& draw = program.topologyDraws[index];
             auto targetSlot = FName{};
             if (!ReadRenderTarget(draw.target, targetSlot)) return false;
-            if (!SkipRenderTarget(targetSlot, TEXT("A GPU Ribbon Draw"))) kept.push_back(std::move(draw));
+            if (draw.publishOnly || !SkipRenderTarget(targetSlot, TEXT("A GPU Ribbon Draw")))
+            {
+                keptIndex[index] = static_cast<std::uint32_t>(kept.size());
+                kept.push_back(std::move(draw));
+            }
         }
         program.topologyDraws = std::move(kept);
+        for (auto& publish : program.pointSetPublishes)
+            if (publish.topology != lbgpu::kLbNoTopologyDraw) publish.topology = keptIndex[publish.topology];
         auto error = FString{};
         auto asset = TStrongObjectPtr<ULiberaGpuEffectAsset>(ULiberaGpuEffectAsset::CreateInMemory(&Owner, program,
             [this](const FString& identity) { return Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture); }, error));
@@ -264,6 +273,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         if (asset->GetFieldSource().IsSource()) topologyBytes += (16 + uint64(asset->GetFieldSource().Slots) * 20) * 4;
         // #120: each Particle Field's grid and its readback ring (GpuParticleFieldBinding.OwnedBytes).
         for (const auto& gather : asset->GetParticleFields()) topologyBytes += uint64(gather.CellCount()) * 16 * 4;
+        // #140: each published Point Set's snapshot and its readback ring.
+        for (const auto& publish : asset->GetPointSetPublishes())
+            topologyBytes += (uint64(publish.RegionWords) * 4 + publish.ScratchWords) * 4;
         const auto requiredBytes = uint64(asset->GetCapacity()) * (80 + registers * 16) + packetBytes + topologyBytes;
         if (requiredBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU scope exceeds the 256 MiB budget."));
@@ -479,6 +491,13 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
     if (!ValidatePendingGpuDispatches())
     {
         return false;
+    }
+    // #140: every GPU Point Set source's snapshot is recorded before any system of the frame steps.
+    {
+        auto runtimes = TArray<ULiberaGpuEffectRuntime*>{};
+        for (const auto& dispatch : PendingGpuDispatches)
+            if (LiberaGpuFrameBoundary::NeedsSimulation(dispatch)) runtimes.Add(GpuScopes.FindChecked(dispatch.Key));
+        ULiberaGpuEffectRuntime::RecordPointSetSnapshots(runtimes);
     }
     for (const auto& dispatch : PendingGpuDispatches)
     {
