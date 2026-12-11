@@ -42,14 +42,14 @@ using Bytes = std::vector<std::uint8_t>;
 using NodeId = std::array<std::uint8_t, 16>;
 using MatrixRows = std::array<NodeId, 4>;
 
-inline constexpr auto particleStride = liberafx::gpu::kGpuParticleStrideBytes;
-inline constexpr auto blockBytes = liberafx::gpu::kGpuInstructionBlockBytes;
-inline constexpr auto maxRegisters = liberafx::gpu::kGpuMaxRegisters;
-inline constexpr auto maxParticles = liberafx::gpu::kGpuMaxParticlesPerPlayer;
-inline constexpr auto maxFlowResources = liberafx::gpu::kGpuMaxFlowResources;
-inline constexpr auto maxFlowBytes = liberafx::gpu::kGpuMaxFlowBytes;
-inline constexpr auto flowHeaderBytes = liberafx::gpu::kGpuFlowHeaderBytes;
-inline constexpr auto missing = std::numeric_limits<std::uint32_t>::max();
+inline constexpr auto kLbParticleStride = liberafx::gpu::kLbGpuParticleStrideBytes;
+inline constexpr auto kLbBlockBytes = liberafx::gpu::kLbGpuInstructionBlockBytes;
+inline constexpr auto kLbMaxRegisters = liberafx::gpu::kLbGpuMaxRegisters;
+inline constexpr auto kLbMaxParticles = liberafx::gpu::kLbGpuMaxParticlesPerPlayer;
+inline constexpr auto kLbMaxFlowResources = liberafx::gpu::kLbGpuMaxFlowResources;
+inline constexpr auto kLbMaxFlowBytes = liberafx::gpu::kLbGpuMaxFlowBytes;
+inline constexpr auto kLbFlowHeaderBytes = liberafx::gpu::kLbGpuFlowHeaderBytes;
+inline constexpr auto kLbMissing = std::numeric_limits<std::uint32_t>::max();
 
 struct Kernel {
     godot::String id;
@@ -79,7 +79,7 @@ struct EmitterConfig {
     godot::Dictionary spritePayload;
     bool frameBlend = false;
     sprites::MaterialChoice spriteMaterial;
-    std::array<godot::Ref<godot::Texture2D>, maxFlowResources> flowTextures;
+    std::array<godot::Ref<godot::Texture2D>, kLbMaxFlowResources> flowTextures;
     // The sprite's Render Graph (renderer bindings): a stage-2 LGPK packet, its output row
     // stride in floats and the offsets of position, right, up, size and color.
     godot::PackedByteArray renderPacket;
@@ -124,18 +124,18 @@ struct EmitterConfig {
     std::vector<GpuParticleFieldConfig> particleFields;
     // Field2D slots (#82, Sample Field / Field Inside): each samples its producer's FieldOutput on the
     // producer plane. The texture is resolved per scope; the mapping rows are refreshed every frame.
-    std::array<bool, maxFlowResources> fieldSlots{};
+    std::array<bool, kLbMaxFlowResources> fieldSlots{};
     // Scene Depth slots (W7c): the captured linear depth, mapping rows refreshed every frame.
-    std::array<bool, maxFlowResources> sceneDepthSlots{};
+    std::array<bool, kLbMaxFlowResources> sceneDepthSlots{};
     // Fluid 3D volume slots (docs/design/fluid-3d.md §6.1): Field slots reading a Fluid 3D's Published grid.
-    std::array<bool, maxFlowResources> fieldVolumes{};
-    std::array<NodeId, maxFlowResources> fieldProducers{};
-    std::array<std::uint32_t, maxFlowResources> fieldEncodings{}, fieldComponents{};
-    std::array<godot::Ref<godot::Texture2DRD>, maxFlowResources> fieldTextures;
+    std::array<bool, kLbMaxFlowResources> fieldVolumes{};
+    std::array<NodeId, kLbMaxFlowResources> fieldProducers{};
+    std::array<std::uint32_t, kLbMaxFlowResources> fieldEncodings{}, fieldComponents{};
+    std::array<godot::Ref<godot::Texture2DRD>, kLbMaxFlowResources> fieldTextures;
     // Local Field: the scope (template, instance) that owns each producer, found at spawn
     // in this scope or by walking the parent instances. Root = empty template, instance 0.
-    std::array<NodeId, maxFlowResources> fieldScopes{};
-    std::array<std::uint64_t, maxFlowResources> fieldInstances{};
+    std::array<NodeId, kLbMaxFlowResources> fieldScopes{};
+    std::array<std::uint64_t, kLbMaxFlowResources> fieldInstances{};
 };
 
 struct KernelResources {
@@ -264,9 +264,9 @@ struct EmitterResources {
     godot::RID customStorage;
     // Flow map textures by resource slot (invalid = unused). Normal mode borrows Impl::flowTextures;
     // private candidates bind their own frozenFlowMaps copies, which alone carry release authority.
-    std::array<godot::RID, maxFlowResources> flowMaps{};
+    std::array<godot::RID, kLbMaxFlowResources> flowMaps{};
     godot::RID volumeFields; // Borrowed: the one Fluid 3D producer's Published grid (binding 4).
-    std::array<godot::RID, maxFlowResources> frozenFlowMaps{}; // Private candidate-owned snapshots.
+    std::array<godot::RID, kLbMaxFlowResources> frozenFlowMaps{}; // Private candidate-owned snapshots.
     godot::RID registers; // Simulation SSA registers: capacity x registerCount uint4.
     std::uint32_t registerCount = 0;
     // Render Graph (renderer bindings): packet, registers, output rows, parameters (UBO) and the
@@ -277,7 +277,7 @@ struct EmitterResources {
     // the MultiMesh's own GPU buffer (Transform3D + custom data = color, 16 floats per instance).
     godot::RID modelParameters, modelUniforms;
     // GPU Sprite Renderer (sprite-materials.md): the sprite timeline records, channels 4-19 of every
-    // instance (4 float4 each) and their RGBA32F copy the material reads (sprites::instancesPerRow).
+    // instance (4 float4 each) and their RGBA32F copy the material reads (sprites::kLbInstancesPerRow).
     godot::RID spriteTimeline, spriteCustom, spriteChannels, spriteChannelUniforms;
     godot::Ref<godot::Texture2DRD> spriteChannelTexture;
     godot::RID fieldMappingStorage;
@@ -408,9 +408,9 @@ void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId);
 // the Emitter Matrix and the Owner Discontinuity rows (#128).
 auto readFrameInputs(Emitter& emitter, SpawnableHost& host, godot::String& error) -> Result;
 // The gpu-particle FieldMappings buffer (binding 7): four float4 rows per texture slot (4 slots), then at
-// discontinuityRow the six #128 Owner Discontinuity rows (LiberaGpuDiscontinuityRow() in GpuParticle.lsl).
-inline constexpr auto discontinuityRow = liberafx::gpu::kGpuDiscontinuityRow;
-inline constexpr auto fieldMappingBytes = liberafx::gpu::kGpuFieldMappingRowCount * 16u;
+// kLbDiscontinuityRow the six #128 Owner Discontinuity rows (LiberaGpuDiscontinuityRow() in GpuParticle.lsl).
+inline constexpr auto kLbDiscontinuityRow = liberafx::gpu::kLbGpuDiscontinuityRow;
+inline constexpr auto kLbFieldMappingBytes = liberafx::gpu::kLbGpuFieldMappingRowCount * 16u;
 // #128: copy the emitter's current discontinuity rows (zeros, identity Delta Matrix when unused) into its staged
 // FieldMappings bytes; false when they are not allocated.
 auto writeEffectValues(Emitter& emitter) -> bool;
@@ -437,7 +437,7 @@ struct EmitterTemplate {
     std::vector<EmitterConfig> emitters;
     // Borrowed immutable FlowMap bindings, indexed exactly like emitters.
     // These are assigned explicitly to a fresh child, never copied with config.
-    std::vector<std::array<godot::RID, maxFlowResources>> flowBindings;
+    std::vector<std::array<godot::RID, kLbMaxFlowResources>> flowBindings;
     std::vector<Fluid2DProgram> fluids;
     std::vector<Fluid3DProgram> volumes;
     std::vector<GeneratedGpuDrawTexture> drawBindings;

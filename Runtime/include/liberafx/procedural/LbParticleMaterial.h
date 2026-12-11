@@ -21,12 +21,12 @@ inline auto particleCustomTextureLayout(std::size_t particles, std::size_t chann
     const auto height = texels / width + (texels % width != 0);
     return height <= maxDimension ? ParticleCustomTextureLayout{width, height, floats} : ParticleCustomTextureLayout{};
 }
-inline constexpr std::size_t particleMaterialColumns = 256;
-inline constexpr std::size_t particleMaterialTexels = sizeof(LiberaParticleMaterialValues) / (4 * sizeof(float));
-inline constexpr std::size_t particleMaterialWidth = particleMaterialColumns * particleMaterialTexels;
+inline constexpr std::size_t kLbParticleMaterialColumns = 256;
+inline constexpr std::size_t kLbParticleMaterialTexels = sizeof(LiberaParticleMaterialValues) / (4 * sizeof(float));
+inline constexpr std::size_t kLbParticleMaterialWidth = kLbParticleMaterialColumns * kLbParticleMaterialTexels;
 inline constexpr auto particleMaterialRows(std::size_t count) -> std::size_t
 {
-    return (count + particleMaterialColumns - 1) / particleMaterialColumns;
+    return (count + kLbParticleMaterialColumns - 1) / kLbParticleMaterialColumns;
 }
 // Portable RGBA32F program texture: four texels per row. All metadata is
 // represented exactly as finite floats, including all 32 seed bits.

@@ -24,15 +24,15 @@ auto SpawnableHost::setParticleFieldSource(std::uint32_t source, std::uint32_t f
   }
   auto total = std::size_t{1};
   for (auto axis = 0; axis < 3; ++axis) {
-    if (dims[axis] < 1 || dims[axis] > particle_field::kMaxAxisCells) return Result::InvalidArgument;
+    if (dims[axis] < 1 || dims[axis] > particle_field::kLbMaxAxisCells) return Result::InvalidArgument;
     total *= dims[axis];
   }
-  if (total > particle_field::kMaxCells || field >= 256) return Result::InvalidArgument;
+  if (total > particle_field::kLbMaxCells || field >= 256) return Result::InvalidArgument;
   try {
     auto grid = std::make_shared<world_field::ParticleGrid>();
     grid->field = field;
     grid->dims = {dims[0], dims[1], dims[2]};
-    grid->cells.assign(cells, cells + total * particle_field::kWordsPerCell);
+    grid->cells.assign(cells, cells + total * particle_field::kLbWordsPerCell);
     if (found == host.particleFieldSources.end()) {
       host.particleFieldSources.push_back(std::make_unique<Impl::ParticleFieldSource>());
       found = std::prev(host.particleFieldSources.end());

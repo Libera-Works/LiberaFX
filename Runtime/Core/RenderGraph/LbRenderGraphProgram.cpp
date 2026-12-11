@@ -49,16 +49,16 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
     std::shared_ptr<const RenderGraphProgram>& out) noexcept -> Result
 {
     out.reset();
-    if (!bytes || size < 12 || size > maximumBytes) return Result::InvalidArgument;
+    if (!bytes || size < 12 || size > kLbMaximumBytes) return Result::InvalidArgument;
     auto reader = Reader{static_cast<const std::uint8_t*>(bytes), size};
-    if (reader.read<std::uint32_t>() != magic) return Result::InvalidBinary;
-    if (reader.read<std::uint16_t>() != version) return Result::UnsupportedBinary;
+    if (reader.read<std::uint32_t>() != kLbMagic) return Result::InvalidBinary;
+    if (reader.read<std::uint16_t>() != kLbVersion) return Result::UnsupportedBinary;
     if (reader.read<std::uint16_t>() != 0) return Result::InvalidBinary;
     auto impl = std::unique_ptr<Impl>(new (std::nothrow) Impl{});
     if (!impl) return Result::InsufficientWork;
     const auto programBytes = reader.read<std::uint32_t>();
     const auto* program = reader.take(programBytes);
-    if (!program || programBytes < 12 || program[4] != formatVersions::vfxProgram || program[5] != 0) return Result::InvalidBinary;
+    if (!program || programBytes < 12 || program[4] != formatVersions::kLbVfxProgram || program[5] != 0) return Result::InvalidBinary;
     try {
         impl->bytes.assign(program, program + programBytes);
     } catch (...) {
@@ -77,7 +77,7 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
     if (status != Result::Ok) return status;
 
     const auto inputCount = reader.read<std::uint32_t>();
-    if (!reader.ok || inputCount > maximumInputs) return Result::InvalidBinary;
+    if (!reader.ok || inputCount > kLbMaximumInputs) return Result::InvalidBinary;
     impl->inputs.resize(inputCount);
     auto viewRows = 0u, drawRows = 0u;
     for (auto& input : impl->inputs) {
@@ -91,7 +91,7 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
         input.source = static_cast<RenderGraphInputSource>(source);
         switch (input.source) {
         case RenderGraphInputSource::Particle:
-            if (input.index >= attributeCount || attributeWidths[input.index] != input.width) return Result::InvalidBinary;
+            if (input.index >= kLbAttributeCount || kLbAttributeWidths[input.index] != input.width) return Result::InvalidBinary;
             impl->particleMask |= 1u << input.index;
             break;
         case RenderGraphInputSource::ParticleCustom:
@@ -117,7 +117,7 @@ auto RenderGraphProgram::load(const void* bytes, std::size_t size,
     if ((viewRows != 0 && viewRows != 15) || (drawRows != 0 && drawRows != 15)) return Result::InvalidBinary;
 
     const auto outputCount = reader.read<std::uint32_t>();
-    if (!reader.ok || outputCount == 0 || outputCount > maximumOutputs) return Result::InvalidBinary;
+    if (!reader.ok || outputCount == 0 || outputCount > kLbMaximumOutputs) return Result::InvalidBinary;
     impl->outputs.resize(outputCount);
     auto expected = std::uint32_t{};
     for (auto& binding : impl->outputs) {

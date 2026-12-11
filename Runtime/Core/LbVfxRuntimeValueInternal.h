@@ -74,12 +74,12 @@ inline auto isLatePureBuiltin(const CustomNodeDescriptor *descriptor) noexcept
 
 inline auto validIndex(std::uint32_t input, std::uint32_t index) noexcept
     -> bool {
-  return input == noInput || input < index;
+  return input == kLbNoInput || input < index;
 }
 
 inline auto typedInputWidth(std::uint32_t input, std::uint8_t width) noexcept
     -> bool {
-  return input == noInput ? width == 0 : width >= 1 && width <= 4;
+  return input == kLbNoInput ? width == 0 : width >= 1 && width <= 4;
 }
 
 inline auto validInt32(double value) noexcept -> bool {
@@ -106,13 +106,13 @@ inline auto requiredInputWidths(std::uint8_t opcode, std::uint8_t outputWidth,
                                 bool &requiresB) noexcept -> bool {
   requiresA = false;
   requiresB = false;
-  if (opcode == int32Opcode) {
+  if (opcode == kLbInt32Opcode) {
     return outputWidth == 1 && inputAWidth <= 1 && inputBWidth == 0;
   }
-  if (opcode >= int32AddOpcode && opcode <= int32DivideOpcode) {
+  if (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode) {
     return outputWidth == 1 && inputAWidth == 1 && inputBWidth == 1;
   }
-  if (opcode == floatToInt32Opcode || opcode == int32ToFloatOpcode) {
+  if (opcode == kLbFloatToInt32Opcode || opcode == kLbInt32ToFloatOpcode) {
     requiresA = true;
     return outputWidth == 1 && inputAWidth == 1 && inputBWidth == 0;
   }
@@ -178,21 +178,21 @@ inline auto validTypedInstruction(const std::uint8_t *current,
   auto typeFlags = current[20];
   auto inputASourceComponent = current[21];
   auto inputBSourceComponent = current[22];
-  auto shapeAWidth = inputA == noInput ? std::uint8_t{0} : inputAWidth;
-  auto shapeBWidth = inputB == noInput ? std::uint8_t{0} : inputBWidth;
+  auto shapeAWidth = inputA == kLbNoInput ? std::uint8_t{0} : inputAWidth;
+  auto shapeBWidth = inputB == kLbNoInput ? std::uint8_t{0} : inputBWidth;
   if (opcode >= 3 && opcode <= 6) {
-    if (inputA == noInput) {
+    if (inputA == kLbNoInput) {
       shapeAWidth = 1;
     }
-    if (inputB == noInput) {
+    if (inputB == kLbNoInput) {
       shapeBWidth = 1;
     }
   }
   if (opcode >= 11 && opcode <= 22) {
-    if (inputA == noInput) {
+    if (inputA == kLbNoInput) {
       shapeAWidth = outputWidth;
     }
-    if (inputB == noInput) {
+    if (inputB == kLbNoInput) {
       shapeBWidth = outputWidth;
     }
   }
@@ -204,22 +204,22 @@ inline auto validTypedInstruction(const std::uint8_t *current,
       !validIndex(inputB, index) ||
       !requiredInputWidths(opcode, outputWidth, shapeAWidth, shapeBWidth,
                            requiresA, requiresB) ||
-      (requiresA && inputA == noInput) || (requiresB && inputB == noInput) ||
+      (requiresA && inputA == kLbNoInput) || (requiresB && inputB == kLbNoInput) ||
       (typeFlags & 0xf8) != 0 || current[23] != 0 ||
       inputASourceComponent > 3 || inputBSourceComponent > 3 ||
-      (inputA == noInput && inputASourceComponent != 0) ||
-      (inputB == noInput && inputBSourceComponent != 0)) {
+      (inputA == kLbNoInput && inputASourceComponent != 0) ||
+      (inputB == kLbNoInput && inputBSourceComponent != 0)) {
     return false;
   }
   auto outputIsColor = (typeFlags & 1) != 0;
   auto inputAIsColor = (typeFlags & 2) != 0;
   auto inputBIsColor = (typeFlags & 4) != 0;
   auto expectedInputAColor =
-      opcode == 38 || (opcode == 10 && inputA != noInput);
+      opcode == 38 || (opcode == 10 && inputA != kLbNoInput);
   if (outputIsColor != (opcode == 10 || opcode == 39) ||
       inputAIsColor != expectedInputAColor || inputBIsColor ||
-      (inputA == noInput && inputAIsColor) ||
-      (inputB == noInput && inputBIsColor)) {
+      (inputA == kLbNoInput && inputAIsColor) ||
+      (inputB == kLbNoInput && inputBIsColor)) {
     return false;
   }
   for (auto lane = 0u; lane < 4; ++lane) {
@@ -249,16 +249,16 @@ inline auto validTypedInstruction(const std::uint8_t *current,
 
 inline auto valueTypeWidth(std::uint8_t type) noexcept -> std::uint8_t {
   switch (type) {
-  case valueTypeFloat:
-  case valueTypeInt32:
-  case valueTypeEnum:
+  case kLbValueTypeFloat:
+  case kLbValueTypeInt32:
+  case kLbValueTypeEnum:
     return 1;
-  case valueTypeVector2:
+  case kLbValueTypeVector2:
     return 2;
-  case valueTypeVector3:
+  case kLbValueTypeVector3:
     return 3;
-  case valueTypeVector4:
-  case valueTypeColor:
+  case kLbValueTypeVector4:
+  case kLbValueTypeColor:
     return 4;
   default:
     return 0;
@@ -268,17 +268,17 @@ inline auto valueTypeWidth(std::uint8_t type) noexcept -> std::uint8_t {
 inline auto typeForShape(std::uint8_t width, bool color) noexcept
     -> std::uint8_t {
   if (color) {
-    return width == 4 ? valueTypeColor : 0;
+    return width == 4 ? kLbValueTypeColor : 0;
   }
   switch (width) {
   case 1:
-    return valueTypeFloat;
+    return kLbValueTypeFloat;
   case 2:
-    return valueTypeVector2;
+    return kLbValueTypeVector2;
   case 3:
-    return valueTypeVector3;
+    return kLbValueTypeVector3;
   case 4:
-    return valueTypeVector4;
+    return kLbValueTypeVector4;
   default:
     return 0;
   }
@@ -287,22 +287,22 @@ inline auto typeForShape(std::uint8_t width, bool color) noexcept
 inline auto valueTypeRecord(const std::uint8_t *data, std::size_t offset,
                             std::uint32_t index) noexcept
     -> const std::uint8_t * {
-  return data + offset + valueTypeHeaderSize +
-         std::size_t{index} * valueTypeRecordSize;
+  return data + offset + kLbValueTypeHeaderSize +
+         std::size_t{index} * kLbValueTypeRecordSize;
 }
 
 inline auto validValueTypeMetadata(const std::uint8_t *data,
                                    std::size_t binarySize, std::size_t offset,
                                    std::uint32_t instructionCount) noexcept
     -> bool {
-  if (offset > binarySize || binarySize - offset < valueTypeHeaderSize ||
+  if (offset > binarySize || binarySize - offset < kLbValueTypeHeaderSize ||
       std::memcmp(data + offset, "LFTY", 4) != 0 ||
       read16(data + offset + 4) != 1 ||
-      read16(data + offset + 6) != valueTypeRecordSize ||
+      read16(data + offset + 6) != kLbValueTypeRecordSize ||
       std::size_t{instructionCount} >
-          (binarySize - offset - valueTypeHeaderSize) / valueTypeRecordSize ||
-      offset + valueTypeHeaderSize +
-              std::size_t{instructionCount} * valueTypeRecordSize !=
+          (binarySize - offset - kLbValueTypeHeaderSize) / kLbValueTypeRecordSize ||
+      offset + kLbValueTypeHeaderSize +
+              std::size_t{instructionCount} * kLbValueTypeRecordSize !=
           binarySize) {
     return false;
   }
@@ -321,55 +321,55 @@ inline auto validValueTypeMetadata(const std::uint8_t *data,
       count = static_cast<std::uint8_t>(input + 1);
       return true;
     };
-    if (opcode == 1 || (opcode >= 7 && opcode <= 10) || opcode == int32Opcode) {
+    if (opcode == 1 || (opcode >= 7 && opcode <= 10) || opcode == kLbInt32Opcode) {
       return set(0, outputType);
     }
-    if (opcode == 2 || opcode == branchTimeOpcode ||
-        opcode == currentPhaseOpcode || opcode == phaseTimeOpcode) {
+    if (opcode == 2 || opcode == kLbBranchTimeOpcode ||
+        opcode == kLbCurrentPhaseOpcode || opcode == kLbPhaseTimeOpcode) {
       return true;
     }
-    if (opcode == curveOpcode) {
-      return set(0, valueTypeFloat);
+    if (opcode == kLbCurveOpcode) {
+      return set(0, kLbValueTypeFloat);
     }
     if ((opcode >= 3 && opcode <= 6) || (opcode >= 11 && opcode <= 22) ||
-        (opcode >= int32AddOpcode && opcode <= int32DivideOpcode)) {
+        (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode)) {
       return set(0, outputType) && set(1, outputType);
     }
     if (opcode >= 23 && opcode <= 25) {
-      return set(0, valueTypeFloat);
+      return set(0, kLbValueTypeFloat);
     }
     if (opcode >= 26 && opcode <= 28) {
       return set(0, outputType);
     }
     if (opcode >= 29 && opcode <= 34) {
-      auto inputType = opcode <= 30   ? valueTypeVector2
-                       : opcode <= 32 ? valueTypeVector3
-                                      : valueTypeVector4;
+      auto inputType = opcode <= 30   ? kLbValueTypeVector2
+                       : opcode <= 32 ? kLbValueTypeVector3
+                                      : kLbValueTypeVector4;
       return set(0, inputType);
     }
     if (opcode >= 35 && opcode <= 37) {
-      return set(0, valueTypeVector4);
+      return set(0, kLbValueTypeVector4);
     }
     if (opcode == 38) {
-      return set(0, valueTypeColor);
+      return set(0, kLbValueTypeColor);
     }
     if (opcode == 39) {
-      return set(0, valueTypeVector4);
+      return set(0, kLbValueTypeVector4);
     }
-    if (opcode == enumValueOpcode) {
-      return set(0, valueTypeEnum);
+    if (opcode == kLbEnumValueOpcode) {
+      return set(0, kLbValueTypeEnum);
     }
-    if (opcode == enumSelectOpcode) {
-      return set(0, valueTypeEnum);
+    if (opcode == kLbEnumSelectOpcode) {
+      return set(0, kLbValueTypeEnum);
     }
-    if (opcode == floatToInt32Opcode) {
-      return set(0, valueTypeFloat);
+    if (opcode == kLbFloatToInt32Opcode) {
+      return set(0, kLbValueTypeFloat);
     }
-    if (opcode == int32ToFloatOpcode) {
-      return set(0, valueTypeInt32);
+    if (opcode == kLbInt32ToFloatOpcode) {
+      return set(0, kLbValueTypeInt32);
     }
-    return opcode == customParameterOpcode || opcode == customSignalOpcode ||
-           opcode == logicalEventSignalOpcode;
+    return opcode == kLbCustomParameterOpcode || opcode == kLbCustomSignalOpcode ||
+           opcode == kLbLogicalEventSignalOpcode;
   };
 
   for (auto index = 0u; index < instructionCount; ++index) {
@@ -383,11 +383,11 @@ inline auto validValueTypeMetadata(const std::uint8_t *data,
       return false;
     }
     auto isCustom =
-        opcode == customParameterOpcode || opcode == customSignalOpcode;
-    auto isLogical = opcode == logicalEventSignalOpcode;
+        opcode == kLbCustomParameterOpcode || opcode == kLbCustomSignalOpcode;
+    auto isLogical = opcode == kLbLogicalEventSignalOpcode;
     if (isCustom) {
       auto expectedOutput =
-          opcode == customSignalOpcode
+          opcode == kLbCustomSignalOpcode
               ? 0
               : typeForShape(outputWidth, (current[20] & 1) != 0);
       if (outputType != expectedOutput || inputCount != current[18]) {
@@ -398,14 +398,14 @@ inline auto validValueTypeMetadata(const std::uint8_t *data,
           inputCount != current[18]) {
         return false;
       }
-    } else if (opcode == enumSelectOpcode) {
+    } else if (opcode == kLbEnumSelectOpcode) {
       if (valueTypeWidth(outputType) != outputWidth ||
-          outputType == valueTypeEnum || outputType == 0 || inputCount != 1 ||
-          record[2] != valueTypeEnum) {
+          outputType == kLbValueTypeEnum || outputType == 0 || inputCount != 1 ||
+          record[2] != kLbValueTypeEnum) {
         return false;
       }
-    } else if (opcode == curveOpcode && current[18] == 0 && inputCount == 0) {
-      if (outputType != valueTypeFloat) {
+    } else if (opcode == kLbCurveOpcode && current[18] == 0 && inputCount == 0) {
+      if (outputType != kLbValueTypeFloat) {
         return false;
       }
     } else {
@@ -418,36 +418,36 @@ inline auto validValueTypeMetadata(const std::uint8_t *data,
       }
       auto requiredOutput =
           opcode == 1 || opcode == 2 || (opcode >= 3 && opcode <= 6) ||
-                  opcode == curveOpcode || opcode == branchTimeOpcode ||
-                  opcode == phaseTimeOpcode || opcode == int32ToFloatOpcode
-              ? valueTypeFloat
-          : opcode == int32Opcode ||
-                  (opcode >= int32AddOpcode && opcode <= int32DivideOpcode) ||
-                  opcode == floatToInt32Opcode
-              ? valueTypeInt32
-          : isEnumSourceOpcode(opcode) ? valueTypeEnum
-          : opcode == 10               ? valueTypeColor
+                  opcode == kLbCurveOpcode || opcode == kLbBranchTimeOpcode ||
+                  opcode == kLbPhaseTimeOpcode || opcode == kLbInt32ToFloatOpcode
+              ? kLbValueTypeFloat
+          : opcode == kLbInt32Opcode ||
+                  (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode) ||
+                  opcode == kLbFloatToInt32Opcode
+              ? kLbValueTypeInt32
+          : isEnumSourceOpcode(opcode) ? kLbValueTypeEnum
+          : opcode == 10               ? kLbValueTypeColor
           : opcode == 7 || opcode == 11 || opcode == 12 || opcode == 13 ||
                   opcode == 14 || opcode == 26 || opcode == 33 || opcode == 35
-              ? valueTypeVector2
+              ? kLbValueTypeVector2
           : opcode == 8 || (opcode >= 15 && opcode <= 18) || opcode == 27 ||
                   opcode == 29 || opcode == 34 || opcode == 36
-              ? valueTypeVector3
+              ? kLbValueTypeVector3
           : opcode == 9 || (opcode >= 19 && opcode <= 22) || opcode == 28 ||
                   opcode == 30 || opcode == 32 || opcode == 37 || opcode == 38
-              ? valueTypeVector4
-          : opcode == 39 ? valueTypeColor
-          : opcode == 23 ? valueTypeVector2
-          : opcode == 24 ? valueTypeVector3
-          : opcode == 25 ? valueTypeVector4
-          : opcode == 31 ? valueTypeVector2
+              ? kLbValueTypeVector4
+          : opcode == 39 ? kLbValueTypeColor
+          : opcode == 23 ? kLbValueTypeVector2
+          : opcode == 24 ? kLbValueTypeVector3
+          : opcode == 25 ? kLbValueTypeVector4
+          : opcode == 31 ? kLbValueTypeVector2
           : opcode == 40 ? outputType
                          : 0;
       if (outputType != requiredOutput) {
         return false;
       }
       if (valueTypeWidth(outputType) != outputWidth ||
-          (((current[20] & 1) != 0) != (outputType == valueTypeColor))) {
+          (((current[20] & 1) != 0) != (outputType == kLbValueTypeColor))) {
         return false;
       }
       for (auto input = 0u; input < requiredCount; ++input) {
@@ -470,16 +470,16 @@ inline auto validValueTypeMetadata(const std::uint8_t *data,
         auto color = inputRecord[6] != 0;
         if (type !=
                 typeForShape(sourceWidth == 0 ? width : sourceWidth, color) ||
-            (isLogical && (type == valueTypeColor || type == valueTypeEnum))) {
+            (isLogical && (type == kLbValueTypeColor || type == kLbValueTypeEnum))) {
           return false;
         }
-        if (sourceIndex != noInput) {
+        if (sourceIndex != kLbNoInput) {
           if (sourceIndex >= index) {
             return false;
           }
           auto sourceOpcode = instruction(data, 10, sourceIndex)[16];
           auto sourceType = sourceOpcode >= 26 && sourceOpcode <= 28
-                                ? valueTypeFloat
+                                ? kLbValueTypeFloat
                                 : valueTypeRecord(data, offset, sourceIndex)[0];
           if (sourceType != type) {
             return false;
@@ -489,25 +489,25 @@ inline auto validValueTypeMetadata(const std::uint8_t *data,
         for (auto lane = 0u; lane < width; ++lane) {
           auto value = readDouble(defaults + lane * 8);
           if (!std::isfinite(value) ||
-              (type == valueTypeInt32 && !validInt32(value))) {
+              (type == kLbValueTypeInt32 && !validInt32(value))) {
             return false;
           }
         }
       } else {
         auto sourceIndex = input == 0   ? read32(current + 24)
                            : input == 1 ? read32(current + 28)
-                                        : noInput;
+                                        : kLbNoInput;
         auto sourceComponent = input == 0   ? current[21]
                                : input == 1 ? current[22]
                                             : 0;
-        if (sourceIndex != noInput) {
+        if (sourceIndex != kLbNoInput) {
           if (sourceIndex >= index) {
             return false;
           }
           auto source = instruction(data, 10, sourceIndex);
           auto sourceType = valueTypeRecord(data, offset, sourceIndex)[0];
           if (source[16] >= 26 && source[16] <= 28) {
-            sourceType = valueTypeFloat;
+            sourceType = kLbValueTypeFloat;
           }
           if (sourceType != type) {
             return false;
@@ -517,19 +517,19 @@ inline auto validValueTypeMetadata(const std::uint8_t *data,
         for (auto lane = 0u; lane < width; ++lane) {
           auto value = readDouble(defaults + lane * 8);
           if (!std::isfinite(value) ||
-              (type == valueTypeInt32 && !validInt32(value))) {
+              (type == kLbValueTypeInt32 && !validInt32(value))) {
             return false;
           }
         }
-        if (type == valueTypeEnum && sourceIndex != noInput) {
+        if (type == kLbValueTypeEnum && sourceIndex != kLbNoInput) {
           auto source = instruction(data, 10, sourceIndex);
           if (!isEnumSourceOpcode(source[16]) ||
               std::memcmp(current + 96, source + 96, 16) != 0) {
             return false;
           }
         }
-        if (sourceIndex == noInput && input == 0 &&
-            current[16] == floatToInt32Opcode) {
+        if (sourceIndex == kLbNoInput && input == 0 &&
+            current[16] == kLbFloatToInt32Opcode) {
           // This conversion is intentionally connection-only; it must not
           // turn an implicit Float default into an Int32 value.
           return false;
@@ -555,21 +555,21 @@ inline auto validEnumSelectValueTypes(const std::uint8_t *data,
     -> bool {
   for (auto index = 0u; index < selectCount; ++index) {
     auto record =
-        data + selectRecordsOffset + std::size_t{index} * enumSelectRecordSize;
+        data + selectRecordsOffset + std::size_t{index} * kLbEnumSelectRecordSize;
     auto nodeIndex = read32(record);
     if (nodeIndex >= instructionCount) {
       return false;
     }
     auto outputType = valueTypeRecord(data, valueTypeOffset, nodeIndex)[0];
     auto defaultSource = read32(record + 8);
-    if (defaultSource != noInput &&
+    if (defaultSource != kLbNoInput &&
         (defaultSource >= nodeIndex ||
          valueTypeRecord(data, valueTypeOffset, defaultSource)[0] !=
              outputType)) {
       return false;
     }
     auto outputWidth = record[28];
-    if (outputType == valueTypeInt32) {
+    if (outputType == kLbValueTypeInt32) {
       for (auto lane = 0u; lane < outputWidth; ++lane) {
         if (!validInt32(readDouble(record + 36 + lane * 8))) {
           return false;
@@ -581,14 +581,14 @@ inline auto validEnumSelectValueTypes(const std::uint8_t *data,
     auto casesOffset = read32(record + 32);
     for (auto caseIndex = 0u; caseIndex < caseCount; ++caseIndex) {
       auto branch = data + enumMetadataOffset + casesOffset +
-                    std::size_t{caseIndex} * enumCaseRecordSize;
+                    std::size_t{caseIndex} * kLbEnumCaseRecordSize;
       auto source = read32(branch + 4);
-      if (source != noInput &&
+      if (source != kLbNoInput &&
           (source >= nodeIndex ||
            valueTypeRecord(data, valueTypeOffset, source)[0] != outputType)) {
         return false;
       }
-      if (outputType == valueTypeInt32) {
+      if (outputType == kLbValueTypeInt32) {
         for (auto lane = 0u; lane < outputWidth; ++lane) {
           if (!validInt32(readDouble(branch + 8 + lane * 8))) {
             return false;
@@ -603,13 +603,13 @@ inline auto validEnumSelectValueTypes(const std::uint8_t *data,
 inline auto validCurveInstruction(const std::uint8_t *current,
                                   std::uint16_t /*version*/) noexcept -> bool {
   const auto aIndex = read32(current + 24);
-  const bool hasTimeInput = aIndex != noInput;
-  if (current[16] != curveOpcode || current[17] != 1 ||
+  const bool hasTimeInput = aIndex != kLbNoInput;
+  if (current[16] != kLbCurveOpcode || current[17] != 1 ||
       current[18] != (hasTimeInput ? 1 : 0) ||
       current[19] != 0 || current[20] != 0 ||
       current[21] > (hasTimeInput ? 3 : 0) ||
       current[22] != 0 || current[23] != 0 ||
-      read32(current + 28) != noInput) {
+      read32(current + 28) != kLbNoInput) {
     return false;
   }
   for (auto lane = 0u; lane < 4; ++lane) {
@@ -618,12 +618,12 @@ inline auto validCurveInstruction(const std::uint8_t *current,
       return false;
     }
   }
-  for (auto byte = typedInstructionSize; byte < 224; ++byte) {
+  for (auto byte = kLbTypedInstructionSize; byte < 224; ++byte) {
     if (!(byte >= 112 && byte < 116) && current[byte] != 0) {
       return false;
     }
   }
-  for (auto byte = 232u; byte < customInstructionSize; ++byte) {
+  for (auto byte = 232u; byte < kLbCustomInstructionSize; ++byte) {
     if (current[byte] != 0) {
       return false;
     }
@@ -643,7 +643,7 @@ inline auto validCurveKey(const std::uint8_t *key) noexcept -> bool {
       key[32] > 2) {
     return false;
   }
-  for (auto byte = 33u; byte < curveKeySize; ++byte) {
+  for (auto byte = 33u; byte < kLbCurveKeySize; ++byte) {
     if (key[byte] != 0) {
       return false;
     }
@@ -657,7 +657,7 @@ inline auto evaluateCurve(const std::uint8_t *keys, std::uint32_t count,
     return 0;
   }
   auto keyAt = [&](std::uint32_t index) noexcept {
-    return keys + std::size_t{index} * curveKeySize;
+    return keys + std::size_t{index} * kLbCurveKeySize;
   };
   auto first = keyAt(0);
   auto last = keyAt(count - 1);

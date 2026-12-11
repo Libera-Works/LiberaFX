@@ -56,7 +56,7 @@ public:
 struct FLiberaGpuParticleFieldReadback
 {
     static constexpr int32 Ring = 3;
-    static constexpr uint32 MaxParticles = 65536; // liberafx::particle_field::kMaxParticles
+    static constexpr uint32 MaxParticles = 65536; // liberafx::particle_field::kLbMaxParticles
 
     explicit FLiberaGpuParticleFieldReadback(const FLiberaGpuParticleFieldGather& gather) : Gather(gather) {}
 

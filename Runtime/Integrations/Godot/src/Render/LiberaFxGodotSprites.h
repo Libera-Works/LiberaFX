@@ -20,8 +20,8 @@
 
 namespace liberafx::godot_adapter::sprites {
 // The data texture: four RGBA32F texels (channels 4-19) per instance, this many instances per row.
-constexpr std::uint32_t instancesPerRow = 1024;
-constexpr std::uint32_t channelFloats = 16;
+constexpr std::uint32_t kLbInstancesPerRow = 1024;
+constexpr std::uint32_t kLbChannelFloats = 16;
 
 enum class MaterialKind { Default, Procedural, Engine };
 

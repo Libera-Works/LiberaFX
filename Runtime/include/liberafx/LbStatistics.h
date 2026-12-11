@@ -22,7 +22,7 @@ enum class StatisticsCounter : std::uint32_t {
     VisibilitySkips = 6,          // engine: render data builds skipped (not visible)
     Count = 7
 };
-static_assert(static_cast<std::uint32_t>(StatisticsCounter::Count) == limits::kCounterCount,
+static_assert(static_cast<std::uint32_t>(StatisticsCounter::Count) == limits::kLbCounterCount,
     "StatisticsCounter must follow the counters of Assets/Limits/Limits.json");
 
 // One CPU Particle system, summed over every live scope (effect root and Spawnable instances) that runs it.
@@ -60,7 +60,7 @@ struct EffectStatistics final {
 inline const limits::LimitEntry* findLimit(const char* id) noexcept
 {
     if (!id) return nullptr;
-    for (const auto& entry : limits::kLimits)
+    for (const auto& entry : limits::kLbLimits)
         if (std::strcmp(entry.id, id) == 0) return &entry;
     return nullptr;
 }
@@ -78,7 +78,7 @@ inline const char* limitClassName(limits::LimitClass value) noexcept
 // The counter's registry entry; its limit is the one a warning cites ("[limit cpu-particle-capacity: real constraint]").
 inline const limits::CounterEntry& counterEntry(StatisticsCounter counter) noexcept
 {
-    return limits::kCounters[static_cast<std::uint32_t>(counter) % limits::kCounterCount];
+    return limits::kLbCounters[static_cast<std::uint32_t>(counter) % limits::kLbCounterCount];
 }
 
 } // namespace liberafx

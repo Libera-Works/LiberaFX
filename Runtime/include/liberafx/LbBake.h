@@ -14,14 +14,14 @@ namespace liberafx::bake {
 enum class Kind : std::uint32_t { FieldSequence = 1, FlowMap = 2, PointSet = 3, Sdf = 4 };
 enum class ValueFormat : std::uint32_t { Float32 = 0, Float16 = 1 };
 
-inline constexpr std::uint32_t kVersion = formatVersions::bakedData;
-inline constexpr std::size_t kHeaderBytes = 144;
-inline constexpr std::uint32_t kMaxAxis = 256;
-inline constexpr std::uint64_t kMaxCells = 1ull << 24;
-inline constexpr std::uint32_t kMaxFrames = 4096;
-inline constexpr std::uint64_t kMaxPayload = 256ull << 20;
+inline constexpr std::uint32_t kLbVersion = formatVersions::kLbBakedData;
+inline constexpr std::size_t kLbHeaderBytes = 144;
+inline constexpr std::uint32_t kLbMaxAxis = 256;
+inline constexpr std::uint64_t kLbMaxCells = 1ull << 24;
+inline constexpr std::uint32_t kLbMaxFrames = 4096;
+inline constexpr std::uint64_t kLbMaxPayload = 256ull << 20;
 // Point Set (bake.md §2.1): 12 floats a point (position 3, normal 3, colour 4, uv0 2), then the primitives.
-inline constexpr std::uint32_t kPointChannels = 12;
+inline constexpr std::uint32_t kLbPointChannels = 12;
 enum class Primitive : std::uint8_t { Points = 0, Lines = 1, Triangles = 2 };
 
 struct Header final {
@@ -60,7 +60,7 @@ LIBERA_RUNTIME_CORE_API auto read(const std::uint8_t* bytes, std::size_t count, 
 // Writes header + float values as an LFBK (f32 payload). values must hold frames × cells × channels.
 LIBERA_RUNTIME_CORE_API auto write(const Header& header, const float* values, std::size_t count,
     std::vector<std::uint8_t>& out) -> Result;
-// Writes a Point Set LFBK: header (kind PointSet, dims = point count, 1, 1; channels kPointChannels) + 12 floats a
+// Writes a Point Set LFBK: header (kind PointSet, dims = point count, 1, 1; channels kLbPointChannels) + 12 floats a
 // point + the primitives.
 LIBERA_RUNTIME_CORE_API auto writePoints(const Header& header, const float* values, std::size_t count, Primitive primitive,
     const std::uint32_t* indices, std::size_t indexCount, std::vector<std::uint8_t>& out) -> Result;

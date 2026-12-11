@@ -280,8 +280,8 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
             else
             {
                 triTable = CreateStructuredBuffer(graph, TEXT("LiberaGpu.MetaballTriTable"), sizeof(int32),
-                    uint32(liberafx::metaball::kTriTableSize), liberafx::metaball::TriTable(),
-                    uint32(liberafx::metaball::kTriTableSize * sizeof(int32)), ERDGInitialDataFlags::NoCopy);
+                    uint32(liberafx::metaball::kLbTriTableSize), liberafx::metaball::TriTable(),
+                    uint32(liberafx::metaball::kLbTriTableSize * sizeof(int32)), ERDGInitialDataFlags::NoCopy);
                 target->TriTable = graph.ConvertToExternalBuffer(triTable);
             }
 

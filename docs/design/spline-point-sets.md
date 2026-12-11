@@ -69,10 +69,10 @@ Particles keep the same four lanes (CPU custom channels, GPU `Float4`). **Global
 
 ### GPU layout
 
-Done (phase 3). Every set now has **24** header words (`kGpuSetWords`); a curve fills the last three. Its knot columns (Position at word 2 … Color at word 7) are packed like any set, the segments are the primitives (a, b, b), and word 11 holds 1 (lines: a segment's u is uniform by length) | 8 (curve):
+Done (phase 3). Every set now has **24** header words (`kLbGpuSetWords`); a curve fills the last three. Its knot columns (Position at word 2 … Color at word 7) are packed like any set, the segments are the primitives (a, b, b), and word 11 holds 1 (lines: a segment's u is uniform by length) | 8 (curve):
 
 - 21: curve type | closed << 8
-- 22: the segment table, `kCurveSegmentFloats` (145) floats a segment: the running length at the segment's end, P0–P3 of its cubic Bezier (12), then the 33 step ends of (t, transported normal)
+- 22: the segment table, `kLbCurveSegmentFloats` (145) floats a segment: the running length at the segment's end, P0–P3 of its cubic Bezier (12), then the 33 step ends of (t, transported normal)
 - 23: the knot table: twist, total length, then 5 floats a knot (up roll, roll, scale xyz)
 
 Words 9 and 10 stay the (possibly weighted) pick table, so sampling picks segments by length exactly as on the CPU; the true lengths come from the segment table. `PointSet.lsl` adds `LiberaPointSetCurveRead` (a segment and u → Position, Normal, Tangent, UV0, UV1, and Binormal 6 / Scale 7 for the curve nodes) and `LiberaPointSetCurveLocation` (global u → Location); the Read op (58) routes curve segments through it, so `pointSetRead` gives the same values as the CPU. A C# twin in `Tests/PointSetGpuTests.cs` walks the same words and matches Core's knot frames; Unreal (`Libera.Runtime.PointSetGpu`), Godot (`point_set_gpu_smoke.gd`) and Unity (`LiberaPointSetGpuVerification`) check `gpu-point-set-curve.lfxp` (64 particles on a closed circle: position, tangent, global u, length).

@@ -29,8 +29,8 @@ inline auto nextHostGeneration(std::uint64_t& out) noexcept -> Result {
   out=next;
   return Result::Ok;
 }
-inline constexpr auto bytecodeHeaderBytes = std::size_t{16};
-inline constexpr auto customInstructionBytes = std::size_t{256};
+inline constexpr auto kLbBytecodeHeaderBytes = std::size_t{16};
+inline constexpr auto kLbCustomInstructionBytes = std::size_t{256};
 
 inline auto isNonzero(const std::uint8_t id[16]) noexcept -> bool {
   for (auto index = 0u; index < 16; ++index) {

@@ -293,10 +293,10 @@ auto LayerComposite::ensure(RenderingDevice& rd) -> bool
     return !failed_;
 }
 
-void LayerComposite::publishDepth(RenderingDevice& rd, const RID& sceneDepth, Vector2i size, std::uint64_t camera,
+void LayerComposite::publishDepth(RenderingDevice& rd, const RID& kLbSceneDepth, Vector2i size, std::uint64_t camera,
     const Transform3D& transform)
 {
-    if (!sceneDepth.is_valid() || size.x <= 0 || size.y <= 0 || !ensure(rd)) return;
+    if (!kLbSceneDepth.is_valid() || size.x <= 0 || size.y <= 0 || !ensure(rd)) return;
     const auto previous = depth_;
     if (!ensureTexture(rd, depth_, depthSize_, size, RenderingDevice::DATA_FORMAT_R32_SFLOAT))
     {
@@ -304,7 +304,7 @@ void LayerComposite::publishDepth(RenderingDevice& rd, const RID& sceneDepth, Ve
         return;
     }
     if (previous != depth_) withdraw(previous);
-    dispatchCopy(rd, copyShader_, copyPipeline_, sampler_, sceneDepth, depth_, size);
+    dispatchCopy(rd, copyShader_, copyPipeline_, sampler_, kLbSceneDepth, depth_, size);
     publish(Published{camera, transform, depth_, size, {}});
 }
 
@@ -397,9 +397,9 @@ void LiberaRenderTargetLayerEffect::_render_callback(int32_t type, RenderData* d
     }
     // The main view's depth of its last frame: layer fragments behind the scene fail Godot's own depth test.
     auto depthSize = Vector2i{};
-    const auto sceneDepth = render_targets::lookup(camera_, transform, {}, depthSize);
+    const auto kLbSceneDepth = render_targets::lookup(camera_, transform, {}, depthSize);
     const auto depth = buffers->get_depth_texture(false);
-    if (!sceneDepth.is_valid() || !depth.is_valid()) return;
+    if (!kLbSceneDepth.is_valid() || !depth.is_valid()) return;
     if (framebufferTarget_ != depth || !framebuffer_.is_valid() || !rd->framebuffer_is_valid(framebuffer_))
     {
         if (framebuffer_.is_valid() && rd->framebuffer_is_valid(framebuffer_)) rd->free_rid(framebuffer_);
@@ -434,7 +434,7 @@ void LiberaRenderTargetLayerEffect::_render_callback(int32_t type, RenderData* d
         if (!pipeline_.is_valid()) return;
     }
     auto bindings = TypedArray<RDUniform>{};
-    bindings.append(render_targets::uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, sceneDepth));
+    bindings.append(render_targets::uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, kLbSceneDepth));
     const auto set = rd->uniform_set_create(bindings, shader_, 0);
     if (!set.is_valid()) return;
     const auto push = render_targets::inverseSize(size);

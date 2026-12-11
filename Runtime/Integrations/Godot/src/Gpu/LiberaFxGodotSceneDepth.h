@@ -25,7 +25,7 @@ struct SceneDepthState final {
     bool supplied = false;        // a capture effect or a test supplies the depth
     bool valid() const { return texture.is_valid() && p00 > 0 && p11 > 0 && width > 0; }
 };
-SceneDepthState& sceneDepth();
+SceneDepthState& kLbSceneDepth();
 
 // The four mapping rows of a SceneDepth slot: simulation space to view rows, then (P00, P11,
 // depth scale, 1 / width). All zero (nothing collides) without depth.

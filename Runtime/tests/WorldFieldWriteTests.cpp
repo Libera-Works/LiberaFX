@@ -58,10 +58,10 @@ void timeShapes()
     assert(near(wf::timeScale(definition, 0.25), 0.5) && wf::timeScale(definition, 0.6) == 0);
     // A Field whose time is over is not published at all.
     auto frame = wf::Frame{};
-    frame.addAttractor(1, definition, wf::kIdentity, 0.6);
+    frame.addAttractor(1, definition, wf::kLbIdentity, 0.6);
     const double p[3] = {0, 0, 0};
     assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, p).count == 0);
-    frame.addAttractor(1, definition, wf::kIdentity, 0.25);
+    frame.addAttractor(1, definition, wf::kLbIdentity, 0.25);
     assert(near(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, p).force[0], 0)); // at the core: no pull direction
 }
 
@@ -74,7 +74,7 @@ void pushes()
     wind.forceMode = wf::ForceMode::Direction;
     wind.direction = {0, 2, 0};
     auto frame = wf::Frame{};
-    auto world = wf::kIdentity;
+    auto world = wf::kLbIdentity;
     world[3] = 10; // the effect sits at x = 10
     frame.addAttractor(1, wind, world, 0);
     const double inBox[3] = {10.5, 0, 0}, outside[3] = {12, 0, 0}, far[3] = {13.5, 0, 0};
@@ -89,14 +89,14 @@ void pushes()
     vortex.forceMode = wf::ForceMode::Vortex;
     vortex.direction = {0, 0, 1};
     frame.clear();
-    frame.addAttractor(1, vortex, wf::kIdentity, 0);
+    frame.addAttractor(1, vortex, wf::kLbIdentity, 0);
     const double east[3] = {1, 0, 0};
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, east);
     assert(near(s.force[0], 0) && near(s.force[1], 1.5) && near(s.force[2], 0));
 
     // Attract (the default) keeps the old pull: toward the point, Strength * (1 - d / Radius).
     frame.clear();
-    frame.addAttractor(1, publish(), wf::kIdentity, 0);
+    frame.addAttractor(1, publish(), wf::kLbIdentity, 0);
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, east);
     assert(near(s.force[0], -1.5) && near(s.influence, 0.5));
 }
@@ -111,8 +111,8 @@ void combine()
     weak.direction = {0, 1, 0};
     weak.strength = 1;
     auto frame = wf::Frame{};
-    frame.addAttractor(1, strong, wf::kIdentity, 0);
-    frame.addAttractor(2, weak, wf::kIdentity, 0);
+    frame.addAttractor(1, strong, wf::kLbIdentity, 0);
+    frame.addAttractor(2, weak, wf::kLbIdentity, 0);
     const double p[3] = {0, 0, 0};
     auto s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, p);
     assert(near(s.force[0], 3) && near(s.force[1], 1) && s.count == 2);
@@ -124,7 +124,7 @@ void combine()
     auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectFields, kWind)};
     definitions[0].combine = wf::Combine::Max;
     definitions[0].excludeSelf = false;
-    const auto *view = frame.bind(&frame, 1, definitions, wf::kIdentity);
+    const auto *view = frame.bind(&frame, 1, definitions, wf::kLbIdentity);
     assert(near(wf::sample(*view, 0, p).force[0], 3) && near(wf::sample(*view, 0, p).force[1], 0));
 }
 
@@ -136,22 +136,22 @@ void physics()
     blast.physics = true;
     blast.strength = -5;
     auto frame = wf::Frame{};
-    frame.addAttractor(1, blast, wf::kIdentity, 0, true);
+    frame.addAttractor(1, blast, wf::kLbIdentity, 0, true);
     assert(frame.physicsEvents().size() == 1 && frame.physicsEvents()[0].impulse && frame.physicsEvents()[0].strength == -5 &&
            frame.physicsEvents()[0].radius == 2);
     frame.clear();
-    frame.addAttractor(1, blast, wf::kIdentity, 0.1, false); // still bursting, impulse already sent
+    frame.addAttractor(1, blast, wf::kLbIdentity, 0.1, false); // still bursting, impulse already sent
     assert(frame.physicsEvents().empty() && frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, blast.offset.data()).count == 1);
     auto steady = publish();
     steady.physics = true;
     steady.publishShape = wf::PublishShape::Box;
     steady.extent = {0, 3, 4};
     frame.clear();
-    frame.addAttractor(1, steady, wf::kIdentity, 7);
+    frame.addAttractor(1, steady, wf::kLbIdentity, 7);
     assert(frame.physicsEvents().size() == 1 && !frame.physicsEvents()[0].impulse && near(frame.physicsEvents()[0].radius, 7));
     // Without physics nothing is sent.
     frame.clear();
-    frame.addAttractor(1, publish(), wf::kIdentity, 0, true);
+    frame.addAttractor(1, publish(), wf::kLbIdentity, 0, true);
     assert(frame.physicsEvents().empty());
 }
 
@@ -187,7 +187,7 @@ void externals()
     const auto rock = std::vector<std::string>{"Libera.Rock"};
     frame.addExternal(rock, other);
     auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectExternal, kHand)};
-    auto world = wf::kIdentity;
+    auto world = wf::kLbIdentity;
     world[3] = 4; // effect origin at x = 4: effect (1.5, 0, 0) is world (5.5, 0, 0)
     const auto *view = frame.bind(&frame, 1, definitions, world);
     assert((*view->bindings)[0].externals.size() == 1);
@@ -203,7 +203,7 @@ void externals()
     // Packed for the GPU: kind 4, combine and strength in the header, 20 floats per shape.
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
-    const auto *e = &words[wf::kPackHeaderWords];
+    const auto *e = &words[wf::kLbPackHeaderWords];
     assert(e[0] == 4 && e[4] == 1 && e[18] == 0 && asFloat(e[19]) == 2);
     assert(asFloat(words[e[5]]) == 5 && asFloat(words[e[5] + 3]) == 0 && asFloat(words[e[5] + 7]) == 1 &&
            asFloat(words[e[5] + 18]) == 4);
@@ -226,7 +226,7 @@ void linger()
     for (auto step = 0; step < 180; ++step)
     {
         frame.clear();
-        frame.addAttractor(1, wind, wf::kIdentity, step / 60.0);
+        frame.addAttractor(1, wind, wf::kLbIdentity, step / 60.0);
         frame.settle(&grid, 1.0 / 60);
     }
     auto s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, at);
@@ -247,12 +247,12 @@ void linger()
     // Other tags do not feel it; readers see it in their binding (and the GPU block).
     assert(frame.query(wf::QueryMode::Any, std::vector<std::string>{"Libera.Fire"}, wf::Combine::Add, at).force[0] == 0);
     auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectFields, kWind)};
-    const auto *view = frame.bind(&frame, 1, definitions, wf::kIdentity);
+    const auto *view = frame.bind(&frame, 1, definitions, wf::kLbIdentity);
     const auto read = wf::sample(*view, 0, at);
     assert(std::abs(read.force[0] - s.force[0]) < 1e-5 && read.count == 0);
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
-    const auto *f = &words[wf::kPackHeaderWords];
+    const auto *f = &words[wf::kLbPackHeaderWords];
     assert(f[20] != 0 && asFloat(words[f[20] + 3]) == 1 && words[f[20] + 4] >= 3);
     // Long after, it is gone.
     for (auto step = 0; step < 600; ++step)
@@ -271,7 +271,7 @@ void primitives()
     auto capsule = publish();
     capsule.publishShape = wf::PublishShape::Capsule;
     capsule.extent = {0.5, 3, 0.5};
-    frame.addAttractor(1, capsule, wf::kIdentity, 0);
+    frame.addAttractor(1, capsule, wf::kLbIdentity, 0);
     const double side[3] = {1, 2.5, 0}, above[3] = {0, 4.5, 0}, beyond[3] = {0, 5.5, 0};
     auto s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, side);
     assert(near(s.influence, 0.5) && near(s.force[0], -1.5) && near(s.force[1], 0) && near(s.nearest[1], 2.5));
@@ -284,7 +284,7 @@ void primitives()
     shell.radius = 4;
     shell.shell = 1;
     frame.clear();
-    frame.addAttractor(1, shell, wf::kIdentity, 0);
+    frame.addAttractor(1, shell, wf::kLbIdentity, 0);
     const double inner[3] = {2, 0, 0}, band[3] = {3.5, 0, 0}, edge[3] = {3.25, 0, 0};
     assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, inner).count == 0);
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, band);
@@ -298,30 +298,30 @@ void primitives()
     assert(wf::timeScale(blast, 0.4) == 0 && wf::timeScale(blast, 0.5) == 1);
     assert(near(wf::reachAt(blast, 0.2), 2) && near(wf::reachAt(blast, 1.0), 4));
     frame.clear();
-    frame.addAttractor(1, blast, wf::kIdentity, 0.4);
+    frame.addAttractor(1, blast, wf::kLbIdentity, 0.4);
     assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, origin).count == 0);
-    frame.addAttractor(1, blast, wf::kIdentity, 1.0);
+    frame.addAttractor(1, blast, wf::kLbIdentity, 1.0);
     const double three[3] = {3, 0, 0};
     assert(near(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, three).influence, 0.25));
     // Shrinking to nothing: not published.
     auto implode = publish();
     implode.growth = -4;
     frame.clear();
-    frame.addAttractor(1, implode, wf::kIdentity, 0.6);
+    frame.addAttractor(1, implode, wf::kLbIdentity, 0.6);
     assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, origin).count == 0);
 
     // GPU pack: the shell is word 19 of the attractor, the radius already grown.
     frame.clear();
     auto packed = shell;
     packed.growth = 1;
-    frame.addAttractor(1, packed, wf::kIdentity, 1);
+    frame.addAttractor(1, packed, wf::kLbIdentity, 1);
     auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectFields, kWind)};
     definitions[0].excludeSelf = false;
     definitions[0].gpu = true;
-    const auto *view = frame.bind(&frame, 2, definitions, wf::kIdentity);
+    const auto *view = frame.bind(&frame, 2, definitions, wf::kLbIdentity);
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
-    const auto data = words[wf::kPackHeaderWords + 5];
+    const auto data = words[wf::kLbPackHeaderWords + 5];
     assert(near(asFloat(words[data + 3]), 5) && near(asFloat(words[data + 19]), 1));
 }
 

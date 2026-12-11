@@ -8,12 +8,12 @@
 int main() {
     using namespace liberafx::gpu;
 
-    if (kGpuParticleStrideBytes != 80u || kGpuUniformBufferBytes != 48u ||
-        kGpuInstructionBlockBytes != 64u || kGpuKernelThreadsX != 64u ||
-        kGpuMaxRegisters != 128u || kGpuMaxFlowResources != 4u ||
-        kGpuDiscontinuityRow != 16u || kGpuFieldMappingRowCount != 22u ||
-        kGpuPacketVersion != 1u || kGpuMetadataVersion != 1u ||
-        kGpuPacketMagic != "LGPK") {
+    if (kLbGpuParticleStrideBytes != 80u || kLbGpuUniformBufferBytes != 48u ||
+        kLbGpuInstructionBlockBytes != 64u || kLbGpuKernelThreadsX != 64u ||
+        kLbGpuMaxRegisters != 128u || kLbGpuMaxFlowResources != 4u ||
+        kLbGpuDiscontinuityRow != 16u || kLbGpuFieldMappingRowCount != 22u ||
+        kLbGpuPacketVersion != 1u || kLbGpuMetadataVersion != 1u ||
+        kLbGpuPacketMagic != "LGPK") {
         std::cerr << "GPU ABI layout constants mismatch\n";
         return 1;
     }
@@ -23,8 +23,8 @@ int main() {
         std::cerr << "GPU custom attribute bounds or presentation layout mismatch\n";
         return 1;
     }
-    if (kGpuUniformNames.size() != kGpuUniformByteOffsets.size() ||
-        kGpuUniformByteOffsets.back() + 4u != kGpuUniformBufferBytes) {
+    if (kLbGpuUniformNames.size() != kLbGpuUniformByteOffsets.size() ||
+        kLbGpuUniformByteOffsets.back() + 4u != kLbGpuUniformBufferBytes) {
         std::cerr << "GPU uniform offset table mismatch\n";
         return 1;
     }

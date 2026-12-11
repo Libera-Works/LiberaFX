@@ -39,7 +39,7 @@ public:
     auto operator=(const LayerComposite&) -> LayerComposite& = delete;
 
     // Main view: copies its scene depth (device z) for the layer views of the next frame.
-    void publishDepth(godot::RenderingDevice& rd, const godot::RID& sceneDepth, godot::Vector2i size, std::uint64_t camera,
+    void publishDepth(godot::RenderingDevice& rd, const godot::RID& kLbSceneDepth, godot::Vector2i size, std::uint64_t camera,
         const godot::Transform3D& transform);
     // A full-view draw of `layer` into a slot framebuffer of `slotSize`: its uniform set (freed by the caller after the
     // draw list), pipeline and push constants. False when it cannot be drawn.

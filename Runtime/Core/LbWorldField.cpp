@@ -377,9 +377,9 @@ static bool collects(const Definition &definition, const SourceSet &source, std:
 {
     if (definition.excludeSelf && source.instance == instance) return false;
     if (definition.selfOnly && source.instance != instance) return false;
-    // Sources only a Derived Field reads (tags under kInternalTag) stay out of every other query, Match none included.
+    // Sources only a Derived Field reads (tags under kLbInternalTag) stay out of every other query, Match none included.
     if (!definition.selfOnly && !source.tags->empty() &&
-        std::all_of(source.tags->begin(), source.tags->end(), [](const std::string &tag) { return tagMatches(tag, kInternalTag); }))
+        std::all_of(source.tags->begin(), source.tags->end(), [](const std::string &tag) { return tagMatches(tag, kLbInternalTag); }))
         return false;
     if (!queryMatches(definition.mode, definition.queryTags, *source.tags)) return false;
     if (source.collected) *source.collected = true;
@@ -390,8 +390,8 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
                         double time, std::vector<Memory> *memory)
 {
     auto &state = consumers_[consumer];
-    auto inverse = kIdentity;
-    if (!invert(world, inverse)) inverse = kIdentity;
+    auto inverse = kLbIdentity;
+    if (!invert(world, inverse)) inverse = kLbIdentity;
     state.bindings.assign(definitions.size(), Binding{});
     for (std::size_t index = 0; index < definitions.size(); ++index)
     {
@@ -435,7 +435,7 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
                     for (std::size_t i = 0; i < take / 3; ++i)
                     {
                         const auto found = ranks.find(MemoryKey{source.instance, source.system, source.ids[i]});
-                        binding.captureRank.push_back(found == ranks.end() ? kNotCaptured : found->second.first);
+                        binding.captureRank.push_back(found == ranks.end() ? kLbNotCaptured : found->second.first);
                         binding.capturedAt.push_back(found == ranks.end() ? 0.0 : found->second.second);
                     }
                 if (take < source.points.size())
@@ -524,8 +524,8 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
 {
     out.clear();
     const auto count = view.bindings ? view.bindings->size() : 0;
-    out.resize(kPackHeaderWords + kPackFieldWords * count);
-    out[0] = kPackMagic;
+    out.resize(kLbPackHeaderWords + kLbPackFieldWords * count);
+    out[0] = kLbPackMagic;
     out[1] = static_cast<std::uint32_t>(count);
     for (auto i = 0; i < 12; ++i)
     {
@@ -544,7 +544,7 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
     for (std::size_t index = 0; index < count; ++index)
     {
         const auto &binding = (*view.bindings)[index];
-        const auto base = kPackHeaderWords + kPackFieldWords * index;
+        const auto base = kLbPackHeaderWords + kLbPackFieldWords * index;
         out[base + 0] = static_cast<std::uint32_t>(binding.kind);
         out[base + 1] = static_cast<std::uint32_t>(binding.shape);
         out[base + 2] = (binding.captureRank.empty() ? 0u : 1u) | (binding.truncated ? 2u : 0u) | (binding.pulls ? 4u : 0u);
@@ -952,7 +952,7 @@ Sample sample(const View &view, std::size_t definition, const double effectPosit
             result.distance = distance;
             result.influence = std::clamp(1.0 - distance / binding.radius, 0.0, 1.0);
             if (nearestIndex < binding.colors.size()) unpackColor(binding.colors[nearestIndex], result.color);
-            if (nearestIndex < binding.captureRank.size() && binding.captureRank[nearestIndex] != kNotCaptured)
+            if (nearestIndex < binding.captureRank.size() && binding.captureRank[nearestIndex] != kLbNotCaptured)
             {
                 result.captured = 1;
                 result.captureOrder = binding.captureRank[nearestIndex];

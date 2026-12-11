@@ -44,7 +44,7 @@ void cpuView()
     // A source particle at world (10, 4, 0).
     frame.addSource(2, 7, kTags, {10, 4, 0}, {1}); // the frame keeps a pointer to the tags
     int consumer = 0;
-    const auto *shared = frame.bind(&consumer, 1, definitions, wf::kIdentity, 0, nullptr);
+    const auto *shared = frame.bind(&consumer, 1, definitions, wf::kLbIdentity, 0, nullptr);
     assert(shared && shared->bindings && shared->bindings->size() == 1);
     // The system's own view: same bindings, its Draw Matrix.
     auto view = wf::View{};
@@ -67,7 +67,7 @@ void gpuHeader()
     view.bindings = &bindings;
     auto words = std::vector<std::uint32_t>{};
     wf::pack(view, words);
-    assert(words.size() == wf::kPackHeaderWords && words[0] == wf::kPackMagic);
+    assert(words.size() == wf::kLbPackHeaderWords && words[0] == wf::kLbPackMagic);
     assert(word(words[2]) == 1 && word(words[14]) == 1); // bound in effect world: identity
     const auto m = draw();
     assert(liberafx::world_field_pack::setConsumerMatrix(words.data(), words.size(), m.data()));

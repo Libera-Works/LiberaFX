@@ -292,7 +292,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         !reader.readU32(reserved) || encodedHeaderSize != headerSize ||
         totalLength != byteCount || reserved != 0)
         return Result::InvalidBinary;
-    if (formatVersion != formatVersions::spawnablePackageBinary || packageVersion != formatVersions::spawnablePackage)
+    if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
 
     try {

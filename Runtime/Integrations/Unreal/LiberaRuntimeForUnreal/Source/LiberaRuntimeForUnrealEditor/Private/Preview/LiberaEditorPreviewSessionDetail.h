@@ -67,8 +67,8 @@
 
 namespace LiberaEditorPreviewDetail
 {
-    const FName PreviewTabId(TEXT("LiberaFxPreview"));
-    inline const TCHAR* PreviewSettingsSection = TEXT("LiberaFxPreview");
+    const FName kLbPreviewTabId(TEXT("LiberaFxPreview"));
+    inline const TCHAR* kLbPreviewSettingsSection = TEXT("LiberaFxPreview");
 
     inline auto& PostEngineInitDelegate()
     {

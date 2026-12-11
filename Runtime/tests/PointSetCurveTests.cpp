@@ -58,7 +58,7 @@ int main() {
     assert(set.read(Location{0, Domain::Point, 1, 0, 0}, static_cast<std::uint32_t>(CurveAttribute::Binormal), value) == Result::Ok && near(value[2], 1));
     // Column 8 (CurveAttribute::End) is the first user column since #107; the bone columns follow them (#101) and
     // past those is invalid.
-    assert(set.read(location, liberafx::point_set::kBoneWeightsAttribute + 1, value) == Result::InvalidArgument);
+    assert(set.read(location, liberafx::point_set::kLbBoneWeightsAttribute + 1, value) == Result::InvalidArgument);
     assert(!set.curveClosed());
     // Knots read as points; an open curve clamps u, sampling picks u along the segment.
     assert(set.read(Location{0, Domain::Point, 1, 0, 0}, 0, value) == Result::Ok && value[0] == 10);
@@ -128,8 +128,8 @@ int main() {
     const auto segment = block + words[header + 22], knots = block + words[header + 23];
     // A segment: running length, P0..P3, then (t, normal) at 33 step ends; knots: twist, total, 5 floats a knot
     // (knot 1 has scale.x 3 from above).
-    assert(knots - segment == kCurveSegmentFloats && near(f(segment), f(knots + 1), 1e-6));
-    assert(f(segment + 13) == 0 && near(f(segment + 13 + kCurveSteps * 4), 1, 1e-6));
+    assert(knots - segment == kLbCurveSegmentFloats && near(f(segment), f(knots + 1), 1e-6));
+    assert(f(segment + 13) == 0 && near(f(segment + 13 + kLbCurveSteps * 4), 1, 1e-6));
     assert(near(f(knots + 2 + 5 + 2), 3, 1e-6) && words.size() == knots + 2 + 2 * 5);
     return 0;
 }

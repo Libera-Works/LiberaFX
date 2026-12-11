@@ -14,20 +14,20 @@ auto fluid2DComputeSource(liberafx::gpu::Fluid2DPass pass) noexcept -> const cha
     namespace shaders = liberafx::gpu::shaders;
     using liberafx::gpu::Fluid2DPass;
     switch (pass) {
-    case Fluid2DPass::Clear: return shaders::fluid2DClear;
-    case Fluid2DPass::AdvectVelocity: return shaders::fluid2DAdvectVelocity;
-    case Fluid2DPass::ApplyForces: return shaders::fluid2DApplyForces;
-    case Fluid2DPass::Divergence: return shaders::fluid2DDivergence;
-    case Fluid2DPass::Jacobi: return shaders::fluid2DJacobi;
-    case Fluid2DPass::ProjectVelocity: return shaders::fluid2DProjectVelocity;
-    case Fluid2DPass::AdvectDye: return shaders::fluid2DAdvectDye;
-    case Fluid2DPass::Publish: return shaders::fluid2DPublish;
-    case Fluid2DPass::RenderDye: return shaders::fluid2DRenderDye;
-    case Fluid2DPass::InitializeWater: return shaders::fluid2DInitializeWater;
-    case Fluid2DPass::ShallowWater: return shaders::fluid2DShallowWater;
-    case Fluid2DPass::RenderFields: return shaders::fluid2DRenderFields;
-    case Fluid2DPass::RenderColor: return shaders::fluid2DRenderColor;
-    case Fluid2DPass::FieldGrid: return shaders::fluid2DFieldGrid;
+    case Fluid2DPass::Clear: return shaders::kLbFluid2DClear;
+    case Fluid2DPass::AdvectVelocity: return shaders::kLbFluid2DAdvectVelocity;
+    case Fluid2DPass::ApplyForces: return shaders::kLbFluid2DApplyForces;
+    case Fluid2DPass::Divergence: return shaders::kLbFluid2DDivergence;
+    case Fluid2DPass::Jacobi: return shaders::kLbFluid2DJacobi;
+    case Fluid2DPass::ProjectVelocity: return shaders::kLbFluid2DProjectVelocity;
+    case Fluid2DPass::AdvectDye: return shaders::kLbFluid2DAdvectDye;
+    case Fluid2DPass::Publish: return shaders::kLbFluid2DPublish;
+    case Fluid2DPass::RenderDye: return shaders::kLbFluid2DRenderDye;
+    case Fluid2DPass::InitializeWater: return shaders::kLbFluid2DInitializeWater;
+    case Fluid2DPass::ShallowWater: return shaders::kLbFluid2DShallowWater;
+    case Fluid2DPass::RenderFields: return shaders::kLbFluid2DRenderFields;
+    case Fluid2DPass::RenderColor: return shaders::kLbFluid2DRenderColor;
+    case Fluid2DPass::FieldGrid: return shaders::kLbFluid2DFieldGrid;
     }
     return "";
 }
@@ -52,7 +52,7 @@ auto fieldIndex(Fluid2DField field) -> int
     return static_cast<int>(field);
 }
 
-auto fieldRid(const std::array<RID, fieldCount>& fields, Fluid2DField field, const RID& dummy) -> RID
+auto fieldRid(const std::array<RID, kLbFieldCount>& fields, Fluid2DField field, const RID& dummy) -> RID
 {
     const auto index = fieldIndex(field);
     return index >= 0 && static_cast<std::size_t>(index) < fields.size()
@@ -128,17 +128,17 @@ auto FluidRenderBridge::allocate(const Fluid2DSettings& settings, const Fluid2DP
 
 #if defined(LIBERAFX_GODOT_TEST_HOOKS)
 auto FluidRenderBridge::testReadFields(const FluidResources& resources, std::uint64_t fieldBytes,
-    std::array<PackedByteArray, fieldCount>& output, String& detail) -> Result
+    std::array<PackedByteArray, kLbFieldCount>& output, String& detail) -> Result
 {
     auto result = std::make_shared<Result>(Result::NotReady);
     auto message = std::make_shared<String>();
-    auto fields = std::make_shared<std::array<PackedByteArray, fieldCount>>();
+    auto fields = std::make_shared<std::array<PackedByteArray, kLbFieldCount>>();
     enqueue([this, resources, fieldBytes, result, message, fields]() {
         if (!device_) {
             *message = "Global Fluid2D RenderingDevice is unavailable for test readback";
             return;
         }
-        for (auto index = std::size_t{}; index < fieldCount; ++index) {
+        for (auto index = std::size_t{}; index < kLbFieldCount; ++index) {
             (*fields)[index] = device_->buffer_get_data(resources.fields[index]);
             if (static_cast<std::uint64_t>((*fields)[index].size()) != fieldBytes) {
                 *message = "Global Fluid2D field readback returned an unexpected byte count";
@@ -269,7 +269,7 @@ void FluidRenderBridge::shutdown()
         if (!device_) {
             return;
         }
-        for (auto index = std::size_t{}; index < passCount; ++index) {
+        for (auto index = std::size_t{}; index < kLbPassCount; ++index) {
             if (pipelines_[index].is_valid()) {
                 device_->free_rid(pipelines_[index]);
                 pipelines_[index] = RID{};
@@ -298,7 +298,7 @@ auto FluidRenderBridge::initializeOnRenderThread(String& detail) -> Result
             "Compatibility and headless/null devices are unsupported";
         return Result::NotReady;
     }
-    for (auto pass = std::size_t{}; pass < passCount; ++pass) {
+    for (auto pass = std::size_t{}; pass < kLbPassCount; ++pass) {
         auto source = Ref<RDShaderSource>{};
         source.instantiate();
         source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE,
@@ -371,13 +371,13 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
     const auto acquired = fluid_pool::acquire(key, grid,
         [this](const liberafx::gpu::FluidGridKey& wanted, fluid_pool::Grid& out) { return allocateGrid(wanted, out); });
     if (acquired == liberafx::gpu::FluidGridAcquire::Dropped) {
-        return error(detail, "The fluid grid pool is over its fluidMemoryMiB cap", fluid2DDroppedByPool);
+        return error(detail, "The fluid grid pool is over its fluidMemoryMiB cap", kLbFluid2DDroppedByPool);
     }
     if (acquired == liberafx::gpu::FluidGridAcquire::Failed) {
         return error(detail, "Could not allocate the Fluid2D grid buffers and output textures",
             Result::InsufficientWork);
     }
-    for (auto index = std::size_t{}; index < fieldCount; ++index) {
+    for (auto index = std::size_t{}; index < kLbFieldCount; ++index) {
         resources.fields[index] = grid.buffers[index];
     }
     resources.output = grid.textures[0];
@@ -395,13 +395,13 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
     }
 
     auto initialUniforms = PackedByteArray{};
-    if (initialUniforms.resize(uniformBytes) != OK) {
+    if (initialUniforms.resize(kLbUniformBytes) != OK) {
         releaseOnRenderThread(resources);
         return error(detail, "Could not allocate Fluid2D uniform data", Result::InsufficientWork);
     }
     const auto modelUniforms = liberafx::gpu::makeFluid2DUniforms(settings, 0);
-    std::memcpy(initialUniforms.ptrw(), &modelUniforms, uniformBytes);
-    resources.uniforms = device_->uniform_buffer_create(uniformBytes, initialUniforms);
+    std::memcpy(initialUniforms.ptrw(), &modelUniforms, kLbUniformBytes);
+    resources.uniforms = device_->uniform_buffer_create(kLbUniformBytes, initialUniforms);
     if (!resources.uniforms.is_valid()) {
         releaseOnRenderThread(resources);
         return error(detail, "Could not allocate Fluid2D uniform buffer", Result::NotReady);
@@ -438,7 +438,7 @@ auto FluidRenderBridge::allocateOnRenderThread(const Fluid2DSettings& settings, 
     }
     {
         // Fluid Field: velocity and dye in, the coarse grid out into the Divergence scratch.
-        const auto& dispatch = liberafx::gpu::fluid2DFieldGridDispatch;
+        const auto& dispatch = liberafx::gpu::kLbFluid2DFieldGridDispatch;
         auto bindings = TypedArray<RDUniform>{};
         bindings.append(storageUniform(0, fieldRid(resources.fields, dispatch.read0, dummy_)));
         bindings.append(storageUniform(1, fieldRid(resources.fields, dispatch.read1, dummy_)));
@@ -519,12 +519,12 @@ void FluidRenderBridge::dispatchOnRenderThread(const FluidResources& resources, 
         liberafx::gpu::setFluid2DDomainToEffect(uniforms, placement);
         *resources.simulationTime += frame.stepDelta;
         auto bytes = PackedByteArray{};
-        if (bytes.resize(uniformBytes) != OK) {
+        if (bytes.resize(kLbUniformBytes) != OK) {
             recordError("Could not stage Fluid2D step uniforms");
             return;
         }
-        std::memcpy(bytes.ptrw(), &uniforms, uniformBytes);
-        if (device_->buffer_update(resources.uniforms, 0, uniformBytes, bytes) != OK) {
+        std::memcpy(bytes.ptrw(), &uniforms, kLbUniformBytes);
+        if (device_->buffer_update(resources.uniforms, 0, kLbUniformBytes, bytes) != OK) {
             recordError("Could not upload Fluid2D step uniforms");
             return;
         }
@@ -638,7 +638,7 @@ auto FluidRenderBridge::allocateGrid(const liberafx::gpu::FluidGridKey& key, flu
         return false;
     }
     zero.fill(0);
-    for (auto index = std::size_t{}; index < fieldCount; ++index) {
+    for (auto index = std::size_t{}; index < kLbFieldCount; ++index) {
         const auto field = device_->storage_buffer_create(static_cast<std::uint32_t>(cells * 16), zero);
         if (!field.is_valid()) {
             return discard();
@@ -731,7 +731,7 @@ void FluidRenderBridge::releasePipelineResources()
     if (!device_) {
         return;
     }
-    for (auto index = std::size_t{}; index < passCount; ++index) {
+    for (auto index = std::size_t{}; index < kLbPassCount; ++index) {
         if (pipelines_[index].is_valid()) {
             device_->free_rid(pipelines_[index]);
             pipelines_[index] = RID{};

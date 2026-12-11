@@ -5,13 +5,13 @@
 #include <new>
 
 // Curve sets (#105, docs/design/spline-point-sets.md): cubic Bezier segments (Catmull-Rom converted at configure),
-// an arc-length table of kCurveSteps equal-length steps a segment, and rotation-minimising frames.
+// an arc-length table of kLbCurveSteps equal-length steps a segment, and rotation-minimising frames.
 namespace liberafx::point_set {
 struct CurveData final {
     CurveType type = CurveType::Bezier;
     bool closed = false;
     std::vector<std::array<double, 12>> controls; // a segment: P0, P1, P2, P3
-    std::vector<float> steps;                     // a segment: (kCurveSteps + 1) * 4 floats: t, transported normal
+    std::vector<float> steps;                     // a segment: (kLbCurveSteps + 1) * 4 floats: t, transported normal
     std::vector<double> upRoll, knotRoll, scale;  // a knot (scale: 3); upRoll aligns the frame with the knot's up
     double twist = 0;                             // closed: transport angle left at the end, spread over the length
 };
@@ -20,7 +20,7 @@ namespace {
 using V = std::array<double, 3>;
 constexpr auto kPi = 3.14159265358979323846;
 constexpr std::uint32_t kLengthSamples = 256;
-constexpr std::uint32_t kStepFloats = (kCurveSteps + 1) * 4;
+constexpr std::uint32_t kStepFloats = (kLbCurveSteps + 1) * 4;
 
 auto add(const V& a, const V& b) noexcept -> V { return {a[0] + b[0], a[1] + b[1], a[2] + b[2]}; }
 auto sub(const V& a, const V& b) noexcept -> V { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
@@ -87,7 +87,7 @@ auto vec(const float* f) noexcept -> V { return {f[0], f[1], f[2]}; }
 }
 
 auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, CurveType type, bool closed) noexcept -> Result {
-    if (!knots || count < 2 || count > kMaxCurveKnots ||
+    if (!knots || count < 2 || count > kLbMaxCurveKnots ||
         (type != CurveType::Bezier && type != CurveType::CatmullRom))
         return Result::InvalidArgument;
     for (auto k = 0u; k < count; ++k) {
@@ -130,7 +130,7 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
                 c[lane] = a[lane]; c[3 + lane] = p1[lane]; c[6 + lane] = p2[lane]; c[9 + lane] = b[lane];
             }
         }
-        // Arc length: a dense polyline a segment, inverted at kCurveSteps equal lengths.
+        // Arc length: a dense polyline a segment, inverted at kLbCurveSteps equal lengths.
         auto candidate = std::make_shared<Geometry>();
         data->steps.resize(std::size_t{segments} * kStepFloats);
         std::vector<double> run(kLengthSamples + 1);
@@ -146,10 +146,10 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
             const auto segmentLength = run[kLengthSamples];
             if (!std::isfinite(segmentLength)) return Result::NonFinite;
             auto* step = data->steps.data() + std::size_t{s} * kStepFloats;
-            for (auto j = 0u; j <= kCurveSteps; ++j) {
-                auto t = double(j) / kCurveSteps;
-                if (segmentLength > 1e-12 && j > 0 && j < kCurveSteps) {
-                    const auto target = segmentLength * j / kCurveSteps;
+            for (auto j = 0u; j <= kLbCurveSteps; ++j) {
+                auto t = double(j) / kLbCurveSteps;
+                if (segmentLength > 1e-12 && j > 0 && j < kLbCurveSteps) {
+                    const auto target = segmentLength * j / kLbCurveSteps;
                     const auto k = static_cast<std::uint32_t>(std::upper_bound(run.begin(), run.end(), target) - run.begin()) - 1;
                     const auto span = run[k + 1] - run[k];
                     t = (k + (span > 0 ? (target - run[k]) / span : 0)) / kLengthSamples;
@@ -168,7 +168,7 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
         auto p0 = point(first, 0);
         for (auto s = 0u; s < segments; ++s) {
             auto* step = data->steps.data() + std::size_t{s} * kStepFloats;
-            for (auto j = 0u; j <= kCurveSteps; ++j) {
+            for (auto j = 0u; j <= kLbCurveSteps; ++j) {
                 const auto t = double(step[j * 4]);
                 const auto p = point(data->controls[s], t);
                 const auto t1 = tangent(data->controls[s], t);
@@ -186,7 +186,7 @@ auto PointSet::configureCurve(const CurveKnot* knots, std::uint32_t count, Curve
         for (auto k = 0u; k < count; ++k) {
             const auto last = !closed && k == count - 1;
             const auto s = last ? segments - 1 : k;
-            const auto* step = data->steps.data() + std::size_t{s} * kStepFloats + (last ? kCurveSteps * 4 : 0);
+            const auto* step = data->steps.data() + std::size_t{s} * kStepFloats + (last ? kLbCurveSteps * 4 : 0);
             const auto t = tangent(data->controls[s], step[0]);
             const auto along = (last ? candidate->area : (s ? candidate->areaEnd[s - 1] : 0.0));
             const auto n = rotate(perpendicular(V{step[1], step[2], step[3]}, t), t,
@@ -261,8 +261,8 @@ auto PointSet::curveFrame(const Location& location, CurveFrame& output) const no
     if (!std::isfinite(u)) return Result::NonFinite;
     u = std::clamp(u, 0.0, 1.0);
     const auto* step = curve.steps.data() + std::size_t{segment} * kStepFloats;
-    const auto x = u * kCurveSteps;
-    const auto j = std::min(static_cast<std::uint32_t>(x), kCurveSteps - 1);
+    const auto x = u * kLbCurveSteps;
+    const auto j = std::min(static_cast<std::uint32_t>(x), kLbCurveSteps - 1);
     const auto f = x - j;
     const auto t = step[j * 4] + (double(step[j * 4 + 4]) - step[j * 4]) * f;
     const auto& c = curve.controls[segment];
@@ -295,7 +295,7 @@ auto PointSet::curveFrame(const Location& location, CurveFrame& output) const no
 
 namespace liberafx::point_set {
 // GPU words of a curve set (PointSet.lsl LiberaPointSetCurve*): word 21 = type | closed << 8; word 22 = the segment
-// table, kCurveSegmentFloats a segment: running length at its end, P0-P3 (12), then kCurveSteps + 1 step ends of
+// table, kLbCurveSegmentFloats a segment: running length at its end, P0-P3 (12), then kLbCurveSteps + 1 step ends of
 // (t, transported normal); word 23 = the knot table: twist, total length, then 5 floats a knot (up roll, roll, scale).
 void PointSet::appendGpuCurve(std::vector<std::uint32_t>& out, std::uint32_t block, std::uint32_t* header) const {
     auto push = [&](double value) {

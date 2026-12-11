@@ -367,7 +367,7 @@ auto makeVmBytes(std::size_t chainCount, std::size_t width,
     bytes[6] = 1;
     writeUnsigned(bytes, 8, nodeCount, 4);
     writeUnsigned(bytes, 12, 96, 2);
-    auto noInput = std::uint32_t{0xffffffffu};
+    auto kLbNoInput = std::uint32_t{0xffffffffu};
     for (auto chain = std::size_t{0}; chain < chainCount; ++chain)
         for (auto step = std::size_t{0}; step < 7; ++step)
         {
@@ -382,8 +382,8 @@ auto makeVmBytes(std::size_t chainCount, std::size_t width,
             bytes[offset + 17] = static_cast<std::uint8_t>(width);
             bytes[offset + 18] = step >= 2 ? static_cast<std::uint8_t>(width) : 0;
             bytes[offset + 19] = step >= 2 && step < 6 ? static_cast<std::uint8_t>(width) : 0;
-            writeUnsigned(bytes, offset + 24, step >= 2 ? node - (step == 2 ? 2 : 1) : noInput, 4);
-            writeUnsigned(bytes, offset + 28, step >= 2 && step < 6 ? chain * 7 + 1 : noInput, 4);
+            writeUnsigned(bytes, offset + 24, step >= 2 ? node - (step == 2 ? 2 : 1) : kLbNoInput, 4);
+            writeUnsigned(bytes, offset + 28, step >= 2 && step < 6 ? chain * 7 + 1 : kLbNoInput, 4);
             if (step < 2)
                 for (auto lane = std::size_t{0}; lane < width; ++lane)
                     writeDouble(bytes, offset + 32 + lane * 8, sources[chain * 2 + step].lane[lane]);

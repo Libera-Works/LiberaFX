@@ -27,10 +27,10 @@ bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(ULiberaGpuEffectR
         auto cells = TArray<uint32>{};
         auto latency = int32{};
         const auto fresh = gpu.ConsumeParticleField(index, cells, latency);
-        const auto filled = fresh && collected && cells.Num() == gather->CellCount() * int32(liberafx::particle_field::kWordsPerCell);
+        const auto filled = fresh && collected && cells.Num() == gather->CellCount() * int32(liberafx::particle_field::kLbWordsPerCell);
         // Grids arrive a few frames late; once nobody takes the source, it goes empty again.
         if (registered && !filled && (collected || !ParticleFieldSourcesWithCells.Contains(source))) continue;
-        if (!filled) cells.Init(0u, gather->CellCount() * int32(liberafx::particle_field::kWordsPerCell));
+        if (!filled) cells.Init(0u, gather->CellCount() * int32(liberafx::particle_field::kLbWordsPerCell));
         const uint32 dims[3] = {uint32(gather->Dims.X), uint32(gather->Dims.Y), uint32(gather->Dims.Z)};
         if (Owner.SetParticleFieldSource(source, uint32(gather->Field), dims, cells.GetData()) != ELiberaRuntimeResult::Ok)
             return Fail(TEXT("Cannot hand GPU particles to a Particle Field."));

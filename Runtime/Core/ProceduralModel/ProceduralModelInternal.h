@@ -13,9 +13,9 @@
 
 namespace liberafx::procedural_model {
 
-constexpr float pi = 3.14159265358979323846f;
-constexpr float degrees = pi / 180.0f;
-constexpr float maximumCoordinate = 1000000.0f;
+constexpr float kLbPi = 3.14159265358979323846f;
+constexpr float kLbDegrees = kLbPi / 180.0f;
+constexpr float kLbMaximumCoordinate = 1000000.0f;
 
 inline auto sameBaseValues(const LiberaProceduralModelDescriptor& a, const LiberaProceduralModelDescriptor& b) -> bool
 {
@@ -57,8 +57,8 @@ inline auto normalized(Vec3 value, Vec3 fallback = {0, 1, 0}) -> Vec3
 inline auto finite(Vec3 value) -> bool
 {
     return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z) &&
-        std::abs(value.x) <= maximumCoordinate && std::abs(value.y) <= maximumCoordinate &&
-        std::abs(value.z) <= maximumCoordinate;
+        std::abs(value.x) <= kLbMaximumCoordinate && std::abs(value.y) <= kLbMaximumCoordinate &&
+        std::abs(value.z) <= kLbMaximumCoordinate;
 }
 inline auto position(const LiberaProceduralModelVertex& vertex) -> Vec3
 {

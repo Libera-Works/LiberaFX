@@ -3,24 +3,24 @@
 namespace liberafx {
 using namespace vfx_runtime_detail;
 auto Instance::isBranchActive(std::uint32_t guardId) const noexcept -> bool {
-  if (program_ == nullptr || guardId == noInput) {
+  if (program_ == nullptr || guardId == kLbNoInput) {
     return true;
   }
   auto chain = std::array<std::uint32_t, 64>{};
   auto depth = std::size_t{0};
   auto currentGuard = guardId;
-  while (currentGuard != noInput) {
+  while (currentGuard != kLbNoInput) {
     if (depth == chain.size() || currentGuard >= program_->branchGuardCount_) {
       return false;
     }
     chain[depth++] = currentGuard;
     auto record = program_->bytes_ + program_->enumGuardRecordsOffset_ +
-                  std::size_t{currentGuard} * enumGuardRecordSize;
+                  std::size_t{currentGuard} * kLbEnumGuardRecordSize;
     currentGuard = read32(record + 20);
   }
   while (depth != 0) {
     auto record = program_->bytes_ + program_->enumGuardRecordsOffset_ +
-                  std::size_t{chain[--depth]} * enumGuardRecordSize;
+                  std::size_t{chain[--depth]} * kLbEnumGuardRecordSize;
     auto selector = read32(record);
     auto selected = work_[selector * 4];
     auto isInteger = std::isfinite(selected) &&
@@ -61,26 +61,26 @@ auto Instance::isBranchActive(std::uint32_t guardId) const noexcept -> bool {
 auto Instance::updateBranchClocks(std::uint32_t guardId, bool &active) noexcept
     -> Result {
   active = true;
-  if (program_ == nullptr || guardId == noInput) {
+  if (program_ == nullptr || guardId == kLbNoInput) {
     return Result::Ok;
   }
   auto chain = std::array<std::uint32_t, 64>{};
   auto depth = std::size_t{0};
   auto currentGuard = guardId;
-  while (currentGuard != noInput) {
+  while (currentGuard != kLbNoInput) {
     if (depth == chain.size() || currentGuard >= program_->branchGuardCount_) {
       return Result::InvalidBinary;
     }
     chain[depth++] = currentGuard;
     auto record = program_->bytes_ + program_->enumGuardRecordsOffset_ +
-                  std::size_t{currentGuard} * enumGuardRecordSize;
+                  std::size_t{currentGuard} * kLbEnumGuardRecordSize;
     currentGuard = read32(record + 20);
   }
   auto globalTime = evaluatedTimeContext_ ? effectTime_ : time_;
   while (depth != 0) {
     auto guardIndex = chain[--depth];
     auto record = program_->bytes_ + program_->enumGuardRecordsOffset_ +
-                  std::size_t{guardIndex} * enumGuardRecordSize;
+                  std::size_t{guardIndex} * kLbEnumGuardRecordSize;
     auto selector = read32(record);
     auto selected = work_[selector * 4];
     auto isInteger = std::isfinite(selected) &&
@@ -164,13 +164,13 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
     auto current = instruction(program_->bytes_, program_->version_, index);
     auto opcode = current[16];
     if (pureRefresh) {
-      if (!dirty[index] || opcode == customSignalOpcode ||
-          opcode == logicalEventSignalOpcode) {
+      if (!dirty[index] || opcode == kLbCustomSignalOpcode ||
+          opcode == kLbLogicalEventSignalOpcode) {
         continue;
       }
     }
     auto guardId = branchGuard(current, program_->version_);
-    if (guardId != noInput) {
+    if (guardId != kLbNoInput) {
       if (pureRefresh) {
         if (!isBranchActive(guardId)) {
           continue;
@@ -186,8 +186,8 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
         }
       }
     }
-    if (opcode != customParameterOpcode && opcode != customSignalOpcode &&
-        opcode != logicalEventSignalOpcode && opcode != enumSelectOpcode) {
+    if (opcode != kLbCustomParameterOpcode && opcode != kLbCustomSignalOpcode &&
+        opcode != kLbLogicalEventSignalOpcode && opcode != kLbEnumSelectOpcode) {
       auto debugStatus = beforeDebugNode(index);
       if (debugStatus != Result::Ok) {
         return debugStatus;
@@ -195,9 +195,9 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
     }
     auto nodeScope =
         ProfileScope(profiling_, ProfileEvent::Node, index,
-                     profiling_.nodes && opcode != customSignalOpcode);
-    if ((opcode == customParameterOpcode || opcode == customSignalOpcode)) {
-      if (opcode == customSignalOpcode) {
+                     profiling_.nodes && opcode != kLbCustomSignalOpcode);
+    if ((opcode == kLbCustomParameterOpcode || opcode == kLbCustomSignalOpcode)) {
+      if (opcode == kLbCustomSignalOpcode) {
         continue;
       }
       auto descriptor = program_->bindings_[index].descriptor;
@@ -207,11 +207,11 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       if (pureRefresh && !isLatePureBuiltin(descriptor)) {
         return Result::UnsupportedBinary;
       }
-      alignas(customWorkAlignment) auto inputs =
-          std::array<double, customMaxPorts * 4>{};
-      auto inputWidths = std::array<std::uint8_t, customMaxPorts>{};
-      alignas(customWorkAlignment) auto constants =
-          std::array<double, customMaxPorts * 4>{};
+      alignas(kLbCustomWorkAlignment) auto inputs =
+          std::array<double, kLbCustomMaxPorts * 4>{};
+      auto inputWidths = std::array<std::uint8_t, kLbCustomMaxPorts>{};
+      alignas(kLbCustomWorkAlignment) auto constants =
+          std::array<double, kLbCustomMaxPorts * 4>{};
       for (auto input = 0u; input < current[18]; ++input) {
         auto inputRecord = current + 48 + input * 8;
         auto sourceIndex = read32(inputRecord);
@@ -222,7 +222,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
                   ? readDouble(current + 80 + input * 32 + lane * 8)
                   : defaults_[index * 16 + input * 4 + lane];
           inputs[input * 4 + lane] =
-              sourceIndex == noInput
+              sourceIndex == kLbNoInput
                   ? constants[input * 4 + lane]
                   : work_[sourceIndex * 4 + inputRecord[5] + lane];
         }
@@ -267,7 +267,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       }
       continue;
     }
-    if (opcode == logicalEventSignalOpcode) {
+    if (opcode == kLbLogicalEventSignalOpcode) {
       if (pureRefresh) {
         continue;
       }
@@ -280,7 +280,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
            logicalIndex < program_->logicalInstructionCount_; ++logicalIndex) {
         auto candidate =
             program_->bytes_ + program_->logicalInstructionRecordsOffset_ +
-            std::size_t{logicalIndex} * logicalInstructionRecordSize;
+            std::size_t{logicalIndex} * kLbLogicalInstructionRecordSize;
         if (read32(candidate) == index) {
           record = candidate;
           break;
@@ -289,9 +289,9 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       if (record == nullptr) {
         return Result::InvalidBinary;
       }
-      alignas(customWorkAlignment) auto inputs =
-          std::array<double, customMaxPorts * 4>{};
-      auto inputWidths = std::array<std::uint8_t, customMaxPorts>{};
+      alignas(kLbCustomWorkAlignment) auto inputs =
+          std::array<double, kLbCustomMaxPorts * 4>{};
+      auto inputWidths = std::array<std::uint8_t, kLbCustomMaxPorts>{};
       for (auto input = 0u; input < current[18]; ++input) {
         auto inputRecord = current + 48 + input * 8;
         auto sourceIndex = read32(inputRecord);
@@ -302,7 +302,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
                   ? readDouble(current + 80 + input * 32 + lane * 8)
                   : defaults_[index * 16 + input * 4 + lane];
           inputs[input * 4 + lane] =
-              sourceIndex == noInput
+              sourceIndex == kLbNoInput
                   ? defaultValue
                   : work_[sourceIndex * 4 + inputRecord[5] + lane];
         }
@@ -349,18 +349,18 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
               invocation.emittedBranches);
       continue;
     }
-    if (opcode == currentPhaseOpcode || opcode == phaseTimeOpcode) {
+    if (opcode == kLbCurrentPhaseOpcode || opcode == kLbPhaseTimeOpcode) {
       if (time_ < phaseStartTime_) {
         return Result::InvalidArgument;
       }
-      work_[index * 4] = opcode == currentPhaseOpcode
+      work_[index * 4] = opcode == kLbCurrentPhaseOpcode
                              ? static_cast<double>(currentPhase_)
                              : time_ - phaseStartTime_;
       continue;
     }
-    if (opcode == enumValueOpcode) {
+    if (opcode == kLbEnumValueOpcode) {
       auto sourceIndex = read32(current + 24);
-      auto enumValue = sourceIndex == noInput
+      auto enumValue = sourceIndex == kLbNoInput
                            ? (defaults_ == nullptr ? readDouble(current + 32)
                                                    : defaults_[index * 16])
                            : work_[sourceIndex * 4 + current[21]];
@@ -372,12 +372,12 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       work_[index * 4] = enumValue;
       continue;
     }
-    if (opcode == enumSelectOpcode) {
+    if (opcode == kLbEnumSelectOpcode) {
       auto selectRecord = static_cast<const std::uint8_t *>(nullptr);
       for (auto selectIndex = 0u; selectIndex < program_->enumSelectCount_;
            ++selectIndex) {
         auto candidate = program_->bytes_ + program_->enumSelectRecordsOffset_ +
-                         std::size_t{selectIndex} * enumSelectRecordSize;
+                         std::size_t{selectIndex} * kLbEnumSelectRecordSize;
         if (read32(candidate) == index) {
           selectRecord = candidate;
           break;
@@ -399,18 +399,18 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       for (auto caseIndex = 0u; caseIndex < caseCount; ++caseIndex) {
         auto candidate = program_->bytes_ +
                          program_->enumBranchMetadataOffset_ + casesOffset +
-                         std::size_t{caseIndex} * enumCaseRecordSize;
+                         std::size_t{caseIndex} * kLbEnumCaseRecordSize;
         if (isInteger && readI32(candidate) == selectedValue) {
           selectedCase = candidate;
           break;
         }
       }
-      auto sourceIndex = noInput;
+      auto sourceIndex = kLbNoInput;
       auto defaultValues = static_cast<const std::uint8_t *>(nullptr);
       if (selectedCase != nullptr) {
         sourceIndex = read32(selectedCase + 4);
         defaultValues = selectedCase + 8;
-        if (sourceIndex == noInput && read32(selectRecord + 8) != noInput) {
+        if (sourceIndex == kLbNoInput && read32(selectRecord + 8) != kLbNoInput) {
           sourceIndex = read32(selectRecord + 8);
         }
       } else {
@@ -423,13 +423,13 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
         return debugStatus;
       }
       for (auto lane = 0u; lane < current[17]; ++lane) {
-        work_[index * 4 + lane] = sourceIndex == noInput
+        work_[index * 4 + lane] = sourceIndex == kLbNoInput
                                       ? readDouble(defaultValues + lane * 8)
                                       : work_[sourceIndex * 4 + lane];
       }
       continue;
     }
-    if (opcode == branchTimeOpcode) {
+    if (opcode == kLbBranchTimeOpcode) {
       auto clockIndex = read32(current + 112);
       if (clockIndex >= program_->branchGuardCount_) {
         return Result::InvalidBinary;
@@ -439,16 +439,16 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       work_[index * 4] = readDouble(clock);
       continue;
     }
-    if (opcode == curveOpcode) {
+    if (opcode == kLbCurveOpcode) {
       const auto timeIndex = read32(current + 24);
       const auto sampleTime =
-          timeIndex == noInput ? time_ : work_[timeIndex * 4 + current[21]];
+          timeIndex == kLbNoInput ? time_ : work_[timeIndex * 4 + current[21]];
       if (!std::isfinite(sampleTime)) {
         return Result::NonFinite;
       }
       auto instructionBytes =
-          typedHeaderSize +
-          std::size_t{program_->nodeCount_} * customInstructionSize;
+          kLbTypedHeaderSize +
+          std::size_t{program_->nodeCount_} * kLbCustomInstructionSize;
       auto curveKeys =
           program_->bytes_ + instructionBytes + read32(current + 224);
       auto value = evaluateCurve(curveKeys, read32(current + 228), sampleTime);
@@ -470,7 +470,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
     auto bIndex = read32(current + 28);
     auto base = index * 4;
     auto valueA = [&](auto lane) noexcept {
-      return aIndex == noInput
+      return aIndex == kLbNoInput
                  ? (defaults_ == nullptr
                         ? readDouble(current + 32 + lane * 8)
                         : defaults_[index * 16 +
@@ -478,16 +478,16 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
                  : work_[aIndex * 4 + current[21] + lane];
     };
     auto valueB = [&](auto lane) noexcept {
-      return bIndex == noInput
+      return bIndex == kLbNoInput
                  ? (defaults_ == nullptr
                         ? readDouble(current + 64 + lane * 8)
                         : defaults_[index * 16 +
                                     4 + lane])
                  : work_[bIndex * 4 + current[22] + lane];
     };
-    if (opcode >= int32Opcode && opcode <= int32ToFloatOpcode) {
+    if (opcode >= kLbInt32Opcode && opcode <= kLbInt32ToFloatOpcode) {
       auto a = valueA(0);
-      if (opcode == floatToInt32Opcode) {
+      if (opcode == kLbFloatToInt32Opcode) {
         if (!std::isfinite(a)) {
           return Result::NonFinite;
         }
@@ -504,11 +504,11 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       if (status != Result::Ok) {
         return status;
       }
-      if (opcode == int32Opcode) {
+      if (opcode == kLbInt32Opcode) {
         work_[base] = integerA;
         continue;
       }
-      if (opcode == int32ToFloatOpcode) {
+      if (opcode == kLbInt32ToFloatOpcode) {
         work_[base] = static_cast<double>(integerA);
         continue;
       }
@@ -517,7 +517,7 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       if (status != Result::Ok) {
         return status;
       }
-      if (opcode == int32DivideOpcode) {
+      if (opcode == kLbInt32DivideOpcode) {
         if (integerB == 0) {
           return Result::DivideByZero;
         }
@@ -529,11 +529,11 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
         continue;
       }
       auto result = std::int64_t{};
-      if (opcode == int32AddOpcode) {
+      if (opcode == kLbInt32AddOpcode) {
         result = std::int64_t{integerA} + integerB;
-      } else if (opcode == int32SubtractOpcode) {
+      } else if (opcode == kLbInt32SubtractOpcode) {
         result = std::int64_t{integerA} - integerB;
-      } else if (opcode == int32MultiplyOpcode) {
+      } else if (opcode == kLbInt32MultiplyOpcode) {
         result = std::int64_t{integerA} * integerB;
       } else {
         return Result::UnsupportedBinary;
@@ -557,10 +557,10 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
         auto aValues = std::array<double, 4>{};
         auto bValues = std::array<double, 4>{};
         auto parameterStride = 16u;
-        auto a = aIndex != noInput      ? work_ + aIndex * 4 + current[21]
+        auto a = aIndex != kLbNoInput      ? work_ + aIndex * 4 + current[21]
                  : defaults_ != nullptr ? defaults_ + index * parameterStride
                                         : nullptr;
-        auto b = bIndex != noInput ? work_ + bIndex * 4 + current[22]
+        auto b = bIndex != kLbNoInput ? work_ + bIndex * 4 + current[22]
                  : defaults_ != nullptr
                      ? defaults_ + index * parameterStride + 4
                      : nullptr;

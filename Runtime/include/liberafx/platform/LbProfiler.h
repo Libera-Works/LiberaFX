@@ -28,7 +28,7 @@ inline const char* profileEventName(ProfileEvent event) noexcept
     }
 }
 
-constexpr auto noProfileNode = std::uint32_t{0xffffffffu};
+constexpr auto kLbNoProfileNode = std::uint32_t{0xffffffffu};
 // A successful begin must be paired with end on the same thread. The host may
 // return false when tracing is disabled. Callbacks must not re-enter the runtime.
 using ProfileToken = std::uint64_t;
@@ -48,7 +48,7 @@ struct ProfilingHooks final {
 class ProfileScope final {
 public:
     explicit ProfileScope(const ProfilingHooks& hooks, ProfileEvent event,
-                          std::uint32_t nodeIndex = noProfileNode, bool enabled = true) noexcept
+                          std::uint32_t nodeIndex = kLbNoProfileNode, bool enabled = true) noexcept
         : context_(hooks.context)
     {
         if (enabled && hooks.begin != nullptr && hooks.end != nullptr)

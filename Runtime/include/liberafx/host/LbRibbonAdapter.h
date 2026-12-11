@@ -25,8 +25,8 @@ using Id = std::array<std::uint8_t, 16>;
 struct Camera {
     float position[3]{};
     float back[3]{0, 0, 1};
-    double projection[4]{defaultRenderProjection[0], defaultRenderProjection[1], defaultRenderProjection[2],
-        defaultRenderProjection[3]};
+    double projection[4]{kLbDefaultRenderProjection[0], kLbDefaultRenderProjection[1], kLbDefaultRenderProjection[2],
+        kLbDefaultRenderProjection[3]};
     auto orthographic() const noexcept -> bool { return projection[0] == 1; }
 };
 

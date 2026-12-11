@@ -8,45 +8,45 @@
 
 namespace liberafx::gpu {
 
-inline constexpr std::uint32_t kGpuParticleStrideBytes = 80u;
-inline constexpr std::uint32_t kGpuUniformBufferBytes = 48u;
-inline constexpr std::uint32_t kGpuInstructionBlockBytes = 64u;
-inline constexpr std::uint32_t kGpuKernelThreadsX = 64u;
-inline constexpr std::uint32_t kGpuMaxRegisters = 128u;
-inline constexpr std::uint64_t kGpuMaxWorkBytes = 256ull * 1024ull * 1024ull;
-inline constexpr std::uint32_t kGpuMaxParticlesPerPlayer = 1'000'000u;
-inline constexpr std::uint32_t kGpuMaxFlowSteps = 64u;
+inline constexpr std::uint32_t kLbGpuParticleStrideBytes = 80u;
+inline constexpr std::uint32_t kLbGpuUniformBufferBytes = 48u;
+inline constexpr std::uint32_t kLbGpuInstructionBlockBytes = 64u;
+inline constexpr std::uint32_t kLbGpuKernelThreadsX = 64u;
+inline constexpr std::uint32_t kLbGpuMaxRegisters = 128u;
+inline constexpr std::uint64_t kLbGpuMaxWorkBytes = 256ull * 1024ull * 1024ull;
+inline constexpr std::uint32_t kLbGpuMaxParticlesPerPlayer = 1'000'000u;
+inline constexpr std::uint32_t kLbGpuMaxFlowSteps = 64u;
 // Texture slots of one GPU Particle program (Spawn + Update): flow maps, Fluid 2D fields, Fluid 3D volumes and
 // Scene Depth each take one (limit gpu-texture-slots, Assets/Limits/Limits.json; GpuLimits.MaxTextureSlots).
 // The kernel binds FlowMap0-3 (GpuParticle.shader.json); more is a compile error.
-inline constexpr std::uint32_t kGpuMaxFlowResources = 4u;
-inline constexpr std::uint32_t kGpuMaxFlowBytes = 32u * 1024u * 1024u;
-inline constexpr std::uint32_t kGpuFlowHeaderBytes = kGpuMaxFlowResources * 16u;
+inline constexpr std::uint32_t kLbGpuMaxFlowResources = 4u;
+inline constexpr std::uint32_t kLbGpuMaxFlowBytes = 32u * 1024u * 1024u;
+inline constexpr std::uint32_t kLbGpuFlowHeaderBytes = kLbGpuMaxFlowResources * 16u;
 // FieldMappings: four float4 rows per texture slot, then the six #128 Owner Discontinuity rows
 // (LiberaGpuDiscontinuityRow() in GpuParticle.lsl).
-inline constexpr std::uint32_t kGpuFieldMappingRowsPerSlot = 4u;
-inline constexpr std::uint32_t kGpuDiscontinuityRow = kGpuMaxFlowResources * kGpuFieldMappingRowsPerSlot;
-inline constexpr std::uint32_t kGpuDiscontinuityRowCount = 6u;
-inline constexpr std::uint32_t kGpuFieldMappingRowCount = kGpuDiscontinuityRow + kGpuDiscontinuityRowCount;
-inline constexpr std::uint32_t kGpuPacketVersion = formatVersions::gpuPacket;
-inline constexpr std::uint32_t kGpuMetadataVersion = formatVersions::gpuMetadata;
-inline constexpr double kGpuMaxSpawnRate = 1'000'000.0;
-inline constexpr std::string_view kGpuPacketMagic = "LGPK";
+inline constexpr std::uint32_t kLbGpuFieldMappingRowsPerSlot = 4u;
+inline constexpr std::uint32_t kLbGpuDiscontinuityRow = kLbGpuMaxFlowResources * kLbGpuFieldMappingRowsPerSlot;
+inline constexpr std::uint32_t kLbGpuDiscontinuityRowCount = 6u;
+inline constexpr std::uint32_t kLbGpuFieldMappingRowCount = kLbGpuDiscontinuityRow + kLbGpuDiscontinuityRowCount;
+inline constexpr std::uint32_t kLbGpuPacketVersion = formatVersions::kLbGpuPacket;
+inline constexpr std::uint32_t kLbGpuMetadataVersion = formatVersions::kLbGpuMetadata;
+inline constexpr double kLbGpuMaxSpawnRate = 1'000'000.0;
+inline constexpr std::string_view kLbGpuPacketMagic = "LGPK";
 // LGPK slots: position, velocity, color, size, rotation, age, lifetime,
 // alive, seed, Custom0 (sizeRotation.w), Custom1/2 (seedAlive.z/w float bits).
-inline constexpr std::array<std::uint32_t, 12> kGpuAttributeTypes = {
+inline constexpr std::array<std::uint32_t, 12> kLbGpuAttributeTypes = {
     5u, 5u, 6u, 4u, 0u, 0u, 0u, 3u, 2u, 0u, 0u, 0u
 };
 inline constexpr auto gpuAttributeComponents(std::uint32_t type) -> std::uint32_t { return type >= 4 && type <= 6 ? type - 2 : 1; }
 inline constexpr auto validGpuAttribute(std::uint32_t slot, std::uint32_t type, std::uint32_t customStride) -> bool
 {
-    if (slot < kGpuAttributeTypes.size()) return kGpuAttributeTypes[slot] == type;
-    const auto offset = slot - static_cast<std::uint32_t>(kGpuAttributeTypes.size());
+    if (slot < kLbGpuAttributeTypes.size()) return kLbGpuAttributeTypes[slot] == type;
+    const auto offset = slot - static_cast<std::uint32_t>(kLbGpuAttributeTypes.size());
     return type <= 6 && offset < customStride && gpuAttributeComponents(type) <= customStride - offset;
 }
 inline constexpr auto gpuParticleStorageBytes(std::uint32_t capacity, std::uint32_t customStride) -> std::uint64_t
 {
-    return std::uint64_t{capacity} * (kGpuParticleStrideBytes + std::uint64_t{customStride} * sizeof(float));
+    return std::uint64_t{capacity} * (kLbGpuParticleStrideBytes + std::uint64_t{customStride} * sizeof(float));
 }
 // Two words per RGBA32F texel, each encoded as two exact 16-bit integers.
 // This preserves integer bits without relying on floating denormals or NaNs.
@@ -60,11 +60,11 @@ inline constexpr auto gpuPresentationColumns(std::uint32_t capacity, std::uint32
     return columns && (std::uint64_t{capacity} + columns - 1u) / columns <= maxDimension ? columns : 0u;
 }
 
-inline constexpr std::array<std::string_view, 10> kGpuUniformNames = {
+inline constexpr std::array<std::string_view, 10> kLbGpuUniformNames = {
     "capacity", "count", "spawnStart", "spawnCount", "deltaTime",
     "time", "emitterSeed", "frameIndex", "emitterPosition", "padding"
 };
-inline constexpr std::array<std::uint32_t, 10> kGpuUniformByteOffsets = {
+inline constexpr std::array<std::uint32_t, 10> kLbGpuUniformByteOffsets = {
     0u, 4u, 8u, 12u, 16u, 20u, 24u, 28u, 32u, 44u
 };
 

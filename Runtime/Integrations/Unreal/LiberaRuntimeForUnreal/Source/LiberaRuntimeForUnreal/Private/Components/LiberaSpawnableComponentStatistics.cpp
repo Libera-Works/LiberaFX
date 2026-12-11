@@ -31,7 +31,7 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
         engine.instances = uint64(FMath::Max(liveCpu, 0));
         engine.renderBytes = submitted;
         RenderState->GpuCapacity(engine.gpuCapacity);
-        engine.gpuBytes = engine.gpuCapacity * liberafx::gpu::kGpuParticleStrideBytes;
+        engine.gpuBytes = engine.gpuCapacity * liberafx::gpu::kLbGpuParticleStrideBytes;
         auto built = int64{}, skipped = int64{};
         auto skipping = 0;
         RenderState->GetDrawVisibility(built, skipped, skipping);
@@ -48,7 +48,7 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
     auto drops = uint64{};
     for (auto index = size_t{}; index < statistics.counters.size(); ++index)
     {
-        const auto& entry = liberafx::limits::kCounters[index];
+        const auto& entry = liberafx::limits::kLbCounters[index];
         drops += statistics.counters[index];
         // #109: warn once per counter when this effect first drops or truncates work; it keeps running.
         if (statistics.counters[index] == 0 || FCStringAnsi::Strcmp(entry.kind, "skip") == 0 || index >= 8 ||
@@ -91,7 +91,7 @@ bool ULiberaSpawnableComponent::GetEffectStatistics(FLiberaEffectStatistics& Out
     Out.RenderBytes = int64(statistics.engine.renderBytes);
     for (auto index = size_t{}; index < statistics.counters.size(); ++index)
     {
-        const auto& entry = liberafx::limits::kCounters[index];
+        const auto& entry = liberafx::limits::kLbCounters[index];
         auto& counter = Out.Counters.AddDefaulted_GetRef();
         counter.Id = ANSI_TO_TCHAR(entry.id);
         counter.Value = int64(statistics.counters[index]);

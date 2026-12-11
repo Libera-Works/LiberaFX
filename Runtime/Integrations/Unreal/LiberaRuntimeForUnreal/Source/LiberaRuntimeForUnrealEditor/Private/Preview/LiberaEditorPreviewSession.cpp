@@ -16,7 +16,7 @@ void FLiberaEditorPreviewSession::Start()
     bOpenRequested = enabled;
     bEngineReady = GIsRunning;
     viewerEndpoint.Start(FApp::GetProjectName());
-    GConfig->GetBool(PreviewSettingsSection, TEXT("AutoConnect"), bAutoConnect, GEditorPerProjectIni);
+    GConfig->GetBool(kLbPreviewSettingsSection, TEXT("AutoConnect"), bAutoConnect, GEditorPerProjectIni);
     if (bAutoConnect)
     {
         bPreviewRequested = true;
@@ -307,7 +307,7 @@ TSharedRef<SWidget> FLiberaEditorPreviewSession::BuildPreviewContent()
                     .OnCheckStateChanged_Lambda([this](ECheckBoxState value)
                     {
                         bAutoConnect = value == ECheckBoxState::Checked;
-                        GConfig->SetBool(PreviewSettingsSection, TEXT("AutoConnect"), bAutoConnect, GEditorPerProjectIni);
+                        GConfig->SetBool(kLbPreviewSettingsSection, TEXT("AutoConnect"), bAutoConnect, GEditorPerProjectIni);
                         GConfig->Flush(false, GEditorPerProjectIni);
                     })
                     [SNew(STextBlock).Text(FText::FromString(TEXT("Connect on startup")))]
@@ -400,12 +400,12 @@ void FLiberaEditorPreviewSession::SavePreviewProfile()
     if (!previewScene.IsValid()) return;
     if (auto profile = previewScene->GetCurrentProfile())
     {
-        GConfig->SetString(PreviewSettingsSection, TEXT("ProfileName"), *profile->ProfileName, GEditorPerProjectIni);
-        GConfig->SetBool(PreviewSettingsSection, TEXT("SettingsVisible"), bSettingsVisible, GEditorPerProjectIni);
-        GConfig->SetDouble(PreviewSettingsSection, TEXT("HostUnitsPerMetre"), previewUnitsPerMetre, GEditorPerProjectIni);
+        GConfig->SetString(kLbPreviewSettingsSection, TEXT("ProfileName"), *profile->ProfileName, GEditorPerProjectIni);
+        GConfig->SetBool(kLbPreviewSettingsSection, TEXT("SettingsVisible"), bSettingsVisible, GEditorPerProjectIni);
+        GConfig->SetDouble(kLbPreviewSettingsSection, TEXT("HostUnitsPerMetre"), previewUnitsPerMetre, GEditorPerProjectIni);
 #if !UE_VERSION_OLDER_THAN(5, 8, 0)
         if (viewportClient.IsValid())
-            GConfig->SetBool(PreviewSettingsSection, TEXT("GridVisible"),
+            GConfig->SetBool(kLbPreviewSettingsSection, TEXT("GridVisible"),
                 IsPreviewGridEnabled(*previewScene, *viewportClient), GEditorPerProjectIni);
 #endif
         GConfig->Flush(false, GEditorPerProjectIni);
@@ -435,7 +435,7 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
         previewScene = MakeShared<FAdvancedPreviewScene>(construction);
         auto settings = UAssetViewerSettings::Get();
         auto profileName = FString(TEXT("LIBERA FX"));
-        GConfig->GetBool(PreviewSettingsSection, TEXT("SettingsVisible"), bSettingsVisible, GEditorPerProjectIni);
+        GConfig->GetBool(kLbPreviewSettingsSection, TEXT("SettingsVisible"), bSettingsVisible, GEditorPerProjectIni);
         auto profileIndex = settings->Profiles.IndexOfByPredicate([&profileName](const FPreviewSceneProfile& profile)
         {
             return profile.ProfileName == profileName;
@@ -473,7 +473,7 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
         actor->SetRootComponent(rootComponent);
         actor->AddInstanceComponent(rootComponent);
         rootComponent->RegisterComponent();
-        GConfig->GetDouble(PreviewSettingsSection, TEXT("HostUnitsPerMetre"), previewUnitsPerMetre, GEditorPerProjectIni);
+        GConfig->GetDouble(kLbPreviewSettingsSection, TEXT("HostUnitsPerMetre"), previewUnitsPerMetre, GEditorPerProjectIni);
         previewUnitsPerMetre = FMath::Clamp(previewUnitsPerMetre, 0.01, 10000.0);
         effect.Reset(NewObject<ULiberaEffectComponent>(actor));
         effect->bAutoPlay = false;
@@ -527,7 +527,7 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
         viewportClient->EngineShowFlags.SetGrid(previewScene->IsGridEnabled());
 #else
         auto gridVisible = viewportClient->IsSetShowGridChecked();
-        GConfig->GetBool(PreviewSettingsSection, TEXT("GridVisible"), gridVisible, GEditorPerProjectIni);
+        GConfig->GetBool(kLbPreviewSettingsSection, TEXT("GridVisible"), gridVisible, GEditorPerProjectIni);
         viewportClient->EngineShowFlags.SetGrid(gridVisible);
 #endif
         auto& previewModule = FModuleManager::LoadModuleChecked<FAdvancedPreviewSceneModule>(TEXT("AdvancedPreviewScene"));

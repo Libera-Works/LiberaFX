@@ -4,14 +4,14 @@
 
 namespace liberafx {
 
-inline constexpr double kOpaqueDeterminantThreshold = 1e-8;
+inline constexpr double kLbOpaqueDeterminantThreshold = 1e-8;
 
 inline auto hasSafePositiveDeterminant(double worldDeterminant, double relativeDeterminant) noexcept -> bool
 {
     return std::isfinite(worldDeterminant) &&
         std::isfinite(relativeDeterminant) &&
-        worldDeterminant > kOpaqueDeterminantThreshold &&
-        relativeDeterminant > kOpaqueDeterminantThreshold;
+        worldDeterminant > kLbOpaqueDeterminantThreshold &&
+        relativeDeterminant > kLbOpaqueDeterminantThreshold;
 }
 
 inline auto isValidAtlasGridValue(double value) noexcept -> bool

@@ -29,7 +29,7 @@ struct View final {
 };
 
 std::mutex lock;
-std::array<View, viewLayerCount> views;
+std::array<View, kLbViewLayerCount> views;
 bool reportedFull = false;
 
 auto now() -> std::uint64_t
@@ -43,10 +43,10 @@ auto slotOf(const godot::String& view, bool allocate) -> int
 {
     if (view.is_empty() || view == "Game") return -1;
     const auto utf8 = std::string(view.utf8().get_data());
-    for (auto index = 0; index < viewLayerCount; ++index)
+    for (auto index = 0; index < kLbViewLayerCount; ++index)
         if (views[static_cast<std::size_t>(index)].name == utf8) return index;
     if (!allocate) return -1;
-    for (auto index = 0; index < viewLayerCount; ++index)
+    for (auto index = 0; index < kLbViewLayerCount; ++index)
     {
         auto& slot = views[static_cast<std::size_t>(index)];
         if (!slot.name.empty()) continue;
@@ -57,13 +57,13 @@ auto slotOf(const godot::String& view, bool allocate) -> int
     if (!reportedFull)
     {
         reportedFull = true;
-        godot::UtilityFunctions::push_warning("LiberaFX: more than ", viewLayerCount,
+        godot::UtilityFunctions::push_warning("LiberaFX: more than ", kLbViewLayerCount,
             " Render Views; Render View '", view, "' draws into Game.");
     }
     return -1;
 }
 
-auto bitOf(int slot) -> std::uint32_t { return slot < 0 ? 0u : 1u << (firstViewLayerBit + slot); }
+auto bitOf(int slot) -> std::uint32_t { return slot < 0 ? 0u : 1u << (kLbFirstViewLayerBit + slot); }
 
 void addBit(godot::Camera3D* camera, std::uint32_t bit)
 {

@@ -8,7 +8,7 @@ auto CurrentRegistry() -> TSharedRef<const FLiberaNodeRegistrySnapshot, ESPMode:
     static auto snapshot = [] {
         auto initial = MakeShared<FLiberaNodeRegistrySnapshot, ESPMode::ThreadSafe>();
         auto descriptor = liberafx::CustomNodeDescriptor{};
-        const auto& typeId = liberafx::signalPassthroughTypeId;
+        const auto& typeId = liberafx::kLbSignalPassthroughTypeId;
         FMemory::Memcpy(descriptor.typeId, typeId.data(), typeId.size());
         descriptor.abiVersion = 1;
         descriptor.execution = liberafx::CustomExecution::Signal;

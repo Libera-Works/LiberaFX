@@ -28,7 +28,7 @@ auto makeSpriteProceduralShader(bool additive) -> Ref<Shader>
         shader->set_code(String("shader_type spatial;\n"
             "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, ") +
             (additive ? "blend_add;\n" : "blend_mix;\n") + sprites::includeText() +
-            particleCustomSource + procedural_shader::material + R"(
+            kLbParticleCustomSource + procedural_shader::kLbMaterial + R"(
 uniform int libera_parts = 1;
 void vertex() { LIBERA_SPRITE_VERTEX }
 void fragment() {
@@ -77,7 +77,7 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
     if (!resourceOwner.modelUniforms.is_valid())
     {
         const auto buffer = server->multimesh_get_buffer_rd_rid(resourceOwner.multiMesh->get_rid());
-        resourceOwner.modelParameters = device.uniform_buffer_create(spriteParameterBytes);
+        resourceOwner.modelParameters = device.uniform_buffer_create(kLbSpriteParameterBytes);
         if (!buffer.is_valid() || !resourceOwner.modelParameters.is_valid()) return false;
         auto bindings = TypedArray<RDUniform>{};
         bindings.append(storageUniform(0, resourceOwner.particles));
@@ -99,7 +99,7 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
         if (!resourceOwner.modelUniforms.is_valid() || !resourceOwner.spriteChannelUniforms.is_valid()) return false;
     }
     auto parameters = PackedByteArray{};
-    if (parameters.resize(spriteParameterBytes) != OK) return false;
+    if (parameters.resize(kLbSpriteParameterBytes) != OK) return false;
     parameters.fill(0);
     auto* data = parameters.ptrw();
     putWord(data, emitter.capacity);
@@ -115,7 +115,7 @@ auto recordSpriteInstances(RenderingDevice& device, const RID& shader, const RID
     const auto rows = anchoredRows(emitter); // relative to the sort anchor, where the node sits (sort-order.md)
     for (auto index = 0u; index < 12; ++index) putFloat(data + 64 + index * 4, rows[index]);
     for (auto row = 0u; row < 3; ++row) putFloat(data + 112 + (row * 4 + row) * 4, 1.0f);
-    if (device.buffer_update(resourceOwner.modelParameters, 0, spriteParameterBytes, parameters) != OK) return false;
+    if (device.buffer_update(resourceOwner.modelParameters, 0, kLbSpriteParameterBytes, parameters) != OK) return false;
     auto push = PackedByteArray{};
     if (push.resize(16) != OK) return false;
     push.fill(0);

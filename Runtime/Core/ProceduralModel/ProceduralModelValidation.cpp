@@ -16,7 +16,7 @@ auto validate(const LiberaProceduralModelDescriptor& d,
     for (auto axis = 0u; axis < 3; ++axis)
     {
         if (!std::isfinite(d.size[axis]) || d.size[axis] < 0 || d.size[axis] > 10000 ||
-            !std::isfinite(d.pivot[axis]) || std::abs(d.pivot[axis]) > maximumCoordinate)
+            !std::isfinite(d.pivot[axis]) || std::abs(d.pivot[axis]) > kLbMaximumCoordinate)
         {
             return LIBERA_INVALID_ARGUMENT;
         }
@@ -40,7 +40,7 @@ auto validate(const LiberaProceduralModelDescriptor& d,
         }
         for (const auto value : m.values)
         {
-            if (!std::isfinite(value) || std::abs(value) > maximumCoordinate)
+            if (!std::isfinite(value) || std::abs(value) > kLbMaximumCoordinate)
             {
                 return LIBERA_INVALID_ARGUMENT;
             }

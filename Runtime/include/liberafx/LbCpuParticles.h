@@ -25,7 +25,7 @@ struct CpuParticleSnapshot final {
 static_assert(sizeof(CpuParticleSnapshot) == 80);
 struct CpuParticleTiming final { double age = 0, life = 0; };
 // Ribbon topology sources at or above this read a Point Set (render config sourceKind "pointSet").
-inline constexpr std::size_t kPointSetTopologySource = 0x10000;
+inline constexpr std::size_t kLbPointSetTopologySource = 0x10000;
 namespace point_set { class PointSet; }
 // #103 Engine Mesh Point Sets: what the host was given, by asset identity. Immutable once
 // published; the host replaces the whole snapshot (and its revision) between steps.
@@ -95,7 +95,7 @@ public:
     void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, double time = 0);
     // Field topology (W4): what Field `field` (index in the effect's Field
     // table; must remember) holds now, in capture order. Effect space.
-    // Point Set topology (#103): field = kPointSetTopologySource + set index reads
+    // Point Set topology (#103): field = kLbPointSetTopologySource + set index reads
     // the scope's Point Set points instead (id = index + 1, the set's own space).
     Result readField(std::size_t field, std::size_t first, CpuParticleSnapshot* snapshots,
         CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept;

@@ -488,9 +488,9 @@ Result LiberaEffectPlayer::updateCurrentCamera(SpawnableHost& host) const
     auto views = std::vector<std::string>{};
     auto result = host::FrameInputs::cameraViews(host, views);
     if (result != Result::Ok) return result;
-    frameInputs_.setCamera(host::gameView, cameraSample(camera));
+    frameInputs_.setCamera(host::kLbGameView, cameraSample(camera));
     for (const auto& view : views) {
-        if (view == host::gameView) continue;
+        if (view == host::kLbGameView) continue;
         auto* viewCamera = static_cast<Camera3D*>(nullptr);
         if (view == "Menu" && !menuCameraPath_.is_empty()) {
             viewCamera = godot::Object::cast_to<Camera3D>(get_node_or_null(menuCameraPath_));

@@ -17,7 +17,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     {
         return Result::InvalidArgument;
     }
-    if (bytes == nullptr || size < typedHeaderSize)
+    if (bytes == nullptr || size < kLbTypedHeaderSize)
     {
         return Result::InvalidArgument;
     }
@@ -27,7 +27,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
         return Result::InvalidBinary;
     }
     auto version = read16(data + 4);
-    if (version != formatVersions::vfxProgram)
+    if (version != formatVersions::kLbVfxProgram)
     {
         return Result::UnsupportedBinary;
     }
@@ -53,7 +53,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     out.signalPayloadQueueOffset_ = 0;
     out.gameIoPortCount_ = 0;
     auto profileScope = ProfileScope(profiling, ProfileEvent::Load);
-    if (size < typedHeaderSize)
+    if (size < kLbTypedHeaderSize)
     {
         return Result::InvalidBinary;
     }
@@ -61,12 +61,12 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     {
         return Result::UnsupportedBinary;
     }
-    if (data[7] != 0 || read16(data + 12) != customInstructionSize || read16(data + 14) != 0)
+    if (data[7] != 0 || read16(data + 12) != kLbCustomInstructionSize || read16(data + 14) != 0)
     {
         return Result::InvalidBinary;
     }
     auto count = read32(data + 8);
-    if (count > maxNodes)
+    if (count > kLbMaxNodes)
     {
         return Result::InvalidBinary;
     }
@@ -74,7 +74,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     auto valueTypeMetadataOffset = std::size_t{0};
 
     {
-        auto valueTypeMetadataSize = valueTypeHeaderSize + std::size_t{count} * valueTypeRecordSize;
+        auto valueTypeMetadataSize = kLbValueTypeHeaderSize + std::size_t{count} * kLbValueTypeRecordSize;
         if (binarySize < valueTypeMetadataSize)
         {
             return Result::InvalidBinary;
@@ -82,13 +82,13 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
         valueTypeMetadataOffset = binarySize - valueTypeMetadataSize;
         if (std::memcmp(data + valueTypeMetadataOffset, "LFTY", 4) != 0 ||
             read16(data + valueTypeMetadataOffset + 4) != 1 ||
-            read16(data + valueTypeMetadataOffset + 6) != valueTypeRecordSize)
+            read16(data + valueTypeMetadataOffset + 6) != kLbValueTypeRecordSize)
         {
             return Result::InvalidBinary;
         }
         size = valueTypeMetadataOffset;
     }
-    auto instructionBytes = typedHeaderSize + std::size_t{count} * customInstructionSize;
+    auto instructionBytes = kLbTypedHeaderSize + std::size_t{count} * kLbCustomInstructionSize;
     if (size < instructionBytes)
     {
         return Result::InvalidBinary;
@@ -97,8 +97,8 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     for (auto index = 0u; index < count; ++index)
     {
         auto opcode = instruction(data, version, index)[16];
-        hasCustomNodes = hasCustomNodes || opcode == customParameterOpcode ||
-                         opcode == customSignalOpcode || opcode == logicalEventSignalOpcode;
+        hasCustomNodes = hasCustomNodes || opcode == kLbCustomParameterOpcode ||
+                         opcode == kLbCustomSignalOpcode || opcode == kLbLogicalEventSignalOpcode;
     }
     if ((hasCustomNodes && (bindings == nullptr || bindingCount < count ||
                             !isAligned(bindings, alignof(CustomNodeBinding)))) ||
@@ -111,7 +111,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     {
         const auto& descriptor = registry[index];
         if (descriptor.abiVersion == 0 || descriptor.function == nullptr ||
-            descriptor.inputCount > customMaxPorts ||
+            descriptor.inputCount > kLbCustomMaxPorts ||
             !validStateAlignment(descriptor.stateAlignment) ||
             descriptor.stateBytes >
                 (std::numeric_limits<std::size_t>::max() - descriptor.stateAlignment + 1))
@@ -123,7 +123,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
               descriptor.branchCount != 0)) ||
             (descriptor.execution == CustomExecution::Signal &&
              (descriptor.outputWidth != 0 || descriptor.outputIsColor ||
-              descriptor.branchCount > customMaxPorts)) ||
+              descriptor.branchCount > kLbCustomMaxPorts)) ||
             (descriptor.execution != CustomExecution::Parameter &&
              descriptor.execution != CustomExecution::Signal) ||
             (descriptor.outputIsColor && descriptor.outputWidth != 4))
@@ -206,17 +206,17 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
     for (auto index = std::uint32_t{0}; index < count; ++index)
     {
         auto current = instruction(data, 3, index);
-        if (current[16] != curveOpcode)
+        if (current[16] != kLbCurveOpcode)
         {
             continue;
         }
         auto keyCount = read32(current + 228);
-        if (keyCount > maxCurveKeysPerInstruction ||
-            std::size_t{keyCount} > (size - instructionBytes - curveDataBytes) / curveKeySize)
+        if (keyCount > kLbMaxCurveKeysPerInstruction ||
+            std::size_t{keyCount} > (size - instructionBytes - curveDataBytes) / kLbCurveKeySize)
         {
             return Result::InvalidBinary;
         }
-        curveDataBytes += std::size_t{keyCount} * curveKeySize;
+        curveDataBytes += std::size_t{keyCount} * kLbCurveKeySize;
     }
     auto expectedCurveOffset = std::size_t{0};
     auto totalCurveKeys = std::uint32_t{0};
@@ -240,19 +240,19 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             }
         }
         auto opcode = current[16];
-        if (opcode == curveOpcode)
+        if (opcode == kLbCurveOpcode)
         {
             const auto aIndex = read32(current + 24);
             if (!validCurveInstruction(current, version) ||
-                (aIndex != noInput && aIndex >= index))
+                (aIndex != kLbNoInput && aIndex >= index))
             {
                 return Result::InvalidBinary;
             }
             auto curveOffset = read32(current + 224);
             auto curveKeyCount = read32(current + 228);
-            if (curveOffset != expectedCurveOffset || curveKeyCount > maxCurveKeysPerInstruction ||
-                curveKeyCount > maxCurveKeysTotal - totalCurveKeys ||
-                std::size_t{curveKeyCount} > (curveDataBytes - expectedCurveOffset) / curveKeySize)
+            if (curveOffset != expectedCurveOffset || curveKeyCount > kLbMaxCurveKeysPerInstruction ||
+                curveKeyCount > kLbMaxCurveKeysTotal - totalCurveKeys ||
+                std::size_t{curveKeyCount} > (curveDataBytes - expectedCurveOffset) / kLbCurveKeySize)
             {
                 return Result::InvalidBinary;
             }
@@ -260,7 +260,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             auto previousTime = -std::numeric_limits<double>::infinity();
             for (auto keyIndex = 0u; keyIndex < curveKeyCount; ++keyIndex)
             {
-                auto key = keys + std::size_t{keyIndex} * curveKeySize;
+                auto key = keys + std::size_t{keyIndex} * kLbCurveKeySize;
                 auto keyTime = readDouble(key);
                 if (!validCurveKey(key) || keyTime <= previousTime)
                 {
@@ -268,13 +268,13 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                 }
                 previousTime = keyTime;
             }
-            auto addedBytes = std::size_t{curveKeyCount} * curveKeySize;
+            auto addedBytes = std::size_t{curveKeyCount} * kLbCurveKeySize;
             expectedCurveOffset += addedBytes;
             totalCurveKeys += curveKeyCount;
             continue;
         }
         if ((opcode >= 1 && opcode <= 39) ||
-            (opcode >= int32Opcode && opcode <= int32ToFloatOpcode))
+            (opcode >= kLbInt32Opcode && opcode <= kLbInt32ToFloatOpcode))
         {
             if (!validTypedInstruction(current, index))
             {
@@ -284,7 +284,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             auto inputB = read32(current + 28);
             auto validSource = [&](auto sourceIndex, auto sourceWidth, auto selectedLane,
                                    auto colorFlag) noexcept {
-                if (sourceIndex == noInput)
+                if (sourceIndex == kLbNoInput)
                 {
                     return sourceWidth == 0 && selectedLane == 0 && colorFlag == 0;
                 }
@@ -300,7 +300,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             {
                 return Result::InvalidBinary;
             }
-            for (auto byte = typedInstructionSize; byte < customInstructionSize; ++byte)
+            for (auto byte = kLbTypedInstructionSize; byte < kLbCustomInstructionSize; ++byte)
             {
                 if (!(byte >= 112 && byte < 116) && current[byte] != 0)
                 {
@@ -309,23 +309,23 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             }
             continue;
         }
-        if (opcode == currentPhaseOpcode || opcode == phaseTimeOpcode)
+        if (opcode == kLbCurrentPhaseOpcode || opcode == kLbPhaseTimeOpcode)
         {
             if (current[17] != 1 || current[18] != 0 || current[19] != 0 ||
                 current[20] != 0 || current[21] != 0 || current[22] != 0 || current[23] != 0 ||
-                read32(current + 24) != noInput || read32(current + 28) != noInput)
+                read32(current + 24) != kLbNoInput || read32(current + 28) != kLbNoInput)
             {
                 return Result::InvalidBinary;
             }
             constexpr auto phaseEnum = std::array<std::uint8_t, 16>{
                 0x4a, 0x94, 0xe8, 0x82, 0x39, 0xe8, 0x4e, 0xfb, 0x92, 0xc7, 0x18, 0, 0, 0, 0, 0x30};
-            for (auto byte = 32u; byte < customInstructionSize; ++byte)
+            for (auto byte = 32u; byte < kLbCustomInstructionSize; ++byte)
             {
                 if (byte >= 112 && byte < 116)
                 {
                     continue;
                 }
-                auto expected = opcode == currentPhaseOpcode && byte >= 96 && byte < 112
+                auto expected = opcode == kLbCurrentPhaseOpcode && byte >= 96 && byte < 112
                                     ? phaseEnum[byte - 96]
                                     : std::uint8_t{};
                 if (current[byte] != expected)
@@ -335,18 +335,18 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             }
             continue;
         }
-        if (opcode == enumValueOpcode || opcode == enumSelectOpcode || opcode == branchTimeOpcode)
+        if (opcode == kLbEnumValueOpcode || opcode == kLbEnumSelectOpcode || opcode == kLbBranchTimeOpcode)
         {
             if (current[18] > 1 || current[19] != 0 || current[20] != 0 ||
                 current[21] != 0 || current[22] != 0 || current[23] != 0 ||
-                read32(current + 28) != noInput || !validIndex(read32(current + 24), index))
+                read32(current + 28) != kLbNoInput || !validIndex(read32(current + 24), index))
             {
                 return Result::InvalidBinary;
             }
             auto inputA = read32(current + 24);
-            if (opcode == enumValueOpcode)
+            if (opcode == kLbEnumValueOpcode)
             {
-                if (current[17] != 1 || (inputA == noInput ? current[18] != 0 : current[18] != 1) ||
+                if (current[17] != 1 || (inputA == kLbNoInput ? current[18] != 0 : current[18] != 1) ||
                     !std::isfinite(readDouble(current + 32)) ||
                     std::trunc(readDouble(current + 32)) != readDouble(current + 32) ||
                     readDouble(current + 32) < std::numeric_limits<std::int32_t>::min() ||
@@ -354,15 +354,15 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                 {
                     return Result::InvalidBinary;
                 }
-            } else if (opcode == enumSelectOpcode)
+            } else if (opcode == kLbEnumSelectOpcode)
             {
-                if (current[17] < 1 || current[17] > 4 || current[18] != 1 || inputA == noInput ||
+                if (current[17] < 1 || current[17] > 4 || current[18] != 1 || inputA == kLbNoInput ||
                     !isEnumSourceOpcode(instruction(data, 3, inputA)[16]))
                 {
                     return Result::InvalidBinary;
                 }
-            } else if (current[17] != 1 || current[18] != 0 || inputA != noInput ||
-                       read32(current + 112) == noInput)
+            } else if (current[17] != 1 || current[18] != 0 || inputA != kLbNoInput ||
+                       read32(current + 112) == kLbNoInput)
             {
                 return Result::InvalidBinary;
             }
@@ -371,11 +371,11 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             {
                 typeIsEmpty = typeIsEmpty && current[96 + byte] == 0;
             }
-            if ((opcode == branchTimeOpcode) != typeIsEmpty)
+            if ((opcode == kLbBranchTimeOpcode) != typeIsEmpty)
             {
                 return Result::InvalidBinary;
             }
-            for (auto byte = 116u; byte < customInstructionSize; ++byte)
+            for (auto byte = 116u; byte < kLbCustomInstructionSize; ++byte)
             {
                 if (current[byte] != 0)
                 {
@@ -384,9 +384,9 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             }
             continue;
         }
-        if (opcode == logicalEventSignalOpcode)
+        if (opcode == kLbLogicalEventSignalOpcode)
         {
-            if (current[18] > customMaxPorts || current[19] > customMaxPorts ||
+            if (current[18] > kLbCustomMaxPorts || current[19] > kLbCustomMaxPorts ||
                 current[20] != 0 || current[21] != 0 || current[22] != 0 || current[23] != 0 ||
                 read32(current + 40) == 0)
             {
@@ -405,7 +405,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             {
                 return Result::UnsupportedBinary;
             }
-            if (std::memcmp(current + 24, logicalSignalCaptureTypeId.data(), 16) == 0)
+            if (std::memcmp(current + 24, kLbLogicalSignalCaptureTypeId.data(), 16) == 0)
             {
                 needsSignalPayloads = true;
             }
@@ -417,7 +417,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                 return Result::InvalidBinary;
             }
             totalWorkBytes = alignedStateOffset + descriptor->stateBytes;
-            for (auto input = 0u; input < customMaxPorts; ++input)
+            for (auto input = 0u; input < kLbCustomMaxPorts; ++input)
             {
                 auto inputRecord = current + 48 + input * 8;
                 auto sourceIndex = read32(inputRecord);
@@ -427,27 +427,27 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                 {
                     if (!validIndex(sourceIndex, index) || inputRecord[6] != 0 ||
                         inputRecord[7] != 0 ||
-                        (sourceIndex == noInput ? sourceWidth != 0 || selectedLane != 0
+                        (sourceIndex == kLbNoInput ? sourceWidth != 0 || selectedLane != 0
                                                 : sourceWidth != descriptor->inputWidths[input]))
                     {
                         return Result::InvalidBinary;
                     }
-                    if (sourceIndex != noInput)
+                    if (sourceIndex != kLbNoInput)
                     {
                         auto source = instruction(data, 3, sourceIndex);
-                        auto sourceWidthActual = source[16] == customParameterOpcode ||
-                                                         source[16] == logicalEventSignalOpcode
+                        auto sourceWidthActual = source[16] == kLbCustomParameterOpcode ||
+                                                         source[16] == kLbLogicalEventSignalOpcode
                                                      ? source[17]
                                                  : source[16] >= 26 && source[16] <= 28
                                                      ? 1
                                                      : source[17];
-                        if (source[16] == customSignalOpcode || sourceWidth != sourceWidthActual ||
+                        if (source[16] == kLbCustomSignalOpcode || sourceWidth != sourceWidthActual ||
                             selectedLane != 0)
                         {
                             return Result::InvalidBinary;
                         }
                     }
-                } else if (sourceIndex != noInput || sourceWidth != 0 || selectedLane != 0 ||
+                } else if (sourceIndex != kLbNoInput || sourceWidth != 0 || selectedLane != 0 ||
                            inputRecord[6] != 0 || inputRecord[7] != 0)
                 {
                     return Result::InvalidBinary;
@@ -460,45 +460,45 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                     }
                 }
             }
-            for (auto branch = 0u; branch < customMaxPorts; ++branch)
+            for (auto branch = 0u; branch < kLbCustomMaxPorts; ++branch)
             {
                 auto target = read32(current + 208 + branch * 4);
                 if (branch < current[19])
                 {
-                    if (target != noInput &&
+                    if (target != kLbNoInput &&
                         (target <= index || target >= count ||
-                         (instruction(data, 3, target)[16] != customSignalOpcode &&
-                          instruction(data, 3, target)[16] != logicalEventSignalOpcode)))
+                         (instruction(data, 3, target)[16] != kLbCustomSignalOpcode &&
+                          instruction(data, 3, target)[16] != kLbLogicalEventSignalOpcode)))
                     {
                         return Result::InvalidBinary;
                     }
-                } else if (target != noInput)
+                } else if (target != kLbNoInput)
                 {
                     return Result::InvalidBinary;
                 }
             }
             continue;
         }
-        if (opcode != customParameterOpcode && opcode != customSignalOpcode)
+        if (opcode != kLbCustomParameterOpcode && opcode != kLbCustomSignalOpcode)
         {
             return Result::UnsupportedBinary;
         }
         auto inputCount = current[18];
         auto branchCount = current[19];
         auto outputWidth = current[17];
-        if (inputCount > customMaxPorts || (current[20] & 0xfe) != 0 || current[21] != 0 ||
+        if (inputCount > kLbCustomMaxPorts || (current[20] & 0xfe) != 0 || current[21] != 0 ||
             current[22] != 0 || current[23] != 0 ||
             read32(current + 40) == 0 ||
-            (opcode == customParameterOpcode &&
+            (opcode == kLbCustomParameterOpcode &&
              (outputWidth < 1 || outputWidth > 4 || branchCount != 0)) ||
-            (opcode == customSignalOpcode &&
-             (outputWidth != 0 || branchCount > customMaxPorts || current[20] != 0)))
+            (opcode == kLbCustomSignalOpcode &&
+             (outputWidth != 0 || branchCount > kLbCustomMaxPorts || current[20] != 0)))
         {
             return Result::InvalidBinary;
         }
-        if (opcode != customSignalOpcode)
+        if (opcode != kLbCustomSignalOpcode)
         {
-            for (auto byte = 224u; byte < customInstructionSize; ++byte)
+            for (auto byte = 224u; byte < kLbCustomInstructionSize; ++byte)
             {
                 if (current[byte] != 0)
                 {
@@ -522,7 +522,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             return registeredType ? Result::UnsupportedBinary : Result::UnknownCustomNode;
         }
         if (descriptor->inputCount != inputCount ||
-            descriptor->execution != (opcode == customParameterOpcode ? CustomExecution::Parameter
+            descriptor->execution != (opcode == kLbCustomParameterOpcode ? CustomExecution::Parameter
                                                                       : CustomExecution::Signal) ||
             descriptor->outputWidth != outputWidth || descriptor->branchCount != branchCount ||
             descriptor->outputIsColor != ((current[20] & 1) != 0))
@@ -538,7 +538,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
         }
         totalWorkBytes = alignedStateOffset + descriptor->stateBytes;
 
-        for (auto input = 0u; input < customMaxPorts; ++input)
+        for (auto input = 0u; input < kLbCustomMaxPorts; ++input)
         {
             auto inputRecord = current + 48 + input * 8;
             auto sourceIndex = read32(inputRecord);
@@ -548,21 +548,21 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             {
                 if (!validIndex(sourceIndex, index) || inputRecord[6] > 1 || inputRecord[7] != 0 ||
                     inputRecord[6] != descriptor->inputIsColor[input] ||
-                    (sourceIndex == noInput ? sourceWidth != 0 || selectedLane != 0
+                    (sourceIndex == kLbNoInput ? sourceWidth != 0 || selectedLane != 0
                                             : sourceWidth != descriptor->inputWidths[input]))
                 {
                     return Result::InvalidBinary;
                 }
-                if (sourceIndex != noInput)
+                if (sourceIndex != kLbNoInput)
                 {
                     auto source = instruction(data, 3, sourceIndex);
-                    auto sourceWidthActual = source[16] == customParameterOpcode    ? source[17]
+                    auto sourceWidthActual = source[16] == kLbCustomParameterOpcode    ? source[17]
                                              : source[16] >= 26 && source[16] <= 28 ? 1
                                                                                     : source[17];
-                    auto sourceColor = source[16] == customParameterOpcode   ? (source[20] & 1) != 0
+                    auto sourceColor = source[16] == kLbCustomParameterOpcode   ? (source[20] & 1) != 0
                                        : source[16] >= 1 && source[16] <= 39 ? (source[20] & 1) != 0
                                                                              : false;
-                    if (source[16] == customSignalOpcode || sourceWidth != sourceWidthActual ||
+                    if (source[16] == kLbCustomSignalOpcode || sourceWidth != sourceWidthActual ||
                         (sourceColor != (inputRecord[6] != 0)) ||
                         (source[16] >= 26 && source[16] <= 28 ? selectedLane >= source[17]
                                                               : selectedLane != 0))
@@ -570,7 +570,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                         return Result::InvalidBinary;
                     }
                 }
-            } else if (sourceIndex != noInput || sourceWidth != 0 || selectedLane != 0 ||
+            } else if (sourceIndex != kLbNoInput || sourceWidth != 0 || selectedLane != 0 ||
                        inputRecord[6] != 0 || inputRecord[7] != 0)
             {
                 return Result::InvalidBinary;
@@ -586,19 +586,19 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                 }
             }
         }
-        for (auto branch = 0u; branch < customMaxPorts; ++branch)
+        for (auto branch = 0u; branch < kLbCustomMaxPorts; ++branch)
         {
             auto target = read32(current + 208 + branch * 4);
             if (branch < branchCount)
             {
-                if (target != noInput &&
+                if (target != kLbNoInput &&
                     (target <= index || target >= count ||
-                     (instruction(data, 3, target)[16] != customSignalOpcode &&
-                      instruction(data, 3, target)[16] != logicalEventSignalOpcode)))
+                     (instruction(data, 3, target)[16] != kLbCustomSignalOpcode &&
+                      instruction(data, 3, target)[16] != kLbLogicalEventSignalOpcode)))
                 {
                     return Result::InvalidBinary;
                 }
-            } else if (target != noInput)
+            } else if (target != kLbNoInput)
             {
                 return Result::InvalidBinary;
             }
@@ -615,11 +615,11 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
         for (auto index = std::uint32_t{0}; index < count; ++index)
         {
             auto current = instruction(data, version, index);
-            if (current[16] != customSignalOpcode && current[16] != logicalEventSignalOpcode)
+            if (current[16] != kLbCustomSignalOpcode && current[16] != kLbLogicalEventSignalOpcode)
             {
                 continue;
             }
-            for (auto branch = 0u; branch < customMaxPorts; ++branch)
+            for (auto branch = 0u; branch < kLbCustomMaxPorts; ++branch)
             {
                 auto offset = read32(current + 224 + branch * 8);
                 auto extraCount = read32(current + 228 + branch * 8);
@@ -631,8 +631,8 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                     }
                     continue;
                 }
-                if (branch >= current[19] || read32(current + 208 + branch * 4) == noInput ||
-                    offset != routeBytes || extraCount > maxSignalRoutes - routeBytes / 4 ||
+                if (branch >= current[19] || read32(current + 208 + branch * 4) == kLbNoInput ||
+                    offset != routeBytes || extraCount > kLbMaxSignalRoutes - routeBytes / 4 ||
                     routeBytes > size - routeDataOffset ||
                     extraCount > (size - routeDataOffset - routeBytes) / 4)
                 {
@@ -643,8 +643,8 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                     auto target =
                         read32(data + routeDataOffset + routeBytes + std::size_t{entry} * 4);
                     if (target <= index || target >= count ||
-                        (instruction(data, version, target)[16] != customSignalOpcode &&
-                         instruction(data, version, target)[16] != logicalEventSignalOpcode))
+                        (instruction(data, version, target)[16] != kLbCustomSignalOpcode &&
+                         instruction(data, version, target)[16] != kLbLogicalEventSignalOpcode))
                     {
                         return Result::InvalidBinary;
                     }
@@ -715,8 +715,8 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                 for (auto sourceIndex = 0u; sourceIndex < count; ++sourceIndex)
                 {
                     auto current = instruction(data, 3, sourceIndex);
-                    if (current[16] != customSignalOpcode &&
-                        current[16] != logicalEventSignalOpcode)
+                    if (current[16] != kLbCustomSignalOpcode &&
+                        current[16] != kLbLogicalEventSignalOpcode)
                     {
                         continue;
                     }
@@ -725,22 +725,22 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                         auto primaryTarget = read32(current + 208 + branch * 4);
                         auto extraOffset = read32(current + 224 + branch * 8);
                         auto extraCount = read32(current + 228 + branch * 8);
-                        if ((primaryTarget == noInput && extraCount != 0) ||
-                            (primaryTarget != noInput &&
+                        if ((primaryTarget == kLbNoInput && extraCount != 0) ||
+                            (primaryTarget != kLbNoInput &&
                              (routeCursor >= logicalRouteCount ||
                               read32(data + logicalRoutesOffset +
-                                     std::size_t{routeCursor} * logicalSignalRouteRecordSize) !=
+                                     std::size_t{routeCursor} * kLbLogicalSignalRouteRecordSize) !=
                                   sourceIndex ||
                               data[logicalRoutesOffset +
-                                   std::size_t{routeCursor} * logicalSignalRouteRecordSize + 4] !=
+                                   std::size_t{routeCursor} * kLbLogicalSignalRouteRecordSize + 4] !=
                                   branch ||
                               read32(data + logicalRoutesOffset +
-                                     std::size_t{routeCursor} * logicalSignalRouteRecordSize + 8) !=
+                                     std::size_t{routeCursor} * kLbLogicalSignalRouteRecordSize + 8) !=
                                   primaryTarget)))
                         {
                             return Result::InvalidBinary;
                         }
-                        if (primaryTarget != noInput)
+                        if (primaryTarget != kLbNoInput)
                         {
                             ++routeCursor;
                         }
@@ -749,7 +749,7 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
                             auto target = read32(data + routeDataOffset + extraOffset +
                                                  std::size_t{extra} * sizeof(std::uint32_t));
                             auto route = data + logicalRoutesOffset +
-                                         std::size_t{routeCursor} * logicalSignalRouteRecordSize;
+                                         std::size_t{routeCursor} * kLbLogicalSignalRouteRecordSize;
                             if (routeCursor >= logicalRouteCount || read32(route) != sourceIndex ||
                                 route[4] != branch || read32(route + 8) != target)
                             {
@@ -835,11 +835,11 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
         auto current = instruction(data, 3, index);
         auto descriptor = static_cast<const CustomNodeDescriptor*>(nullptr);
         auto logicalDescriptor = static_cast<const LogicalNodeDescriptor*>(nullptr);
-        if (current[16] == customParameterOpcode || current[16] == customSignalOpcode)
+        if (current[16] == kLbCustomParameterOpcode || current[16] == kLbCustomSignalOpcode)
         {
             auto registeredType = false;
             descriptor = resolveDescriptor(current + 24, read32(current + 40), registeredType);
-        } else if (current[16] == logicalEventSignalOpcode)
+        } else if (current[16] == kLbLogicalEventSignalOpcode)
         {
             auto registeredType = false;
             logicalDescriptor =
@@ -921,7 +921,7 @@ auto Program::gameIoPort(std::size_t index, ProgramGameIoPort& out) const noexce
 
 auto Program::isPureRestartable() const noexcept -> bool
 {
-    if (!bytes_ || version_ != formatVersions::vfxProgram || gameIoPortCount_ || enumValueCount_ ||
+    if (!bytes_ || version_ != formatVersions::kLbVfxProgram || gameIoPortCount_ || enumValueCount_ ||
         enumSelectCount_ || branchGuardCount_ || logicalInstructionCount_ || logicalSignalRouteCount_)
     {
         return false;
@@ -944,7 +944,7 @@ auto Program::workBytes() const noexcept -> std::size_t
 
 auto Program::workAlignment() const noexcept -> std::size_t
 {
-    auto alignment = customWorkAlignment;
+    auto alignment = kLbCustomWorkAlignment;
     if (bindings_ != nullptr)
     {
         for (auto index = std::size_t{0}; index < nodeCount_; ++index)
@@ -975,7 +975,7 @@ auto Program::valueType(std::size_t instructionIndex, ValueType& out) const noex
     }
     auto type = valueTypeRecord(bytes_, valueTypeMetadataOffset_,
                                 static_cast<std::uint32_t>(instructionIndex))[0];
-    if (type > valueTypeEnum)
+    if (type > kLbValueTypeEnum)
     {
         return Result::InvalidBinary;
     }

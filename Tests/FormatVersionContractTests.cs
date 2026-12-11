@@ -32,7 +32,9 @@ internal static class FormatVersionContractTests
         Require(native.Count >= 9, $"LbFormatVersions.h declares the runtime formats: {Describe(native)}.");
         foreach (var (name, value) in native)
         {
-            var mirror = char.ToUpperInvariant(name[0]) + name[1..];
+            // C++ header constants carry the kLb prefix (kLbSpawnablePackage mirrors FormatVersions.SpawnablePackage).
+            Require(name.StartsWith("kLb", StringComparison.Ordinal), $"The runtime's {name} carries the kLb prefix.");
+            var mirror = name[3..];
             Require(csharp.TryGetValue(mirror, out var expected) && expected == value,
                 $"The runtime's {name} = {value} matches FormatVersions.{mirror} ({(csharp.TryGetValue(mirror, out var found) ? found : "missing")}).");
         }

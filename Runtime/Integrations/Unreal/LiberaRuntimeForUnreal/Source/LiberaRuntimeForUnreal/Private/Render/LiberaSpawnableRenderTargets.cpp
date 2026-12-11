@@ -14,7 +14,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogLiberaSpawnableRenderTargets, Log, All);
 
 namespace
 {
-constexpr int32 SpriteChannelStride = LiberaSpriteMaterials::SystemChannels + 1;
+constexpr int32 SpriteChannelStride = LiberaSpriteMaterials::kLbSystemChannels + 1;
 
 FTextureReferenceRHIRef Reference(UTexture* texture)
 {

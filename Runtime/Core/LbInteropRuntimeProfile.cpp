@@ -76,7 +76,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_release(LiberaRuntimePro
 LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_limit(
     LiberaRuntimeProfileHandle profile, uint32_t limit, uint8_t tier, uint64_t* value, uint8_t* found)
 {
-    if (!value || !found || limit >= LIBERA_PROFILE_LIMIT_COUNT || tier >= liberafx::profile::kTierCount) return LIBERA_INVALID_ARGUMENT;
+    if (!value || !found || limit >= LIBERA_PROFILE_LIMIT_COUNT || tier >= liberafx::profile::kLbTierCount) return LIBERA_INVALID_ARGUMENT;
     const std::lock_guard lock(profileMutex());
     const auto it = profiles().find(profile);
     if (it == profiles().end()) return LIBERA_INVALID_HANDLE;

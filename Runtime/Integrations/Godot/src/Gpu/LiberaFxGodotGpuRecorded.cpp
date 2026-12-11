@@ -15,7 +15,7 @@ auto PackageGpuRenderer::Impl::ensureTracePipeline(String& error) -> Result
         auto source = Ref<RDShaderSource>{};
         source.instantiate();
         source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE,
-            String(computeSource) /* the same interpreter: a nonzero TraceCount switches the trace on */);
+            String(kLbComputeSource) /* the same interpreter: a nonzero TraceCount switches the trace on */);
         const auto spirv = device->shader_compile_spirv_from_source(source);
         if (spirv.is_null())
         {
@@ -50,7 +50,7 @@ auto PackageGpuRenderer::Impl::bindSelectedPresentation(Emitter& candidate, Stri
             auto source = Ref<RDShaderSource>{};
             source.instantiate();
             source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE,
-                String(publishSource).replace("#version 450", "#version 450\n#define LIBERA_GPU_SELECTED_IMAGE 1"));
+                String(kLbPublishSource).replace("#version 450", "#version 450\n#define LIBERA_GPU_SELECTED_IMAGE 1"));
             const auto spirv = device->shader_compile_spirv_from_source(source);
             if (spirv.is_null())
             {
@@ -104,7 +104,7 @@ auto PackageGpuRenderer::Impl::setupRecordedReceipt(const Emitter& source, Emitt
         {
             auto text = Ref<RDShaderSource>{};
             text.instantiate();
-            text->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, recordedReceiptSource);
+            text->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, kLbRecordedReceiptSource);
             const auto spirv = device->shader_compile_spirv_from_source(text);
             if (spirv.is_null())
             {
@@ -213,7 +213,7 @@ auto PackageGpuRenderer::Impl::verifyActualRecordedReceipts(const Emitter& origi
         {
             return result;
         }
-        return device->buffer_clear(empty.particles, 0, empty.capacity * particleStride) == OK ?
+        return device->buffer_clear(empty.particles, 0, empty.capacity * kLbParticleStride) == OK ?
             Result::Ok : Result::NotReady;
     }, error);
     if (setup != Result::Ok)
@@ -361,8 +361,8 @@ auto PackageGpuRenderer::Impl::recordInactiveFrame(const Emitter& source, const 
     }
     const auto sourcePhysical = gpu::captureGeneration(source.epoch);
     const auto presentationRows = (source.capacity + source.presentationColumns - 1u) / source.presentationColumns;
-    const auto bytes = std::uint64_t{source.capacity} * particleStride +
-        std::max(std::uint64_t{4}, std::uint64_t{source.capacity} * source.customFloatStride * 4) + fieldMappingBytes +
+    const auto bytes = std::uint64_t{source.capacity} * kLbParticleStride +
+        std::max(std::uint64_t{4}, std::uint64_t{source.capacity} * source.customFloatStride * 4) + kLbFieldMappingBytes +
         std::uint64_t{source.presentationColumns} * source.presentationStride * presentationRows * 16 +
         source.kernelResources[0].packetBytes + source.kernelResources[1].packetBytes +
         (std::uint64_t{source.capacity} + 1) * 8 + std::uint64_t{source.capacity} * 12 + 84 +
@@ -411,7 +411,7 @@ auto PackageGpuRenderer::Impl::recordInactiveFrame(const Emitter& source, const 
             const auto format = device->texture_get_format(texture);
             flowBytes += format.is_valid() ? std::uint64_t{format->get_width()} * format->get_height() * 16 : 0;
         }
-        if (flowBytes > maxFlowBytes || pairBytes + 2 * flowBytes > 128ull * 1024 * 1024)
+        if (flowBytes > kLbMaxFlowBytes || pairBytes + 2 * flowBytes > 128ull * 1024 * 1024)
         {
             return fail(error, "Frozen FlowMap input exceeds the candidate budget", Result::InsufficientWork);
         }
@@ -446,7 +446,7 @@ auto PackageGpuRenderer::Impl::recordInactiveFrame(const Emitter& source, const 
         {
             return fail(error, "Could not allocate receipt push constants", Result::InsufficientWork);
         }
-        if (device->buffer_update(candidate->fieldMappingStorage, 0, fieldMappingBytes, candidate->fieldMappingData) != OK)
+        if (device->buffer_update(candidate->fieldMappingStorage, 0, kLbFieldMappingBytes, candidate->fieldMappingData) != OK)
         {
             return fail(error, "Could not upload inactive field mappings", Result::NotReady);
         }

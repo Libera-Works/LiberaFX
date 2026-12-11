@@ -30,12 +30,12 @@ struct RenderGraphProgram::Impl final {
 };
 
 namespace render_graph_detail {
-constexpr std::uint32_t magic = 0x4752464c; // "LFRG"
-constexpr std::uint16_t version = 1;
-constexpr std::size_t maximumBytes = 1024 * 1024;
-constexpr std::size_t maximumInputs = 256;
-constexpr std::size_t maximumOutputs = 16;
-constexpr std::size_t attributeCount = 13;
-constexpr std::uint8_t attributeWidths[attributeCount]{3, 3, 3, 4, 2, 1, 1, 1, 1, 1, 1, 4, 3};
+constexpr std::uint32_t kLbMagic = 0x4752464c; // "LFRG"
+constexpr std::uint16_t kLbVersion = 1;
+constexpr std::size_t kLbMaximumBytes = 1024 * 1024;
+constexpr std::size_t kLbMaximumInputs = 256;
+constexpr std::size_t kLbMaximumOutputs = 16;
+constexpr std::size_t kLbAttributeCount = 13;
+constexpr std::uint8_t kLbAttributeWidths[kLbAttributeCount]{3, 3, 3, 4, 2, 1, 1, 1, 1, 1, 1, 4, 3};
 }
 }

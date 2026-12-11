@@ -151,8 +151,8 @@ void bindSdf(const Definition &definition, const Matrix &world, Binding &binding
     for (auto row = 0; row < 3; ++row)
         local[static_cast<std::size_t>(row * 4 + 3)] += world[static_cast<std::size_t>(row * 4)] * definition.offset[0] +
             world[static_cast<std::size_t>(row * 4 + 1)] * definition.offset[1] + world[static_cast<std::size_t>(row * 4 + 2)] * definition.offset[2];
-    Matrix inverse = kIdentity;
-    if (!invert(local, inverse)) inverse = kIdentity;
+    Matrix inverse = kLbIdentity;
+    if (!invert(local, inverse)) inverse = kLbIdentity;
     for (auto i = 0; i < 12; ++i) binding.sdfWorldToLocal[static_cast<std::size_t>(i)] = inverse[static_cast<std::size_t>(i)];
     auto scale = 0.0;
     for (auto column = 0; column < 3; ++column)

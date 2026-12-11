@@ -16,10 +16,10 @@
 // Engines read the GPU grid back asynchronously and hand it to libera_spawnable_host_set_particle_field_source.
 namespace liberafx::particle_field
 {
-inline constexpr std::uint32_t kWordsPerCell = 4;
-inline constexpr std::uint32_t kMaxParticles = 65536;
-inline constexpr std::uint32_t kMaxAxisCells = 64, kMaxCells = 32768;
-inline constexpr float kWeightScale = 32768.0f, kValueScale = 64.0f, kValueLimit = 511.0f;
+inline constexpr std::uint32_t kLbWordsPerCell = 4;
+inline constexpr std::uint32_t kLbMaxParticles = 65536;
+inline constexpr std::uint32_t kLbMaxAxisCells = 64, kLbMaxCells = 32768;
+inline constexpr float kLbWeightScale = 32768.0f, kLbValueScale = 64.0f, kLbValueLimit = 511.0f;
 
 enum class Channel : std::uint8_t
 {
@@ -37,14 +37,14 @@ inline bool gridDims(const double half[3], double cell, std::uint32_t dims[3]) n
     {
         if (!(half[axis] > 0) || !std::isfinite(half[axis])) return false;
         const auto count = std::max(1.0, std::ceil(2 * half[axis] / cell));
-        if (count > kMaxAxisCells) return false;
+        if (count > kLbMaxAxisCells) return false;
         dims[axis] = static_cast<std::uint32_t>(count);
         total *= count;
     }
-    return total <= kMaxCells;
+    return total <= kLbMaxCells;
 }
 
-// Adds one particle at grid coordinates g (cell centres at i + 0.5) to cells (kWordsPerCell words a cell, x fastest).
+// Adds one particle at grid coordinates g (cell centres at i + 0.5) to cells (kLbWordsPerCell words a cell, x fastest).
 // The GPU kernel (GpuFieldGather.lsl, LiberaGpuFieldGatherScatter) is this function line by line.
 inline void scatter(const float g[3], const float value[3], bool hasValue, const std::uint32_t dims[3], std::uint32_t *cells) noexcept
 {
@@ -74,16 +74,16 @@ inline void scatter(const float g[3], const float value[3], bool hasValue, const
         const auto wy = high[1] == 1u ? f[1] : 1.0f - f[1];
         const auto wz = high[2] == 1u ? f[2] : 1.0f - f[2];
         const auto w = wx * wy * wz;
-        const auto weight = static_cast<std::uint32_t>(std::floor(w * kWeightScale + 0.5f));
+        const auto weight = static_cast<std::uint32_t>(std::floor(w * kLbWeightScale + 0.5f));
         if (weight == 0u) continue;
         const auto at = (static_cast<std::uint32_t>(c[0]) +
-                         dims[0] * (static_cast<std::uint32_t>(c[1]) + dims[1] * static_cast<std::uint32_t>(c[2]))) * kWordsPerCell;
+                         dims[0] * (static_cast<std::uint32_t>(c[1]) + dims[1] * static_cast<std::uint32_t>(c[2]))) * kLbWordsPerCell;
         cells[at] += weight;
         if (!hasValue) continue;
         for (auto lane = 0; lane < 3; ++lane)
         {
             const auto v = std::isfinite(value[lane]) ? value[lane] : 0.0f;
-            const auto q = static_cast<std::int32_t>(std::floor(std::clamp(v, -kValueLimit, kValueLimit) * w * kValueScale + 0.5f));
+            const auto q = static_cast<std::int32_t>(std::floor(std::clamp(v, -kLbValueLimit, kLbValueLimit) * w * kLbValueScale + 0.5f));
             std::uint32_t bits = 0;
             std::memcpy(&bits, &q, sizeof bits);
             cells[at + 1 + static_cast<std::uint32_t>(lane)] += bits;

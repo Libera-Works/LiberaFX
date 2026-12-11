@@ -43,7 +43,7 @@ std::shared_ptr<const Fluid> Frame::gather(const Definition &definition, std::ui
         }
     auto cut = false;
     const auto total = static_cast<std::size_t>(dims[0]) * dims[1] * dims[2];
-    auto cells = std::vector<std::uint32_t>(total * pf::kWordsPerCell, 0u);
+    auto cells = std::vector<std::uint32_t>(total * pf::kLbWordsPerCell, 0u);
     if (definition.gatherSource == GatherSource::Cpu)
         detail::gatherCpu(definition, field, sources_, instance, boxMin, dims, cells, cut);
     else
@@ -92,12 +92,12 @@ void gatherCpu(const Definition &definition, std::uint32_t field, const std::vec
             items.push_back({point < source.ids.size() ? source.ids[point] : point, static_cast<std::uint32_t>(index),
                              static_cast<std::uint32_t>(point)});
     }
-    // At most kMaxParticles: the lowest ids (then the capture order) first.
+    // At most kLbMaxParticles: the lowest ids (then the capture order) first.
     auto order = [](const Item &a, const Item &b) { return std::tie(a.id, a.source, a.point) < std::tie(b.id, b.source, b.point); };
-    if (items.size() > pf::kMaxParticles)
+    if (items.size() > pf::kLbMaxParticles)
     {
-        std::nth_element(items.begin(), items.begin() + pf::kMaxParticles, items.end(), order);
-        items.resize(pf::kMaxParticles);
+        std::nth_element(items.begin(), items.begin() + pf::kLbMaxParticles, items.end(), order);
+        items.resize(pf::kLbMaxParticles);
         truncated = true;
     }
     const auto channel = static_cast<pf::Channel>(definition.gatherChannel);
@@ -123,7 +123,7 @@ std::shared_ptr<const Fluid> resolveGather(const Definition &definition, const d
     auto fluid = std::make_shared<Fluid>();
     const auto total = static_cast<std::size_t>(dims[0]) * dims[1] * dims[2];
     fluid->dims = {dims[0], dims[1], dims[2]};
-    fluid->worldToGrid = kIdentity;
+    fluid->worldToGrid = kLbIdentity;
     for (auto axis = 0; axis < 3; ++axis)
     {
         fluid->worldToGrid[static_cast<std::size_t>(axis) * 5] = 1.0 / definition.cell;
@@ -132,7 +132,7 @@ std::shared_ptr<const Fluid> resolveGather(const Definition &definition, const d
     const auto full = definition.fullDensity > 0 ? definition.fullDensity : 1.0;
     auto density = std::vector<double>(total);
     for (std::size_t cell = 0; cell < total; ++cell)
-        density[cell] = static_cast<double>(cells[cell * pf::kWordsPerCell]) / pf::kWeightScale / full;
+        density[cell] = static_cast<double>(cells[cell * pf::kLbWordsPerCell]) / pf::kLbWeightScale / full;
     fluid->cells.assign(total * 4, 0.0f);
     const auto channel = static_cast<pf::Channel>(definition.gatherChannel);
     auto at = [&](std::int64_t x, std::int64_t y, std::int64_t z) -> double {
@@ -156,14 +156,14 @@ std::shared_ptr<const Fluid> resolveGather(const Definition &definition, const d
                     out[2] = static_cast<float>((at(x, y, z + 1) - at(x, y, z - 1)) * scale);
                     continue;
                 }
-                const auto weight = static_cast<double>(cells[cell * pf::kWordsPerCell]);
+                const auto weight = static_cast<double>(cells[cell * pf::kLbWordsPerCell]);
                 if (weight <= 0) continue;
-                // Mean value = (sum / kValueScale) / (weight / kWeightScale), faded below full density.
-                const auto fade = std::min(1.0, rho) * pf::kWeightScale / (pf::kValueScale * weight);
+                // Mean value = (sum / kLbValueScale) / (weight / kLbWeightScale), faded below full density.
+                const auto fade = std::min(1.0, rho) * pf::kLbWeightScale / (pf::kLbValueScale * weight);
                 for (auto lane = 0; lane < 3; ++lane)
                 {
                     auto sum = std::int32_t{};
-                    std::memcpy(&sum, &cells[cell * pf::kWordsPerCell + 1 + static_cast<std::size_t>(lane)], sizeof sum);
+                    std::memcpy(&sum, &cells[cell * pf::kLbWordsPerCell + 1 + static_cast<std::size_t>(lane)], sizeof sum);
                     out[lane] = static_cast<float>(sum * fade);
                 }
             }

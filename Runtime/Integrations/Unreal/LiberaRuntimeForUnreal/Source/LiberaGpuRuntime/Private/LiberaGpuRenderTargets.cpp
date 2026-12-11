@@ -97,14 +97,14 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
     {
         return nullptr;
     }
-    const FRDGTextureRef sceneDepth = Inputs.SceneTextures->GetParameters()->SceneDepthTexture;
+    const FRDGTextureRef kLbSceneDepth = Inputs.SceneTextures->GetParameters()->SceneDepthTexture;
     const FIntRect viewRect = UE::FXRenderingUtils::GetRawViewRectUnsafe(View);
-    if (!sceneDepth || sceneDepth->Desc.NumSamples > 1 || viewRect.Width() <= 0 || viewRect.Height() <= 0)
+    if (!kLbSceneDepth || kLbSceneDepth->Desc.NumSamples > 1 || viewRect.Width() <= 0 || viewRect.Height() <= 0)
     {
         return nullptr;
     }
     const float scale = FMath::Clamp(Slot.Scale, 0.0625f, 1.0f);
-    const FIntPoint sceneExtent = sceneDepth->Desc.Extent;
+    const FIntPoint sceneExtent = kLbSceneDepth->Desc.Extent;
     const FIntPoint extent(FMath::Max(FMath::CeilToInt(sceneExtent.X * scale), 1), FMath::Max(FMath::CeilToInt(sceneExtent.Y * scale), 1));
     const FIntRect rect = Scaled(viewRect, scale);
     OutRect = rect;
@@ -182,7 +182,7 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
     }
     // Mesh draws test against the slot's depth: the scene depth, point-sampled at the slot's resolution.
     const FRDGTextureRef meshDepth = hasMeshes && Slot.bDepthTest ?
-        LiberaRenderTargetMeshes::AddDepthPass(Graph, sceneDepth, extent, rect, scale) : nullptr;
+        LiberaRenderTargetMeshes::AddDepthPass(Graph, kLbSceneDepth, extent, rect, scale) : nullptr;
     const auto shaderMap = GetGlobalShaderMap(View.GetFeatureLevel());
     const TShaderMapRef<FLiberaRenderTargetSpriteVS> vertexShader(shaderMap);
     const TShaderMapRef<FLiberaRenderTargetSpritePS> pixelShader(shaderMap);
@@ -202,7 +202,7 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
         auto* parameters = Graph.AllocParameters<FLiberaRenderTargetSpriteParameters>();
         parameters->LiberaRenderTargetSpriteInstances = Graph.CreateSRV(draw.Instances);
         parameters->LiberaRenderTargetSpriteCustom = Graph.CreateSRV(draw.Custom);
-        parameters->LiberaRenderTargetSpriteSceneDepth = sceneDepth;
+        parameters->LiberaRenderTargetSpriteSceneDepth = kLbSceneDepth;
         parameters->LiberaRenderTargetSpriteProgram = Resolve(material.Program, white);
         parameters->LiberaRenderTargetSpriteTexture0 = Resolve(material.Textures[0], white);
         parameters->LiberaRenderTargetSpriteTexture1 = Resolve(material.Textures[1], white);

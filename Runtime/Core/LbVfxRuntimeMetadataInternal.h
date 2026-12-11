@@ -106,8 +106,8 @@ inline auto validGameIoMetadata(const std::uint8_t *data, std::size_t size,
         }
         auto rowWidth = matrix ? std::uint8_t{4} : width;
         if ((kind == 1 || kind == 3)
-                ? (current[16] != customSignalOpcode &&
-                   (current[16] != logicalEventSignalOpcode ||
+                ? (current[16] != kLbCustomSignalOpcode &&
+                   (current[16] != kLbLogicalEventSignalOpcode ||
                     current[19] == 0))
                 : current[17] != rowWidth ||
                       ((current[20] & 1) != 0) != (isColor != 0)) {
@@ -161,7 +161,7 @@ inline auto validEnumBranchMetadata(
     std::size_t &guardRecordsOffset, std::size_t &guardValuesOffset,
     std::uint16_t &enumValueCount, std::uint16_t &enumSelectCount,
     std::uint16_t &guardCount) noexcept -> bool {
-  if (offset > size || size - offset < enumBranchHeaderSize ||
+  if (offset > size || size - offset < kLbEnumBranchHeaderSize ||
       std::memcmp(data + offset, "LFEB", 4) != 0 ||
       read16(data + offset + 4) != 1) {
     return false;
@@ -170,34 +170,34 @@ inline auto validEnumBranchMetadata(
   enumValueCount = read16(data + offset + 8);
   enumSelectCount = read16(data + offset + 10);
   auto declaredSize = read32(data + offset + 12);
-  if (declaredSize < enumBranchHeaderSize || declaredSize > size - offset ||
+  if (declaredSize < kLbEnumBranchHeaderSize || declaredSize > size - offset ||
       guardCount > 255) {
     return false;
   }
   metadataEnd = offset + declaredSize;
-  auto valuesOffset = offset + enumBranchHeaderSize;
+  auto valuesOffset = offset + kLbEnumBranchHeaderSize;
   if (std::size_t{enumValueCount} >
-      (declaredSize - enumBranchHeaderSize) / enumValueRecordSize) {
+      (declaredSize - kLbEnumBranchHeaderSize) / kLbEnumValueRecordSize) {
     return false;
   }
   selectRecordsOffset =
-      valuesOffset + std::size_t{enumValueCount} * enumValueRecordSize;
+      valuesOffset + std::size_t{enumValueCount} * kLbEnumValueRecordSize;
   if (std::size_t{enumSelectCount} >
-      (metadataEnd - selectRecordsOffset) / enumSelectRecordSize) {
+      (metadataEnd - selectRecordsOffset) / kLbEnumSelectRecordSize) {
     return false;
   }
   guardRecordsOffset =
-      selectRecordsOffset + std::size_t{enumSelectCount} * enumSelectRecordSize;
+      selectRecordsOffset + std::size_t{enumSelectCount} * kLbEnumSelectRecordSize;
   if (std::size_t{guardCount} >
-      (metadataEnd - guardRecordsOffset) / enumGuardRecordSize) {
+      (metadataEnd - guardRecordsOffset) / kLbEnumGuardRecordSize) {
     return false;
   }
   guardValuesOffset =
-      guardRecordsOffset + std::size_t{guardCount} * enumGuardRecordSize;
+      guardRecordsOffset + std::size_t{guardCount} * kLbEnumGuardRecordSize;
   auto caseCursor = guardValuesOffset;
   for (auto index = 0u; index < enumValueCount; ++index) {
     auto record =
-        data + valuesOffset + std::size_t{index} * enumValueRecordSize;
+        data + valuesOffset + std::size_t{index} * kLbEnumValueRecordSize;
     auto nodeIndex = read32(record);
     if (nodeIndex >= instructionCount) {
       return false;
@@ -208,7 +208,7 @@ inline auto validEnumBranchMetadata(
       return false;
     }
     auto sourceIndex = read32(current + 24);
-    if (sourceIndex != noInput) {
+    if (sourceIndex != kLbNoInput) {
       if (sourceIndex >= nodeIndex) {
         return false;
       }
@@ -220,14 +220,14 @@ inline auto validEnumBranchMetadata(
     }
     for (auto prior = 0u; prior < index; ++prior) {
       if (read32(data + valuesOffset +
-                 std::size_t{prior} * enumValueRecordSize) == nodeIndex) {
+                 std::size_t{prior} * kLbEnumValueRecordSize) == nodeIndex) {
         return false;
       }
     }
   }
   for (auto index = 0u; index < enumSelectCount; ++index) {
     auto record =
-        data + selectRecordsOffset + std::size_t{index} * enumSelectRecordSize;
+        data + selectRecordsOffset + std::size_t{index} * kLbEnumSelectRecordSize;
     auto nodeIndex = read32(record);
     auto selectorIndex = read32(record + 4);
     auto defaultSource = read32(record + 8);
@@ -235,18 +235,18 @@ inline auto validEnumBranchMetadata(
     auto caseCount = record[29];
     auto casesOffset = read32(record + 32);
     if (nodeIndex >= instructionCount || selectorIndex >= nodeIndex ||
-        (defaultSource != noInput &&
+        (defaultSource != kLbNoInput &&
          (defaultSource >= nodeIndex ||
           instruction(data, 3, defaultSource)[17] != outputWidth)) ||
         outputWidth < 1 || outputWidth > 4 || caseCount > 32 ||
         offset + casesOffset != caseCursor ||
         std::size_t{caseCount} >
-            (metadataEnd - caseCursor) / enumCaseRecordSize) {
+            (metadataEnd - caseCursor) / kLbEnumCaseRecordSize) {
       return false;
     }
     auto current = instruction(data, 3, nodeIndex);
     auto selector = instruction(data, 3, selectorIndex);
-    if (current[16] != enumSelectOpcode || current[17] != outputWidth ||
+    if (current[16] != kLbEnumSelectOpcode || current[17] != outputWidth ||
         read32(current + 24) != selectorIndex ||
         !isEnumSourceOpcode(selector[16]) ||
         std::memcmp(current + 96, record + 12, 16) != 0 ||
@@ -255,7 +255,7 @@ inline auto validEnumBranchMetadata(
     }
     for (auto prior = 0u; prior < index; ++prior) {
       if (read32(data + selectRecordsOffset +
-                 std::size_t{prior} * enumSelectRecordSize) == nodeIndex) {
+                 std::size_t{prior} * kLbEnumSelectRecordSize) == nodeIndex) {
         return false;
       }
     }
@@ -266,31 +266,31 @@ inline auto validEnumBranchMetadata(
     }
     for (auto caseIndex = 0u; caseIndex < caseCount; ++caseIndex) {
       auto branch =
-          data + caseCursor + std::size_t{caseIndex} * enumCaseRecordSize;
+          data + caseCursor + std::size_t{caseIndex} * kLbEnumCaseRecordSize;
       auto source = read32(branch + 4);
       for (auto lane = 0u; lane < outputWidth; ++lane) {
         if (!std::isfinite(readDouble(branch + 8 + lane * 8))) {
           return false;
         }
       }
-      if (source != noInput &&
+      if (source != kLbNoInput &&
           (source >= nodeIndex ||
            instruction(data, 3, source)[17] != outputWidth)) {
         return false;
       }
       for (auto prior = 0u; prior < caseIndex; ++prior) {
         if (read32(data + caseCursor +
-                   std::size_t{prior} * enumCaseRecordSize) == read32(branch)) {
+                   std::size_t{prior} * kLbEnumCaseRecordSize) == read32(branch)) {
           return false;
         }
       }
     }
-    caseCursor += std::size_t{caseCount} * enumCaseRecordSize;
+    caseCursor += std::size_t{caseCount} * kLbEnumCaseRecordSize;
   }
   auto guardDataCursor = caseCursor;
   for (auto index = 0u; index < guardCount; ++index) {
     auto record =
-        data + guardRecordsOffset + std::size_t{index} * enumGuardRecordSize;
+        data + guardRecordsOffset + std::size_t{index} * kLbEnumGuardRecordSize;
     auto selectorIndex = read32(record);
     auto parent = read32(record + 20);
     auto flags = read32(record + 24);
@@ -299,7 +299,7 @@ inline auto validEnumBranchMetadata(
     auto guardCaseListOffset = read32(record + 32);
     auto excludedOffset = read32(record + 36);
     if (selectorIndex >= instructionCount ||
-        (parent != noInput && parent >= index) || flags > 1 ||
+        (parent != kLbNoInput && parent >= index) || flags > 1 ||
         offset + guardCaseListOffset != guardDataCursor ||
         std::size_t{caseCount} > (metadataEnd - guardDataCursor) / 4 ||
         offset + excludedOffset !=
@@ -335,12 +335,12 @@ inline auto validEnumBranchMetadata(
     guardDataCursor = offset + excludedOffset + std::size_t{excludedCount} * 4;
     auto ancestor = read32(record + 20);
     auto depth = 1u;
-    while (ancestor != noInput) {
+    while (ancestor != kLbNoInput) {
       if (++depth > 64 || ancestor >= index) {
         return false;
       }
       ancestor = read32(data + guardRecordsOffset +
-                        std::size_t{ancestor} * enumGuardRecordSize + 20);
+                        std::size_t{ancestor} * kLbEnumGuardRecordSize + 20);
     }
   }
   if (guardDataCursor != metadataEnd) {
@@ -354,14 +354,14 @@ inline auto validEnumBranchMetadata(
     if (isEnumSourceOpcode(opcode)) {
       ++observedEnumValues;
     }
-    if (opcode == enumSelectOpcode) {
+    if (opcode == kLbEnumSelectOpcode) {
       ++observedEnumSelects;
     }
     auto guardId = branchGuard(current, version);
-    if (guardId != noInput && guardId >= guardCount) {
+    if (guardId != kLbNoInput && guardId >= guardCount) {
       return false;
     }
-    if (opcode == branchTimeOpcode && guardId == noInput) {
+    if (opcode == kLbBranchTimeOpcode && guardId == kLbNoInput) {
       return false;
     }
   }
@@ -391,11 +391,11 @@ inline auto findLogicalDescriptor(const std::uint8_t *typeId,
 inline auto
 validLogicalDescriptor(const LogicalNodeDescriptor &descriptor) noexcept
     -> bool {
-  if (descriptor.abiVersion == 0 || descriptor.inputCount > customMaxPorts ||
-      descriptor.parameterCount > customMaxPorts ||
-      descriptor.signalInputCount > customMaxPorts ||
+  if (descriptor.abiVersion == 0 || descriptor.inputCount > kLbCustomMaxPorts ||
+      descriptor.parameterCount > kLbCustomMaxPorts ||
+      descriptor.signalInputCount > kLbCustomMaxPorts ||
       descriptor.outputWidth < 1 || descriptor.outputWidth > 4 ||
-      descriptor.signalBranchCount > customMaxPorts ||
+      descriptor.signalBranchCount > kLbCustomMaxPorts ||
       descriptor.update == nullptr ||
       !validStateAlignment(descriptor.stateAlignment) ||
       descriptor.stateBytes > (std::numeric_limits<std::size_t>::max() -
@@ -415,36 +415,36 @@ validLogicalDescriptor(const LogicalNodeDescriptor &descriptor) noexcept
 inline auto validLogicalConfiguration(const std::uint8_t *typeId,
                                       std::uint32_t configuration) noexcept
     -> bool {
-  if (std::memcmp(typeId, logicalCompareTypeId.data(), 16) == 0) {
+  if (std::memcmp(typeId, kLbLogicalCompareTypeId.data(), 16) == 0) {
     auto operation = configuration & 0xffu;
     auto mode = (configuration >> 8u) & 0xffu;
     return (configuration & 0xffff0000u) == 0 && operation <= 5 && mode <= 1;
   }
-  if (std::memcmp(typeId, logicalAndTypeId.data(), 16) == 0) {
+  if (std::memcmp(typeId, kLbLogicalAndTypeId.data(), 16) == 0) {
     return (configuration & 0xffffff00u) == 0 && (configuration & 0xffu) <= 1;
   }
-  if (std::memcmp(typeId, logicalOrTypeId.data(), 16) == 0) {
+  if (std::memcmp(typeId, kLbLogicalOrTypeId.data(), 16) == 0) {
     return configuration == 0;
   }
-  if (std::memcmp(typeId, logicalSignalToNumberTypeId.data(), 16) == 0) {
+  if (std::memcmp(typeId, kLbLogicalSignalToNumberTypeId.data(), 16) == 0) {
     return (configuration & 0xffffff00u) == 0 && (configuration & 0xffu) <= 2;
   }
-  if (std::memcmp(typeId, logicalLoopClockTypeId.data(), 16) == 0) {
+  if (std::memcmp(typeId, kLbLogicalLoopClockTypeId.data(), 16) == 0) {
     return configuration == 0;
   }
-  if (std::memcmp(typeId, logicalQualityBranchTypeId.data(), 16) == 0) {
+  if (std::memcmp(typeId, kLbLogicalQualityBranchTypeId.data(), 16) == 0) {
     return (configuration & 0xffff0000u) == 0 && (configuration & 0xffu) <= 5 &&
            ((configuration >> 8u) & 0xffu) <= 4;
   }
-  if (std::memcmp(typeId, logicalSignalCaptureTypeId.data(), 16) == 0 ||
-      std::memcmp(typeId, logicalEmissionBurstTypeId.data(), 16) == 0) {
+  if (std::memcmp(typeId, kLbLogicalSignalCaptureTypeId.data(), 16) == 0 ||
+      std::memcmp(typeId, kLbLogicalEmissionBurstTypeId.data(), 16) == 0) {
     return configuration == 0;
   }
-  if (std::memcmp(typeId, logicalTemporal1TypeId.data(), 16) == 0 ||
-      std::memcmp(typeId, logicalTemporal2TypeId.data(), 16) == 0 ||
-      std::memcmp(typeId, logicalTemporal3TypeId.data(), 16) == 0 ||
-      std::memcmp(typeId, logicalTemporal4TypeId.data(), 16) == 0) return configuration <= 1;
-  if (std::memcmp(typeId, logicalTemporal5TypeId.data(), 16) == 0) return configuration == 0;
+  if (std::memcmp(typeId, kLbLogicalTemporal1TypeId.data(), 16) == 0 ||
+      std::memcmp(typeId, kLbLogicalTemporal2TypeId.data(), 16) == 0 ||
+      std::memcmp(typeId, kLbLogicalTemporal3TypeId.data(), 16) == 0 ||
+      std::memcmp(typeId, kLbLogicalTemporal4TypeId.data(), 16) == 0) return configuration <= 1;
+  if (std::memcmp(typeId, kLbLogicalTemporal5TypeId.data(), 16) == 0) return configuration == 0;
   return false;
 }
 
@@ -454,7 +454,7 @@ inline auto validLogicalEventMetadata(
     std::size_t &instructionRecordsOffset, std::size_t &signalRoutesOffset,
     std::uint16_t &logicalInstructionCount, std::uint32_t &signalRouteCount,
     std::size_t &logicalQueueCapacity) noexcept -> bool {
-  if (offset > size || size - offset < logicalEventHeaderSize ||
+  if (offset > size || size - offset < kLbLogicalEventHeaderSize ||
       std::memcmp(data + offset, "LFLE", 4) != 0 ||
       read16(data + offset + 4) != 1) {
     return false;
@@ -462,35 +462,35 @@ inline auto validLogicalEventMetadata(
   logicalInstructionCount = read16(data + offset + 6);
   signalRouteCount = read32(data + offset + 8);
   auto declaredSize = read32(data + offset + 12);
-  if (declaredSize < logicalEventHeaderSize || declaredSize > size - offset ||
-      signalRouteCount > maxSignalRoutes ||
+  if (declaredSize < kLbLogicalEventHeaderSize || declaredSize > size - offset ||
+      signalRouteCount > kLbMaxSignalRoutes ||
       std::size_t{logicalInstructionCount} >
-          (declaredSize - logicalEventHeaderSize) /
-              logicalInstructionRecordSize) {
+          (declaredSize - kLbLogicalEventHeaderSize) /
+              kLbLogicalInstructionRecordSize) {
     return false;
   }
   auto routesBytesOffset =
-      logicalEventHeaderSize +
-      std::size_t{logicalInstructionCount} * logicalInstructionRecordSize;
+      kLbLogicalEventHeaderSize +
+      std::size_t{logicalInstructionCount} * kLbLogicalInstructionRecordSize;
   if (std::size_t{signalRouteCount} >
-          (declaredSize - routesBytesOffset) / logicalSignalRouteRecordSize ||
+          (declaredSize - routesBytesOffset) / kLbLogicalSignalRouteRecordSize ||
       routesBytesOffset +
-              std::size_t{signalRouteCount} * logicalSignalRouteRecordSize !=
+              std::size_t{signalRouteCount} * kLbLogicalSignalRouteRecordSize !=
           declaredSize) {
     return false;
   }
   metadataEnd = offset + declaredSize;
-  instructionRecordsOffset = offset + logicalEventHeaderSize;
+  instructionRecordsOffset = offset + kLbLogicalEventHeaderSize;
   signalRoutesOffset =
       instructionRecordsOffset +
-      std::size_t{logicalInstructionCount} * logicalInstructionRecordSize;
+      std::size_t{logicalInstructionCount} * kLbLogicalInstructionRecordSize;
 
-  auto signalInputCounts = std::array<std::uint8_t, maxNodes>{};
+  auto signalInputCounts = std::array<std::uint8_t, kLbMaxNodes>{};
   signalInputCounts.fill(0xff);
   auto observedLogicalInstructions = std::uint16_t{0};
   for (auto index = std::uint32_t{0}; index < instructionCount; ++index) {
     observedLogicalInstructions +=
-        instruction(data, 3, index)[16] == logicalEventSignalOpcode ? 1 : 0;
+        instruction(data, 3, index)[16] == kLbLogicalEventSignalOpcode ? 1 : 0;
   }
   if (observedLogicalInstructions != logicalInstructionCount) {
     return false;
@@ -498,7 +498,7 @@ inline auto validLogicalEventMetadata(
 
   for (auto index = 0u; index < logicalInstructionCount; ++index) {
     auto record = data + instructionRecordsOffset +
-                  std::size_t{index} * logicalInstructionRecordSize;
+                  std::size_t{index} * kLbLogicalInstructionRecordSize;
     auto nodeIndex = read32(record);
     auto abiVersion = read32(record + 20);
     auto configuration = read32(record + 24);
@@ -506,12 +506,12 @@ inline auto validLogicalEventMetadata(
       return false;
     }
     auto current = instruction(data, 3, nodeIndex);
-    if (current[16] != logicalEventSignalOpcode ||
+    if (current[16] != kLbLogicalEventSignalOpcode ||
         std::memcmp(current + 24, record + 4, 16) != 0 ||
         read32(current + 40) != abiVersion || current[18] != record[28] ||
         current[19] != record[31] || current[17] != record[30] ||
-        record[28] > customMaxPorts || record[29] > customMaxPorts ||
-        record[30] < 1 || record[30] > 4 || record[31] > customMaxPorts ||
+        record[28] > kLbCustomMaxPorts || record[29] > kLbCustomMaxPorts ||
+        record[30] < 1 || record[30] > 4 || record[31] > kLbCustomMaxPorts ||
         current[20] != 0) {
       return false;
     }
@@ -519,24 +519,24 @@ inline auto validLogicalEventMetadata(
     auto descriptor =
         findLogicalDescriptor(record + 4, abiVersion, registeredType);
     auto expectedParameterCount =
-        std::memcmp(record + 4, logicalCompareTypeId.data(), 16) == 0 ||
-                std::memcmp(record + 4, logicalQualityBranchTypeId.data(),
+        std::memcmp(record + 4, kLbLogicalCompareTypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, kLbLogicalQualityBranchTypeId.data(),
                             16) == 0
             ? 2
-        : std::memcmp(record + 4, logicalOrTypeId.data(), 16) == 0 ||
-                std::memcmp(record + 4, logicalLoopClockTypeId.data(), 16) ==
+        : std::memcmp(record + 4, kLbLogicalOrTypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, kLbLogicalLoopClockTypeId.data(), 16) ==
                     0 ||
-                std::memcmp(record + 4, logicalTemporal5TypeId.data(), 16) == 0 ||
-                std::memcmp(record + 4, logicalEmissionBurstTypeId.data(), 16) == 0 ||
-                std::memcmp(record + 4, logicalSignalCaptureTypeId.data(),
+                std::memcmp(record + 4, kLbLogicalTemporal5TypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, kLbLogicalEmissionBurstTypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, kLbLogicalSignalCaptureTypeId.data(),
                             16) == 0
             ? 0
-        : std::memcmp(record + 4, logicalTemporal1TypeId.data(), 16) == 0 ||
-                std::memcmp(record + 4, logicalTemporal2TypeId.data(), 16) == 0 ||
-                std::memcmp(record + 4, logicalTemporal3TypeId.data(), 16) == 0 ||
-                std::memcmp(record + 4, logicalTemporal4TypeId.data(), 16) == 0 ||
-                std::memcmp(record + 4, logicalAndTypeId.data(), 16) == 0 ||
-                std::memcmp(record + 4, logicalSignalToNumberTypeId.data(),
+        : std::memcmp(record + 4, kLbLogicalTemporal1TypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, kLbLogicalTemporal2TypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, kLbLogicalTemporal3TypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, kLbLogicalTemporal4TypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, kLbLogicalAndTypeId.data(), 16) == 0 ||
+                std::memcmp(record + 4, kLbLogicalSignalToNumberTypeId.data(),
                             16) == 0
             ? 1
             : 0xff;
@@ -563,7 +563,7 @@ inline auto validLogicalEventMetadata(
       auto sourceWidth = inputRecord[4];
       auto selectedLane = inputRecord[5];
       auto isColor = inputRecord[6];
-      if (sourceIndex != noInput &&
+      if (sourceIndex != kLbNoInput &&
           (sourceIndex >= nodeIndex ||
            sourceWidth != descriptor->inputWidths[input] || selectedLane != 0 ||
            isColor != 0 ||
@@ -571,14 +571,14 @@ inline auto validLogicalEventMetadata(
                descriptor->inputWidths[input])) {
         return false;
       }
-      if (sourceIndex == noInput &&
+      if (sourceIndex == kLbNoInput &&
           (sourceWidth != 0 || selectedLane != 0 || isColor != 0)) {
         return false;
       }
     }
     for (auto prior = 0u; prior < index; ++prior) {
       if (read32(data + instructionRecordsOffset +
-                 std::size_t{prior} * logicalInstructionRecordSize) ==
+                 std::size_t{prior} * kLbLogicalInstructionRecordSize) ==
           nodeIndex) {
         return false;
       }
@@ -590,7 +590,7 @@ inline auto validLogicalEventMetadata(
   auto hasPrevious = false;
   for (auto index = 0u; index < signalRouteCount; ++index) {
     auto record = data + signalRoutesOffset +
-                  std::size_t{index} * logicalSignalRouteRecordSize;
+                  std::size_t{index} * kLbLogicalSignalRouteRecordSize;
     auto sourceIndex = read32(record);
     auto branch = record[4];
     auto inputSlot = record[5];
@@ -601,14 +601,14 @@ inline auto validLogicalEventMetadata(
     }
     auto source = instruction(data, 3, sourceIndex);
     auto target = instruction(data, 3, targetIndex);
-    if ((source[16] != customSignalOpcode &&
-         source[16] != logicalEventSignalOpcode) ||
+    if ((source[16] != kLbCustomSignalOpcode &&
+         source[16] != kLbLogicalEventSignalOpcode) ||
         branch >= source[19] ||
-        (target[16] != customSignalOpcode &&
-         target[16] != logicalEventSignalOpcode)) {
+        (target[16] != kLbCustomSignalOpcode &&
+         target[16] != kLbLogicalEventSignalOpcode)) {
       return false;
     }
-    if (target[16] == logicalEventSignalOpcode) {
+    if (target[16] == kLbLogicalEventSignalOpcode) {
       if (signalInputCounts[targetIndex] == 0xff ||
           inputSlot >= signalInputCounts[targetIndex]) {
         return false;
@@ -625,7 +625,7 @@ inline auto validLogicalEventMetadata(
     previousBranch = branch;
     hasPrevious = true;
   }
-  auto eventCounts = std::array<std::uint64_t, maxNodes>{};
+  auto eventCounts = std::array<std::uint64_t, kLbMaxNodes>{};
   auto maximumManualEvents = std::uint64_t{0};
   auto generatedEvents = std::uint64_t{0};
   auto routeCursor = std::size_t{signalRouteCount};
@@ -633,16 +633,16 @@ inline auto validLogicalEventMetadata(
     auto nodeIndex = sourceIndex - 1;
     auto source = instruction(data, 3, nodeIndex);
     auto opcode = source[16];
-    if (opcode != customSignalOpcode && opcode != logicalEventSignalOpcode) {
+    if (opcode != kLbCustomSignalOpcode && opcode != kLbLogicalEventSignalOpcode) {
       continue;
     }
     auto branchCount = source[19];
     auto maximumBranchEvents = std::uint64_t{0};
     auto allBranchEvents = std::uint64_t{0};
-    auto branchEventCounts = std::array<std::uint64_t, customMaxPorts>{};
+    auto branchEventCounts = std::array<std::uint64_t, kLbCustomMaxPorts>{};
     while (routeCursor != 0) {
       auto route = data + signalRoutesOffset +
-                   (routeCursor - 1) * logicalSignalRouteRecordSize;
+                   (routeCursor - 1) * kLbLogicalSignalRouteRecordSize;
       auto routeSource = read32(route);
       if (routeSource < nodeIndex) {
         break;
@@ -654,7 +654,7 @@ inline auto validLogicalEventMetadata(
       auto targetIndex = read32(route + 8);
       if (branch >= branchCount ||
           eventCounts[targetIndex] >
-              maxLogicalQueueEvents - branchEventCounts[branch]) {
+              kLbMaxLogicalQueueEvents - branchEventCounts[branch]) {
         return false;
       }
       branchEventCounts[branch] += eventCounts[targetIndex];
@@ -663,26 +663,26 @@ inline auto validLogicalEventMetadata(
     for (auto branch = 0u; branch < branchCount; ++branch) {
       auto branchEvents = branchEventCounts[branch];
       maximumBranchEvents = std::max(maximumBranchEvents, branchEvents);
-      if (branchEvents > maxLogicalQueueEvents - allBranchEvents) {
+      if (branchEvents > kLbMaxLogicalQueueEvents - allBranchEvents) {
         return false;
       }
       allBranchEvents += branchEvents;
     }
     auto childEvents =
-        opcode == customSignalOpcode ? maximumBranchEvents : allBranchEvents;
-    if (childEvents >= maxLogicalQueueEvents) {
+        opcode == kLbCustomSignalOpcode ? maximumBranchEvents : allBranchEvents;
+    if (childEvents >= kLbMaxLogicalQueueEvents) {
       return false;
     }
     eventCounts[nodeIndex] = childEvents + 1;
-    if (opcode == customSignalOpcode) {
+    if (opcode == kLbCustomSignalOpcode) {
       maximumManualEvents =
           std::max(maximumManualEvents, eventCounts[nodeIndex]);
     }
-    if (opcode == logicalEventSignalOpcode &&
-        std::memcmp(source + 24, logicalCompareTypeId.data(), 16) == 0) {
+    if (opcode == kLbLogicalEventSignalOpcode &&
+        std::memcmp(source + 24, kLbLogicalCompareTypeId.data(), 16) == 0) {
       generatedEvents += allBranchEvents;
     }
-    if (generatedEvents > maxLogicalQueueEvents) {
+    if (generatedEvents > kLbMaxLogicalQueueEvents) {
       return false;
     }
   }
@@ -693,7 +693,7 @@ inline auto validLogicalEventMetadata(
   if (requiredQueueCapacity == 0) {
     requiredQueueCapacity = 1;
   }
-  if (requiredQueueCapacity > maxLogicalQueueEvents) {
+  if (requiredQueueCapacity > kLbMaxLogicalQueueEvents) {
     return false;
   }
   logicalQueueCapacity = static_cast<std::size_t>(requiredQueueCapacity);

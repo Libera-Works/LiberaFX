@@ -73,9 +73,9 @@ auto readFrameInputs(Emitter& emitter, SpawnableHost& host, String& error) -> Re
 auto writeEffectValues(Emitter& emitter) -> bool
 {
     auto& bytes = emitter.particleResources().fieldMappingData;
-    if (bytes.size() < static_cast<std::int64_t>(fieldMappingBytes)) return false;
+    if (bytes.size() < static_cast<std::int64_t>(kLbFieldMappingBytes)) return false;
     for (auto lane = 0u; lane < emitter.effectValueRows.size(); ++lane)
-        putFloat(bytes.ptrw() + discontinuityRow * 16u + lane * 4u, emitter.effectValueRows[lane]);
+        putFloat(bytes.ptrw() + kLbDiscontinuityRow * 16u + lane * 4u, emitter.effectValueRows[lane]);
     return true;
 }
 

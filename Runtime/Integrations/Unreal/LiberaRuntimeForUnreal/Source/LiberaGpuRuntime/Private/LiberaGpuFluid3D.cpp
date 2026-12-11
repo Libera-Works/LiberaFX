@@ -45,8 +45,8 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     const auto first = !Started;
     Started = true;
     auto fields = TArray<FRDGBufferRef>{};
-    fields.SetNum(fluid3DFieldCount);
-    for (auto index = 0; index < fluid3DFieldCount; ++index)
+    fields.SetNum(kLbFluid3DFieldCount);
+    for (auto index = 0; index < kLbFluid3DFieldCount; ++index)
     {
         fields[index] = graph.RegisterExternalBuffer(Fields[index]);
         if (first) AddClearUAVPass(graph, graph.CreateUAV(fields[index]), 0u);
@@ -150,7 +150,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
         const auto free = fluidField->BeginStep();
         if (free >= 0)
         {
-            auto* parameters = parametersFor(fluid3DFieldGridDispatch, makeFluid3DConstants(Settings, 0, Time));
+            auto* parameters = parametersFor(kLbFluid3DFieldGridDispatch, makeFluid3DConstants(Settings, 0, Time));
             AddLiberaFluid3DKernel<FLiberaFluid3DFieldGridCS>(graph, parameters, groups, TEXT("FieldGrid"));
             auto matrix = std::array<double, 16>{};
             for (auto row = 0; row < 4; ++row)
@@ -160,7 +160,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     }
     if (VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Simulation)
         AddVolumeTextureCopy(graph, fields[int32(Fluid3DField::Published)]);
-    for (auto index = 0; index < fluid3DFieldCount; ++index)
+    for (auto index = 0; index < kLbFluid3DFieldCount; ++index)
         Fields[index] = graph.ConvertToExternalBuffer(fields[index]);
 }
 

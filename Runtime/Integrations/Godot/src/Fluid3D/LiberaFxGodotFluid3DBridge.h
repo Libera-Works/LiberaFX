@@ -22,14 +22,14 @@
 
 namespace liberafx::godot_adapter::fluid3d {
 
-inline constexpr auto kernelCount = 12u; // Fluid3DPass order: ..., Output, Collect, FieldGrid.
-inline constexpr auto collectKernel = 10u;
-inline constexpr auto fieldGridKernel = 11u;
+inline constexpr auto kLbKernelCount = 12u; // Fluid3DPass order: ..., Output, Collect, FieldGrid.
+inline constexpr auto kLbCollectKernel = 10u;
+inline constexpr auto kLbFieldGridKernel = 11u;
 // Module constants (LbFluid3D.h Fluid3DConstants), then SlotCount, Cell, Threshold, WorldFieldWordCount (std140).
-inline constexpr auto uniformBytes = sizeof(liberafx::gpu::Fluid3DConstants) + 16u;
+inline constexpr auto kLbUniformBytes = sizeof(liberafx::gpu::Fluid3DConstants) + 16u;
 
 struct Resources final {
-    std::array<godot::RID, liberafx::gpu::fluid3DFieldCount> fields{};
+    std::array<godot::RID, liberafx::gpu::kLbFluid3DFieldCount> fields{};
     godot::RID nodes;
     godot::RID uniforms;
     godot::RID worldFields;
@@ -90,8 +90,8 @@ private:
     std::mutex errorMutex_;
     godot::String asyncError_;
     godot::RenderingDevice* device_ = nullptr;
-    std::array<godot::RID, kernelCount> shaders_{};
-    std::array<godot::RID, kernelCount> pipelines_{};
+    std::array<godot::RID, kLbKernelCount> shaders_{};
+    std::array<godot::RID, kLbKernelCount> pipelines_{};
     // fluid-3d-volume-texture Copy: Published -> the volume textures.
     godot::RID copyShader_, copyPipeline_;
     godot::RID dummy_, dummyCells_, dummyWorld_;
@@ -102,6 +102,6 @@ private:
 auto sharedBridge(std::shared_ptr<Bridge>& out, godot::String& detail) -> Result;
 void releaseSharedBridge();
 // allocate() reports a grid set refused by the pool cap (fluidMemoryMiB) with this result.
-inline constexpr auto droppedByPool = Result::QueueRejected;
+inline constexpr auto kLbDroppedByPool = Result::QueueRejected;
 
 } // namespace liberafx::godot_adapter::fluid3d

@@ -22,7 +22,7 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
 {
     static const auto descriptors = []
     {
-        auto nodes = std::array<CustomNodeDescriptor, builtin_node_detail::builtinNodeCount + 2>{};
+        auto nodes = std::array<CustomNodeDescriptor, builtin_node_detail::kLbBuiltinNodeCount + 2>{};
         auto offset = std::size_t{0};
         auto append = [&](const auto& source)
         {
@@ -40,7 +40,7 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         append(builtin_node_detail::forceNodeDescriptors());
         append(builtin_node_detail::phaseNodeDescriptors());
         using namespace scalar_node_detail;
-        const auto scalarNodes = std::array<CustomNodeDescriptor, builtin_node_detail::scalarNodeCount>{
+        const auto scalarNodes = std::array<CustomNodeDescriptor, builtin_node_detail::kLbScalarNodeCount>{
             descriptor(48, 2, modulo), descriptor(49, 1, fraction), descriptor(50, 1, ceilValue),
             descriptor(51, 1, expValue), descriptor(52, 1, exp2Value), descriptor(53, 3, smoothstep),
             descriptor(54, 3, inverseLerp), descriptor(55, 1, saturate), descriptor(56, 2, step),

@@ -7,7 +7,7 @@ auto Instance::debugResolvedInputs(std::uint32_t index, double time, const doubl
 {
     if (!debugging_.beforeNode) return Result::Ok;
     auto current = instruction(program_->bytes_, program_->version_, index);
-    auto values = std::array<DebugInputValue, customMaxPorts>{};
+    auto values = std::array<DebugInputValue, kLbCustomMaxPorts>{};
     for (auto slot = 0u; slot < current[18]; ++slot)
     {
         auto& value = values[slot];
@@ -16,11 +16,11 @@ auto Instance::debugResolvedInputs(std::uint32_t index, double time, const doubl
         value.kind = colorFlags && colorFlags[slot] ? DebugValueKind::Color : DebugValueKind::Numeric;
         {
             auto type = valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_, index)[2 + slot];
-            if (type == valueTypeInt32 || type == valueTypeEnum) value.kind = DebugValueKind::Int32;
-            else if (type == valueTypeColor) value.kind = DebugValueKind::Color;
+            if (type == kLbValueTypeInt32 || type == kLbValueTypeEnum) value.kind = DebugValueKind::Int32;
+            else if (type == kLbValueTypeColor) value.kind = DebugValueKind::Color;
         }
         auto source = read32(current + 48 + slot * 8);
-        value.connected = source != noInput;
+        value.connected = source != kLbNoInput;
         if (value.connected)
             std::memcpy(value.sourceNodeId, instruction(program_->bytes_, program_->version_, source), 16);
         for (auto lane = 0u; lane < value.width; ++lane)
@@ -45,10 +45,10 @@ auto Instance::debugEnumSelect(std::uint32_t index, std::uint32_t selector,
     values[1].kind = current[20] & 1 ? DebugValueKind::Color : DebugValueKind::Numeric;
     {
         auto type = valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_, index)[0];
-        if (type == valueTypeInt32 || type == valueTypeEnum) values[1].kind = DebugValueKind::Int32;
-        else if (type == valueTypeColor) values[1].kind = DebugValueKind::Color;
+        if (type == kLbValueTypeInt32 || type == kLbValueTypeEnum) values[1].kind = DebugValueKind::Int32;
+        else if (type == kLbValueTypeColor) values[1].kind = DebugValueKind::Color;
     }
-    values[1].connected = selectedSource != noInput;
+    values[1].connected = selectedSource != kLbNoInput;
     if (values[1].connected)
         std::memcpy(values[1].sourceNodeId, instruction(program_->bytes_, program_->version_, selectedSource), 16);
     for (auto lane = 0u; lane < values[1].width; ++lane)

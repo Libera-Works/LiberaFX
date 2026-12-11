@@ -72,7 +72,7 @@ auto fixture(const char* name) -> std::vector<std::uint8_t>
 auto nodeId(const std::vector<std::uint8_t>& bytes, std::uint8_t opcode,
             std::size_t occurrence = 0) -> const std::uint8_t*
 {
-    assert(bytes.size() >= 16 && read16(bytes.data() + 4) == liberafx::formatVersions::vfxProgram);
+    assert(bytes.size() >= 16 && read16(bytes.data() + 4) == liberafx::formatVersions::kLbVfxProgram);
     auto count = read32(bytes.data() + 8);
     for (auto index = 0u; index < count; ++index)
     {
@@ -95,7 +95,7 @@ struct Loaded {
 void initialize(Loaded& loaded, const std::vector<std::uint8_t>& bytes)
 {
     assert(liberafx::Program::load(bytes.data(), bytes.size(), loaded.program) == liberafx::Result::Ok);
-    assert(loaded.program.version() == liberafx::formatVersions::vfxProgram);
+    assert(loaded.program.version() == liberafx::formatVersions::kLbVfxProgram);
     assert(loaded.program.workBytes() / sizeof(double) <= loaded.work.size());
     assert(loaded.program.parameterValueCount() <= loaded.defaults.size());
     assert(loaded.instance.initialize(loaded.program, loaded.work.data(),

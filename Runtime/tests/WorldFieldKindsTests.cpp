@@ -44,7 +44,7 @@ wf::Definition radial(double radius, double strength)
 }
 
 wf::Definition composite(std::uint32_t first, wf::CompositeOp op, std::uint32_t b, double blend = 0.5,
-                         std::uint32_t weight = wf::kNoField)
+                         std::uint32_t weight = wf::kLbNoField)
 {
     auto definition = wf::Definition{};
     definition.kind = wf::Kind::Composite;
@@ -63,14 +63,14 @@ void primitiveReadLocally()
 {
     auto definitions = std::vector<wf::Definition>{primitive()};
     auto frame = wf::Frame{};
-    frame.addAttractor(1, definitions[0], wf::kIdentity, 0);
-    const auto *own = frame.bind(&frame, 1, definitions, wf::kIdentity);
+    frame.addAttractor(1, definitions[0], wf::kLbIdentity, 0);
+    const auto *own = frame.bind(&frame, 1, definitions, wf::kLbIdentity);
     const auto inside = at(*own, 0, 1);
     // Attract toward the center at half reach: weight 0.5, force -1.5 along x.
     assert(near(inside.influence, 0.5) && near(inside.force[0], -1.5) && near(inside.force[1], 0));
     // Another instance with the same definitions does not see this instance's Primitive.
     int other = 0;
-    const auto *view = frame.bind(&other, 2, definitions, wf::kIdentity);
+    const auto *view = frame.bind(&other, 2, definitions, wf::kLbIdentity);
     assert(at(*view, 0, 1).influence == 0);
 }
 
@@ -88,8 +88,8 @@ void localPrimitiveStaysInside()
     collect.radius = 10;
     auto definitions = std::vector<wf::Definition>{local, collect};
     auto frame = wf::Frame{};
-    frame.addAttractor(1, definitions[0], wf::kIdentity, 0);
-    const auto *own = frame.bind(&frame, 1, definitions, wf::kIdentity);
+    frame.addAttractor(1, definitions[0], wf::kLbIdentity, 0);
+    const auto *own = frame.bind(&frame, 1, definitions, wf::kLbIdentity);
     assert(near(at(*own, 0, 1).influence, 0.5) && near(at(*own, 0, 1).force[0], -1.5));
     assert(at(*own, 1, 1).influence == 0 && at(*own, 1, 1).count == 0);
     const double p[3] = {1, 0, 0};
@@ -97,8 +97,8 @@ void localPrimitiveStaysInside()
     // The same row as a World Primitive (untagged) is collected by Match: none.
     definitions[0].local = false;
     auto world = wf::Frame{};
-    world.addAttractor(1, definitions[0], wf::kIdentity, 0);
-    const auto *seen = world.bind(&world, 1, definitions, wf::kIdentity);
+    world.addAttractor(1, definitions[0], wf::kLbIdentity, 0);
+    const auto *seen = world.bind(&world, 1, definitions, wf::kLbIdentity);
     assert(near(at(*seen, 1, 1).influence, 0.5));
 }
 
@@ -109,8 +109,8 @@ void composites()
         composite(0, wf::CompositeOp::Blend, 1, 0.25), composite(0, wf::CompositeOp::Max, 1),
         composite(0, wf::CompositeOp::Min, 1), composite(1, wf::CompositeOp::Blend, 0, 0.5, 1)};
     auto frame = wf::Frame{};
-    frame.addAttractor(1, definitions[0], wf::kIdentity, 0);
-    const auto *view = frame.bind(&frame, 1, definitions, wf::kIdentity);
+    frame.addAttractor(1, definitions[0], wf::kLbIdentity, 0);
+    const auto *view = frame.bind(&frame, 1, definitions, wf::kLbIdentity);
     const auto a = at(*view, 0, 1), b = at(*view, 1, 1);
     // Radial at 1 m of 4 m: weight 0.75, outward force 1.5.
     assert(near(b.influence, 0.75) && near(b.force[0], 1.5) && near(b.distance, 1));
@@ -130,9 +130,9 @@ void composites()
     for (std::size_t field = 2; field < definitions.size(); ++field) assert(at(*view, field, 9).influence == 0);
     // A chain through A: (Primitive + Radial) masked by the Primitive, as the compiler flattens it.
     auto chain = composite(0, wf::CompositeOp::Add, 1);
-    chain.steps.push_back({wf::CompositeOp::Multiply, 0, wf::kNoField, 0.5});
+    chain.steps.push_back({wf::CompositeOp::Multiply, 0, wf::kLbNoField, 0.5});
     definitions.push_back(chain);
-    view = frame.bind(&frame, 1, definitions, wf::kIdentity);
+    view = frame.bind(&frame, 1, definitions, wf::kLbIdentity);
     assert(near(at(*view, 8, 1).force[0], (a.force[0] + b.force[0]) * a.influence));
 }
 
@@ -154,7 +154,7 @@ void procedural()
     gradient.strength = 2;
     auto definitions = std::vector<wf::Definition>{noise, other, gradient};
     auto frame = wf::Frame{};
-    const auto *view = frame.bind(&frame, 1, definitions, wf::kIdentity, 0);
+    const auto *view = frame.bind(&frame, 1, definitions, wf::kLbIdentity, 0);
     // Noise: deterministic, seed-dependent, bounded influence, and its force has (almost) no divergence.
     const auto n = at(*view, 0, 0.3, 1.2, -0.4);
     assert(n.influence >= 0 && n.influence <= 1 && n.inside == 1);
@@ -176,7 +176,7 @@ void procedural()
     }
     assert(std::abs(divergence) < 0.05 * magnitude + 1e-3);
     // The noise flows with time.
-    view = frame.bind(&frame, 1, definitions, wf::kIdentity, 3);
+    view = frame.bind(&frame, 1, definitions, wf::kLbIdentity, 3);
     assert(at(*view, 0, 0.3, 1.2, -0.4).force[0] != n.force[0]);
     // Gradient: 0 at the offset, 1 at offset + end, pushing along end by strength * t.
     const auto mid = at(*view, 2, 3, 5);
@@ -187,7 +187,7 @@ void procedural()
     auto curve = radial(2, 1);
     curve.falloff = 2;
     definitions.push_back(curve);
-    view = frame.bind(&frame, 1, definitions, wf::kIdentity, 3);
+    view = frame.bind(&frame, 1, definitions, wf::kLbIdentity, 3);
     assert(near(at(*view, 3, 0, -1).influence, 0.25) && near(at(*view, 3, 0, -1).force[1], -0.25));
     // The CPU noise is the GPU's formula: a known value of the curl at the origin cell stays put.
     const auto c = wf::noise::curl({0.25f, 0.5f, 0.75f}, 0, 2, 0.5f);
@@ -218,25 +218,25 @@ void simulations()
     auto memory = std::vector<wf::Memory>(definitions.size());
     auto frame = wf::Frame{};
     const wf::View *view = nullptr;
-    for (auto step = 0; step <= 10; ++step) view = frame.bind(&frame, 1, definitions, wf::kIdentity, step * 0.05, &memory);
+    for (auto step = 0; step <= 10; ++step) view = frame.bind(&frame, 1, definitions, wf::kLbIdentity, step * 0.05, &memory);
     const auto blown = at(*view, 1, 0.1, 0.2, 0.3);
     assert(near(blown.velocity[0], 2.0, 1e-3) && near(blown.force[0], 2.0, 1e-3) && blown.inside == 1 && blown.influence == 1);
     assert(at(*view, 1, 5, 0, 0).inside == 0);
-    definitions[1].source = wf::kNoField;
-    view = frame.bind(&frame, 1, definitions, wf::kIdentity, 0.55, &memory);
+    definitions[1].source = wf::kLbNoField;
+    view = frame.bind(&frame, 1, definitions, wf::kLbIdentity, 0.55, &memory);
     assert(near(at(*view, 1, 0.1, 0.2, 0.3).velocity[0], 2.0, 1e-2));
     // Decay: one decay time later, about 1/e is left.
     definitions[1].decay = 0.1;
-    view = frame.bind(&frame, 1, definitions, wf::kIdentity, 0.65, &memory);
+    view = frame.bind(&frame, 1, definitions, wf::kLbIdentity, 0.65, &memory);
     assert(near(at(*view, 1, 0.1, 0.2, 0.3).velocity[0], 2.0 * std::exp(-1.0), 2e-2));
     // Going back in time starts the grid over.
-    view = frame.bind(&frame, 1, definitions, wf::kIdentity, 0, &memory);
+    view = frame.bind(&frame, 1, definitions, wf::kLbIdentity, 0, &memory);
     assert(at(*view, 1, 0.1, 0.2, 0.3).velocity[0] == 0);
 
     // Fluid removes divergence: a radial blast piles up in Velocity but mostly cancels out as Fluid.
     auto blast = std::vector<wf::Definition>{radial(1.5, 20), simulation(wf::Solver::Velocity, 0), simulation(wf::Solver::Fluid, 0)};
     auto blastMemory = std::vector<wf::Memory>(blast.size());
-    for (auto step = 0; step <= 4; ++step) view = frame.bind(&frame, 1, blast, wf::kIdentity, step * 0.05, &blastMemory);
+    for (auto step = 0; step <= 4; ++step) view = frame.bind(&frame, 1, blast, wf::kLbIdentity, step * 0.05, &blastMemory);
     auto speed = [&](std::size_t field) {
         auto total = 0.0;
         for (auto x = -1.5; x <= 1.5; x += 0.5)
@@ -267,14 +267,14 @@ void selfOnlySources()
     none.excludeSelf = false;
     none.radius = 0.5;
     const auto definitions = std::vector<wf::Definition>{self, none};
-    const auto *view = frame.bind(&frame, 1, definitions, wf::kIdentity);
+    const auto *view = frame.bind(&frame, 1, definitions, wf::kLbIdentity);
     assert(at(*view, 0, 1.1).inside == 1);
     // A Derived Field pulls toward its nearest point: direction * strength * influence (0.8 at 0.1 of 0.5).
     assert(near(at(*view, 0, 1.1).force[0], -0.8) && at(*view, 1, 1.1).force[0] == 0);
     // Match none skips a source with only internal tags.
     assert(at(*view, 1, 1.1).inside == 0);
     int other = 0;
-    view = frame.bind(&other, 2, definitions, wf::kIdentity);
+    view = frame.bind(&other, 2, definitions, wf::kLbIdentity);
     assert(at(*view, 0, 1.1).inside == 0);
 }
 
@@ -291,12 +291,12 @@ void packing()
     definitions[3].offset = {0, 1, 0};
     auto memory = std::vector<wf::Memory>(definitions.size());
     auto frame = wf::Frame{};
-    frame.addAttractor(1, definitions[0], wf::kIdentity, 0);
-    frame.bind(&frame, 1, definitions, wf::kIdentity, 0, &memory);
-    const auto *view = frame.bind(&frame, 1, definitions, wf::kIdentity, 0.05, &memory);
+    frame.addAttractor(1, definitions[0], wf::kLbIdentity, 0);
+    frame.bind(&frame, 1, definitions, wf::kLbIdentity, 0, &memory);
+    const auto *view = frame.bind(&frame, 1, definitions, wf::kLbIdentity, 0.05, &memory);
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
-    auto field = [&](std::size_t i, std::size_t word) { return words[wf::kPackHeaderWords + wf::kPackFieldWords * i + word]; };
+    auto field = [&](std::size_t i, std::size_t word) { return words[wf::kLbPackHeaderWords + wf::kLbPackFieldWords * i + word]; };
     // A Primitive packs its own shape like Collect Libera Fields.
     assert(field(0, 0) == 2 && field(0, 4) == 1 && asFloat(words[field(0, 5) + 3]) == 2.0f);
     assert(field(1, 0) == 6 && field(1, 1) == 1 && asFloat(field(1, 5)) == 5.0f && asFloat(field(1, 9)) == 2.0f &&

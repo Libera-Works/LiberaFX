@@ -19,14 +19,14 @@
 namespace liberafx::spawnable_host_detail {
 auto bytecodeInstructionBytes(const std::vector<std::uint8_t> &bytes,
                               std::size_t &size) noexcept -> Result {
-  if (bytes.size() < bytecodeHeaderBytes ||
-      std::memcmp(bytes.data(), "LFXB", 4) != 0 || bytes[4] != formatVersions::vfxProgram ||
+  if (bytes.size() < kLbBytecodeHeaderBytes ||
+      std::memcmp(bytes.data(), "LFXB", 4) != 0 || bytes[4] != formatVersions::kLbVfxProgram ||
       bytes[5] != 0 || bytes[6] != 1 || bytes[7] != 0 ||
       bytes[12] != 0 || bytes[13] != 1 || bytes[14] != 0 || bytes[15] != 0)
   {
     return Result::InvalidBinary;
   }
-  size = customInstructionBytes;
+  size = kLbCustomInstructionBytes;
   return Result::Ok;
 }
 
@@ -42,7 +42,7 @@ auto bytecodeNodeCount(const std::vector<std::uint8_t> &bytes,
     value |= std::uint32_t{bytes[8 + index]} << (index * 8);
   }
   if (value > 10000 ||
-      bytes.size() < bytecodeHeaderBytes + instructionBytes * value) {
+      bytes.size() < kLbBytecodeHeaderBytes + instructionBytes * value) {
     return Result::InvalidBinary;
   }
   count = value;
@@ -75,7 +75,7 @@ auto findSignalType(const std::vector<std::uint8_t> &bytes,
   auto matches = std::size_t{};
   for (auto index = std::size_t{}; index < count; ++index) {
     const auto *record =
-        bytes.data() + bytecodeHeaderBytes + index * customInstructionBytes;
+        bytes.data() + kLbBytecodeHeaderBytes + index * kLbCustomInstructionBytes;
     if (record[16] != 41 || !sameId(record, nodeId)) {
       continue;
     }
@@ -124,7 +124,7 @@ auto dispatchCpuParticleSignal(CustomNodeInvocation &call) noexcept -> Result {
 }
 
 auto passthroughDescriptor(CustomNodeDescriptor &out) noexcept -> void {
-  std::memcpy(out.typeId, signalPassthroughTypeId.data(), 16);
+  std::memcpy(out.typeId, kLbSignalPassthroughTypeId.data(), 16);
   out.abiVersion = 1;
   out.execution = CustomExecution::Signal;
   out.branchCount = 1;

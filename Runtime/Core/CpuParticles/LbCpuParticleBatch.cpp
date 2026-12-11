@@ -17,7 +17,7 @@ void System::buildBatch(std::uint32_t stageIndex)
 {
     const auto& stage = stages[stageIndex];
     // Only the validated linear subset can run without the general VM.
-    if (stage.program.version() != formatVersions::vfxProgram || stage.program.nodeCount() > ParticleBatchPlan::maximumNodes ||
+    if (stage.program.version() != formatVersions::kLbVfxProgram || stage.program.nodeCount() > ParticleBatchPlan::maximumNodes ||
         !stage.io.empty() || !nonzero(stage.entry)) return;
     auto plan = ParticleBatchPlan{};
     const auto count = stage.program.nodeCount();
@@ -30,7 +30,7 @@ void System::buildBatch(std::uint32_t stageIndex)
         op.width=decoded.width;
         for (auto slot=0u;slot<4;++slot) {
             const auto& input=decoded.inputs[slot];
-            if (input.source!=noInput) {
+            if (input.source!=kLbNoInput) {
                 op.inputs[slot]=static_cast<std::uint16_t>(input.source*4+input.component);
                 continue;
             }
@@ -43,7 +43,7 @@ void System::buildBatch(std::uint32_t stageIndex)
         target.push_back(op);
     };
     std::vector<bool> isSignal(count), visited(count);
-    auto entry = noInput;
+    auto entry = kLbNoInput;
     for (std::uint32_t index = 0; index < count; ++index) {
         const auto* bytes = instruction(stage.bytes.data(), 3, index);
         auto decoded = DecodedBatchInstruction{};
@@ -52,11 +52,11 @@ void System::buildBatch(std::uint32_t stageIndex)
         decoded.output = index;
         decoded.width = bytes[17];
         const auto opcode = bytes[16];
-        if (branchGuard(bytes, 11) != noInput)
+        if (branchGuard(bytes, 11) != kLbNoInput)
         {
             return;
         }
-        if (opcode == customSignalOpcode)
+        if (opcode == kLbCustomSignalOpcode)
         {
             for (auto branch = 0u; branch < 4; ++branch)
             {
@@ -66,7 +66,7 @@ void System::buildBatch(std::uint32_t stageIndex)
                 }
             }
         }
-        if (opcode == customParameterOpcode || opcode == customSignalOpcode) {
+        if (opcode == kLbCustomParameterOpcode || opcode == kLbCustomSignalOpcode) {
             const auto* binding = stage.bindings[index].descriptor;
             if (!binding || binding->stateBytes != 0 || binding->initialize || binding->cleanup) return;
             for (auto input = 0u; input < bytes[18]; ++input) {
@@ -79,7 +79,7 @@ void System::buildBatch(std::uint32_t stageIndex)
                 const auto* context = static_cast<const Callback*>(binding->context);
                 if (!context || context->system != this) return;
                 const auto operation = context->operation;
-                if (opcode == customSignalOpcode) {
+                if (opcode == kLbCustomSignalOpcode) {
                     if (bytes[19] != 1 || (operation != 5 && (operation < 0x20 || operation > 0x26))) return;
                     if (operation == 5) {
                         if (decoded.sourceNode != stage.entry) return;
@@ -93,7 +93,7 @@ void System::buildBatch(std::uint32_t stageIndex)
                 else if (operation == 0x49) {
                     // Offline kernels use constant RGB. A valid hand-produced
                     // kernel with varying RGB retains the general VM semantics.
-                    for (auto slot=0u;slot<3;++slot) if (decoded.inputs[slot].source!=noInput) return;
+                    for (auto slot=0u;slot<3;++slot) if (decoded.inputs[slot].source!=kLbNoInput) return;
                     decoded.op = BatchOp::LifetimeColor;
                 }
                 else {
@@ -108,7 +108,7 @@ void System::buildBatch(std::uint32_t stageIndex)
                     if (std::memcmp(builtins[candidate].typeId,bytes+24,16)==0) canonical = builtins+candidate;
                 const auto mathPrefix = std::array<std::uint8_t,15>{0x74,0x30,0x5a,0xc1,0x91,0xb2,0x4c,0x33,0x8d,0x44,0,0,0,0,0};
                 if (!canonical || canonical->function != binding->function || binding->context ||
-                    opcode != customParameterOpcode || std::memcmp(bytes+24,mathPrefix.data(),15)!=0) return;
+                    opcode != kLbCustomParameterOpcode || std::memcmp(bytes+24,mathPrefix.data(),15)!=0) return;
                 if (bytes[39] == 20 && decoded.width == 1) decoded.op = BatchOp::Clamp;
                 else if (bytes[39] == 47 && decoded.width == 4) decoded.op = BatchOp::Compose;
                 else return;
@@ -129,9 +129,9 @@ void System::buildBatch(std::uint32_t stageIndex)
         }
         append(decoded,plan.values);
     }
-    if (entry == noInput) return;
+    if (entry == kLbNoInput) return;
     auto next = entry;
-    while (next != noInput) {
+    while (next != kLbNoInput) {
         if (next >= count || !isSignal[next] || visited[next]) return;
         visited[next] = true;
         if (next != entry) append(signals[next],plan.commands);

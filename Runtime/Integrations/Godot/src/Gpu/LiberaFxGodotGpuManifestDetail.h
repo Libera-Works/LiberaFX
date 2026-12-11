@@ -25,8 +25,8 @@ void putWord(std::uint8_t* bytes, std::uint32_t value);
 void putFloat(std::uint8_t* bytes, float value);
 auto lanes(std::uint32_t type) -> std::uint32_t;
 auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t customStride,
-    std::array<bool, maxFlowResources>& flowUsed, std::array<bool, maxFlowResources>& fieldUsed,
-    std::array<bool, maxFlowResources>& depthUsed, String& error) -> Result;
+    std::array<bool, kLbMaxFlowResources>& flowUsed, std::array<bool, kLbMaxFlowResources>& fieldUsed,
+    std::array<bool, kLbMaxFlowResources>& depthUsed, String& error) -> Result;
 // A Field2D slot's contract (#82), as Unreal's ReadFieldSlot: returns the packet encoding
 // (channel | outOfBounds << 4 | nearest << 8) and the sampled components.
 auto readFieldContract(const Dictionary& resource, std::uint32_t& encoding, std::uint32_t& components, bool& volume, String& error) -> Result;

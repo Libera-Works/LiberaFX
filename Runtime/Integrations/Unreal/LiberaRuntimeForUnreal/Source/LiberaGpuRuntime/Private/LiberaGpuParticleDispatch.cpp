@@ -248,7 +248,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuWorldFieldData = graph.CreateSRV(worldFields);
             parameters->LiberaGpuWorldFieldWordCount = uint32(worldFieldWords);
             parameters->LiberaGpuVolumeFields = graph.CreateSRV(volumeFields);
-            for (auto textureIndex = 0; textureIndex < LiberaGpuFlowMapTextureCount; ++textureIndex)
+            for (auto textureIndex = 0; textureIndex < kLbLiberaGpuFlowMapTextureCount; ++textureIndex)
             {
                 auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;
                 // W7c: the last captured scene depth; without one the rows stay zero and nothing collides.

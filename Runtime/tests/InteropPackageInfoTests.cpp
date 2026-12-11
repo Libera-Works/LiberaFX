@@ -24,9 +24,9 @@ auto package(const char* engine) -> std::vector<std::uint8_t>
 {
     auto bytes = std::vector<std::uint8_t>(70, 0);
     std::memcpy(bytes.data(), "LFXP", 4);
-    put(bytes.data() + 4, liberafx::formatVersions::spawnablePackageBinary, 2);
+    put(bytes.data() + 4, liberafx::formatVersions::kLbSpawnablePackageBinary, 2);
     put(bytes.data() + 6, 24, 2);
-    put(bytes.data() + 16, liberafx::formatVersions::spawnablePackage, 4);
+    put(bytes.data() + 16, liberafx::formatVersions::kLbSpawnablePackage, 4);
     const auto length = std::strlen(engine);
     put(bytes.data() + 24, length, 4);
     bytes.insert(bytes.begin() + 28, engine, engine + length);
@@ -41,7 +41,7 @@ int main()
     info.structSize = sizeof(info);
     const auto plain = package("");
     require(libera_package_read_info(plain.data(), plain.size(), &info) == LIBERA_OK);
-    require(info.structSize == sizeof(info) && info.packageVersion == liberafx::formatVersions::spawnablePackage);
+    require(info.structSize == sizeof(info) && info.packageVersion == liberafx::formatVersions::kLbSpawnablePackage);
     require(info.templateCount == 0 && info.gameIoPortCount == 0 && info.targetEngineLength == 0 && !info.targetEngine[0]);
 
     const auto engine = package("MyEngine");
@@ -54,7 +54,7 @@ int main()
     shortInfo.structSize = offsetof(LiberaPackageInfo, templateCount);
     require(libera_package_read_info(engine.data(), engine.size(), &shortInfo) == LIBERA_OK);
     require(shortInfo.structSize == offsetof(LiberaPackageInfo, templateCount));
-    require(shortInfo.packageVersion == liberafx::formatVersions::spawnablePackage);
+    require(shortInfo.packageVersion == liberafx::formatVersions::kLbSpawnablePackage);
     require(shortInfo.templateCount == 0xCDCDCDCDu && static_cast<unsigned char>(shortInfo.targetEngine[0]) == 0xCD);
 
     auto broken = engine;

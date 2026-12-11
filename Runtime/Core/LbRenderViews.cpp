@@ -37,7 +37,7 @@ void reject(double v[3], const double unit[3]) noexcept
 
 bool validName(std::string_view name) noexcept
 {
-    if (name.empty() || name.size() > kMaximumNameLength) return false;
+    if (name.empty() || name.size() > kLbMaximumNameLength) return false;
     for (const auto c : name)
         if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) return false;
     return true;
@@ -61,7 +61,7 @@ bool cameraDraws(std::string_view scopeView, std::string_view cameraViews) noexc
         }
         start = end;
     }
-    return !anyValid && wanted == kGame;
+    return !anyValid && wanted == kLbGame;
 }
 
 Result stereoCentre(const double left[16], const double right[16], double out[16]) noexcept

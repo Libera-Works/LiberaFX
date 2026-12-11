@@ -10,7 +10,7 @@ namespace liberafx::builtin_signal_detail
 auto makeSignalPassthroughDescriptor() noexcept -> CustomNodeDescriptor
 {
     auto descriptor = CustomNodeDescriptor{};
-    std::copy(signalPassthroughTypeId.begin(), signalPassthroughTypeId.end(), descriptor.typeId);
+    std::copy(kLbSignalPassthroughTypeId.begin(), kLbSignalPassthroughTypeId.end(), descriptor.typeId);
     descriptor.abiVersion = 1;
     descriptor.execution = CustomExecution::Signal;
     descriptor.branchCount = 1;

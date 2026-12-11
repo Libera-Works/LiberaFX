@@ -117,10 +117,10 @@ inline bool UploadMaterialValues(FBatch& batch)
     {
         return true;
     }
-    const auto byteCount = particleMaterialWidth * rows * 16;
+    const auto byteCount = kLbParticleMaterialWidth * rows * 16;
     if (!batch.ParticleValuesTexture.IsValid() || batch.ParticleValuesTexture->GetSizeY() != rows)
     {
-        auto* texture = UTexture2D::CreateTransient(particleMaterialWidth, rows, PF_A32B32G32R32F);
+        auto* texture = UTexture2D::CreateTransient(kLbParticleMaterialWidth, rows, PF_A32B32G32R32F);
         if (!texture)
         {
             return false;
@@ -134,8 +134,8 @@ inline bool UploadMaterialValues(FBatch& batch)
     {
         auto* bytes = new uint8[byteCount]{};
         FMemory::Memcpy(bytes, batch.ParticleValues.GetData(), batch.ParticleValues.Num() * sizeof(LiberaParticleMaterialValues));
-        auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, particleMaterialWidth, rows);
-        batch.ParticleValuesTexture->UpdateTextureRegions(0, 1, region, particleMaterialWidth * 16, 16, bytes,
+        auto* region = new FUpdateTextureRegion2D(0, 0, 0, 0, kLbParticleMaterialWidth, rows);
+        batch.ParticleValuesTexture->UpdateTextureRegions(0, 1, region, kLbParticleMaterialWidth * 16, 16, bytes,
             [](uint8* data, const FUpdateTextureRegion2D* regions) { delete[] data; delete regions; });
     }
     batch.Material->SetTextureParameterValue(TEXT("ParticleValues"), batch.ParticleValuesTexture.Get());

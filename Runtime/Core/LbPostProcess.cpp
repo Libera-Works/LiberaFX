@@ -79,7 +79,7 @@ Block merge(const Entry *entries, std::size_t count, std::uint32_t &active) noex
             const auto weight = std::clamp(finite(entry.weight), 0.0f, 1.0f) * scale;
             if (weight <= 0) continue;
             ++active;
-            for (std::size_t p = 0; p < kParameters; ++p)
+            for (std::size_t p = 0; p < kLbParameters; ++p)
                 if (!isCentre(p)) deltas[p] += finite(entry.values[p]) * weight;
         }
     }
@@ -94,7 +94,7 @@ Block merge(const Entry *entries, std::size_t count, std::uint32_t &active) noex
         if (entry.mode == Mode::Blend)
         {
             ++active;
-            for (std::size_t p = 0; p < kParameters; ++p)
+            for (std::size_t p = 0; p < kLbParameters; ++p)
             {
                 if (isCentre(p)) continue;
                 const auto value = finite(entry.values[p]) * weight;
@@ -110,7 +110,7 @@ Block merge(const Entry *entries, std::size_t count, std::uint32_t &active) noex
             blurWeight += blur;
         }
     }
-    for (std::size_t p = 0; p < kParameters; ++p)
+    for (std::size_t p = 0; p < kLbParameters; ++p)
         if (!isCentre(p)) block[p] = std::clamp(deltas[p], range(p).low, range(p).high);
     if (blurWeight > 0)
     {

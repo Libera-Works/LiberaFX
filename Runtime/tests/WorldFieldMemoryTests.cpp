@@ -47,7 +47,7 @@ void capture()
 {
     const auto definitions = std::vector<wf::Definition>{field()};
     auto memory = std::vector<wf::Memory>(1);
-    auto world = wf::kIdentity;
+    auto world = wf::kLbIdentity;
     world[3] = 100; // the consumer effect sits at x = 100: its center is world x = 110
     auto f = wf::Frame{};
     int consumer = 0;
@@ -117,11 +117,11 @@ void limits()
     auto f = wf::Frame{};
     int consumer = 0;
     frame(f, {{1, 0}, {2, 0.5}, {3, 1}});
-    const auto *view = f.bind(&consumer, 9, {definition}, wf::kIdentity, 0, &memory);
+    const auto *view = f.bind(&consumer, 9, {definition}, wf::kLbIdentity, 0, &memory);
     assert(memory[0].capturedOrder.size() == 2 && (*view->bindings)[0].truncated);
     // Exclude this effect: the consumer's own particles are not captured.
     frame(f, {{1, 0}});
-    f.bind(&consumer, 2, {field()}, wf::kIdentity, 1, &memory);
+    f.bind(&consumer, 2, {field()}, wf::kLbIdentity, 1, &memory);
     assert(memory[0].capturedOrder.empty());
 }
 
@@ -152,7 +152,7 @@ void packed()
     publish.offset = {1, 2, 3};
     const auto definitions = std::vector<wf::Definition>{points, ribbon, attractors};
     auto memory = std::vector<wf::Memory>(3);
-    auto world = wf::kIdentity;
+    auto world = wf::kLbIdentity;
     world[7] = 4; // effect +4 Y
     auto f = wf::Frame{};
     frame(f, {{1, 0.5}, {2, 1}, {3, 1.5}});
@@ -161,10 +161,10 @@ void packed()
     const auto *view = f.bind(&consumer, 1, definitions, world, 2, &memory);
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
-    assert(words[0] == wf::kPackMagic && words[1] == 3);
+    assert(words[0] == wf::kLbPackMagic && words[1] == 3);
     assert(asFloat(words[2 + 7]) == 4 && asFloat(words[14 + 7]) == -4); // world and inverse
     // Points: 3 points, a grid and capture data (all three are within 2 of the center).
-    const auto *p = &words[wf::kPackHeaderWords];
+    const auto *p = &words[wf::kLbPackHeaderWords];
     assert(p[0] == 1 && p[1] == 0 && (p[2] & 1) && asFloat(p[3]) == 2 && p[4] == 3);
     assert(asFloat(words[p[5] + 4]) == 1 && words[p[5] + 7] == 0xFFFFFFFFu /* carried colour: white */); // second point x, pad
     const auto &binding = (*view->bindings)[0];
@@ -173,11 +173,11 @@ void packed()
     for (std::size_t i = 0; i < binding.cellItems.size(); ++i) assert(words[p[7] + i] == binding.cellItems[i]);
     assert(words[p[16]] == 0 && words[p[16] + 2] == 1 && asFloat(words[p[16] + 1]) == 2 && asFloat(p[17]) == 2);
     // Ribbon: ids 1..3 form one strip of 2 segments, total length 1.
-    const auto *r = &words[wf::kPackHeaderWords + wf::kPackFieldWords];
+    const auto *r = &words[wf::kLbPackHeaderWords + wf::kLbPackFieldWords];
     assert(r[1] == 1 && r[4] == 2 && asFloat(r[15]) == 1);
     assert(asFloat(words[r[5] + 8 + 3]) == 0.5f); // second segment starts 0.5 along
     // Attractors: the published one, in world space.
-    const auto *a = &words[wf::kPackHeaderWords + 2 * wf::kPackFieldWords];
+    const auto *a = &words[wf::kLbPackHeaderWords + 2 * wf::kLbPackFieldWords];
     assert(a[0] == 3 && a[4] == 1);
     assert(asFloat(words[a[5]]) == 1 && asFloat(words[a[5] + 1]) == 6 && asFloat(words[a[5] + 3]) == 3 && asFloat(words[a[5] + 7]) == 2);
 }
@@ -195,18 +195,18 @@ void collected()
     auto definition = field();
     definition.memory = false;
     int consumer = 0;
-    const auto *view = f.bind(&consumer, 1, {definition}, wf::kIdentity);
+    const auto *view = f.bind(&consumer, 1, {definition}, wf::kLbIdentity);
     assert(gpu && !other);
     assert((*view->bindings)[0].points.size() == 3);
     gpu = false;
-    f.bind(&consumer, 2, {definition}, wf::kIdentity); // the source's own instance excludes itself
+    f.bind(&consumer, 2, {definition}, wf::kLbIdentity); // the source's own instance excludes itself
     assert(!gpu);
     definition.excludeSelf = false;
-    f.bind(&consumer, 2, {definition}, wf::kIdentity);
+    f.bind(&consumer, 2, {definition}, wf::kLbIdentity);
     assert(gpu);
     gpu = false;
     definition.kind = wf::Kind::CollectFields; // collecting Fields does not take particles
-    f.bind(&consumer, 1, {definition}, wf::kIdentity);
+    f.bind(&consumer, 1, {definition}, wf::kLbIdentity);
     assert(!gpu);
 }
 
@@ -223,7 +223,7 @@ void carried()
     const double red[4] = {1, 0, 0, 1}, blue[4] = {0, .5, 1, .25};
     f.addSource(2, 7, kTags, {0, 0, 0, 3, 0, 0}, {1, 2}, nullptr, {wf::packColor(red), wf::packColor(blue)});
     int consumer = 0;
-    const auto *view = f.bind(&consumer, 1, {definition}, wf::kIdentity, 0, nullptr);
+    const auto *view = f.bind(&consumer, 1, {definition}, wf::kLbIdentity, 0, nullptr);
     const double nearBlue[3] = {2.6, 0, 0}, nearRed[3] = {.4, 0, 0};
     auto s = wf::sample(*view, 0, nearBlue);
     assert(s.color[0] == 0 && std::abs(s.color[1] - 128.0 / 255) < 1e-12 && s.color[2] == 1 && std::abs(s.color[3] - 64.0 / 255) < 1e-12);
@@ -235,7 +235,7 @@ void carried()
     // A source without colours carries white.
     f.clear();
     f.addSource(2, 7, kTags, {0, 0, 0}, {1});
-    view = f.bind(&consumer, 1, {definition}, wf::kIdentity, 0, nullptr);
+    view = f.bind(&consumer, 1, {definition}, wf::kLbIdentity, 0, nullptr);
     s = wf::sample(*view, 0, nearRed);
     assert(s.color[0] == 1 && s.color[1] == 1 && s.color[2] == 1 && s.color[3] == 1);
 }

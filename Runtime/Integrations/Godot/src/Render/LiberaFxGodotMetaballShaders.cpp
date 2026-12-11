@@ -89,7 +89,7 @@ auto proceduralCpuShader(bool additive, bool doubleSided) -> godot::Ref<godot::S
     auto& shader = proceduralCpuShaders[(additive ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
-        shader = make(proceduralHeader(additive, doubleSided) + godot::String(procedural_shader::material) +
+        shader = make(proceduralHeader(additive, doubleSided) + godot::String(procedural_shader::kLbMaterial) +
             proceduralFragmentSource);
     }
     return shader;
@@ -114,7 +114,7 @@ auto proceduralGpuShader(bool additive, bool doubleSided) -> godot::Ref<godot::S
     auto& shader = proceduralGpuShaders[(additive ? 2 : 0) + (doubleSided ? 1 : 0)];
     if (shader.is_null())
     {
-        shader = make(proceduralHeader(additive, doubleSided) + gpuVertexSource + godot::String(procedural_shader::material) +
+        shader = make(proceduralHeader(additive, doubleSided) + gpuVertexSource + godot::String(procedural_shader::kLbMaterial) +
             proceduralFragmentSource);
     }
     return shader;

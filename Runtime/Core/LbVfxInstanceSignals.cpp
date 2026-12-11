@@ -210,7 +210,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
     while (first < last) {
       auto middle = first + (last - first) / 2;
       auto record = program_->bytes_ + program_->logicalSignalRoutesOffset_ +
-                    middle * logicalSignalRouteRecordSize;
+                    middle * kLbLogicalSignalRouteRecordSize;
       auto currentSource = read32(record);
       auto currentBranch = record[4];
       if (currentSource < sourceIndex ||
@@ -228,7 +228,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
     auto routeIndex = routeLowerBound(sourceIndex, branch);
     while (routeIndex < program_->logicalSignalRouteCount_) {
       auto record = program_->bytes_ + program_->logicalSignalRoutesOffset_ +
-                    routeIndex * logicalSignalRouteRecordSize;
+                    routeIndex * kLbLogicalSignalRouteRecordSize;
       if (read32(record) != sourceIndex || record[4] != branch) {
         break;
       }
@@ -242,7 +242,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
     auto routeIndex = routeLowerBound(sourceIndex, branch);
     while (routeIndex < program_->logicalSignalRouteCount_) {
       auto record = program_->bytes_ + program_->logicalSignalRoutesOffset_ +
-                    routeIndex * logicalSignalRouteRecordSize;
+                    routeIndex * kLbLogicalSignalRouteRecordSize;
       if (read32(record) != sourceIndex || record[4] != branch) {
         break;
       }
@@ -263,7 +263,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
          logicalIndex < program_->logicalInstructionCount_; ++logicalIndex) {
       auto record = program_->bytes_ +
                     program_->logicalInstructionRecordsOffset_ +
-                    std::size_t{logicalIndex} * logicalInstructionRecordSize;
+                    std::size_t{logicalIndex} * kLbLogicalInstructionRecordSize;
       auto nodeIndex = read32(record);
       auto branches =
           read64(eventMasks + std::size_t{nodeIndex} * sizeof(std::uint64_t));
@@ -285,7 +285,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
          logicalIndex < program_->logicalInstructionCount_; ++logicalIndex) {
       auto record = program_->bytes_ +
                     program_->logicalInstructionRecordsOffset_ +
-                    std::size_t{logicalIndex} * logicalInstructionRecordSize;
+                    std::size_t{logicalIndex} * kLbLogicalInstructionRecordSize;
       auto nodeIndex = read32(record);
       auto branches =
           read64(eventMasks + std::size_t{nodeIndex} * sizeof(std::uint64_t));
@@ -358,24 +358,24 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
     }
     ++visited;
     auto guardId = branchGuard(current, program_->version_);
-    if (guardId != noInput && !isBranchActive(guardId)) {
+    if (guardId != kLbNoInput && !isBranchActive(guardId)) {
       --logicalQueueCount_;
       logicalQueueHead_ =
           (logicalQueueHead_ + 1) % program_->logicalQueueCapacity_;
       continue;
     }
-    if (event.isRoot == 0 && current[16] != customSignalOpcode &&
-        current[16] != logicalEventSignalOpcode) {
+    if (event.isRoot == 0 && current[16] != kLbCustomSignalOpcode &&
+        current[16] != kLbLogicalEventSignalOpcode) {
       return Result::InvalidBinary;
     }
-    if (event.isRoot == 1 && current[16] != customSignalOpcode) {
+    if (event.isRoot == 1 && current[16] != kLbCustomSignalOpcode) {
       return Result::InvalidValueType;
     }
     auto maxFanout = std::size_t{0};
     auto logicalDescriptor =
         program_->bindings_[event.nodeIndex].logicalDescriptor;
     auto customDescriptor = program_->bindings_[event.nodeIndex].descriptor;
-    if (current[16] == logicalEventSignalOpcode) {
+    if (current[16] == kLbLogicalEventSignalOpcode) {
       if (logicalDescriptor == nullptr ||
           logicalDescriptor->onSignal == nullptr ||
           event.inputSlot >= logicalDescriptor->signalInputCount) {
@@ -401,16 +401,16 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
       return Result::InstructionBudgetExceeded;
     }
 
-    alignas(customWorkAlignment) auto inputs =
-        std::array<double, customMaxPorts * 4>{};
-    auto inputWidths = std::array<std::uint8_t, customMaxPorts>{};
-    alignas(customWorkAlignment) auto constants =
-        std::array<double, customMaxPorts * 4>{};
+    alignas(kLbCustomWorkAlignment) auto inputs =
+        std::array<double, kLbCustomMaxPorts * 4>{};
+    auto inputWidths = std::array<std::uint8_t, kLbCustomMaxPorts>{};
+    alignas(kLbCustomWorkAlignment) auto constants =
+        std::array<double, kLbCustomMaxPorts * 4>{};
     auto inputCount = current[18];
     auto outputWidth = current[17];
     auto state = reinterpret_cast<std::uint8_t *>(work_) +
                  stateOffset(program_->bindings_, event.nodeIndex);
-    if (current[16] == logicalEventSignalOpcode) {
+    if (current[16] == kLbLogicalEventSignalOpcode) {
       for (auto input = 0u; input < inputCount; ++input) {
         auto inputRecord = current + 48 + input * 8;
         auto sourceIndex = read32(inputRecord);
@@ -421,7 +421,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
                   ? readDouble(current + 80 + input * 32 + lane * 8)
                   : defaults_[event.nodeIndex * 16 + input * 4 + lane];
           inputs[input * 4 + lane] =
-              sourceIndex == noInput
+              sourceIndex == kLbNoInput
                   ? constants[input * 4 + lane]
                   : work_[sourceIndex * 4 + inputRecord[5] + lane];
         }
@@ -444,7 +444,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
            logicalIndex < program_->logicalInstructionCount_; ++logicalIndex) {
         auto candidate =
             program_->bytes_ + program_->logicalInstructionRecordsOffset_ +
-            std::size_t{logicalIndex} * logicalInstructionRecordSize;
+            std::size_t{logicalIndex} * kLbLogicalInstructionRecordSize;
         if (read32(candidate) == event.nodeIndex) {
           record = candidate;
           break;
@@ -525,7 +525,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
                   ? readDouble(current + 80 + input * 32 + lane * 8)
                   : defaults_[event.nodeIndex * 16 + input * 4 + lane];
           inputs[input * 4 + lane] =
-              sourceIndex == noInput
+              sourceIndex == kLbNoInput
                   ? constants[input * 4 + lane]
                   : work_[sourceIndex * 4 + inputRecord[5] + lane];
         }
@@ -600,7 +600,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         continue;
       }
       if (invocation.deferSignal) {
-        auto usesBranchTime = guardId != noInput;
+        auto usesBranchTime = guardId != kLbNoInput;
         auto baseTime = time_;
         if (usesBranchTime) {
           if (guardId >= program_->branchGuardCount_ || guardId >= 0xff) {
@@ -663,7 +663,7 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
   }
   auto dirtyBytes =
       reinterpret_cast<std::uint8_t *>(work_) + program_->logicalDirtyOffset_;
-  auto dirty = std::array<bool, maxNodes>{};
+  auto dirty = std::array<bool, kLbMaxNodes>{};
   auto anyDirty = false;
   for (auto index = 0u; index < program_->nodeCount_; ++index) {
     dirty[index] = dirtyBytes[index] != 0;
@@ -674,26 +674,26 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
   }
 
   auto sourceIsDirty = [&](std::uint32_t sourceIndex) noexcept {
-    return sourceIndex != noInput && sourceIndex < program_->nodeCount_ &&
+    return sourceIndex != kLbNoInput && sourceIndex < program_->nodeCount_ &&
            dirty[sourceIndex];
   };
   for (auto index = 0u; index < program_->nodeCount_; ++index) {
     auto current = instruction(program_->bytes_, 3, index);
     auto opcode = current[16];
-    if (dirty[index] || opcode == customSignalOpcode) {
+    if (dirty[index] || opcode == kLbCustomSignalOpcode) {
       continue;
     }
     auto guardId = branchGuard(current, program_->version_);
-    if (guardId != noInput && !isBranchActive(guardId)) {
+    if (guardId != kLbNoInput && !isBranchActive(guardId)) {
       continue;
     }
     auto depends = false;
-    if (opcode == customParameterOpcode || opcode == logicalEventSignalOpcode) {
+    if (opcode == kLbCustomParameterOpcode || opcode == kLbLogicalEventSignalOpcode) {
       for (auto input = 0u; input < current[18]; ++input) {
         depends = depends || sourceIsDirty(read32(current + 48 + input * 8));
       }
-      if (depends && opcode == logicalEventSignalOpcode) {
-        if (std::memcmp(current + 24, logicalSignalCaptureTypeId.data(), 16) !=
+      if (depends && opcode == kLbLogicalEventSignalOpcode) {
+        if (std::memcmp(current + 24, kLbLogicalSignalCaptureTypeId.data(), 16) !=
             0) {
           return Result::UnsupportedBinary;
         }
@@ -703,13 +703,13 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
           !isLatePureBuiltin(program_->bindings_[index].descriptor)) {
         return Result::UnsupportedBinary;
       }
-    } else if (opcode == enumValueOpcode) {
+    } else if (opcode == kLbEnumValueOpcode) {
       depends = sourceIsDirty(read32(current + 24));
-    } else if (opcode == enumSelectOpcode) {
+    } else if (opcode == kLbEnumSelectOpcode) {
       for (auto selectIndex = 0u; selectIndex < program_->enumSelectCount_;
            ++selectIndex) {
         auto record = program_->bytes_ + program_->enumSelectRecordsOffset_ +
-                      std::size_t{selectIndex} * enumSelectRecordSize;
+                      std::size_t{selectIndex} * kLbEnumSelectRecordSize;
         if (read32(record) != index) {
           continue;
         }
@@ -722,12 +722,12 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
               depends || sourceIsDirty(read32(
                              program_->bytes_ +
                              program_->enumBranchMetadataOffset_ + caseOffset +
-                             std::size_t{caseIndex} * enumCaseRecordSize + 4));
+                             std::size_t{caseIndex} * kLbEnumCaseRecordSize + 4));
         }
         break;
       }
-    } else if ((opcode >= 1 && opcode <= 39) || opcode == curveOpcode ||
-               opcode == branchTimeOpcode) {
+    } else if ((opcode >= 1 && opcode <= 39) || opcode == kLbCurveOpcode ||
+               opcode == kLbBranchTimeOpcode) {
       depends = sourceIsDirty(read32(current + 24)) ||
                 sourceIsDirty(read32(current + 28));
     }
@@ -772,7 +772,7 @@ auto Instance::dispatchSignalInternal(const SignalHandle &entry, double time,
   }
   auto index = entry.nodeIndex;
   auto entryInstruction = instruction(program_->bytes_, 3, index);
-  if (entryInstruction[16] != customSignalOpcode) {
+  if (entryInstruction[16] != kLbCustomSignalOpcode) {
     return Result::InvalidValueType;
   }
   if (!isBranchActive(branchGuard(entryInstruction, program_->version_))) {
@@ -821,7 +821,7 @@ void Instance::run(void *context) noexcept {
            ++logicalIndex) {
         auto record = instance->program_->bytes_ +
                       instance->program_->logicalInstructionRecordsOffset_ +
-                      std::size_t{logicalIndex} * logicalInstructionRecordSize;
+                      std::size_t{logicalIndex} * kLbLogicalInstructionRecordSize;
         auto nodeIndex = read32(record);
         auto current = instruction(instance->program_->bytes_, 3, nodeIndex);
         if (!instance->isBranchActive(

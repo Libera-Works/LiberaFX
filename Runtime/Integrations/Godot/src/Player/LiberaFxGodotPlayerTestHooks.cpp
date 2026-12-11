@@ -83,7 +83,7 @@ bool LiberaEffectPlayer::_test_set_scene_depth(const godot::PackedFloat32Array& 
 
 Dictionary LiberaEffectPlayer::_test_scene_depth_info()
 {
-    const auto& state = sceneDepth();
+    const auto& state = kLbSceneDepth();
     auto info = Dictionary{};
     info["width"] = state.width;
     info["height"] = state.height;

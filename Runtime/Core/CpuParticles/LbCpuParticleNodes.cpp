@@ -564,7 +564,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
     if (operation == 0x90 || operation == 0x96) {
         const auto setIndex = call.inputs[0], domainIndex = call.inputs[4];
         if (!std::isfinite(setIndex) || !std::isfinite(domainIndex) || setIndex < 0 ||
-            !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) || domainIndex < 0 || domainIndex >= point_set::kDomainCount)
+            !system.pointSets || setIndex >= static_cast<double>(system.pointSets->sources.size()) || domainIndex < 0 || domainIndex >= point_set::kLbDomainCount)
             return Result::InvalidArgument;
         const auto& source = *system.pointSets->sources[static_cast<std::size_t>(setIndex)];
         if (!source.set) return Result::NotReady;
@@ -631,7 +631,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         if (!source.set) return Result::NotReady;
         const auto column = static_cast<std::uint32_t>(attribute);
         const auto expected = operation == 0x95 ? 4u : operation == 0x9a ? 1u : static_cast<std::uint32_t>(operation - 0x90);
-        if (point_set::isUserColumn(column) || column == point_set::kBoneIndicesAttribute || column == point_set::kBoneWeightsAttribute) {
+        if (point_set::isUserColumn(column) || column == point_set::kLbBoneIndicesAttribute || column == point_set::kLbBoneWeightsAttribute) {
             // #107 user columns hold 4 lanes; a reader takes the lanes of its declared type.
             double lanes[4] = {};
             if (const auto readStatus = source.set->read(location, column, lanes); readStatus != Result::Ok) return readStatus;

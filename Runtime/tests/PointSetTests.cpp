@@ -128,8 +128,8 @@ int main() {
     const auto block = packGpu(sets, 2, words);
     assert(block == 5 && words[block] == 2);
     const auto* empty = &words[block + 1];
-    for (auto word = 0u; word < kGpuSetWords; ++word) assert(empty[word] == 0);
-    const auto* header = &words[block + 1 + kGpuSetWords];
+    for (auto word = 0u; word < kLbGpuSetWords; ++word) assert(empty[word] == 0);
+    const auto* header = &words[block + 1 + kLbGpuSetWords];
     assert(header[0] == set.count(Domain::Point) && header[1] == set.count(Domain::Primitive));
     auto asFloat = [&](std::uint32_t word) { float value; std::memcpy(&value, &words[word], 4); return value; };
     for (auto lane = 0u; lane < 3; ++lane) {
@@ -196,9 +196,9 @@ int main() {
         auto named = rest;
         assert(named.setSkin(bones, weights, 2, {"Root"}) == Result::InvalidArgument); // one name per bone
         assert(named.setSkin(bones, weights, 2, {"Root", "Hand_L"}) == Result::Ok);
-        auto group = Weighting{kBoneWeight, 0, 0, 1, {"Hand*"}};
+        auto group = Weighting{kLbBoneWeight, 0, 0, 1, {"Hand*"}};
         assert(skinned.weight(group) == Result::Ok && !skinned.weighted()); // no names yet: unweighted
-        assert(named.weight(Weighting{kBoneWeight, 0, 0, 1, {}}) == Result::InvalidArgument);
+        assert(named.weight(Weighting{kLbBoneWeight, 0, 0, 1, {}}) == Result::InvalidArgument);
         assert(named.weight(group) == Result::Ok && named.weighted());
         auto onHand = 0;
         for (auto i = 0; i < 300; ++i) {
@@ -207,7 +207,7 @@ int main() {
             onHand += at.index == 1;
         }
         assert(onHand == 200);
-        assert(named.weight(Weighting{kBoneWeight, 0, 0, 1, {"Hand"}}) == Result::Ok); // exact names only: nobody, unweighted picks
+        assert(named.weight(Weighting{kLbBoneWeight, 0, 0, 1, {"Hand"}}) == Result::Ok); // exact names only: nobody, unweighted picks
         // #101 material sections: triangle 0 (points 0 1 2) is "Body", triangle 1 (points 0 2 3) "Visor".
         {
             auto parts = rest;
@@ -216,8 +216,8 @@ int main() {
             assert(parts.setSections(badFirst, 2) == Result::InvalidArgument); // must start at 0
             const std::uint32_t first[2] = {0, 1};
             assert(parts.setSections(first, 2, {"Body", "Visor"}) == Result::Ok && parts.sectionCount() == 2);
-            assert(parts.weight(Weighting{kSectionWeight, 0, 0, 1, {}}) == Result::InvalidArgument);
-            assert(parts.weight(Weighting{kSectionWeight, 0, 0, 1, {"Vis*"}}) == Result::Ok && parts.weighted());
+            assert(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {}}) == Result::InvalidArgument);
+            assert(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"Vis*"}}) == Result::Ok && parts.weighted());
             assert(parts.pickCount(Domain::Primitive) == 1 && parts.pickCount(Domain::Point) == 3 && parts.count(Domain::Point) == 4);
             for (auto i = 0; i < 50; ++i) {
                 auto at = Location{};
@@ -231,12 +231,12 @@ int main() {
                 assert(parts.sample(0, Domain::Point, i, 0, 0, 0, at) == Result::Ok && at.index == expected[i]);
             assert(parts.sample(0, Domain::Primitive, 5, 0, 0, 0, at) == Result::Ok && at.index == 1);
             // "#0" picks by number; an unsectioned set is one section 0.
-            assert(parts.weight(Weighting{kSectionWeight, 0, 0, 1, {"#0"}}) == Result::Ok && parts.pickCount(Domain::Primitive) == 1);
+            assert(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"#0"}}) == Result::Ok && parts.pickCount(Domain::Primitive) == 1);
             assert(parts.sample(0, Domain::Primitive, 0, 0, 0, 0, at) == Result::Ok && at.index == 0);
             auto whole = rest;
-            assert(whole.weight(Weighting{kSectionWeight, 0, 0, 1, {"#0"}}) == Result::Ok && whole.pickCount(Domain::Primitive) == 2);
+            assert(whole.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"#0"}}) == Result::Ok && whole.pickCount(Domain::Primitive) == 2);
             // The GPU block carries the pick lists (word 25): [point list, primitive list], each a count then indices.
-            assert(parts.weight(Weighting{kSectionWeight, 0, 0, 1, {"Visor"}}) == Result::Ok);
+            assert(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"Visor"}}) == Result::Ok);
             auto words = std::vector<std::uint32_t>{};
             const PointSet* packed[] = {&parts};
             const auto block = packGpu(packed, 1, words);
@@ -387,16 +387,16 @@ int main() {
         tri[2].position[1] = 1;
         PointSet user;
         assert(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(0));
-        assert(user.width(kUserColumnBase) == 4 && isUserColumn(kUserColumnBase + 15) && !isUserColumn(kUserColumnBase + 16));
+        assert(user.width(kLbUserColumnBase) == 4 && isUserColumn(kLbUserColumnBase + 15) && !isUserColumn(kLbUserColumnBase + 16));
         std::vector<std::vector<float>> columns(3);
         columns[2] = {1, 0, 0, 0, 3, 0, 0, 0, 5, 0, 0, 0};
         assert(user.setUserColumns(std::vector<std::vector<float>>{{1, 2}}) == Result::InvalidArgument); // wrong length
         assert(user.setUserColumns(columns) == Result::Ok && user.hasUserColumn(2) && !user.hasUserColumn(0));
         double lanes[4] = {9, 9, 9, 9};
-        assert(user.read({0, Domain::Point, 1, 0, 0}, kUserColumnBase + 2, lanes) == Result::Ok && lanes[0] == 3 && lanes[3] == 0);
-        assert(user.read({0, Domain::Primitive, 0, .5f, .25f}, kUserColumnBase + 2, lanes) == Result::Ok &&
+        assert(user.read({0, Domain::Point, 1, 0, 0}, kLbUserColumnBase + 2, lanes) == Result::Ok && lanes[0] == 3 && lanes[3] == 0);
+        assert(user.read({0, Domain::Primitive, 0, .5f, .25f}, kLbUserColumnBase + 2, lanes) == Result::Ok &&
             std::abs(lanes[0] - (1 * .25 + 3 * .5 + 5 * .25)) < 1e-6);
-        assert(user.read({0, Domain::Point, 1, 0, 0}, kUserColumnBase + 0, lanes) == Result::Ok && lanes[0] == 0); // missing
+        assert(user.read({0, Domain::Point, 1, 0, 0}, kLbUserColumnBase + 0, lanes) == Result::Ok && lanes[0] == 0); // missing
         const float rgba[12] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
         assert(user.setColors(rgba, 3) == Result::Ok);
         auto copy = PointSet{};

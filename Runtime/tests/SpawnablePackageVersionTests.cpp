@@ -29,13 +29,13 @@ int main()
     // Header (24) + target engine string (u32 length 0) + the empty package body + the root keep-alive flag.
     auto bytes = std::vector<std::uint8_t>(70, 0);
     std::memcpy(bytes.data(), "LFXP", 4);
-    put(bytes.data() + 4, liberafx::formatVersions::spawnablePackageBinary, 2);
+    put(bytes.data() + 4, liberafx::formatVersions::kLbSpawnablePackageBinary, 2);
     put(bytes.data() + 6, 24, 2);
     put(bytes.data() + 8, bytes.size(), 8);
-    put(bytes.data() + 16, liberafx::formatVersions::spawnablePackage, 4);
+    put(bytes.data() + 16, liberafx::formatVersions::kLbSpawnablePackage, 4);
     auto package = liberafx::SpawnablePackage{};
     require(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == liberafx::Result::Ok);
-    require(package.packageVersion == liberafx::formatVersions::spawnablePackage && package.templates.empty() &&
+    require(package.packageVersion == liberafx::formatVersions::kLbSpawnablePackage && package.templates.empty() &&
         package.targetEngine.empty() && !package.dynamicEmissionKeepAlive);
     // #97: the engine a package was exported for follows the header.
     auto engine = bytes;
@@ -92,7 +92,7 @@ int main()
         require(liberafx::Program::load(current.data(), current.size(), program) ==
             liberafx::Result::UnsupportedBinary);
     }
-    current[4] = static_cast<std::uint8_t>(liberafx::formatVersions::vfxProgram);
+    current[4] = static_cast<std::uint8_t>(liberafx::formatVersions::kLbVfxProgram);
     auto oldIo = std::vector<std::uint8_t>(8 + 24 + 2, 0);
     std::memcpy(oldIo.data(), "LFIO", 4);
     oldIo[4] = 1;

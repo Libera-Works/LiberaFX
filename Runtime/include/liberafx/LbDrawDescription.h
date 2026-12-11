@@ -44,10 +44,10 @@ enum class BoundsMode : std::uint32_t { Auto = 0, Fixed = 1, Camera = 2 };
 
 // Draw order rules (docs/design/sort-order.md): Global Order −128..127 comes from the scope's Sort Group the renderer
 // names; order is the dense rank inside the section, 0..2^20. A render-texture target has no group (globalOrder 0).
-inline constexpr std::int32_t minGlobalOrder = -128, maxGlobalOrder = 127;
-inline constexpr std::uint32_t maxOrder = 1u << 20;
+inline constexpr std::int32_t kLbMinGlobalOrder = -128, kLbMaxGlobalOrder = 127;
+inline constexpr std::uint32_t kLbMaxOrder = 1u << 20;
 // Bounds limits (docs/design/bounds.md): padding 0..1e6, center and extent lanes within ±1e7.
-inline constexpr double maxBoundsPadding = 1e6, maxBoundsLane = 1e7;
+inline constexpr double kLbMaxBoundsPadding = 1e6, kLbMaxBoundsLane = 1e7;
 
 struct Target final {
     TargetKind kind = TargetKind::Framebuffer;

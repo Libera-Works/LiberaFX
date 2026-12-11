@@ -60,8 +60,8 @@ internal static class ShaderSdkTests
         Require(fluid.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
             [("Read0", 0), ("Read1", 1), ("Write0", 2), ("Write1", 3), ("Output", 4), ("WorldFieldData", 5), ("Parameters", 6)]) &&
             fluid.Output.Content.Contains("layout(set=0,binding=6,std140) uniform Parameters", StringComparison.Ordinal) &&
-            Regex.IsMatch(fluid.Output.Content, @"fluid2DRenderFields =\s*R""LFX\((?:(?!LFX"").)*binding=4,rgba32f", RegexOptions.Singleline) &&
-            Regex.IsMatch(fluid.Output.Content, @"fluid2DRenderDye =\s*R""LFX\((?:(?!LFX"").)*binding=4,rgba16f", RegexOptions.Singleline),
+            Regex.IsMatch(fluid.Output.Content, @"kLbFluid2DRenderFields =\s*R""LFX\((?:(?!LFX"").)*binding=4,rgba32f", RegexOptions.Singleline) &&
+            Regex.IsMatch(fluid.Output.Content, @"kLbFluid2DRenderDye =\s*R""LFX\((?:(?!LFX"").)*binding=4,rgba16f", RegexOptions.Singleline),
             "Godot Fluid 2D binds its constants as a uniform buffer and RenderFields writes rgba32f.");
         var godotCompute = shaders.Single(item => item.Backend.Id == "godot" && item.Profile == ShaderProfiles.Compute && item.Module.Id == "procedural");
         Require(godotCompute.Output.Bindings.Where(item => item.Slot >= 0).Select(item => (item.Name, item.Slot)).SequenceEqual(
@@ -127,11 +127,11 @@ internal static class ShaderSdkTests
             unity.Contains("mul(_ViewProjection,float4(vertex.xyz,1.0))", StringComparison.Ordinal),
             "Unity: ShaderLab pass with state and a column-vector transform.");
         var godot = GodotSources(Of("godot"));
-        Require(godot.Keys.Order(StringComparer.Ordinal).SequenceEqual(["rasterRibbonFragment", "rasterRibbonVertex"]), "Godot: one vertex and one fragment source per pass.");
-        Require(!Regex.IsMatch(godot["rasterRibbonVertex"], @"\bdiscard\b") && godot["rasterRibbonFragment"].Contains("discard;", StringComparison.Ordinal) &&
-            godot["rasterRibbonVertex"].Contains("layout(location=2) flat out uint libera_valid;", StringComparison.Ordinal) &&
-            godot["rasterRibbonVertex"].Contains("uint(_Vertices.length())", StringComparison.Ordinal) &&
-            godot["rasterRibbonVertex"].Contains("(pc.ViewProjection*vec4(vertex.xyz,1.0))", StringComparison.Ordinal),
+        Require(godot.Keys.Order(StringComparer.Ordinal).SequenceEqual(["kLbRasterRibbonFragment", "kLbRasterRibbonVertex"]), "Godot: one vertex and one fragment source per pass.");
+        Require(!Regex.IsMatch(godot["kLbRasterRibbonVertex"], @"\bdiscard\b") && godot["kLbRasterRibbonFragment"].Contains("discard;", StringComparison.Ordinal) &&
+            godot["kLbRasterRibbonVertex"].Contains("layout(location=2) flat out uint libera_valid;", StringComparison.Ordinal) &&
+            godot["kLbRasterRibbonVertex"].Contains("uint(_Vertices.length())", StringComparison.Ordinal) &&
+            godot["kLbRasterRibbonVertex"].Contains("(pc.ViewProjection*vec4(vertex.xyz,1.0))", StringComparison.Ordinal),
             "Godot: discard only in the fragment stage, flat integer outputs, buffer length and M*v.");
         Require(PortableSource.Check("if(x) discard;").Count != 0 && PortableSource.Check("clip(a);").Count != 0, "Discard is written LIBERA_DISCARD.");
         return shaders;

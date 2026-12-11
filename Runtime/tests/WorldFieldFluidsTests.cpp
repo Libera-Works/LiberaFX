@@ -55,14 +55,14 @@ void validation()
     const double boxMin[3] = {0, 0, 0}, boxSize[3] = {1, 1, 1}, flat[3] = {1, 0, 1};
     const std::uint32_t tooWide[3] = {65, 1, 1}, tooMany[3] = {64, 64, 9}, one[3] = {1, 1, 1};
     const float cell[4] = {0, 0, 0, 1}, bad[4] = {NAN, 0, 0, 1};
-    assert(!wf::detail::makeFluid(wf::kIdentity, boxMin, boxSize, tooWide, cell, out));
-    assert(!wf::detail::makeFluid(wf::kIdentity, boxMin, boxSize, tooMany, cell, out));
-    assert(!wf::detail::makeFluid(wf::kIdentity, boxMin, flat, one, cell, out));
-    assert(!wf::detail::makeFluid(wf::kIdentity, boxMin, boxSize, one, bad, out));
-    auto singular = wf::kIdentity;
+    assert(!wf::detail::makeFluid(wf::kLbIdentity, boxMin, boxSize, tooWide, cell, out));
+    assert(!wf::detail::makeFluid(wf::kLbIdentity, boxMin, boxSize, tooMany, cell, out));
+    assert(!wf::detail::makeFluid(wf::kLbIdentity, boxMin, flat, one, cell, out));
+    assert(!wf::detail::makeFluid(wf::kLbIdentity, boxMin, boxSize, one, bad, out));
+    auto singular = wf::kLbIdentity;
     singular[0] = 0;
     assert(!wf::detail::makeFluid(singular, boxMin, boxSize, one, cell, out));
-    assert(wf::detail::makeFluid(wf::kIdentity, boxMin, boxSize, one, cell, out));
+    assert(wf::detail::makeFluid(wf::kLbIdentity, boxMin, boxSize, one, cell, out));
 }
 
 void sampling()
@@ -74,7 +74,7 @@ void sampling()
     frame.addFluid(fluid(domainToWorld, {"Smoke"}, 1, &collected));
     frame.addFluid(fluid(domainToWorld, {"Water"}, 1, &other));
     const auto definitions = std::vector<wf::Definition>{collect({"Smoke"})};
-    const auto *view = frame.bind(&definitions, 2, definitions, wf::kIdentity);
+    const auto *view = frame.bind(&definitions, 2, definitions, wf::kLbIdentity);
     assert(collected && !other);
     // Halfway between the two cell centres (domain x 1.0): velocity 2 along domain x = world y, density 1.25.
     const double middle[3] = {9.5, 1.0, 0.5};
@@ -97,31 +97,31 @@ void overlapAndSelf()
 {
     auto frame = wf::Frame{};
     bool a = false, b = false;
-    frame.addFluid(fluid(wf::kIdentity, {"Smoke"}, 1, &a));
-    frame.addFluid(fluid(wf::kIdentity, {"Smoke"}, 2, &b));
+    frame.addFluid(fluid(wf::kLbIdentity, {"Smoke"}, 1, &a));
+    frame.addFluid(fluid(wf::kLbIdentity, {"Smoke"}, 2, &b));
     // Instance 1 reads: its own fluid is excluded by default.
     auto definitions = std::vector<wf::Definition>{collect({"Smoke"})};
     const double p[3] = {0.5, 0.5, 0.5};
-    auto sample = wf::sample(*frame.bind(&definitions, 1, definitions, wf::kIdentity), 0, p);
+    auto sample = wf::sample(*frame.bind(&definitions, 1, definitions, wf::kLbIdentity), 0, p);
     assert(!a && b && sample.count == 1 && near(sample.velocity[0], 1));
     // Including itself, the two overlapping fluids add up.
     definitions[0].excludeSelf = false;
-    sample = wf::sample(*frame.bind(&definitions, 1, definitions, wf::kIdentity), 0, p);
+    sample = wf::sample(*frame.bind(&definitions, 1, definitions, wf::kLbIdentity), 0, p);
     assert(a && sample.count == 2 && near(sample.velocity[0], 2) && near(sample.influence, 0.5));
     // At most maxSources fluids.
     definitions[0].maxSources = 1;
-    const auto *view = frame.bind(&definitions, 1, definitions, wf::kIdentity);
+    const auto *view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity);
     assert((*view->bindings)[0].fluids.size() == 1 && (*view->bindings)[0].truncated);
 }
 
 void packing()
 {
     auto frame = wf::Frame{};
-    frame.addFluid(fluid(wf::kIdentity, {"Smoke"}, 2, nullptr));
+    frame.addFluid(fluid(wf::kLbIdentity, {"Smoke"}, 2, nullptr));
     const auto definitions = std::vector<wf::Definition>{collect({"Smoke"})};
     auto words = std::vector<std::uint32_t>{};
-    wf::pack(*frame.bind(&definitions, 1, definitions, wf::kIdentity), words);
-    const auto base = wf::kPackHeaderWords;
+    wf::pack(*frame.bind(&definitions, 1, definitions, wf::kLbIdentity), words);
+    const auto base = wf::kLbPackHeaderWords;
     assert(words[base + 0] == static_cast<std::uint32_t>(wf::Kind::CollectFluids));
     assert(words[base + 4] == 1 && near(asFloat(words[base + 19]), 2));
     const auto header = words[base + 5];

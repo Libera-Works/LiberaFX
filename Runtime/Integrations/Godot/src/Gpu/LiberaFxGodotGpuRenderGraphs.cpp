@@ -20,7 +20,7 @@ auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitt
         return true;
     }
     auto parameters = PackedByteArray{};
-    if (parameters.resize(renderParameterBytes) != OK)
+    if (parameters.resize(kLbRenderParameterBytes) != OK)
     {
         return false;
     }
@@ -37,7 +37,7 @@ auto recordRenderGraph(RenderingDevice& device, const RID& pipeline, const Emitt
     // #109: Scalability / Quality Tier in the Render Graph follow the same tier as the simulation.
     putWord(data + 144, emitter.qualityTier);
     for (auto lane = 0u; lane < 4u; ++lane) putFloat(data + 160 + lane * 4, emitter.renderProjection[lane]);
-    if (device.buffer_update(resourceOwner.renderParameters, 0, renderParameterBytes, parameters) != OK)
+    if (device.buffer_update(resourceOwner.renderParameters, 0, kLbRenderParameterBytes, parameters) != OK)
     {
         return false;
     }
@@ -116,15 +116,15 @@ auto readTopologyRenderGraph(const Dictionary& entry, GpuTopologyDraw& draw, Str
     if (marshalls->raw_to_base64(draw.renderPacket) != encoded) return fail(error, "Invalid Base64 GPU ribbon Render Graph packet");
     const auto* bytes = draw.renderPacket.ptr();
     const auto size = static_cast<std::uint64_t>(draw.renderPacket.size());
-    const auto count = size >= blockBytes ? word(bytes + 12) : 0u;
-    const auto registers = size >= blockBytes ? word(bytes + 16) : 0u;
-    if (size < blockBytes || std::memcmp(bytes, "LGPK", 4) != 0 || word(bytes + 8) != blockBytes || word(bytes + 20) != 2 ||
-        count == 0 || count > 8192 || registers == 0 || registers > 8192 || size != blockBytes + std::uint64_t{count} * blockBytes)
+    const auto count = size >= kLbBlockBytes ? word(bytes + 12) : 0u;
+    const auto registers = size >= kLbBlockBytes ? word(bytes + 16) : 0u;
+    if (size < kLbBlockBytes || std::memcmp(bytes, "LGPK", 4) != 0 || word(bytes + 8) != kLbBlockBytes || word(bytes + 20) != 2 ||
+        count == 0 || count > 8192 || registers == 0 || registers > 8192 || size != kLbBlockBytes + std::uint64_t{count} * kLbBlockBytes)
         return fail(error, "Invalid GPU ribbon Render Graph packet");
     auto writes = 0u;
     for (auto n = 0u; n < count; ++n)
     {
-        const auto* instruction = bytes + blockBytes * (n + 1);
+        const auto* instruction = bytes + kLbBlockBytes * (n + 1);
         const auto op = word(instruction), dst = word(instruction + 4), type = word(instruction + 20), aux = word(instruction + 24);
         auto references = true;
         for (const auto offset : {8u, 12u, 16u, 28u})
@@ -148,7 +148,7 @@ auto readTopologyRenderGraph(const Dictionary& entry, GpuTopologyDraw& draw, Str
 auto createTopologyRenderPipelines(RenderingDevice& device, GpuTopologyPipelines& pipelines, String& error) -> Result
 {
     using namespace liberafx::gpu::shaders;
-    const char* sources[] = {gpuTopologyRenderEvaluate, gpuTopologyRenderFrame};
+    const char* sources[] = {kLbGpuTopologyRenderEvaluate, kLbGpuTopologyRenderFrame};
     const char* names[] = {"LiberaFX GPU topology Render Evaluate", "LiberaFX GPU topology Render Frame"};
     for (auto index = 0u; index < 2u; ++index)
     {

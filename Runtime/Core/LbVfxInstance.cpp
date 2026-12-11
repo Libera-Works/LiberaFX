@@ -51,22 +51,22 @@ auto Instance::initialize(const Program &program, double *work,
     for (auto index = std::uint32_t{0}; index < program.nodeCount_; ++index) {
       auto current = instruction(program.bytes_, program.version_, index);
       if (current[16] <= 39 ||
-                 current[16] == curveOpcode ||
-                 (current[16] >= int32Opcode &&
-                  current[16] <= int32ToFloatOpcode)) {
+                 current[16] == kLbCurveOpcode ||
+                 (current[16] >= kLbInt32Opcode &&
+                  current[16] <= kLbInt32ToFloatOpcode)) {
         for (auto lane = 0u; lane < 8; ++lane) {
           defaults[index * 16 + lane] =
               readDouble(current +
                          (lane < 4 ? 32 + lane * 8 : 64 + (lane - 4) * 8));
         }
-      } else if (current[16] == enumValueOpcode ||
-                 current[16] == enumSelectOpcode) {
+      } else if (current[16] == kLbEnumValueOpcode ||
+                 current[16] == kLbEnumSelectOpcode) {
         for (auto lane = 0u; lane < 4; ++lane) {
           defaults[index * 16 + lane] = readDouble(current + 32 + lane * 8);
           defaults[index * 16 + 4 + lane] = readDouble(current + 64 + lane * 8);
         }
       } else {
-        for (auto input = 0u; input < customMaxPorts; ++input) {
+        for (auto input = 0u; input < kLbCustomMaxPorts; ++input) {
           for (auto lane = 0u; lane < 4; ++lane) {
             defaults[index * 16 + input * 4 + lane] =
                 readDouble(current + 80 + input * 32 + lane * 8);
@@ -168,7 +168,7 @@ auto Instance::findCurve(const Program &program, const std::uint8_t nodeId[16],
   for (auto index = std::uint32_t{}; index < program.nodeCount_; ++index) {
     auto node = instruction(program.bytes_, program.version_, index);
     if (std::memcmp(node, nodeId, 16) == 0) {
-      if (node[16] != curveOpcode) {
+      if (node[16] != kLbCurveOpcode) {
         return Result::InvalidValueType;
       }
       outIndex = index;
@@ -179,7 +179,7 @@ auto Instance::findCurve(const Program &program, const std::uint8_t nodeId[16],
 }
 
 auto Instance::validateCurveKeys(const CurveKey *keys, std::size_t count) noexcept -> Result {
-  if (count > maxCurveKeysPerInstruction || (count != 0 && !keys)) {
+  if (count > kLbMaxCurveKeysPerInstruction || (count != 0 && !keys)) {
     return Result::InvalidArgument;
   }
   auto previousTime = -std::numeric_limits<double>::infinity();
@@ -207,9 +207,9 @@ auto Instance::setCurveOverrides(const CurveOverrideView *overrides,
   }
   for (auto index = std::size_t{}; index < count; ++index) {
     const auto &item = overrides[index];
-    if (item.nodeIndex >= program_->nodeCount_ || item.count > maxCurveKeysPerInstruction ||
+    if (item.nodeIndex >= program_->nodeCount_ || item.count > kLbMaxCurveKeysPerInstruction ||
         (item.count != 0 && !item.keys) ||
-        instruction(program_->bytes_, program_->version_, item.nodeIndex)[16] != curveOpcode) {
+        instruction(program_->bytes_, program_->version_, item.nodeIndex)[16] != kLbCurveOpcode) {
       return Result::InvalidArgument;
     }
     for (auto previous = std::size_t{}; previous < index; ++previous) {
@@ -261,11 +261,11 @@ auto Instance::beforeDebugNode(std::uint32_t index) noexcept -> Result {
   auto opcode = current[16];
   auto values = std::array<DebugInputValue, 2>{};
   auto count =
-      opcode == 2 || opcode == curveOpcode || opcode == branchTimeOpcode ||
-              opcode == currentPhaseOpcode || opcode == phaseTimeOpcode
+      opcode == 2 || opcode == kLbCurveOpcode || opcode == kLbBranchTimeOpcode ||
+              opcode == kLbCurrentPhaseOpcode || opcode == kLbPhaseTimeOpcode
           ? std::size_t{}
       : ((opcode >= 3 && opcode <= 6) || (opcode >= 11 && opcode <= 22) ||
-         (opcode >= int32AddOpcode && opcode <= int32DivideOpcode))
+         (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode))
           ? std::size_t{2}
           : std::size_t{1};
   for (auto slot = std::size_t{}; slot < count; ++slot) {
@@ -273,14 +273,14 @@ auto Instance::beforeDebugNode(std::uint32_t index) noexcept -> Result {
     value.slot = static_cast<std::uint8_t>(slot);
     value.kind = DebugValueKind::Numeric;
     auto source = read32(current + 24 + slot * 4);
-    value.connected = source != noInput;
+    value.connected = source != kLbNoInput;
     if (value.connected) {
       std::memcpy(value.sourceNodeId,
                   instruction(program_->bytes_, program_->version_, source),
                   16);
     }
     value.width = current[17];
-    if (opcode == enumValueOpcode) {
+    if (opcode == kLbEnumValueOpcode) {
       value.kind = DebugValueKind::Int32;
     }
     if (opcode >= 23 && opcode <= 25) {
@@ -301,9 +301,9 @@ auto Instance::beforeDebugNode(std::uint32_t index) noexcept -> Result {
           valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
                           index)[2 + slot];
       value.width = valueTypeWidth(type);
-      value.kind = type == valueTypeInt32 || type == valueTypeEnum
+      value.kind = type == kLbValueTypeInt32 || type == kLbValueTypeEnum
                        ? DebugValueKind::Int32
-                   : type == valueTypeColor ? DebugValueKind::Color
+                   : type == kLbValueTypeColor ? DebugValueKind::Color
                                             : DebugValueKind::Numeric;
     }
     for (auto lane = 0u; lane < value.width; ++lane) {
@@ -401,12 +401,12 @@ auto Instance::refreshTimeContext() noexcept -> Result {
   evaluatedTimeContext_ = true; pendingTimeContext_ = false;
   // Refresh only Core-owned pure values. Pausing must not execute stateful
   // parameter callbacks, integrate particles, or dispatch Signals again.
-  auto dirty = std::array<bool, maxNodes>{};
+  auto dirty = std::array<bool, kLbMaxNodes>{};
   for (auto index = 0u; index < program_->nodeCount_; ++index) {
     const auto current = instruction(program_->bytes_, program_->version_, index);
     const auto opcode = current[16];
-    dirty[index] = (opcode >= 1 && opcode <= 39) || opcode == curveOpcode ||
-        (opcode == customParameterOpcode && isLatePureBuiltin(program_->bindings_[index].descriptor));
+    dirty[index] = (opcode >= 1 && opcode <= 39) || opcode == kLbCurveOpcode ||
+        (opcode == kLbCustomParameterOpcode && isLatePureBuiltin(program_->bindings_[index].descriptor));
   }
   return evaluate(true, dirty.data());
 }

@@ -77,7 +77,7 @@ namespace liberafx::godot_adapter {
 namespace gpu_runtime_detail {
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 // Generated from the shader SDK module GpuRecordedReceipt.
-constexpr auto recordedReceiptSource = liberafx::gpu::shaders::recordedReceipt;
+constexpr auto kLbRecordedReceiptSource = liberafx::gpu::shaders::kLbRecordedReceipt;
 #endif
 
 using namespace godot;
@@ -90,22 +90,22 @@ static_assert(sizeof(float) == sizeof(std::uint32_t) && std::numeric_limits<floa
 // 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 VolumeFields, 5 WorldFieldData,
 // 6 Trace, 7 FieldMappings (rows 16-21 = the #128 Owner Discontinuity), 8..11 FlowMap0..3; 3-5 and 7 are readonly; 128-byte
 // push constants).
-constexpr auto computeSource = liberafx::gpu::shaders::gpuParticle;
-constexpr auto renderGraphSource = liberafx::gpu::shaders::gpuRenderGraph;
-constexpr auto flowMapBinding = 8;
-constexpr auto pushConstantBytes = 128u;
+constexpr auto kLbComputeSource = liberafx::gpu::shaders::kLbGpuParticle;
+constexpr auto kLbRenderGraphSource = liberafx::gpu::shaders::kLbGpuRenderGraph;
+constexpr auto kLbFlowMapBinding = 8;
+constexpr auto kLbPushConstantBytes = 128u;
 // gpu-render-graph parameters (std140 UBO): Capacity, OutputStride, Time, SizeScale, Rows[8] at 16,
 // QualityTier at 144 (#109, tier + 1, 0 = not provided), ViewProjection at 160 (#124, effect space), 176 bytes.
-constexpr auto renderParameterBytes = 176u;
-constexpr auto modelInstancesSource = liberafx::gpu::shaders::gpuModelInstances;
+constexpr auto kLbRenderParameterBytes = 176u;
+constexpr auto kLbModelInstancesSource = liberafx::gpu::shaders::kLbGpuModelInstances;
 // gpu-model-instances' std140 Parameters: Capacity, OutputStride, Slots, MoreSlots, Rows[6].
-constexpr auto modelParameterBytes = 144u;
+constexpr auto kLbModelParameterBytes = 144u;
 // gpu-sprite-instances' std140 Parameters: Capacity, OutputStride, Slots, MoreSlots, SpriteInfo, Rows[6].
-constexpr auto spriteInstancesSource = liberafx::gpu::shaders::gpuSpriteInstances;
-constexpr auto spriteParameterBytes = 160u;
+constexpr auto kLbSpriteInstancesSource = liberafx::gpu::shaders::kLbGpuSpriteInstances;
+constexpr auto kLbSpriteParameterBytes = 160u;
 // Copies the GPU sprite channels 4-19 (four float4 per instance) into the RGBA32F texture the sprite
-// material include reads, sprites::instancesPerRow instances per row (LiberaFxGodotSprites.h).
-constexpr auto spriteChannelsSource = R"GLSL(
+// material include reads, sprites::kLbInstancesPerRow instances per row (LiberaFxGodotSprites.h).
+constexpr auto kLbSpriteChannelsSource = R"GLSL(
 #version 450
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 layout(set = 0, binding = 0, std430) readonly buffer CustomBlock { vec4 custom[]; };
@@ -119,16 +119,16 @@ void main()
     imageStore(channels, ivec2(int((instance % 1024u) * 4u + texel % 4u), int(instance / 1024u)), custom[texel]);
 }
 )GLSL";
-constexpr auto billboardSource =
+constexpr auto kLbBillboardSource =
 #include "Shaders/LgpkBillboard.gdshader.inc"
 ;
-constexpr auto particleSpriteSource =
+constexpr auto kLbParticleSpriteSource =
 #include "Shaders/ParticleSprite.gdshader.inc"
     ;
-constexpr auto publishSource =
+constexpr auto kLbPublishSource =
 #include "Shaders/LgpkPublish.glsl.inc"
 ;
-constexpr auto particleCustomSource =
+constexpr auto kLbParticleCustomSource =
 #include "Shaders/LgpkParticleCustom.gdshader.inc"
 ;
 
@@ -145,12 +145,12 @@ auto verifyEmitterOwnership() -> bool;
 
 // Flow maps become immutable RGBA32F textures sampled bilinearly by the interpreter (the red and
 // green channels; signed normalized like every engine). Unused slots stay invalid.
-auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<RID, maxFlowResources>& flowMaps,
+auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<RID, kLbMaxFlowResources>& flowMaps,
     std::vector<RID>& owned, std::uint64_t& bytesUsed, String& error) -> Result;
 
 // Private candidates freeze the actual uploaded flow map texels, not a borrowed RID.
-auto freezeFlowMaps(RenderingDevice& device, const std::array<RID, maxFlowResources>& source,
-    std::array<RID, maxFlowResources>& frozen, String& error) -> Result;
+auto freezeFlowMaps(RenderingDevice& device, const std::array<RID, kLbMaxFlowResources>& source,
+    std::array<RID, kLbMaxFlowResources>& frozen, String& error) -> Result;
 
 auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const Emitter& emitter) -> bool;
 

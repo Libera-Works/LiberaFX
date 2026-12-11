@@ -23,14 +23,14 @@ using liberafx::Result;
 using liberafx::SignalHandle;
 using liberafx::ValueHandle;
 
-constexpr auto noInput = std::uint32_t{0xffffffffu};
+constexpr auto kLbNoInput = std::uint32_t{0xffffffffu};
 constexpr auto instructionSize = std::size_t{256};
-constexpr auto enumValueOpcode = std::uint8_t{43};
-constexpr auto enumSelectOpcode = std::uint8_t{44};
-constexpr auto branchTimeOpcode = std::uint8_t{45};
-constexpr auto customParameterOpcode = std::uint8_t{40};
-constexpr auto customSignalOpcode = std::uint8_t{41};
-constexpr auto enumCaseRecordSize = std::size_t{40};
+constexpr auto kLbEnumValueOpcode = std::uint8_t{43};
+constexpr auto kLbEnumSelectOpcode = std::uint8_t{44};
+constexpr auto kLbBranchTimeOpcode = std::uint8_t{45};
+constexpr auto kLbCustomParameterOpcode = std::uint8_t{40};
+constexpr auto kLbCustomSignalOpcode = std::uint8_t{41};
+constexpr auto kLbEnumCaseRecordSize = std::size_t{40};
 constexpr auto enumType = std::array<std::uint8_t, 16>{
     0x31, 0x2a, 0x49, 0x90, 0x51, 0x7d, 0x45, 0x10,
     0x91, 0x4c, 0x73, 0x1e, 0x20, 0x2a, 0x4c, 0x05};
@@ -54,7 +54,7 @@ struct Guard final {
 
 struct Case final {
     std::int32_t value = 0;
-    std::uint32_t source = noInput;
+    std::uint32_t source = kLbNoInput;
     std::array<double, 4> defaults{};
 };
 
@@ -99,7 +99,7 @@ void makeInstruction(std::vector<std::uint8_t>& bytes, std::size_t index, std::u
     current[0] = static_cast<std::uint8_t>(index + 1);
     current[16] = opcode;
     current[17] = width;
-    current[18] = inputA == noInput ? 0 : 1;
+    current[18] = inputA == kLbNoInput ? 0 : 1;
     current[24] = static_cast<std::uint8_t>(inputA);
     current[25] = static_cast<std::uint8_t>(inputA >> 8);
     current[26] = static_cast<std::uint8_t>(inputA >> 16);
@@ -113,30 +113,30 @@ void makeInstruction(std::vector<std::uint8_t>& bytes, std::size_t index, std::u
 
 void makeEnumValue(std::vector<std::uint8_t>& bytes, std::size_t index, std::int32_t value)
 {
-    makeInstruction(bytes, index, enumValueOpcode, 1, noInput, noInput, value, 0, noInput,
+    makeInstruction(bytes, index, kLbEnumValueOpcode, 1, kLbNoInput, kLbNoInput, value, 0, kLbNoInput,
                     enumType.data());
 }
 
 void makeScalar(std::vector<std::uint8_t>& bytes, std::size_t index, double value,
                 std::uint32_t guard)
 {
-    makeInstruction(bytes, index, 1, 1, noInput, noInput, value, 0, guard);
+    makeInstruction(bytes, index, 1, 1, kLbNoInput, kLbNoInput, value, 0, guard);
 }
 
 void makeDivide(std::vector<std::uint8_t>& bytes, std::size_t index, std::uint32_t guard)
 {
-    makeInstruction(bytes, index, 6, 1, noInput, noInput, 1, 0, guard);
+    makeInstruction(bytes, index, 6, 1, kLbNoInput, kLbNoInput, 1, 0, guard);
 }
 
 void makeBranchTime(std::vector<std::uint8_t>& bytes, std::size_t index, std::uint32_t guard)
 {
-    makeInstruction(bytes, index, branchTimeOpcode, 1, noInput, noInput, 0, 0, guard);
+    makeInstruction(bytes, index, kLbBranchTimeOpcode, 1, kLbNoInput, kLbNoInput, 0, 0, guard);
 }
 
 void makeEnumSelect(std::vector<std::uint8_t>& bytes, std::size_t index, std::uint32_t selector,
                     std::uint32_t defaultSource, const std::array<double, 4>& fallback)
 {
-    makeInstruction(bytes, index, enumSelectOpcode, 1, selector, noInput, fallback[0], 0, noInput,
+    makeInstruction(bytes, index, kLbEnumSelectOpcode, 1, selector, kLbNoInput, fallback[0], 0, kLbNoInput,
                     enumType.data());
     auto current = bytes.data() + nodeOffset(index);
     current[18] = 1;
@@ -158,7 +158,7 @@ void appendEnumMetadata(std::vector<std::uint8_t>& bytes, std::uint32_t nodeCoun
     auto guardsOffset = selectsOffset + selectCount * 68;
     auto caseOffset = guardsOffset + guards.size() * 40;
     auto caseRecordCount = includeSelect ? cases.size() : std::size_t{0};
-    auto guardDataOffset = caseOffset + caseRecordCount * enumCaseRecordSize;
+    auto guardDataOffset = caseOffset + caseRecordCount * kLbEnumCaseRecordSize;
     auto guardDataBytes = std::size_t{0};
     for (const auto& guard : guards)
         guardDataBytes += (guard.cases.size() + guard.excluded.size()) * 4;
@@ -188,7 +188,7 @@ void appendEnumMetadata(std::vector<std::uint8_t>& bytes, std::uint32_t nodeCoun
             writeDouble(select + 36 + lane * 8, fallback[lane]);
         for (std::size_t index = 0; index < cases.size(); ++index)
         {
-            auto branch = metadata + caseOffset + index * enumCaseRecordSize;
+            auto branch = metadata + caseOffset + index * kLbEnumCaseRecordSize;
             writeI32(branch, cases[index].value);
             write32(branch + 4, cases[index].source);
             for (auto lane = 0u; lane < 4; ++lane)
@@ -202,7 +202,7 @@ void appendEnumMetadata(std::vector<std::uint8_t>& bytes, std::uint32_t nodeCoun
         write32(record, guards[index].selector);
         std::memcpy(record + 4, enumType.data(), enumType.size());
         write32(record + 20, guards[index].parent < 0 ?
-            noInput : static_cast<std::uint32_t>(guards[index].parent));
+            kLbNoInput : static_cast<std::uint32_t>(guards[index].parent));
         write32(record + 24, guards[index].includesDefault ? 1u : 0u);
         write16(record + 28, static_cast<std::uint16_t>(guards[index].cases.size()));
         write16(record + 30, static_cast<std::uint16_t>(guards[index].excluded.size()));
@@ -231,7 +231,7 @@ void appendEnumMetadata(std::vector<std::uint8_t>& bytes, std::uint32_t nodeCoun
 
 void appendCurrentMetadata(std::vector<std::uint8_t>& bytes, std::size_t count)
 {
-    bytes[4] = static_cast<std::uint8_t>(liberafx::formatVersions::vfxProgram);
+    bytes[4] = static_cast<std::uint8_t>(liberafx::formatVersions::kLbVfxProgram);
     auto logical = bytes.size();
     bytes.resize(logical + 16, 0);
     std::memcpy(bytes.data() + logical, "LFLE", 4);
@@ -247,24 +247,24 @@ void appendCurrentMetadata(std::vector<std::uint8_t>& bytes, std::size_t count)
         auto current = bytes.data() + nodeOffset(index);
         auto record = bytes.data() + types + 8 + index * 8;
         auto opcode = current[16];
-        if (opcode == customParameterOpcode || opcode == customSignalOpcode)
+        if (opcode == kLbCustomParameterOpcode || opcode == kLbCustomSignalOpcode)
         {
             write32(current + 44, static_cast<std::uint32_t>(current[112]) |
                 (static_cast<std::uint32_t>(current[113]) << 8) |
                 (static_cast<std::uint32_t>(current[114]) << 16) |
                 (static_cast<std::uint32_t>(current[115]) << 24));
             write32(current + 112, 0);
-            record[0] = opcode == customSignalOpcode ? 0 : 1;
+            record[0] = opcode == kLbCustomSignalOpcode ? 0 : 1;
         }
-        else if (opcode == enumValueOpcode)
+        else if (opcode == kLbEnumValueOpcode)
         {
             record[0] = 7; record[1] = 1; record[2] = 7;
         }
-        else if (opcode == enumSelectOpcode)
+        else if (opcode == kLbEnumSelectOpcode)
         {
             record[0] = 1; record[1] = 1; record[2] = 7;
         }
-        else if (opcode == branchTimeOpcode)
+        else if (opcode == kLbBranchTimeOpcode)
         {
             record[0] = 1;
         }
@@ -281,19 +281,19 @@ auto makeValueProgram(bool branchTime, bool divide, bool explicitDefault) -> std
     constexpr auto count = std::size_t{5};
     auto bytes = std::vector<std::uint8_t>(16 + count * instructionSize);
     makeEnumValue(bytes, 0, 0);
-    makeScalar(bytes, 1, 42, noInput);
+    makeScalar(bytes, 1, 42, kLbNoInput);
     if (branchTime) makeBranchTime(bytes, 2, 0);
     else makeScalar(bytes, 2, 9, 0);
     if (divide) makeDivide(bytes, 3, 1);
     else makeScalar(bytes, 3, 42, 1);
-    makeEnumSelect(bytes, 4, 0, explicitDefault ? 1 : noInput, {-7, 0, 0, 0});
+    makeEnumSelect(bytes, 4, 0, explicitDefault ? 1 : kLbNoInput, {-7, 0, 0, 0});
     auto cases = std::vector<Case>{
         {0, 2, {branchTime ? 0.0 : 9.0, 0, 0, 0}},
         {1, 3, {divide ? 0.0 : 42.0, 0, 0, 0}}};
     auto guards = std::vector<Guard>{
         {0, -1, {0}, {}, false},
         {0, -1, {1}, {}, false}};
-    appendEnumMetadata(bytes, count, 4, explicitDefault ? 1 : noInput,
+    appendEnumMetadata(bytes, count, 4, explicitDefault ? 1 : kLbNoInput,
         cases, guards, {-7, 0, 0, 0}, true);
     appendCurrentMetadata(bytes, count);
     return bytes;
@@ -306,22 +306,22 @@ auto makeCustomStateProgram() -> std::vector<std::uint8_t>
     makeEnumValue(bytes, 0, 1);
     auto state = bytes.data() + nodeOffset(1);
     state[0] = 2;
-    state[16] = customParameterOpcode;
+    state[16] = kLbCustomParameterOpcode;
     state[17] = 1;
     std::memcpy(state + 24, stateNodeType.data(), stateNodeType.size());
     write32(state + 40, 1);
-    write32(state + 48, noInput);
-    write32(state + 56, noInput);
-    write32(state + 64, noInput);
-    write32(state + 72, noInput);
+    write32(state + 48, kLbNoInput);
+    write32(state + 56, kLbNoInput);
+    write32(state + 64, kLbNoInput);
+    write32(state + 72, kLbNoInput);
     for (auto branch = 0u; branch < 4; ++branch)
-        write32(state + 208 + branch * 4, noInput);
+        write32(state + 208 + branch * 4, kLbNoInput);
     write32(state + 112, 0);
     makeScalar(bytes, 2, 42, 1);
-    makeEnumSelect(bytes, 3, 0, noInput, {-7, 0, 0, 0});
+    makeEnumSelect(bytes, 3, 0, kLbNoInput, {-7, 0, 0, 0});
     auto cases = std::vector<Case>{{0, 1, {0, 0, 0, 0}}, {1, 2, {42, 0, 0, 0}}};
     auto guards = std::vector<Guard>{{0, -1, {0}, {}, false}, {0, -1, {1}, {}, false}};
-    appendEnumMetadata(bytes, count, 3, noInput, cases, guards, {-7, 0, 0, 0}, true);
+    appendEnumMetadata(bytes, count, 3, kLbNoInput, cases, guards, {-7, 0, 0, 0}, true);
     appendCurrentMetadata(bytes, count);
     return bytes;
 }
@@ -333,18 +333,18 @@ auto makeSignalProgram(const std::array<std::uint8_t, 16>& signalType) -> std::v
     makeEnumValue(bytes, 0, 1);
     auto signal = bytes.data() + nodeOffset(1);
     signal[0] = 2;
-    signal[16] = customSignalOpcode;
+    signal[16] = kLbCustomSignalOpcode;
     signal[19] = 1;
     std::memcpy(signal + 24, signalType.data(), signalType.size());
     write32(signal + 40, 1);
     for (auto input = 0u; input < 4; ++input)
-        write32(signal + 48 + input * 8, noInput);
+        write32(signal + 48 + input * 8, kLbNoInput);
     write32(signal + 112, 0);
     for (auto branch = 0u; branch < 4; ++branch)
-        write32(signal + 208 + branch * 4, noInput);
-    auto cases = std::vector<Case>{{0, noInput, {0, 0, 0, 0}}};
+        write32(signal + 208 + branch * 4, kLbNoInput);
+    auto cases = std::vector<Case>{{0, kLbNoInput, {0, 0, 0, 0}}};
     auto guards = std::vector<Guard>{{0, -1, {0}, {}, false}};
-    appendEnumMetadata(bytes, count, 0, noInput, cases, guards, {0, 0, 0, 0}, false);
+    appendEnumMetadata(bytes, count, 0, kLbNoInput, cases, guards, {0, 0, 0, 0}, false);
     appendCurrentMetadata(bytes, count);
     return bytes;
 }
@@ -440,8 +440,8 @@ void verifyInactiveDivideAndDefaults()
     auto missingCaseBytes = makeValueProgram(false, false, false);
     auto metadata = missingCaseBytes.data() + nodeOffset(5);
     auto caseRecordsOffset = std::size_t{16 + 24 + 68 + 2 * 40};
-    write32(metadata + caseRecordsOffset + enumCaseRecordSize + 4, noInput);
-    writeDouble(metadata + caseRecordsOffset + enumCaseRecordSize + 8, 77);
+    write32(metadata + caseRecordsOffset + kLbEnumCaseRecordSize + 4, kLbNoInput);
+    writeDouble(metadata + caseRecordsOffset + kLbEnumCaseRecordSize + 8, 77);
     auto missingCaseProgram = Program{};
     assert(loadSimple(missingCaseBytes, missingCaseProgram) == Result::Ok);
     alignas(64) auto missingCaseWork = std::array<double, 128>{};
@@ -456,7 +456,7 @@ void verifyInactiveDivideAndDefaults()
 
     auto declaredDefaultBytes = makeValueProgram(false, false, false);
     auto declaredMetadata = declaredDefaultBytes.data() + nodeOffset(5);
-    write32(declaredMetadata + caseRecordsOffset + enumCaseRecordSize + 4, noInput);
+    write32(declaredMetadata + caseRecordsOffset + kLbEnumCaseRecordSize + 4, kLbNoInput);
     auto declaredProgram = Program{};
     assert(loadSimple(declaredDefaultBytes, declaredProgram) == Result::Ok);
     alignas(64) auto declaredWork = std::array<double, 128>{};
@@ -610,8 +610,8 @@ void verifyCurrentEnumParameter()
 {
     auto bytes = std::vector<std::uint8_t>(16 + instructionSize);
     makeEnumValue(bytes, 0, 0);
-    appendEnumMetadata(bytes, 1, 0, noInput, {}, {}, {}, false);
-    bytes[4] = static_cast<std::uint8_t>(liberafx::formatVersions::vfxProgram);
+    appendEnumMetadata(bytes, 1, 0, kLbNoInput, {}, {}, {}, false);
+    bytes[4] = static_cast<std::uint8_t>(liberafx::formatVersions::kLbVfxProgram);
     auto offset = bytes.size();
     bytes.resize(offset + 16, 0);
     std::memcpy(bytes.data() + offset, "LFLE", 4);

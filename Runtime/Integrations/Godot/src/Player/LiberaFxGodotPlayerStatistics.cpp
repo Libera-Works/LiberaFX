@@ -53,7 +53,7 @@ void LiberaEffectPlayer::report_statistics(liberafx::SpawnableHost& host)
     if (host.statistics(statistics) != Result::Ok) return;
     for (auto index = std::size_t{}; index < statistics.counters.size(); ++index)
     {
-        const auto& entry = limits::kCounters[index];
+        const auto& entry = limits::kLbCounters[index];
         if (statistics.counters[index] == 0 || std::string_view(entry.kind) == "skip" || index >= 8 ||
             (reportedDrops_ & (1u << index)))
             continue;
@@ -103,7 +103,7 @@ godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const
     auto counters = godot::Dictionary{};
     for (auto index = std::size_t{}; index < statistics.counters.size(); ++index)
     {
-        const auto& entry = limits::kCounters[index];
+        const auto& entry = limits::kLbCounters[index];
         auto item = godot::Dictionary{};
         item["value"] = static_cast<int64_t>(statistics.counters[index]);
         item["kind"] = entry.kind;

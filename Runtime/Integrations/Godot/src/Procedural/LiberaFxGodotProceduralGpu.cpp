@@ -93,7 +93,7 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
         }
         auto* device = state->device;
         auto source = Ref<RDShaderSource>{}; source.instantiate();
-        source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, String::utf8(procedural_shader::source));
+        source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, String::utf8(procedural_shader::kLbSource));
         auto spirv = device->shader_compile_spirv_from_source(source);
         if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
         {

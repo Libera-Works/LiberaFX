@@ -111,7 +111,7 @@ auto PackageGpuRenderer::Impl::stageFromExpectedSource(const SelectedFrame& expe
     const auto inspected = runOnRenderThread([&]() -> Result
     {
         const auto particles = device->buffer_get_data(source.particles);
-        if (particles.size() != source.capacity * particleStride)
+        if (particles.size() != source.capacity * kLbParticleStride)
         {
             return Result::NotReady;
         }
@@ -135,7 +135,7 @@ auto PackageGpuRenderer::Impl::stageFromExpectedSource(const SelectedFrame& expe
         auto births = 0u;
         for (auto index = 0u; index < source.capacity; ++index)
         {
-            const auto alive = word(particles.ptr() + index * particleStride + 68);
+            const auto alive = word(particles.ptr() + index * kLbParticleStride + 68);
             if (alive > 1 || (expected->selector == 0 && alive != 0))
             {
                 return Result::NotReady;
@@ -362,7 +362,7 @@ auto PackageGpuRenderer::Impl::readSelected(const SelectedLease& lease, PackedBy
         }
         readParticles = device->buffer_get_data(owner.particles);
         readOutput = device->texture_get_data(snapshot.output, 0);
-        return readParticles.size() == owner.capacity * particleStride &&
+        return readParticles.size() == owner.capacity * kLbParticleStride &&
             selectedImageMatches(owner, readOutput, snapshot.receipt, snapshot.selector) ?
             Result::Ok : Result::NotReady;
     }, error);
@@ -388,16 +388,16 @@ auto PackageGpuRenderer::Impl::createSelectedFixture(SelectedFrame& output, Stri
     for (auto stage = 0u; stage < 2; ++stage)
     {
         auto& packet = config.kernels[stage].packet;
-        if (packet.resize(blockBytes) != OK)
+        if (packet.resize(kLbBlockBytes) != OK)
         {
             return Result::InsufficientWork;
         }
         packet.fill(0);
         std::memcpy(packet.ptrw(), "LGPK", 4);
         putWord(packet.ptrw() + 4, 1);
-        putWord(packet.ptrw() + 8, blockBytes);
+        putWord(packet.ptrw() + 8, kLbBlockBytes);
         putWord(packet.ptrw() + 20, stage);
-        putWord(packet.ptrw() + 24, particleStride);
+        putWord(packet.ptrw() + 24, kLbParticleStride);
         putWord(packet.ptrw() + 28, 48);
         putWord(packet.ptrw() + 48, stage == 1 ? 1u : 0u);
     }
@@ -483,7 +483,7 @@ auto PackageGpuRenderer::Impl::verifySelectedCommit(Dictionary& fields, String& 
     auto lease = acquireSelected(selected);
     auto particles = PackedByteArray{}, output = PackedByteArray{};
     auto selectedOutput = RID{};
-    const auto headerBytes = std::uint64_t{selected->owner->presentationColumns} * selected->owner->presentationStride * 16;
+    const auto kLbHeaderBytes = std::uint64_t{selected->owner->presentationColumns} * selected->owner->presentationStride * 16;
     if (!lease.isCurrent() || selected->cpuFrame.frame != 1 || selected->cpuFrame.cursor != 1 ||
         selected->cpuFrame.pendingBurst != 0 || selected->cpuFrame.lastBurstCounter != 7 ||
         selected->cpuFrame.emissionSeconds != 0.125 || selected->cpuFrame.remainder != 0.25 ||
@@ -491,8 +491,8 @@ auto PackageGpuRenderer::Impl::verifySelectedCommit(Dictionary& fields, String& 
         selected->elapsed != 1.0 || selected->delta != 0.125 ||
         readSelected(lease, particles, output, selectedOutput, error) != Result::Ok ||
         selectedOutput != selected->owner->output || word(particles.ptr() + 68) != 1 ||
-        std::memcmp(output.ptr() + headerBytes, particles.ptr(), 16) != 0 ||
-        floatWord(output.ptr() + headerBytes + 32) != 1.0f || floatWord(output.ptr() + headerBytes + 44) != 1.0f)
+        std::memcmp(output.ptr() + kLbHeaderBytes, particles.ptr(), 16) != 0 ||
+        floatWord(output.ptr() + kLbHeaderBytes + 32) != 1.0f || floatWord(output.ptr() + kLbHeaderBytes + 44) != 1.0f)
     {
         return false;
     }

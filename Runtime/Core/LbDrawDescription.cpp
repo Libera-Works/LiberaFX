@@ -109,7 +109,7 @@ auto Reader::target(const json::Value& value, std::string_view where, Target& ou
         out.globalOrder = out.group < sortGroups.size() ? sortGroups[out.group] : 0;
     }
     auto order = std::int64_t{};
-    if (value.has("order") && !whole(value["order"], 0, maxOrder, order)) return fail(path, "order must be 0..2^20");
+    if (value.has("order") && !whole(value["order"], 0, kLbMaxOrder, order)) return fail(path, "order must be 0..2^20");
     out.order = static_cast<std::uint32_t>(order);
     return true;
 }
@@ -126,14 +126,14 @@ auto Reader::bounds(const json::Value& value, std::string_view where, Bounds fal
     else if (mode == "camera") out.mode = BoundsMode::Camera;
     else return fail(path, "unknown mode");
     out.padding = 0;
-    if (value.has("padding") && (!finite(value["padding"], out.padding) || out.padding < 0 || out.padding > maxBoundsPadding))
+    if (value.has("padding") && (!finite(value["padding"], out.padding) || out.padding < 0 || out.padding > kLbMaxBoundsPadding))
         return fail(path, "padding must be 0..1e6");
     const auto vector = [&](const char* name, std::array<double, 3>& lanes, bool positive) {
         const auto& item = value[name];
         if (item.isNull()) return true;
         if (!item.isArray() || item.size() != 3) return false;
         for (auto lane = 0u; lane < 3; ++lane)
-            if (!finite(item.at(lane), lanes[lane]) || std::fabs(lanes[lane]) > maxBoundsLane || (positive && lanes[lane] < 0))
+            if (!finite(item.at(lane), lanes[lane]) || std::fabs(lanes[lane]) > kLbMaxBoundsLane || (positive && lanes[lane] < 0))
                 return false;
         return true;
     };
@@ -485,7 +485,7 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
         for (const auto& group : groups.items())
         {
             auto order = std::int64_t{};
-            if (!reader.whole(group["globalOrder"], minGlobalOrder, maxGlobalOrder, order))
+            if (!reader.whole(group["globalOrder"], kLbMinGlobalOrder, kLbMaxGlobalOrder, order))
                 return finish(reader.fail("sortGroups", "globalOrder must be -128..127"));
             result.sortGroups.push_back(static_cast<std::int32_t>(order));
         }

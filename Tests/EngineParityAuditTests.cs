@@ -34,10 +34,10 @@ internal static class EngineParityAuditTests
         var program = GpuSamples.CreateEmitter();
         var compiled = GpuCompiler.Compile(program);
         var meta = compiled.GetExportMetadata();
-        Require(compiled.ParticleStride == 80, "GPU particle stride must match LbGpuParticleLayout::kGpuParticleStrideBytes (80).");
+        Require(compiled.ParticleStride == 80, "GPU particle stride must match LbGpuParticleLayout::kLbGpuParticleStrideBytes (80).");
         Require(compiled.RegisterKernels.All(k => BitConverter.ToUInt32(k.SerializeLittleEndian(), 28) == 48),
-            "LGPK packets must declare the 48-byte uniform record (LbGpuParticleLayout::kGpuUniformBufferBytes).");
-        Require(meta.Kernels.All(k => k.ThreadsX == 64), "GPU kernel ThreadsX must match kGpuKernelThreadsX (64).");
+            "LGPK packets must declare the 48-byte uniform record (LbGpuParticleLayout::kLbGpuUniformBufferBytes).");
+        Require(meta.Kernels.All(k => k.ThreadsX == 64), "GPU kernel ThreadsX must match kLbGpuKernelThreadsX (64).");
     }
 
     private static void VerifyAtlasParity()

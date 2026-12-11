@@ -29,14 +29,14 @@ namespace {
 constexpr auto metaballPushBytes = 96u;
 constexpr auto publishPushBytes = 16u;
 enum MetaballKernel : std::uint32_t { Clear, ReduceBounds, FinalizeBounds, ClearGrid, Splat, March, FinalizeDraw, Publish };
-constexpr auto imageWidth = metaball_shaders::verticesPerRow * metaball_shaders::texelsPerVertex;
-static_assert(metaball_shaders::chunkVertices % 3u == 0u, "Mesh chunks hold whole triangles");
+constexpr auto imageWidth = metaball_shaders::kLbVerticesPerRow * metaball_shaders::kLbTexelsPerVertex;
+static_assert(metaball_shaders::kLbChunkVertices % 3u == 0u, "Mesh chunks hold whole triangles");
 
 // Godot glue (not portable Libera shader code): copies the written triangles into the RGBA32F image
 // the surface's vertex shader reads, four texels per vertex (position, normal, colour, uv), wound as
 // Godot front faces seen from outside (clockwise: (b - a) x (c - a) against the outward normals), and
 // writes the clamped vertex count to texel (0, CountRow). Vertices past the count are never read.
-constexpr auto publishSource = R"(
+constexpr auto kLbPublishSource = R"(
 #version 450
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 struct MetaballVertex { vec4 position; vec4 normal; vec4 color; vec4 uv0; };
@@ -108,8 +108,8 @@ auto GpuMetaballPipelines::create(RenderingDevice& device, String& error) -> Res
 {
     if (ready()) return Result::Ok;
     using namespace liberafx::gpu::shaders;
-    const char* sources[] = {gpuMetaballClear, gpuMetaballReduceBounds, gpuMetaballFinalizeBounds, gpuMetaballClearGrid,
-        gpuMetaballSplat, gpuMetaballMarch, gpuMetaballFinalizeDraw, publishSource};
+    const char* sources[] = {kLbGpuMetaballClear, kLbGpuMetaballReduceBounds, kLbGpuMetaballFinalizeBounds, kLbGpuMetaballClearGrid,
+        kLbGpuMetaballSplat, kLbGpuMetaballMarch, kLbGpuMetaballFinalizeDraw, kLbPublishSource};
     const char* names[] = {"GPU metaball Clear", "GPU metaball ReduceBounds", "GPU metaball FinalizeBounds",
         "GPU metaball ClearGrid", "GPU metaball Splat", "GPU metaball March", "GPU metaball FinalizeDraw",
         "GPU metaball publish"};
@@ -144,15 +144,15 @@ auto setupMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipeline
     out.maxVertices = liberafx::metaball::GpuVertexBudget(maxGridResolution);
     out.gridResolution = clampResolution(maxGridResolution);
     out.gridWords = out.gridResolution * out.gridResolution * out.gridResolution * 5u;
-    out.rows = (out.maxVertices + metaball_shaders::verticesPerRow - 1u) / metaball_shaders::verticesPerRow;
+    out.rows = (out.maxVertices + metaball_shaders::kLbVerticesPerRow - 1u) / metaball_shaders::kLbVerticesPerRow;
     if (out.rows + 1u > static_cast<std::uint64_t>(device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)) ||
         imageWidth > static_cast<std::uint64_t>(device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
         return fail(error, "The GPU metaball vertex budget exceeds this device's texture limits", Result::InsufficientWork);
     auto table = PackedByteArray{};
-    if (table.resize(static_cast<std::int64_t>(liberafx::metaball::kTriTableSize * 4u)) != OK)
+    if (table.resize(static_cast<std::int64_t>(liberafx::metaball::kLbTriTableSize * 4u)) != OK)
         return fail(error, "Could not stage the Marching Cubes table", Result::InsufficientWork);
-    std::memcpy(table.ptrw(), liberafx::metaball::TriTable(), liberafx::metaball::kTriTableSize * 4u);
-    out.triTable = buffer(device, liberafx::metaball::kTriTableSize * 4u, &table);
+    std::memcpy(table.ptrw(), liberafx::metaball::TriTable(), liberafx::metaball::kLbTriTableSize * 4u);
+    out.triTable = buffer(device, liberafx::metaball::kLbTriTableSize * 4u, &table);
     out.bounds = buffer(device, 16u * 4u);
     out.grid = buffer(device, std::uint64_t{out.gridWords} * 4u);
     out.drawArgs = buffer(device, 4u * 4u);
@@ -249,10 +249,10 @@ auto attachMetaball(Node3D& root, const Ref<ShaderMaterial>& material, GpuMetaba
     resources.texture->set_texture_rd_rid(resources.output);
     material->set_shader_parameter("metaball_vertices", resources.texture);
     material->set_shader_parameter("metaball_count_row", static_cast<int>(resources.rows));
-    material->set_shader_parameter("metaball_chunk_vertices", static_cast<int>(metaball_shaders::chunkVertices));
+    material->set_shader_parameter("metaball_chunk_vertices", static_cast<int>(metaball_shaders::kLbChunkVertices));
     auto vertices = PackedVector3Array{};
-    vertices.resize(metaball_shaders::chunkVertices);
-    for (auto vertex = 0u; vertex < metaball_shaders::chunkVertices; ++vertex)
+    vertices.resize(metaball_shaders::kLbChunkVertices);
+    for (auto vertex = 0u; vertex < metaball_shaders::kLbChunkVertices; ++vertex)
         vertices.set(vertex, Vector3(static_cast<float>(vertex), 0, 0));
     auto arrays = Array{};
     arrays.resize(Mesh::ARRAY_MAX);
@@ -261,7 +261,7 @@ auto attachMetaball(Node3D& root, const Ref<ShaderMaterial>& material, GpuMetaba
     mesh.instantiate();
     mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
     const auto instances = static_cast<std::int32_t>(
-        (resources.maxVertices + metaball_shaders::chunkVertices - 1u) / metaball_shaders::chunkVertices);
+        (resources.maxVertices + metaball_shaders::kLbChunkVertices - 1u) / metaball_shaders::kLbChunkVertices);
     resources.multiMesh.instantiate();
     resources.multiMesh->set_transform_format(MultiMesh::TRANSFORM_3D);
     resources.multiMesh->set_mesh(mesh);

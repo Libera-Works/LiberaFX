@@ -340,7 +340,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
             auto uniforms = makeFluid2DUniforms(FluidSettings, 0, FluidSimulationTime);
             placeWorldForces(uniforms);
             TShaderMapRef<FLiberaFluidFieldGridCS> fieldGridShader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
-            AddLiberaFluidComputePass(graph, fieldGridShader, fluid2DFieldGridDispatch, uniforms, fields, output,
+            AddLiberaFluidComputePass(graph, fieldGridShader, kLbFluid2DFieldGridDispatch, uniforms, fields, output,
                 FluidSettings.width, FluidSettings.height, TEXT("LiberaFluid.FieldGrid"), worldFields);
             auto matrix = std::array<double, 16>{};
             for (auto row = 0; row < 4; ++row)

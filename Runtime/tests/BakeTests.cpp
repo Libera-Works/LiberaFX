@@ -40,7 +40,7 @@ int main()
         for (std::size_t i = 0; i < values.size(); ++i) values[i] = static_cast<float>(i) * 0.25f;
         auto bytes = std::vector<std::uint8_t>{};
         require(write(h, values.data(), values.size(), bytes) == Result::Ok, "write");
-        require(bytes.size() == kHeaderBytes + values.size() * 4, "size");
+        require(bytes.size() == kLbHeaderBytes + values.size() * 4, "size");
         auto data = Data{};
         require(read(bytes.data(), bytes.size(), data) == Result::Ok, "read");
         require(data.header.dims[0] == 4 && data.header.frames == 3 && data.header.sourceHash[0] == 0xab &&

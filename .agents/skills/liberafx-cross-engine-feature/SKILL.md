@@ -44,6 +44,7 @@ Every feature must work on each target below. Record new per-engine decisions in
 - **Unreal wrapper.** Every new Core `.cpp` needs an Unreal wrapper `LiberaRuntimeCore/Private/LbUnreal<Name>.cpp` that does `#include "<Name>.cpp"`. The packaging gate (`Verify-UnrealPluginPackaging.ps1`) fails without it.
 - **Native tests.** Add or extend a ctest under `Runtime/tests`. Header-only host helpers (for example `host/LbLivePackage.h`) are covered there too.
 - **Shaders.** Go through `liberafx-shader-sdk`.
+- **Header constants.** A namespace-scope constant or variable in any C++ header (Core or engine glue) carries the `kLb` prefix (`kLbSortStackMetres`, `kLbGameView`); bare names such as `epsilon` collide with engine and game code. Generated headers get it from their generator (Shader SDK backends, `Tools/Write-LimitsHeader.py`). Function-local constants and class members are exempt.
 
 ## 4. Engine glue (Unreal first)
 

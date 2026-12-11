@@ -53,7 +53,7 @@ struct Bound
     wf::Frame frame;
     std::vector<wf::Definition> definitions;
     const wf::View *view = nullptr;
-    explicit Bound(std::vector<wf::Definition> list, const wf::Matrix &world = wf::kIdentity) : definitions(std::move(list))
+    explicit Bound(std::vector<wf::Definition> list, const wf::Matrix &world = wf::kLbIdentity) : definitions(std::move(list))
     {
         view = frame.bind(this, 1, definitions, world);
     }
@@ -171,7 +171,7 @@ int main()
         // GPU pack: words 1 source, 4 shape count 0, 5 data offset; data = 12 matrix floats, origin, cell, dims, cells.
         std::vector<std::uint32_t> words;
         wf::pack(*b.view, words);
-        const auto base = wf::kPackHeaderWords;
+        const auto base = wf::kLbPackHeaderWords;
         assert(words[base] == 9 && words[base + 1] == 1 && words[base + 4] == 0);
         const auto data0 = words[base + 5];
         assert(asFloat(words[data0]) == 1 && asFloat(words[data0 + 12]) == -2 && asFloat(words[data0 + 15]) == 0.125f);
@@ -185,7 +185,7 @@ int main()
         Bound b({definition});
         std::vector<std::uint32_t> words;
         wf::pack(*b.view, words);
-        const auto base = wf::kPackHeaderWords;
+        const auto base = wf::kLbPackHeaderWords;
         assert(words[base + 1] == 0 && words[base + 4] == 2 && words[base + 6] == 2 && asFloat(words[base + 7]) == 0.75f &&
                asFloat(words[base + 11]) == 1);
         const auto shapes = words[base + 5] + 12;

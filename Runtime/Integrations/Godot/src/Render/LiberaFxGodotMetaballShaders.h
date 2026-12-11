@@ -10,10 +10,10 @@
 
 namespace liberafx::godot_adapter::metaball_shaders {
 // The published image: this many vertices per row, four texels each.
-constexpr std::uint32_t verticesPerRow = 1024;
-constexpr std::uint32_t texelsPerVertex = 4;
+constexpr std::uint32_t kLbVerticesPerRow = 1024;
+constexpr std::uint32_t kLbTexelsPerVertex = 4;
 // One index-only mesh chunk (whole triangles); the MultiMesh instance picks the chunk.
-constexpr std::uint32_t chunkVertices = 6144;
+constexpr std::uint32_t kLbChunkVertices = 6144;
 
 // The built-in default metaball surface on the CPU: lit, opaque, albedo = vertex colour.
 auto defaultCpuMaterial() -> godot::Ref<godot::Material>;

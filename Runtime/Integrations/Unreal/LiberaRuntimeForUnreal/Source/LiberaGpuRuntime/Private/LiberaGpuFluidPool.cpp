@@ -33,7 +33,7 @@ bool AllocateGrid(const FluidGridKey& key, FLiberaFluidGrid& grid)
     if (cells == 0 || cells > MAX_uint32 / 2) return false;
     if (key.kind == FluidGridKind::Fluid3D)
     {
-        grid.Fields.SetNum(liberafx::gpu::fluid3DFieldCount);
+        grid.Fields.SetNum(liberafx::gpu::kLbFluid3DFieldCount);
         for (auto index = 0; index < grid.Fields.Num(); ++index)
         {
             const auto published = index == int32(liberafx::gpu::Fluid3DField::Published);

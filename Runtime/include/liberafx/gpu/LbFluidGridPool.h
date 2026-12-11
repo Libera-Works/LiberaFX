@@ -46,9 +46,9 @@ struct FluidGridKey final {
 // Nominal bytes per cell of one grid set, the same rule as the scope budgets: Fluid 2D seven float4
 // grids plus the dye (half4), field (float4) and colour (half4) outputs; Fluid 3D seven float4 grids
 // plus the two-float4 Published grid. Both are 144 bytes. Engines whose formats differ still count this.
-inline constexpr std::uint64_t fluidGridBytesPerCell = 144;
+inline constexpr std::uint64_t kLbFluidGridBytesPerCell = 144;
 // The default idle limit when the game sets none.
-inline constexpr std::uint64_t fluidGridDefaultIdleLimit = 256ull * 1024 * 1024;
+inline constexpr std::uint64_t kLbFluidGridDefaultIdleLimit = 256ull * 1024 * 1024;
 
 inline auto fluidGridKey(const Fluid2DSettings& settings) noexcept -> FluidGridKey
 {
@@ -67,7 +67,7 @@ inline auto fluidGridCells(const FluidGridKey& key) noexcept -> std::uint64_t
 
 inline auto fluidGridBytes(const FluidGridKey& key) noexcept -> std::uint64_t
 {
-    return fluidGridCells(key) * fluidGridBytesPerCell;
+    return fluidGridCells(key) * kLbFluidGridBytesPerCell;
 }
 
 // The counters engines report (and tests read through their hooks).
@@ -222,7 +222,7 @@ private:
 
     std::list<Entry> idle_; // oldest first
     std::uint64_t capacity_ = 0;
-    std::uint64_t idleLimit_ = fluidGridDefaultIdleLimit;
+    std::uint64_t idleLimit_ = kLbFluidGridDefaultIdleLimit;
     FluidGridPoolStatistics statistics_;
 };
 

@@ -14,10 +14,10 @@
 
 namespace liberafx::godot_adapter {
 
-// The default in Godot units (metres), as the Core's defaultRenderProjection.
+// The default in Godot units (metres), as the Core's kLbDefaultRenderProjection.
 inline auto defaultHostProjection() -> std::array<double, 4>
 {
-    return {defaultRenderProjection[0], defaultRenderProjection[1], defaultRenderProjection[2], defaultRenderProjection[3]};
+    return {kLbDefaultRenderProjection[0], kLbDefaultRenderProjection[1], kLbDefaultRenderProjection[2], kLbDefaultRenderProjection[3]};
 }
 
 // Camera3D.fov and size measure the height unless keep_aspect is KEEP_WIDTH. A frustum camera is read as the

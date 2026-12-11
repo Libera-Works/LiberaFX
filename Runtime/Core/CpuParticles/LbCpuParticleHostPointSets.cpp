@@ -145,7 +145,7 @@ auto SpawnableHost::setPointSetCurve(const char* slot, std::uint32_t index, std:
     std::uint32_t count) noexcept -> Result
 {
     if (!slot || !*slot || std::strlen(slot) > 1024 || index >= 64 || type > 1 || (!knots && count) || count == 1 ||
-        count > point_set::kMaxCurveKnots)
+        count > point_set::kLbMaxCurveKnots)
         return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
     try
@@ -253,7 +253,7 @@ auto SpawnableHost::setPointSetMeshMorphs(const char* identity, const float* del
     if (!identity || !*identity || (!deltas && vertexCount)) return Result::InvalidArgument;
     if (impl_->operationActive) return Result::Busy;
     const auto current = findPointSetMesh(impl_->pointSetMeshes, identity);
-    if (!current || current->count(point_set::Domain::Point) != vertexCount || morphCount == 0 || morphCount > point_set::kMaxMorphs)
+    if (!current || current->count(point_set::Domain::Point) != vertexCount || morphCount == 0 || morphCount > point_set::kLbMaxMorphs)
         return Result::InvalidArgument;
     try
     {

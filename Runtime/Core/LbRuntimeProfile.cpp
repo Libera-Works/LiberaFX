@@ -9,10 +9,10 @@
 namespace liberafx::profile {
 namespace {
 
-constexpr std::array<std::string_view, kLimitCount> kKeys{
+constexpr std::array<std::string_view, kLbLimitCount> kKeys{
     "maxEffects", "maxActivePerTemplate", "memoryPerTemplateKiB", "preparedHostPool", "maxCpuParticles",
     "maxGpuParticles", "fluidMemoryMiB", "fieldMemoryMiB", "constraintIterations"};
-constexpr std::array<std::string_view, kTierCount> kTiers{"Low", "Medium", "High", "Ultra", "Cinematic"};
+constexpr std::array<std::string_view, kLbTierCount> kTiers{"Low", "Medium", "High", "Ultra", "Cinematic"};
 
 std::string_view trim(std::string_view text) noexcept
 {
@@ -32,21 +32,21 @@ std::string_view stripComment(std::string_view text) noexcept
 
 std::optional<std::size_t> tierIndex(std::string_view name) noexcept
 {
-    for (std::size_t i = 0; i < kTierCount; ++i)
+    for (std::size_t i = 0; i < kLbTierCount; ++i)
         if (kTiers[i] == name) return i;
     return std::nullopt;
 }
 
 std::optional<std::size_t> limitIndex(std::string_view key) noexcept
 {
-    for (std::size_t i = 0; i < kLimitCount; ++i)
+    for (std::size_t i = 0; i < kLbLimitCount; ++i)
         if (kKeys[i] == key) return i;
     return std::nullopt;
 }
 
 bool validName(std::string_view name) noexcept
 {
-    if (name.empty() || name.size() > kMaxNameLength) return false;
+    if (name.empty() || name.size() > kLbMaxNameLength) return false;
     for (const auto c : name)
         if (!(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == ' ' || c == '.'))
             return false;
@@ -63,21 +63,21 @@ std::size_t clampSize(std::uint64_t value) noexcept
 std::string_view limitKey(Limit limit) noexcept
 {
     const auto index = static_cast<std::size_t>(limit);
-    return index < kLimitCount ? kKeys[index] : std::string_view{};
+    return index < kLbLimitCount ? kKeys[index] : std::string_view{};
 }
 
 std::string_view tierName(HostQualityTier tier) noexcept
 {
     const auto index = static_cast<std::size_t>(tier);
-    return index < kTierCount ? kTiers[index] : std::string_view{};
+    return index < kLbTierCount ? kTiers[index] : std::string_view{};
 }
 
 std::optional<std::uint64_t> RuntimeProfile::limit(Limit key, HostQualityTier tier) const noexcept
 {
     const auto k = static_cast<std::size_t>(key);
     const auto t = static_cast<std::size_t>(tier);
-    if (k >= kLimitCount) return std::nullopt;
-    if (t < kTierCount && tiers[t][k]) return tiers[t][k];
+    if (k >= kLbLimitCount) return std::nullopt;
+    if (t < kLbTierCount && tiers[t][k]) return tiers[t][k];
     return limits[k];
 }
 
@@ -85,7 +85,7 @@ Result parse(std::string_view text, RuntimeProfile& out, std::string& error)
 {
     out = RuntimeProfile{};
     error.clear();
-    if (text.size() > kMaxProfileBytes)
+    if (text.size() > kLbMaxProfileBytes)
     {
         error = "line 0: a profile is at most 64 KiB";
         return Result::InvalidArgument;

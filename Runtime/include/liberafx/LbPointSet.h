@@ -15,7 +15,7 @@ namespace liberafx::point_set {
 // independent: procedural models, engine meshes, topologies and particle systems all
 // produce the same table, and every reader goes through a Location.
 enum class Domain : std::uint8_t { Point = 0, Primitive = 1 };
-constexpr std::uint32_t kDomainCount = 2;
+constexpr std::uint32_t kLbDomainCount = 2;
 
 // Built-in attribute columns, in a fixed order. Columns past these are user
 // attributes; a reader names a column by its index, resolved from the name at load.
@@ -49,7 +49,7 @@ LIBERA_RUNTIME_CORE_API Result decode(const double* lanes, Location& location) n
 //     matrix), 15 bone count, 16 point weight table (running weight per point, float; 0 = uniform), 17 total
 //     point weight (float), 18 morph deltas (6 floats a point a morph, morph-major: position xyz, normal xyz),
 //     19 morph count, 20 morph weights (a float a morph), 21-23 curves (LbPointSetCurve.cpp), 24 user column table
-//     (#107; 0 = none): kMaxUserColumns words, the offset of user column k (4 floats a point) or 0 when the set does
+//     (#107; 0 = none): kLbMaxUserColumns words, the offset of user column k (4 floats a point) or 0 when the set does
 //     not have it, 25 pick lists (#101; 0 = unweighted): two words, the offsets of the point list and the primitive
 //     list, each a count then the indices of the elements whose weight is above 0 (index picks count through them). Offsets are relative to the block; floats are bits.
 // Morphs (#103, blend shapes / morph targets): reads add sum(weight * delta) to Position and Normal before skinning.
@@ -60,25 +60,25 @@ LIBERA_RUNTIME_CORE_API Result decode(const double* lanes, Location& location) n
 // Skinned (#103 phase 5, skeletal meshes): Position, Normal and Tangent are the rest pose; every read skins each
 // corner it touches with its four bones (sum of weight * pose matrix), so a sample follows the animation. Areas,
 // and so the triangle picked by area, stay those of the rest pose.
-inline constexpr std::uint32_t kGpuSetWords = 26, kMaxMorphs = 256, kGpuBlockWord = 26, kMaxSkinBones = 65535;
-// #107 user attribute columns: runtime attribute kUserColumnBase + k is user column k of the scope (numbered by the
+inline constexpr std::uint32_t kLbGpuSetWords = 26, kLbMaxMorphs = 256, kLbGpuBlockWord = 26, kLbMaxSkinBones = 65535;
+// #107 user attribute columns: runtime attribute kLbUserColumnBase + k is user column k of the scope (numbered by the
 // compiler), stored as 4 floats a point (narrower types leave the extra lanes 0). A set without column k reads zeros.
-inline constexpr std::uint32_t kUserColumnBase = 8, kMaxUserColumns = 16;
+inline constexpr std::uint32_t kLbUserColumnBase = 8, kLbMaxUserColumns = 16;
 inline constexpr bool isUserColumn(std::uint32_t attribute) noexcept {
-    return attribute >= kUserColumnBase && attribute < kUserColumnBase + kMaxUserColumns;
+    return attribute >= kLbUserColumnBase && attribute < kLbUserColumnBase + kLbMaxUserColumns;
 }
 // #101: a skinned set's four bone indices (as floats) and normalised weights of a point (4 lanes each); a primitive
 // location reads its corner with the largest barycentric weight. Sets without a skin read zeros.
-inline constexpr std::uint32_t kBoneIndicesAttribute = kUserColumnBase + kMaxUserColumns, kBoneWeightsAttribute = kBoneIndicesAttribute + 1;
+inline constexpr std::uint32_t kLbBoneIndicesAttribute = kLbUserColumnBase + kLbMaxUserColumns, kLbBoneWeightsAttribute = kLbBoneIndicesAttribute + 1;
 
 // Point Set Weight: an attribute lane mapped to a pick weight, 0 at `low` and 1 at `high` (clamped). low == high is
 // a mask: 1 from `low` up, 0 below. Read from the rest values (skinned sets keep the weights of their rest pose).
-// attribute == kBoneWeight (bone groups): the value is a point's summed skin weight on the bones named in `names`
+// attribute == kLbBoneWeight (bone groups): the value is a point's summed skin weight on the bones named in `names`
 // (a name ending in '*' matches by prefix); a set without a skin or bone names stays unweighted.
-// attribute == kSectionWeight (#101, material sections): a triangle in a section named in `names` weighs 1, any other
+// attribute == kLbSectionWeight (#101, material sections): a triangle in a section named in `names` weighs 1, any other
 // 0 ('*' prefix as above; "#k" is section k by number); a point weighs 1 when a selected triangle uses it. A set
 // without sections is one unnamed section 0. low / high are not used.
-inline constexpr std::uint32_t kBoneWeight = 6, kSectionWeight = 7, kMaxSections = 1024;
+inline constexpr std::uint32_t kLbBoneWeight = 6, kLbSectionWeight = 7, kLbMaxSections = 1024;
 struct Weighting {
     std::uint32_t attribute = static_cast<std::uint32_t>(Attribute::Color), lane = 0;
     float low = 0, high = 1;
@@ -98,7 +98,7 @@ struct CurveKnot final {
 };
 static_assert(sizeof(CurveKnot) == 16 * sizeof(float), "A knot is 16 floats.");
 // Arc-length steps a segment (fixed), and the most knots a curve.
-inline constexpr std::uint32_t kCurveSteps = 32, kMaxCurveKnots = 65536, kCurveSegmentFloats = 13 + (kCurveSteps + 1) * 4;
+inline constexpr std::uint32_t kLbCurveSteps = 32, kLbMaxCurveKnots = 65536, kLbCurveSegmentFloats = 13 + (kLbCurveSteps + 1) * 4;
 // A point on a curve: its frame (unit tangent, normal, binormal = tangent x normal) and the values along it.
 // Curve Matrix: origin position, X = normal * scale.x, Y = binormal * scale.y, Z = tangent * scale.z.
 struct CurveFrame final {
@@ -190,7 +190,7 @@ public:
     Result read(const Location& location, std::uint32_t attribute, double* output) const noexcept;
 
     // GPU block (PointSet shader module): appends this set's columns, triangles and area
-    // table at the end of `out`, and fills its kGpuSetWords header with offsets from `block`.
+    // table at the end of `out`, and fills its kLbGpuSetWords header with offsets from `block`.
     void appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, std::uint32_t* header) const;
     // Overwrites the pose words appendGpu wrote (`words` = block + header word 14) with the current pose.
     void writeGpuPose(std::uint32_t* words) const noexcept;

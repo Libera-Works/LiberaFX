@@ -16,27 +16,27 @@ using namespace godot;
 using liberafx::gpu::Fluid2DSettings;
 
 auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t customStride,
-    std::array<bool, maxFlowResources>& flowUsed, std::array<bool, maxFlowResources>& fieldUsed,
-    std::array<bool, maxFlowResources>& depthUsed, String& error) -> Result
+    std::array<bool, kLbMaxFlowResources>& flowUsed, std::array<bool, kLbMaxFlowResources>& fieldUsed,
+    std::array<bool, kLbMaxFlowResources>& depthUsed, String& error) -> Result
 {
     const auto& packet = kernel.packet;
     const auto* bytes = packet.ptr();
-    if (packet.size() < blockBytes || std::memcmp(bytes, "LGPK", 4) != 0) {
+    if (packet.size() < kLbBlockBytes || std::memcmp(bytes, "LGPK", 4) != 0) {
         return fail(error, "Missing LGPK packet header");
     }
-    if (word(bytes + 4) != liberafx::gpu::kGpuPacketVersion) {
+    if (word(bytes + 4) != liberafx::gpu::kLbGpuPacketVersion) {
         return fail(error, "Godot GPU requires LGPK version 1", Result::UnsupportedBinary);
     }
     const auto count = word(bytes + 12);
     const auto registers = word(bytes + 16);
-    if (word(bytes + 8) != blockBytes || word(bytes + 20) != stage ||
-        word(bytes + 24) != particleStride || word(bytes + 28) != 48 ||
+    if (word(bytes + 8) != kLbBlockBytes || word(bytes + 20) != stage ||
+        word(bytes + 24) != kLbParticleStride || word(bytes + 28) != 48 ||
         word(bytes + 48) > 1 || word(bytes + 52) != customStride || word(bytes + 56) || word(bytes + 60) ||
-        count < registers || count - registers > std::uint64_t{customStride} + liberafx::gpu::kGpuAttributeTypes.size() ||
-        (std::uint64_t(count) + 1) * blockBytes != static_cast<std::uint64_t>(packet.size())) {
+        count < registers || count - registers > std::uint64_t{customStride} + liberafx::gpu::kLbGpuAttributeTypes.size() ||
+        (std::uint64_t(count) + 1) * kLbBlockBytes != static_cast<std::uint64_t>(packet.size())) {
         return fail(error, "Invalid LGPK layout or stage");
     }
-    if (registers > maxRegisters) {
+    if (registers > kLbMaxRegisters) {
         return fail(error, "Godot GPU supports at most 128 registers per LGPK kernel",
             Result::UnsupportedBinary);
     }
@@ -52,13 +52,13 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
         return fail(error, "LGPK kernel identity does not match its declared ID");
     }
 
-    constexpr auto attributeTypes = liberafx::gpu::kGpuAttributeTypes;
+    constexpr auto attributeTypes = liberafx::gpu::kLbGpuAttributeTypes;
     constexpr auto uniformTypes = std::array{0u, 0u, 5u, 6u, 6u, 6u, 6u};
-    auto types = std::array<std::uint32_t, maxRegisters>{};
+    auto types = std::array<std::uint32_t, kLbMaxRegisters>{};
     auto writes = 0u;
     auto customWrites = std::unordered_set<std::uint32_t>{};
     for (auto i = 0u; i < count; ++i) {
-        const auto* instruction = bytes + blockBytes * (i + 1);
+        const auto* instruction = bytes + kLbBlockBytes * (i + 1);
         const auto op = word(instruction);
         const auto dst = word(instruction + 4);
         const auto args = std::array{word(instruction + 8), word(instruction + 12),
@@ -100,12 +100,12 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
                 continue;
             }
             if ((j < arity && args[j] >= std::min(i, registers)) ||
-                (j >= arity && args[j] != missing)) {
+                (j >= arity && args[j] != kLbMissing)) {
                 return invalid("invalid or forward register reference");
             }
         }
         if ((i < registers && (op == 18 || dst != i)) ||
-            (i >= registers && (op != 18 || dst != missing))) {
+            (i >= registers && (op != 18 || dst != kLbMissing))) {
             return invalid("expected SSA instructions followed by stores");
         }
         const auto argType = [&](auto j) { return types[args[j]]; };
@@ -214,8 +214,8 @@ auto validatePacket(const Kernel& kernel, std::uint32_t stage, std::uint32_t cus
             valid = aux == 0 && type == (op == 40 ? 5u : 0u) && argType(0) == 5 &&
                 argType(1) == 2 && argType(2) == 1 && argType(3) == 0;
             if (valid) {
-                const auto* octaves = bytes + blockBytes * (args[2] + 1);
-                const auto* gain = bytes + blockBytes * (args[3] + 1);
+                const auto* octaves = bytes + kLbBlockBytes * (args[2] + 1);
+                const auto* gain = bytes + kLbBlockBytes * (args[3] + 1);
                 if (word(octaves) == 0) {
                     const auto value = word(octaves + 48);
                     valid &= value >= 1 && value <= 8;
@@ -288,24 +288,24 @@ auto readRenderGraph(const Dictionary& renderer, EmitterConfig& emitter, String&
     emitter.renderStride = static_cast<std::uint32_t>(stride);
     const auto* bytes = emitter.renderPacket.ptr();
     const auto size = static_cast<std::uint64_t>(emitter.renderPacket.size());
-    const auto count = size >= blockBytes ? word(bytes + 12) : 0u;
-    const auto registers = size >= blockBytes ? word(bytes + 16) : 0u;
-    if (size < blockBytes || std::memcmp(bytes, "LGPK", 4) != 0 || word(bytes + 8) != blockBytes || word(bytes + 20) != 2 ||
-        count == 0 || count > 8192 || registers == 0 || registers > 8192 || size != blockBytes + std::uint64_t{count} * blockBytes)
+    const auto count = size >= kLbBlockBytes ? word(bytes + 12) : 0u;
+    const auto registers = size >= kLbBlockBytes ? word(bytes + 16) : 0u;
+    if (size < kLbBlockBytes || std::memcmp(bytes, "LGPK", 4) != 0 || word(bytes + 8) != kLbBlockBytes || word(bytes + 20) != 2 ||
+        count == 0 || count > 8192 || registers == 0 || registers > 8192 || size != kLbBlockBytes + std::uint64_t{count} * kLbBlockBytes)
     {
         return fail(error, "Invalid GPU Render Graph packet");
     }
     auto writes = 0u;
     for (auto n = 0u; n < count; ++n)
     {
-        const auto* instruction = bytes + blockBytes * (n + 1);
+        const auto* instruction = bytes + kLbBlockBytes * (n + 1);
         const auto op = word(instruction), dst = word(instruction + 4), type = word(instruction + 20), aux = word(instruction + 24);
         const auto knownOp = op <= 36 || op == 42 || op == 43;
         auto references = true;
         for (const auto offset : {8u, 12u, 16u, 28u})
         {
             const auto reference = word(instruction + offset);
-            references &= reference == missing || reference < registers;
+            references &= reference == kLbMissing || reference < registers;
         }
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
         if (!knownOp || !references || type > 6 || (op != 18 && dst >= registers) ||

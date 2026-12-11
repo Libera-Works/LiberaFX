@@ -99,7 +99,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     auto bytes = PackedByteArray{};
     const auto result = impl_->runOnRenderThread([&]() {
         bytes = impl_->device->buffer_get_data(resourceOwner.particles);
-        return bytes.size() == emitter.capacity * particleStride ? Result::Ok : Result::NotReady;
+        return bytes.size() == emitter.capacity * kLbParticleStride ? Result::Ok : Result::NotReady;
     }, error);
     if (result != Result::Ok)
     {
@@ -124,7 +124,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     for (auto index = 0u; index < emitter.capacity; ++index)
     {
         auto alive = std::uint32_t{};
-        std::memcpy(&alive, bytes.ptr() + index * particleStride + 68, 4);
+        std::memcpy(&alive, bytes.ptr() + index * kLbParticleStride + 68, 4);
         if (alive == 0 && requestedFrame.emissionOpen)
         {
             birthIndex = index;
@@ -139,7 +139,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     {
         beforeCustom = impl_->device->buffer_get_data(resourceOwner.customStorage);
         beforeMappings = impl_->device->buffer_get_data(resourceOwner.fieldMappingStorage);
-        return beforeCustom.size() > 0 && beforeMappings.size() == static_cast<std::int64_t>(fieldMappingBytes) ? Result::Ok : Result::NotReady;
+        return beforeCustom.size() > 0 && beforeMappings.size() == static_cast<std::int64_t>(kLbFieldMappingBytes) ? Result::Ok : Result::NotReady;
     }, stageError) == Result::Ok;
     if (contract)
     {
@@ -185,7 +185,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
             auto sourceHadLive = false;
             for (auto index = 0u; index < emitter.capacity; ++index)
             {
-                sourceHadLive = sourceHadLive || word(bytes.ptr() + index * particleStride + 68) != 0u;
+                sourceHadLive = sourceHadLive || word(bytes.ptr() + index * kLbParticleStride + 68) != 0u;
             }
             if (sealed.size() != 36 || (sourceHadLive && (word(sealed.ptr()) & 2u) == 0u))
             {
@@ -223,7 +223,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
             }
             for (auto index = 0u; index < emitter.capacity; ++index)
             {
-                const auto offset = index * particleStride;
+                const auto offset = index * kLbParticleStride;
                 auto alive = std::uint32_t{};
                 auto age = float{};
                 auto nextAge = float{};

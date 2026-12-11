@@ -23,7 +23,7 @@ void registry()
 {
     auto ids = std::set<std::string>{};
     auto classes = std::array<int, 3>{};
-    for (const auto& entry : limits::kLimits)
+    for (const auto& entry : limits::kLbLimits)
     {
         assert(entry.id && *entry.id && ids.insert(entry.id).second);
         assert(entry.title && *entry.title && entry.value && *entry.value);
@@ -34,7 +34,7 @@ void registry()
     assert(classes[0] > 0 && classes[1] > 0 && classes[2] > 0);
     assert(findLimit("no-such-limit") == nullptr && findLimit(nullptr) == nullptr);
     assert(std::strcmp(limitClassName(limits::LimitClass::Constraint), "real constraint") == 0);
-    for (const auto& counter : limits::kCounters)
+    for (const auto& counter : limits::kLbCounters)
     {
         assert(counter.id && *counter.id && counter.kind && counter.limit);
         assert(!*counter.limit || findLimit(counter.limit));

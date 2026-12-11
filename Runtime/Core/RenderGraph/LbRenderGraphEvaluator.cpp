@@ -119,7 +119,7 @@ auto RenderGraphEvaluator::create(std::shared_ptr<const RenderGraphProgram> prog
     static constexpr double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     status = impl->setRows(RenderGraphInputSource::ViewRow, identity);
     if (status == Result::Ok) status = impl->setRows(RenderGraphInputSource::DrawRow, identity);
-    if (status == Result::Ok) status = impl->setRows(RenderGraphInputSource::ViewProjection, defaultRenderProjection);
+    if (status == Result::Ok) status = impl->setRows(RenderGraphInputSource::ViewProjection, kLbDefaultRenderProjection);
     if (status != Result::Ok) return status;
     impl->program = std::move(program);
     out.reset(new (std::nothrow) RenderGraphEvaluator(std::move(impl)));

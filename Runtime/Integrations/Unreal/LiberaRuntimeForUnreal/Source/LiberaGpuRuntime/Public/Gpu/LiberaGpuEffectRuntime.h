@@ -34,7 +34,7 @@ namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; }
 struct FLiberaGpuEffectValues
 {
     static constexpr int32 RowCount = 6;
-    static constexpr int32 FieldMappingsRow = 16; // liberafx::gpu::kGpuDiscontinuityRow (static_assert in LiberaGpuShaders.h)
+    static constexpr int32 FieldMappingsRow = 16; // liberafx::gpu::kLbGpuDiscontinuityRow (static_assert in LiberaGpuShaders.h)
     static constexpr int32 FieldMappingsRowCount = FieldMappingsRow + RowCount;
     FVector4f Rows[RowCount] = {FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(1, 0, 0, 0),
         FVector4f(0, 1, 0, 0), FVector4f(0, 0, 1, 0), FVector4f(0, 0, 0, 1)};
@@ -145,7 +145,7 @@ public:
     // the domain-to-effect matrix of its frame (row-major, translation at 3, 7, 11) and its lateness.
     bool SetFluidField(const FLiberaGpuFluidField& field);
     const FLiberaGpuFluidField* GetFluidField() const;
-    // The coarse grid's box in domain metres (liberafx::gpu::fluid2DFieldGrid / fluid3DFieldGrid).
+    // The coarse grid's box in domain metres (liberafx::gpu::kLbFluid2DFieldGrid / kLbFluid3DFieldGrid).
     bool GetFluidFieldBox(double boxMin[3], double boxSize[3]) const;
     void SetFluidFieldEnabled(bool enabled);
     bool ConsumeFluidField(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latencySteps);

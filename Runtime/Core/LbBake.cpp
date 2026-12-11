@@ -50,13 +50,13 @@ bool validHeader(const Header& h) noexcept
     if (h.kind == Kind::PointSet)
     {
         // A fixed layout: semantics 0, one frame, the points along x.
-        if (h.channels != kPointChannels || h.frames != 1 || h.dims[1] != 1 || h.dims[2] != 1 || h.semantics != std::array<std::uint8_t, 4>{})
+        if (h.channels != kLbPointChannels || h.frames != 1 || h.dims[1] != 1 || h.dims[2] != 1 || h.semantics != std::array<std::uint8_t, 4>{})
             return false;
     }
     else if (h.channels < 1 || h.channels > 4) return false;
     for (auto axis : h.dims)
-        if (axis < 1 || (h.kind != Kind::PointSet && axis > kMaxAxis)) return false;
-    if (h.cellsPerFrame() > kMaxCells || h.frames < 1 || h.frames > kMaxFrames) return false;
+        if (axis < 1 || (h.kind != Kind::PointSet && axis > kLbMaxAxis)) return false;
+    if (h.cellsPerFrame() > kLbMaxCells || h.frames < 1 || h.frames > kLbMaxFrames) return false;
     if (!std::isfinite(h.frameRate) || h.frameRate < 0 || (h.frames > 1 && h.frameRate <= 0)) return false;
     for (auto k = 0; k < 3; ++k)
         if (!std::isfinite(h.boxMin[k]) || !std::isfinite(h.boxSize[k]) || h.boxSize[k] < 0 || std::abs(h.boxMin[k]) > 1e7 ||
@@ -72,9 +72,9 @@ bool validHeader(const Header& h) noexcept
 void writeHeader(const Header& h, std::uint64_t payload, std::vector<std::uint8_t>& out)
 {
     out.clear();
-    out.reserve(kHeaderBytes + static_cast<std::size_t>(payload));
+    out.reserve(kLbHeaderBytes + static_cast<std::size_t>(payload));
     out.insert(out.end(), {'L', 'F', 'B', 'K'});
-    store(out, kVersion);
+    store(out, kLbVersion);
     store(out, static_cast<std::uint32_t>(h.kind));
     store(out, h.channels);
     store(out, static_cast<std::uint32_t>(h.format));
@@ -94,7 +94,7 @@ void writeHeader(const Header& h, std::uint64_t payload, std::vector<std::uint8_
 
 auto read(const std::uint8_t* bytes, std::size_t count, Data& out) -> Result
 {
-    if (!bytes || count < kHeaderBytes || std::memcmp(bytes, "LFBK", 4) != 0 || load<std::uint32_t>(bytes + 4) != kVersion)
+    if (!bytes || count < kLbHeaderBytes || std::memcmp(bytes, "LFBK", 4) != 0 || load<std::uint32_t>(bytes + 4) != kLbVersion)
         return Result::InvalidBinary;
     auto h = Header{};
     h.kind = static_cast<Kind>(load<std::uint32_t>(bytes + 8));
@@ -118,19 +118,19 @@ auto read(const std::uint8_t* bytes, std::size_t count, Data& out) -> Result
     if (!validHeader(h)) return Result::InvalidBinary;
     const auto values = h.valuesPerFrame() * h.frames;
     const auto width = h.format == ValueFormat::Float32 ? 4u : 2u;
-    if (payload > kMaxPayload || payload != values * width || count - kHeaderBytes < payload) return Result::InvalidBinary;
-    auto tail = count - kHeaderBytes - payload;
+    if (payload > kLbMaxPayload || payload != values * width || count - kLbHeaderBytes < payload) return Result::InvalidBinary;
+    auto tail = count - kLbHeaderBytes - payload;
     out.primitive = Primitive::Points;
     out.indices.clear();
     if (h.kind == Kind::PointSet)
     {
         // u32 primitive kind, u32 index count, the indices; each below the point count.
         if (tail < 8) return Result::InvalidBinary;
-        const auto* at = bytes + kHeaderBytes + payload;
+        const auto* at = bytes + kLbHeaderBytes + payload;
         const auto primitive = load<std::uint32_t>(at);
         const auto indexCount = load<std::uint32_t>(at + 4);
         if (primitive > 2 || tail != 8 + std::uint64_t{indexCount} * 4 || (primitive == 0 && indexCount != 0) ||
-            (primitive == 1 && indexCount % 2 != 0) || (primitive == 2 && indexCount % 3 != 0) || indexCount > 3 * kMaxCells)
+            (primitive == 1 && indexCount % 2 != 0) || (primitive == 2 && indexCount % 3 != 0) || indexCount > 3 * kLbMaxCells)
             return Result::InvalidBinary;
         out.primitive = static_cast<Primitive>(primitive);
         out.indices.resize(indexCount);
@@ -144,7 +144,7 @@ auto read(const std::uint8_t* bytes, std::size_t count, Data& out) -> Result
     if (tail != 0) return Result::InvalidBinary;
     out.header = h;
     out.values.resize(static_cast<std::size_t>(values));
-    const auto* at = bytes + kHeaderBytes;
+    const auto* at = bytes + kLbHeaderBytes;
     for (std::size_t i = 0; i < out.values.size(); ++i)
     {
         const auto value = width == 4 ? load<float>(at + 4 * i) : halfToFloat(load<std::uint16_t>(at + 2 * i));
@@ -159,7 +159,7 @@ auto write(const Header& header, const float* values, std::size_t count, std::ve
     auto h = header;
     h.format = ValueFormat::Float32;
     if (!validHeader(h) || h.kind == Kind::PointSet || (count && !values) || count != h.valuesPerFrame() * h.frames ||
-        count * 4 > kMaxPayload) return Result::InvalidArgument;
+        count * 4 > kLbMaxPayload) return Result::InvalidArgument;
     for (std::size_t i = 0; i < count; ++i)
         if (!std::isfinite(values[i])) return Result::InvalidArgument;
     writeHeader(h, count * 4, out);
@@ -175,16 +175,16 @@ auto writePoints(const Header& header, const float* values, std::size_t count, P
     auto h = header;
     h.kind = Kind::PointSet;
     h.format = ValueFormat::Float32;
-    h.channels = kPointChannels;
+    h.channels = kLbPointChannels;
     h.frames = 1;
     h.frameRate = 0;
     h.loop = false;
     h.semantics = {};
-    h.dims = {static_cast<std::uint32_t>(count / kPointChannels), 1, 1};
+    h.dims = {static_cast<std::uint32_t>(count / kLbPointChannels), 1, 1};
     const auto p = static_cast<std::uint32_t>(primitive);
-    if (count == 0 || count % kPointChannels != 0 || !validHeader(h) || count * 4 > kMaxPayload || p > 2 ||
+    if (count == 0 || count % kLbPointChannels != 0 || !validHeader(h) || count * 4 > kLbMaxPayload || p > 2 ||
         (indexCount && !indices) || (p == 0 && indexCount) || (p == 1 && indexCount % 2) || (p == 2 && indexCount % 3) ||
-        indexCount > 3 * kMaxCells) return Result::InvalidArgument;
+        indexCount > 3 * kLbMaxCells) return Result::InvalidArgument;
     for (std::size_t i = 0; i < indexCount; ++i)
         if (indices[i] >= h.dims[0]) return Result::InvalidArgument;
     for (std::size_t i = 0; i < count; ++i)

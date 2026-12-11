@@ -18,7 +18,7 @@ struct FRetirement final
 struct FRetirements final
 {
     std::mutex mutex;
-    std::array<std::optional<FRetirement>,retirementCapacity> slots;
+    std::array<std::optional<FRetirement>,kLbRetirementCapacity> slots;
     TArray<FRetirement> quarantine;
     bool closing = false;
 };
@@ -61,7 +61,7 @@ void pollRetirements()
 {
     check(IsInRenderingThread());
     auto& storage = state();
-    auto completed = std::array<std::optional<FRetirement>,retirementCapacity>{};
+    auto completed = std::array<std::optional<FRetirement>,kLbRetirementCapacity>{};
     {
         const auto lock = std::lock_guard<std::mutex>(storage.mutex);
         for (auto index = std::size_t{};index < storage.slots.size();++index)

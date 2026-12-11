@@ -33,7 +33,7 @@ int main()
     // Names.
     assert(validName("Game") && validName("Mini_map2") && !validName("") && !validName("two words") &&
            !validName("dash-name") && !validName("abcdefghijklmnopqrstuvwxyz0123456"));
-    assert(effective("") == kGame && effective("Minimap") == "Minimap");
+    assert(effective("") == kLbGame && effective("Minimap") == "Minimap");
 
     // An untagged camera draws Game only.
     assert(cameraDraws("", "") && cameraDraws("Game", "") && !cameraDraws("Minimap", ""));

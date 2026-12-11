@@ -28,7 +28,7 @@ auto splitCameraPort(const std::string& name, std::string& base, std::string& vi
     if (name.compare(0, cameraPrefix.size(), cameraPrefix) != 0) return false;
     const auto dot = name.find('.');
     base = name.substr(0, dot);
-    view = dot == std::string::npos ? std::string(gameView) : name.substr(dot + 1);
+    view = dot == std::string::npos ? std::string(kLbGameView) : name.substr(dot + 1);
     return true;
 }
 
@@ -71,7 +71,7 @@ auto FrameInputs::cameraViews(const SpawnableHost& host, std::vector<std::string
         if (width == 0 || !inputProperty(port, width)) return Result::InvalidBinary;
         if (std::find(views.begin(), views.end(), view) == views.end()) views.push_back(view);
     }
-    const auto game = std::find(views.begin(), views.end(), gameView);
+    const auto game = std::find(views.begin(), views.end(), kLbGameView);
     if (game != views.end()) std::rotate(views.begin(), game, game + 1);
     return Result::Ok;
 }
@@ -178,7 +178,7 @@ void FrameInputs::decide(double metres)
         entry.cut = valid && (entry.sample.engineCut ||
             (settings.cameraCutDistance > 0 && entry.hasLast &&
                 distance(entry.sample.transform, entry.last) / metres > settings.cameraCutDistance));
-        if (entry.cut && entry.hasLast && settings.cameraCutDiscontinuity && entry.name == gameView && primed_)
+        if (entry.cut && entry.hasLast && settings.cameraCutDiscontinuity && entry.name == kLbGameView && primed_)
             queue(entry.last, entry.sample.transform, static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
         entry.hasLast = valid;
         if (valid) entry.last = entry.sample.transform;

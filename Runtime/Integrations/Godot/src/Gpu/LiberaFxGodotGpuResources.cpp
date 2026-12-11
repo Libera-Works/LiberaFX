@@ -17,8 +17,8 @@ auto makeParticleMaterialShader(bool additive, bool selectedImage) -> Ref<Shader
         "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, skip_vertex_transform, ") +
         (additive ? "blend_add;\n" : "blend_mix;\n") +
         (selectedImage ? "#define LIBERA_GPU_SELECTED_IMAGE 1\n" : "") +
-        particleCustomSource + procedural_shader::material + particleSpriteSource +
-        liberafx::gpu::shaders::particleSprite + billboardSource);
+        kLbParticleCustomSource + procedural_shader::kLbMaterial + kLbParticleSpriteSource +
+        liberafx::gpu::shaders::kLbParticleSprite + kLbBillboardSource);
     return shader;
 }
 
@@ -126,11 +126,11 @@ auto verifyEmitterOwnership() -> bool
     });
 }
 
-auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<RID, maxFlowResources>& flowMaps,
+auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<RID, kLbMaxFlowResources>& flowMaps,
     std::vector<RID>& owned, std::uint64_t& bytesUsed, String& error) -> Result
 {
     flowMaps = {};
-    for (auto slot = 0u; slot < maxFlowResources; ++slot) {
+    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot) {
         auto& texture = emitter.flowTextures[slot];
         if (texture.is_null()) {
             continue;
@@ -141,7 +141,7 @@ auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<
             return fail(error, "Invalid Godot GPU FlowMap dimensions");
         }
         const auto bytes = static_cast<std::uint64_t>(width) * height * 16;
-        if (bytes + bytesUsed > maxFlowBytes) {
+        if (bytes + bytesUsed > kLbMaxFlowBytes) {
             return fail(error, "Godot GPU FlowMap storage budget exceeded", Result::InsufficientWork);
         }
         auto image = texture->get_image();
@@ -186,15 +186,15 @@ auto uploadFlowMaps(RenderingDevice& device, EmitterConfig& emitter, std::array<
         texture.unref();
     }
     // Field2D slots keep the producer texture resolved for this scope (borrowed, never owned).
-    for (auto slot = 0u; slot < maxFlowResources; ++slot)
+    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
         if (emitter.fieldTextures[slot].is_valid()) flowMaps[slot] = emitter.fieldTextures[slot]->get_texture_rd_rid();
     return Result::Ok;
 }
 
-auto freezeFlowMaps(RenderingDevice& device, const std::array<RID, maxFlowResources>& source,
-    std::array<RID, maxFlowResources>& frozen, String& error) -> Result
+auto freezeFlowMaps(RenderingDevice& device, const std::array<RID, kLbMaxFlowResources>& source,
+    std::array<RID, kLbMaxFlowResources>& frozen, String& error) -> Result
 {
-    for (auto slot = 0u; slot < maxFlowResources; ++slot) {
+    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot) {
         if (!source[slot].is_valid()) {
             continue;
         }
@@ -272,7 +272,7 @@ auto imageUniform(std::int32_t binding, const RID& texture) -> Ref<RDUniform>
 
 auto packetRegisters(const PackedByteArray& packet) -> std::uint32_t
 {
-    return packet.size() >= blockBytes ? word(packet.ptr() + 16) : 0u;
+    return packet.size() >= kLbBlockBytes ? word(packet.ptr() + 16) : 0u;
 }
 
 auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID& fieldSampler,
@@ -288,9 +288,9 @@ auto createKernelUniforms(RenderingDevice& device, const RID& shader, const RID&
     bindings.append(storageUniform(5, resourceOwner.worldFields.is_valid() ? resourceOwner.worldFields : standIns[1]));
     bindings.append(storageUniform(6, resourceOwner.boundTrace ? resourceOwner.executionTrace : standIns[2]));
     bindings.append(storageUniform(7, resourceOwner.fieldMappingStorage));
-    for (auto slot = 0u; slot < maxFlowResources; ++slot)
+    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
     {
-        bindings.append(samplerUniform(flowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
+        bindings.append(samplerUniform(kLbFlowMapBinding + static_cast<std::int32_t>(slot), fieldSampler,
             resourceOwner.flowMaps[slot].is_valid() ? resourceOwner.flowMaps[slot] : emptyField));
     }
     return device.uniform_set_create(bindings, shader, 0);
@@ -345,7 +345,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         return fail(error, "Cannot reinitialize a sealed GPU generation", Result::NotReady);
     }
     auto initial = PackedByteArray{};
-    const auto bytes = emitter.capacity * particleStride;
+    const auto bytes = emitter.capacity * kLbParticleStride;
     if (initial.resize(bytes) != OK) {
         return fail(error, "Could not allocate Godot GPU particle staging storage", Result::InsufficientWork);
     }
@@ -388,13 +388,13 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     {
         return fail(error, "Could not allocate GPU particle registers", Result::InsufficientWork);
     }
-    if (resourceOwner.fieldMappingData.resize(fieldMappingBytes) != OK)
+    if (resourceOwner.fieldMappingData.resize(kLbFieldMappingBytes) != OK)
     {
         return fail(error, "Could not stage field mappings", Result::InsufficientWork);
     }
     resourceOwner.fieldMappingData.fill(0);
     writeEffectValues(emitter); // #128: rows 16-21, the emitter's current Owner Discontinuity rows
-    resourceOwner.fieldMappingStorage = device.storage_buffer_create(fieldMappingBytes, resourceOwner.fieldMappingData);
+    resourceOwner.fieldMappingStorage = device.storage_buffer_create(kLbFieldMappingBytes, resourceOwner.fieldMappingData);
     if (!resourceOwner.fieldMappingStorage.is_valid())
     {
         return fail(error, "Could not allocate field mappings", Result::NotReady);
@@ -454,7 +454,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         resourceOwner.renderStorage = device.storage_buffer_create(static_cast<std::uint32_t>(emitter.renderPacket.size()),
             emitter.renderPacket);
         resourceOwner.renderRegisters = device.storage_buffer_create(static_cast<std::uint32_t>(renderRegisterBytes));
-        resourceOwner.renderParameters = device.uniform_buffer_create(renderParameterBytes);
+        resourceOwner.renderParameters = device.uniform_buffer_create(kLbRenderParameterBytes);
         if (!resourceOwner.renderStorage.is_valid() || !resourceOwner.renderRegisters.is_valid() ||
             !resourceOwner.renderParameters.is_valid())
         {
@@ -559,7 +559,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
     if (!emitter.model)
     {
         // GPU sprites: the timeline records (one dummy record without one), channels 4-19 of every quad
-        // instance and their RGBA32F data texture (sprites::instancesPerRow instances per row).
+        // instance and their RGBA32F data texture (sprites::kLbInstancesPerRow instances per row).
         const auto instances = std::max(1u, emitter.capacity * std::max(1u, spriteParts(emitter)));
         const auto rows = sprites::channelRows(instances);
         if (rows > std::uint64_t(device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D)))
@@ -579,7 +579,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         channelFormat.instantiate();
         channelFormat->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
         channelFormat->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-        channelFormat->set_width(sprites::instancesPerRow * 4u);
+        channelFormat->set_width(sprites::kLbInstancesPerRow * 4u);
         channelFormat->set_height(rows);
         channelFormat->set_depth(1);
         channelFormat->set_array_layers(1);
@@ -613,7 +613,7 @@ auto setupEmitter(RenderingDevice& device, const RID& shader, const RID& publish
         if (device.buffer_copy(copySource->particles, resourceOwner.particles, 0, 0, bytes) != OK ||
             device.buffer_copy(copySource->customStorage, resourceOwner.customStorage, 0, 0,
                 static_cast<std::uint32_t>(customBytes)) != OK ||
-            device.buffer_copy(copySource->fieldMappingStorage, resourceOwner.fieldMappingStorage, 0, 0, fieldMappingBytes) != OK)
+            device.buffer_copy(copySource->fieldMappingStorage, resourceOwner.fieldMappingStorage, 0, 0, kLbFieldMappingBytes) != OK)
         {
             return fail(error, "Could not copy inactive particle payload", Result::NotReady);
         }
@@ -645,7 +645,7 @@ auto resolveGeneratedEmitterTextures(Emitter& emitter, PackageFluid2DRenderer* f
     };
 
     // Field2D slots (#82) borrow their producer's FieldOutput texture from this scope or an ancestor's.
-    for (auto slot = 0u; slot < maxFlowResources; ++slot)
+    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
     {
         if (!emitter.fieldSlots[slot]) continue;
         if (emitter.fieldVolumes[slot])
@@ -679,15 +679,15 @@ auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, Packa
     const auto any = [](const auto& slots) { return std::any_of(slots.begin(), slots.end(), [](bool slot) { return slot; }); };
     if (!any(emitter.fieldSlots) && !any(emitter.sceneDepthSlots)) return Result::Ok;
     auto& resourceOwner = emitter.particleResources();
-    if (resourceOwner.fieldMappingData.size() < static_cast<std::int64_t>(fieldMappingBytes)) return fail(error, "GPU field mappings are not allocated", Result::NotReady);
+    if (resourceOwner.fieldMappingData.size() < static_cast<std::int64_t>(kLbFieldMappingBytes)) return fail(error, "GPU field mappings are not allocated", Result::NotReady);
     // Scene Depth slots (W7c): the captured depth texture and simulation → view rows.
     if (any(emitter.sceneDepthSlots))
     {
         ensureSceneDepthCapture(root ? root->get_viewport() : nullptr);
         auto rows = std::array<Vector4, 4>{};
         const auto valid = sceneDepthMapping(consumer, rows);
-        const auto& depth = sceneDepth();
-        for (auto slot = 0u; slot < maxFlowResources; ++slot)
+        const auto& depth = kLbSceneDepth();
+        for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
         {
             if (!emitter.sceneDepthSlots[slot]) continue;
             for (auto row = 0u; row < 4; ++row)
@@ -702,7 +702,7 @@ auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, Packa
             resourceOwner.sceneDepthStale = true;
         }
     }
-    for (auto slot = 0u; slot < maxFlowResources; ++slot)
+    for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
     {
         if (!emitter.fieldSlots[slot]) continue;
         auto mapping = std::array<Vector4, 4>{};
@@ -841,7 +841,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     // Time, EmitterSeed, FrameIndex, WorldFieldWordCount, TracePass, TraceCount, QualityTier (#109, tier + 1),
     // EmitterPosition at 48, EmitterRows at 64. The spawn range wraps around the ring in one dispatch.
     auto* parameters = uniforms.ptrw();
-    std::fill_n(parameters, pushConstantBytes, std::uint8_t{0});
+    std::fill_n(parameters, kLbPushConstantBytes, std::uint8_t{0});
     putWord(parameters, emitter.capacity);
     putWord(parameters + 4, emitter.cursor);
     putWord(parameters + 8, count);
@@ -881,7 +881,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
         {
             putWord(parameters + 32, ++resourceOwner.executionPasses);
         }
-        device.compute_list_set_push_constant(list, uniforms, pushConstantBytes);
+        device.compute_list_set_push_constant(list, uniforms, kLbPushConstantBytes);
     };
     const auto groups = (emitter.capacity + 63) / 64;
     if (count != 0)
@@ -920,7 +920,7 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
     if (!resourceOwner.modelUniforms.is_valid())
     {
         const auto instances = server->multimesh_get_buffer_rd_rid(resourceOwner.multiMesh->get_rid());
-        resourceOwner.modelParameters = device.uniform_buffer_create(modelParameterBytes);
+        resourceOwner.modelParameters = device.uniform_buffer_create(kLbModelParameterBytes);
         if (!instances.is_valid() || !resourceOwner.modelParameters.is_valid()) return false;
         auto bindings = TypedArray<RDUniform>{};
         bindings.append(storageUniform(0, resourceOwner.particles));
@@ -936,7 +936,7 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
         if (!resourceOwner.modelUniforms.is_valid()) return false;
     }
     auto parameters = PackedByteArray{};
-    if (parameters.resize(modelParameterBytes) != OK) return false;
+    if (parameters.resize(kLbModelParameterBytes) != OK) return false;
     parameters.fill(0);
     auto* data = parameters.ptrw();
     putWord(data, emitter.capacity);
@@ -952,7 +952,7 @@ auto recordModelInstances(RenderingDevice& device, const RID& shader, const RID&
     for (auto row = 0; row < 3; ++row)
         for (auto column = 0; column < 3; ++column)
             putFloat(data + 96 + (row * 4 + column) * 4, static_cast<float>(inverse.rows[row][column]));
-    if (device.buffer_update(resourceOwner.modelParameters, 0, modelParameterBytes, parameters) != OK) return false;
+    if (device.buffer_update(resourceOwner.modelParameters, 0, kLbModelParameterBytes, parameters) != OK) return false;
     const auto list = device.compute_list_begin();
     if (list < 0) return false;
     device.compute_list_bind_compute_pipeline(list, pipeline);

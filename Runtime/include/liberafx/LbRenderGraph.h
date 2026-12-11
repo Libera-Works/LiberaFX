@@ -29,9 +29,9 @@ enum class RenderGraphInputSource : std::uint8_t { Particle = 0, ParticleCustom 
 // Aspect is width / height (> 0); near is the near plane distance (>= 0). In effect space the
 // height and near are metres; a host projection (renderProjectionFromHost) uses host units.
 enum class RenderProjectionMode : std::uint8_t { Perspective = 0, Orthographic = 1 };
-inline constexpr std::size_t renderProjectionLanes = 4;
+inline constexpr std::size_t kLbRenderProjectionLanes = 4;
 // What an evaluator reads before the engine sets a view: 90 degrees, square, 0.1 m near.
-inline constexpr double defaultRenderProjection[renderProjectionLanes]{0, 1.5707963267948966, 1, 0.1};
+inline constexpr double kLbDefaultRenderProjection[kLbRenderProjectionLanes]{0, 1.5707963267948966, 1, 0.1};
 LIBERA_RUNTIME_CORE_API bool validRenderProjection(const double projection[4]) noexcept;
 
 // Particle attribute indices of RenderGraphInputSource::Particle (C# RenderGraphContract.ParticleAttributes).

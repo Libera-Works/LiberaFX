@@ -57,10 +57,10 @@ using liberafx::gpu::Fluid2DPlan;
 using liberafx::gpu::Fluid2DSettings;
 using liberafx::gpu::Fluid2DUniforms;
 
-constexpr auto passCount = 14u; // Fluid2DPass order, FieldGrid last
-constexpr auto fieldCount = 7u;
-constexpr auto uniformBytes = sizeof(Fluid2DUniforms);
-constexpr auto maximumActiveFluids = 16u;
+constexpr auto kLbPassCount = 14u; // Fluid2DPass order, FieldGrid last
+constexpr auto kLbFieldCount = 7u;
+constexpr auto kLbUniformBytes = sizeof(Fluid2DUniforms);
+constexpr auto kLbMaximumActiveFluids = 16u;
 
 auto error(String& target, const String& message, Result result = Result::NotReady) -> Result;
 
@@ -68,7 +68,7 @@ auto passIndex(Fluid2DPass pass) -> std::size_t;
 
 auto fieldIndex(Fluid2DField field) -> int;
 
-auto fieldRid(const std::array<RID, fieldCount>& fields, Fluid2DField field, const RID& dummy) -> RID;
+auto fieldRid(const std::array<RID, kLbFieldCount>& fields, Fluid2DField field, const RID& dummy) -> RID;
 
 auto storageUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>;
 
@@ -77,7 +77,7 @@ auto bufferUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>;
 auto imageUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>;
 
 struct FluidResources final {
-    std::array<RID, fieldCount> fields{};
+    std::array<RID, kLbFieldCount> fields{};
     RID output;
     RID fieldOutput;
     RID colorOutput;
@@ -116,7 +116,7 @@ public:
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     auto testReadFields(const FluidResources& resources, std::uint64_t fieldBytes,
-        std::array<PackedByteArray, fieldCount>& output, String& detail) -> Result;
+        std::array<PackedByteArray, kLbFieldCount>& output, String& detail) -> Result;
 
     auto testRebuildUniformSets(FluidResources& resources, const Fluid2DPlan& plan,
         String& detail) -> Result;
@@ -192,8 +192,8 @@ private:
     std::mutex errorMutex_;
     String asyncError_;
     RenderingDevice* device_ = nullptr; // The renderer owns the global device.
-    std::array<RID, passCount> shaders_{};
-    std::array<RID, passCount> pipelines_{};
+    std::array<RID, kLbPassCount> shaders_{};
+    std::array<RID, kLbPassCount> pipelines_{};
     RID dummy_;};
 
 // #123: the one initialized bridge (compiled pipelines) all Fluid 2D renderers share; created on first need
@@ -201,7 +201,7 @@ private:
 auto sharedFluid2DBridge(Ref<FluidRenderBridge>& out, String& detail) -> Result;
 void releaseSharedFluid2DBridge();
 // allocate() reports a grid set refused by the pool cap (fluidMemoryMiB) with this result.
-inline constexpr auto fluid2DDroppedByPool = Result::QueueRejected;
+inline constexpr auto kLbFluid2DDroppedByPool = Result::QueueRejected;
 
 } // namespace detail
 } // namespace liberafx::godot_adapter

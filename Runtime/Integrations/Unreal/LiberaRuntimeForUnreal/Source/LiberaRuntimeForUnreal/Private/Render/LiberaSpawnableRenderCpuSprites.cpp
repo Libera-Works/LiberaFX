@@ -14,7 +14,7 @@
 
 namespace
 {
-constexpr int32 SpriteExtraStride = LiberaSpriteMaterials::SystemChannels + 1;
+constexpr int32 SpriteExtraStride = LiberaSpriteMaterials::kLbSystemChannels + 1;
 
 FString CanonicalId(const FString& text)
 {
@@ -41,7 +41,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadRenderGraphView(double view[16], do
 {
     static constexpr double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     FMemory::Memcpy(view, identity, sizeof(identity));
-    FMemory::Memcpy(projection, liberafx::defaultRenderProjection, sizeof(double) * 4);
+    FMemory::Memcpy(projection, liberafx::kLbDefaultRenderProjection, sizeof(double) * 4);
     auto location = FVector::ZeroVector;
     auto rotation = FQuat::Identity;
     auto hostProjection = LiberaDefaultHostProjection();

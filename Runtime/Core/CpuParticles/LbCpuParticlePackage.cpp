@@ -92,9 +92,9 @@ static auto readTags(Reader& reader, std::vector<std::string>& tags) -> bool
 }
 
 // v11 Field kinds (docs/design/field-kinds.md): u8 selfOnly, then by kind — Composite: u32 first, u32 step
-// count (1..8), steps (u8 op, u32 b, u32 weight or kNoField, f64 blend); Procedural: u8 pattern, f64 frequency,
+// count (1..8), steps (u8 op, u32 b, u32 weight or kLbNoField, f64 blend); Procedural: u8 pattern, f64 frequency,
 // u32 octaves, f64 speed, u32 seed, f64 end xyz, f64 falloff; Simulation: u8 solver, f64 cell, decay, diffusion,
-// u32 source or kNoField. A selfOnly (Derived) collect then has f64 flow, f64 swirl (Curve Field, #105).
+// u32 source or kLbNoField. A selfOnly (Derived) collect then has f64 flow, f64 swirl (Curve Field, #105).
 // Particle Field (#120, docs/design/field-kinds.md §10.6): u8 source (0 CPU, 1 GPU), u8 channel (0 density, 1 velocity,
 // 2 attribute), u32 a CPU source's first custom channel, u8 its lanes (1-3, attribute only), f64 cell, f64 full density.
 // A CPU source is found by its one internal tag; the grid (extent / cell) keeps to 64 cells an axis and 32768 in all.
@@ -111,12 +111,12 @@ static auto readGather(Reader& reader, world_field::Definition& field) -> bool
     std::uint32_t dims[3];
     if (!particle_field::gridDims(field.extent.data(), field.cell, dims) || field.cell < 1e-3 || field.cell > 1e3) return false;
     if (field.gatherSource == world_field::GatherSource::Cpu)
-        return field.queryTags.size() == 1 && world_field::tagMatches(field.queryTags[0], world_field::kInternalTag) &&
+        return field.queryTags.size() == 1 && world_field::tagMatches(field.queryTags[0], world_field::kLbInternalTag) &&
             field.publishTags.empty();
     return field.queryTags.empty() && field.publishTags.empty();
 }
 
-static auto readFieldKind(Reader& reader, world_field::Definition& field, std::uint32_t fieldCount) -> bool
+static auto readFieldKind(Reader& reader, world_field::Definition& field, std::uint32_t kLbFieldCount) -> bool
 {
     auto selfOnly = std::uint8_t{};
     if (!reader.u8(selfOnly) || selfOnly > 1 || (selfOnly && field.kind != world_field::Kind::CollectParticles)) return false;
@@ -126,13 +126,13 @@ static auto readFieldKind(Reader& reader, world_field::Definition& field, std::u
     if (field.kind == world_field::Kind::Composite)
     {
         auto steps = std::uint32_t{};
-        if (!reader.u32(field.first) || field.first >= fieldCount || !reader.u32(steps) || steps < 1 || steps > 8) return false;
+        if (!reader.u32(field.first) || field.first >= kLbFieldCount || !reader.u32(steps) || steps < 1 || steps > 8) return false;
         field.steps.resize(steps);
         for (auto& step : field.steps)
         {
             auto op = std::uint8_t{};
-            if (!reader.u8(op) || op > 4 || !reader.u32(step.b) || step.b >= fieldCount || !reader.u32(step.weight) ||
-                (step.weight != world_field::kNoField && step.weight >= fieldCount) || !finite(step.blend, 0, 1))
+            if (!reader.u8(op) || op > 4 || !reader.u32(step.b) || step.b >= kLbFieldCount || !reader.u32(step.weight) ||
+                (step.weight != world_field::kLbNoField && step.weight >= kLbFieldCount) || !finite(step.blend, 0, 1))
                 return false;
             step.op = static_cast<world_field::CompositeOp>(op);
         }
@@ -152,7 +152,7 @@ static auto readFieldKind(Reader& reader, world_field::Definition& field, std::u
         auto solver = std::uint8_t{};
         if (!reader.u8(solver) || solver > 2 || !finite(field.cell, 1e-3, 1e3) || !finite(field.decay, 0, 1e6) ||
             !finite(field.diffusion, 0, 1) || !reader.u32(field.source) ||
-            (field.source != world_field::kNoField && field.source >= fieldCount))
+            (field.source != world_field::kLbNoField && field.source >= kLbFieldCount))
             return false;
         field.solver = static_cast<world_field::Solver>(solver);
         if (field.solver == world_field::Solver::Baked)
@@ -160,7 +160,7 @@ static auto readFieldKind(Reader& reader, world_field::Definition& field, std::u
             // u32 length + an LFBK Field Sequence: velocity (3) or velocity + density (4), cubic cells, <= 64 a side.
             auto bytes = std::vector<std::uint8_t>{};
             auto data = std::make_shared<bake::Data>();
-            if (field.source != world_field::kNoField || !reader.blob(bytes) ||
+            if (field.source != world_field::kLbNoField || !reader.blob(bytes) ||
                 bake::read(bytes.data(), bytes.size(), *data) != Result::Ok) return false;
             const auto& header = data->header;
             if (header.kind != bake::Kind::FieldSequence || header.channels < 3 || header.cellsPerFrame() > 32768) return false;
@@ -187,7 +187,7 @@ static auto readFieldKind(Reader& reader, world_field::Definition& field, std::u
         if (field.sdfSource == world_field::SdfSource::Shapes)
         {
             auto count = std::uint32_t{};
-            if (!reader.u32(count) || count < 1 || count > world_field::kMaxSdfShapes) return false;
+            if (!reader.u32(count) || count < 1 || count > world_field::kLbMaxSdfShapes) return false;
             field.sdfShapes.resize(count);
             for (auto& shape : field.sdfShapes)
             {
@@ -216,7 +216,7 @@ static auto readFieldKind(Reader& reader, world_field::Definition& field, std::u
         if (header.kind != bake::Kind::Sdf || header.channels != 1 || header.frames != 1) return false;
         const auto cell = header.boxSize[0] / header.dims[0];
         for (auto axis = 0; axis < 3; ++axis)
-            if (header.dims[axis] > world_field::kMaxSdfAxisCells || !(cell > 0) ||
+            if (header.dims[axis] > world_field::kLbMaxSdfAxisCells || !(cell > 0) ||
                 std::abs(header.boxSize[axis] / header.dims[axis] - cell) > cell * 1e-6)
                 return false;
         field.baked = std::move(data);
@@ -238,9 +238,9 @@ static auto fieldReferencesValid(const std::vector<world_field::Definition>& fie
         {
             if (!leaf(field.first, index)) return false;
             for (const auto& step : field.steps)
-                if (!leaf(step.b, index) || (step.weight != world_field::kNoField && !leaf(step.weight, index))) return false;
+                if (!leaf(step.b, index) || (step.weight != world_field::kLbNoField && !leaf(step.weight, index))) return false;
         }
-        if (field.kind == world_field::Kind::Simulation && field.source != world_field::kNoField &&
+        if (field.kind == world_field::Kind::Simulation && field.source != world_field::kLbNoField &&
             (field.source == index || fields[field.source].kind == world_field::Kind::Simulation))
             return false;
     }
@@ -248,7 +248,7 @@ static auto fieldReferencesValid(const std::vector<world_field::Definition>& fie
 }
 
 // Local Fields (#120, docs/design/field-kinds.md §10): which rows of the Field table come from Local Field graphs,
-// their node ids and how many scopes up their owner is (kLocalHidden: this scope cannot read it). A Local row never
+// their node ids and how many scopes up their owner is (kLbLocalHidden: this scope cannot read it). A Local row never
 // publishes (no tags, physics or lingering wind) and is one of the kinds a Local Field graph holds; a Composite
 // combines only rows of its own side.
 static auto readLocalFields(Reader& reader, std::vector<world_field::Definition>& fields) -> bool
@@ -272,7 +272,7 @@ static auto readLocalFields(Reader& reader, std::vector<world_field::Definition>
     {
         const auto& field = fields[index];
         if (field.kind != world_field::Kind::Composite) continue;
-        auto same = [&](std::uint32_t other) { return other == world_field::kNoField || fields[other].local == field.local; };
+        auto same = [&](std::uint32_t other) { return other == world_field::kLbNoField || fields[other].local == field.local; };
         if (!same(field.first)) return false;
         for (const auto& step : field.steps)
             if (!same(step.b) || !same(step.weight)) return false;
@@ -287,7 +287,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     auto reader = Reader(bytes, count);
     auto version = std::uint32_t{};
     auto systemCount = std::uint32_t{};
-    if (!reader.u32(version) || version != formatVersions::cpuParticlePackage || !reader.u32(systemCount) || systemCount > 1024)
+    if (!reader.u32(version) || version != formatVersions::kLbCpuParticlePackage || !reader.u32(systemCount) || systemCount > 1024)
     {
         return Result::InvalidBinary;
     }
@@ -374,9 +374,9 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     }
     auto fields = std::vector<world_field::Definition>{};
     {
-        auto fieldCount = std::uint32_t{};
-        if (!reader.u32(fieldCount) || fieldCount > 256) return Result::InvalidBinary;
-        fields.resize(fieldCount);
+        auto kLbFieldCount = std::uint32_t{};
+        if (!reader.u32(kLbFieldCount) || kLbFieldCount > 256) return Result::InvalidBinary;
+        fields.resize(kLbFieldCount);
         for (auto& field : fields)
         {
             auto kind = std::uint8_t{}, mode = std::uint8_t{}, excludeSelf = std::uint8_t{}, shape = std::uint8_t{};
@@ -435,7 +435,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
                     !reader.number(field.growth) || !std::isfinite(field.growth) || std::abs(field.growth) > 1e6 ||
                     !reader.number(field.delay) || !std::isfinite(field.delay) || field.delay < 0 || field.delay > 1e6)
                     return Result::InvalidBinary;
-                if (!readFieldKind(reader, field, fieldCount)) return Result::InvalidBinary;
+                if (!readFieldKind(reader, field, kLbFieldCount)) return Result::InvalidBinary;
             }
         }
         if (!fieldReferencesValid(fields)) return Result::InvalidBinary;
@@ -574,7 +574,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     {
         auto& stage = stages[stageIndex];
         if (stage.bytes.size() < 16 || std::memcmp(stage.bytes.data(), "LFXB", 4) != 0 ||
-            stage.bytes[4] != formatVersions::vfxProgram || stage.bytes[5] != 0)
+            stage.bytes[4] != formatVersions::kLbVfxProgram || stage.bytes[5] != 0)
         {
             return Result::InvalidBinary;
         }

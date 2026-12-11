@@ -97,7 +97,7 @@ auto GpuFieldReducePipeline::create(RenderingDevice& device, String& error) -> R
 {
     auto source = Ref<RDShaderSource>{};
     source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::gpuFieldReduce);
+    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbGpuFieldReduce);
     const auto spirv = device.shader_compile_spirv_from_source(source);
     if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
         return fail(error, "Godot could not compile the GPU Field reduction" + (spirv.is_null() ? String{} :

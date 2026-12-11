@@ -99,7 +99,7 @@ auto createHost(const std::string &path, host::PlaybackHost &host) -> SpawnableP
     auto package = SpawnablePackage{};
     require(loadSpawnablePackage(bytes.data(), bytes.size(), package) ==
                 Result::Ok &&
-                package.packageVersion == formatVersions::spawnablePackage,
+                package.packageVersion == formatVersions::kLbSpawnablePackage,
             "Native reader rejected a compiler-produced nested package.");
     const auto descriptors = registry();
     auto result = Result::Ok;

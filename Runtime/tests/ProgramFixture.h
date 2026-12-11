@@ -20,7 +20,7 @@ inline void put32(std::vector<std::uint8_t>& bytes, std::size_t offset, std::uin
 // Expands a compact synthetic test program into the runtime bytecode layout. Byte 4 of the input is a
 // test-only shape tag (1 = scalar 44-byte records, 2 = typed 96-byte records, 3 = 256-byte records,
 // 4 = with curve keys, 5 = with extra Signal routes); it is not a bytecode version. The output carries
-// liberafx::formatVersions::vfxProgram.
+// liberafx::formatVersions::kLbVfxProgram.
 inline auto promoteSimpleProgram(const std::vector<std::uint8_t>& input,
                                  const liberafx::CustomNodeDescriptor* registry = nullptr,
                                  std::size_t registryCount = 0) -> std::vector<std::uint8_t>
@@ -71,7 +71,7 @@ inline auto promoteSimpleProgram(const std::vector<std::uint8_t>& input,
     }
     auto bytes = std::vector<std::uint8_t>(16 + count * 256, 0);
     std::memcpy(bytes.data(), input.data(), 16);
-    bytes[4] = static_cast<std::uint8_t>(liberafx::formatVersions::vfxProgram);
+    bytes[4] = static_cast<std::uint8_t>(liberafx::formatVersions::kLbVfxProgram);
     bytes[5] = 0;
     bytes[12] = 0;
     bytes[13] = 1;

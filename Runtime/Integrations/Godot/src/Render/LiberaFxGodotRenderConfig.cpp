@@ -150,7 +150,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     }
     auto cpuVersion = 0.0;
     if ((config.has("cpuParticleVersion") || !cpuNodes.is_empty()) &&
-        (!readNumber(config.get("cpuParticleVersion", godot::Variant{}), cpuVersion) || cpuVersion != liberafx::formatVersions::cpuParticleRenderConfiguration))
+        (!readNumber(config.get("cpuParticleVersion", godot::Variant{}), cpuVersion) || cpuVersion != liberafx::formatVersions::kLbCpuParticleRenderConfiguration))
     {
         // 8: sprites are quads drawn with a material (sprite-materials.md); prerelease, no older reader.
         return Result::UnsupportedBinary;

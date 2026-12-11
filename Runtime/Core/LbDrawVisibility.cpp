@@ -7,9 +7,9 @@ bool DrawVisibilityTracker::update(std::uint64_t draw, bool seenLastFrame)
     auto& entry = draws_[draw];
     if (seenLastFrame) entry.unseenFrames = 0;
     else if (entry.unseenFrames < UINT32_MAX) ++entry.unseenFrames;
-    // Unseen frames past the grace: skip, except one refresh build every kRefreshSkippedFrames frames.
-    const auto pastGrace = entry.unseenFrames >= kSkipAfterUnseenFrames;
-    const auto refresh = pastGrace && (entry.unseenFrames - kSkipAfterUnseenFrames + 1) % kRefreshSkippedFrames == 0;
+    // Unseen frames past the grace: skip, except one refresh build every kLbRefreshSkippedFrames frames.
+    const auto pastGrace = entry.unseenFrames >= kLbSkipAfterUnseenFrames;
+    const auto refresh = pastGrace && (entry.unseenFrames - kLbSkipAfterUnseenFrames + 1) % kLbRefreshSkippedFrames == 0;
     const auto skip = enabled_ && pastGrace && !refresh;
     if (skip)
     {

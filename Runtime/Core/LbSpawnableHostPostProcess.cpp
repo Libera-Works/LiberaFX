@@ -63,7 +63,7 @@ auto SpawnableHost::postProcessEntries(const double hostCameraToWorld[16], const
         const auto *control = values + 16;
         auto &entry = out[index];
         entry = {};
-        for (auto lane = std::size_t{}; lane < post_process::kParameters; ++lane)
+        for (auto lane = std::size_t{}; lane < post_process::kLbParameters; ++lane)
             entry.values[lane] = std::isfinite(values[lane]) ? static_cast<float>(values[lane]) : 0.0f;
         auto weight = std::isfinite(control[0]) ? std::clamp(control[0], 0.0, 1.0) : 0.0;
         const auto start = control[1], end = control[2];

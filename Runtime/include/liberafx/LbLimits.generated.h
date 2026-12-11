@@ -22,8 +22,8 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLimitCount = 26;
-inline constexpr LimitEntry kLimits[kLimitCount] = {
+inline constexpr std::uint32_t kLbLimitCount = 26;
+inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-event-queue", LimitClass::Constraint, "CPU particle event queue", "The system's event queue capacity"},
     {"cpu-particle-signal-queue", LimitClass::Constraint, "CPU particle signal queue", "The system's signal queue capacity"},
@@ -52,8 +52,8 @@ inline constexpr LimitEntry kLimits[kLimitCount] = {
     {"rule-graph-tier", LimitClass::Guard, "Quality tier in rule graphs", "Reads High"},
 };
 
-inline constexpr std::uint32_t kCounterCount = 7;
-inline constexpr CounterEntry kCounters[kCounterCount] = {
+inline constexpr std::uint32_t kLbCounterCount = 7;
+inline constexpr CounterEntry kLbCounters[kLbCounterCount] = {
     {"cpuSpawns", "drop", "cpu-particle-capacity", "CPU spawns dropped (capacity)", false},
     {"cpuEvents", "drop", "cpu-particle-event-queue", "CPU particle events dropped (queue)", false},
     {"cpuSignals", "drop", "cpu-particle-signal-queue", "CPU particle signals dropped (queue)", false},

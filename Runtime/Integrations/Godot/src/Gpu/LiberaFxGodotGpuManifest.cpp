@@ -40,7 +40,7 @@ auto readContainerManifest(const Bytes& containers, const Bytes& manifest,
     }
     if (!manifest.empty()) {
         auto outer = Dictionary{};
-        if (!object(parseJson(manifest), outer) || number(outer, "version") != liberafx::formatVersions::gpuExecutablePayload ||
+        if (!object(parseJson(manifest), outer) || number(outer, "version") != liberafx::formatVersions::kLbGpuExecutablePayload ||
             !array(outer, "programs", programs)) {
             return fail(error, "Invalid current GPU program manifest", Result::UnsupportedBinary);
         }
@@ -125,10 +125,10 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     }
     const auto runtimeExecuted = metadata.get("runtimeExecuted", Variant{});
     // The one metadata and renderer bindings version (docs/design/format-versions.md).
-    if (number(metadata, "version") != liberafx::formatVersions::gpuMetadata ||
+    if (number(metadata, "version") != liberafx::formatVersions::kLbGpuMetadata ||
         text(metadata, "purpose") != "SourceExport" || runtimeExecuted.get_type() != Variant::BOOL ||
-        static_cast<bool>(runtimeExecuted) || number(metadata, "particleStride") != particleStride ||
-        number(delivery, "rendererBindingsVersion") != liberafx::formatVersions::gpuRendererBindings)
+        static_cast<bool>(runtimeExecuted) || number(metadata, "particleStride") != kLbParticleStride ||
+        number(delivery, "rendererBindingsVersion") != liberafx::formatVersions::kLbGpuRendererBindings)
     {
         return fail(error, "Unsupported packaged LGPK metadata or renderer ABI", Result::UnsupportedBinary);
     }
@@ -150,8 +150,8 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
     if (!std::isfinite(capacity) || capacity < 1 || capacity != std::floor(capacity)) {
         return fail(error, "Invalid LGPK capacity");
     }
-    if (capacity > maxParticles || packetEntries.size() != 2 || kernelEntries.size() != 2 ||
-        flow.size() != 3 || renderers.size() != 1 || resources.size() > maxFlowResources) {
+    if (capacity > kLbMaxParticles || packetEntries.size() != 2 || kernelEntries.size() != 2 ||
+        flow.size() != 3 || renderers.size() != 1 || resources.size() > kLbMaxFlowResources) {
         return fail(error, "Godot GPU requires one Spawn, Update and RenderSprite, "
             "two kernels and at most 1000000 particles", Result::UnsupportedBinary);
     }
@@ -162,15 +162,15 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
             return fail(error, "Invalid GPU custom attribute stride");
         emitter.customFloatStride = static_cast<std::uint32_t>(customStride);
     }
-    if (liberafx::gpu::gpuParticleStorageBytes(emitter.capacity, emitter.customFloatStride) > liberafx::gpu::kGpuMaxWorkBytes)
+    if (liberafx::gpu::gpuParticleStorageBytes(emitter.capacity, emitter.customFloatStride) > liberafx::gpu::kLbGpuMaxWorkBytes)
         return fail(error, "GPU particle and custom attribute memory budget exceeded", Result::InsufficientWork);
     // #108: the constraint solver's settings (absent = no solver); offsets must fit the custom stride.
     if (const auto constraints = readGpuConstraints(metadata, emitter.customFloatStride, emitter.constraints, error);
         constraints != Result::Ok)
         return constraints;
-    auto used = std::array<std::array<bool, maxFlowResources>, 2>{};
-    auto fieldUsed = std::array<std::array<bool, maxFlowResources>, 2>{};
-    auto depthUsed = std::array<std::array<bool, maxFlowResources>, 2>{};
+    auto used = std::array<std::array<bool, kLbMaxFlowResources>, 2>{};
+    auto fieldUsed = std::array<std::array<bool, kLbMaxFlowResources>, 2>{};
+    auto depthUsed = std::array<std::array<bool, kLbMaxFlowResources>, 2>{};
     for (auto i = 0; i < 2; ++i) {
         auto packet = Dictionary{};
         if (!object(packetEntries[i], packet)) {
@@ -181,7 +181,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         const auto encoded = text(packet, "base64");
         // Decode only bounded, canonical Base64; malformed text may otherwise
         // be partially decoded by platform parsers.
-        const auto maxEncodedBytes = 4 * (((std::uint64_t{maxRegisters} + emitter.customFloatStride + 13) * blockBytes + 2) / 3);
+        const auto maxEncodedBytes = 4 * (((std::uint64_t{kLbMaxRegisters} + emitter.customFloatStride + 13) * kLbBlockBytes + 2) / 3);
         if (stage < 0 || !token(id) || !emitter.kernels[stage].id.is_empty() || encoded.is_empty()) {
             return fail(error, "Invalid or duplicate LGPK kernel ID or stage");
         }
@@ -263,7 +263,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         return fail(error, "Missing or unexpected GPU texture paths");
     }
     auto spriteGeneratedSlots = 0u;
-    for (auto i = 0u; i < maxFlowResources; ++i) {
+    for (auto i = 0u; i < kLbMaxFlowResources; ++i) {
         auto sampled = used[0][i] || used[1][i];
         auto fieldSampled = fieldUsed[0][i] || fieldUsed[1][i];
         const auto depthSampled = depthUsed[0][i] || depthUsed[1][i];
@@ -280,7 +280,7 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         auto id = text(resource, "id");
         auto kind = text(resource, "kind");
         const auto field = kind == "Field2D";
-        // Scene Depth (W7c): the captured depth (LiberaFxGodotSceneDepth), delivered as builtin:sceneDepth.
+        // Scene Depth (W7c): the captured depth (LiberaFxGodotSceneDepth), delivered as builtin:kLbSceneDepth.
         if (kind == "SceneDepth") {
             const auto depthPath = paths.get(id, Variant{});
             if (!token(id) || !resourceIds.insert(textKey(id)).second || sampled || fieldSampled || generated.has(id) ||
@@ -383,12 +383,12 @@ auto readEmitter(const Dictionary& delivery, const Textures& textures, EmitterCo
         const auto count = word(bytes + 12);
         for (auto index = 0u; index < count; ++index)
         {
-            const auto* instruction = bytes + blockBytes * (index + 1);
+            const auto* instruction = bytes + kLbBlockBytes * (index + 1);
             const auto op = word(instruction);
             if (op == 52 || op == 53)
             {
                 const auto slot = word(instruction + 24);
-                if (slot >= maxFlowResources || !emitter.fieldSlots[slot] || word(instruction + 48) != emitter.fieldEncodings[slot] ||
+                if (slot >= kLbMaxFlowResources || !emitter.fieldSlots[slot] || word(instruction + 48) != emitter.fieldEncodings[slot] ||
                     (op == 52 && lanes(word(instruction + 20)) != emitter.fieldComponents[slot]))
                     return fail(error, "Field sampling packet disagrees with its field contract");
                 continue;
@@ -862,7 +862,7 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
             emitter.spawnRateComponent = rateBinding->component;
             rateBindings.erase(rateBinding);
         }
-        if (emitter.capacity > maxParticles - particleTotal) {
+        if (emitter.capacity > kLbMaxParticles - particleTotal) {
             return fail(error, "Godot GPU scope capacity exceeds 1000000 particles",
                 Result::UnsupportedBinary);
         }
@@ -950,7 +950,7 @@ auto readEmitters(const Bytes& containers, const Bytes& manifest, const Bytes& r
     };
     for (const auto& emitter : emitters)
     {
-        for (auto slot = 0u; slot < maxFlowResources; ++slot)
+        for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
             if (emitter.fieldSlots[slot] && !visible(emitter.fieldProducers[slot]))
                 return fail(error, "Field producer is not in this scope or an ancestor scope", Result::UnsupportedBinary);
     }

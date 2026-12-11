@@ -7,7 +7,7 @@
 
 namespace LiberaGpuPrivate {
 // UE adapter storage, not a Core/API/asset-format assumption.
-inline constexpr auto retirementCapacity = 8u;
+inline constexpr auto kLbRetirementCapacity = 8u;
 void enqueueRetirement(TArray<TRefCountPtr<FRDGPooledBuffer>> buffers,
     TArray<FGPUFenceRHIRef> consumers, liberafx::gpu::VerificationHostFrame::Frame host,
     std::shared_ptr<void> physicalBudget, std::shared_ptr<void> materialLifetime = {});

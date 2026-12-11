@@ -148,7 +148,7 @@ auto GpuConstraintPipelines::create(RenderingDevice& device, String& error) -> R
 {
     if (ready()) return Result::Ok;
     using namespace liberafx::gpu::shaders;
-    const char* sources[] = {gpuConstraintBegin, gpuConstraintSolve, gpuConstraintFinish};
+    const char* sources[] = {kLbGpuConstraintBegin, kLbGpuConstraintSolve, kLbGpuConstraintFinish};
     const char* names[] = {"GPU constraint Begin", "GPU constraint Solve", "GPU constraint Finish"};
     for (auto index = 0u; index < Count; ++index)
     {

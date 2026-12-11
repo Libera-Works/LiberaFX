@@ -342,8 +342,8 @@ void verifyProjection(const std::filesystem::path& folder)
         require(evaluator->evaluate(&value, 1, nullptr, 0, out.data()) == Result::Ok, "Evaluate failed.");
         return out.data() + color;
     };
-    requireVector(evaluated(), {defaultRenderProjection[0], defaultRenderProjection[1], defaultRenderProjection[2],
-        defaultRenderProjection[3]}, "Default projection before a view");
+    requireVector(evaluated(), {kLbDefaultRenderProjection[0], kLbDefaultRenderProjection[1], kLbDefaultRenderProjection[2],
+        kLbDefaultRenderProjection[3]}, "Default projection before a view");
     require(evaluator->setView(view, perspective) == Result::Ok, "Perspective view failed.");
     requireVector(evaluated(), {perspective[0], perspective[1], perspective[2], perspective[3]}, "Perspective projection");
     require(evaluator->setView(view, orthographic) == Result::Ok, "Orthographic view failed.");

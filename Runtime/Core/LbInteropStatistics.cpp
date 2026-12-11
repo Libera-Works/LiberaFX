@@ -9,7 +9,7 @@
 
 using namespace liberafx::interop_detail;
 
-static_assert(LIBERA_STATISTICS_COUNTER_COUNT == liberafx::limits::kCounterCount,
+static_assert(LIBERA_STATISTICS_COUNTER_COUNT == liberafx::limits::kLbCounterCount,
     "LIBERA_STATISTICS_* must follow the counters of Assets/Limits/Limits.json");
 static_assert(LIBERA_STATISTICS_COUNTER_COUNT <= LIBERA_STATISTICS_COUNTER_SLOTS, "grow the counter slots");
 static_assert(sizeof(LiberaEffectStatistics) == 256, "LiberaEffectStatistics layout is ABI");
@@ -112,12 +112,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_add_engine_count(
   });
 }
 
-uint32_t LIBERA_INTEROP_CALL libera_limit_count(void) { return liberafx::limits::kLimitCount; }
+uint32_t LIBERA_INTEROP_CALL libera_limit_count(void) { return liberafx::limits::kLbLimitCount; }
 
 LiberaResult LIBERA_INTEROP_CALL libera_limit_info(
     uint32_t index, const char** id, uint32_t* limitClass, const char** title, const char** value) {
-  if (index >= liberafx::limits::kLimitCount) return LIBERA_INVALID_ARGUMENT;
-  const auto& entry = liberafx::limits::kLimits[index];
+  if (index >= liberafx::limits::kLbLimitCount) return LIBERA_INVALID_ARGUMENT;
+  const auto& entry = liberafx::limits::kLbLimits[index];
   if (id) *id = entry.id;
   if (limitClass) *limitClass = static_cast<uint32_t>(entry.limitClass);
   if (title) *title = entry.title;
@@ -127,8 +127,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_limit_info(
 
 LiberaResult LIBERA_INTEROP_CALL libera_statistics_counter_info(
     uint32_t counter, const char** id, const char** kind, const char** limit, uint8_t* engine) {
-  if (counter >= liberafx::limits::kCounterCount) return LIBERA_INVALID_ARGUMENT;
-  const auto& entry = liberafx::limits::kCounters[counter];
+  if (counter >= liberafx::limits::kLbCounterCount) return LIBERA_INVALID_ARGUMENT;
+  const auto& entry = liberafx::limits::kLbCounters[counter];
   if (id) *id = entry.id;
   if (kind) *kind = entry.kind;
   if (limit) *limit = entry.limit;

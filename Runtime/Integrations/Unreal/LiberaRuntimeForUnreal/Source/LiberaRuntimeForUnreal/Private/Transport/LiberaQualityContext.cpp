@@ -96,7 +96,7 @@ liberafx::HostQualityTier ProfileTier()
 uint64 LiberaRuntimeProfileLimit(int32 Key, uint64 Fallback)
 {
     EnsureProfile();
-    if (!GProfile || Key < 0 || Key >= static_cast<int32>(liberafx::profile::kLimitCount)) return Fallback;
+    if (!GProfile || Key < 0 || Key >= static_cast<int32>(liberafx::profile::kLbLimitCount)) return Fallback;
     const auto Value = GProfile->limit(static_cast<liberafx::profile::Limit>(Key), ProfileTier());
     return Value ? *Value : Fallback;
 }

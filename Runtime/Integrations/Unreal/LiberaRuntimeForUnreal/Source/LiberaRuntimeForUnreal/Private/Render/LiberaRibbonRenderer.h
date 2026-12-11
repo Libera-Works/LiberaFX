@@ -25,8 +25,8 @@ struct FLiberaRibbonCamera
 {
     FVector Location = FVector::ZeroVector;
     FVector Forward = FVector::ForwardVector;
-    double Projection[4]{liberafx::defaultRenderProjection[0], liberafx::defaultRenderProjection[1],
-        liberafx::defaultRenderProjection[2], liberafx::defaultRenderProjection[3]};
+    double Projection[4]{liberafx::kLbDefaultRenderProjection[0], liberafx::kLbDefaultRenderProjection[1],
+        liberafx::kLbDefaultRenderProjection[2], liberafx::kLbDefaultRenderProjection[3]};
 };
 // Reads live particles of the draw's CPU particle system in its own scope (W3-2 particle source).
 using FLiberaRibbonParticleRead = TFunction<LiberaResult(uint32 first, LiberaCpuParticleSnapshot* output, uint32 capacity, uint32& written)>;

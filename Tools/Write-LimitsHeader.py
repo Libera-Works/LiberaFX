@@ -49,15 +49,15 @@ def render() -> str:
         "    bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)",
         "};",
         "",
-        f"inline constexpr std::uint32_t kLimitCount = {len(limits)};",
-        "inline constexpr LimitEntry kLimits[kLimitCount] = {",
+        f"inline constexpr std::uint32_t kLbLimitCount = {len(limits)};",
+        "inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {",
     ]
     for limit in limits:
         klass = CLASSES.index(limit["class"])
         name = ["Temporary", "Guard", "Constraint"][klass]
         lines.append(f"    {{{text(limit['id'])}, LimitClass::{name}, {text(limit['title'])}, {text(limit['value'])}}},")
-    lines += ["};", "", f"inline constexpr std::uint32_t kCounterCount = {len(counters)};",
-              "inline constexpr CounterEntry kCounters[kCounterCount] = {"]
+    lines += ["};", "", f"inline constexpr std::uint32_t kLbCounterCount = {len(counters)};",
+              "inline constexpr CounterEntry kLbCounters[kLbCounterCount] = {"]
     for counter in counters:
         if counter["limit"] and counter["limit"] not in ids:
             raise SystemExit(f"counter {counter['id']} names unknown limit {counter['limit']}")

@@ -17,7 +17,7 @@ static auto rotateEuler(Vec3 p, Vec3 angles) -> Vec3
 {
     for (auto axis = 0u; axis < 3; ++axis)
     {
-        p = rotateAxis(p, axis, angles[axis] * degrees);
+        p = rotateAxis(p, axis, angles[axis] * kLbDegrees);
     }
     return p;
 }
@@ -40,7 +40,7 @@ static auto copyTransform(const LiberaProceduralModelModifier& m, std::uint32_t 
     if ((m.flags & LIBERA_MOD_RADIAL_ARRAY) != 0)
     {
         const auto divisor = m.count > 1 && std::abs(m.values[10]) < 359.999f ? m.count - 1 : m.count;
-        const auto angle = m.values[10] * degrees * factor / static_cast<float>(divisor);
+        const auto angle = m.values[10] * kLbDegrees * factor / static_cast<float>(divisor);
         out.x = rotateAxis(out.x, m.axis, angle);
         out.y = rotateAxis(out.y, m.axis, angle);
         out.z = rotateAxis(out.z, m.axis, angle);
@@ -61,10 +61,10 @@ static auto deform(const LiberaProceduralModelModifier& m, const LiberaProcedura
     switch (m.kind)
     {
     case LIBERA_MOD_TWIST:
-        return pivot + rotateAxis(relative, m.axis, m.values[0] * degrees * relative[m.axis] / extent);
+        return pivot + rotateAxis(relative, m.axis, m.values[0] * kLbDegrees * relative[m.axis] / extent);
     case LIBERA_MOD_BEND:
     {
-        const auto curvature = m.values[0] * degrees / extent;
+        const auto curvature = m.values[0] * kLbDegrees / extent;
         if (std::abs(curvature) <= 1.e-7f)
         {
             return p;
@@ -88,7 +88,7 @@ static auto deform(const LiberaProceduralModelModifier& m, const LiberaProcedura
     case LIBERA_MOD_WAVE:
     {
         const auto phase = std::fmod(static_cast<double>(m.values[2]) + time * m.values[3], 1.0);
-        p[m.axis] += m.values[0] * std::sin(2 * pi * (m.values[1] * vertex.uv[0] + static_cast<float>(phase)));
+        p[m.axis] += m.values[0] * std::sin(2 * kLbPi * (m.values[1] * vertex.uv[0] + static_cast<float>(phase)));
         return p;
     }
     case LIBERA_MOD_SWIRL:
@@ -98,7 +98,7 @@ static auto deform(const LiberaProceduralModelModifier& m, const LiberaProcedura
             .5f * std::max(bounds.maximum[b] - bounds.minimum[b], bounds.maximum[c] - bounds.minimum[c]);
         const auto distance = std::sqrt(relative[b] * relative[b] + relative[c] * relative[c]);
         const auto weight = std::clamp(1 - distance / std::max(radius, 1.e-6f), 0.0f, 1.0f);
-        return pivot + rotateAxis(relative, m.axis, m.values[0] * degrees * weight * weight);
+        return pivot + rotateAxis(relative, m.axis, m.values[0] * kLbDegrees * weight * weight);
     }
     case LIBERA_MOD_NOISE:
     {

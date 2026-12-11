@@ -167,7 +167,7 @@ struct PackageFluid2DRenderer::Impl {
             return error(detail, "Invalid Fluid2D settings or dispatch plan", Result::InvalidArgument);
         }
         const auto result = bridge->allocate(program.settings, state->plan, state->resources, detail);
-        if (result == fluid2DDroppedByPool) {
+        if (result == kLbFluid2DDroppedByPool) {
             if (!reportedDrop) {
                 UtilityFunctions::push_warning("LIBERA FX: a Fluid 2D domain was dropped: ", detail,
                     ". Raise fluidMemoryMiB or use smaller grids.");
@@ -342,7 +342,7 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
     if (total == 0) {
         return Result::Ok;
     }
-    if (rootPrograms.size() > maximumActiveFluids) {
+    if (rootPrograms.size() > kLbMaximumActiveFluids) {
         return error(detail, "A Godot Fluid2D root scope can contain at most 16 fluid programs",
             Result::UnsupportedBinary);
     }
@@ -355,7 +355,7 @@ auto PackageFluid2DRenderer::create(std::vector<Fluid2DProgram> rootPrograms,
         }
     }
     for (const auto& definition : templates) {
-        if (definition.programs.size() > maximumActiveFluids) {
+        if (definition.programs.size() > kLbMaximumActiveFluids) {
             return error(detail, "A Godot Fluid2D Spawnable scope can contain at most 16 fluid programs",
                 Result::UnsupportedBinary);
         }
@@ -407,7 +407,7 @@ auto PackageFluid2DRenderer::attach(Node& owner, String& detail) -> Result
     if (impl_->shader.is_null()) {
         return error(detail, "Godot could not create the Fluid2D spatial shader");
     }
-    impl_->shader->set_code(String(String(fluidSpatialHead) + liberafx::gpu::shaders::fluid2DShading + fluidSpatialStages));
+    impl_->shader->set_code(String(String(fluidSpatialHead) + liberafx::gpu::shaders::kLbFluid2DShading + fluidSpatialStages));
     auto* root = memnew(FluidRenderScopeNode);
     auto rootName = String("LiberaFxFluid2DRoot");
     auto suffix = std::uint64_t{2};
@@ -470,7 +470,7 @@ auto PackageFluid2DRenderer::handleEvent(const SpawnableHostEvent& event, String
         if (definition == impl_->templates.end()) {
             return Result::Ok;
         }
-        if (impl_->active.size() + definition->programs.size() > maximumActiveFluids) {
+        if (impl_->active.size() + definition->programs.size() > kLbMaximumActiveFluids) {
             return error(detail, "Godot Fluid2D supports at most 16 active root and Spawnable programs",
                 Result::InsufficientWork);
         }
@@ -744,19 +744,19 @@ auto PackageFluid2DRenderer::testReadFields(Dictionary& fields, String& detail) 
     const auto& state = *impl_->active.front();
     const auto cells = static_cast<std::uint64_t>(state.program.settings.width) *
         state.program.settings.height;
-    auto rawFields = std::array<PackedByteArray, fieldCount>{};
+    auto rawFields = std::array<PackedByteArray, kLbFieldCount>{};
     auto result = impl_->bridge->testReadFields(state.resources, cells * 16, rawFields, detail);
     if (result != Result::Ok) {
         return result;
     }
-    const auto names = std::array<const char*, fieldCount>{
+    const auto names = std::array<const char*, kLbFieldCount>{
         "velocity", "velocityScratch", "dye", "dyeScratch", "divergence", "pressure",
         "pressureScratch"};
     fields["width"] = static_cast<std::int64_t>(state.program.settings.width);
     fields["height"] = static_cast<std::int64_t>(state.program.settings.height);
     fields["pressureIterations"] =
         static_cast<std::int64_t>(state.program.settings.pressureIterations);
-    for (auto index = std::size_t{}; index < fieldCount; ++index) {
+    for (auto index = std::size_t{}; index < kLbFieldCount; ++index) {
         auto values = PackedFloat32Array{};
         const auto floatCount = rawFields[index].size() / static_cast<std::int64_t>(sizeof(float));
         if (values.resize(floatCount) != OK) {

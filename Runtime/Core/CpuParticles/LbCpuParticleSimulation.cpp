@@ -147,7 +147,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     // #92: the Draw Matrix World Fields map this system with (identity when unconnected or unreadable).
     if (hasDrawRows)
     {
-        auto matrix = world_field::kIdentity;
+        auto matrix = world_field::kLbIdentity;
         auto valid = true;
         for (auto row = 0u; row < 4 && valid; ++row)
         {
@@ -160,7 +160,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
                 matrix[row * 4 + col] = values[col];
             }
         }
-        drawMatrix = valid ? matrix : world_field::kIdentity;
+        drawMatrix = valid ? matrix : world_field::kLbIdentity;
     }
     {
         auto currentMatrix = std::array<double, 16>{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};

@@ -96,8 +96,8 @@ auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSourc
     if (!readF32(cursor, left, source.weighting.low) || !readF32(cursor, left, source.weighting.high) ||
         !std::isfinite(source.weighting.low) || !std::isfinite(source.weighting.high) ||
         source.weighting.low > source.weighting.high) return false;
-    if (source.weighting.attribute == liberafx::point_set::kBoneWeight ||
-        source.weighting.attribute == liberafx::point_set::kSectionWeight) {
+    if (source.weighting.attribute == liberafx::point_set::kLbBoneWeight ||
+        source.weighting.attribute == liberafx::point_set::kLbSectionWeight) {
         auto count = std::uint32_t{};
         if (!readU32(cursor, left, count) || count == 0 || count > 256) return false;
         for (auto index = 0u; index < count; ++index) {
@@ -183,7 +183,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             const auto closed = cursor[1] == 1;
             cursor += 2;
             left -= 2;
-            if (!readU32(cursor, left, knots) || knots < 2 || knots > point_set::kMaxCurveKnots ||
+            if (!readU32(cursor, left, knots) || knots < 2 || knots > point_set::kLbMaxCurveKnots ||
                 left < std::size_t{knots} * sizeof(point_set::CurveKnot)) return Result::InvalidBinary;
             std::vector<point_set::CurveKnot> values(knots);
             std::memcpy(values.data(), cursor, std::size_t{knots} * sizeof(point_set::CurveKnot));
@@ -434,7 +434,7 @@ auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& wor
             auto written = std::size_t{};
             const auto status = source->topologyKind == 0
                 ? world.read(source->system.data(), first, input.data() + first, nullptr, want, written)
-                : world.readField(source->topologyKind == 2 ? kPointSetTopologySource + source->topologyIndex : source->topologyIndex,
+                : world.readField(source->topologyKind == 2 ? kLbPointSetTopologySource + source->topologyIndex : source->topologyIndex,
                       first, input.data() + first, nullptr, want, written);
             if (status != Result::Ok) return status;
             first += written;
@@ -511,8 +511,8 @@ void CpuParticleWorld::Impl::rebuildGpuData()
     gpuFieldData = gpuFieldPack;
     if (gpuFieldData.empty())
     {
-        gpuFieldData.assign(world_field::kPackHeaderWords, 0u);
-        gpuFieldData[0] = world_field::kPackMagic;
+        gpuFieldData.assign(world_field::kLbPackHeaderWords, 0u);
+        gpuFieldData[0] = world_field::kLbPackMagic;
         auto bits = [](float value) { std::uint32_t word; std::memcpy(&word, &value, 4); return word; };
         for (auto row = 0; row < 3; ++row)
         {
@@ -522,7 +522,7 @@ void CpuParticleWorld::Impl::rebuildGpuData()
     }
     auto sets = std::vector<const point_set::PointSet*>{};
     for (const auto& source : pointSets.sources) sets.push_back(source->set.get());
-    gpuFieldData[point_set::kGpuBlockWord] = point_set::packGpu(sets.data(), sets.size(), gpuFieldData);
+    gpuFieldData[point_set::kLbGpuBlockWord] = point_set::packGpu(sets.data(), sets.size(), gpuFieldData);
     packedPointSetRevision = pointSets.revision;
     packedPoseRevision = pointSets.poseRevision;
 }
@@ -531,14 +531,14 @@ void CpuParticleWorld::Impl::rebuildGpuData()
 void CpuParticleWorld::Impl::patchGpuPoses() noexcept
 {
     packedPoseRevision = pointSets.poseRevision;
-    if (gpuFieldData.size() <= point_set::kGpuBlockWord) return;
-    const auto block = gpuFieldData[point_set::kGpuBlockWord];
+    if (gpuFieldData.size() <= point_set::kLbGpuBlockWord) return;
+    const auto block = gpuFieldData[point_set::kLbGpuBlockWord];
     for (auto index = std::size_t{}; index < pointSets.sources.size(); ++index)
     {
         const auto& set = pointSets.sources[index]->set;
         if (!set || !set->animated()) continue;
-        const auto header = block + 1 + point_set::kGpuSetWords * index;
-        if (header + point_set::kGpuSetWords > gpuFieldData.size()) continue;
+        const auto header = block + 1 + point_set::kLbGpuSetWords * index;
+        if (header + point_set::kLbGpuSetWords > gpuFieldData.size()) continue;
         if (set->skinned() && gpuFieldData[header + 15] == set->boneCount())
         {
             const auto pose = block + gpuFieldData[header + 14];

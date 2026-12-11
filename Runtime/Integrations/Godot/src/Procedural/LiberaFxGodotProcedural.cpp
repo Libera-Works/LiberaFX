@@ -418,7 +418,7 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
             shaders[shaderIndex].instantiate();
             const auto mode = String("shader_type spatial;\nrender_mode unshaded, shadows_disabled, depth_draw_never, ") +
                 (format.blend == 1 ? "blend_add, " : "blend_mix, ") + (format.doubleSided ? "cull_disabled;\n" : "cull_back;\n");
-            shaders[shaderIndex]->set_code(mode + String(procedural_shader::material) + String(R"(
+            shaders[shaderIndex]->set_code(mode + String(procedural_shader::kLbMaterial) + String(R"(
 uniform sampler2D generated_texture : filter_linear, repeat_enable;
 uniform vec4 tint = vec4(1.0);
 uniform float emission = 1.0;

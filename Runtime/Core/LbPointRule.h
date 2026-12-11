@@ -15,7 +15,7 @@ namespace liberafx::point_rule {
 struct Rule;
 
 // Core vertices: 18 floats a point (Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4), as LbPointSet stores them.
-inline constexpr std::uint32_t kVertexFloats = 18;
+inline constexpr std::uint32_t kLbVertexFloats = 18;
 
 // Parses and validates an LFPA binary. Returns null when it is invalid.
 auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>;

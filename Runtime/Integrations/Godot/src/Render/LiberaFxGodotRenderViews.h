@@ -20,8 +20,8 @@ namespace liberafx::godot_adapter::render_views {
 // Game draws keep their nodes' layers, so a view camera still sees Game draws unless its cull mask leaves those
 // layers out (engine-differences: Godot). At most four non-Game Render Views per process; a fifth draws as Game
 // (logged once).
-inline constexpr int firstViewLayerBit = 28;
-inline constexpr int viewLayerCount = 4;
+inline constexpr int kLbFirstViewLayerBit = 28;
+inline constexpr int kLbViewLayerCount = 4;
 
 // The Render View a camera tags itself with: group "libera_view_" + view.
 auto groupName(const godot::String& view) -> godot::String;

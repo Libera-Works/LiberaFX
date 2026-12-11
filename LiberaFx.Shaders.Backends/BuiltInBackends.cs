@@ -171,7 +171,8 @@ public sealed class GodotShaderBackend : BuiltInShaderBackend
         // MSVC limits one string literal to 16380 bytes (C2026): emit adjacent raw literals,
         // each ending after a newline, which the compiler concatenates into the same text.
         const int MaximumPiece = 12000;
-        text.Append("inline constexpr auto ").Append(symbol).Append(" =\n");
+        // Header constants carry the kLb prefix so they never collide with engine or game names.
+        text.Append("inline constexpr auto kLb").Append(char.ToUpperInvariant(symbol[0])).Append(symbol, 1, symbol.Length - 1).Append(" =\n");
         var body = "\n" + content;
         for (var start = 0; start < body.Length;)
         {

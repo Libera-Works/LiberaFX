@@ -242,7 +242,7 @@ auto parse(const godot::Dictionary& node, ribbon_adapter::Definition& output) ->
         // #103: a Point Set's points (index in the effect's Point Set table), read like a Field.
         auto pointSet = -1;
         if (!integer(plane, "pointSet", pointSet) || pointSet < 0 || pointSet > 255) return false;
-        output.field = static_cast<std::int32_t>(liberafx::kPointSetTopologySource) + pointSet;
+        output.field = static_cast<std::int32_t>(liberafx::kLbPointSetTopologySource) + pointSet;
     }
     if (output.particles && !parseTopology(plane, output.topology, output.program)) return false;
     auto ribbonMode = godot::String{};

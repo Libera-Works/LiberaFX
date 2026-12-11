@@ -71,26 +71,26 @@ int main()
     cursor.reset();
     require(!cursor.hasProgram() && cursor.validate(playback) == SequenceResult::Resync);
 
-    auto control = std::array<std::uint8_t, headerBytes + 2>{};
+    auto control = std::array<std::uint8_t, kLbHeaderBytes + 2>{};
     std::memcpy(control.data(), "LFXP", 4);
     put(control.data() + 4, 1, 2);
     put(control.data() + 6, 4, 2);
     put(control.data() + 44, 2, 4);
-    std::memcpy(control.data() + headerBytes, "{}", 2);
+    std::memcpy(control.data() + kLbHeaderBytes, "{}", 2);
     require(decodeFrame(control.data(), control.size(), frame) == DecodeResult::Ok);
     require(frame.kind == Kind::Control && cursor.commit(frame) == SequenceResult::Resync &&
             !cursor.hasProgram());
     put(control.data() + 8, 1, 8);
     require(decodeFrame(control.data(), control.size(), frame) == DecodeResult::InvalidFrame);
     put(control.data() + 8, 0, 8);
-    control[headerBytes] = 0xff;
+    control[kLbHeaderBytes] = 0xff;
     require(decodeFrame(control.data(), control.size(), frame) == DecodeResult::InvalidFrame);
-    auto scene = std::vector<std::uint8_t>(headerBytes + maxErrorBytes + 1, ' ');
-    std::memset(scene.data(), 0, headerBytes);
+    auto scene = std::vector<std::uint8_t>(kLbHeaderBytes + kLbMaxErrorBytes + 1, ' ');
+    std::memset(scene.data(), 0, kLbHeaderBytes);
     std::memcpy(scene.data(), "LFXP", 4);
     put(scene.data() + 4, 1, 2);
     put(scene.data() + 6, 5, 2);
-    put(scene.data() + 44, maxErrorBytes + 1, 4);
+    put(scene.data() + 44, kLbMaxErrorBytes + 1, 4);
     require(decodeFrame(scene.data(), scene.size(), frame) == DecodeResult::Ok &&
         frame.kind == Kind::Scene && cursor.commit(frame) == SequenceResult::Resync);
     put(scene.data() + 6, 4, 2);
@@ -134,16 +134,16 @@ int main()
     put(bytes.data() + 6, 2, 2);
     require(decodeFrame(bytes.data(), bytes.size(), frame) == DecodeResult::InvalidFrame);
     put(bytes.data() + 44, 0, 4);
-    require(decodeFrame(bytes.data(), headerBytes, frame) == DecodeResult::Ok);
+    require(decodeFrame(bytes.data(), kLbHeaderBytes, frame) == DecodeResult::Ok);
     put(bytes.data() + 6, 3, 2);
     put(bytes.data() + 44, 4, 4);
     bytes[48] = 0xc0;
     require(decodeFrame(bytes.data(), bytes.size(), frame) == DecodeResult::InvalidFrame);
-    auto largeError = std::array<std::uint8_t, headerBytes + maxErrorBytes + 1>{};
+    auto largeError = std::array<std::uint8_t, kLbHeaderBytes + kLbMaxErrorBytes + 1>{};
     std::memcpy(largeError.data(), "LFXP", 4);
     put(largeError.data() + 4, 1, 2);
     put(largeError.data() + 6, 3, 2);
-    put(largeError.data() + 44, maxErrorBytes + 1, 4);
+    put(largeError.data() + 44, kLbMaxErrorBytes + 1, 4);
     require(decodeFrame(largeError.data(), largeError.size(), frame) == DecodeResult::InvalidFrame);
     put(bytes.data() + 6, 1, 2);
     put(bytes.data() + 16, 1, 8);

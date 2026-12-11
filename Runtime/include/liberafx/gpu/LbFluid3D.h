@@ -53,7 +53,7 @@ enum class Fluid3DField : std::int32_t {
     None = -1, Velocity, VelocityScratch, State, StateScratch, Divergence, Pressure, PressureScratch, Published
 };
 // Published holds two float4 per cell (field, then heat at offset cells); the others one.
-inline constexpr std::int32_t fluid3DFieldCount = 8;
+inline constexpr std::int32_t kLbFluid3DFieldCount = 8;
 
 enum class Fluid3DPass {
     Clear, InitializeWater, AdvectVelocity, ApplyForces, Divergence, Jacobi, ProjectVelocity, AdvectState, Publish, Output,
@@ -89,9 +89,9 @@ struct alignas(16) Fluid3DConstants {
 static_assert(sizeof(Fluid3DConstants) == 68 * 4, "Fluid3D constants are 9 float4 and two float4x4.");
 
 // The 256 MiB owned-buffer budget at 144 bytes per cell (Fluid3DCompiler.MaximumCells).
-inline constexpr std::uint32_t fluid3DMaximumCells = 256u * 1024u * 1024u / 144u; // 1864135
-inline constexpr std::uint32_t fluid3DNodeVectors = 8 * 4 + 4;
-using Fluid3DNodes = std::array<std::array<float, 4>, fluid3DNodeVectors>;
+inline constexpr std::uint32_t kLbFluid3DMaximumCells = 256u * 1024u * 1024u / 144u; // 1864135
+inline constexpr std::uint32_t kLbFluid3DNodeVectors = 8 * 4 + 4;
+using Fluid3DNodes = std::array<std::array<float, 4>, kLbFluid3DNodeVectors>;
 
 inline auto fluid3DCellCount(const Fluid3DSettings& s) noexcept -> std::uint64_t
 {
@@ -120,7 +120,7 @@ inline auto validFluid3DSettings(const Fluid3DSettings& s) noexcept -> bool
     }
     const auto size = [](std::uint32_t n) { return n >= 8 && n <= 256; };
     return s.version == 1 && s.model <= 2 && size(s.width) && size(s.height) && size(s.depth) &&
-        fluid3DCellCount(s) <= fluid3DMaximumCells &&
+        fluid3DCellCount(s) <= kLbFluid3DMaximumCells &&
         s.pressureIterations >= 1 && s.pressureIterations <= 128 && s.maximumSubsteps >= 1 && s.maximumSubsteps <= 64 &&
         range(s.maximumStep, .0001f, .05f) && range(s.domainWidth, .001f, 10000) && range(s.domainHeight, .001f, 10000) &&
         range(s.domainDepth, .001f, 10000) && range(s.velocityDissipation, 0, 100) && range(s.densityDissipation, 0, 100) &&

@@ -131,7 +131,7 @@ auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Dr
             return reader.fail(where, "the Field or Point Set index must be 0..255");
         // #103: a Point Set source reads like a Field, past the Field indices.
         definition.field = static_cast<std::int32_t>(index) +
-            (source == "pointSet" ? static_cast<std::int32_t>(kPointSetTopologySource) : 0);
+            (source == "pointSet" ? static_cast<std::int32_t>(kLbPointSetTopologySource) : 0);
     }
     if (definition.particles && !topology(reader, plane, where, definition)) return false;
     const auto mode = plane["ribbonMode"];

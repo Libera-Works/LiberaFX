@@ -28,7 +28,7 @@ enum TopologyKernel : std::uint32_t { Trail, Neighbors, Seed, Relax, Build, Args
 constexpr auto maxImageWidth = 4096u;
 // One mesh holds this many quads; the MultiMesh instance picks the chunk (no per-vertex buffers).
 constexpr auto chunkQuads = 1024u;
-constexpr auto chunkVertices = chunkQuads * 6u;
+constexpr auto kLbChunkVertices = chunkQuads * 6u;
 
 constexpr auto topologyMaterialSource =
 #include "Shaders/LgpkTopology.gdshader.inc"
@@ -64,7 +64,7 @@ auto materialShader(bool additive) -> Ref<Shader>
     shader.instantiate();
     shader->set_code(String("shader_type spatial;\n"
         "render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, depth_test_disabled, ") +
-        (additive ? "blend_add;\n" : "blend_mix;\n") + liberafx::gpu::shaders::gpuTopologyStrip + topologyMaterialSource);
+        (additive ? "blend_add;\n" : "blend_mix;\n") + liberafx::gpu::shaders::kLbGpuTopologyStrip + topologyMaterialSource);
     return shader;
 }
 
@@ -91,8 +91,8 @@ void putFloats(std::uint8_t* bytes, std::initializer_list<float> values)
 auto GpuTopologyPipelines::create(RenderingDevice& device, String& error) -> Result
 {
     using namespace liberafx::gpu::shaders;
-    const char* sources[] = {gpuTopologyTrail, gpuTopologyNeighbors, gpuTopologySeed, gpuTopologyRelax, gpuTopologyBuild,
-        gpuTopologyArgs, gpuTopologyPublish};
+    const char* sources[] = {kLbGpuTopologyTrail, kLbGpuTopologyNeighbors, kLbGpuTopologySeed, kLbGpuTopologyRelax, kLbGpuTopologyBuild,
+        kLbGpuTopologyArgs, kLbGpuTopologyPublish};
     const char* names[] = {"LiberaFX GPU topology Trail", "LiberaFX GPU topology Neighbors", "LiberaFX GPU topology Seed",
         "LiberaFX GPU topology Relax", "LiberaFX GPU topology Build", "LiberaFX GPU topology Args", "LiberaFX GPU topology Publish"};
     for (auto index = 0u; index < count; ++index)
@@ -292,7 +292,7 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
         topology.material->set_shader_parameter("topology_segment_capacity", static_cast<int>(topology.pointCapacity));
         topology.material->set_shader_parameter("topology_planes", static_cast<int>(draw.planes()));
         topology.material->set_shader_parameter("topology_steps", static_cast<int>(steps));
-        topology.material->set_shader_parameter("topology_chunk_vertices", static_cast<int>(chunkVertices));
+        topology.material->set_shader_parameter("topology_chunk_vertices", static_cast<int>(kLbChunkVertices));
         topology.material->set_shader_parameter("topology_facing", draw.cameraFacing && !draw.crossRibbon);
         topology.material->set_shader_parameter("topology_up", Vector3(draw.up[0], draw.up[1], draw.up[2]));
         // Point widths are Size.x x Width in simulation units; as Unreal and Unity, a strip is as wide as
@@ -300,8 +300,8 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
         topology.material->set_shader_parameter("topology_width_to_host", 2.0f * draw.sizeScale);
         if (draw.texture.is_valid()) topology.material->set_shader_parameter("topology_texture", draw.texture);
         auto vertices = PackedVector3Array{};
-        vertices.resize(chunkVertices);
-        for (auto vertex = 0u; vertex < chunkVertices; ++vertex) vertices.set(vertex, Vector3(static_cast<float>(vertex), 0, 0));
+        vertices.resize(kLbChunkVertices);
+        for (auto vertex = 0u; vertex < kLbChunkVertices; ++vertex) vertices.set(vertex, Vector3(static_cast<float>(vertex), 0, 0));
         auto arrays = Array{};
         arrays.resize(Mesh::ARRAY_MAX);
         arrays[Mesh::ARRAY_VERTEX] = vertices;

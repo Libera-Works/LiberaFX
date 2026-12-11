@@ -68,16 +68,16 @@ bool makeFluid(const Matrix &domainToWorld, const double boxMin[3], const double
     auto total = std::int64_t{1};
     for (auto k = 0; k < 3; ++k)
     {
-        if (dims[k] < 1 || dims[k] > kMaxFluidAxisCells || !std::isfinite(boxMin[k]) || !std::isfinite(boxSize[k]) ||
+        if (dims[k] < 1 || dims[k] > kLbMaxFluidAxisCells || !std::isfinite(boxMin[k]) || !std::isfinite(boxSize[k]) ||
             boxSize[k] <= 0)
             return false;
         total *= dims[k];
     }
-    if (total > kMaxFluidCells || (total > 0 && !cells)) return false;
+    if (total > kLbMaxFluidCells || (total > 0 && !cells)) return false;
     for (const auto value : domainToWorld)
         if (!std::isfinite(value)) return false;
     // Grid coordinates -> domain metres -> world.
-    auto gridToDomain = kIdentity;
+    auto gridToDomain = kLbIdentity;
     for (auto k = 0; k < 3; ++k)
     {
         gridToDomain[k * 4 + k] = boxSize[k] / dims[k];
@@ -105,7 +105,7 @@ bool makeFluid(const Matrix &domainToWorld, const double boxMin[3], const double
 void bindFluids(const Definition &definition, const std::vector<std::shared_ptr<const Fluid>> &fluids, std::uintptr_t instance,
                 Binding &binding)
 {
-    const auto limit = std::min<std::uint32_t>(definition.maxSources, kMaxFluidsPerField);
+    const auto limit = std::min<std::uint32_t>(definition.maxSources, kLbMaxFluidsPerField);
     for (const auto &fluid : fluids)
     {
         if (definition.excludeSelf && fluid->instance == instance) continue;

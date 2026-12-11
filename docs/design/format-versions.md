@@ -31,16 +31,16 @@ Status: rule in force, 2026-12-10. It applies to every file, package and binary 
 | Topology settings JSON on nodes (`version` + `kind`) | `FormatVersions.ParticleTopology` | — |
 | Material slot schema JSON on render nodes | `FormatVersions.MaterialSchema` | — |
 | Inspector plugin preferences | `FormatVersions.InspectorPreferences` | — |
-| Spawnable package (`packageVersion`) | `FormatVersions.SpawnablePackage` | `formatVersions::spawnablePackage` |
-| LFXP container header | `FormatVersions.SpawnablePackageBinary` | `formatVersions::spawnablePackageBinary` |
-| VFX bytecode (LFXB header) | `FormatVersions.VfxProgram` | `formatVersions::vfxProgram` |
-| CPU particle package payload | `FormatVersions.CpuParticlePackage` | `formatVersions::cpuParticlePackage` |
-| CPU particle render configuration (`cpuParticleVersion`) | `FormatVersions.CpuParticleRenderConfiguration` | `formatVersions::cpuParticleRenderConfiguration` |
-| GPU program metadata (`version`) | `FormatVersions.GpuMetadata` | `formatVersions::gpuMetadata` |
-| GPU renderer bindings (`rendererBindingsVersion`) | `FormatVersions.GpuRendererBindings` | `formatVersions::gpuRendererBindings` |
-| GPU executable payload (`{"version":1,"programs":[…]}`) | `FormatVersions.GpuExecutablePayload` | `formatVersions::gpuExecutablePayload` |
-| LGPK register packet header | `FormatVersions.GpuPacket` | `formatVersions::gpuPacket` |
-| LFBK baked data (`.lfxbake`) | `FormatVersions.BakedData` | `formatVersions::bakedData` |
+| Spawnable package (`packageVersion`) | `FormatVersions.SpawnablePackage` | `formatVersions::kLbSpawnablePackage` |
+| LFXP container header | `FormatVersions.SpawnablePackageBinary` | `formatVersions::kLbSpawnablePackageBinary` |
+| VFX bytecode (LFXB header) | `FormatVersions.VfxProgram` | `formatVersions::kLbVfxProgram` |
+| CPU particle package payload | `FormatVersions.CpuParticlePackage` | `formatVersions::kLbCpuParticlePackage` |
+| CPU particle render configuration (`cpuParticleVersion`) | `FormatVersions.CpuParticleRenderConfiguration` | `formatVersions::kLbCpuParticleRenderConfiguration` |
+| GPU program metadata (`version`) | `FormatVersions.GpuMetadata` | `formatVersions::kLbGpuMetadata` |
+| GPU renderer bindings (`rendererBindingsVersion`) | `FormatVersions.GpuRendererBindings` | `formatVersions::kLbGpuRendererBindings` |
+| GPU executable payload (`{"version":1,"programs":[…]}`) | `FormatVersions.GpuExecutablePayload` | `formatVersions::kLbGpuExecutablePayload` |
+| LGPK register packet header | `FormatVersions.GpuPacket` | `formatVersions::kLbGpuPacket` |
+| LFBK baked data (`.lfxbake`) | `FormatVersions.BakedData` | `formatVersions::kLbBakedData` |
 
 Some sub-tables and side formats carry their own version 1:
 

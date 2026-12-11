@@ -10,7 +10,7 @@ namespace liberafx {
 
 struct ProfileMeasurement final {
     ProfileEvent event = ProfileEvent::Evaluate;
-    std::uint32_t nodeIndex = noProfileNode;
+    std::uint32_t nodeIndex = kLbNoProfileNode;
     std::uint64_t calls = 0;
     std::uint64_t inclusiveNs = 0;
     std::uint64_t exclusiveNs = 0;
@@ -99,7 +99,7 @@ public:
         lock(counter);
         auto& measurement = counter.measurement;
         measurement.event = entry.event;
-        measurement.nodeIndex = entry.event == ProfileEvent::Node ? entry.nodeIndex : noProfileNode;
+        measurement.nodeIndex = entry.event == ProfileEvent::Node ? entry.nodeIndex : kLbNoProfileNode;
         if (measurement.calls == 0 || inclusive < measurement.minNs) measurement.minNs = inclusive;
         if (inclusive > measurement.maxNs) measurement.maxNs = inclusive;
         ++measurement.calls;
@@ -112,7 +112,7 @@ private:
     struct Entry final {
         ProfileRecorder* recorder = nullptr;
         ProfileEvent event = ProfileEvent::Evaluate;
-        std::uint32_t nodeIndex = noProfileNode;
+        std::uint32_t nodeIndex = kLbNoProfileNode;
         std::size_t index = 0;
         std::uint64_t start = 0;
         std::uint64_t children = 0;

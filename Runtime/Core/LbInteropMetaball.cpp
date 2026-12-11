@@ -51,8 +51,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_metaball_build(
 LiberaResult LIBERA_INTEROP_CALL libera_metaball_tri_table(int32_t* table, uint32_t capacity)
 {
     if (!table) return LIBERA_INVALID_ARGUMENT;
-    if (capacity < liberafx::metaball::kTriTableSize) return LIBERA_INSUFFICIENT_WORK;
+    if (capacity < liberafx::metaball::kLbTriTableSize) return LIBERA_INSUFFICIENT_WORK;
     const auto* source = liberafx::metaball::TriTable();
-    for (auto i = std::size_t{}; i < liberafx::metaball::kTriTableSize; ++i) table[i] = static_cast<int32_t>(source[i]);
+    for (auto i = std::size_t{}; i < liberafx::metaball::kLbTriTableSize; ++i) table[i] = static_cast<int32_t>(source[i]);
     return LIBERA_OK;
 }

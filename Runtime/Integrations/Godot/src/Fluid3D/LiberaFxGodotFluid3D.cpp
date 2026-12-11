@@ -33,7 +33,7 @@ auto fail(String& target, const String& message, Result result = Result::NotRead
 auto storageBytes(const liberafx::gpu::Fluid3DSettings& settings) -> std::uint64_t
 {
     // Seven one-vector grids and the two-vector Published grid.
-    return liberafx::gpu::fluid3DCellCount(settings) * 16 * (liberafx::gpu::fluid3DFieldCount + 1);
+    return liberafx::gpu::fluid3DCellCount(settings) * 16 * (liberafx::gpu::kLbFluid3DFieldCount + 1);
 }
 
 struct VolumeState final {
@@ -96,7 +96,7 @@ struct PackageFluid3DRenderer::Impl {
         collect.tags = program.fieldTags;
         collect.cell = program.fieldCell;
         const auto result = bridge->allocate(program.settings, state->plan, collect, state->resources, detail);
-        if (result == fluid3d::droppedByPool)
+        if (result == fluid3d::kLbDroppedByPool)
         {
             if (!reportedDrop)
                 UtilityFunctions::push_warning("LIBERA FX: a Fluid 3D volume was dropped: ", detail, ". Raise fluidMemoryMiB or use smaller grids.");

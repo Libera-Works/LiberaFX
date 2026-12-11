@@ -371,8 +371,8 @@ bool ULiberaGpuEffectAsset::ImportBundleInternal(const FString& json, FString& e
         !(*metadata)->TryGetBoolField(TEXT("runtimeExecuted"), metadataExecuted) || metadataExecuted ||
         !(*metadata)->TryGetArrayField(TEXT("flow"), flowJson) ||
         !(*metadata)->TryGetArrayField(TEXT("resources"), resourcesJson) ||
-        kernelJson->Num() > 64 || textureJson->Num() > int32(liberafx::gpu::kGpuMaxFlowResources) || flowJson->Num() > 128 ||
-        resourcesJson->Num() > int32(liberafx::gpu::kGpuMaxFlowResources))
+        kernelJson->Num() > 64 || textureJson->Num() > int32(liberafx::gpu::kLbGpuMaxFlowResources) || flowJson->Num() > 128 ||
+        resourcesJson->Num() > int32(liberafx::gpu::kLbGpuMaxFlowResources))
     {
         error = TEXT("Invalid GPU bundle metadata.");
         return false;

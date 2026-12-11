@@ -58,7 +58,7 @@ FVector4f LiberaGpuRenderProjection(const FVector4d& hostProjection, const liber
     auto fallback = liberafx::CoordinateBasis{};
     fallback.unitsPerMetre = unitsPerMetre > 0 ? unitsPerMetre : 1;
     if (liberafx::renderProjectionFromHost(basis ? *basis : fallback, host, effect) != liberafx::Result::Ok)
-        FMemory::Memcpy(effect, liberafx::defaultRenderProjection, sizeof(effect));
+        FMemory::Memcpy(effect, liberafx::kLbDefaultRenderProjection, sizeof(effect));
     return FVector4f(float(effect[0]), float(effect[1]), float(effect[2]), float(effect[3]));
 }
 

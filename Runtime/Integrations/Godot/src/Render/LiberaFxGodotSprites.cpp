@@ -211,7 +211,7 @@ auto proceduralCpuShader(bool additive) -> godot::Ref<godot::Shader>
     auto& shader = proceduralCpuShaders[additive ? 1 : 0];
     if (shader.is_null())
     {
-        shader = make(mode(additive) + includeText() + godot::String(procedural_shader::material) + R"(
+        shader = make(mode(additive) + includeText() + godot::String(procedural_shader::kLbMaterial) + R"(
 uniform sampler2D particle_material_values : filter_nearest, repeat_disable;
 uniform int particle_source_count = 1;
 vec4 particle_value(int index, int block) {
@@ -239,7 +239,7 @@ auto proceduralModelShader(bool additive, bool doubleSided) -> godot::Ref<godot:
     {
         const auto header = godot::String("shader_type spatial;\nrender_mode unshaded, shadows_disabled, depth_draw_never, ") +
             (additive ? "blend_add, " : "blend_mix, ") + (doubleSided ? "cull_disabled;\n" : "cull_back;\n");
-        shader = make(header + godot::String(procedural_shader::material) + R"(
+        shader = make(header + godot::String(procedural_shader::kLbMaterial) + R"(
 varying flat vec4 libera_color;
 void vertex() { libera_color = INSTANCE_CUSTOM; }
 void fragment() {
@@ -256,18 +256,18 @@ void fragment() {
 
 auto channelRows(std::uint32_t count) -> std::uint32_t
 {
-    return std::max(1u, (count + instancesPerRow - 1u) / instancesPerRow);
+    return std::max(1u, (count + kLbInstancesPerRow - 1u) / kLbInstancesPerRow);
 }
 
 auto uploadChannels(const float* values, std::uint32_t count, godot::PackedByteArray& scratch,
     godot::Ref<godot::ImageTexture>& texture) -> bool
 {
-    constexpr auto width = static_cast<std::int32_t>(instancesPerRow * 4u);
+    constexpr auto width = static_cast<std::int32_t>(kLbInstancesPerRow * 4u);
     const auto height = static_cast<std::int32_t>(channelRows(count));
     if (height > 16384) return false;
     const auto bytes = static_cast<std::int64_t>(width) * height * 16;
     if (scratch.size() != bytes && scratch.resize(bytes) != godot::OK) return false;
-    const auto used = static_cast<std::size_t>(count) * channelFloats * sizeof(float);
+    const auto used = static_cast<std::size_t>(count) * kLbChannelFloats * sizeof(float);
     if (used) std::memcpy(scratch.ptrw(), values, used);
     std::memset(scratch.ptrw() + used, 0, static_cast<std::size_t>(bytes) - used);
     const auto image = godot::Image::create_from_data(width, height, false, godot::Image::FORMAT_RGBAF, scratch);

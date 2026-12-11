@@ -10,7 +10,7 @@ using namespace vfx_runtime_detail;
 auto Instance::bindValue(const std::uint8_t nodeId[16],
                          ValueHandle &out) const noexcept -> Result {
   auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind,
-                                   noProfileNode, profiling_.accessors);
+                                   kLbNoProfileNode, profiling_.accessors);
   if (program_ == nullptr || nodeId == nullptr) {
     return Result::InvalidArgument;
   }
@@ -19,7 +19,7 @@ auto Instance::bindValue(const std::uint8_t nodeId[16],
                     nodeId, 16) == 0) {
       auto node = instruction(program_->bytes_, program_->version_, index);
       auto width = node[17];
-      if (node[16] == customSignalOpcode) {
+      if (node[16] == kLbCustomSignalOpcode) {
         return Result::InvalidValueType;
       }
       out = {program_, generation_, program_->generation_, index,
@@ -34,7 +34,7 @@ auto Instance::bindParameter(const std::uint8_t nodeId[16],
                              std::uint8_t inputSlot, std::uint8_t component,
                              ParameterHandle &out) const noexcept -> Result {
   auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind,
-                                   noProfileNode, profiling_.accessors);
+                                   kLbNoProfileNode, profiling_.accessors);
   if (program_ == nullptr || nodeId == nullptr) {
     return Result::InvalidArgument;
   }
@@ -43,8 +43,8 @@ auto Instance::bindParameter(const std::uint8_t nodeId[16],
                     nodeId, 16) == 0) {
       auto current = instruction(program_->bytes_, program_->version_, index);
       auto laneCount = std::uint8_t{0};
-      if ((current[16] == customParameterOpcode ||
-                                      current[16] == customSignalOpcode)) {
+      if ((current[16] == kLbCustomParameterOpcode ||
+                                      current[16] == kLbCustomSignalOpcode)) {
         laneCount =
             inputSlot < current[18]
                 ? program_->bindings_[index].descriptor->inputWidths[inputSlot]
@@ -53,7 +53,7 @@ auto Instance::bindParameter(const std::uint8_t nodeId[16],
         auto opcode = current[16];
         auto width = current[17];
         if (inputSlot == 0) {
-          if (opcode == enumValueOpcode) {
+          if (opcode == kLbEnumValueOpcode) {
             laneCount = 1;
           }
           if (opcode == 1 || (opcode >= 7 && opcode <= 10) ||
@@ -63,18 +63,18 @@ auto Instance::bindParameter(const std::uint8_t nodeId[16],
             laneCount = 1;
           } else if (opcode >= 35 && opcode <= 37) {
             laneCount = width;
-          } else if (opcode == int32Opcode ||
-                     (opcode >= int32AddOpcode &&
-                      opcode <= int32DivideOpcode) ||
-                     opcode == floatToInt32Opcode ||
-                     opcode == int32ToFloatOpcode) {
+          } else if (opcode == kLbInt32Opcode ||
+                     (opcode >= kLbInt32AddOpcode &&
+                      opcode <= kLbInt32DivideOpcode) ||
+                     opcode == kLbFloatToInt32Opcode ||
+                     opcode == kLbInt32ToFloatOpcode) {
             laneCount = 1;
           }
         } else if ((opcode >= 3 && opcode <= 6) ||
                    (opcode >= 11 && opcode <= 22)) {
           laneCount = width;
-        } else if (inputSlot == 1 && opcode >= int32AddOpcode &&
-                   opcode <= int32DivideOpcode) {
+        } else if (inputSlot == 1 && opcode >= kLbInt32AddOpcode &&
+                   opcode <= kLbInt32DivideOpcode) {
           laneCount = 1;
         }
       }
@@ -133,7 +133,7 @@ auto Instance::defaultParameter(const Program &program,
 auto Instance::bindSignal(const std::uint8_t nodeId[16],
                           SignalHandle &out) const noexcept -> Result {
   auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind,
-                                   noProfileNode, profiling_.accessors);
+                                   kLbNoProfileNode, profiling_.accessors);
   if (program_ == nullptr || nodeId == nullptr) {
     return Result::InvalidArgument;
   }
@@ -141,7 +141,7 @@ auto Instance::bindSignal(const std::uint8_t nodeId[16],
     if (std::memcmp(instruction(program_->bytes_, program_->version_, index),
                     nodeId, 16) == 0) {
       if (instruction(program_->bytes_, program_->version_, index)[16] !=
-          customSignalOpcode) {
+          kLbCustomSignalOpcode) {
         return Result::InvalidValueType;
       }
       out = {program_, generation_, program_->generation_, index};
@@ -169,7 +169,7 @@ auto Instance::value(const ValueHandle &handle, double out[4]) const noexcept
   }
   auto node =
       instruction(program_->bytes_, program_->version_, handle.nodeIndex);
-  if ((node[16] == customSignalOpcode) ||
+  if ((node[16] == kLbCustomSignalOpcode) ||
       handle.componentCount != node[17]) {
     return Result::InvalidHandle;
   }
@@ -221,7 +221,7 @@ auto Instance::parameter(const ParameterHandle &handle,
   auto node =
       instruction(program_->bytes_, program_->version_, handle.nodeIndex);
   auto valid = false;
-  if ((node[16] == customParameterOpcode || node[16] == customSignalOpcode)) {
+  if ((node[16] == kLbCustomParameterOpcode || node[16] == kLbCustomSignalOpcode)) {
     auto descriptor = program_->bindings_[handle.nodeIndex].descriptor;
     valid = descriptor != nullptr && handle.inputSlot < node[18] &&
             handle.component < descriptor->inputWidths[handle.inputSlot];
@@ -230,7 +230,7 @@ auto Instance::parameter(const ParameterHandle &handle,
     auto width = node[17];
     auto laneCount = 0u;
     if (handle.inputSlot == 0) {
-      if (opcode == enumValueOpcode) {
+      if (opcode == kLbEnumValueOpcode) {
         laneCount = 1;
       }
       if (opcode == 1 || (opcode >= 7 && opcode <= 10) ||
@@ -240,15 +240,15 @@ auto Instance::parameter(const ParameterHandle &handle,
         laneCount = 1;
       } else if (opcode >= 35 && opcode <= 37) {
         laneCount = width;
-      } else if (opcode == int32Opcode ||
-                 (opcode >= int32AddOpcode && opcode <= int32DivideOpcode) ||
-                 opcode == floatToInt32Opcode || opcode == int32ToFloatOpcode) {
+      } else if (opcode == kLbInt32Opcode ||
+                 (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode) ||
+                 opcode == kLbFloatToInt32Opcode || opcode == kLbInt32ToFloatOpcode) {
         laneCount = 1;
       }
     } else if (handle.inputSlot == 1 &&
                ((opcode >= 3 && opcode <= 6) ||
                 (opcode >= 11 && opcode <= 22) ||
-                (opcode >= int32AddOpcode && opcode <= int32DivideOpcode))) {
+                (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode))) {
       laneCount = width;
     }
     valid = handle.inputSlot <= 1 && handle.component < laneCount;
@@ -256,8 +256,8 @@ auto Instance::parameter(const ParameterHandle &handle,
   if (!valid) {
     return Result::InvalidHandle;
   }
-  if ((node[16] == customParameterOpcode ||
-                                         node[16] == customSignalOpcode)) {
+  if ((node[16] == kLbCustomParameterOpcode ||
+                                         node[16] == kLbCustomSignalOpcode)) {
     out = defaults_ == nullptr
               ? readDouble(node + 80 + handle.inputSlot * 32 +
                            handle.component * 8)
@@ -298,18 +298,18 @@ auto Instance::setParameter(const ParameterHandle &handle,
   if (handle.inputSlot < 4 &&
       valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
                       handle.nodeIndex)[2 + handle.inputSlot] ==
-          valueTypeInt32 &&
+          kLbValueTypeInt32 &&
       !validInt32(value)) {
     return Result::InvalidValueType;
   }
-  if (node[16] == enumValueOpcode &&
+  if (node[16] == kLbEnumValueOpcode &&
       (handle.inputSlot != 0 || handle.component != 0 ||
        std::trunc(value) != value ||
        value < std::numeric_limits<std::int32_t>::min() ||
        value > std::numeric_limits<std::int32_t>::max())) {
     return Result::InvalidValueType;
   }
-  if ((node[16] == customParameterOpcode || node[16] == customSignalOpcode)) {
+  if ((node[16] == kLbCustomParameterOpcode || node[16] == kLbCustomSignalOpcode)) {
     auto descriptor = program_->bindings_[handle.nodeIndex].descriptor;
     if (descriptor == nullptr || handle.inputSlot >= node[18] ||
         handle.component >= descriptor->inputWidths[handle.inputSlot]) {
@@ -326,7 +326,7 @@ auto Instance::setParameter(const ParameterHandle &handle,
     auto width = node[17];
     auto laneCount = 0u;
     if (handle.inputSlot == 0) {
-      if (opcode == enumValueOpcode) {
+      if (opcode == kLbEnumValueOpcode) {
         laneCount = 1;
       }
       if (opcode == 1 || (opcode >= 7 && opcode <= 10) ||
@@ -336,15 +336,15 @@ auto Instance::setParameter(const ParameterHandle &handle,
         laneCount = 1;
       } else if (opcode >= 35 && opcode <= 37) {
         laneCount = width;
-      } else if (opcode == int32Opcode ||
-                 (opcode >= int32AddOpcode && opcode <= int32DivideOpcode) ||
-                 opcode == floatToInt32Opcode || opcode == int32ToFloatOpcode) {
+      } else if (opcode == kLbInt32Opcode ||
+                 (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode) ||
+                 opcode == kLbFloatToInt32Opcode || opcode == kLbInt32ToFloatOpcode) {
         laneCount = 1;
       }
     } else if (handle.inputSlot == 1 &&
                ((opcode >= 3 && opcode <= 6) ||
                 (opcode >= 11 && opcode <= 22) ||
-                (opcode >= int32AddOpcode && opcode <= int32DivideOpcode))) {
+                (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode))) {
       laneCount = width;
     }
     if (handle.inputSlot > 1 || handle.component >= laneCount) {
@@ -370,7 +370,7 @@ auto Instance::setParameterInt32(const ParameterHandle &handle,
   }
   auto type = valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
                               handle.nodeIndex)[2 + handle.inputSlot];
-  if (type != valueTypeInt32 && type != valueTypeEnum) {
+  if (type != kLbValueTypeInt32 && type != kLbValueTypeEnum) {
     return Result::InvalidValueType;
   }
   return setParameter(handle, static_cast<double>(value));
@@ -380,7 +380,7 @@ auto Instance::setParameter(const std::uint8_t nodeId[16],
                             std::uint8_t inputSlot, std::uint8_t component,
                             double value) noexcept -> Result {
   auto profileScope = ProfileScope(profiling_, ProfileEvent::WriteParameter,
-                                   noProfileNode, profiling_.accessors);
+                                   kLbNoProfileNode, profiling_.accessors);
   if (dispatching_) {
     return Result::Busy;
   }
@@ -401,11 +401,11 @@ auto Instance::setParameter(const std::uint8_t nodeId[16],
     }
     auto opcode = current[16];
     if (valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
-                        index)[2 + inputSlot] == valueTypeInt32 &&
+                        index)[2 + inputSlot] == kLbValueTypeInt32 &&
         !validInt32(value)) {
       return Result::InvalidValueType;
     }
-    if ((opcode == customParameterOpcode || opcode == customSignalOpcode)) {
+    if ((opcode == kLbCustomParameterOpcode || opcode == kLbCustomSignalOpcode)) {
       if (inputSlot >= current[18] || component >= 4) {
         return Result::InvalidValueType;
       }
@@ -433,15 +433,15 @@ auto Instance::setParameter(const std::uint8_t nodeId[16],
         laneCount = 1;
       } else if (opcode >= 35 && opcode <= 37) {
         laneCount = width;
-      } else if (opcode == int32Opcode ||
-                 (opcode >= int32AddOpcode && opcode <= int32DivideOpcode) ||
-                 opcode == floatToInt32Opcode || opcode == int32ToFloatOpcode) {
+      } else if (opcode == kLbInt32Opcode ||
+                 (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode) ||
+                 opcode == kLbFloatToInt32Opcode || opcode == kLbInt32ToFloatOpcode) {
         laneCount = 1;
       }
     } else if ((opcode >= 3 && opcode <= 6) || (opcode >= 11 && opcode <= 22)) {
       laneCount = width;
-    } else if (inputSlot == 1 && opcode >= int32AddOpcode &&
-               opcode <= int32DivideOpcode) {
+    } else if (inputSlot == 1 && opcode >= kLbInt32AddOpcode &&
+               opcode <= kLbInt32DivideOpcode) {
       laneCount = 1;
     }
     if (component >= laneCount) {
@@ -484,7 +484,7 @@ auto Instance::valueComponents(const std::uint8_t nodeId[16], double out[4],
                                std::uint8_t &componentCount) const noexcept
     -> Result {
   auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadValue,
-                                   noProfileNode, profiling_.accessors);
+                                   kLbNoProfileNode, profiling_.accessors);
   if (nodeId == nullptr || out == nullptr) {
     return Result::InvalidArgument;
   }
@@ -496,7 +496,7 @@ auto Instance::valueComponents(const std::uint8_t nodeId[16], double out[4],
     auto current = instruction(program_->bytes_, program_->version_, index);
     if (std::memcmp(current, nodeId, 16) == 0) {
       auto width = current[17];
-      if (current[16] == customSignalOpcode) {
+      if (current[16] == kLbCustomSignalOpcode) {
         return Result::InvalidValueType;
       }
       for (auto lane = 0u; lane < width; ++lane) {
@@ -527,11 +527,11 @@ auto Instance::setUnconnectedParameter(const std::uint8_t nodeId[16],
   auto current =
       instruction(program_->bytes_, program_->version_, handle.nodeIndex);
   auto offset =
-      (current[16] == customParameterOpcode ||
-                                    current[16] == customSignalOpcode)
+      (current[16] == kLbCustomParameterOpcode ||
+                                    current[16] == kLbCustomSignalOpcode)
           ? 48 + inputSlot * 8
           : 24 + inputSlot * 4;
-  if (read32(current + offset) != noInput) {
+  if (read32(current + offset) != kLbNoInput) {
     return Result::InvalidValueType;
   }
   return setParameter(handle, value);

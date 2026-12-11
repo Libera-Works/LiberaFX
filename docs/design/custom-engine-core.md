@@ -13,6 +13,8 @@ the Unreal, Unity and Godot adapters each re-implement moves into Core, reachabl
 - Every new C ABI struct that may grow starts with `uint32_t structSize` (set by the caller to `sizeof`); Core
   writes only the fields that fit, so a host built against an older, shorter struct keeps working. C++ uses the same
   struct where a struct is shared (decided 2026-12-11: one flat versioned POD per description, C++ and C ABI alike).
+- Namespace-scope constants and variables in headers carry the `kLb` prefix (decided 2026-12-11), so including
+  Core headers into an engine never brings bare names such as `epsilon` or `version` into its namespaces.
 - `LIBERAFX_CXX_STANDARD=20` builds Core and its tests as C++20, the way the Unreal plugin compiles it. Both 17 and 20
   must stay green.
 

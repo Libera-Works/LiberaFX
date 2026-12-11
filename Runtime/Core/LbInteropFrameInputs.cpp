@@ -24,7 +24,7 @@ auto viewName(const uint8_t* view, uint64_t length, std::string_view& out) -> bo
 {
     if (length > 256 || (length && !view)) return false;
     out = length ? std::string_view(reinterpret_cast<const char*>(view), static_cast<std::size_t>(length))
-                 : std::string_view(liberafx::host::gameView);
+                 : std::string_view(liberafx::host::kLbGameView);
     return true;
 }
 } // namespace

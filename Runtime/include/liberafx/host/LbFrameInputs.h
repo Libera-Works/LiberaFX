@@ -25,9 +25,9 @@ namespace liberafx::host {
 
 using HostTransform = std::array<double, 16>;
 
-inline constexpr const char* gameView = "Game";
+inline constexpr const char* kLbGameView = "Game";
 // The Core contract for QueueRejected (LbInterop.h): drain events and advance again at the same time.
-inline constexpr int queueRejectedRetries = 16;
+inline constexpr int kLbQueueRejectedRetries = 16;
 
 enum class DiscontinuityKind : std::int32_t { Reattach = -1, Teleport = -2, CameraCut = -3 };
 
@@ -118,12 +118,12 @@ private:
 };
 
 // QueueRejected (the event queue is full): drain() the events, then advance again at the same time, at most
-// queueRejectedRetries times. result is the first advance's answer (a shared frame already advanced). drain() returns
+// kLbQueueRejectedRetries times. result is the first advance's answer (a shared frame already advanced). drain() returns
 // false to stop retrying (for example when the playback went away while handling events).
 template <typename Drain>
 auto retryQueueRejected(SpawnableHost& host, double time, double delta, Result result, Drain&& drain) -> Result
 {
-    for (auto attempt = 0; result == Result::QueueRejected && attempt < queueRejectedRetries; ++attempt)
+    for (auto attempt = 0; result == Result::QueueRejected && attempt < kLbQueueRejectedRetries; ++attempt)
     {
         if (!drain()) return result;
         result = host.advance(time, delta);

@@ -36,7 +36,7 @@ struct Mesh {
 
 /// The Marching Cubes triangle table: 256 cases x 16 edge indices, -1 terminated. The GPU
 /// Metaball Renderer's TriTable buffer (Shader SDK gpu-metaball) is uploaded from this.
-constexpr std::size_t kTriTableSize = 256 * 16;
+constexpr std::size_t kLbTriTableSize = 256 * 16;
 LIBERA_RUNTIME_CORE_API const int* TriTable();
 
 /// Vertex capacity of a GPU Metaball surface (its Vertices buffer and indirect draw), the same in every

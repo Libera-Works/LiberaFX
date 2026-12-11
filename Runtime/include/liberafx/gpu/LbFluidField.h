@@ -32,7 +32,7 @@ inline auto fluidFieldFactor(std::uint32_t width, std::uint32_t height, std::uin
 
 // Fluid 3D: the domain spans [0, size] (cell centres at (i + 0.5) * cell); the coarse box covers
 // whole coarse cells, so it reaches past the domain when an axis is not a multiple of f.
-inline auto fluid3DFieldGrid(const Fluid3DSettings& settings) noexcept -> FluidFieldGrid
+inline auto kLbFluid3DFieldGrid(const Fluid3DSettings& settings) noexcept -> FluidFieldGrid
 {
     auto grid = FluidFieldGrid{};
     const std::uint32_t n[3] = {settings.width, settings.height, settings.depth};
@@ -49,7 +49,7 @@ inline auto fluid3DFieldGrid(const Fluid3DSettings& settings) noexcept -> FluidF
 
 // Fluid 2D: the domain is centred on its origin in its xy plane; the grid is one coarse cell thick
 // (the mean of its x / y size), centred on that plane.
-inline auto fluid2DFieldGrid(const Fluid2DSettings& settings) noexcept -> FluidFieldGrid
+inline auto kLbFluid2DFieldGrid(const Fluid2DSettings& settings) noexcept -> FluidFieldGrid
 {
     auto grid = FluidFieldGrid{};
     const std::uint32_t n[2] = {settings.width, settings.height};
@@ -67,9 +67,9 @@ inline auto fluid2DFieldGrid(const Fluid2DSettings& settings) noexcept -> FluidF
 }
 
 // The FieldGrid passes: velocity and state (dye) in, the coarse grid out into the Divergence scratch.
-inline constexpr Fluid3DDispatch fluid3DFieldGridDispatch = {Fluid3DPass::FieldGrid, Fluid3DField::Velocity, Fluid3DField::State,
+inline constexpr Fluid3DDispatch kLbFluid3DFieldGridDispatch = {Fluid3DPass::FieldGrid, Fluid3DField::Velocity, Fluid3DField::State,
     Fluid3DField::Divergence, Fluid3DField::None};
-inline constexpr Fluid2DDispatch fluid2DFieldGridDispatch = {Fluid2DPass::FieldGrid, Fluid2DField::Velocity, Fluid2DField::Dye,
+inline constexpr Fluid2DDispatch kLbFluid2DFieldGridDispatch = {Fluid2DPass::FieldGrid, Fluid2DField::Velocity, Fluid2DField::Dye,
     Fluid2DField::Divergence, Fluid2DField::None};
 
 } // namespace liberafx::gpu

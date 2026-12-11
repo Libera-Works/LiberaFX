@@ -186,7 +186,7 @@ struct FLiberaGpuFluid3D
 
     bool HasPublished() const
     {
-        return Fields.Num() == liberafx::gpu::fluid3DFieldCount &&
+        return Fields.Num() == liberafx::gpu::kLbFluid3DFieldCount &&
             Fields[int32(liberafx::gpu::Fluid3DField::Published)].IsValid();
     }
     const TRefCountPtr<FRDGPooledBuffer>& Published() const

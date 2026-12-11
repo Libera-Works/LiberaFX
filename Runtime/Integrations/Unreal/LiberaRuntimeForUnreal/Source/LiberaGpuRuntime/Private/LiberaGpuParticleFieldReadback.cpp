@@ -45,7 +45,7 @@ bool LiberaReadGpuParticleFields(const TSharedPtr<FJsonObject>& owner, uint32 cu
             const auto lower = (*boxMin)[axis].IsValid() ? (*boxMin)[axis]->AsNumber() : NAN;
             const auto count = (*dims)[axis].IsValid() ? (*dims)[axis]->AsNumber() : 0.0;
             if (!FMath::IsFinite(lower) || FMath::Abs(lower) > 1e7 || count != FMath::Floor(count) || count < 1 ||
-                count > liberafx::particle_field::kMaxAxisCells)
+                count > liberafx::particle_field::kLbMaxAxisCells)
             {
                 error = TEXT("Invalid GPU Particle Field grid: a finite box and 1 to 64 cells an axis.");
                 return false;
@@ -55,7 +55,7 @@ bool LiberaReadGpuParticleFields(const TSharedPtr<FJsonObject>& owner, uint32 cu
             cells *= count;
         }
         const auto whole = [](double number, double maximum) { return FMath::IsFinite(number) && number == FMath::Floor(number) && number >= 0 && number <= maximum; };
-        if (cells > liberafx::particle_field::kMaxCells || !FMath::IsFinite(cell) || cell < 1e-3 || cell > 1e3 ||
+        if (cells > liberafx::particle_field::kLbMaxCells || !FMath::IsFinite(cell) || cell < 1e-3 || cell > 1e3 ||
             !whole(field, 255) || !whole(channel, 2) || !whole(offset, MAX_int32) || !whole(width, 3) ||
             (channel == 2) != (width >= 1) || (channel == 2 && offset + width > customFloatStride))
         {

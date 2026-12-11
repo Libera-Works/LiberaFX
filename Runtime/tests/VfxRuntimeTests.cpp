@@ -98,7 +98,7 @@ void verifyCurve(std::uint8_t interpolation, double time, double expected)
     auto bytes = curveFixture(interpolation);
     auto program = liberafx::Program{};
     assert(liberafx::Program::load(bytes.data(), bytes.size(), program) == liberafx::Result::Ok);
-    assert(program.version() == liberafx::formatVersions::vfxProgram && program.nodeCount() == 1 &&
+    assert(program.version() == liberafx::formatVersions::kLbVfxProgram && program.nodeCount() == 1 &&
            program.workBytes() >= 4 * sizeof(double) && program.workAlignment() == 16);
     alignas(16) auto work = std::array<double, 128>{};
     auto defaults = std::array<double, 16>{};
@@ -672,7 +672,7 @@ void verifyCustom()
     auto bindings = std::array<liberafx::CustomNodeBinding, 3>{};
     assert(liberafx::Program::load(bytes.data(), bytes.size(), descriptors.data(), descriptors.size(),
                                    bindings.data(), bindings.size(), program) == liberafx::Result::Ok);
-    assert(program.version() == liberafx::formatVersions::vfxProgram && program.workBytes() >= 12 * sizeof(double));
+    assert(program.version() == liberafx::formatVersions::kLbVfxProgram && program.workBytes() >= 12 * sizeof(double));
     assert(program.workAlignment() == 16 && program.defaultsAlignment() == alignof(double));
     alignas(16) auto work = std::array<double, 128>{};
     alignas(16) auto otherWork = std::array<double, 128>{};
@@ -919,7 +919,7 @@ void verifyTyped(const std::vector<std::uint8_t>& bytes)
 {
     auto program = liberafx::Program{};
     assert(liberafx::Program::load(bytes.data(), bytes.size(), program) == liberafx::Result::Ok);
-    assert(program.version() == liberafx::formatVersions::vfxProgram && program.nodeCount() == 11);
+    assert(program.version() == liberafx::formatVersions::kLbVfxProgram && program.nodeCount() == 11);
     assert(program.workBytes() >= 11 * 4 * sizeof(double));
     alignas(16) auto work = std::array<double, 128>{};
     auto defaults = std::array<double, 176>{};
@@ -1029,7 +1029,7 @@ void verifyGeneratedBreak(const std::vector<std::uint8_t>& bytes)
 {
     auto program = liberafx::Program{};
     assert(liberafx::Program::load(bytes.data(), bytes.size(), program) == liberafx::Result::Ok);
-    assert(program.version() == liberafx::formatVersions::vfxProgram && program.nodeCount() == 3);
+    assert(program.version() == liberafx::formatVersions::kLbVfxProgram && program.nodeCount() == 3);
     auto count = (program.workBytes() + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t);
     auto work = std::vector<std::max_align_t>(count);
     auto otherWork = std::vector<std::max_align_t>(count);
@@ -1066,7 +1066,7 @@ void verifyGeneratedCurve(const std::vector<std::uint8_t>& bytes)
 {
     auto program = liberafx::Program{};
     assert(liberafx::Program::load(bytes.data(), bytes.size(), program) == liberafx::Result::Ok);
-    assert(program.version() == liberafx::formatVersions::vfxProgram && program.nodeCount() == 1);
+    assert(program.version() == liberafx::formatVersions::kLbVfxProgram && program.nodeCount() == 1);
     auto count = (program.workBytes() + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t);
     auto work = std::vector<std::max_align_t>(count);
     auto defaults = std::vector<double>(program.parameterValueCount());

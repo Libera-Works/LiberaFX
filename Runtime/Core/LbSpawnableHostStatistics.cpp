@@ -52,7 +52,7 @@ auto SpawnableHost::statistics(EffectStatistics& out, std::vector<SystemStatisti
         counters[static_cast<std::size_t>(StatisticsCounter::FieldTruncations)] = truncations.fields;
         counters[static_cast<std::size_t>(StatisticsCounter::ParticleFieldTruncations)] = truncations.particleFields;
         for (std::size_t index = 0; index < counters.size(); ++index)
-            if (limits::kCounters[index].engine) counters[index] = host.engineCounts[index];
+            if (limits::kLbCounters[index].engine) counters[index] = host.engineCounts[index];
         out.advanceCount = host.advanceCount;
         out.advanceLastNs = host.advanceLastNs;
         out.advanceMaxNs = host.advanceMaxNs;
@@ -76,7 +76,7 @@ void SpawnableHost::reportEngineStatistics(const EngineStatistics& values) noexc
 auto SpawnableHost::addEngineCount(StatisticsCounter counter, std::uint64_t count) noexcept -> Result
 {
     const auto index = static_cast<std::size_t>(counter);
-    if (index >= impl_->engineCounts.size() || !limits::kCounters[index].engine) return Result::InvalidArgument;
+    if (index >= impl_->engineCounts.size() || !limits::kLbCounters[index].engine) return Result::InvalidArgument;
     impl_->engineCounts[index] += count;
     return Result::Ok;
 }

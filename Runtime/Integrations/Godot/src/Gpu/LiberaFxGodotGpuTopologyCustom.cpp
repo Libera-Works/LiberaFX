@@ -107,7 +107,7 @@ auto readTopologyCustom(const Dictionary& entry, GpuTopologyDraw& draw, String& 
 auto createCustomPipelines(RenderingDevice& device, GpuTopologyPipelines& pipelines, String& error) -> Result
 {
     using namespace liberafx::gpu::shaders;
-    const char* sources[] = {gpuTopologyCustomRank, gpuTopologyCustomEvaluate, gpuTopologyCustomBuild};
+    const char* sources[] = {kLbGpuTopologyCustomRank, kLbGpuTopologyCustomEvaluate, kLbGpuTopologyCustomBuild};
     const char* names[] = {"LiberaFX GPU topology Custom Rank", "LiberaFX GPU topology Custom Evaluate", "LiberaFX GPU topology Custom Build"};
     for (auto index = 0u; index < 3u; ++index)
     {

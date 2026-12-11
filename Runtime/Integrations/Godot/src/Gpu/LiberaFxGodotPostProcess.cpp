@@ -88,7 +88,7 @@ bool LiberaPostProcessEffect::ensurePipeline()
     }
     auto source = Ref<RDShaderSource>{};
     source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::postProcess);
+    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbPostProcess);
     const auto spirv = rd->shader_compile_spirv_from_source(source);
     if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty()) {
         failed_ = true;
@@ -242,13 +242,13 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
     const float options[4] = {1, slotDistortion.is_valid() ? 1.0f : 0.0f, 0, 0};
     std::memcpy(constants.ptrw(), sizeWords, 16);
     std::memcpy(constants.ptrw() + 16, inverseSize, 16);
-    std::memcpy(constants.ptrw() + 32, block.data(), sizeof(float) * post_process::kParameters);
+    std::memcpy(constants.ptrw() + 32, block.data(), sizeof(float) * post_process::kLbParameters);
     std::memcpy(constants.ptrw() + 96, options, 16);
     // The write-back pass: a neutral block (no blur, no colour, no distortion) copies the intermediate image.
     auto copyConstants = constants;
     const auto neutral = post_process::neutral();
     const float copyOptions[4] = {0, 0, 0, 0};
-    std::memcpy(copyConstants.ptrw() + 32, neutral.data(), sizeof(float) * post_process::kParameters);
+    std::memcpy(copyConstants.ptrw() + 32, neutral.data(), sizeof(float) * post_process::kLbParameters);
     std::memcpy(copyConstants.ptrw() + 96, copyOptions, 16);
 
     const auto views = buffers->get_view_count();

@@ -130,13 +130,13 @@ void applyInstance(const godot::RID& instance, const Key& key)
 {
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || !instance.is_valid()) return;
-    server->instance_set_pivot_data(instance, static_cast<double>(key.order) * epsilon, false);
+    server->instance_set_pivot_data(instance, static_cast<double>(key.order) * kLbEpsilon, false);
     if (key.viewLayer != 0) server->instance_set_layer_mask(instance, key.viewLayer); // #128
 }
 
 void applyNode(godot::GeometryInstance3D& node, const Key& key)
 {
-    const auto offset = static_cast<float>(static_cast<double>(key.order) * epsilon);
+    const auto offset = static_cast<float>(static_cast<double>(key.order) * kLbEpsilon);
     if (node.is_sorting_use_aabb_center()) node.set_sorting_use_aabb_center(false);
     if (node.get_sorting_offset() != offset) node.set_sorting_offset(offset);
     if (key.viewLayer != 0 && node.get_layer_mask() != key.viewLayer) node.set_layer_mask(key.viewLayer); // #128

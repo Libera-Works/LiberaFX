@@ -23,11 +23,11 @@ using liberafx::gpu::Fluid3DPass;
 auto source(std::uint32_t kernel) noexcept -> const char*
 {
     namespace shaders = liberafx::gpu::shaders;
-    static const char* const sources[kernelCount] = {
-        shaders::fluid3DClear, shaders::fluid3DInitializeWater, shaders::fluid3DAdvectVelocity, shaders::fluid3DApplyForces,
-        shaders::fluid3DDivergence, shaders::fluid3DJacobi, shaders::fluid3DProjectVelocity, shaders::fluid3DAdvectState,
-        shaders::fluid3DPublish, shaders::fluid3DOutput, shaders::fluid3DCollect, shaders::fluid3DFieldGrid};
-    return kernel < kernelCount ? sources[kernel] : "";
+    static const char* const sources[kLbKernelCount] = {
+        shaders::kLbFluid3DClear, shaders::kLbFluid3DInitializeWater, shaders::kLbFluid3DAdvectVelocity, shaders::kLbFluid3DApplyForces,
+        shaders::kLbFluid3DDivergence, shaders::kLbFluid3DJacobi, shaders::kLbFluid3DProjectVelocity, shaders::kLbFluid3DAdvectState,
+        shaders::kLbFluid3DPublish, shaders::kLbFluid3DOutput, shaders::kLbFluid3DCollect, shaders::kLbFluid3DFieldGrid};
+    return kernel < kLbKernelCount ? sources[kernel] : "";
 }
 
 auto storage(std::int32_t binding, const RID& resource) -> Ref<RDUniform>
@@ -121,7 +121,7 @@ auto Bridge::initializeOnRenderThread(String& detail) -> Result
     if (!device_)
         return fail(detail, "Godot Fluid 3D requires a RenderingDevice renderer (Forward+ or Mobile); "
             "Compatibility and headless/null devices are unsupported");
-    for (auto kernel = 0u; kernel < kernelCount; ++kernel)
+    for (auto kernel = 0u; kernel < kLbKernelCount; ++kernel)
     {
         auto code = Ref<RDShaderSource>{};
         code.instantiate();
@@ -137,7 +137,7 @@ auto Bridge::initializeOnRenderThread(String& detail) -> Result
     {
         auto code = Ref<RDShaderSource>{};
         code.instantiate();
-        code->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, String::utf8(liberafx::gpu::shaders::fluid3DVolumeTexture));
+        code->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, String::utf8(liberafx::gpu::shaders::kLbFluid3DVolumeTexture));
         const auto spirv = device_->shader_compile_spirv_from_source(code);
         if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             return fail(detail, "Godot could not compile the Fluid 3D volume texture copy");
@@ -182,10 +182,10 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
     const auto acquired = fluid_pool::acquire(key, grid,
         [this](const liberafx::gpu::FluidGridKey& wanted, fluid_pool::Grid& out) { return allocateGrid(wanted, out); });
     if (acquired == liberafx::gpu::FluidGridAcquire::Dropped)
-        return fail(detail, "The fluid grid pool is over its fluidMemoryMiB cap", droppedByPool);
+        return fail(detail, "The fluid grid pool is over its fluidMemoryMiB cap", kLbDroppedByPool);
     if (acquired == liberafx::gpu::FluidGridAcquire::Failed)
         return fail(detail, "Could not allocate a Fluid 3D grid buffer", Result::InsufficientWork);
-    for (auto index = 0; index < liberafx::gpu::fluid3DFieldCount; ++index)
+    for (auto index = 0; index < liberafx::gpu::kLbFluid3DFieldCount; ++index)
     {
         resources.fields[index] = grid.buffers[static_cast<std::size_t>(index)];
         if (acquired == liberafx::gpu::FluidGridAcquire::Reused)
@@ -200,8 +200,8 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
     std::memcpy(nodeBytes.ptrw(), nodes.data(), sizeof(nodes));
     resources.nodes = device_->storage_buffer_create(static_cast<std::uint32_t>(sizeof(nodes)), nodeBytes);
     auto zero = PackedByteArray{};
-    zeros(uniformBytes, zero);
-    resources.uniforms = device_->uniform_buffer_create(static_cast<std::uint32_t>(uniformBytes), zero);
+    zeros(kLbUniformBytes, zero);
+    resources.uniforms = device_->uniform_buffer_create(static_cast<std::uint32_t>(kLbUniformBytes), zero);
     if (!resources.nodes.is_valid() || !resources.uniforms.is_valid())
     {
         releaseOnRenderThread(resources);
@@ -254,7 +254,7 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
     // Every set is made here: dispatches run on copies of Resources and only look sets up.
     const Fluid3DDispatch start = {Fluid3DPass::InitializeWater, Fluid3DField::None, Fluid3DField::None, Fluid3DField::State};
     if (!uniformSet(resources, start).is_valid() || (resources.readback && !uniformSet(resources, collectDispatch).is_valid()) ||
-        !uniformSet(resources, liberafx::gpu::fluid3DFieldGridDispatch).is_valid())
+        !uniformSet(resources, liberafx::gpu::kLbFluid3DFieldGridDispatch).is_valid())
     {
         releaseOnRenderThread(resources);
         return fail(detail, "Godot could not create a Fluid 3D uniform set");
@@ -337,7 +337,7 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
         constants.domainToEffect = domainToEffect;
         constants.effectToDomain = effectToDomain;
         auto bytes = PackedByteArray{};
-        bytes.resize(static_cast<std::int64_t>(uniformBytes));
+        bytes.resize(static_cast<std::int64_t>(kLbUniformBytes));
         bytes.fill(0);
         std::memcpy(bytes.ptrw(), &constants, sizeof(constants));
         // SlotCount, Cell, Threshold, WorldFieldWordCount.
@@ -345,7 +345,7 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
         std::memcpy(bytes.ptrw() + sizeof(constants), tail, sizeof(tail));
         const float scalars[2] = {collect ? resources.readback->cell : 1.0f, settings.publishThreshold};
         std::memcpy(bytes.ptrw() + sizeof(constants) + 4, scalars, sizeof(scalars));
-        return device_->buffer_update(resources.uniforms, 0, static_cast<std::uint32_t>(uniformBytes), bytes) == OK;
+        return device_->buffer_update(resources.uniforms, 0, static_cast<std::uint32_t>(kLbUniformBytes), bytes) == OK;
     };
     // Published -> the volume textures (fluid-3d.md §5.1), after the start passes and after every frame's steps.
     const auto copyVolume = [&]() {
@@ -371,7 +371,7 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
             if (found == resources.sets.end()) { device_->compute_list_end(); recordError("A Fluid 3D pass has no uniform set"); return false; }
             const auto set = found->second;
             device_->compute_list_bind_compute_pipeline(list,
-                pipelines_[collect ? collectKernel : static_cast<std::size_t>(passes[index].pass)]);
+                pipelines_[collect ? kLbCollectKernel : static_cast<std::size_t>(passes[index].pass)]);
             device_->compute_list_bind_uniform_set(list, set, 0);
             device_->compute_list_dispatch(list, groups(settings.width), groups(settings.height), groups(settings.depth));
             device_->compute_list_add_barrier(list);
@@ -403,14 +403,14 @@ void Bridge::dispatchOnRenderThread(Resources resources, const liberafx::gpu::Fl
         const auto slot = gpu_detail::beginFluidFieldReadback(*resources.fluidField, gpu_detail::rowMajor(domainToEffect));
         if (slot >= 0)
         {
-            const auto& pass = liberafx::gpu::fluid3DFieldGridDispatch;
+            const auto& pass = liberafx::gpu::kLbFluid3DFieldGridDispatch;
             const auto& grid = resources.fluidField->config.grid;
             const auto found = resources.sets.find(std::make_tuple(static_cast<int>(pass.read0), static_cast<int>(pass.read1),
                 static_cast<int>(pass.write0), static_cast<int>(pass.write1)));
             const auto list = found != resources.sets.end() ? device_->compute_list_begin() : -1;
             if (list >= 0)
             {
-                device_->compute_list_bind_compute_pipeline(list, pipelines_[fieldGridKernel]);
+                device_->compute_list_bind_compute_pipeline(list, pipelines_[kLbFieldGridKernel]);
                 device_->compute_list_bind_uniform_set(list, found->second, 0);
                 device_->compute_list_dispatch(list, groups(grid.dims[0]), groups(grid.dims[1]), groups(grid.dims[2]));
                 device_->compute_list_end();
@@ -472,7 +472,7 @@ auto Bridge::allocateGrid(const liberafx::gpu::FluidGridKey& key, fluid_pool::Gr
 {
     if (!device_) return false;
     const auto cells = liberafx::gpu::fluidGridCells(key);
-    for (auto index = 0; index < liberafx::gpu::fluid3DFieldCount; ++index)
+    for (auto index = 0; index < liberafx::gpu::kLbFluid3DFieldCount; ++index)
     {
         // Published holds two vectors per cell (motion, then heat).
         const auto bytes = cells * 16 * (index == static_cast<int>(Fluid3DField::Published) ? 2 : 1);

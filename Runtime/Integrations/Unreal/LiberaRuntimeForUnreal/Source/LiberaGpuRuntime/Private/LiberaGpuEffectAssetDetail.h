@@ -19,7 +19,7 @@ THIRD_PARTY_INCLUDES_END
 
 namespace LiberaGpuAssetDetail
 {
-constexpr uint32 Missing = MAX_uint32;
+constexpr uint32 kLbMissing = MAX_uint32;
 
 // Import-time schema checks, never a per-frame scan. Unknown draft metadata
 // must not be silently reduced to an older billboard program by this reader.

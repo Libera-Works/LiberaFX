@@ -10,7 +10,7 @@
 // block for one consumer, an engine rewrites the block's header with that consumer's Draw Matrix.
 namespace liberafx::world_field_pack
 {
-inline constexpr std::size_t kHeaderWords = 32;
+inline constexpr std::size_t kLbHeaderWords = 32;
 
 // matrix: the consumer's Draw Matrix, row-major with column vectors (translation at 3, 7, 11), effect
 // space; null means identity. Writes effect-to-world rows 0..2 at words 2..13 and their inverse at
@@ -18,7 +18,7 @@ inline constexpr std::size_t kHeaderWords = 32;
 inline bool setConsumerMatrix(std::uint32_t *words, std::size_t count, const double *matrix) noexcept
 {
     static constexpr double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    if (!words || count < kHeaderWords) return false;
+    if (!words || count < kLbHeaderWords) return false;
     const double *m = matrix ? matrix : identity;
     for (auto i = 0; i < 12; ++i)
         if (!std::isfinite(m[i])) return false;

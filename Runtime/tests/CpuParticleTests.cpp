@@ -124,7 +124,7 @@ void number(Bytes& bytes, double value)
 auto payload(std::uint32_t capacity, std::uint32_t burst, double rate) -> Bytes
 {
     auto bytes = Bytes{};
-    u32(bytes, liberafx::formatVersions::cpuParticlePackage);
+    u32(bytes, liberafx::formatVersions::kLbCpuParticlePackage);
     u32(bytes, 1);
     bytes.resize(24, 0);
     bytes[8] = 1;
@@ -1032,7 +1032,7 @@ void compiledFixture(const char* path)
     auto bytes = Bytes(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>{});
     auto package = SpawnablePackage{};
     assert(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
-    assert(package.packageVersion == liberafx::formatVersions::spawnablePackage && package.cpuPrograms.size() > 24);
+    assert(package.packageVersion == liberafx::formatVersions::kLbSpawnablePackage && package.cpuPrograms.size() > 24);
     auto id = std::array<std::uint8_t, 16>{};
     std::copy_n(package.cpuPrograms.data() + 8, 16, id.data());
     auto systemMetadata = std::vector<std::unique_ptr<cpu_particle_detail::System>>{};
@@ -1553,7 +1553,7 @@ auto pathWorldPayload(std::uint32_t capacity, std::uint32_t burst, double rate, 
     const Bytes& spawnProgram, const Bytes& updateProgram) -> Bytes
 {
     auto bytes = Bytes{};
-    u32(bytes, liberafx::formatVersions::cpuParticlePackage);
+    u32(bytes, liberafx::formatVersions::kLbCpuParticlePackage);
     u32(bytes, 1);
     bytes.resize(24, 0);
     bytes[8] = 1;

@@ -472,7 +472,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
         if (GUsingNullRHI) return Fail(TEXT("Fluid 3D requires a real SM5 graphics device, not NullRHI."));
         // Fluid3DCompiler.OwnedBytes: seven float4 grids, the two-float4 Published buffer, the nodes,
         // and the World Field cell table with its readback ring.
-        auto volumeBytes = liberafx::gpu::fluid3DCellCount(program.Settings) * 144 + liberafx::gpu::fluid3DNodeVectors * 16;
+        auto volumeBytes = liberafx::gpu::fluid3DCellCount(program.Settings) * 144 + liberafx::gpu::kLbFluid3DNodeVectors * 16;
         if (program.FieldSource.IsSource()) volumeBytes += (16 + uint64(program.FieldSource.Slots) * 20) * 4;
         if (volumeBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU Fluid 3D scope exceeds the 256 MiB buffer budget."));
@@ -834,7 +834,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
             auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             primitive->Placement = model.Placement;
             if (!primitive->CreateForCompute(Owner, model.Sprite.Mesh.Get(), overrides,
-                    runtime->GetStepInstanceCount(model.FlowId), LiberaSpriteMaterials::SystemChannels))
+                    runtime->GetStepInstanceCount(model.FlowId), LiberaSpriteMaterials::kLbSystemChannels))
                 return Fail(TEXT("Could not register a GPU sprite primitive."));
             instance.GpuModels.Add(MoveTemp(primitive));
             instance.GpuModelMaterials.Add({TStrongObjectPtr<UMaterialInterface>(material)});

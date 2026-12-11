@@ -44,7 +44,7 @@ auto decode(const double* lanes, Location& location) noexcept -> Result {
     if (lanes[0] < 0 || lanes[0] > 4.0 * UINT32_MAX || lanes[1] < 0 || lanes[1] > UINT32_MAX ||
         lanes[0] != std::floor(lanes[0]) || lanes[1] != std::floor(lanes[1])) return Result::InvalidArgument;
     const auto packed = static_cast<std::uint64_t>(lanes[0]);
-    if (packed % 4 >= kDomainCount) return Result::InvalidArgument;
+    if (packed % 4 >= kLbDomainCount) return Result::InvalidArgument;
     location.set = static_cast<std::uint32_t>(packed / 4);
     location.domain = static_cast<Domain>(packed % 4);
     location.index = static_cast<std::uint32_t>(lanes[1]);
@@ -120,7 +120,7 @@ auto matchesName(const std::vector<std::string>& patterns, const std::string& na
 
 auto PointSet::setSections(const std::uint32_t* first, std::uint32_t count, const std::vector<std::string>& names) noexcept -> Result {
     const auto primitives = static_cast<std::uint32_t>(geometry_->triangles.size());
-    if ((count && !first) || count > kMaxSections || (!names.empty() && names.size() != count) || (count && first[0] != 0))
+    if ((count && !first) || count > kLbMaxSections || (!names.empty() && names.size() != count) || (count && first[0] != 0))
         return Result::InvalidArgument;
     for (auto k = 1u; k < count; ++k)
         if (first[k] < first[k - 1] || first[k] > primitives) return Result::InvalidArgument;
@@ -137,8 +137,8 @@ auto PointSet::setSections(const std::uint32_t* first, std::uint32_t count, cons
 
 auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
     const auto& g = *geometry_;
-    const auto bones = weighting.attribute == kBoneWeight;
-    const auto sections = weighting.attribute == kSectionWeight;
+    const auto bones = weighting.attribute == kLbBoneWeight;
+    const auto sections = weighting.attribute == kLbSectionWeight;
     const auto segments = g.lines || g.curve; // primitives (a, b, b)
     if ((!bones && !sections && (weighting.attribute >= g.columns.size() || weighting.lane >= g.columns[weighting.attribute].width)) ||
         ((bones || sections) && weighting.names.empty()) ||
@@ -232,7 +232,7 @@ auto PointSet::shareColors(const PointSet& other) noexcept -> bool {
 }
 
 auto PointSet::setUserColumns(std::vector<std::vector<float>> columns) noexcept -> Result {
-    if (columns.size() > kMaxUserColumns) return Result::InvalidArgument;
+    if (columns.size() > kLbMaxUserColumns) return Result::InvalidArgument;
     const auto expected = std::size_t{geometry_->points} * 4;
     for (const auto& column : columns) {
         if (!column.empty() && column.size() != expected) return Result::InvalidArgument;
@@ -258,7 +258,7 @@ auto PointSet::hasUserColumn(std::uint32_t column) const noexcept -> bool {
 auto PointSet::setSkin(const std::uint16_t* bones, const float* weights, std::uint32_t boneCount,
     const std::vector<std::string>& names) noexcept -> Result {
     const auto points = geometry_->points;
-    if (boneCount == 0 || boneCount > kMaxSkinBones || (points && (!bones || !weights)) || geometry_->lines || geometry_->curve ||
+    if (boneCount == 0 || boneCount > kLbMaxSkinBones || (points && (!bones || !weights)) || geometry_->lines || geometry_->curve ||
         (!names.empty() && names.size() != boneCount))
         return Result::InvalidArgument;
     try {
@@ -289,7 +289,7 @@ auto PointSet::setSkin(const std::uint16_t* bones, const float* weights, std::ui
 
 auto PointSet::setMorphs(const float* deltas, std::uint32_t morphCount) noexcept -> Result {
     const auto points = std::size_t{geometry_->points};
-    if (morphCount == 0 || morphCount > kMaxMorphs || (points && !deltas) || geometry_->lines || geometry_->curve ||
+    if (morphCount == 0 || morphCount > kLbMaxMorphs || (points && !deltas) || geometry_->lines || geometry_->curve ||
         points * morphCount * 6 > std::size_t{64} * 1024 * 1024) return Result::InvalidArgument;
     for (auto i = std::size_t{}; i < points * morphCount * 6; ++i)
         if (!std::isfinite(deltas[i])) return Result::NonFinite;
@@ -369,7 +369,7 @@ auto PointSet::pickCount(Domain domain) const noexcept -> std::uint32_t {
 }
 
 auto PointSet::width(std::uint32_t attribute) const noexcept -> std::uint32_t {
-    if (isUserColumn(attribute) || attribute == kBoneIndicesAttribute || attribute == kBoneWeightsAttribute) return 4;
+    if (isUserColumn(attribute) || attribute == kLbBoneIndicesAttribute || attribute == kLbBoneWeightsAttribute) return 4;
     if (attribute >= static_cast<std::uint32_t>(CurveAttribute::Binormal)) return curveAttributeWidth(attribute);
     return attribute < geometry_->columns.size() ? geometry_->columns[attribute].width : 0;
 }
@@ -418,8 +418,8 @@ auto PointSet::sample(std::uint32_t set, Domain domain, double index, double r0,
 
 auto PointSet::read(const Location& location, std::uint32_t attribute, double* output) const noexcept -> Result {
     const auto& g = *geometry_;
-    if (output && isUserColumn(attribute)) return readUser(location, attribute - kUserColumnBase, output);
-    if (output && (attribute == kBoneIndicesAttribute || attribute == kBoneWeightsAttribute)) {
+    if (output && isUserColumn(attribute)) return readUser(location, attribute - kLbUserColumnBase, output);
+    if (output && (attribute == kLbBoneIndicesAttribute || attribute == kLbBoneWeightsAttribute)) {
         std::fill_n(output, 4, 0.0);
         if (!skinned() || location.index >= count(location.domain)) return Result::Ok;
         auto point = location.index;
@@ -431,7 +431,7 @@ auto PointSet::read(const Location& location, std::uint32_t attribute, double* o
             point = triangle[corner];
         }
         for (auto lane = 0u; lane < 4; ++lane)
-            output[lane] = attribute == kBoneIndicesAttribute ? double(g.bones[std::size_t{point} * 4 + lane]) : double(g.weights[std::size_t{point} * 4 + lane]);
+            output[lane] = attribute == kLbBoneIndicesAttribute ? double(g.bones[std::size_t{point} * 4 + lane]) : double(g.weights[std::size_t{point} * 4 + lane]);
         return Result::Ok;
     }
     if (output && attribute >= static_cast<std::uint32_t>(CurveAttribute::Binormal)) return readCurve(location, attribute, output);
@@ -543,10 +543,10 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
     header[11] = (g.lines || g.curve ? 1u : 0u) | (skinned() ? 2u : 0u) | (g.curve ? 8u : 0u);
     if (g.curve) appendGpuCurve(out, block, header);
     if (user_ && std::any_of(user_->begin(), user_->end(), [](const auto& column) { return !column.empty(); })) {
-        // #107: a table of kMaxUserColumns offsets (0 = no such column), then the columns, 4 floats a point.
+        // #107: a table of kLbMaxUserColumns offsets (0 = no such column), then the columns, 4 floats a point.
         header[24] = offset();
         const auto table = out.size();
-        out.resize(out.size() + kMaxUserColumns);
+        out.resize(out.size() + kLbMaxUserColumns);
         for (auto column = std::size_t{}; column < user_->size(); ++column) {
             if ((*user_)[column].empty()) continue;
             out[table + column] = offset();
@@ -605,12 +605,12 @@ void PointSet::writeGpuPose(std::uint32_t* words) const noexcept {
 
 auto packGpu(const PointSet* const* sets, std::size_t count, std::vector<std::uint32_t>& out) -> std::uint32_t {
     const auto block = static_cast<std::uint32_t>(out.size());
-    out.resize(out.size() + 1 + kGpuSetWords * count);
+    out.resize(out.size() + 1 + kLbGpuSetWords * count);
     out[block] = static_cast<std::uint32_t>(count);
     for (auto index = std::size_t{}; index < count; ++index) {
-        std::uint32_t header[kGpuSetWords] = {};
+        std::uint32_t header[kLbGpuSetWords] = {};
         if (sets[index]) sets[index]->appendGpu(out, block, header);
-        std::copy_n(header, kGpuSetWords, out.begin() + block + 1 + kGpuSetWords * index);
+        std::copy_n(header, kLbGpuSetWords, out.begin() + block + 1 + kLbGpuSetWords * index);
     }
     return block;
 }

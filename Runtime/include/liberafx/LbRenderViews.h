@@ -25,14 +25,14 @@
 
 namespace liberafx::render_views {
 
-inline constexpr std::string_view kGame = "Game";
-inline constexpr std::size_t kMaximumNameLength = 32;
+inline constexpr std::string_view kLbGame = "Game";
+inline constexpr std::size_t kLbMaximumNameLength = 32;
 
 // 1 to 32 ASCII letters, digits or '_'.
 LIBERA_RUNTIME_CORE_API bool validName(std::string_view name) noexcept;
 
 // The Render View a scope draws into: empty reads Game.
-inline std::string_view effective(std::string_view scopeView) noexcept { return scopeView.empty() ? kGame : scopeView; }
+inline std::string_view effective(std::string_view scopeView) noexcept { return scopeView.empty() ? kLbGame : scopeView; }
 
 // Whether a camera whose view list is cameraViews draws a scope that names scopeView (empty = Game). cameraViews holds
 // names separated by ',', ';' or white space; an empty list (or one with no valid name) means Game only. Invalid

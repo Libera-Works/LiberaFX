@@ -56,7 +56,7 @@ auto validUtf8(const std::uint8_t* data, std::size_t size) noexcept -> bool
 
 auto decodeFrame(const void* data, std::size_t size, FrameView& out) noexcept -> DecodeResult
 {
-    if (!data || size < headerBytes) return DecodeResult::InvalidFrame;
+    if (!data || size < kLbHeaderBytes) return DecodeResult::InvalidFrame;
     auto p = static_cast<const std::uint8_t*>(data);
     if (std::memcmp(p, "LFXP", 4) != 0 || read16(p + 4) != 1) return DecodeResult::InvalidFrame;
     auto kind = read16(p + 6);
@@ -65,17 +65,17 @@ auto decodeFrame(const void* data, std::size_t size, FrameView& out) noexcept ->
     auto rate = readDouble(p + 32);
     auto flags = read32(p + 40);
     auto base = read64(p + 16);
-    if (kind < 1 || kind > 5 || length != size - headerBytes || (flags & ~3u) != 0 ||
+    if (kind < 1 || kind > 5 || length != size - kLbHeaderBytes || (flags & ~3u) != 0 ||
         !std::isfinite(time) || !std::isfinite(rate) || rate < 0) return DecodeResult::InvalidFrame;
-    if ((kind == 1 && (base != 0 || length == 0 || length > maxProgramBytes)) ||
+    if ((kind == 1 && (base != 0 || length == 0 || length > kLbMaxProgramBytes)) ||
         (kind == 2 && length != 0) ||
-        (kind == 3 && (base != 0 || length > maxErrorBytes || !validUtf8(p + headerBytes, length))) ||
+        (kind == 3 && (base != 0 || length > kLbMaxErrorBytes || !validUtf8(p + kLbHeaderBytes, length))) ||
         ((kind == 4 || kind == 5) && ((kind == 4 && read64(p + 8) != 0) ||
             base != 0 || time != 0 || rate != 0 || flags != 0 || length == 0 ||
-            length > (kind == 4 ? maxErrorBytes : maxSceneBytes) ||
-            !validUtf8(p + headerBytes, length))))
+            length > (kind == 4 ? kLbMaxErrorBytes : kLbMaxSceneBytes) ||
+            !validUtf8(p + kLbHeaderBytes, length))))
         return DecodeResult::InvalidFrame;
-    out = {static_cast<Kind>(kind), read64(p + 8), base, time, rate, flags, p + headerBytes, length};
+    out = {static_cast<Kind>(kind), read64(p + 8), base, time, rate, flags, p + kLbHeaderBytes, length};
     return DecodeResult::Ok;
 }
 
@@ -533,7 +533,7 @@ static auto parseParameterDeltaJsonImpl(const char* jsonUtf8, std::size_t length
     std::vector<ParameterDeltaUpdate>& outUpdates, std::uint64_t* outSequence) -> Result
 {
     outUpdates.clear();
-    if (!jsonUtf8 || length == 0 || length > livepreview::maxSceneBytes)
+    if (!jsonUtf8 || length == 0 || length > livepreview::kLbMaxSceneBytes)
     {
         return Result::InvalidArgument;
     }

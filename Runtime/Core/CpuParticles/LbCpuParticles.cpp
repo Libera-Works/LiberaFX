@@ -116,13 +116,13 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
         auto at = time;
         if (field.local && field.localDepth != 0)
         {
-            if (field.localDepth == world_field::kLocalHidden || !scopeTimes || field.localDepth >= scopeTimes->size()) continue;
+            if (field.localDepth == world_field::kLbLocalHidden || !scopeTimes || field.localDepth >= scopeTimes->size()) continue;
             at = (*scopeTimes)[field.localDepth];
         }
         const auto first = field.physics && field.timeShape == world_field::TimeShape::Burst && !impl_->burstSent[index] &&
             world_field::timeScale(field, at) > 0;
         if (first) impl_->burstSent[index] = 1;
-        frame.addAttractor(instance, field, world_field::kIdentity, at, first);
+        frame.addAttractor(instance, field, world_field::kLbIdentity, at, first);
     }
 }
 
@@ -136,7 +136,7 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
     if (frame && !impl_->worldFields.empty())
     {
         impl_->fieldMemory.resize(impl_->worldFields.size());
-        view = frame->bind(this, instance, impl_->worldFields, world_field::kIdentity, time, &impl_->fieldMemory);
+        view = frame->bind(this, instance, impl_->worldFields, world_field::kLbIdentity, time, &impl_->fieldMemory);
         // #128: count every bind that left sources out; truncation is never silent.
         if (view && view->bindings)
             for (const auto& binding : *view->bindings)
@@ -156,7 +156,7 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
         if (!world_field::invert(system->drawMatrix, system->ownView.inverse))
         {
             // A degenerate Draw Matrix (zero scale) cannot map world back: sample in effect world.
-            system->ownView.world = system->ownView.inverse = world_field::kIdentity;
+            system->ownView.world = system->ownView.inverse = world_field::kLbIdentity;
         }
         system->worldView = &system->ownView;
     }
@@ -168,10 +168,10 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
     CpuParticleTiming* timings, std::size_t capacity, std::size_t& written) const noexcept
 {
     written = 0;
-    if (field >= kPointSetTopologySource)
+    if (field >= kLbPointSetTopologySource)
     {
         // Point Set topology (#103): the set's points as of the last advance; Color is its Color attribute.
-        const auto index = field - kPointSetTopologySource;
+        const auto index = field - kLbPointSetTopologySource;
         if (index >= impl_->pointSets.sources.size()) return Result::InvalidArgument;
         const auto set = impl_->pointSets.sources[index]->set;
         if (!set) return Result::Ok;
@@ -213,7 +213,7 @@ Result CpuParticleWorld::sampleWorldField(world_field::Frame& frame, std::uintpt
 {
     if ((count && (!positions || !out)) || field >= impl_->worldFields.size()) return Result::InvalidArgument;
     impl_->fieldMemory.resize(impl_->worldFields.size());
-    const auto* view = frame.bind(this, instance, impl_->worldFields, world_field::kIdentity, time, &impl_->fieldMemory);
+    const auto* view = frame.bind(this, instance, impl_->worldFields, world_field::kLbIdentity, time, &impl_->fieldMemory);
     if (!view) return Result::NotReady;
     for (std::size_t index = 0; index < count; ++index)
     {
@@ -546,7 +546,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
     // Tagged Point Sets publish through the Owner Matrix as of this advance (identity when unreadable).
     if (impl_->pointSets.placed)
     {
-        auto matrix = world_field::kIdentity;
+        auto matrix = world_field::kLbIdentity;
         auto valid = true;
         for (auto row = 0u; row < 4 && valid; ++row)
         {
@@ -559,7 +559,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
                 matrix[row * 4 + col] = values[col];
             }
         }
-        impl_->pointSets.placement = valid ? matrix : world_field::kIdentity;
+        impl_->pointSets.placement = valid ? matrix : world_field::kLbIdentity;
     }
     // Particle Points: the systems' particles after this advance, read by the next one.
     if (impl_->pointSets.hasParticles)

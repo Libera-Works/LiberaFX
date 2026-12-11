@@ -97,7 +97,7 @@ auto load(const void* bytes, std::size_t size) -> std::shared_ptr<Rule>
     if (RenderGraphEvaluator::create(rule->program, rule->evaluator) != Result::Ok) return nullptr;
     // Points are in effect space already: the draw matrix is the identity and sizes are not scaled.
     const double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    if (rule->evaluator->setContext(identity, 1) != Result::Ok || rule->evaluator->setView(identity, defaultRenderProjection) != Result::Ok)
+    if (rule->evaluator->setContext(identity, 1) != Result::Ok || rule->evaluator->setView(identity, kLbDefaultRenderProjection) != Result::Ok)
         return nullptr;
     return rule;
 }

@@ -217,7 +217,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 return fail(error, "Could not create native generated-field sampling bindings", Result::NotReady);
             auto source = godot::Ref<godot::RDShaderSource>{};
             source.instantiate();
-            source->set_stage_source(godot::RenderingDevice::SHADER_STAGE_COMPUTE, computeSource);
+            source->set_stage_source(godot::RenderingDevice::SHADER_STAGE_COMPUTE, kLbComputeSource);
             const auto spirv = impl->device->shader_compile_spirv_from_source(source);
             if (spirv.is_null()) {
                 return fail(error, "Godot could not compile the embedded LGPK compute shader", Result::NotReady);
@@ -236,7 +236,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             }
             auto publishSourceObject = Ref<RDShaderSource>{};
             publishSourceObject.instantiate();
-            publishSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, publishSource);
+            publishSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, kLbPublishSource);
             const auto publishSpirv = impl->device->shader_compile_spirv_from_source(publishSourceObject);
             if (publishSpirv.is_null() || !publishSpirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             {
@@ -254,7 +254,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             }
             auto renderSourceObject = Ref<RDShaderSource>{};
             renderSourceObject.instantiate();
-            renderSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, renderGraphSource);
+            renderSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, kLbRenderGraphSource);
             const auto renderSpirv = impl->device->shader_compile_spirv_from_source(renderSourceObject);
             if (renderSpirv.is_null() || !renderSpirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             {
@@ -269,7 +269,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
             }
             auto modelSourceObject = Ref<RDShaderSource>{};
             modelSourceObject.instantiate();
-            modelSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, modelInstancesSource);
+            modelSourceObject->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, kLbModelInstancesSource);
             const auto modelSpirv = impl->device->shader_compile_spirv_from_source(modelSourceObject);
             if (modelSpirv.is_null() || !modelSpirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
             {
@@ -298,9 +298,9 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 pipeline = shader.is_valid() ? impl->device->compute_pipeline_create(shader) : RID{};
                 return pipeline.is_valid() ? Result::Ok : fail(error, String("Godot could not create the ") + name, Result::NotReady);
             };
-            auto created = compute(spriteInstancesSource, "GPU sprite instance shader", impl->spriteShader, impl->spritePipeline);
+            auto created = compute(kLbSpriteInstancesSource, "GPU sprite instance shader", impl->spriteShader, impl->spritePipeline);
             if (created == Result::Ok)
-                created = compute(spriteChannelsSource, "GPU sprite channel shader", impl->channelShader, impl->channelPipeline);
+                created = compute(kLbSpriteChannelsSource, "GPU sprite channel shader", impl->channelShader, impl->channelPipeline);
             if (created != Result::Ok) return created;
             for (auto& standIn : impl->standIns)
             {
@@ -350,7 +350,7 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 std::any_of(impl->templates.begin(), impl->templates.end(), [&](const auto& definition) {
                     return std::any_of(definition.emitters.begin(), definition.emitters.end(), feedsParticleFields); }))
                 if (result = impl->fieldGatherPipeline.create(*impl->device, error); result != Result::Ok) return result;
-            if (impl->parameters.resize(pushConstantBytes) != godot::OK) {
+            if (impl->parameters.resize(kLbPushConstantBytes) != godot::OK) {
                 return fail(error, "Could not allocate LGPK dispatch uniforms", Result::InsufficientWork);
             }
             auto flowBytes = std::uint64_t{};
@@ -599,7 +599,7 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
             }
             auto capacity = impl_->activeCapacity;
             for (const auto& source : definition->emitters) {
-                if (source.capacity > maxParticles - capacity) {
+                if (source.capacity > kLbMaxParticles - capacity) {
                     return fail(error, "Active Godot GPU particle capacity exceeds 1000000",
                         Result::InsufficientWork);
                 }
@@ -950,7 +950,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         for (auto& emitter : impl_->emitters)
         {
             auto& resourceOwner = emitter.particleResources();
-            if (device.buffer_update(resourceOwner.fieldMappingStorage, 0, fieldMappingBytes, resourceOwner.fieldMappingData) != OK)
+            if (device.buffer_update(resourceOwner.fieldMappingStorage, 0, kLbFieldMappingBytes, resourceOwner.fieldMappingData) != OK)
             {
                 return fail(error, "Could not upload generated field coordinates", Result::NotReady);
             }

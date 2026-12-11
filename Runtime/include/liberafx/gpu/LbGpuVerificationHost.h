@@ -50,7 +50,7 @@ public:
             }
         };
         std::memcpy(bytes.data(), "LFXB", 4);
-        bytes[4] = static_cast<std::uint8_t>(formatVersions::vfxProgram); bytes[6] = 1; bytes[8] = 1; bytes[13] = 1;
+        bytes[4] = static_cast<std::uint8_t>(formatVersions::kLbVfxProgram); bytes[6] = 1; bytes[8] = 1; bytes[13] = 1;
         bytes[16 + 15] = 1; bytes[16 + 16] = 40; bytes[16 + 17] = 1; bytes[16 + 40] = 1;
         constexpr auto type = std::array<std::uint8_t, 16>{
             0xc9,0x82,0xe1,0xbe,0x8f,0x78,0x4d,0x28,0x9a,0x65,0x4f,0x4a,0xa4,0x52,0x49,0xe6};
@@ -73,7 +73,7 @@ public:
     static auto eventFixture() -> SpawnablePackage
     {
         auto package = clockFixture();
-        package.packageVersion = formatVersions::spawnablePackage;
+        package.packageVersion = formatVersions::kLbSpawnablePackage;
         auto& root = package.parentBytecode;
         root.insert(root.begin() + 272, 256, 0);
         root[8] = 2;
@@ -164,7 +164,7 @@ public:
         try
         {
             auto package = SpawnablePackage{};
-            package.packageVersion = formatVersions::spawnablePackage;
+            package.packageVersion = formatVersions::kLbSpawnablePackage;
             package.autoDestroyWhenIdle = false; // Explicit root-control ABI contract.
             package.parentBytecode.assign(bytes, bytes + count);
             auto candidate = Frame{};
@@ -397,7 +397,7 @@ private:
         }
         if (!package.templates.empty())
         {
-            if (package.templates.size() != 1 || package.packageVersion != formatVersions::spawnablePackage ||
+            if (package.templates.size() != 1 || package.packageVersion != formatVersions::kLbSpawnablePackage ||
                 package.autoDestroyWhenIdle || package.dynamicEmissionKeepAlive)
             {
                 return false;
@@ -416,7 +416,7 @@ private:
         }
         const auto& bytes = package.parentBytecode;
         if (bytes.size() < 16 || bytes.size() > 1024 * 1024 || std::memcmp(bytes.data(), "LFXB", 4) != 0 ||
-            bytes[4] != formatVersions::vfxProgram || bytes[5] != 0 || bytes[6] != 1 || bytes[7] != 0 ||
+            bytes[4] != formatVersions::kLbVfxProgram || bytes[5] != 0 || bytes[6] != 1 || bytes[7] != 0 ||
             bytes[12] != 0 || bytes[13] != 1 || bytes[14] != 0 || bytes[15] != 0)
         {
             return false;

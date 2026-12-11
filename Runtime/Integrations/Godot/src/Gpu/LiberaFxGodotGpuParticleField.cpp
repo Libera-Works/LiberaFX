@@ -78,7 +78,7 @@ auto GpuFieldGatherPipeline::create(RenderingDevice& device, String& error) -> R
 {
     auto source = Ref<RDShaderSource>{};
     source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::gpuFieldGatherGather);
+    source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbGpuFieldGatherGather);
     const auto spirv = device.shader_compile_spirv_from_source(source);
     if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty())
         return fail(error, "Godot could not compile the Particle Field gather" + (spirv.is_null() ? String{} :
@@ -126,12 +126,12 @@ auto readParticleFields(const Dictionary& delivery, std::uint32_t customFloatStr
         for (auto axis = 0; axis < 3; ++axis)
         {
             const auto minimum = number(boxMin[axis]), cells = number(dims[axis]);
-            if (!std::isfinite(minimum) || !wholeNumber(cells, 1, liberafx::particle_field::kMaxAxisCells)) return invalid();
+            if (!std::isfinite(minimum) || !wholeNumber(cells, 1, liberafx::particle_field::kLbMaxAxisCells)) return invalid();
             config.boxMin[axis] = minimum;
             config.dims[axis] = static_cast<std::uint32_t>(cells);
             total *= config.dims[axis];
         }
-        if (total > liberafx::particle_field::kMaxCells) return invalid();
+        if (total > liberafx::particle_field::kLbMaxCells) return invalid();
         if (config.channel == 2)
         {
             const auto offset = number(entry, "customOffset"), width = number(entry, "customWidth");
@@ -187,7 +187,7 @@ auto recordParticleFields(RenderingDevice& device, const GpuFieldGatherPipeline&
     double draw[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     if (drawRows)
         for (auto index = 0; index < 16; ++index) draw[index] = drawRows[index];
-    const auto particles = std::min(capacity, static_cast<std::uint32_t>(liberafx::particle_field::kMaxParticles));
+    const auto particles = std::min(capacity, static_cast<std::uint32_t>(liberafx::particle_field::kLbMaxParticles));
     for (const auto& shared : states)
     {
         auto& state = *shared;

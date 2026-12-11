@@ -184,7 +184,7 @@ auto parse(const TSharedPtr<FJsonObject>& node, FLiberaRibbonDefinition& output)
         // #103: a Point Set's points (index in the effect's Point Set table), read like a Field.
         auto pointSet = -1;
         if (!integer(*plane, TEXT("pointSet"), pointSet) || pointSet < 0 || pointSet > 255) return false;
-        definition.field = static_cast<int32>(liberafx::kPointSetTopologySource) + pointSet;
+        definition.field = static_cast<int32>(liberafx::kLbPointSetTopologySource) + pointSet;
     }
     if (definition.particles)
     {

@@ -126,11 +126,11 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
     auto registers = Word(bytes, 16);
     const auto customStride = Word(bytes, 52);
     if (registers > ULiberaGpuEffectAsset::MaximumRegisters || count < registers ||
-        count > uint64(registers) + liberafx::gpu::kGpuAttributeTypes.size() + customStride || uint64(count) * 64 + 64 != uint64(bytes.Num()) ||
+        count > uint64(registers) + liberafx::gpu::kLbGpuAttributeTypes.size() + customStride || uint64(count) * 64 + 64 != uint64(bytes.Num()) ||
         liberafx::gpu::gpuParticleStorageBytes(capacity, customStride) + uint64(capacity) * registers * 16 > ULiberaGpuEffectAsset::MaximumGpuBytes)
         return fail(TEXT("GPU packet or scratch memory limit exceeded."));
 
-    static constexpr auto attrTypes = liberafx::gpu::kGpuAttributeTypes;
+    static constexpr auto attrTypes = liberafx::gpu::kLbGpuAttributeTypes;
     static constexpr uint32 uniformTypes[] = {0, 0, 5, 6, 6, 6, 6};
     TArray<uint32> types;
     types.Reserve(registers);
@@ -163,10 +163,10 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
         else if (op == 42 || op == 43) arity = 2;
         for (auto j = 0; j < 4; ++j)
             if ((j < arity && args[j] >= uint32(types.Num())) ||
-                (j >= arity && args[j] != Missing && !(op == 41 && type == 5 && j == 3)))
+                (j >= arity && args[j] != kLbMissing && !(op == 41 && type == 5 && j == 3)))
                 return fail(TEXT("GPU packet has an invalid or forward register reference."));
         if ((i < registers && (op == 18 || dst != i)) ||
-            (i >= registers && (op != 18 || dst != Missing)))
+            (i >= registers && (op != 18 || dst != kLbMissing)))
             return fail(TEXT("GPU packet must contain SSA instructions followed by stores."));
 
         auto valid = false;
@@ -237,7 +237,7 @@ bool ValidatePacket(const FLiberaGpuKernelPacket& packet, int32 capacity,
             valid &= aux < uint32(resourceKinds.Num());
             if (valid) valid &= resourceKinds[int32(aux)] == LiberaGpuFlowMapSlot;
             if (type == 4)
-                valid &= d == Missing;
+                valid &= d == kLbMissing;
             else
             {
                 auto axisU = d & 3u;
@@ -391,7 +391,7 @@ bool ReadGpuRenderGraph(const TSharedPtr<FJsonObject>& binding, FLiberaGpuFlowSt
         for (const auto offset : {8u, 12u, 16u, 28u})
         {
             const auto r = Word(bytes, o + offset);
-            refs &= r == Missing || r < registers;
+            refs &= r == kLbMissing || r < registers;
         }
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
         if (!knownOp || !refs || type > 6 || (op != 18 && dst >= registers) ||
@@ -576,7 +576,7 @@ uint32 ULiberaGpuEffectAsset::GetCustomFloatStride() const
 bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
 {
     if (Capacity <= 0 || uint64(Capacity) * 80 > MaximumGpuBytes || Kernels.Num() > 64 ||
-        Flow.Num() > 128 || Textures.Num() > int32(liberafx::gpu::kGpuMaxFlowResources)) // limit gpu-texture-slots
+        Flow.Num() > 128 || Textures.Num() > int32(liberafx::gpu::kLbGpuMaxFlowResources)) // limit gpu-texture-slots
     {
         error = TEXT("Invalid GPU program limits.");
         return false;
@@ -753,7 +753,7 @@ bool LiberaGpuAssetDetail::ReadGpuTopologyCustom(const TSharedPtr<FJsonObject>& 
         for (const auto offset : {8u, 12u, 16u, 28u})
         {
             const auto r = Word(bytes, o + offset);
-            refs &= r == Missing || r < registers;
+            refs &= r == kLbMissing || r < registers;
         }
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
         // Inputs: time (1) and the topology inputs (32 + k); no view or draw rows.

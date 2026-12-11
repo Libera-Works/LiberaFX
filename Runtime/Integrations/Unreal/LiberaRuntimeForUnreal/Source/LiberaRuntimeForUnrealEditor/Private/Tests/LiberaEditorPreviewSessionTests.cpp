@@ -7,7 +7,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewDeferredTabTest, "Libera.Editor.P
 bool FLiberaPreviewDeferredTabTest::RunTest(const FString&)
 {
     auto session = FLiberaEditorPreviewSession{};
-    auto args = FSpawnTabArgs(TSharedPtr<SWindow>{}, FTabId(PreviewTabId));
+    auto args = FSpawnTabArgs(TSharedPtr<SWindow>{}, FTabId(kLbPreviewTabId));
     auto tab = session.SpawnPreviewTab(args);
     TestEqual(TEXT("Early layout restoration creates a placeholder without dereferencing scene resources"),
         tab->GetContent()->GetType(), FName(TEXT("STextBlock")));
@@ -28,7 +28,7 @@ bool FLiberaPreviewMenuTest::RunTest(const FString&)
         return false;
     }
     auto manager = FGlobalTabmanager::Get();
-    auto hadProductionSpawner = manager->HasTabSpawner(PreviewTabId);
+    auto hadProductionSpawner = manager->HasTabSpawner(kLbPreviewTabId);
     auto session = FLiberaEditorPreviewSession{};
     session.tabId = TEXT("LiberaFxPreviewLifecycleTest");
     session.menuEntryId = TEXT("LiberaFxPreviewLifecycleTestShow");
@@ -77,7 +77,7 @@ bool FLiberaPreviewMenuTest::RunTest(const FString&)
         fresh.IsValid() && fresh != first && fresh->GetParentWindow().IsValid() && fresh->GetParentWindow()->IsVisible());
     session.Stop();
     TestTrue(TEXT("Stopping the fixture preserves the production spawner"),
-        manager->HasTabSpawner(PreviewTabId) == hadProductionSpawner);
+        manager->HasTabSpawner(kLbPreviewTabId) == hadProductionSpawner);
     auto hasOwnedEntry = false;
     for (const auto& section : menu->Sections)
         hasOwnedEntry |= section.FindEntry(session.menuEntryId) != nullptr;
@@ -130,7 +130,7 @@ bool FLiberaPreviewEmptySceneTest::RunTest(const FString&)
 #if !UE_VERSION_OLDER_THAN(5, 8, 0)
     auto savedGridVisible = gridWasEnabled;
     TestTrue(TEXT("Viewport-owned grid visibility is persisted"),
-        GConfig->GetBool(PreviewSettingsSection, TEXT("GridVisible"), savedGridVisible, GEditorPerProjectIni));
+        GConfig->GetBool(kLbPreviewSettingsSection, TEXT("GridVisible"), savedGridVisible, GEditorPerProjectIni));
     TestEqual(TEXT("Saved grid visibility matches the viewport"), savedGridVisible, !gridWasEnabled);
 #endif
     TogglePreviewGrid(*session.previewScene, *session.viewportClient);
@@ -148,7 +148,7 @@ bool FLiberaPreviewEmptySceneTest::RunTest(const FString&)
     TestTrue(TEXT("Framing an empty scene does not fabricate bounds or move the camera"),
         session.viewportClient->GetViewLocation().Equals(camera));
     session.viewportClient->SetViewLocation(FVector(123, 456, 789));
-    auto args = FSpawnTabArgs(TSharedPtr<SWindow>{}, FTabId(PreviewTabId));
+    auto args = FSpawnTabArgs(TSharedPtr<SWindow>{}, FTabId(kLbPreviewTabId));
     auto closedTab = session.SpawnPreviewTab(args);
     closedTab->RequestCloseTab();
     auto reopenedTab = session.SpawnPreviewTab(args);

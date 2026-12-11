@@ -50,7 +50,7 @@ void emission()
 void placement()
 {
     auto basis = CoordinateBasis{}; // metres, Y up
-    require(sortOffset(3, basis) == 3 * sortStackMetres);
+    require(sortOffset(3, basis) == 3 * kLbSortStackMetres);
     auto bounds = draw::Bounds{};
     bounds.padding = 1;
     // Auto: the measured box grown by 1 m along each axis of an instance scaled by 2 (0.5 in instance units).
@@ -81,27 +81,27 @@ void rules(SpawnableHost& host)
         inputs.beginFrame();
         auto sample = camera(cameraX);
         sample.engineCut = engineCut;
-        inputs.setCamera(gameView, sample);
+        inputs.setCamera(kLbGameView, sample);
         inputs.setOwner(at(ownerX, 0, 0), parent);
         require(inputs.publish(host) == Result::Ok);
     };
     // The first frame only primes.
     frame(0, 0, 7);
-    require(!inputs.cut(gameView) && !inputs.discontinuityPublished());
+    require(!inputs.cut(kLbGameView) && !inputs.discontinuityPublished());
     frame(1, 1, 7);
-    require(!inputs.cut(gameView) && !inputs.discontinuityPublished());
+    require(!inputs.cut(kLbGameView) && !inputs.discontinuityPublished());
     // The camera jumps 20 m (> 10 m): a cut, and a -3 owner discontinuity.
     frame(21, 1, 7);
-    require(inputs.cut(gameView) && inputs.discontinuityPublished() &&
+    require(inputs.cut(kLbGameView) && inputs.discontinuityPublished() &&
         inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
     // Publishing the same frame again (a refused shared queue) keeps the cut and the discontinuity.
-    require(inputs.publish(host) == Result::Ok && inputs.cut(gameView) && inputs.discontinuityPublished());
+    require(inputs.publish(host) == Result::Ok && inputs.cut(kLbGameView) && inputs.discontinuityPublished());
     // The engine's own cut flag counts without a jump.
     frame(21, 1, 7, true);
-    require(inputs.cut(gameView));
+    require(inputs.cut(kLbGameView));
     // The owner moves 6 m (> 5 m): a teleport.
     frame(21, 7, 7);
-    require(!inputs.cut(gameView) && inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::Teleport));
+    require(!inputs.cut(kLbGameView) && inputs.discontinuityKind() == static_cast<std::int32_t>(DiscontinuityKind::Teleport));
     // A new parent and a teleport in one frame: the reattach wins.
     frame(21, 20, 8);
     require(inputs.discontinuityPublished() &&
@@ -119,9 +119,9 @@ void rules(SpawnableHost& host)
     // No camera this frame: no cut, and the next valid sample primes again.
     inputs.beginFrame();
     inputs.setOwner(at(20, 0, 0), 8);
-    require(inputs.publish(host) == Result::Ok && !inputs.cut(gameView));
+    require(inputs.publish(host) == Result::Ok && !inputs.cut(kLbGameView));
     frame(500, 20, 8);
-    require(!inputs.cut(gameView));
+    require(!inputs.cut(kLbGameView));
     // reset() forgets the last frame.
     inputs.reset();
     require(inputs.settings.teleportDistance == 5);
@@ -146,7 +146,7 @@ int main(int argc, char** argv)
     auto host = std::unique_ptr<SpawnableHost>{};
     require(SpawnableHost::create(std::move(package), SpawnableHostOptions{}, host) == Result::Ok);
     auto views = std::vector<std::string>{};
-    require(FrameInputs::cameraViews(*host, views) == Result::Ok && !views.empty() && views.front() == gameView);
+    require(FrameInputs::cameraViews(*host, views) == Result::Ok && !views.empty() && views.front() == kLbGameView);
     rules(*host);
     std::printf("frame inputs: %zu camera view(s), owner %s\n", views.size(), FrameInputs::needsOwner(*host) ? "read" : "unread");
     return 0;

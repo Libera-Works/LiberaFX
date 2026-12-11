@@ -92,8 +92,8 @@ struct SdfShape final
     std::array<double, 4> rotation{0, 0, 0, 1}; // unit quaternion xyzw, local shape -> field
     std::array<double, 3> size{0.5, 0.5, 0.5};
 };
-inline constexpr std::size_t kMaxSdfShapes = 32;
-inline constexpr std::int64_t kMaxSdfAxisCells = 64;
+inline constexpr std::size_t kLbMaxSdfShapes = 32;
+inline constexpr std::int64_t kLbMaxSdfAxisCells = 64;
 
 enum class CompositeOp : std::uint8_t
 {
@@ -104,17 +104,17 @@ enum class CompositeOp : std::uint8_t
     Min = 4,      // the sample with the weaker influence
 };
 
-inline constexpr std::uint32_t kNoField = 0xffffffffu;
+inline constexpr std::uint32_t kLbNoField = 0xffffffffu;
 // Tags under this one belong to Derived Fields (their hidden Point Sets and particle systems): only a
 // selfOnly Collect Libera Particles of the same instance reads such a source. Authors cannot type it.
-inline const std::string kInternalTag{"_libera"};
+inline const std::string kLbInternalTag{"_libera"};
 
 // One fold of a Composite Field: result = op(result, sample of b), at weight's influence (Blend) when
 // weight is a Field, else at blend. b and weight are never Composite (the compiler flattens chains through A).
 struct CompositeStep final
 {
     CompositeOp op = CompositeOp::Add;
-    std::uint32_t b = 0, weight = kNoField;
+    std::uint32_t b = 0, weight = kLbNoField;
     double blend = 0.5;
 };
 
@@ -188,7 +188,7 @@ enum class QueryMode : std::uint8_t
 
 // Row-major 4x4 with column vectors: translation at [3], [7], [11].
 using Matrix = std::array<double, 16>;
-inline constexpr Matrix kIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+inline constexpr Matrix kLbIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 
 struct Definition final
 {
@@ -240,10 +240,10 @@ struct Definition final
     std::uint32_t octaves = 2, seed = 0;
     std::array<double, 3> end{0, 1, 0};
     // Simulation (offset, extent and strength above): the grid of cells this size, how its velocity fades
-    // (seconds; 0 keeps it) and spreads (0..1 a step), and the Field whose force drives it (kNoField: none).
+    // (seconds; 0 keeps it) and spreads (0..1 a step), and the Field whose force drives it (kLbNoField: none).
     Solver solver = Solver::Velocity;
     double cell = 0.5, decay = 1, diffusion = 0.1;
-    std::uint32_t source = kNoField;
+    std::uint32_t source = kLbNoField;
     // Baked solver: the Field Sequence it plays (velocity xyz [+ density] per cell, cubic cells, box in local space).
     std::shared_ptr<const bake::Data> baked;
     // SDF (offset, radius = reach and strength above; direction = Flow's direction): shapes or baked (a one-channel
@@ -261,12 +261,12 @@ struct Definition final
     double fullDensity = 1;
     // Local Field (#120, field-kinds.md §10): a row of a scope's Local Field graph, never published. Collect Libera
     // Fields and engine queries skip it. localDepth: how many scopes up from this package's scope its owner is
-    // (0 = this scope; kLocalHidden = this scope cannot read it). localId: its node id.
+    // (0 = this scope; kLbLocalHidden = this scope cannot read it). localId: its node id.
     bool local = false;
     std::uint8_t localDepth = 0;
     std::array<std::uint8_t, 16> localId{};
 };
-inline constexpr std::uint8_t kLocalHidden = 0xff;
+inline constexpr std::uint8_t kLbLocalHidden = 0xff;
 
 // Strength factor of a published Field at effect time `time` (0 when it is gone, or before its delay).
 double timeScale(const Definition &definition, double time) noexcept;
@@ -298,7 +298,7 @@ struct SourceSet final
 };
 
 // Particle Field (§10.6): a GPU particle system's grid for one Field table row, gathered on the GPU and read back by
-// the engine (liberafx::particle_field::kWordsPerCell fixed-point words a cell, x fastest).
+// the engine (liberafx::particle_field::kLbWordsPerCell fixed-point words a cell, x fastest).
 struct ParticleGrid final
 {
     std::uintptr_t instance = 0;
@@ -333,13 +333,13 @@ struct Fluid final
 {
     std::uintptr_t instance = 0;
     std::vector<std::string> tags;
-    Matrix worldToGrid = kIdentity; // world position -> continuous grid coordinates (0..dims)
+    Matrix worldToGrid = kLbIdentity; // world position -> continuous grid coordinates (0..dims)
     std::array<std::int64_t, 3> dims{};
     std::vector<float> cells;
     bool *collected = nullptr; // set when a Collect Libera Fluids definition took it in a bind
 };
-inline constexpr std::uint32_t kMaxFluidsPerField = 8;
-inline constexpr std::int64_t kMaxFluidCells = 32768, kMaxFluidAxisCells = 64;
+inline constexpr std::uint32_t kLbMaxFluidsPerField = 8;
+inline constexpr std::int64_t kLbMaxFluidCells = 32768, kLbMaxFluidAxisCells = 64;
 
 // A shape the engine registered (W7a), in world space. axes are unit vectors.
 struct External final
@@ -377,7 +377,7 @@ struct Binding final
     std::array<std::int64_t, 3> dims{};
     std::vector<std::uint32_t> cellStart, cellItems;
     // Memory, Points shape: per point, its capture order among the captured
-    // (kNotCaptured when outside) and the time it was captured.
+    // (kLbNotCaptured when outside) and the time it was captured.
     std::vector<std::uint32_t> captureRank;
     std::vector<double> capturedAt;
     // CollectParticles, Points shape: the carried colour of each point (packColor).
@@ -424,7 +424,7 @@ struct Binding final
     std::shared_ptr<const bake::Data> sdfGrid;
 };
 
-inline constexpr std::uint32_t kNotCaptured = 0xffffffffu;
+inline constexpr std::uint32_t kLbNotCaptured = 0xffffffffu;
 
 struct MemoryKey final
 {
@@ -477,7 +477,7 @@ struct Memory final
 struct View final
 {
     const std::vector<Binding> *bindings = nullptr;
-    Matrix world = kIdentity, inverse = kIdentity;
+    Matrix world = kLbIdentity, inverse = kLbIdentity;
 };
 
 struct Sample final
@@ -503,7 +503,7 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 // W6-1: a consumer's bindings as one flat array of 32-bit words for the GPU
 // (WorldField shader module). All positions are world space; floats are stored
 // as their bits. Layout (word offsets):
-//   0 kPackMagic, 1 field count N, 2..13 effect-to-world rows 0..2,
+//   0 kLbPackMagic, 1 field count N, 2..13 effect-to-world rows 0..2,
 //   14..25 world-to-effect rows 0..2, 26..31 reserved,
 //   32 + 24 * i: field i —
 //     0 kind, 1 shape, 2 flags (1 capture data, 2 truncated, 4 pulls: Derived Field), 3 radius,
@@ -512,7 +512,7 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //     12..14 cell counts, 15 total ribbon length, 16 capture offset, 17 time,
 //     18 combine, 19 strength, 20 lingering wind block offset (0 none), 21 flow, 22 swirl (Derived):
 //     origin.xyz, cell, dims.xyz (words), 0, then 4 floats per cell (xyz, 0).
-//   Composite: 4 step count, 5 steps (4 words: op, b, weight or kNoField, blend), 6 first.
+//   Composite: 4 step count, 5 steps (4 words: op, b, weight or kLbNoField, blend), 6 first.
 //   Procedural: 1 pattern, 3 radius, 4..6 end, 8..10 origin, 11 frequency, 12 octaves, 13 seed,
 //     14 speed, 15 falloff, 17 time, 19 strength.
 //   Simulation: 19 strength, 20 the velocity grid as a lingering wind block.
@@ -524,9 +524,9 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 //   axis1.xyz, shape, axis2.xyz, force mode, extent.xyz, shell, direction.xyz, 0
 //   — strength already scaled by time, radius already grown); externals 20 floats (center.xyz, type,
 //   axis0.xyz, extent.x, axis1.xyz, extent.y, axis2.xyz, extent.z,
-//   velocity.xyz, 0); capture 2 words per point (rank or kNotCaptured, time).
-inline constexpr std::uint32_t kPackMagic = 0x3146574Cu; // "LWF1"
-inline constexpr std::uint32_t kPackHeaderWords = 32, kPackFieldWords = 24, kPackAttractorWords = 24, kPackShapeWords = 20;
+//   velocity.xyz, 0); capture 2 words per point (rank or kLbNotCaptured, time).
+inline constexpr std::uint32_t kLbPackMagic = 0x3146574Cu; // "LWF1"
+inline constexpr std::uint32_t kLbPackHeaderWords = 32, kLbPackFieldWords = 24, kLbPackAttractorWords = 24, kLbPackShapeWords = 20;
 void pack(const View &view, std::vector<std::uint32_t> &out);
 
 // Samples at a position in the consumer's effect space. Directions, points and

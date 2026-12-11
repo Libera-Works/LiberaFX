@@ -6,7 +6,7 @@
 
 #include "CoreMinimal.h"
 
-/// What a view reads without a camera: 90 degrees, square, 10 cm near (the Core's defaultRenderProjection in cm).
+/// What a view reads without a camera: 90 degrees, square, 10 cm near (the Core's kLbDefaultRenderProjection in cm).
 inline FVector4d LiberaDefaultHostProjection()
 {
     return FVector4d(0, UE_DOUBLE_HALF_PI, 1, 10);

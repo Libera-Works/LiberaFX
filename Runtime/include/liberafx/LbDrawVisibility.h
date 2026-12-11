@@ -6,13 +6,13 @@
 // never asks: it always runs.
 //
 // Rules (decided 2026-12-11):
-// - A draw is skipped after kSkipAfterUnseenFrames consecutive frames the engine reports as not rendered. One unseen
+// - A draw is skipped after kLbSkipAfterUnseenFrames consecutive frames the engine reports as not rendered. One unseen
 //   frame (a camera cut, a frame where the draw was still being created) never skips.
 // - A draw reported as rendered builds again in the same frame. Because the report is about the previous frame, a draw
 //   that comes back into view shows last built data for one frame (data that may be several frames old); the next
 //   frame is current. The engine object and its bounds stay registered while skipping, so the engine can still find
 //   it visible.
-// - While skipping, one frame in kRefreshSkippedFrames still builds (counted as built, state Unseen), so data and
+// - While skipping, one frame in kLbRefreshSkippedFrames still builds (counted as built, state Unseen), so data and
 //   bounds are at most that many frames old.
 // - A draw that has never been reported builds (new draws are never skipped).
 // - With the tracker disabled (the per-card debug switch "Always build"), every call builds and nothing is counted as
@@ -27,10 +27,10 @@
 
 namespace liberafx::visibility {
 
-inline constexpr std::uint32_t kSkipAfterUnseenFrames = 2;
-// While skipping, every kRefreshSkippedFrames-th frame still builds ("thinned"), so the draw's bounds follow moving
+inline constexpr std::uint32_t kLbSkipAfterUnseenFrames = 2;
+// While skipping, every kLbRefreshSkippedFrames-th frame still builds ("thinned"), so the draw's bounds follow moving
 // particles and the engine can find the draw visible again even when its bounds come from the built data.
-inline constexpr std::uint32_t kRefreshSkippedFrames = 8;
+inline constexpr std::uint32_t kLbRefreshSkippedFrames = 8;
 
 // The state shown by debuggers per renderer card.
 enum class DrawState : std::uint8_t {

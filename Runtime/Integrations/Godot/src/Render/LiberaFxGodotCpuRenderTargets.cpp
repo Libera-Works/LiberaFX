@@ -14,7 +14,7 @@ void PackageRenderRenderer::submitCpuRenderTarget(const CpuParticleDraw& draw, C
     auto& handle = *renderable.renderTarget;
     if (!node.is_inside_tree() || !node.is_visible_in_tree() || count == 0 ||
         renderable.buffer.size() < static_cast<std::int64_t>(count * renderable.instanceStride) ||
-        renderable.channels.size() < count * sprites::channelFloats)
+        renderable.channels.size() < count * sprites::kLbChannelFloats)
     {
         handle.clear();
         return;
@@ -44,7 +44,7 @@ void PackageRenderRenderer::submitCpuRenderTarget(const CpuParticleDraw& draw, C
         }
         for (auto lane = 0; lane < 4; ++lane) out[12 + lane] = in[12 + lane];
     }
-    sprites.custom.assign(renderable.channels.begin(), renderable.channels.begin() + static_cast<std::ptrdiff_t>(count * sprites::channelFloats));
+    sprites.custom.assign(renderable.channels.begin(), renderable.channels.begin() + static_cast<std::ptrdiff_t>(count * sprites::kLbChannelFloats));
     if (!draw.proceduralMaterial.empty())
     {
         render_targets::readMaterialBinding(renderable.spriteMaterial, sprites.material);

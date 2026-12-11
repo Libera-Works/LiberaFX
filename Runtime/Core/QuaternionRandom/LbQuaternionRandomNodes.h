@@ -5,7 +5,7 @@
 
 namespace liberafx::quaternion_random_node_detail
 {
-constexpr auto quaternionRandomNodeCount = 16;
-using QuaternionRandomNodeDescriptors = std::array<CustomNodeDescriptor, quaternionRandomNodeCount>;
+constexpr auto kLbQuaternionRandomNodeCount = 16;
+using QuaternionRandomNodeDescriptors = std::array<CustomNodeDescriptor, kLbQuaternionRandomNodeCount>;
 auto quaternionRandomNodeDescriptors() noexcept -> const QuaternionRandomNodeDescriptors&;
 }

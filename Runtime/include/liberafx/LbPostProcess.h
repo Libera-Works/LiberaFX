@@ -12,8 +12,8 @@
 // block per view per frame.
 namespace liberafx::post_process
 {
-inline constexpr std::size_t kParameters = 16;
-using Block = std::array<float, kParameters>;
+inline constexpr std::size_t kLbParameters = 16;
+using Block = std::array<float, kLbParameters>;
 
 enum Parameter : std::size_t
 {

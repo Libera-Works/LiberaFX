@@ -64,9 +64,9 @@
 #include <atomic>
 #include <mutex>
 
-static constexpr int32 LiberaGpuFlowMapTextureCount = static_cast<int32>(liberafx::gpu::kGpuMaxFlowResources);
-static_assert(FLiberaGpuEffectValues::FieldMappingsRow == int32(liberafx::gpu::kGpuDiscontinuityRow) &&
-    FLiberaGpuEffectValues::FieldMappingsRowCount == int32(liberafx::gpu::kGpuFieldMappingRowCount),
+static constexpr int32 kLbLiberaGpuFlowMapTextureCount = static_cast<int32>(liberafx::gpu::kLbGpuMaxFlowResources);
+static_assert(FLiberaGpuEffectValues::FieldMappingsRow == int32(liberafx::gpu::kLbGpuDiscontinuityRow) &&
+    FLiberaGpuEffectValues::FieldMappingsRowCount == int32(liberafx::gpu::kLbGpuFieldMappingRowCount),
     "The Owner Discontinuity rows follow the texture-slot rows (GpuParticle.lsl LiberaGpuDiscontinuityRow).");
 
 #define LIBERA_GPU_FLOWMAP_PARAMETER(Index) SHADER_PARAMETER_TEXTURE(Texture2D, LiberaGpuFlowMap##Index)
@@ -344,7 +344,7 @@ struct FLiberaGpuRenderView
     // #109: the render-graph QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
     uint32 QualityTier = 0;
     // #124: the Render View's projection in effect space (mode, vertical FOV or orthographic height in metres, aspect,
-    // near in metres); liberafx::defaultRenderProjection until a camera sets it.
+    // near in metres); liberafx::kLbDefaultRenderProjection until a camera sets it.
     FVector4f Projection = FVector4f(0, UE_HALF_PI, 1, 0.1f);
 };
 

@@ -179,7 +179,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
       auto recordMatches = std::size_t{};
       for (auto node = std::size_t{}; node < parentCount; ++node) {
         const auto *record = state.data->bytecode.data() +
-                             bytecodeHeaderBytes + node * customInstructionBytes;
+                             kLbBytecodeHeaderBytes + node * kLbCustomInstructionBytes;
         if (record[16] != 41 ||
             !sameId(record, candidate->data->containerId.data()) ||
             !sameId(record + 24, candidate->data->signalTypeId.data())) {
@@ -397,7 +397,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
     }
     for (auto node = std::size_t{}; node < parentCount; ++node) {
       const auto *record = packageData.parentBytecode.data() +
-                           bytecodeHeaderBytes + node * customInstructionBytes;
+                           kLbBytecodeHeaderBytes + node * kLbCustomInstructionBytes;
       if (record[16] != 41 || !sameId(record, state.data->containerId.data()) ||
           !sameId(record + 24, state.data->signalTypeId.data())) {
         continue;

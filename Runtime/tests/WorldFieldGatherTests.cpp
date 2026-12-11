@@ -92,8 +92,8 @@ void orderIndependentAndShaderParity()
     assert(static_cast<std::int32_t>(one[at + 1]) == 64 && static_cast<std::int32_t>(one[at + 2]) == -128);
     assert(static_cast<std::int32_t>(one[at + 3]) == 511 * 64); // clamped to the value limit
     // The worst case stays inside int32: 65536 particles at the limit in one cell.
-    assert(static_cast<double>(pf::kMaxParticles) * pf::kValueLimit * pf::kValueScale < 2147483648.0);
-    assert(static_cast<double>(pf::kMaxParticles) * pf::kWeightScale <= 2147483648.0);
+    assert(static_cast<double>(pf::kLbMaxParticles) * pf::kLbValueLimit * pf::kLbValueScale < 2147483648.0);
+    assert(static_cast<double>(pf::kLbMaxParticles) * pf::kLbWeightScale <= 2147483648.0);
 }
 
 void gridHelpers()
@@ -134,7 +134,7 @@ void cpuVelocity()
     auto collected = false;
     addSources(frame, 11, &collected);
     const auto definitions = std::vector<wf::Definition>{gather(1)};
-    const auto *view = frame.bind(&frame, 11, definitions, wf::kIdentity, 0);
+    const auto *view = frame.bind(&frame, 11, definitions, wf::kLbIdentity, 0);
     assert(collected);
     const double left[3] = {-1, 0, 0}, right[3] = {1, 0, 0}, away[3] = {-1.9, 1.9, 0};
     const auto a = wf::sample(*view, 0, left), b = wf::sample(*view, 0, right), c = wf::sample(*view, 0, away);
@@ -145,7 +145,7 @@ void cpuVelocity()
     // Another instance's consumer does not see these particles.
     auto other = wf::Frame{};
     addSources(other, 12, nullptr);
-    const auto *empty = other.bind(&other, 11, definitions, wf::kIdentity, 0);
+    const auto *empty = other.bind(&other, 11, definitions, wf::kLbIdentity, 0);
     assert(wf::sample(*empty, 0, left).influence == 0);
 }
 
@@ -160,7 +160,7 @@ void cpuDensityPushesAway()
     auto definition = gather(0);
     definition.fullDensity = 10;
     const auto definitions = std::vector<wf::Definition>{definition};
-    const auto *view = frame.bind(&frame, 3, definitions, wf::kIdentity, 0);
+    const auto *view = frame.bind(&frame, 3, definitions, wf::kLbIdentity, 0);
     const double east[3] = {0.6, 0, 0}, west[3] = {-0.6, 0.1, 0}, up[3] = {0, 0.7, 0};
     assert(wf::sample(*view, 0, east).force[0] > 0.5);
     assert(wf::sample(*view, 0, west).force[0] < -0.5);
@@ -173,18 +173,18 @@ void limitAndCache()
     static const std::vector<std::string> tags = {kTag};
     auto points = std::vector<double>{};
     auto ids = std::vector<std::uint64_t>{};
-    for (std::uint64_t i = 0; i < pf::kMaxParticles + 10; ++i) { points.insert(points.end(), {0.0, 0.0, 0.0}); ids.push_back(i); }
+    for (std::uint64_t i = 0; i < pf::kLbMaxParticles + 10; ++i) { points.insert(points.end(), {0.0, 0.0, 0.0}); ids.push_back(i); }
     frame.addSource(5, 1, tags, std::move(points), std::move(ids));
     const auto definitions = std::vector<wf::Definition>{gather(0)};
-    assert(frame.bind(&frame, 5, definitions, wf::kIdentity, 0)->bindings->at(0).truncated);
+    assert(frame.bind(&frame, 5, definitions, wf::kLbIdentity, 0)->bindings->at(0).truncated);
     int consumerB = 0;
-    const auto *view = frame.bind(&consumerB, 5, definitions, wf::kIdentity, 0); // reuses the grid gathered this frame
+    const auto *view = frame.bind(&consumerB, 5, definitions, wf::kLbIdentity, 0); // reuses the grid gathered this frame
     assert(view->bindings->at(0).truncated);
     const auto &fluid = *view->bindings->at(0).fluids.at(0);
     // The centre point sits on the corner of 8 cells: each takes an eighth of 65536 particles.
     auto total = 0.0;
     for (std::size_t cell = 0; cell < fluid.cells.size() / 4; ++cell) total += fluid.cells[cell * 4 + 3];
-    assert(near(total, pf::kMaxParticles, 1));
+    assert(near(total, pf::kLbMaxParticles, 1));
 }
 
 void gpuGridMatchesCpu()
@@ -193,7 +193,7 @@ void gpuGridMatchesCpu()
     auto definition = gather(1);
     double boxMin[3];
     std::uint32_t dims[3];
-    wf::detail::gatherBox(definition, wf::kIdentity, boxMin, dims);
+    wf::detail::gatherBox(definition, wf::kLbIdentity, boxMin, dims);
     auto grid = std::make_shared<wf::ParticleGrid>();
     grid->instance = 21;
     grid->field = 0;
@@ -212,11 +212,11 @@ void gpuGridMatchesCpu()
     auto gpuFrame = wf::Frame{};
     gpuFrame.addParticleGrid(grid);
     auto gpuDefinition = gather(1, wf::GatherSource::Gpu);
-    const auto *gpu = gpuFrame.bind(&gpuFrame, 21, std::vector<wf::Definition>{gpuDefinition}, wf::kIdentity, 0);
+    const auto *gpu = gpuFrame.bind(&gpuFrame, 21, std::vector<wf::Definition>{gpuDefinition}, wf::kLbIdentity, 0);
     assert(collected);
     auto cpuFrame = wf::Frame{};
     addSources(cpuFrame, 21, nullptr);
-    const auto *cpu = cpuFrame.bind(&cpuFrame, 21, std::vector<wf::Definition>{definition}, wf::kIdentity, 0);
+    const auto *cpu = cpuFrame.bind(&cpuFrame, 21, std::vector<wf::Definition>{definition}, wf::kLbIdentity, 0);
     assert(gpu->bindings->at(0).fluids.at(0)->cells == cpu->bindings->at(0).fluids.at(0)->cells); // bitwise the same grid
     // A grid of another size (another package) is ignored.
     auto stale = std::make_shared<wf::ParticleGrid>(*grid);
@@ -225,7 +225,7 @@ void gpuGridMatchesCpu()
     auto mixed = wf::Frame{};
     mixed.addParticleGrid(grid);
     mixed.addParticleGrid(stale);
-    const auto *both = mixed.bind(&mixed, 21, std::vector<wf::Definition>{gpuDefinition}, wf::kIdentity, 0);
+    const auto *both = mixed.bind(&mixed, 21, std::vector<wf::Definition>{gpuDefinition}, wf::kLbIdentity, 0);
     assert(both->bindings->at(0).fluids.at(0)->cells == cpu->bindings->at(0).fluids.at(0)->cells);
 }
 
@@ -234,10 +234,10 @@ void packsAsFluid()
     auto frame = wf::Frame{};
     addSources(frame, 9, nullptr);
     const auto definitions = std::vector<wf::Definition>{gather(1)};
-    const auto *view = frame.bind(&frame, 9, definitions, wf::kIdentity, 0);
+    const auto *view = frame.bind(&frame, 9, definitions, wf::kLbIdentity, 0);
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
-    const auto base = wf::kPackHeaderWords;
+    const auto base = wf::kLbPackHeaderWords;
     assert(words[base] == static_cast<std::uint32_t>(wf::Kind::CollectFluids));
     assert(words[base + 4] == 1);
     const auto header = words[base + 5];

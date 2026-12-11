@@ -19,13 +19,13 @@
 namespace liberafx::host {
 
 // Draws of one Sort Group stack by rank: each rank moves the sort point 1 mm toward the viewer.
-inline constexpr double sortStackMetres = 0.001;
+inline constexpr double kLbSortStackMetres = 0.001;
 
 // The sort distance offset of a rank, in host units (subtract it from the distance to the camera, or move the sort
 // point that far toward the camera).
 inline auto sortOffset(std::uint32_t order, const CoordinateBasis& basis) noexcept -> double
 {
-    return static_cast<double>(order) * sortStackMetres * (basis.unitsPerMetre > 0 ? basis.unitsPerMetre : 1.0);
+    return static_cast<double>(order) * kLbSortStackMetres * (basis.unitsPerMetre > 0 ? basis.unitsPerMetre : 1.0);
 }
 
 struct Box final {

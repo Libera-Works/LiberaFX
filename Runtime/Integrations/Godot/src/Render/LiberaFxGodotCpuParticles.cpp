@@ -286,7 +286,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 return Result::InvalidBinary;
             }
             const auto rows = procedural::particleMaterialRows(count);
-            renderable.particleMaterialBytes.resize(static_cast<std::int64_t>(rows * procedural::particleMaterialColumns * sizeof(LiberaParticleMaterialValues)));
+            renderable.particleMaterialBytes.resize(static_cast<std::int64_t>(rows * procedural::kLbParticleMaterialColumns * sizeof(LiberaParticleMaterialValues)));
         }
         const auto extraCount = draw.materialCustomSlots.size() > 16 ? draw.materialCustomSlots.size() - 16 : 0;
         auto extraLayout = procedural::ParticleCustomTextureLayout{};
@@ -315,7 +315,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         renderable.renderParticles.resize(sourceCount);
         renderable.renderCustom.resize(sourceCount * customStride);
         renderable.renderOutputs.resize(sourceCount * stride);
-        if (!draw.model) renderable.channels.resize(count * sprites::channelFloats);
+        if (!draw.model) renderable.channels.resize(count * sprites::kLbChannelFloats);
         std::array<LiberaParticleMaterialValues,256> materialBatch;
         for (auto first = std::size_t{}; first < sourceCount; first += 256)
         {
@@ -470,10 +470,10 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 {
                     // Channels 4-19: rects, blend / frame position / frame count / phase, then age,
                     // normalized age, lifetime and random (a procedural material's seed, else from the id).
-                    auto* channels = renderable.channels.data() + (part * sourceCount + particleIndex) * sprites::channelFloats;
+                    auto* channels = renderable.channels.data() + (part * sourceCount + particleIndex) * sprites::kLbChannelFloats;
                     const auto random = draw.proceduralMaterial.empty() ? sprites::random01(particle.id)
                         : reinterpret_cast<const LiberaParticleMaterialValues*>(renderable.particleMaterialBytes.ptr())[particleIndex].standard[3];
-                    const double lanes[sprites::channelFloats] = {
+                    const double lanes[sprites::kLbChannelFloats] = {
                         draw.hasSpriteAnimation ? sprite.uv[0] : 0.0, draw.hasSpriteAnimation ? sprite.uv[1] : 0.0,
                         draw.hasSpriteAnimation ? sprite.uv[2] : 0.0, draw.hasSpriteAnimation ? sprite.uv[3] : 0.0,
                         draw.hasSpriteAnimation ? sprite.nextUv[0] : 0.0, draw.hasSpriteAnimation ? sprite.nextUv[1] : 0.0,
@@ -481,7 +481,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                         sprite.blend, sprite.framePosition, sprite.frameCount, sprite.phase,
                         particle.age, particle.life > 0 ? std::clamp(particle.age / particle.life, 0.0, 1.0) : 0.0,
                         particle.life, random};
-                    for (auto lane = 0u; lane < sprites::channelFloats; ++lane)
+                    for (auto lane = 0u; lane < sprites::kLbChannelFloats; ++lane)
                         channels[lane] = std::isfinite(lanes[lane]) ? static_cast<float>(lanes[lane]) : 0.0f;
                 }
                 const auto axisZ = right.cross(up);
@@ -515,7 +515,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         }
         if (!draw.model && !draw.proceduralMaterial.empty())
         {
-            const auto image = godot::Image::create_from_data(procedural::particleMaterialWidth, static_cast<int>(procedural::particleMaterialRows(count)), false,
+            const auto image = godot::Image::create_from_data(procedural::kLbParticleMaterialWidth, static_cast<int>(procedural::particleMaterialRows(count)), false,
                 godot::Image::FORMAT_RGBAF, renderable.particleMaterialBytes);
             if (renderable.particleMaterialTexture.is_null())
             {

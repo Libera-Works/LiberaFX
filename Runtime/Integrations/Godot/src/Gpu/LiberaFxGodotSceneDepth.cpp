@@ -29,7 +29,7 @@ RenderingDevice* device() { return RenderingServer::get_singleton() ? RenderingS
 // (Re)creates the depth texture at width × height; storage + sampling.
 bool ensureTexture(RenderingDevice& rd, int width, int height)
 {
-    auto& state = sceneDepth();
+    auto& state = kLbSceneDepth();
     if (state.texture.is_valid() && state.width == width && state.height == height) return true;
     if (state.texture.is_valid()) rd.free_rid(state.texture);
     state.texture = RID{};
@@ -64,7 +64,7 @@ Ref<RDUniform> uniform(RenderingDevice::UniformType type, int binding, const RID
 }
 }
 
-SceneDepthState& sceneDepth()
+SceneDepthState& kLbSceneDepth()
 {
     static SceneDepthState state;
     return state;
@@ -73,7 +73,7 @@ SceneDepthState& sceneDepth()
 bool sceneDepthMapping(const Transform3D& simulationToWorld, std::array<Vector4, 4>& rows)
 {
     rows = {};
-    const auto& state = sceneDepth();
+    const auto& state = kLbSceneDepth();
     if (!state.valid()) return false;
     const auto toView = state.worldToView * simulationToWorld;
     for (auto row = 0; row < 3; ++row)
@@ -89,8 +89,8 @@ bool setSceneDepthForTest(const PackedFloat32Array& depth, int width, int height
     auto bytes = PackedByteArray{};
     bytes.resize(depth.size() * 4);
     std::memcpy(bytes.ptrw(), depth.ptr(), size_t(bytes.size()));
-    if (rd->texture_update(sceneDepth().texture, 0, bytes) != OK) return false;
-    auto& state = sceneDepth();
+    if (rd->texture_update(kLbSceneDepth().texture, 0, bytes) != OK) return false;
+    auto& state = kLbSceneDepth();
     state.worldToView = worldToView;
     state.p00 = p00;
     state.p11 = p11;
@@ -100,7 +100,7 @@ bool setSceneDepthForTest(const PackedFloat32Array& depth, int width, int height
 
 void ensureSceneDepthCapture(Viewport* viewport)
 {
-    if (sceneDepth().supplied || !viewport) return;
+    if (kLbSceneDepth().supplied || !viewport) return;
     auto* camera = viewport->get_camera_3d();
     if (!camera) return;
     auto compositor = camera->get_compositor();
@@ -110,12 +110,12 @@ void ensureSceneDepthCapture(Viewport* viewport)
     }
     auto effects = compositor->get_compositor_effects();
     for (auto i = int64_t{}; i < effects.size(); ++i)
-        if (Object::cast_to<LiberaSceneDepthEffect>(effects[i].operator Object*())) { sceneDepth().supplied = true; return; }
+        if (Object::cast_to<LiberaSceneDepthEffect>(effects[i].operator Object*())) { kLbSceneDepth().supplied = true; return; }
     auto effect = Ref<LiberaSceneDepthEffect>{};
     effect.instantiate();
     effects.append(effect);
     compositor->set_compositor_effects(effects);
-    sceneDepth().supplied = true;
+    kLbSceneDepth().supplied = true;
 }
 
 LiberaSceneDepthEffect::LiberaSceneDepthEffect()
@@ -142,7 +142,7 @@ void LiberaSceneDepthEffect::_render_callback(int32_t type, RenderData* data)
     if (!pipeline_.is_valid()) {
         auto source = Ref<RDShaderSource>{};
         source.instantiate();
-        source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::sceneDepth);
+        source->set_stage_source(RenderingDevice::SHADER_STAGE_COMPUTE, liberafx::gpu::shaders::kLbSceneDepth);
         const auto spirv = rd->shader_compile_spirv_from_source(source);
         if (spirv.is_null() || !spirv->get_stage_compile_error(RenderingDevice::SHADER_STAGE_COMPUTE).is_empty()) return;
         shader_ = rd->shader_create_from_spirv(spirv, "LiberaFX Scene Depth");
@@ -163,7 +163,7 @@ void LiberaSceneDepthEffect::_render_callback(int32_t type, RenderData* data)
     if (!(std::abs(b) > 0) || !std::isfinite(a) || !std::isfinite(b)) return;
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, depth));
-    bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_IMAGE, 1, sceneDepth().texture));
+    bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_IMAGE, 1, kLbSceneDepth().texture));
     const auto set = rd->uniform_set_create(bindings, shader_, 0);
     if (!set.is_valid()) return;
     auto constants = PackedByteArray{};
@@ -182,7 +182,7 @@ void LiberaSceneDepthEffect::_render_callback(int32_t type, RenderData* data)
     rd->compute_list_end();
     rd->free_rid(set);
     // Godot's camera looks down -z; Libera's view looks down +z.
-    auto& state = sceneDepth();
+    auto& state = kLbSceneDepth();
     state.worldToView = Transform3D(Basis().scaled(Vector3(1, 1, -1)), Vector3()) * scene->get_cam_transform().affine_inverse();
     state.p00 = float(projection.columns[0].x);
     state.p11 = float(std::abs(projection.columns[1].y)); // the Vulkan projection flips y; the texture's row 0 is the top

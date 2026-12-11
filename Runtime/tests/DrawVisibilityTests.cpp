@@ -7,11 +7,11 @@
 
 using liberafx::visibility::DrawState;
 using liberafx::visibility::DrawVisibilityTracker;
-using liberafx::visibility::kSkipAfterUnseenFrames;
+using liberafx::visibility::kLbSkipAfterUnseenFrames;
 
 int main()
 {
-    static_assert(kSkipAfterUnseenFrames == 2);
+    static_assert(kLbSkipAfterUnseenFrames == 2);
     static_assert(liberafx::visibility::drawKey("a") != liberafx::visibility::drawKey("b"));
     auto tracker = DrawVisibilityTracker{};
     constexpr auto draw = liberafx::visibility::drawKey("draw/Sprite");
@@ -61,7 +61,7 @@ int main()
     assert(tracker.counters(draw).built == 0);
     assert(tracker.update(draw, false));
 
-    // Thinning: while skipping, one refresh build every kRefreshSkippedFrames frames (unseen frames 9, 17, ...).
+    // Thinning: while skipping, one refresh build every kLbRefreshSkippedFrames frames (unseen frames 9, 17, ...).
     tracker.forget(draw);
     for (auto frame = 1; frame <= 20; ++frame)
         assert(tracker.update(draw, false) == (frame == 1 || frame == 9 || frame == 17));

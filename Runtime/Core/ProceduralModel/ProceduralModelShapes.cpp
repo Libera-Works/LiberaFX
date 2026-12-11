@@ -4,10 +4,10 @@ namespace liberafx::procedural_model {
 
 static auto pathCenter(const LiberaProceduralModelDescriptor& d, float u, std::uint32_t patch) -> Vec3
 {
-    const auto angle = 2 * pi * d.turns * u + (patch == 1 ? pi : 0);
+    const auto angle = 2 * kLbPi * d.turns * u + (patch == 1 ? kLbPi : 0);
     if (d.shape == LIBERA_SHAPE_KNOT)
     {
-        const auto t = 2 * pi * u;
+        const auto t = 2 * kLbPi * u;
         const auto radius = (2 + std::cos(3 * t)) / 6;
         return {radius * std::cos(2 * t), std::sin(3 * t) / 3, radius * std::sin(2 * t)};
     }
@@ -18,18 +18,18 @@ static auto tubePosition(const LiberaProceduralModelDescriptor& d, float u, floa
 {
     const auto center = pathCenter(d, u, patch);
     const auto tangent = normalized(pathCenter(d, u + .0001f, patch) - pathCenter(d, u - .0001f, patch));
-    const auto angleAlongPath = d.shape == LIBERA_SHAPE_KNOT ? 4 * pi * u :
-        2 * pi * d.turns * u + (patch == 1 ? pi : 0);
+    const auto angleAlongPath = d.shape == LIBERA_SHAPE_KNOT ? 4 * kLbPi * u :
+        2 * kLbPi * d.turns * u + (patch == 1 ? kLbPi : 0);
     const auto radial = Vec3{std::cos(angleAlongPath), 0, std::sin(angleAlongPath)};
     const auto side = normalized(radial - tangent * dot(radial, tangent), {1, 0, 0});
     const auto up = normalized(cross(side, tangent));
-    const auto angle = 2 * pi * v;
+    const auto angle = 2 * kLbPi * v;
     return center + (side * std::cos(angle) + up * std::sin(angle)) * d.tubeRadius;
 }
 
 static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, float v, std::uint32_t patch) -> Vec3
 {
-    const auto t = 2 * pi * u;
+    const auto t = 2 * kLbPi * u;
     const auto radial = [&](float radius, float height) -> Vec3
     {
         return {radius * std::cos(t), height, radius * std::sin(t)};
@@ -40,8 +40,8 @@ static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, 
         return {v - .5f, u - .5f, 0};
     case LIBERA_SHAPE_SLASH:
     {
-        const auto profile = u <= 0 || u >= 1 ? 0.0f : std::pow(std::sin(pi * u), .65f);
-        return {(v - .5f) * profile + .25f * std::sin(pi * u), u - .5f, 0};
+        const auto profile = u <= 0 || u >= 1 ? 0.0f : std::pow(std::sin(kLbPi * u), .65f);
+        return {(v - .5f) * profile + .25f * std::sin(kLbPi * u), u - .5f, 0};
     }
     case LIBERA_SHAPE_SPIRAL:
     {
@@ -58,15 +58,15 @@ static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, 
     {
         const auto inner = d.shape == LIBERA_SHAPE_DISK ? 0 : d.innerRadius;
         const auto radius = .5f * (inner + (1 - inner) * v);
-        const auto angle = d.shape == LIBERA_SHAPE_ARC ? d.sweepDegrees * degrees * u : t;
+        const auto angle = d.shape == LIBERA_SHAPE_ARC ? d.sweepDegrees * kLbDegrees * u : t;
         const auto flame = d.shape == LIBERA_SHAPE_FLAME_RING ? .12f * v * std::pow(.5f + .5f * std::sin(9 * t), 3.0f) : 0;
         return {(radius + flame) * std::cos(angle), 0, (radius + flame) * std::sin(angle)};
     }
     case LIBERA_SHAPE_TORUS:
     {
         const auto tube = std::min(d.tubeRadius, .49f);
-        const auto radius = .5f - tube + tube * std::cos(2 * pi * v);
-        return radial(radius, tube * std::sin(2 * pi * v));
+        const auto radius = .5f - tube + tube * std::cos(2 * kLbPi * v);
+        return radial(radius, tube * std::sin(2 * kLbPi * v));
     }
     case LIBERA_SHAPE_CYLINDER:
         return radial(.5f, v - .5f);
@@ -76,12 +76,12 @@ static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, 
         return radial(.15f + .35f * v * v, v - .5f);
     case LIBERA_SHAPE_SPHERE:
     {
-        const auto latitude = pi * v;
+        const auto latitude = kLbPi * v;
         return radial(.5f * std::sin(latitude), -.5f * std::cos(latitude));
     }
     case LIBERA_SHAPE_HEMISPHERE:
     {
-        const auto latitude = .5f * pi * v;
+        const auto latitude = .5f * kLbPi * v;
         return radial(.5f * std::cos(latitude), std::sin(latitude));
     }
     case LIBERA_SHAPE_CAPSULE:
@@ -91,12 +91,12 @@ static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, 
         const auto halfBody = .5f - radiusY;
         if (v < .25f)
         {
-            const auto angle = (v * 4 - 1) * .5f * pi;
+            const auto angle = (v * 4 - 1) * .5f * kLbPi;
             return radial(.5f * std::cos(angle), -halfBody + radiusY * std::sin(angle));
         }
         if (v > .75f)
         {
-            const auto angle = (v - .75f) * 2 * pi;
+            const auto angle = (v - .75f) * 2 * kLbPi;
             return radial(.5f * std::cos(angle), halfBody + radiusY * std::sin(angle));
         }
         return radial(.5f, halfBody * (4 * v - 2));
@@ -125,12 +125,12 @@ static auto unscaledPosition(const LiberaProceduralModelDescriptor& d, float u, 
     }
     case LIBERA_SHAPE_LEAF:
     {
-        const auto profile = u <= 0 || u >= 1 ? 0.0f : std::sin(pi * u);
+        const auto profile = u <= 0 || u >= 1 ? 0.0f : std::sin(kLbPi * u);
         return {(v - .5f) * profile, u - .5f, .08f * profile * (1 - 4 * (v - .5f) * (v - .5f))};
     }
     case LIBERA_SHAPE_SWIRL:
     {
-        const auto width = u <= 0 || u >= 1 ? 0.0f : .15f * std::sin(pi * u);
+        const auto width = u <= 0 || u >= 1 ? 0.0f : .15f * std::sin(kLbPi * u);
         const auto radius = .5f * u + (v - .5f) * width;
         return {radius * std::cos(t * d.turns), radius * std::sin(t * d.turns), 0};
     }

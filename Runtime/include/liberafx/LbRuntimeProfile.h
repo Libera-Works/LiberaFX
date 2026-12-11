@@ -38,12 +38,12 @@ enum class Limit : std::uint8_t {
     Count
 };
 
-inline constexpr std::size_t kLimitCount = static_cast<std::size_t>(Limit::Count);
-inline constexpr std::size_t kTierCount = 5;
-inline constexpr std::size_t kMaxProfileBytes = 64 * 1024;
-inline constexpr std::size_t kMaxNameLength = 64;
+inline constexpr std::size_t kLbLimitCount = static_cast<std::size_t>(Limit::Count);
+inline constexpr std::size_t kLbTierCount = 5;
+inline constexpr std::size_t kLbMaxProfileBytes = 64 * 1024;
+inline constexpr std::size_t kLbMaxNameLength = 64;
 
-using Limits = std::array<std::optional<std::uint64_t>, kLimitCount>;
+using Limits = std::array<std::optional<std::uint64_t>, kLbLimitCount>;
 
 /// The key spelling in the file, e.g. "maxCpuParticles".
 LIBERA_RUNTIME_CORE_API std::string_view limitKey(Limit limit) noexcept;
@@ -54,7 +54,7 @@ struct RuntimeProfile final {
     std::string name;
     std::optional<HostQualityTier> defaultTier;
     Limits limits{};                          // [limits]
-    std::array<Limits, kTierCount> tiers{};   // [tier.<Name>] caps on top of [limits]
+    std::array<Limits, kLbTierCount> tiers{};   // [tier.<Name>] caps on top of [limits]
     std::vector<std::string> warnings;        // unknown sections and keys, with line numbers
 
     /// The limit for a tier: the tier's cap when it sets one, otherwise [limits]; nullopt = built-in default.

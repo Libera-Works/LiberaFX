@@ -182,8 +182,8 @@ auto RenderTargetPass::ensureShared(RenderingDevice& rd) -> bool
     if (failed_) return false;
     auto source = Ref<RDShaderSource>{};
     source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_VERTEX, String::utf8(liberafx::gpu::shaders::renderTargetSpriteSpriteVertex));
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_FRAGMENT, String::utf8(liberafx::gpu::shaders::renderTargetSpriteSpriteFragment));
+    source->set_stage_source(RenderingDevice::SHADER_STAGE_VERTEX, String::utf8(liberafx::gpu::shaders::kLbRenderTargetSpriteSpriteVertex));
+    source->set_stage_source(RenderingDevice::SHADER_STAGE_FRAGMENT, String::utf8(liberafx::gpu::shaders::kLbRenderTargetSpriteSpriteFragment));
     const auto spirv = rd.shader_compile_spirv_from_source(source);
     for (const auto stage : {RenderingDevice::SHADER_STAGE_VERTEX, RenderingDevice::SHADER_STAGE_FRAGMENT})
     {
@@ -274,14 +274,14 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
     if (!ensureShared(rd)) return RID{};
     float matrix[16];
     viewProjection(scene, matrix);
-    const auto sceneDepth = buffers.get_depth_texture(false);
+    const auto kLbSceneDepth = buffers.get_depth_texture(false);
     const auto cameraTransform = scene.get_cam_transform();
     // #132: layer views depth-test against this view's depth (of this frame, used by their next frame).
     for (auto index = std::size_t{}; index < frame.slots.size(); ++index)
         if (frame.slots[index].definition.depthTest &&
             std::any_of(frame.sprites[index].begin(), frame.sprites[index].end(), [](const auto& draw) { return draw->layer; }))
         {
-            layers_.publishDepth(rd, sceneDepth, internal, camera, cameraTransform);
+            layers_.publishDepth(rd, kLbSceneDepth, internal, camera, cameraTransform);
             break;
         }
     auto distortion = RID{};
@@ -360,7 +360,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
         const auto framebufferFormat = rd.framebuffer_get_format(slot.framebuffer);
         struct Prepared final { RID set, pipeline; std::uint32_t vertices = 0; PackedByteArray push; };
         auto prepared = std::vector<Prepared>{};
-        const auto depthTest = definition.depthTest && sceneDepth.is_valid();
+        const auto depthTest = definition.depthTest && kLbSceneDepth.is_valid();
         auto layerDrawn = false;
         for (const auto& sprites : draws)
         {
@@ -423,7 +423,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
             auto bindings = TypedArray<RDUniform>{};
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER, 0, instances));
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER, 1, custom));
-            bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, pointSampler_, depthTest ? sceneDepth : white_));
+            bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, pointSampler_, depthTest ? kLbSceneDepth : white_));
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, pointSampler_, program ? resolve(material.program, white_) : white_));
             for (auto texture = 0; texture < 4; ++texture)
                 bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 4 + texture, linearSampler_,

@@ -8,7 +8,7 @@ bool ULiberaGpuEffectRuntime::SetFluidField(const FLiberaGpuFluidField& field)
     if (FluidConfiguration)
     {
         const auto& settings = FluidConfiguration->Settings;
-        const auto grid = liberafx::gpu::fluid2DFieldGrid(settings);
+        const auto grid = liberafx::gpu::kLbFluid2DFieldGrid(settings);
         if (field.IsSource() && (field.Factor != int32(grid.factor) || field.Dims != FIntVector(grid.dims[0], grid.dims[1], grid.dims[2])))
         {
             LastError = TEXT("The Fluid Field grid does not match the Fluid 2D settings.");
@@ -19,7 +19,7 @@ bool ULiberaGpuEffectRuntime::SetFluidField(const FLiberaGpuFluidField& field)
     }
     if (Fluid3DConfiguration)
     {
-        const auto grid = liberafx::gpu::fluid3DFieldGrid(Fluid3DConfiguration->Settings);
+        const auto grid = liberafx::gpu::kLbFluid3DFieldGrid(Fluid3DConfiguration->Settings);
         if (field.IsSource() && (field.Factor != int32(grid.factor) || field.Dims != FIntVector(grid.dims[0], grid.dims[1], grid.dims[2])))
         {
             LastError = TEXT("The Fluid Field grid does not match the Fluid 3D settings.");
@@ -42,8 +42,8 @@ const FLiberaGpuFluidField* ULiberaGpuEffectRuntime::GetFluidField() const
 bool ULiberaGpuEffectRuntime::GetFluidFieldBox(double boxMin[3], double boxSize[3]) const
 {
     if (!GetFluidField()) return false;
-    const auto grid = FluidConfiguration ? liberafx::gpu::fluid2DFieldGrid(FluidConfiguration->Settings)
-                                         : liberafx::gpu::fluid3DFieldGrid(Fluid3DConfiguration->Settings);
+    const auto grid = FluidConfiguration ? liberafx::gpu::kLbFluid2DFieldGrid(FluidConfiguration->Settings)
+                                         : liberafx::gpu::kLbFluid3DFieldGrid(Fluid3DConfiguration->Settings);
     for (auto axis = 0; axis < 3; ++axis)
     {
         boxMin[axis] = grid.boxMin[axis];

@@ -300,7 +300,7 @@ void stepSimulation(const Definition &definition, Binding &binding, Memory *memo
             for (auto k = 0; k < 3; ++k) out[k] = grid.origin[k] + (static_cast<double>(i[k]) + 0.5) * grid.cell;
         };
         // 1. The source Field's force accelerates each cell.
-        if (definition.source != kNoField)
+        if (definition.source != kLbNoField)
             for (std::int64_t z = 0; z < grid.dims[2]; ++z)
                 for (std::int64_t y = 0; y < grid.dims[1]; ++y)
                     for (std::int64_t x = 0; x < grid.dims[0]; ++x)

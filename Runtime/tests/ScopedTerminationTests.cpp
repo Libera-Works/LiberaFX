@@ -70,13 +70,13 @@ auto childBinary() -> std::vector<std::uint8_t>
 {
     auto bytes = binary(2);
     constant(bytes, 0, id(1), 2);
-    signal(bytes, 1, id(2), liberafx::signalPassthroughTypeId);
+    signal(bytes, 1, id(2), liberafx::kLbSignalPassthroughTypeId);
     return bytes;
 }
 auto package(bool delayedRoute = false) -> liberafx::SpawnablePackage
 {
     auto result = liberafx::SpawnablePackage{};
-    result.packageVersion = liberafx::formatVersions::spawnablePackage;
+    result.packageVersion = liberafx::formatVersions::kLbSpawnablePackage;
     result.autoDestroyWhenIdle = false;
     result.parentBytecode = binary(delayedRoute ? 2 : 1);
     signal(result.parentBytecode, 0, id(42), id(77));
@@ -122,7 +122,7 @@ auto cpuParticlePayload() -> std::vector<std::uint8_t>
             bytes.push_back(static_cast<std::uint8_t>(bits >> (index * 8)));
         }
     };
-    append32(liberafx::formatVersions::cpuParticlePackage);
+    append32(liberafx::formatVersions::kLbCpuParticlePackage);
     append32(1);
     bytes.resize(24, 0);
     bytes[8] = 1;
@@ -161,7 +161,7 @@ auto topologyChildPackage(bool delayedRoute = false) -> liberafx::SpawnablePacka
     // Construct the current package model directly; this is a synthetic
     // fixture and does not exercise the compiler or binary package reader.
     auto result = package(delayedRoute);
-    result.packageVersion = liberafx::formatVersions::spawnablePackage;
+    result.packageVersion = liberafx::formatVersions::kLbSpawnablePackage;
     result.templates[0].cpuPrograms = cpuParticlePayload();
     return result;
 }
@@ -859,7 +859,7 @@ void atomicChildCurveUpdates()
     auto input = package();
     auto bytes = binary(3);
     constant(bytes, 0, id(1), 2);
-    signal(bytes, 1, id(2), liberafx::signalPassthroughTypeId);
+    signal(bytes, 1, id(2), liberafx::kLbSignalPassthroughTypeId);
     bytes.resize(bytes.size() + 80);
     bytes[4] = 4;
     auto offset = std::size_t{16 + 2 * 256};
@@ -1119,7 +1119,7 @@ void poolDeferredAndSiblingSignals()
     write32(bytes, offset + 48, 1); // delay input from constant #1
     bytes[offset + 52] = 1;
     write32(bytes, offset + 208, 3); // future continuation -> output
-    signal(bytes, 3, id(2), liberafx::signalPassthroughTypeId);
+    signal(bytes, 3, id(2), liberafx::kLbSignalPassthroughTypeId);
     bytes = runtime_test_fixture::promoteSimpleProgram(bytes);
     auto bindings = std::array<liberafx::CustomNodeBinding, 4>{};
     auto program = liberafx::Program{};
@@ -1162,9 +1162,9 @@ void singleInstancePhaseDispatch()
     // The host/caller selects entries; this is not authored phase-node support.
     auto bytes = binary(4);
     constant(bytes, 0, id(1), 2); // a curve/phase length is not a Lifetime
-    signal(bytes, 1, id(10), liberafx::signalPassthroughTypeId);
-    signal(bytes, 2, id(20), liberafx::signalPassthroughTypeId);
-    signal(bytes, 3, id(30), liberafx::signalPassthroughTypeId);
+    signal(bytes, 1, id(10), liberafx::kLbSignalPassthroughTypeId);
+    signal(bytes, 2, id(20), liberafx::kLbSignalPassthroughTypeId);
+    signal(bytes, 3, id(30), liberafx::kLbSignalPassthroughTypeId);
     bytes = runtime_test_fixture::promoteSimpleProgram(bytes);
     auto bindings = std::array<liberafx::CustomNodeBinding, 4>{};
     auto program = liberafx::Program{};

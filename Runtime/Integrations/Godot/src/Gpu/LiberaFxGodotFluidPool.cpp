@@ -105,7 +105,7 @@ void readKeys(const gpu_detail::Bytes& manifest, std::vector<FluidGridKey>& keys
             const auto limit = kind == FluidGridKind::Fluid2D ? 1024u : 256u;
             if (key.width < 8 || key.height < 8 || key.width > limit || key.height > limit ||
                 (kind == FluidGridKind::Fluid3D && (key.depth < 8 || key.depth > limit ||
-                    liberafx::gpu::fluidGridCells(key) > liberafx::gpu::fluid3DMaximumCells))) continue;
+                    liberafx::gpu::fluidGridCells(key) > liberafx::gpu::kLbFluid3DMaximumCells))) continue;
             keys.push_back(key);
         }
     };

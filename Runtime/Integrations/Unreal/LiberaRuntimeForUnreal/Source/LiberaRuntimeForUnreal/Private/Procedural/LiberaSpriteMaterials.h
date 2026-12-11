@@ -24,5 +24,5 @@ UMaterialInterface* Default(bool additive, FString& error);
 // The sprite materials a material identity names, or null when it is not a built-in sprite material.
 bool IsDefault(const FString& identity, bool& additive);
 // Number of custom data floats after the colour that a sprite instance carries (channels 4-19).
-constexpr int32 SystemChannels = 16;
+constexpr int32 kLbSystemChannels = 16;
 }
