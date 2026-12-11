@@ -5,7 +5,7 @@ namespace LiberaFx.Services.Samples;
 
 public static partial class ParticleSamples
 {
-    // #112 Post Process (docs/design/post-process.md): a spark burst that hits the screen every two seconds.
+    // #112 Post Process (docs/design/post-process.md): a continuous spark stream (rate only) and a hit on the screen every two seconds.
     // One pulse (1 at the hit, fading with exp(-12 t)) drives a warm flash, a radial blur towards the effect,
     // a little chromatic aberration and a vignette, all on one Post Process Screen at the top of the graph.
     private static GraphSnapshot HitFlash()

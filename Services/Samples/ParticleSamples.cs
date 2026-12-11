@@ -131,11 +131,29 @@ public static partial class ParticleSamples
                 root.Wire(mat, gpuNode, "proceduralMaterial", "value");
             }
         }
+        // The two starters show the two ways a particle is born (cpu-particles.md#continuous-or-burst):
+        // CpuFountain only by Emitter Rate, CpuRadial only by Emission Start → Initial Burst.
         root.Comment(name == "GpuCurlTurbulence"
             ? "GpuCurlTurbulence · X right / Y up / Z forward · metres\n" +
               "Curl Noise moves the particles; Turbulence varies its strength.\n" +
               "Capacity 4,096; 240 particles per second. Preview: 60 FPS, frames 0–1200.\n" +
               "カールノイズで動かし、タービュランスで強さを変化。実 GPU の接続先で確認してください。"
+            : name == "CpuFountain"
+            ? "CpuFountain · continuous emission · X right / Y up / Z forward · metres\n" +
+              "Fountain → Emission: Emitter Rate gives 300 particles per second. Initial Burst (Emission Start → Then → Emit) keeps Count 0, so " +
+              "nothing is emitted all at once. For a one-shot burst, open CpuRadial. The glow texture is generated; no image import is required.\n" +
+              "Suggested preview: 60 FPS, frames 0–600.\n" +
+              "連続放出：Fountain → Emission の連続放出 Emitter で毎秒 300 個。Initial Burst（Emission Start → Then → Emit）の Count は 0 なので、" +
+              "一度にまとめては出しません。一度だけの放出は CpuRadial を見てください。グロー画像は生成なので画像の読み込みは不要です。"
+            : name == "CpuRadial"
+            ? "CpuRadial · one-shot burst · X right / Y up / Z forward · metres\n" +
+              "Radial burst → Emission: Emission Start → Then → Emit fires Initial Burst once when the particle starts, with Count 256. " +
+              "Emitter Rate is 0, so nothing follows, and the effect ends by itself when the last particle dies (3 s). " +
+              "To burst again on a later Signal, add a Group Input (Signal) and a Burst to the Emission graph and wire the Signal to the new pin on Radial burst.\n" +
+              "Suggested preview: 60 FPS, frames 0–300.\n" +
+              "一度だけの放出：Radial burst → Emission で、Emission Start → Then → Emit が開始時に一度だけ Initial Burst（Count 256）を発火します。" +
+              "連続放出 Emitter は 0 なので後は続かず、最後の粒が消える（3 秒）とエフェクトは自動で終わります。" +
+              "後の Signal でもう一度出すには、Emission グラフに Group Input（Signal）と Burst を足し、Radial burst にできたピンへ Signal をつなぎます。"
             : name + " · X right / Y up / Z forward · metres\n" +
             "CPU samples use a generated radial glow texture; no image import is required.\n" +
             "GPU Curl: capacity 100,000; particles fill gradually. Fluid2D: edit typed Flow controls.\n" +
