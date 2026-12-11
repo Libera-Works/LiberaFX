@@ -311,6 +311,10 @@ Unreal のこの経路はタスクとシーンへの反映の検証で、配布�
 
 <a id="engine-materials"></a>
 
+## エフェクトの統計
+
+再生中のエフェクトは、CPU 時間、CPU パーティクル、メモリ、落とした・切り詰めた・省いた処理のカウンターを、原因の制限と一緒に報告します。Unreal は `Get Effect Statistics` と `stat LiberaFX`、Unity は `GetEffectStatistics()` と **Window → LIBERA FX → Statistics**、Godot は `get_effect_statistics()` と `liberafx_statistics_overlay.gd` です。独自ホストは `liberafx/LbInteropStatistics.h` の C ABI を使います。[制限とコスト](limits-and-costs.md) を見てください。
+
 ## エンジンのマテリアル
 
 LIBERA FX はエンジンのマテリアル、または自分で生成したマテリアルで描きます。

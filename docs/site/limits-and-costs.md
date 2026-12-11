@@ -1,0 +1,95 @@
+---
+title: Limits and Costs
+---
+
+[Home](index.md) · [Connect & Deliver](production-workflow.md) · [SDK & Runtime Reference](engine-integration.md)
+
+# Limits and costs
+
+LIBERA FX tells you what an effect costs and which limit it hit. It never thins work out silently: every dropped spawn, truncated Field and skipped draw is counted, and the count names the limit behind it.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## Three kinds of limit
+
+Every limit belongs to one class. Compile errors, the editor's diagnostics and the engines' runtime warnings end with the limit id and its class, for example `[limit render-scope-draws: temporary limit]`.
+
+| Class | Meaning | What to do |
+| --- | --- | --- |
+| **temporary limit** | A size LIBERA FX chose for now; it will be raised later. | Split the work (more scopes, fewer draws in one scope) until it is lifted. |
+| **feature not available yet** | The feature does not exist yet in this engine or this place. | Use another node or another engine; the limit is removed when the feature arrives. |
+| **real constraint** | Memory, an engine or graphics API limit, an index size or the capacity you set. | Lower the work or raise the capacity or the platform profile's limit. |
+
+The editor's **Preview** pane lists every limit under **Statistics and limits → Limits**. AI clients read the same list with `libera_limits`.
+
+| Limit id | Class | Value |
+| --- | --- | --- |
+| `cpu-particle-capacity` | real constraint | Capacity of each CPU Particle system |
+| `cpu-particle-event-queue` | real constraint | The system's event queue capacity |
+| `cpu-particle-signal-queue` | real constraint | The system's signal queue capacity |
+| `field-max-sources` | real constraint | Max Sources of the Field |
+| `particle-field-points` | real constraint | 65536 particles per Particle Field |
+| `field-grid-cells` | real constraint | 64 cells along an axis, 32768 in all |
+| `fields-per-effect` | real constraint | 256 Fields |
+| `fluid-memory-cap` | real constraint | `fluidMemoryMiB` of the platform profile ([Quality and platform limits](scalability.md)) |
+| `gpu-particle-capacity` | real constraint | Capacity of each GPU Particle system |
+| `gpu-registers` | real constraint | Unreal 256, Godot 128 registers per kernel |
+| `unreal-srv-64` | real constraint | 64 shader resource views per stage |
+| `unity-d3d11-uav-8` | real constraint | 8 unordered access views per compute kernel on D3D11 |
+| `generated-draw-bindings` | real constraint | 64 generated draw textures per scope |
+| `gpu-work-budget` | temporary limit | 256 MiB per GPU program and per scope |
+| `render-scope-draws` | temporary limit | 128 draws per render scope |
+| `gpu-programs-per-scope` | temporary limit | 16 GPU programs per scope |
+| `gpu-ribbon-draws` | temporary limit | 8 Ribbon Draws per GPU Particle |
+| `post-process-screens` | temporary limit | 16 Post Process Screens per effect |
+| `procedural-resources` | temporary limit | 64 procedural resources per scope |
+| `composite-field-steps` | temporary limit | 8 chained Composites |
+| `render-config-size` | temporary limit | 4 MiB of render configuration per scope |
+| `gpu-backend-feature` | feature not available yet | A GPU operation the engine's backend does not run yet |
+| `gpu-particle-counts` | feature not available yet | The live GPU particle count is not read back |
+| `gpu-time-per-effect` | feature not available yet | GPU time is measured for the whole frame only |
+| `rule-graph-tier` | feature not available yet | Rule graphs read the High quality tier |
+
+## What is counted
+
+| Counter | Kind | Limit |
+| --- | --- | --- |
+| `cpuSpawns` | spawns dropped | `cpu-particle-capacity` |
+| `cpuEvents` | particle events dropped | `cpu-particle-event-queue` |
+| `cpuSignals` | particle signals dropped | `cpu-particle-signal-queue` |
+| `fieldTruncations` | Field binds that left sources out | `field-max-sources` |
+| `particleFieldTruncations` | Particle Field gathers beyond 65536 particles | `particle-field-points` |
+| `fluidDrops` | fluids that did not run | `fluid-memory-cap` |
+| `visibilitySkips` | render data builds skipped because the draw was not visible | — (not a loss: [Draw order](draw-order.md#bounds)) |
+
+The first time an effect drops or truncates work, the engine logs one warning per counter with the limit, and the effect keeps running.
+
+## Measure in the editor
+
+The editor has no renderer of its own, so it measures the CPU side by running the compiled effect in the editor's runtime:
+
+1. Open the **Preview** pane and find **Statistics and limits**.
+2. Set the seconds to run (2 s by default) and press **Measure**.
+3. Read the CPU time per frame (last, average, slowest), the CPU particles, their capacity and memory per system, and every counter that is not zero with its limit.
+
+GPU particles, fluids and drawing cost are measured in the engines, below.
+
+## Read the numbers in an engine
+
+The same numbers come from the runtime in every engine, plus what only the engine knows (GPU particle slots and bytes, instances, ribbon vertices).
+
+- **Unreal:** `Get Effect Statistics` on a Libera Spawnable Component (Blueprint), `stat LiberaFX` in the console, and `stat gpu` for the engine-wide GPU time of LiberaFX GPU Simulate, Render Graph and Fluid 3D.
+- **Unity:** `LiberaFxSpawnableComponent.GetEffectStatistics()`, the profiler marker **LiberaFX.Advance**, and **Window → LIBERA FX → Statistics**. `LiberaFxLimits.All()` lists the limits.
+- **Godot:** `get_effect_statistics()` on a `LiberaEffectPlayer` returns a Dictionary. Add `liberafx_statistics_overlay.gd` (in the add-on folder) to a `CanvasLayer` for an on-screen overlay while you test.
+
+Per-effect GPU time is not measured in any engine (`gpu-time-per-effect`); use the engine's GPU profiler. See [Engine differences](engine-differences.md) for what each engine fills in.
+
+## For tools: the C ABI
+
+`liberafx/LbInteropStatistics.h` declares `libera_spawnable_host_statistics`, `libera_spawnable_host_system_statistics`, `libera_spawnable_host_report_engine_statistics`, `libera_spawnable_host_add_engine_count`, `libera_limit_count`, `libera_limit_info` and `libera_statistics_counter_info`. Every struct starts with `structSize`; fields are only ever added at the end.

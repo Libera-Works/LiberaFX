@@ -77,6 +77,8 @@ A Render Graph is evaluated per renderer × view × particle, on two paths; both
 
 CPU and GPU behave the same: spawns beyond a capacity or a profile limit are **dropped**, the effect keeps running, and the drop is **counted** and reported once (per effect and kind) as a warning. Today CPU stops with an error (`InsufficientWork` / `QueueRejected`); that becomes the counted drop.
 
+The counters, the limit registry they cite and the per-effect statistics (CPU time, particles, bytes, engine reports) are in `limits-and-costs.md` (#128, #94 §6, done 2026-12-11).
+
 ## Registry, importance and actions (stage 2)
 
 The world keeps the list of live effects, computes importance per effect and view (distance, screen size, visibility, priority; see `effect-lod.md`), and applies the author's LOD strategies within the budget. When reductions are not enough it ends the oldest effects first (Landmark parts are never reduced).

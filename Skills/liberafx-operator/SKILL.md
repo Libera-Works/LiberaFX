@@ -758,6 +758,17 @@ that anything is visible in the engine viewport.
    Render feedback confirms application, not pixel visibility. If viewport
    inspection is unavailable, say so and ask the user to confirm.
 
+Limits and costs (docs/site/limits-and-costs.md): `libera_limits` lists every
+limit with its class (temporary limit, feature not available yet, real
+constraint). `libera_statistics` (seconds, default 2) plays the open effect on
+the editor's native runtime and returns CPU time per frame, CPU particles,
+capacity and bytes per system, and every counter (drops, truncations, skips)
+with the limit that caused it. A compile error or warning that ends with
+`[limit <id>: <class>]` names the same limit; explain the class to the user
+(temporary: split the work; not available yet: use another node or engine;
+real constraint: lower the work or raise the capacity or profile limit).
+GPU, fluid and drawing costs are measured in the engines, not by this tool.
+
 When Preview is blank, check: connection and capabilities, compile errors,
 Owner Matrix wiring (unconnected = world origin), camera framing, asset and
 material resolution, shader readiness, the renderer's Render Graph output

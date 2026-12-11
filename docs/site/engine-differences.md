@@ -28,6 +28,7 @@ checked in all three engines.
 | [Bounds](draw-order.md#bounds): each renderer culls with its Auto or Fixed box | ✓ | ✓ | ✓ |
 | [Particle Field](fields.md#field-kinds-combine-formulas-lines-moving-air-and-particles) from a GPU particle system (GPU gather and readback) | ? | ? | ? |
 | [GPU particle Owner Discontinuity](game-io.md) inputs and [GPU ribbon Render Graphs](render-graph.md#ribbon-contract-direct-draw) | ? | ? | ? |
+| [Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops | △ | △ | ? |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -43,6 +44,15 @@ checked in all three engines.
   GPU ribbon's Render Graph for each view it draws. Unity and Godot evaluate it
   once per simulation step for one camera, so a view-dependent ribbon graph
   (Ribbon Facing (Camera)) faces that camera even when several cameras draw it.
+* **Effect statistics:** CPU time, CPU particles and the runtime's counters
+  are the same everywhere. Godot also reports GPU particle slots and bytes
+  (with fluid grids), ribbon vertices, CPU instances, fluid drops and skipped
+  builds; it is built but not yet run in Godot. Unreal reports GPU particle
+  slots, CPU instances, render bytes and skipped builds; fluid drops are only
+  logged. Unity reports skipped builds; GPU slots are on each
+  `LiberaGpuParticleRuntime` (`Capacity`, also in the Statistics window) and
+  fluid drops are only logged. Unreal and Unity are not built yet with this
+  change. No engine measures GPU time per effect.
 * **Orientation for each camera, Godot:** all renderers face the viewport's
   active camera. CPU renderers face one camera in every engine.
 * **Scene Depth, Unity:** verified with the built-in render pipeline; URP is

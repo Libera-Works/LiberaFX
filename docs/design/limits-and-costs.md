@@ -1,0 +1,80 @@
+# Limits and costs (#128, #94 §6)
+
+Status: implemented 2026-12-11 in Core, the editor, MCP and Godot; Unreal and Unity glue written, not built yet.
+User page: `docs/site/limits-and-costs.md`.
+
+## Goals
+
+1. Every limit has one class and one id, cited wherever it is hit (compile errors, editor diagnostics, runtime warnings).
+2. Per effect and per system: CPU time, GPU time where measurable, particles, vertices, bytes, and counters of every
+   drop, truncation and skip. Nothing is thinned out silently.
+3. One C ABI query, additive only; each engine exposes it; the editor shows it; MCP reads it.
+
+## Registry
+
+`Assets/Limits/Limits.json` is the single source:
+
+- `classes`: `temporary` (lifted later), `guard` (a feature that does not exist yet), `constraint` (memory, API, index
+  or capacity). Display names: "temporary limit", "feature not available yet", "real constraint".
+- `limits`: id, class, title, value (text), optional `diagnostics` (GPU compiler codes such as `Capacity`,
+  `BackendBudget`, `BackendOpcode`) and engines.
+- `counters`: in native slot order: id, kind (drop, truncation, skip), limit id, source (runtime or engine), title.
+
+`Tools/Write-LimitsHeader.py` writes `Runtime/include/liberafx/LbLimits.generated.h` (`--check` in CI). The editor
+loads the JSON (`Models/Graph/LimitRegistry.cs`); `LimitRegistry.Cite(id)` appends ` [limit <id>: <class>]` to a
+message and `CiteDiagnostic(code)` does it for GPU compiler diagnostics. The converter links the same class and embeds
+the JSON. The `--limits` test checks that the native registry (C ABI) matches the JSON.
+
+## Counters
+
+| Slot | Id | Counted by |
+| --- | --- | --- |
+| 0-2 | cpuSpawns, cpuEvents, cpuSignals | CPU Particle worlds (#109 drops), kept for ended scopes |
+| 3 | fieldTruncations | `bindWorldFields` when a Field leaves sources out (Max Sources) |
+| 4 | particleFieldTruncations | `bindWorldFields` for a Particle Field gather beyond 65536 points |
+| 5 | fluidDrops | engine glue: fluids the pool cap refused (`addEngineCount`) |
+| 6 | visibilitySkips | engine glue: render data builds skipped as not visible (#135) |
+
+The C struct has 16 counter slots; `counterCount` says how many are used. A new counter is appended to the JSON, the
+enum in `LbStatistics.h` (static_assert against the generated count) and the C enum.
+
+## Runtime
+
+- `SpawnableHost::statistics(EffectStatistics&, std::vector<SystemStatistics>*)`: CPU worlds of the root and every live
+  template instance, merged per system id; retired scopes keep their drops and truncations. Advance time is measured
+  around `advanceImpl` (last, max, total, count). Pool reuse resets everything.
+- `reportEngineStatistics(EngineStatistics)`: gauges of the last frame (GPU capacity and bytes, GPU time when valid,
+  vertices, instances, render bytes), replaced by each report.
+- `addEngineCount(counter, n)`: only engine counters; runtime counters return InvalidArgument.
+- C ABI `liberafx/LbInteropStatistics.h`: structs start with `structSize` and grow only at the end.
+
+## GPU
+
+The GpuParticle kernel's binding budget is full, so no counter buffer is added: the live GPU count is not read back
+(guard `gpu-particle-counts`) and GPU capacity is the authored capacity. GPU time per effect is not measured (guard
+`gpu-time-per-effect`); Unreal adds engine-wide `stat gpu` scopes (LiberaFX GPU Simulate, Render Graph, Fluid 3D).
+
+## Engines
+
+| | Unreal | Unity | Godot |
+| --- | --- | --- | --- |
+| API | `GetEffectStatistics` (Blueprint, `FLiberaEffectStatistics`) | `GetEffectStatistics()`, `LiberaFxLimits.All()` | `get_effect_statistics()` |
+| Tools | `stat LiberaFX`, `stat gpu` scopes | profiler marker `LiberaFX.Advance`, Window > LIBERA FX > Statistics | `liberafx_statistics_overlay.gd` |
+| Engine report | GPU slots and bytes, CPU instances, render bytes, visibility skips | visibility skips | GPU slots and bytes, fluid bytes, ribbon vertices, CPU instances, fluid drops, visibility skips |
+| Warnings | once per counter, with the limit | same | same |
+
+Gaps: fluid drops are only logged in Unreal and Unity (counted on the render thread or in the pool); Unity's GPU
+runtimes are separate components, so their capacity is not reported to the host.
+
+## Editor and MCP
+
+The editor has no renderer: **Preview → Statistics and limits → Measure** compiles the document, plays it on the native
+runtime (`EditorNativeHostSession`) for N seconds at 60 fps and shows CPU time, systems and counters
+(`Services/Preview/EffectStatisticsMeasurement.cs`). The Limits expander lists the registry. MCP: `libera_limits`,
+`libera_statistics(seconds)`.
+
+## Next
+
+- Count fluid drops per effect in Unreal and Unity.
+- Report Unity GPU runtime capacity to the host when the component owns its GPU runtimes.
+- GPU time per effect when an engine offers per-scope timestamps without kernel changes.

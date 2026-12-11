@@ -163,6 +163,11 @@
           "ja": "品質とプラットフォームの上限"
         },
         {
+          "path": "limits-and-costs.html",
+          "en": "Limits and costs",
+          "ja": "制限とコスト"
+        },
+        {
           "path": "engine-differences.html",
           "en": "Engine differences",
           "ja": "エンジンごとの違い"

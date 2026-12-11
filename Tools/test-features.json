@@ -2686,6 +2686,49 @@
       }
     },
     {
+      "id": "limits-and-costs",
+      "title": "Limits and Costs",
+      "group": "tooling",
+      "summary": "#128 / #94 section 6: one limit registry (Assets/Limits/Limits.json: temporary limit, feature not available yet, real constraint) cited by compile errors and runtime warnings; per-effect and per-system statistics (CPU time, particles, bytes, engine reports) and counters of every drop, truncation and skip through a C ABI; engine APIs, the editor's Preview card and MCP tools.",
+      "paths": [
+        "Assets/Limits/Limits.json",
+        "Tools/Write-LimitsHeader.py",
+        "Runtime/include/liberafx/LbLimits.generated.h",
+        "Runtime/include/liberafx/LbStatistics.h",
+        "Runtime/include/liberafx/LbInteropStatistics.h",
+        "Runtime/Core/LbInteropStatistics.cpp",
+        "Runtime/Core/LbSpawnableHostStatistics.cpp",
+        "Runtime/Core/CpuParticles/LbCpuParticleStatistics.cpp",
+        "Runtime/tests/StatisticsTests.cpp",
+        "Models/Graph/LimitRegistry.cs",
+        "Services/Preview/EffectStatisticsMeasurement.cs",
+        "Services/Preview/EditorNativeHostSession.Statistics.cs",
+        "ViewModels/Main/MainViewModel.Statistics.cs",
+        "Services/Mcp/StatisticsMcpTools.cs",
+        "Tests/StatisticsTests.cs",
+        "Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerStatistics.cpp",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuStatistics.cpp",
+        "Runtime/Integrations/Godot/liberafx_statistics_overlay.gd",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentStatistics.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSpawnableHostStatistics.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleStatistics.cpp",
+        "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeStatistics.cs",
+        "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.Statistics.cs",
+        "Runtime/Integrations/Unity/Editor/Preview/LiberaFxStatisticsWindow.cs",
+        "docs/design/limits-and-costs.md"
+      ],
+      "dependsOn": ["runtime-host", "cpu-particles", "visibility-skip"],
+      "tests": {
+        "dotnet": ["--limits", "--statistics"],
+        "ctest": ["liberafx_statistics_tests", "liberafx_cpu_particle_tests"],
+        "godot": ["visibility_skip_smoke"]
+      },
+      "smoke": {
+        "dotnet": ["--limits"],
+        "ctest": ["liberafx_statistics_tests"]
+      }
+    },
+    {
       "id": "graph-editor",
       "title": "Graph Editor UI",
       "group": "authoring",

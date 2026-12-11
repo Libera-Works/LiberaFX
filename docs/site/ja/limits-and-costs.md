@@ -1,0 +1,95 @@
+---
+title: 制限とコスト
+---
+
+[ホーム](index.md) · [接続からゲームでの再生まで](production-workflow.md) · [SDK・ランタイムの詳細](engine-integration.md)
+
+# 制限とコスト
+
+LIBERA FX は、エフェクトにどれだけコストがかかっているか、どの制限に当たったかを示します。黙って処理を間引くことはありません。落としたスポーン、切り詰めた Field、省いた描画はすべて数えられ、その原因になった制限の名前が付きます。
+
+<details class="page-toc" markdown="1">
+<summary>このページの内容</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## 制限の 3 つの種類
+
+制限はどれも 1 つの種類に属します。コンパイルエラー、エディターの診断、エンジンの実行時警告の末尾には、`[limit render-scope-draws: temporary limit]` のように制限の ID と種類が付きます。
+
+| 種類 | 意味 | 対処 |
+| --- | --- | --- |
+| **temporary limit**（一時的な制限） | LIBERA FX が当面決めている大きさで、あとで引き上げます。 | 引き上げられるまでは、処理を分けてください（スコープを増やす、1 つのスコープの描画を減らすなど）。 |
+| **feature not available yet**（未実装の機能） | その機能が、このエンジンやこの場所ではまだありません。 | 別のノードや別のエンジンを使ってください。機能が入ると制限はなくなります。 |
+| **real constraint**（本当の制約） | メモリ、エンジンやグラフィックス API の制限、インデックスの大きさ、設定した容量です。 | 処理を減らすか、容量やプラットフォームプロファイルの上限を上げてください。 |
+
+エディターの **プレビュー** ペインの **統計と制限 → 制限** に、すべての制限が並びます。AI クライアントは `libera_limits` で同じ一覧を読めます。
+
+| 制限 ID | 種類 | 値 |
+| --- | --- | --- |
+| `cpu-particle-capacity` | 本当の制約 | 各 CPU パーティクルシステムの容量 |
+| `cpu-particle-event-queue` | 本当の制約 | システムのイベントキューの容量 |
+| `cpu-particle-signal-queue` | 本当の制約 | システムのシグナルキューの容量 |
+| `field-max-sources` | 本当の制約 | Field の Max Sources |
+| `particle-field-points` | 本当の制約 | Particle Field 1 つにつき 65536 パーティクル |
+| `field-grid-cells` | 本当の制約 | 1 軸 64 セル、全体で 32768 セル |
+| `fields-per-effect` | 本当の制約 | 256 Field |
+| `fluid-memory-cap` | 本当の制約 | プラットフォームプロファイルの `fluidMemoryMiB`（[品質とプラットフォームの上限](scalability.md)） |
+| `gpu-particle-capacity` | 本当の制約 | 各 GPU パーティクルシステムの容量 |
+| `gpu-registers` | 本当の制約 | カーネルあたりのレジスタ数（Unreal 256、Godot 128） |
+| `unreal-srv-64` | 本当の制約 | シェーダーステージあたり 64 SRV |
+| `unity-d3d11-uav-8` | 本当の制約 | D3D11 のコンピュートカーネルあたり 8 UAV |
+| `generated-draw-bindings` | 本当の制約 | スコープあたり 64 の生成描画テクスチャ |
+| `gpu-work-budget` | 一時的な制限 | GPU プログラム 1 つ、スコープ 1 つにつき 256 MiB |
+| `render-scope-draws` | 一時的な制限 | レンダースコープあたり 128 描画 |
+| `gpu-programs-per-scope` | 一時的な制限 | スコープあたり 16 GPU プログラム |
+| `gpu-ribbon-draws` | 一時的な制限 | GPU パーティクル 1 つにつき 8 Ribbon Draw |
+| `post-process-screens` | 一時的な制限 | エフェクトあたり 16 Post Process Screen |
+| `procedural-resources` | 一時的な制限 | スコープあたり 64 プロシージャルリソース |
+| `composite-field-steps` | 一時的な制限 | Composite の連結は 8 段まで |
+| `render-config-size` | 一時的な制限 | スコープあたり 4 MiB のレンダー設定 |
+| `gpu-backend-feature` | 未実装の機能 | エンジンのバックエンドがまだ実行しない GPU 演算 |
+| `gpu-particle-counts` | 未実装の機能 | 生きている GPU パーティクル数は読み戻さない |
+| `gpu-time-per-effect` | 未実装の機能 | GPU 時間はフレーム全体でのみ計測 |
+| `rule-graph-tier` | 未実装の機能 | ルールグラフは品質ティア High を読む |
+
+## 数えるもの
+
+| カウンター | 内容 | 制限 |
+| --- | --- | --- |
+| `cpuSpawns` | 落としたスポーン | `cpu-particle-capacity` |
+| `cpuEvents` | 落としたパーティクルイベント | `cpu-particle-event-queue` |
+| `cpuSignals` | 落としたパーティクルシグナル | `cpu-particle-signal-queue` |
+| `fieldTruncations` | ソースを省いた Field のバインド | `field-max-sources` |
+| `particleFieldTruncations` | 65536 パーティクルを超えた Particle Field の収集 | `particle-field-points` |
+| `fluidDrops` | 動かなかった流体 | `fluid-memory-cap` |
+| `visibilitySkips` | 見えていないので省いた描画データの作成 | なし（損失ではありません: [描画順](draw-order.md#bounds)） |
+
+エフェクトが初めて処理を落としたり切り詰めたりすると、エンジンはカウンターごとに 1 回だけ制限付きの警告を出し、エフェクトはそのまま動き続けます。
+
+## エディターで測る
+
+エディターには独自のレンダラーがないので、コンパイルしたエフェクトをエディターのランタイムで動かして CPU 側を測ります。
+
+1. **プレビュー** ペインの **統計と制限** を開きます。
+2. 動かす秒数（既定 2 秒）を決めて **計測** を押します。
+3. フレームあたりの CPU 時間（最新・平均・最大）、システムごとの CPU パーティクル数・容量・メモリ、0 でないカウンターとその制限を確認します。
+
+GPU パーティクル、流体、描画のコストは、次のとおりエンジンで測ります。
+
+## エンジンで数値を読む
+
+どのエンジンでもランタイムから同じ数値が得られ、エンジンだけが知っている値（GPU パーティクルのスロット数とバイト数、インスタンス数、リボンの頂点数）が加わります。
+
+- **Unreal:** Libera Spawnable Component の `Get Effect Statistics`（Blueprint）、コンソールの `stat LiberaFX`、エンジン全体の GPU 時間（LiberaFX GPU Simulate、Render Graph、Fluid 3D）は `stat gpu`。
+- **Unity:** `LiberaFxSpawnableComponent.GetEffectStatistics()`、プロファイラーマーカー **LiberaFX.Advance**、**Window → LIBERA FX → Statistics**。制限の一覧は `LiberaFxLimits.All()`。
+- **Godot:** `LiberaEffectPlayer` の `get_effect_statistics()` が Dictionary を返します。テスト中に画面へ表示するには、アドオンフォルダーの `liberafx_statistics_overlay.gd` を `CanvasLayer` に付けてください。
+
+エフェクトごとの GPU 時間はどのエンジンでも測りません（`gpu-time-per-effect`）。エンジンの GPU プロファイラーを使ってください。エンジンごとに埋まる値は [エンジンごとの違い](engine-differences.md) を見てください。
+
+## ツール向け: C ABI
+
+`liberafx/LbInteropStatistics.h` に `libera_spawnable_host_statistics`、`libera_spawnable_host_system_statistics`、`libera_spawnable_host_report_engine_statistics`、`libera_spawnable_host_add_engine_count`、`libera_limit_count`、`libera_limit_info`、`libera_statistics_counter_info` があります。構造体はすべて `structSize` で始まり、フィールドは末尾にだけ追加します。

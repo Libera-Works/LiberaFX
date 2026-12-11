@@ -326,6 +326,15 @@ how to keep the tools and SDK in sync.
 
 <a id="engine-materials"></a>
 
+## Effect statistics
+
+Each playing effect reports its CPU time, CPU particles, memory and the counters
+of dropped, truncated and skipped work, each with the limit behind it: Unreal
+`Get Effect Statistics` and `stat LiberaFX`, Unity `GetEffectStatistics()` and
+**Window → LIBERA FX → Statistics**, Godot `get_effect_statistics()` and
+`liberafx_statistics_overlay.gd`. A custom host uses the C ABI in
+`liberafx/LbInteropStatistics.h`. See [Limits and costs](limits-and-costs.md).
+
 ## Engine materials
 
 LIBERA FX draws with your engine's materials, or with materials it generates
