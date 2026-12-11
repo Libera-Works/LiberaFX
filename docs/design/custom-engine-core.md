@@ -75,6 +75,6 @@ Public `SpawnableHost` methods compared with `libera_spawnable_host_*`:
 
 1. Draw descriptions: GPU program JSON (renderer bindings, topology draws); move the three adapters onto
    `describeRender` and delete their readers.
-2. Draw order and bounds submission (sort offsets, the bounds box); move the three adapters onto `FrameInputs`.
+2. Done 2026-12-11: Unreal, Godot and Unity use `FrameInputs`, `scopeEmissionWindow` and Core's sort stack; Godot uses `resolveBounds` (Unreal and Unity keep their engine-space bounds code on the same rule).
 3. A minimal engine-less adapter as the reference integration and test.
 4. Live preview selected by the engine definition JSON; Live Game transport in Core.
