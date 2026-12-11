@@ -423,7 +423,7 @@ namespace LiberaFx.Unity
             previousLocalTime = localTime;
         }
 
-        // Same rule in every engine adapter: births are limited to the part of
+        // Core's rule (#139, libera_spawnable_host_emission_window): births are limited to the part of
         // [previous, current] before the host emission end; a frame that starts at
         // or after it neither samples inputs nor emits. Released child scopes whose
         // Stop is still queued are treated as already ended.
@@ -436,14 +436,12 @@ namespace LiberaFx.Unity
                 gpuEmissionSeconds = Math.Max(0, localTime - previousLocalTime);
                 return;
             }
-            var result = host.ReadScopeEmissionEnd(rootScope ? null : containerId, instanceId, out var endTime);
-            double endLocal;
-            if (result == NativeResult.InvalidHandle && !rootScope) endLocal = double.NegativeInfinity;
-            else if (result != NativeResult.Ok || double.IsNaN(endTime))
+            // Core's rule in effect time (#139): a child's local times start at its startTime.
+            var origin = rootScope ? 0 : startTime;
+            var result = NativeFrameInputs.EmissionWindow(host, rootScope ? null : containerId, instanceId,
+                origin + previousLocalTime, origin, origin + localTime, out gpuEmissionOpen, out gpuEmissionSeconds);
+            if (result != NativeResult.Ok)
                 throw new InvalidOperationException("GPU scope emission end could not be read: " + result);
-            else endLocal = rootScope ? endTime : endTime - startTime;
-            gpuEmissionOpen = previousLocalTime < endLocal;
-            gpuEmissionSeconds = gpuEmissionOpen ? Math.Max(0, Math.Min(localTime, endLocal) - previousLocalTime) : 0;
             if (!gpuEmissionOpen) gpuPendingBursts.Clear();
         }
 

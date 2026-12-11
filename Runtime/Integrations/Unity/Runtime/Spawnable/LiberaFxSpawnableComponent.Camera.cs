@@ -10,21 +10,14 @@ namespace LiberaFx.Unity
         // transform (16 lanes, row-major, columns Right, Up, Forward, Position), Valid, Projection (mode 0
         // perspective / 1 orthographic, vertical FOV in radians or orthographic height in metres, aspect, near)
         // and Cut. The Game view uses the base names; another view V appends ".V".
-        private const string CameraPrefix = "__LFX_CAMERA";
-        private enum CameraField { Matrix, Valid, Projection, Cut }
-        private readonly struct CameraPort
-        {
-            public readonly string Name, View;
-            public readonly CameraField Field;
-            public CameraPort(string name, string view, CameraField field) { Name = name; View = view; Field = field; }
-        }
-        private readonly List<CameraPort> cameraPorts = new List<CameraPort>();
+        // #139: Core decides cuts and writes the camera, Owner Matrix and discontinuity inputs (NativeFrameInputs); the
+        // component samples Unity. Another camera than last frame is the engine's own cut.
         private readonly Dictionary<string, Camera> namedViews = new Dictionary<string, Camera>(StringComparer.Ordinal);
         private readonly Dictionary<string, Vector3> lastViewPositions = new Dictionary<string, Vector3>(StringComparer.Ordinal);
         private readonly Dictionary<string, Camera> lastViewCameras = new Dictionary<string, Camera>(StringComparer.Ordinal);
-        private readonly double[] cameraLanes = new double[16];
-        private readonly double[] cameraScalar = new double[1];
-        private readonly double[] cameraProjection = new double[4];
+        private NativeFrameInputs frameInputs;
+        private string[] frameInputViews = Array.Empty<string>();
+        private int frameInputsFrame = -1;
         private Camera[] viewCameras = Array.Empty<Camera>();
 
         [field: SerializeField]
@@ -58,52 +51,16 @@ namespace LiberaFx.Unity
             return camera != null;
         }
 
-        // A view cut: another camera than last frame, or a move farther than CameraCutDistance metres.
-        private bool IsCameraCut(Camera previousCamera, Vector3 previousPosition, Camera camera, double metres) =>
-            previousCamera != camera || (camera.transform.position - previousPosition).magnitude / metres > CameraCutDistance;
-
-        // A host-space transform as Game I/O Matrix lanes (row-major, columns Right, Up, Forward, Position) in effect space.
-        private static double[] EffectTransformLanes(NativeSpawnableHost current, Matrix4x4 matrix)
-        {
-            var host = new double[16];
-            for (var row = 0; row < 4; ++row)
-            for (var column = 0; column < 4; ++column)
-                host[row * 4 + column] = matrix[row, column];
-            return current.CoordinateBasis.Convert(SpatialValueKind.Transform, false, host);
-        }
-
-        // The unscaled camera transform the camera properties publish.
-        private static Matrix4x4 CameraTransform(Camera camera) =>
-            Matrix4x4.TRS(camera.transform.position, camera.transform.rotation, Vector3.one);
-
+        // Called on Play: forgets the last playback's frames (its first frame only primes the detection) and reads the
+        // views the package uses.
         private void BindCurrentCamera(NativeSpawnableHost current)
         {
-            cameraPorts.Clear();
-            ResetOwnerDiscontinuity();
-            for (var index = 0u; ; ++index)
-            {
-                var result = current.GetGameIoPortName(index, out var name);
-                if (result == NativeResult.InvalidArgument)
-                {
-                    return;
-                }
-                NativeInstance.Check(result);
-                if (BindDiscontinuityPort(name)) continue;
-                if (!name.StartsWith(CameraPrefix, StringComparison.Ordinal)) continue;
-                var dot = name.IndexOf('.');
-                var baseName = dot < 0 ? name : name.Substring(0, dot);
-                var view = dot < 0 ? "Game" : name.Substring(dot + 1);
-                CameraField field;
-                switch (baseName)
-                {
-                    case CameraPrefix: field = CameraField.Matrix; break;
-                    case CameraPrefix + "_VALID": field = CameraField.Valid; break;
-                    case CameraPrefix + "_PROJECTION": field = CameraField.Projection; break;
-                    case CameraPrefix + "_CUT": field = CameraField.Cut; break;
-                    default: continue;
-                }
-                cameraPorts.Add(new CameraPort(name, view, field));
-            }
+            frameInputs ??= new NativeFrameInputs();
+            NativeInstance.Check(frameInputs.Reset());
+            frameInputsFrame = -1;
+            lastViewPositions.Clear();
+            lastViewCameras.Clear();
+            NativeInstance.Check(NativeFrameInputs.CameraViews(current, out frameInputViews));
         }
 
         /// <summary>#128: every camera this effect maps to a view (MenuCamera = "Menu", SetCameraView), which draws it.</summary>
@@ -160,77 +117,51 @@ namespace LiberaFx.Unity
             return selected;
         }
 
-        private NativeResult PublishCurrentCamera(NativeSpawnableHost current)
+        // Before every advance: samples the views and the owner once per frame and lets Core publish them. A frame
+        // published twice (a shared step that falls back to a direct advance) writes the same values, cuts included.
+        private NativeResult PublishCameraAndOwner(NativeSpawnableHost current)
         {
-            if (cameraPorts.Count == 0)
+            frameInputs ??= new NativeFrameInputs();
+            var scan = ScanOwnerPorts(current);
+            if (scan != NativeResult.Ok) return scan;
+            var frame = Time.frameCount;
+            if (frame != frameInputsFrame || manualPreviewTime)
             {
-                return NativeResult.Ok;
+                frameInputsFrame = frame;
+                var result = frameInputs.Configure(CameraCutDistance, teleportDistance, detectReattach, detectCameraCut);
+                if (result == NativeResult.Ok) result = frameInputs.BeginFrame();
+                if (result == NativeResult.Ok) result = SampleView("Game");
+                foreach (var view in frameInputViews)
+                    if (result == NativeResult.Ok && view != "Game") result = SampleView(view);
+                if (result == NativeResult.Ok) result = SampleOwner();
+                if (result != NativeResult.Ok) return result;
             }
-            var metres = current.CoordinateBasis.unitsPerMetre > 0 ? current.CoordinateBasis.unitsPerMetre : 1;
-            string resolvedView = null;
-            Camera camera = null;
-            var cut = false;
-            foreach (var port in cameraPorts)
-            {
-                if (!string.Equals(port.View, resolvedView, StringComparison.Ordinal))
-                {
-                    resolvedView = port.View;
-                    camera = ResolveView(port.View);
-                    cut = false;
-                    if (camera)
-                    {
-                        cut = lastViewCameras.TryGetValue(port.View, out var previousCamera) &&
-                              lastViewPositions.TryGetValue(port.View, out var previous) &&
-                              IsCameraCut(previousCamera, previous, camera, metres);
-                    }
-                }
-                NativeResult result;
-                switch (port.Field)
-                {
-                    case CameraField.Matrix:
-                    {
-                        // Unscaled camera transform; without a camera the matrix is all zero.
-                        if (camera) Array.Copy(EffectTransformLanes(current, CameraTransform(camera)), cameraLanes, 16);
-                        else Array.Clear(cameraLanes, 0, 16);
-                        result = current.SetGameProperty(port.Name, cameraLanes);
-                        break;
-                    }
-                    case CameraField.Projection:
-                        cameraProjection[0] = camera && camera.orthographic ? 1 : 0;
-                        cameraProjection[1] = !camera ? 0 : camera.orthographic ? camera.orthographicSize * 2 / metres : camera.fieldOfView * Mathf.Deg2Rad;
-                        cameraProjection[2] = camera ? camera.aspect : 0;
-                        cameraProjection[3] = camera ? camera.nearClipPlane / metres : 0;
-                        result = current.SetGameProperty(port.Name, cameraProjection);
-                        break;
-                    case CameraField.Cut:
-                        cameraScalar[0] = cut ? 1 : 0;
-                        result = current.SetGameProperty(port.Name, cameraScalar);
-                        break;
-                    default:
-                        cameraScalar[0] = camera ? 1 : 0;
-                        result = current.SetGameProperty(port.Name, cameraScalar);
-                        break;
-                }
-                if (result != NativeResult.Ok)
-                {
-                    return result;
-                }
-            }
-            foreach (var port in cameraPorts)
-            {
-                var camera2 = ResolveView(port.View);
-                if (camera2)
-                {
-                    lastViewPositions[port.View] = camera2.transform.position;
-                    lastViewCameras[port.View] = camera2;
-                }
-                else
-                {
-                    lastViewPositions.Remove(port.View);
-                    lastViewCameras.Remove(port.View);
-                }
-            }
-            return NativeResult.Ok;
+            return frameInputs.Publish(current);
         }
+
+        private NativeResult SampleView(string view)
+        {
+            var camera = ResolveView(view);
+            var engineCut = camera && lastViewCameras.TryGetValue(view, out var previous) && previous != camera;
+            if (camera)
+            {
+                lastViewPositions[view] = camera.transform.position;
+                lastViewCameras[view] = camera;
+            }
+            else
+            {
+                lastViewPositions.Remove(view);
+                lastViewCameras.Remove(view);
+            }
+            if (!camera) return frameInputs.SetCamera(view, false, Matrix4x4.identity, 0, 0, 0, 0, false);
+            // Unscaled camera transform; Unity's field of view is vertical; lengths in Unity units.
+            return frameInputs.SetCamera(view, true, Matrix4x4.TRS(camera.transform.position, camera.transform.rotation, Vector3.one),
+                camera.orthographic ? 1 : 0, camera.orthographic ? camera.orthographicSize * 2 : camera.fieldOfView * Mathf.Deg2Rad,
+                camera.aspect, camera.nearClipPlane, engineCut);
+        }
+
+        // Owner Matrix (#92): this GameObject's transform; the parent's identity detects re-attaching (#128).
+        private NativeResult SampleOwner() =>
+            frameInputs.SetOwner(transform.localToWorldMatrix, transform.parent ? (ulong)(uint)transform.parent.GetInstanceID() : 0ul);
     }
 }

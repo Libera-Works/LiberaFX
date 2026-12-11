@@ -530,26 +530,12 @@ namespace LiberaFx.Unity
         {
             // World Field (#92): effect world is the host world (the host converts units and axes); each
             // system is placed by its Draw Matrix, and follows this GameObject only through a wired Owner Matrix.
-            // Owner Matrix: this GameObject's transform, written before every advance (#92).
-            var ownerResult = PublishOwnerMatrix(current);
-            if (ownerResult != NativeResult.Ok && ownerResult != NativeResult.NotReady)
+            // Owner Matrix: this GameObject's transform, written before every advance (#92); camera views (#94) and
+            // the Owner Discontinuity pulse and pending report (#128). Core decides and writes them (#139).
+            var inputResult = PublishCameraAndOwner(current);
+            if (inputResult != NativeResult.Ok)
             {
-                FailPlayback(ownerResult, "Publishing Owner Matrix failed: " + ownerResult + ".", current);
-                enabled = false;
-                return false;
-            }
-            var cameraResult = PublishCurrentCamera(current);
-            if (cameraResult != NativeResult.Ok)
-            {
-                FailPlayback(cameraResult, "Publishing Current Camera failed: " + cameraResult + ".", current);
-                enabled = false;
-                return false;
-            }
-            // #128: the Owner Discontinuity pulse and pending report (after the camera: a cut reads the same view).
-            var discontinuityResult = PublishOwnerDiscontinuity(current);
-            if (discontinuityResult != NativeResult.Ok)
-            {
-                FailPlayback(discontinuityResult, "Publishing Owner Discontinuity failed: " + discontinuityResult + ".", current);
+                FailPlayback(inputResult, "Publishing camera views, Owner Matrix and discontinuities failed: " + inputResult + ".", current);
                 enabled = false;
                 return false;
             }
@@ -640,8 +626,7 @@ namespace LiberaFx.Unity
                 if (sourceInitialAdvancePending)
                     return NativeResult.Ok;
 
-                NativeInstance.Check(PublishCurrentCamera(current));
-                NativeInstance.Check(PublishOwnerDiscontinuity(current));
+                NativeInstance.Check(PublishCameraAndOwner(current));
                 // The first step births the burst: Skeletal Mesh poses and Engine Splines must already be there.
                 NativeInstance.Check(PublishPointSetPoses(current));
                 NativeInstance.Check(current.SetHostQuality(
@@ -864,6 +849,8 @@ namespace LiberaFx.Unity
             templateDefinitions.Clear();
             drawVisibility.Dispose();
             current?.Dispose();
+            frameInputs?.Dispose();
+            frameInputs = null;
         }
 
         private sealed class PlaybackPlan
