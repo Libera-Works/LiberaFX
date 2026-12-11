@@ -106,12 +106,14 @@ public static class GpuConstraintTests
     [
         ("gpu-constraint-rope", GpuConstraintSamples.CreateRope()),
         ("gpu-constraint-cloth", GpuConstraintSamples.CreateCloth()),
-        ("gpu-constraint-break", GpuConstraintSamples.CreateBreak())
+        ("gpu-constraint-break", GpuConstraintSamples.CreateBreak()),
+        ("gpu-constraint-rules", GpuConstraintSamples.CreateRules())
     ];
 
     /// <summary>
     /// Engine fixtures: <c>gpu-constraint-rope</c> (4 strands of 8, first of each pinned, gravity), <c>-cloth</c>
-    /// (8 x 8 Grid with bend, top row pinned) and <c>-break</c> (4 pairs, the pushed end breaks free in step 2), each
+    /// (8 x 8 Grid with bend, top row pinned) and <c>-break</c> (4 pairs, the pushed end breaks free in step 2) and <c>-rules</c> (a rope with 4 substeps
+    /// and a lone particle without links whose Update velocity the solver must not touch), each
     /// with <c>.node.txt</c> (the GPU Particle node id). Libera.Runtime.GpuConstraints (UE),
     /// gpu_constraint_smoke.gd (Godot) and LiberaGpuConstraintVerification (Unity) step them at 1/60 s and read back.
     /// </summary>

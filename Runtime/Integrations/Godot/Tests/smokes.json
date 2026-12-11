@@ -674,6 +674,10 @@
         {
           "from": "gpu-constraint/gpu-constraint-break.lfxp",
           "to": "gpu-constraint-break.lfxp"
+        },
+        {
+          "from": "gpu-constraint/gpu-constraint-rules.lfxp",
+          "to": "gpu-constraint-rules.lfxp"
         }
       ],
       "repoFiles": [],

@@ -3,12 +3,14 @@ extends SceneTree
 # Constraint System on GPU particles (#108 stage 1, docs/design/constraints.md), same expectations as Unreal's
 # Libera.Runtime.GpuConstraints and the managed twin Gpu/LiberaGpu.Core.Tests/ConstraintTests.cs. Fixtures:
 # CommentImageSmokeTests --gpu-constraint-fixtures <dir>; copy gpu-constraint-rope.lfxp, gpu-constraint-cloth.lfxp
-# and gpu-constraint-break.lfxp next to this script. Every particle spawns in one burst (slot = spawn id); the
+# gpu-constraint-break.lfxp and gpu-constraint-rules.lfxp next to this script. Every particle spawns in one burst (slot = spawn id); the
 # player steps manually at 1/60 s and the particle buffer (simulation = effect space) is read back.
 #   rope:  4 strands of 8 along +X (0.1 apart, strands 0.5 apart in Z), the first of each pinned; after 120 steps
 #          the pins stay put, the free ends hang below -0.3, links stay within 8% of 0.1 and strands do not join.
 #   cloth: 8 x 8 Grid in XY, top row pinned; after 120 steps links stay within 12% of 0.1.
 #   break: 4 pairs, the second of each pushed +X; after 10 steps the pushed particle is at x = 1.0.
+#   rules: a rope of 4 pinned at particle 0 with 4 substeps (links within 8%), and particle 4 without a live link
+#          (InvMass 0, drifting +X at 1 m/s, Damping 0.5): after 30 steps its velocity is still (1, 0, 0).
 # Needs LIBERAFX_GODOT_TEST_HOOKS and a real RenderingDevice (not headless).
 
 const STEP := 1.0 / 60.0
@@ -34,6 +36,9 @@ func run() -> void:
 		return
 	var pairs: PackedFloat32Array = await play("gpu-constraint-break.lfxp", 10, 8)
 	if pairs.is_empty() or not check_break(pairs):
+		return
+	var rules: PackedFloat32Array = await play("gpu-constraint-rules.lfxp", 30, 5)
+	if rules.is_empty() or not check_rules(rules):
 		return
 	print("PASS: Godot GPU constraints match Unreal")
 	quit(0)
@@ -123,6 +128,23 @@ func check_break(state: PackedFloat32Array) -> bool:
 		if not check(absf(pushed.x - 1.0) < 1e-3, "Pair %d broke and moved freely (x %f)" % [pair, pushed.x]):
 			return false
 	return true
+
+
+func check_rules(state: PackedFloat32Array) -> bool:
+	var worst := 0.0
+	for link in 3:
+		worst = maxf(worst, absf(position(state, link).distance_to(position(state, link + 1)) - 0.1) / 0.1)
+	var lone := position(state, 4)
+	var velocity := Vector3(state[4 * 20 + 4], state[4 * 20 + 5], state[4 * 20 + 6])
+	print("OBS: rules worst link error ", worst * 100.0, "%, lone particle x ", lone.x, " v ", velocity)
+	if not check(position(state, 0).distance_to(Vector3.ZERO) < 1e-4, "Rules pin stays put (%s)" % position(state, 0)):
+		return false
+	if not check(worst < 0.08, "Substepped rope links stay within 8%% of rest (worst %.2f%%)" % (worst * 100.0)):
+		return false
+	if not check(absf(velocity.x - 1.0) < 1e-4 and absf(velocity.y) < 1e-6 and absf(velocity.z) < 1e-6,
+			"A particle without links keeps its Update velocity (%s)" % velocity):
+		return false
+	return check(lone.x > 0.45 and lone.x < 0.55, "A particle without links drifts with Update (x %f)" % lone.x)
 
 
 func check(condition: bool, label: String) -> bool:

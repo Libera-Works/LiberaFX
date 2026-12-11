@@ -126,6 +126,15 @@ internal static partial class Program
         Check(MathF.Abs(pairs.Position(1).X - 1.0f) < 1e-4f, $"After breaking the particle moves freely ({pairs.Position(1).X}).");
         Check(Vector3.Distance(pairs.Position(0), Vector3.Zero) < 1e-6f, "The pinned end stays put.");
 
+        // The engine rules fixture: substeps keep the rope together; the lone particle keeps its Update velocity.
+        var rules = new ConstraintTwin(GpuConstraintSamples.CreateRules());
+        rules.Run(30, 1f / 60);
+        Console.WriteLine($"  rules worst stretch {rules.WorstStretch():P3}, lone particle x {rules.Position(4).X} v {rules.Velocity(4)}");
+        Check(rules.WorstStretch() < 0.08f && Vector3.Distance(rules.Position(0), Vector3.Zero) < 1e-6f, "The substepped rope holds and its pin stays.");
+        Check(rules.Velocity(4) == new Vector3(1, 0, 0) && MathF.Abs(rules.Position(4).X - 0.5f) < 1e-4f,
+            "A particle without a live link keeps its Update velocity and position (not solved or damped).");
+        Check(rules.Rest(4, 1) == GpuConstraints.NotCaptured, "A link to a partner never born stays uncaptured.");
+
         // Rest lengths are captured once; ids bind from the ring cursor; a recycled slot unbinds the link.
         var twin = new ConstraintTwin(GpuConstraintSamples.CreateRope(strand: 4, strands: 2));
         twin.Run(1, 1f / 60);
@@ -175,6 +184,7 @@ internal static partial class Program
         }
 
         public Vector3 Position(int slot) => new(positionAge[slot].X, positionAge[slot].Y, positionAge[slot].Z);
+        public Vector3 Velocity(int slot) => new(velocityLifetime[slot].X, velocityLifetime[slot].Y, velocityLifetime[slot].Z);
         public float Rest(int slot, int link) => BitConverter.UInt32BitsToSingle(custom[slot * stride + constraint!.RestOffset + link]);
         public long BoundId(int slot) => (long)custom[slot * stride + constraint!.IdOffset] - 1;
         public void Kill(int slot) => alive[slot] = false;

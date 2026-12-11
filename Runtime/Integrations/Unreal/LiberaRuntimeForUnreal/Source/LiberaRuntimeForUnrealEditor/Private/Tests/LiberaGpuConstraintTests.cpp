@@ -173,6 +173,26 @@ bool FLiberaGpuConstraintTest::RunTest(const FString &)
     {
         success = false;
     }
+    // Rules (CPU/GPU solver rules): a rope pinned at particle 0 solved with 4 substeps, and particle 4 without a live
+    // link (its partner is never born), InvMass 0, drifting +X at 1 m/s: the solver leaves its Update velocity alone
+    // (Damping 0.5 would halve it every step).
+    if (play(TEXT("gpu-constraint-rules.lfxp"), 30, 5, particles))
+    {
+        auto worst = 0.0f;
+        for (auto link = 0; link < 3; ++link)
+            worst = FMath::Max(worst, FMath::Abs(FVector3f::Distance(position(particles, link), position(particles, link + 1)) - 0.1f) / 0.1f);
+        const auto *lone = reinterpret_cast<const float *>(particles.GetData() + 4 * 80);
+        AddInfo(FString::Printf(TEXT("rules: worst link %.3f%%, lone particle x %f v (%f, %f, %f)"), worst * 100, lone[0], lone[4], lone[5], lone[6]));
+        TestTrue(TEXT("Rules pin stays put"), FVector3f::Distance(position(particles, 0), FVector3f(0, 0, 0)) < 1e-4f);
+        TestTrue(FString::Printf(TEXT("Substepped rope links stay within 8%% of rest (worst %.2f%%)"), worst * 100), worst < 0.08f);
+        TestTrue(FString::Printf(TEXT("A particle without links keeps its Update velocity (%f, %f, %f)"), lone[4], lone[5], lone[6]),
+                 FMath::Abs(lone[4] - 1.0f) < 1e-4f && FMath::Abs(lone[5]) < 1e-6f && FMath::Abs(lone[6]) < 1e-6f);
+        TestTrue(FString::Printf(TEXT("A particle without links drifts with Update (x %f)"), lone[0]), lone[0] > 0.45f && lone[0] < 0.55f);
+    }
+    else
+    {
+        success = false;
+    }
     if (play(TEXT("gpu-constraint-break.lfxp"), 10, 8, particles))
     {
         for (auto pair = 0; pair < 4; ++pair)

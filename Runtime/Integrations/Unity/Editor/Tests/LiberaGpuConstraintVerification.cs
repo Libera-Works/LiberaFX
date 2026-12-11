@@ -15,6 +15,9 @@ namespace LiberaFx.Unity.Editor
     ///   gpu-constraint-cloth: 8 x 8 Grid with bend in the XY plane, top row pinned; links within 12% after 120 steps.
     ///   gpu-constraint-break: 4 pairs, the second of each pushed +X; the link breaks and after 10 steps the pushed
     ///                         particle is at x = 1.0.
+    ///   gpu-constraint-rules: a rope of 4 pinned at particle 0 with 4 substeps (links within 8%), and particle 4
+    ///                         without a live link (InvMass 0, drifting +X at 1 m/s, Damping 0.5): after 30 steps its
+    ///                         velocity is still (1, 0, 0), as the CPU solver leaves it.
     /// The managed twin in Gpu/LiberaGpu.Core.Tests/ConstraintTests.cs computes the same numbers.
     /// Fixtures: CommentImageSmokeTests --gpu-constraint-fixtures DIR; set LIBERAFX_UNITY_GPU_CONSTRAINT_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run in a dedicated project (no -quit); it exits the
@@ -46,7 +49,8 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_GPU_CONSTRAINT_FIXTURES.");
                 var report = VerifyRope(Play(directory, "gpu-constraint-rope", 120, 32)) +
                     VerifyCloth(Play(directory, "gpu-constraint-cloth", 120, 64)) +
-                    VerifyBreak(Play(directory, "gpu-constraint-break", 10, 8));
+                    VerifyBreak(Play(directory, "gpu-constraint-break", 10, 8)) +
+                    VerifyRules(Play(directory, "gpu-constraint-rules", 30, 5));
                 File.WriteAllText(ResultPath, report + "PASS: Unity GPU constraints match Unreal\n");
                 Finish(null);
             }
@@ -149,6 +153,21 @@ namespace LiberaFx.Unity.Editor
                 Require(Mathf.Abs(pushed.x - 1.0f) < 1e-3f, $"Pair {pair} broke and moved freely: " + report);
             }
             return report + "\n";
+        }
+
+        static string VerifyRules(LiberaGpuParticle[] particles)
+        {
+            var worst = 0f;
+            for (var link = 0; link < 3; ++link) worst = Mathf.Max(worst, Stretch(particles, link, link + 1));
+            var lone = Position(particles, 4);
+            var velocity = particles[4].velocityLifetime;
+            var report = $"rules: worst link {worst * 100:F3}%, lone particle x {lone.x:F5} v {velocity.x:F6},{velocity.y:F6},{velocity.z:F6}\n";
+            Require(Vector3.Distance(Position(particles, 0), Vector3.zero) < 1e-4f, "Rules pin stays put: " + report);
+            Require(worst < 0.08f, "Substepped rope links stay within 8% of rest: " + report);
+            Require(Mathf.Abs(velocity.x - 1f) < 1e-4f && Mathf.Abs(velocity.y) < 1e-6f && Mathf.Abs(velocity.z) < 1e-6f,
+                "A particle without links keeps its Update velocity: " + report);
+            Require(lone.x > 0.45f && lone.x < 0.55f, "A particle without links drifts with Update: " + report);
+            return report;
         }
 
         static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

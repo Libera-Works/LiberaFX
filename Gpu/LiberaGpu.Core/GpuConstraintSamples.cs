@@ -76,6 +76,28 @@ public static class GpuConstraintSamples
             new GpuConstraintSettings { Pattern = GpuConstraintPattern.Chain, Strand = 2, Iterations = 4, Damping = 0, BreakStretch = 1.5 });
     }
 
+    /// <summary>
+    /// The CPU/GPU solver rules on an engine (docs/design/constraints.md): 5 particles, Chain strand 4, 4 substeps x
+    /// 4 iterations, Damping 0.5. Particles 0-3 are a rope pinned at particle 0. Particle 4 is alone (its partner 5 is
+    /// never born): it has InvMass 0 and drifts +X at 1 m/s, so with no live link the solver leaves its Update
+    /// velocity (1, 0, 0) untouched; a solver that damped it would halve it every step.
+    /// </summary>
+    public static GpuProgram CreateRules()
+    {
+        var spawn = GpuDsl.Compile($$"""
+            let along = mod(particleId, 4);
+            let row = floor(particleId / 4);
+            @Position = emitterPosition + float3(along * {{Spacing}}, 0, row * 0.5);
+            @Velocity = float3(row, 0, 0);
+            @Lifetime = 1000;
+            @Size = float2(0.03, 0.03);
+            @Color = float4(0.6, 1, 0.4, 1);
+            @InvMass = min(along, 1);
+            """, "spawn", KernelStage.Spawn, options: Options);
+        return Program("constraintRules", 5, spawn, Gravity(),
+            new GpuConstraintSettings { Pattern = GpuConstraintPattern.Chain, Strand = 4, Iterations = 4, Substeps = 4, Damping = 0.5 });
+    }
+
     private static KernelGraph Gravity() => GpuDsl.Compile("""
         @Velocity += float3(0, -9.81, 0) * dt * @InvMass;
         @Position += @Velocity * dt;
