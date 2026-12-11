@@ -69,6 +69,7 @@ public static class CpuParticleBinaryOptimizer
             if (hasDrawRows[0] > 1) throw new InvalidDataException("Invalid CPU system Draw Matrix flag.");
             writer.Write(hasDrawRows);
             if (hasDrawRows[0] == 1) writer.Write(Read(4 * 16));
+            writer.Write(Read(8)); // #127: Rotation and Orientation custom channels (uint32 each).
         }
         // The scope's Field table and Point Set table are kept byte for byte.
         writer.Write(Read((int)(input.Length - input.Position)));

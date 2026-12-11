@@ -9,7 +9,7 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
 
-public static class CpuParticleCompilationTests
+public static partial class CpuParticleCompilationTests
 {
     internal static GraphSnapshot CreateFusableLifetimeFadeGraph()
     {
@@ -91,6 +91,8 @@ public static class CpuParticleCompilationTests
         var nestedOptimized = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(fireworks));
         Require(CpuParticleBinaryOptimizer.OptimizePackage(nestedOriginal).SequenceEqual(nestedOptimized),
             "Binary optimization must relocate CPU kernels inside nested Spawnable templates too.");
+
+        VerifyMultiSystemBinaryOptimization();
     }
 
     private static void VerifyUnlimitedCustomAttributes()
