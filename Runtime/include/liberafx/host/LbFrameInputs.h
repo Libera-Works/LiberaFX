@@ -137,6 +137,19 @@ auto advanceRetrying(SpawnableHost& host, double time, double delta, Drain&& dra
     return retryQueueRejected(host, time, delta, host.advance(time, delta), drain);
 }
 
+// One frame in the order every adapter needs (#139): the inputs set since beginFrame are published, the host advances
+// (with the QueueRejected retry), and drain() hands the frame's events to the engine. drain() is called after every
+// QueueRejected and once after the advance; it returns false to stop (the playback went away). A failed publish does
+// not advance.
+template <typename Drain>
+auto advanceFrame(SpawnableHost& host, FrameInputs& inputs, double time, double delta, Drain&& drain) -> Result
+{
+    if (const auto published = inputs.publish(host); published != Result::Ok) return published;
+    const auto result = advanceRetrying(host, time, delta, drain);
+    if (result == Result::Ok) drain();
+    return result;
+}
+
 // The GPU emission window of one scope for the step that ends at now (#128 emission end, the rule every adapter
 // shared): births are limited to the part of [max(stepStart, scopeStart), now] before end. open is false once the
 // step starts at or after end; then the scope samples no emission inputs and its pending bursts are dropped.

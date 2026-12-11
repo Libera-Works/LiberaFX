@@ -125,6 +125,22 @@ LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_publish(LiberaFrameInputsHa
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_advance(LiberaFrameInputsHandle inputs,
+    LiberaSpawnableHostHandle host, double time, double frameDelta, LiberaDrainEvents drain, void* user)
+{
+    // Each step takes the lock on its own: drain calls back into this API.
+    const auto published = libera_frame_inputs_publish(inputs, host);
+    if (published != LIBERA_OK) return published;
+    auto result = libera_spawnable_host_advance(host, time, frameDelta);
+    for (auto attempt = 0; drain && result == LIBERA_QUEUE_REJECTED && attempt < LIBERA_QUEUE_REJECTED_RETRIES;
+         ++attempt) {
+        if (!drain(user)) return result;
+        result = libera_spawnable_host_advance(host, time, frameDelta);
+    }
+    if (drain && result == LIBERA_OK) drain(user);
+    return result;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_camera_views(
     LiberaSpawnableHostHandle host, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount)
 {

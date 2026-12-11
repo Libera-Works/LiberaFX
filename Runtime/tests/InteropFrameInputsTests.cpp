@@ -55,6 +55,22 @@ int main(int argc, char** argv)
     require(libera_frame_inputs_state(inputs, reinterpret_cast<const uint8_t*>("Game"), 4, &cut, &discontinuity, &kind) ==
         LIBERA_OK && cut == 1 && discontinuity == 1 && kind == LIBERA_DISCONTINUITY_CAMERA_CUT);
     require(libera_spawnable_host_advance(host, 0, 0) == LIBERA_OK);
+    // One whole frame: drain runs outside the lock, so it may pop events through the same API.
+    struct Drained { LiberaSpawnableHostHandle host; int calls; LiberaResult popped; } drained{host, 0, LIBERA_OK};
+    auto drain = [](void* user) -> int32_t {
+        auto& state = *static_cast<Drained*>(user);
+        ++state.calls;
+        auto event = LiberaSpawnableHostEvent{};
+        auto has = 1u;
+        while (has && state.popped == LIBERA_OK) state.popped = libera_spawnable_host_next_event(state.host, &event, &has);
+        return 1;
+    };
+    require(libera_frame_inputs_begin_frame(inputs) == LIBERA_OK);
+    require(libera_frame_inputs_set_owner(inputs, owner, 1) == LIBERA_OK);
+    require(libera_frame_inputs_advance(inputs, host, 1.0 / 60, 1.0 / 60, drain, &drained) == LIBERA_OK &&
+        drained.calls == 1 && drained.popped == LIBERA_OK);
+    require(libera_frame_inputs_advance(inputs, host, 2.0 / 60, 1.0 / 60, nullptr, nullptr) == LIBERA_OK);
+    require(libera_frame_inputs_advance(nullptr, host, 0, 0, nullptr, nullptr) == LIBERA_INVALID_HANDLE);
     auto open = 0u;
     auto seconds = -1.0;
     require(libera_spawnable_host_emission_window(host, 0, nullptr, 0, 0, 0, 0.5, &open, &seconds) == LIBERA_OK &&

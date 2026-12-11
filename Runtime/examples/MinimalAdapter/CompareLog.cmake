@@ -1,0 +1,20 @@
+# Runs the minimal adapter on a package and compares its log with the expected one (#139 parity base).
+#   cmake -DADAPTER=<exe> -DPACKAGE=<package.lfxp> -DEXPECTED=<expected.log> [-DACTUAL=<out.log>] [-DUPDATE=1] -P CompareLog.cmake
+# UPDATE=1 rewrites the expected log from this run (after an intended change in Core or the sample).
+if(NOT ACTUAL)
+    set(ACTUAL "${EXPECTED}.actual")
+endif()
+execute_process(COMMAND "${ADAPTER}" "${PACKAGE}" OUTPUT_FILE "${ACTUAL}" RESULT_VARIABLE status)
+if(NOT status EQUAL 0)
+    file(READ "${ACTUAL}" log)
+    message(FATAL_ERROR "The minimal adapter failed (${status}) on ${PACKAGE}:\n${log}")
+endif()
+if(UPDATE)
+    configure_file("${ACTUAL}" "${EXPECTED}" COPYONLY)
+    message(STATUS "Updated ${EXPECTED}")
+    return()
+endif()
+execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files --ignore-eol "${ACTUAL}" "${EXPECTED}" RESULT_VARIABLE different)
+if(different)
+    message(FATAL_ERROR "The log of ${PACKAGE} differs from ${EXPECTED}; see ${ACTUAL}")
+endif()

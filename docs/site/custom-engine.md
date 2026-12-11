@@ -74,6 +74,8 @@ Packages are made with the editor's export or the converter ([Batch conversion](
 
 The minimum: load the package, create a host, advance it every frame.
 
+**Start from the minimal adapter.** `Runtime/examples/MinimalAdapter/MinimalAdapter.c` plays an exported package with no engine, in C against the C ABI only: it describes each scope's draws, runs the frame loop below, opens and closes scopes from the lifecycle events, and logs particle counts where an engine would fill its buffers. Build it with the native tests (`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`) and replace each logged step with your engine's code.
+
 ```cpp
 #include <liberafx/LbSpawnablePackage.h>
 #include <liberafx/LbSpawnableHost.h>
@@ -96,7 +98,7 @@ All three adapters run the same order every frame. Keep it:
    - the owner matrix, camera views and owner discontinuities through **`FrameInputs`** (`liberafx/host/LbFrameInputs.h`; C ABI `libera_frame_inputs_*`). Each frame call `beginFrame`, give it each view's camera (`cameraViews` lists the views the package reads) and the owner's transform with the identity of what it hangs from, then `publish`. Core decides camera cuts (your engine's own cut flag, or a jump past `cameraCutDistance`), teleports, re-attachments and game-reported discontinuities, writes the `__LFX_CAMERA*` and `__LFX_DISCONTINUITY*` inputs, and writes the Owner Matrix only when the package reads it. Publishing twice in one frame writes the same values. Effects are authored in metres, X right, Y up, Z forward; tell Core your engine's signed axes and units once with `setCoordinateBasis` instead of converting yourself ([Coordinates and units](engine-integration.md#coordinates-and-units));
    - skeletal poses and morph weights for skinned Point Sets, splines and game points;
    - quality level and time scale (`setHostQuality`, `setTimeScale`).
-2. **Advance** with monotonic, unscaled time and the unscaled frame delta: `advance(time, delta)`. If it returns `QueueRejected`, drain events and advance again at the same time, at most 16 times: `host::advanceRetrying(host, time, delta, drain)` does exactly that. GPU particles take their births from `host::scopeEmissionWindow` (`libera_spawnable_host_emission_window`), which applies each scope's emission end.
+2. **Advance** with monotonic, unscaled time and the unscaled frame delta: `advance(time, delta)`. If it returns `QueueRejected`, drain events and advance again at the same time, at most 16 times: `host::advanceRetrying(host, time, delta, drain)` does exactly that, and `host::advanceFrame(host, inputs, time, delta, drain)` (C ABI `libera_frame_inputs_advance`) runs steps 1 to 3 in one call: publish, advance with the retry, then drain. Through the C ABI, `drain` runs outside the library's lock, so it may call back into the API. GPU particles take their births from `host::scopeEmissionWindow` (`libera_spawnable_host_emission_window`), which applies each scope's emission end.
 3. **Drain outputs**: `popEvent` (lifecycle, spawns, ends) and `popGameIoEvent` (Output Signals and properties for gameplay code), CPU particle events, statistics.
 4. **Render**: read each scope's particles and draw them (next step). Read the post-process entries if your engine has a post stack.
 5. **Finish**: when the root reports finished, release or return the host to a pool.
@@ -163,6 +165,7 @@ Live preview is optional: an adapter that only plays exported `.lfxp` files is c
 ## Verify your adapter
 
 - **Native tests** (`ctest`) on your compiler and platform.
+- **Logs of the minimal adapter**: with `LIBERAFX_RUNTIME_FIXTURE_ROOT` set, `ctest` plays fixtures through the minimal adapter and compares each log with `Runtime/examples/MinimalAdapter/expected/*.log` (events, scopes and particle counts per frame). Log the same values from your adapter to compare with it; after an intended change, rewrite the expected log with `CompareLog.cmake -DUPDATE=1`.
 - **Fixtures**: the test program writes packages for every feature (`--spawnable-adapter-fixtures`, `--cpu-particle-fixture`, `--draw-order-fixtures`, `--bounds-fixtures`, `--point-set-fixtures`, `--render-target-fixtures` and more; `Tests/Program.cs`). The three adapters play the same fixtures and compare against the same expectations, so yours can too.
 - **GPU canonical tests** (`Gpu/LiberaGpu.Core.Tests`) define what the interpreter must produce.
 - `Tools/test-features.json` maps every feature to the tests that cover it in each engine; use it as a checklist.

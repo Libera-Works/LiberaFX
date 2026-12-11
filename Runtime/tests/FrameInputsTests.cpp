@@ -131,6 +131,8 @@ void rules(SpawnableHost& host)
     // QueueRejected retry: an ordinary advance does not need the drain.
     auto drains = 0;
     require(advanceRetrying(host, 0, 0, [&] { ++drains; return true; }) == Result::Ok && drains == 0);
+    // One frame: publish, advance, then one drain for the frame's events.
+    require(advanceFrame(host, inputs, 1.0 / 60, 1.0 / 60, [&] { ++drains; return true; }) == Result::Ok && drains == 1);
 }
 } // namespace
 

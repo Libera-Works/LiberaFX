@@ -57,6 +57,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_report_j
    same values. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_publish(
     LiberaFrameInputsHandle inputs, LiberaSpawnableHostHandle host);
+/* One frame (liberafx::host::advanceFrame): publish, advance with the QueueRejected retry, then drain. drain runs
+   outside the library's lock, so it may call any function here (pop events, spawn, release); it returns nonzero to
+   go on and 0 to stop. drain may be null when the caller drains on its own (no retry then). */
+typedef int32_t(LIBERA_INTEROP_CALL* LiberaDrainEvents)(void* user);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_advance(LiberaFrameInputsHandle inputs,
+    LiberaSpawnableHostHandle host, double time, double frameDelta, LiberaDrainEvents drain, void* user);
 /* The camera views host's package reads, as UTF-8 names separated by '\n' ("Game" first when read); empty when
    none. Copy rules as elsewhere: destination NULL / capacity 0 queries the size. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_frame_inputs_camera_views(

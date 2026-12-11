@@ -406,6 +406,26 @@ if(LIBERAFX_BUILD_TESTS)
         target_link_libraries(liberafx_interop_package_info_tests PRIVATE liberafx_native)
         target_compile_features(liberafx_interop_package_info_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
         add_test(NAME liberafx_interop_package_info_tests COMMAND liberafx_interop_package_info_tests)
+        # #139: the engine-less reference adapter, in C against the C ABI only (examples/MinimalAdapter).
+        enable_language(C)
+        add_executable(liberafx_minimal_adapter examples/MinimalAdapter/MinimalAdapter.c)
+        target_link_libraries(liberafx_minimal_adapter PRIVATE liberafx_native)
+        set_target_properties(liberafx_minimal_adapter PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
+        add_test(NAME liberafx_minimal_adapter_usage COMMAND liberafx_minimal_adapter)
+        set_tests_properties(liberafx_minimal_adapter_usage PROPERTIES WILL_FAIL ON)
+        if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+            foreach(package samples/CpuFountain samples/CameraSnowFollow adapter/GameIo hier/nested-cpu-retention)
+                get_filename_component(name "${package}" NAME)
+                if(EXISTS "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/${package}.lfxp")
+                    add_test(NAME liberafx_minimal_adapter_${name} COMMAND "${CMAKE_COMMAND}"
+                        -DADAPTER=$<TARGET_FILE:liberafx_minimal_adapter>
+                        -DPACKAGE=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/${package}.lfxp
+                        -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/expected/${name}.log
+                        -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/minimal-adapter-${name}.log
+                        -P ${CMAKE_CURRENT_SOURCE_DIR}/examples/MinimalAdapter/CompareLog.cmake)
+                endif()
+            endforeach()
+        endif()
         add_executable(liberafx_interop_package_tests tests/InteropPackageTests.cpp)
         target_link_libraries(liberafx_interop_package_tests PRIVATE liberafx_native Threads::Threads)
         target_compile_features(liberafx_interop_package_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})

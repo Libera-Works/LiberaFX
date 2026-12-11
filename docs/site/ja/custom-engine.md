@@ -74,6 +74,8 @@ ctest --test-dir build -C Release
 
 最小限は、パッケージを読み、ホストを作り、毎フレーム進めることです。
 
+**最小アダプターから始めてください。** `Runtime/examples/MinimalAdapter/MinimalAdapter.c` は、書き出したパッケージをエンジンなしで再生します。C 言語で、C ABI だけを使っています。スコープごとの描画を説明として読み、下のフレームの流れを回し、ライフサイクルのイベントでスコープを開け閉めし、エンジンならバッファーを埋める場所でパーティクルの数をログに書きます。ネイティブテストと一緒にビルドされます（`liberafx_minimal_adapter <package.lfxp> [frames] [fps]`）。ログを書いている各段を、あなたのエンジンのコードに置き換えていきます。
+
 ```cpp
 #include <liberafx/LbSpawnablePackage.h>
 #include <liberafx/LbSpawnableHost.h>
@@ -96,7 +98,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
    - 持ち主の行列、カメラのビュー、持ち主の不連続は **`FrameInputs`**（`liberafx/host/LbFrameInputs.h`、C ABI は `libera_frame_inputs_*`）で渡します。毎フレーム `beginFrame` を呼び、ビューごとのカメラ（パッケージが読むビューは `cameraViews` で分かります）と、持ち主の変換とその親の識別子を渡してから `publish` します。カメラカット（エンジン自身のカット通知か、`cameraCutDistance` を超える移動）、テレポート、付け替え、ゲームからの報告は Core が判定し、`__LFX_CAMERA*` と `__LFX_DISCONTINUITY*` を書き込みます。Owner Matrix はパッケージが読むときだけ書きます。同じフレームに 2 回 publish しても同じ値が書かれます。エフェクトはメートル単位、X 右・Y 上・Z 前で作られています。自分で変換せず、エンジンの符号付きの軸と単位を `setCoordinateBasis` で一度だけ Core に伝えます（[座標と単位](engine-integration.md#coordinates-and-units)）。
    - スキン付き Point Set のポーズとモーフの重み、スプライン、ゲームの点。
    - 品質レベルとタイムスケール（`setHostQuality`、`setTimeScale`）。
-2. 単調増加でスケール前の時間とフレームの経過時間で **進める**：`advance(time, delta)`。`QueueRejected` が返ったら、イベントを取り出してから同じ時刻でもう一度進めます（最大 16 回）。`host::advanceRetrying(host, time, delta, drain)` がそのとおりに動きます。GPU パーティクルの発生量は `host::scopeEmissionWindow`（`libera_spawnable_host_emission_window`）から取ります。スコープごとの発生終了がそこで適用されます。
+2. 単調増加でスケール前の時間とフレームの経過時間で **進める**：`advance(time, delta)`。`QueueRejected` が返ったら、イベントを取り出してから同じ時刻でもう一度進めます（最大 16 回）。`host::advanceRetrying(host, time, delta, drain)` がそのとおりに動きます。`host::advanceFrame(host, inputs, time, delta, drain)`（C ABI では `libera_frame_inputs_advance`）は 1〜3 を 1 回の呼び出しで行います。publish し、再試行つきで進め、最後に取り出します。C ABI では `drain` はライブラリのロックの外で呼ばれるので、その中から API を呼び戻してかまいません。GPU パーティクルの発生量は `host::scopeEmissionWindow`（`libera_spawnable_host_emission_window`）から取ります。スコープごとの発生終了がそこで適用されます。
 3. **出力を取り出す**：`popEvent`（ライフサイクル、生成、終了）、`popGameIoEvent`（ゲームプレイのコード向けの Output Signal とプロパティ）、CPU パーティクルのイベント、統計。
 4. **描く**：スコープごとに粒を読み、描画します（次のステップ）。エンジンにポストプロセスがあれば、ポストプロセスのエントリも読みます。
 5. **終える**：ルートの終了が報告されたら、ホストを解放するかプールに戻します。
@@ -163,6 +165,7 @@ GPU パーティクルは、エフェクトごとにシェーダーをコンパ�
 ## アダプターを確かめる
 
 - 自分のコンパイラーとプラットフォームでの **ネイティブテスト**（`ctest`）。
+- **最小アダプターのログ**：`LIBERAFX_RUNTIME_FIXTURE_ROOT` を設定すると、`ctest` が最小アダプターでフィクスチャを再生し、ログを `Runtime/examples/MinimalAdapter/expected/*.log` と比べます（フレームごとのイベント、スコープ、パーティクルの数）。あなたのアダプターから同じ値をログに書けば、これと比べられます。意図した変更のあとは、`CompareLog.cmake -DUPDATE=1` で期待するログを書き直します。
 - **フィクスチャ**：テストプログラムが機能ごとにパッケージを書き出します（`--spawnable-adapter-fixtures`、`--cpu-particle-fixture`、`--draw-order-fixtures`、`--bounds-fixtures`、`--point-set-fixtures`、`--render-target-fixtures` など。`Tests/Program.cs`）。3 つのアダプターは同じフィクスチャを再生し、同じ期待値と比べています。あなたのアダプターも同じことができます。
 - **GPU の基準テスト**（`Gpu/LiberaGpu.Core.Tests`）が、インタープリターの出すべき結果を決めています。
 - `Tools/test-features.json` は、機能ごとに各エンジンのどのテストが確かめているかを対応づけています。チェックリストとして使ってください。
