@@ -48,6 +48,9 @@ inline constexpr std::int32_t kLbMinGlobalOrder = -128, kLbMaxGlobalOrder = 127;
 inline constexpr std::uint32_t kLbMaxOrder = 1u << 20;
 // Bounds limits (docs/design/bounds.md): padding 0..1e6, center and extent lanes within ±1e7.
 inline constexpr double kLbMaxBoundsPadding = 1e6, kLbMaxBoundsLane = 1e7;
+// Preview-only debug draws (liberafx/platform/LbDebugDrawQueue.h): size in (0, 1e4], text and asset path bytes.
+inline constexpr double kLbMaxDebugSize = 1e4;
+inline constexpr std::size_t kLbMaxDebugTextBytes = 1024, kLbMaxDebugAssetBytes = 512;
 
 struct Target final {
     TargetKind kind = TargetKind::Framebuffer;
@@ -146,6 +149,7 @@ struct Draw final {
     Metaball metaball;           // Metaball
     std::optional<Model> model;  // Model
     std::optional<ribbon_adapter::Definition> ribbon; // Ribbon
+    // DebugText / DebugModel: inputs are row0..row3 (width 4, the world Matrix rows) and visible (width 1).
     std::string text;            // DebugText
     double textSize = 0;         // DebugText / DebugModel
 };
@@ -170,7 +174,8 @@ struct DescribeError final {
 
 // Reads a render configuration (UTF-8 JSON). previewOnly debug draws are kept only with includePreview. On failure
 // out is unchanged and error (when given) says why: InvalidBinary for malformed or out-of-range data,
-// UnsupportedBinary for a newer cpuParticleVersion / ribbon version than this runtime knows.
+// UnsupportedBinary for a newer cpuParticleVersion / ribbon / debugVersion than this runtime knows. Two draws (or two
+// entries of one GPU binding list) with the same node id are malformed.
 LIBERA_RUNTIME_CORE_API auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescription& out,
     bool includePreview = false, DescribeError* error = nullptr) -> Result;
 

@@ -397,6 +397,9 @@ auto scene(Reader& reader, const json::Value& item, const std::string& path, boo
     if (kind == "debugText" || kind == "debugModel")
     {
         if (!item["previewOnly"].boolean()) return reader.fail(path, "debug draws are preview-only");
+        auto version = std::int64_t{};
+        if (!reader.whole(item["debugVersion"], 1, 1000, version)) return reader.fail(path, "bad debugVersion");
+        if (version > 1) return reader.fail(path, "debugVersion newer than this runtime", Result::UnsupportedBinary);
         if (!includePreview) return true;
         auto draw = Draw{};
         draw.kind = kind == "debugText" ? Kind::DebugText : Kind::DebugModel;
@@ -404,7 +407,25 @@ auto scene(Reader& reader, const json::Value& item, const std::string& path, boo
             return false;
         draw.text = std::string(item["text"].string());
         draw.material = std::string(item["assetPath"].string());
-        if (item.has("size") && !reader.finite(item["size"], draw.textSize)) return reader.fail(path, "bad size");
+        if (!reader.finite(item["size"], draw.textSize) || draw.textSize <= 0 || draw.textSize > kLbMaxDebugSize)
+            return reader.fail(path, "size must be in (0, 1e4]");
+        if (draw.kind == Kind::DebugText && (!item["text"].isString() || draw.text.size() > kLbMaxDebugTextBytes ||
+                draw.text.find('\0') != std::string::npos))
+            return reader.fail(path, "text must be at most 1024 bytes without NUL");
+        if (draw.kind == Kind::DebugModel && (draw.material.empty() || draw.material.size() > kLbMaxDebugAssetBytes))
+            return reader.fail(path, "assetPath must be 1..512 bytes");
+        // The world Matrix rows and the visibility, once each.
+        auto seen = 0u;
+        for (const auto& input : draw.inputs)
+        {
+            const auto row = input.id.size() == 4 && input.id.compare(0, 3, "row") == 0 && input.id[3] >= '0' &&
+                input.id[3] <= '3';
+            const auto bit = row ? 1u << (input.id[3] - '0') : input.id == "visible" ? 16u : 0u;
+            if (!bit || (seen & bit) || input.width != (row ? 4u : 1u))
+                return reader.fail(path + ".inputs", "debug draws take row0..row3 (width 4) and visible (width 1) once each");
+            seen |= bit;
+        }
+        if (seen != 31u) return reader.fail(path + ".inputs", "debug draws take row0..row3 and visible");
         draws.push_back(std::move(draw));
         return true;
     }
@@ -429,6 +450,8 @@ auto rowBindings(Reader& reader, const json::Value& list, const char* name, std:
             binding.rows.emplace_back();
             if (!reader.id(row, binding.rows.back())) return reader.fail(name, "bad row node id");
         }
+        for (const auto& existing : out)
+            if (existing.nodeId == binding.nodeId) return reader.fail(name, "two entries bind the same node");
         out.push_back(std::move(binding));
     }
     return true;
@@ -512,6 +535,10 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
             if (!ok) return finish(false);
             result.draws.push_back(std::move(draw));
         }
+        for (auto index = 0u; index < result.draws.size(); ++index)
+            for (auto other = 0u; other < index; ++other)
+                if (result.draws[other].nodeId == result.draws[index].nodeId)
+                    return finish(reader.fail("render configuration", "two draws have the same nodeId"));
         if (!rowBindings(reader, root["gpuDrawTransforms"], "gpuDrawTransforms", 4, result.gpuDrawTransforms) ||
             !rowBindings(reader, root["gpuEmitterTransforms"], "gpuEmitterTransforms", 4, result.gpuEmitterTransforms) ||
             !rowBindings(reader, root["gpuDiscontinuity"], "gpuDiscontinuity", 6, result.gpuDiscontinuity))

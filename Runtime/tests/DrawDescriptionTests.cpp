@@ -112,12 +112,50 @@ void rules()
     require(describe("{\"type\":\"render_config\",\"cpuParticleVersion\":2}", description, &error) ==
         Result::UnsupportedBinary);
     // Debug draws appear only with includePreview.
-    const auto debug = std::string("{\"type\":\"render_config\",\"nodes\":[{\"kind\":\"debugText\",\"previewOnly\":true,") +
-        "\"debugVersion\":1,\"nodeId\":\"" + id1 + "\",\"text\":\"hello\",\"size\":2,\"inputs\":[]}]}";
+    auto debugInput = [](const char* name, int width) {
+        return std::string("{\"id\":\"") + name + "\",\"width\":" + std::to_string(width) + ",\"sourceComponent\":0,\"defaults\":[" +
+            (width == 4 ? "0,0,0,0" : "1") + "]}";
+    };
+    const auto rows = debugInput("row0", 4) + "," + debugInput("row1", 4) + "," + debugInput("row2", 4) + "," +
+        debugInput("row3", 4);
+    auto debugConfig = [&](const std::string& fields, const std::string& inputs, int version = 1) {
+        return std::string("{\"type\":\"render_config\",\"nodes\":[{\"kind\":\"debugText\",\"previewOnly\":true,") +
+            "\"debugVersion\":" + std::to_string(version) + ",\"nodeId\":\"" + id1 + "\"," + fields + ",\"inputs\":[" + inputs + "]}]}";
+    };
+    auto describePreview = [](const std::string& json, RenderDescription& out) {
+        return describeRender(reinterpret_cast<const std::uint8_t*>(json.data()), json.size(), out, true);
+    };
+    const auto debug = debugConfig("\"text\":\"hello\",\"size\":2", rows + "," + debugInput("visible", 1));
     require(describe(debug, description) == Result::Ok && description.draws.empty());
-    require(describeRender(reinterpret_cast<const std::uint8_t*>(debug.data()), debug.size(), description, true) == Result::Ok);
+    require(describePreview(debug, description) == Result::Ok);
     require(description.draws.size() == 1 && description.draws[0].kind == Kind::DebugText &&
-        description.draws[0].text == "hello" && description.draws[0].textSize == 2);
+        description.draws[0].text == "hello" && description.draws[0].textSize == 2 && description.draws[0].inputs.size() == 5);
+    // Debug rules: version 1, size (0, 1e4], text up to 1024 bytes, the five inputs once each.
+    auto rejectsPreview = [&](const std::string& json, Result expected = Result::InvalidBinary) {
+        if (describePreview(json, description) != expected)
+        {
+            std::fprintf(stderr, "accepted: %s\n", json.c_str());
+            std::abort();
+        }
+    };
+    rejectsPreview(debugConfig("\"text\":\"hello\",\"size\":2", rows + "," + debugInput("visible", 1), 2), Result::UnsupportedBinary);
+    rejectsPreview(debugConfig("\"text\":\"hello\",\"size\":0", rows + "," + debugInput("visible", 1)));
+    rejectsPreview(debugConfig("\"text\":\"hello\",\"size\":10001", rows + "," + debugInput("visible", 1)));
+    rejectsPreview(debugConfig("\"text\":\"" + std::string(1025, 'a') + "\",\"size\":1", rows + "," + debugInput("visible", 1)));
+    rejectsPreview(debugConfig("\"text\":\"hello\",\"size\":1", rows));
+    rejectsPreview(debugConfig("\"text\":\"hello\",\"size\":1", rows + "," + debugInput("visible", 1) + "," + debugInput("row0", 4)));
+    rejectsPreview(debugConfig("\"text\":\"hello\",\"size\":1", rows + "," + debugInput("visible", 4)));
+
+    // Two draws with one node id, or one GPU binding listed twice, are malformed.
+    const auto twice = config("");
+    const auto ribbonStart = twice.find("{\"kind\":\"ribbon\"");
+    const auto entry = twice.substr(ribbonStart, twice.rfind("]}") - ribbonStart);
+    rejects(twice.substr(0, ribbonStart) + entry + "," + entry + "]}");
+    const auto binding = std::string("{\"nodeId\":\"") + id1 + "\",\"rowNodeIds\":[\"" + id1 + "\",\"" + id1 + "\",\"" + id1 +
+        "\",\"" + id1 + "\"]}";
+    require(describe("{\"type\":\"render_config\",\"gpuDrawTransforms\":[" + binding + "]}", description) == Result::Ok &&
+        description.gpuDrawTransforms.size() == 1 && description.gpuDrawTransforms[0].rows.size() == 4);
+    rejects("{\"type\":\"render_config\",\"gpuDrawTransforms\":[" + binding + "," + binding + "]}");
 }
 
 void materialPin()
