@@ -146,6 +146,23 @@ Outputs: Camera Matrix, Valid, Projection (x 0 perspective / 1 orthographic,
 y FOV radians or ortho height m, z aspect, w near) and Cut (1 on a camera jump —
 use it to reset weather-style emitters). Names starting `__LFX_CAMERA` are reserved.
 
+Weather near the player (#128) is built from independent options — do not
+force one pattern; ask or offer the samples as starting points:
+- **Camera Wrap** (Render Graph, CPU/GPU): draws positions wrapped by Box size
+  around the camera (world axes; draw only); Edge Fade output for alpha; set
+  renderer bounds to **Camera** (CPU may stay Auto; Fixed is an error).
+- **Camera Anchor** (effect): camera matrix → emitter matrix; Follow Position
+  (default) / Position and yaw / Full rotation; Offset in anchor axes.
+- **Owner Discontinuity** (effect, Game I/O): a general jump signal (cut,
+  camera or bone switch, teleport) reported by the game
+  (`ReportOwnerDiscontinuity` / `ReportOwnerJump`) or auto-detected per effect
+  (re-attach Kind −1, teleport distance −2, camera cut −3). Outputs Then,
+  Happened, Kind, Offset, Distance, Delta / Previous / New Matrix. Reactions
+  are ordinary nodes: Then → Emission external Burst (prefill); Happened → a
+  particle Float input that zeroes Life or relocates (gate by Step Delta > 0).
+  GPU: burst only for now. Names starting `__LFX_DISCONTINUITY` are reserved.
+- Samples: `CameraRainVolume`, `CameraSnowFollow`, `CameraDustAhead`.
+
 ## Open and save without native dialogs
 
 Use the project tools rather than keyboard-driven Open/Save dialogs. Obtain

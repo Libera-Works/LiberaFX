@@ -80,7 +80,7 @@ public static class BoundsTests
             var mode = Parameter(RendererBounds.ModeParameterId);
             Require(mode is { Hidden: false, Advanced: true, Type: "string", EnabledWhen: null } &&
                 mode.DefaultValue.GetString() == (gpu ? RendererBounds.Fixed : RendererBounds.Auto) &&
-                mode.Editor?.Choices?.Select(choice => choice.Value).SequenceEqual(gpu ? [RendererBounds.Fixed] : RendererBounds.Modes) == true,
+                mode.Editor?.Choices?.Select(choice => choice.Value).SequenceEqual(gpu ? RendererBounds.GpuModes : RendererBounds.Modes) == true,
                 $"{label}: boundsMode is an Advanced choice, {(gpu ? "Fixed only" : "Auto or Fixed, default Auto")}.");
             var padding = Parameter(RendererBounds.PaddingParameterId);
             Require(padding is { Hidden: false, Advanced: true, Type: "float" } &&
@@ -90,9 +90,9 @@ public static class BoundsTests
                 var vector = Parameter(id);
                 Require(vector is { Hidden: false, Advanced: true, Type: "vector3" } &&
                     vector.DefaultValue.EnumerateArray().All(item => item.GetDouble() == value) &&
-                    vector.EnabledWhen is { Parameter: RendererBounds.ModeParameterId, Negate: false } condition &&
-                    condition.Expected.GetString() == RendererBounds.Fixed,
-                    $"{label}: {id} defaults to {value} on every axis and is enabled only when Fixed.");
+                    vector.EnabledWhen is { Parameter: RendererBounds.ModeParameterId, Negate: true } condition &&
+                    condition.Expected.GetString() == RendererBounds.Auto,
+                    $"{label}: {id} defaults to {value} on every axis and is enabled unless Auto (Fixed or Camera).");
             }
         }
         foreach (var typeName in new[] { "GpuParticleSpriteRenderer", "GpuParticleModelRenderer", "GpuParticleMetaballRenderer" })

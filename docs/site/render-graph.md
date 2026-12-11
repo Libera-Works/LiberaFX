@@ -134,6 +134,28 @@ view today; any other name draws as `Game` and is logged once. The setting is
 stored in the package so named views (menus, split screen) can be added
 without changing packages.
 
+## Camera Wrap (rain, snow, dust)
+
+**Camera Wrap** draws particles inside a box that travels with the camera.
+Each position is wrapped by **Box size** around the camera position plus
+**Box centre**: a particle that leaves one face comes back at the opposite
+face, so a small simulated box looks endless while the drops keep their
+place in the world. Only the drawn position changes; simulation, collision
+and World Fields still see the simulated one. The box follows the camera's
+position, never its rotation, so turning the camera does not swirl the rain.
+
+Wire Render Particle's Position into it and its Position into Render
+Output's Position (and into Facing's Position when it faces by velocity).
+**Edge Fade** is 1 inside the box and falls to 0 over **Edge fade** metres at
+the faces; multiply your alpha by it. Set the renderer's bounds to
+**Camera** (or Auto on CPU); Fixed fails to compile. The `CameraRainVolume`
+sample shows the whole set-up.
+
+This is one of several independent options for weather near the player; the
+others (Camera Anchor, Owner Discontinuity) are in
+[Game I/O](game-io.md#owner-discontinuity-cuts-switches-teleports). Mix them
+as the shot needs; the samples' choices are starting points.
+
 ## Model contract
 
 Used by **CPU Model Renderer** and **GPU Model Renderer**.
@@ -267,7 +289,7 @@ Differences from the CPU Render Graph:
   [where nodes are usable](editor-reference.md#node-availability).
 
 <!-- node-availability:gpuRender:begin -->
-Absolute value, AbsVector2, AbsVector3, AbsVector4, Add, Add Vector2, Add Vector3, Add Vector4, Break Matrix, Break Vector2, Break Vector3, Break Vector4, Ceil, Clamp, Color, Color to Vector4, Compose Matrix, Compose Vector4, Cos, CrossVector3, DegToRad, Divide, Divide Vector2, Divide Vector3, Divide Vector4, DotVector2, DotVector3, DotVector4, Ease, Exponential, Facing, Floor, Fraction, Inverse Lerp, LengthVector2, LengthVector3, LengthVector4, LerpVector2, LerpVector3, LerpVector4, Linear interpolation, Log, Log10, Mad, Matrix Axes, Matrix Multiply (Parent x Local), Maximum, MaxVector2, MaxVector3, MaxVector4, Minimum, MinVector2, MinVector3, MinVector4, Modulo, Multiply, Multiply Vector2, Multiply Vector3, Multiply Vector4, NormalizeVector2, NormalizeVector3, NormalizeVector4, Orient Axes, PI, Pow, Power of Two, Quality Tier, RadToDeg, Render Context, Render Output, Render Particle, Render Particle Custom, Render View, Roll Axes, Round, Saturate, Scalability, Scalar, Scalar to Vector2, Scalar to Vector3, Scalar to Vector4, Sign, Sin, Smoothstep, Sqrt, Step, Subtract, Subtract Vector2, Subtract Vector3, Subtract Vector4, Tan, Time, Transform Direction, Transform Point, Translate Point, Truncate, TwoPI, Vector2, Vector2 to Vector3, Vector2 to Vector4, Vector3, Vector3 to Vector2, Vector3 to Vector4, Vector4, Vector4 to Color, Vector4 to Vector2, Vector4 to Vector3
+Absolute value, AbsVector2, AbsVector3, AbsVector4, Add, Add Vector2, Add Vector3, Add Vector4, Break Matrix, Break Vector2, Break Vector3, Break Vector4, Camera Wrap, Ceil, Clamp, Color, Color to Vector4, Compose Matrix, Compose Vector4, Cos, CrossVector3, DegToRad, Divide, Divide Vector2, Divide Vector3, Divide Vector4, DotVector2, DotVector3, DotVector4, Ease, Exponential, Facing, Floor, Fraction, Inverse Lerp, LengthVector2, LengthVector3, LengthVector4, LerpVector2, LerpVector3, LerpVector4, Linear interpolation, Log, Log10, Mad, Matrix Axes, Matrix Multiply (Parent x Local), Maximum, MaxVector2, MaxVector3, MaxVector4, Minimum, MinVector2, MinVector3, MinVector4, Modulo, Multiply, Multiply Vector2, Multiply Vector3, Multiply Vector4, NormalizeVector2, NormalizeVector3, NormalizeVector4, Orient Axes, PI, Pow, Power of Two, Quality Tier, RadToDeg, Render Context, Render Output, Render Particle, Render Particle Custom, Render View, Roll Axes, Round, Saturate, Scalability, Scalar, Scalar to Vector2, Scalar to Vector3, Scalar to Vector4, Sign, Sin, Smoothstep, Sqrt, Step, Subtract, Subtract Vector2, Subtract Vector3, Subtract Vector4, Tan, Time, Transform Direction, Transform Point, Translate Point, Truncate, TwoPI, Vector2, Vector2 to Vector3, Vector2 to Vector4, Vector3, Vector3 to Vector2, Vector3 to Vector4, Vector4, Vector4 to Color, Vector4 to Vector2, Vector4 to Vector3
 <!-- node-availability:gpuRender:end -->
 
 ## Camera Matrix in simulation graphs

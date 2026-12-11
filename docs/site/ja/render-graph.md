@@ -131,6 +131,29 @@ Facing／Ribbon Facing ノードを編集するか、Target ピンに値をつ�
 ほかの名前は `Game` として描き、一度だけログを出します。設定はパッケージに入るので、
 あとから名前付きのビュー（メニュー、画面分割）を足してもパッケージは変わりません。
 
+<a id="camera-wrap-rain-snow-dust"></a>
+## Camera Wrap（雨・雪・ちり）
+
+**Camera Wrap** は、カメラと一緒に動く箱の中にパーティクルを描きます。
+各位置を、カメラの位置に **Box centre** を足した点のまわりで **Box size**
+ごとに折り返します。箱の面から出たパーティクルは反対の面から戻るので、
+小さなシミュレーションの箱が果てしなく見え、しかも粒はワールドの位置を
+保ちます。変わるのは描く位置だけで、シミュレーション、衝突、World Field は
+シミュレーションの位置を見ます。箱はカメラの位置だけを追い、回転は追わない
+ので、カメラを回しても雨は渦を巻きません。
+
+Render Particle の Position をつなぎ、出力の Position を Render Output の
+Position に（速度で向ける Facing を使うなら Facing の Position にも）つなぎます。
+**Edge Fade** は箱の中で 1、面に向かって **Edge fade** メートルで 0 に
+なります。アルファに掛けてください。レンダラーのバウンズは
+**カメラの位置のボックス**（CPU なら自動でも可）にします。固定ボックスは
+コンパイルエラーです。全体の組み方は `CameraRainVolume` サンプルにあります。
+
+これはプレイヤーのまわりの天候を作る、独立したオプションの 1 つです。ほかの
+オプション（Camera Anchor、Owner Discontinuity）は
+[ゲーム I/O](game-io.md#owner-discontinuity-cuts-switches-teleports) にあります。
+ショットに合わせて組み合わせてください。サンプルの選び方は出発点です。
+
 <a id="model-contract"></a>
 
 ## Model の契約
@@ -248,7 +271,7 @@ CPU の Render Graph との違い:
   [ノードを使える場所](editor-reference.md#node-availability) を参照してください。
 
 <!-- node-availability:gpuRender:begin -->
-0〜1に制限、2 次元ベクトル、2の累乗、3 次元ベクトル、4 次元ベクトル、AbsVector2、AbsVector3、AbsVector4、Clamp、Color から Vector4、Compose Vector4、Cos、CrossVector3、DegToRad、DotVector2、DotVector3、DotVector4、Facing（向き）、Floor、LengthVector2、LengthVector3、LengthVector4、LerpVector2、LerpVector3、LerpVector4、Log、Log10、Mad、MaxVector2、MaxVector3、MaxVector4、MinVector2、MinVector3、MinVector4、NormalizeVector2、NormalizeVector3、NormalizeVector4、Orient Axes（軸の向き）、PI、Pow、RadToDeg、Roll Axes（軸のロール）、Round、Sign、Sin、Sqrt、Tan、TwoPI、Vector2 から Vector3、Vector2 から Vector4、Vector2 乗算、Vector2 分解、Vector2 加算、Vector2 減算、Vector2 除算、Vector3 から Vector2、Vector3 から Vector4、Vector3 乗算、Vector3 分解、Vector3 加算、Vector3 減算、Vector3 除算、Vector4 から Color、Vector4 から Vector2、Vector4 から Vector3、Vector4 乗算、Vector4 分解、Vector4 加算、Vector4 減算、Vector4 除算、イージング (Ease)、カラー、スカラー、スカラーから Vector2、スカラーから Vector3、スカラーから Vector4、スケーラビリティ、ステップ、ゼロ方向に切り捨て、乗算、切り上げ、剰余、加算、品質ティア、小数部分、座標を変換、座標を平行移動、指数関数、描画コンテキスト、描画パーティクル、描画パーティクルのカスタム属性、描画ビュー、描画出力、方向を変換、時間、最大値、最小値、減算、滑らかなステップ、絶対値、線形補間、行列の積 (親 × ローカル)、行列の軸、行列を作成、行列を行に分解、逆線形補間、除算
+0〜1に制限、2 次元ベクトル、2の累乗、3 次元ベクトル、4 次元ベクトル、AbsVector2、AbsVector3、AbsVector4、Camera Wrap（カメラで折り返す）、Clamp、Color から Vector4、Compose Vector4、Cos、CrossVector3、DegToRad、DotVector2、DotVector3、DotVector4、Facing（向き）、Floor、LengthVector2、LengthVector3、LengthVector4、LerpVector2、LerpVector3、LerpVector4、Log、Log10、Mad、MaxVector2、MaxVector3、MaxVector4、MinVector2、MinVector3、MinVector4、NormalizeVector2、NormalizeVector3、NormalizeVector4、Orient Axes（軸の向き）、PI、Pow、RadToDeg、Roll Axes（軸のロール）、Round、Sign、Sin、Sqrt、Tan、TwoPI、Vector2 から Vector3、Vector2 から Vector4、Vector2 乗算、Vector2 分解、Vector2 加算、Vector2 減算、Vector2 除算、Vector3 から Vector2、Vector3 から Vector4、Vector3 乗算、Vector3 分解、Vector3 加算、Vector3 減算、Vector3 除算、Vector4 から Color、Vector4 から Vector2、Vector4 から Vector3、Vector4 乗算、Vector4 分解、Vector4 加算、Vector4 減算、Vector4 除算、イージング (Ease)、カラー、スカラー、スカラーから Vector2、スカラーから Vector3、スカラーから Vector4、スケーラビリティ、ステップ、ゼロ方向に切り捨て、乗算、切り上げ、剰余、加算、品質ティア、小数部分、座標を変換、座標を平行移動、指数関数、描画コンテキスト、描画パーティクル、描画パーティクルのカスタム属性、描画ビュー、描画出力、方向を変換、時間、最大値、最小値、減算、滑らかなステップ、絶対値、線形補間、行列の積 (親 × ローカル)、行列の軸、行列を作成、行列を行に分解、逆線形補間、除算
 <!-- node-availability:gpuRender:end -->
 
 <a id="camera-matrix-in-simulation-graphs"></a>

@@ -154,7 +154,16 @@ public static partial class ParticleSamples
         }
         public Guid Particle => Find(RenderGraphSchema.ParticleKind);
         public Guid Output => Find(RenderGraphSchema.OutputKind);
-        private Guid Find(string kind) => _nodes.Single(node => node.Kind.Value == kind).Id;
+        public Guid Find(string kind) => _nodes.Single(node => node.Kind.Value == kind).Id;
+
+        public void SetParameter(Guid node, string id, string type, object value)
+        {
+            var index = _nodes.FindIndex(item => item.Id == node);
+            _nodes[index] = _nodes[index] with
+            {
+                Parameters = [.. (_nodes[index].Parameters ?? []).Where(item => item.Id != id), Value(id, type, value)]
+            };
+        }
 
         public Guid Add(string kind, string name, params (string Id, string Type, object Value)[] values)
         {

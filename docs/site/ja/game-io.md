@@ -113,6 +113,56 @@ $LiberaEffectPlayer.fire_game_signal("Impact")
 * インスタンスが終わった後の呼び出しは *InvalidHandle* を返します。
 * インスタンス別ゲーム I/O には `.lfxp` パッケージが必要です。
 
+<a id="owner-discontinuity-cuts-switches-teleports"></a>
+## 持ち主の不連続（カット、切り替え、テレポート）
+
+エフェクトが追っているものが跳ぶことがあります。カメラのカット、あるカメラ
+（やボーン）から別のものへの切り替え、テレポートなどです。それが「同じ場所で
+角度だけ変わった」のか「一方そのころ、別の場所では」なのかはゲームにしか
+わかりません。そこで Libera は 1 つの汎用の信号を送り、どうするかはグラフが
+決めます。
+
+エフェクトに **Owner Discontinuity** ノード（ゲーム I/O グループ）を置きます。
+跳んだフレームで **Then** が発火し、**Happened** が 1 になります。**Kind**、
+**Offset**（新しい位置 − 前の位置）、**Distance**、**Delta Matrix**
+（新しい行列 × 前の行列⁻¹）、**Previous Matrix**、**New Matrix** がその
+内容で、次の報告まで値を保ちます。
+
+だれが報告するか：
+
+| | Unity（`LiberaFxSpawnableComponent`） | Unreal（`ULiberaEffectComponent`） | Godot（`LiberaEffectPlayer`） |
+| --- | --- | --- | --- |
+| ゲームが両方のトランスフォームで | `ReportOwnerDiscontinuity(previous, next, kind)` | **Report Owner Discontinuity** | `report_owner_discontinuity(previous, next, kind)` |
+| ゲームが、持ち主の前と今の位置で | `ReportOwnerJump(kind)` | **Report Owner Jump** | `report_owner_jump(kind)` |
+| 別の親に付け替えられた（Kind −1） | `detectReattach` | **Detect Reattach** | `detect_reattach` |
+| 1 フレームで一定距離より遠くへ動いた（Kind −2） | `teleportDistance`（0 で無効） | **Teleport Distance** | `teleport_distance` |
+| Game カメラのカット（Kind −3） | `detectCameraCut` | **Detect Camera Cut** | `detect_camera_cut` |
+
+ゲーム自身の Kind は 0 以上で、意味は自由に決めます（たとえば 0 = 同じ場所、
+1 = 遠く）。自動検出はエフェクトごとに切り替えます。
+
+どうするかは普通のグラフの作業で、隠れた方針はありません。
+
+- **残す**：なにもしません。
+- **先に埋める**：Then を Emission の外部 **Burst** ピンにつなぎます。
+- **消す**：Happened をパーティクルの Float 入力につなぎ、Update で Life を
+  それ ×（Step Delta > 0）の分だけ 0 へ Lerp します。このステップで生まれた
+  パーティクルは残ります。
+- **置き直す**：Update で同じように、位置を Emitter Delta Matrix で
+  Transform Point します（または Offset を足します）。
+- **分岐**：先に Distance や Kind を Step や Compare で調べます。
+
+サンプルは対照的な 3 つの組み方です。`CameraRainVolume`（反応のいらない
+[Camera Wrap](render-graph.md#camera-wrap-rain-snow-dust) のボリューム）、
+`CameraSnowFollow`（**Camera Anchor** でエミッターをカメラに置き、5 m 未満の
+跳びは雪を残し、遠くへの跳びでは消して新しく出す）、`CameraDustAhead`
+（位置とヨーを追う Camera Anchor で 6 m 前方。跳んだら置き直す）。
+**Camera Anchor** は Current Camera の行列をエミッター行列にします。Follow は
+Position（ワールドの軸）、Position and yaw（ピッチもロールもなし）、
+Full rotation で、自分の軸での Offset を足せます。GPU パーティクルは Emission
+のバーストで反応できます。跳んだときに GPU パーティクルを消したり動かしたり
+するのは今後です。
+
 ## 制限
 
 * プレビュー中に入力プロパティを設定したり、特定のインスタンスを狙って送ったりする操作はエディターにありません。

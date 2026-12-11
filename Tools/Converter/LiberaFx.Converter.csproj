@@ -95,6 +95,10 @@
     <Compile Include="..\..\Models\Graph\LocalFieldScopes.cs" Link="Models\LocalFieldScopes.cs" />
     <Compile Include="..\..\Models\Graph\RenderViews.cs" Link="Models\RenderViews.cs" />
     <Compile Include="..\..\Services\Compilation\RenderGraphOrientationLowering.cs" Link="Services\RenderGraphOrientationLowering.cs" />
+    <Compile Include="..\..\Services\Compilation\RenderGraphCameraWrapLowering.cs" Link="Services\RenderGraphCameraWrapLowering.cs" />
+    <Compile Include="..\..\Services\Compilation\CameraLoweringBuilder.cs" Link="Services\CameraLoweringBuilder.cs" />
+    <Compile Include="..\..\Services\Compilation\CameraFollowLowering.cs" Link="Services\CameraFollowLowering.cs" />
+    <Compile Include="..\..\Services\Compilation\OwnerDiscontinuityLowering.cs" Link="Services\OwnerDiscontinuityLowering.cs" />
     <Compile Include="..\..\Services\Compilation\PointSetTable.cs" Link="Services\PointSetTable.cs" />
     <Compile Include="..\..\Services\Compilation\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
     <Compile Include="..\..\Services\Compilation\CurveNodeLowering.cs" Link="Services\CurveNodeLowering.cs" />

@@ -44,12 +44,13 @@ internal static class RendererParameters
     }
 
     /// <summary>
-    /// #133 the Bounds settings (Advanced): Auto or Fixed (GPU renderers offer Fixed only), the padding, and the Fixed
-    /// box (centre, half size), enabled only when Fixed. CPU / Direct default Auto + 0.5 m, GPU Fixed 5 m + 0.
+    /// #133 the Bounds settings (Advanced): Auto, Fixed or Camera (#128; GPU renderers offer Fixed and Camera), the padding, and the
+    /// box (centre, half size; from the owner for Fixed, from the camera for Camera), enabled unless Auto. CPU / Direct default Auto + 0.5 m, GPU Fixed 5 m + 0.
     /// </summary>
     private static void AddBounds(List<NodeParameterDefinition> parameters, bool gpu)
     {
-        var fixedOnly = new NodeParameterCondition(RendererBounds.ModeParameterId, JsonSerializer.SerializeToElement(RendererBounds.Fixed));
+        // The box is used by Fixed and Camera (#128), i.e. whenever the mode is not Auto.
+        var fixedOnly = new NodeParameterCondition(RendererBounds.ModeParameterId, JsonSerializer.SerializeToElement(RendererBounds.Auto), Negate: true);
         NodeParameterChoice Choice(string mode) => new(mode, mode, "Bounds.Mode." + mode);
         parameters.Add(new NodeParameterDefinition(RendererBounds.ModeParameterId, "Bounds mode", "string",
             JsonSerializer.SerializeToElement(gpu ? RendererBounds.Fixed : RendererBounds.Auto))
@@ -57,7 +58,7 @@ internal static class RendererParameters
             DisplayNameKey = "Bounds.Parameter.Mode",
             Advanced = true,
             Editor = new NodeParameterEditorDefinition("choices", null, null, null,
-                gpu ? [Choice(RendererBounds.Fixed)] : [.. RendererBounds.Modes.Select(Choice)])
+                gpu ? [.. RendererBounds.GpuModes.Select(Choice)] : [.. RendererBounds.Modes.Select(Choice)])
         });
         parameters.Add(new NodeParameterDefinition(RendererBounds.PaddingParameterId, "Bounds padding", "float",
             JsonSerializer.SerializeToElement(gpu ? RendererBounds.GpuPadding : RendererBounds.CpuPadding))

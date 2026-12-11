@@ -31,6 +31,9 @@ Added later (each frozen at the commit that added the sample):
   fade quad first in the slot).
 - 2026-12-11: `CpuRibbonFaceCamera`, `CpuRibbonFaceTarget` and `CpuRibbonAlongGround` (#128; Ribbon Facing presets
   on a CPU particle ribbon, frozen at 2cda0687).
+- 2026-12-11: `CameraRainVolume`, `CameraSnowFollow` and `CameraDustAhead` (#128; Camera Wrap with Camera bounds,
+  Camera Anchor, Owner Discontinuity reactions). In the past-asset run no camera or discontinuity is fed, so the
+  anchors sit at the origin and nothing jumps; `--camera-weather` covers the fed behaviour.
 
 ## What one run does
 

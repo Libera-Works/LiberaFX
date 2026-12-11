@@ -16,7 +16,7 @@ public sealed partial class VfxProgram
     public static VfxProgram Compile(GraphSnapshot graph, out byte[] renderConfiguration,
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null)
     {
-        graph = RibbonDrawSchema.BindDrawMatrices(DirectDrawSchema.Lower(GraphLayers.StripLayers(TopologyLayer.Lower(OwnerMatrixLowering.Lower(graph)))));
+        graph = RibbonDrawSchema.BindDrawMatrices(DirectDrawSchema.Lower(GraphLayers.StripLayers(TopologyLayer.Lower(OwnerMatrixLowering.Lower(CameraFollowLowering.Lower(graph))))));
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
         CpuParticleSchema.ValidateContext(graph);
@@ -73,7 +73,7 @@ public sealed partial class VfxProgram
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null,
         bool lowerGpuEmission = true)
     {
-        graph = EngineTextureWiring.Apply(graph);
+        graph = CameraFollowLowering.Lower(EngineTextureWiring.Apply(graph));
         graph = RibbonDrawSchema.BindDrawMatrices(DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph)));
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);

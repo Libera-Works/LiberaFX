@@ -62,7 +62,81 @@ The drawing camera's projection reaches every camera entry point of the runtime,
 - **Matrix lowering skips Render Graphs.** `GraphMatrixLowering` leaves a renderer's child Render Graph alone; `RenderGraphCompilation` lowers it and binds Render View / Render Context rows to host inputs (before, package compilation turned them into constant identity rows inside nested renderers).
 - **Samples** `CpuRibbonFaceCamera`, `CpuRibbonFaceTarget`, `CpuRibbonAlongGround` (frozen past assets).
 
+## Rain and snow (#128 / #94 §4, implemented 2026-12-11)
+
+Weather near the player has many valid set-ups, and the user has not chosen one. So nothing here is a single
+"weather mode": each piece is an **independent option** (a node or a plain parameter), and they combine freely. The
+values the samples use are **provisional, pending the user's choice**.
+
+| Option | Choices | Where | Default (provisional) |
+|---|---|---|---|
+| Space | world-space emission around the camera (Camera Anchor → Emitter Matrix) **or** a camera-relative wrap volume (Camera Wrap in the Render Graph) | effect graph / Render Graph | none: pick per effect |
+| Follow (Camera Anchor) | Position · Position and yaw · Full rotation; Offset in the anchor's axes | Camera Anchor node | Position |
+| Reaction to a jump | anything the graph does with Owner Discontinuity: keep, kill, relocate, burst / prefill, branch on Kind or Distance | ordinary nodes | none (keep) |
+| Bounds | Auto (CPU, measured) · Fixed (owner box) · Camera (box at the camera) | renderer Bounds settings | wrap volume: Camera |
+| Camera-velocity streaks | next (below) | — | — |
+
+**Camera Wrap** (Render Graph, CPU and GPU renderers): `anchor = view position + Box centre`,
+`drawn = anchor + (frac((p − anchor) / size + ½) − ½) × size` per axis; Edge Fade = `saturate(min over axes(size/2 −
+|offset|) / fade)`. Why world-axis-aligned and never rotated: turning the camera must not swirl the rain; why draw-time
+only: simulation, collision and World Fields keep the simulated position, so the volume stays cheap and deterministic.
+It lowers to Render View + MatrixAxes + Fraction math before compiling (`RenderGraphCameraWrapLowering`), so the CPU
+evaluator and the GPU register compiler need nothing new.
+
+**Camera Anchor** (effect graph): a matrix from a camera matrix. Position = world axes at the camera; Position and yaw =
+forward flattened onto the ground (looking straight down: the camera's Up flattened; both degenerate: +Z), world up,
+no pitch or roll (pitch/roll would tilt a volume of falling rain); Full rotation = the camera's axes. Lowered to
+ordinary math (`CameraFollowLowering`).
+
+**Bounds with the wrap** (decision): a wrap volume's drawn positions are always within the box around the camera, so
+its bounds are that box. New mode **Camera**: centre and half size relative to the drawing view's position, world axes,
+package `{"mode":"camera","center","extent","padding"}`; engines place it at their render camera every frame. Auto
+stays valid on CPU (measured after the Render Graph, so it already sees wrapped positions); Fixed with a Camera Wrap is a
+compile error (the owner box never contains a camera-following volume).
+
+### Owner discontinuity (general, not only weather)
+
+A cut may stay in place or jump anywhere ("meanwhile, elsewhere"); only the game knows. The same happens when an owner
+switches (camera 1 → camera 2, hand bone → head bone) or teleports. So there is one **generic signal** with no built-in
+policy:
+
+- **Game I/O** (additive, no new C ABI): four reserved input properties declared when the effect has an **Owner
+  Discontinuity** node: `__LFX_DISCONTINUITY` (1 on the frame, else 0), `__LFX_DISCONTINUITY_KIND`,
+  `__LFX_DISCONTINUITY_PREVIOUS` and `__LFX_DISCONTINUITY_NEXT` (Matrix, effect space; they keep the last report).
+  Engines set them with the existing `libera_spawnable_host_set_game_property`.
+- **Game API**: Report Owner Discontinuity (previous, new, kind) and Report Owner Jump (kind) on the effect component
+  (Blueprint, C#, GDScript). Kind ≥ 0 is the game's own (for example 0 same place, 1 far away).
+- **Auto-detect in the glue**, per effect, each switchable: re-attached to another parent (Kind −1), moved further than
+  Teleport distance in one frame (Kind −2, off by default), the Game camera cut (Kind −3, previous / new = camera).
+- **Graph**: the node outputs Then (signal), Happened, Kind, Offset (new − previous position), Distance, Delta Matrix
+  (new × previous⁻¹), Previous and New Matrix. Reactions are ordinary nodes: Then → an Emission's external Burst
+  (prefill); Happened → a particle Float input that zeroes Life (kill) or adds Offset / Transform Point by the Emitter
+  Delta Matrix (relocate), gated by Step Delta > 0 so particles born this step are spared; Step / Compare on Distance
+  or Kind to branch.
+- **GPU particles**: the Emission burst works (host side). Kill / relocate inside GPU Spawn / Update need effect values
+  on the GPU (a per-frame uniform with the flag and delta): **next**.
+
+Pattern matrix (which combination suits what):
+
+| Use | Space | Follow | On a discontinuity | Bounds |
+|---|---|---|---|---|
+| Near rain / dust that must never run out | wrap volume | — | nothing (always around the camera) | Camera |
+| Snow you can watch settle, world-locked flakes | world emission around the camera | Position | same place: keep; far: kill + burst (sample) | Auto |
+| Motes ahead of the view, a vehicle's spray | world emission ahead | Position and yaw | relocate by the emitter's change (sample) | Auto |
+| Screen-locked overlay weather (cockpit glass) | world emission | Full rotation | relocate | Auto |
+| Rain splashes on the ground | world-space particles + Scene Depth collision (W7c) | Position | keep | Auto |
+| Distant rain sheets | large Direct Draw quads or a second wrap volume with a big box | Position and yaw | nothing | Camera |
+| Effect on a character that teleports | owner-attached | — | Kind / Distance → kill + burst | Auto |
+
+Samples (`Assets/Samples`, frozen in past assets): `CameraRainVolume`, `CameraSnowFollow`, `CameraDustAhead`.
+
+**Next: camera-velocity compensation.** Streaks drawn with Facing (Velocity) use the particle's world velocity; seen
+from a fast camera, rain should stretch by `velocity − camera velocity`. The Render View has no velocity today. Plan:
+the engines feed the previous frame's view matrix next to the current one (a reserved projection-like property per
+view); Render View gains a Camera Velocity output (Δposition / Δt); a sample subtracts it before Facing. Independent of
+the options above.
+
 ## Later stages
 
 2. Draw passes per view (Unreal UMG / Composure, Unity overlay camera, Godot CanvasLayer / SubViewport); Facing per view without re-simulation.
-3. Spawn Distance history reset on cut, Camera Relative volumes.
+3. Spawn Distance history reset on cut (camera-relative volumes: done, "Rain and snow" above).

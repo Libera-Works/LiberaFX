@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b17b0000-0000-4000-8000-000000000111",
+  "namespace": "LiberaFx",
+  "kind": "OwnerDiscontinuity",
+  "name": "Owner Discontinuity",
+  "displayNameKey": "Camera.Node.Discontinuity",
+  "descriptionKey": "Camera.Help.Discontinuity",
+  "groupNameKey": "Editor.NodeGroup.GameIO",
+  "group": "Game I/O",
+  "portType": "Signal",
+  "portCategory": "Signal",
+  "places": { "effect": "usable" },
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "then", "name": "Then", "displayNameKey": "Camera.Port.Then", "portType": "Signal", "category": "Signal" },
+    { "id": "active", "name": "Happened", "displayNameKey": "Camera.Port.Happened", "portType": "Float", "category": "Parameter" },
+    { "id": "kind", "name": "Kind", "displayNameKey": "Camera.Port.Kind", "portType": "Float", "category": "Parameter" },
+    { "id": "offset", "name": "Offset", "displayNameKey": "Camera.Port.JumpOffset", "portType": "FloatX3", "category": "Parameter" },
+    { "id": "distance", "name": "Distance", "displayNameKey": "Camera.Port.Distance", "portType": "Float", "category": "Parameter" },
+    { "id": "delta", "name": "Delta Matrix", "displayNameKey": "Camera.Port.DeltaMatrix", "portType": "Matrix", "category": "Parameter" },
+    { "id": "previous", "name": "Previous Matrix", "displayNameKey": "Camera.Port.PreviousMatrix", "portType": "Matrix", "category": "Parameter" },
+    { "id": "next", "name": "New Matrix", "displayNameKey": "Camera.Port.NewMatrix", "portType": "Matrix", "category": "Parameter" }
+  ],
+  "parameters": []
+}

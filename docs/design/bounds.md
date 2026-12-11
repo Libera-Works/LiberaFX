@@ -72,9 +72,13 @@ Every renderer entry gets `bounds`, next to `target`:
 ```json
 "bounds": { "mode": "auto", "padding": 0.5 }
 "bounds": { "mode": "fixed", "center": [0, 0, 0], "extent": [5, 5, 5], "padding": 0 }
+"bounds": { "mode": "camera", "center": [0, 0, 0], "extent": [12, 7, 12], "padding": 0.5 }
 ```
 
-Metres in the scope owner's effect space; engines convert with the coordinate basis.
+Metres in the scope owner's effect space; engines convert with the coordinate basis. **Camera** (#128, any renderer,
+GPU included): the box is centred at the drawing camera's position + `center`, world (effect) axes, never rotated,
+re-placed every frame; for renderers whose Render Graph draws around the camera (Camera Wrap). Fixed together with a
+Camera Wrap is a compile error (camera-views.md "Rain and snow").
 
 ## 5. Later (#85, after RC)
 

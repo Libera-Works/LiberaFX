@@ -41,6 +41,17 @@ internal static class ParticleSamplesTests
                 throw new InvalidOperationException("HitFlash must lower its Post Process Screen to the two PostProcess Game I/O ports.");
             }
             if (name is "DistortionShockwave" or "DistortionTrailFade") RenderTargetSample(name, package);
+            // #128 weather samples: the wrap volume draws with Camera bounds; the two camera-following ones read the
+            // camera and the Owner Discontinuity properties (the native runs are in --camera-weather).
+            if (name is ParticleSamples.CameraRainVolume or ParticleSamples.CameraSnowFollow or ParticleSamples.CameraDustAhead)
+            {
+                using var render = JsonDocument.Parse(package.RootRenderConfiguration);
+                var mode = render.RootElement.GetProperty("cpuParticles").EnumerateArray().Single().GetProperty("bounds").GetProperty("mode").GetString();
+                var reads = package.GameIoPorts.Select(port => port.Name).ToArray();
+                if (mode != (name == ParticleSamples.CameraRainVolume ? "camera" : "auto") ||
+                    name != ParticleSamples.CameraRainVolume && !(reads.Contains(GameIoSchema.CurrentCameraProperty) && reads.Contains(GameIoSchema.DiscontinuityProperty)))
+                    throw new InvalidOperationException(name + " must keep its bounds mode and camera / discontinuity inputs.");
+            }
             if (name == "Fireworks" && (package.Templates.Count != 2 || package.DestroyRoutes.Count != 1 ||
                 package.Templates.Any(template => template.CpuPrograms.Length == 0)))
                 throw new InvalidOperationException("Fireworks must execute a launch-to-burst CPU particle lifecycle.");

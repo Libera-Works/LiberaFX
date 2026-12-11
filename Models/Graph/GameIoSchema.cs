@@ -28,6 +28,15 @@ public static class GameIoSchema
     public const string CurrentCameraProjectionProperty = "__LFX_CAMERA_PROJECTION";
     /// <summary>1 on the frame the host camera jumped (cut or teleport), otherwise 0.</summary>
     public const string CurrentCameraCutProperty = "__LFX_CAMERA_CUT";
+    /// <summary>#128 Owner Discontinuity: 1 on the frame the owner jumped (reported by the game or detected by the
+    /// engine glue), otherwise 0. The three properties below keep the last report.</summary>
+    public const string DiscontinuityProperty = "__LFX_DISCONTINUITY";
+    /// <summary>The report's kind: the game's own value (0 or more), or -1 re-attached, -2 teleport, -3 camera cut.</summary>
+    public const string DiscontinuityKindProperty = "__LFX_DISCONTINUITY_KIND";
+    /// <summary>The owner's transform before the jump (Matrix, effect space).</summary>
+    public const string DiscontinuityPreviousProperty = "__LFX_DISCONTINUITY_PREVIOUS";
+    /// <summary>The owner's transform after the jump (Matrix, effect space).</summary>
+    public const string DiscontinuityNextProperty = "__LFX_DISCONTINUITY_NEXT";
     /// <summary>The view a Current Camera reads when it names none (#94 named views, docs/design/camera-views.md).</summary>
     public const string DefaultCameraView = "Game";
     private static readonly GraphNodeKind CurrentCameraKind = new("CurrentCamera");

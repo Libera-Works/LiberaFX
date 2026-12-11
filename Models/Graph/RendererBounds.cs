@@ -6,7 +6,9 @@ namespace LiberaFx.Models.Graph;
 /// <summary>
 /// Bounds per renderer (docs/design/bounds.md, #133). Every renderer card carries boundsMode (Auto: the engine measures
 /// the drawn instances; Fixed: the authored box), boundsPadding (metres on every side) and the Fixed box boundsCenter /
-/// boundsExtent (half size), in the scope owner's space. GPU renderers are Fixed only (no positions on the CPU).
+/// boundsExtent (half size), in the scope owner's space; Camera (#128): the same box centred on the drawing view's
+/// position, world (effect) axes, for volumes that travel with the camera. GPU renderers are Fixed or Camera (no
+/// positions on the CPU).
 /// The compiler writes the package's "bounds" next to each renderer entry's "target".
 /// </summary>
 public static class RendererBounds
@@ -17,7 +19,11 @@ public static class RendererBounds
     public const string ExtentParameterId = "boundsExtent";
     public const string Auto = "Auto";
     public const string Fixed = "Fixed";
-    public static readonly IReadOnlyList<string> Modes = [Auto, Fixed];
+    /// <summary>#128: the authored box placed at the drawing view's position (world axes), for Camera Wrap volumes.</summary>
+    public const string Camera = "Camera";
+    public static readonly IReadOnlyList<string> Modes = [Auto, Fixed, Camera];
+    /// <summary>The modes a GPU renderer offers (no Auto: no positions on the CPU).</summary>
+    public static readonly IReadOnlyList<string> GpuModes = [Fixed, Camera];
     public static readonly IReadOnlyList<string> ParameterIds = [ModeParameterId, PaddingParameterId, CenterParameterId, ExtentParameterId];
 
     public const double CpuPadding = 0.5;
@@ -26,8 +32,8 @@ public static class RendererBounds
 
     /// <summary>
     /// A GPU renderer definition: one whose renderer cards are all GPU particle cards. Its positions stay on the GPU,
-    /// so it is Fixed only. A renderer that also has CPU or Direct Draw cards (Ribbon Draw) defaults to Auto; drawn by
-    /// GPU particles it must be Fixed (a compile error otherwise).
+    /// so it is Fixed or Camera. A renderer that also has CPU or Direct Draw cards (Ribbon Draw) defaults to Auto; drawn by
+    /// GPU particles it must be Fixed or Camera (a compile error otherwise).
     /// </summary>
     public static bool IsGpuOnly(IReadOnlyDictionary<string, RendererCard> cards) =>
         cards.Count > 0 && cards.Keys.All(context => context == RendererCardContext.GpuParticle);
@@ -52,11 +58,15 @@ public static class RendererBounds
         string Name() => $"Renderer '{renderer.Name}' (node {renderer.Id:D})";
 
         var mode = Value(ModeParameterId) is { ValueKind: JsonValueKind.String } text ? text.GetString() : gpu ? Fixed : Auto;
-        if (mode is not (Auto or Fixed))
-            throw new InvalidDataException($"{Name()} has bounds mode '{mode}'; use Auto or Fixed.");
+        if (mode is not (Auto or Fixed or Camera))
+            throw new InvalidDataException($"{Name()} has bounds mode '{mode}'; use Auto, Fixed or Camera.");
+        // #128: a Camera Wrap draws around the view, so a box at the owner would cull it wrongly.
+        if (mode == Fixed && LiberaFx.Services.Compilation.RenderGraphCameraWrapLowering.Contains(renderer.ChildGraph))
+            throw new InvalidDataException($"{Name()} draws around the camera (Camera Wrap in its Render Graph): set its bounds " +
+                "to Camera (the box placed at the camera)" + (gpu ? "." : " or Auto."));
         if (gpu && mode == Auto)
             throw new InvalidDataException($"{Name()} is drawn by GPU particles, whose positions the CPU never sees: " +
-                "set its bounds to Fixed (a box around the effect) instead of Auto.");
+                "set its bounds to Fixed (a box around the effect) or Camera (a box at the camera) instead of Auto.");
         var padding = Value(PaddingParameterId) is { ValueKind: JsonValueKind.Number } number ? number.GetDouble() : gpu ? GpuPadding : CpuPadding;
         if (!double.IsFinite(padding) || padding < 0)
             throw new InvalidDataException($"{Name()} has a bounds padding of {padding}; it must be 0 or more (metres).");
@@ -67,7 +77,7 @@ public static class RendererBounds
             throw new InvalidDataException($"{Name()} needs a finite bounds center.");
         if (extent.Any(value => !double.IsFinite(value) || value <= 0))
             throw new InvalidDataException($"{Name()} has a bounds extent of [{string.Join(", ", extent)}]; every half size must be more than 0 (metres).");
-        return new RendererBoundsPayload("fixed", padding) { Center = center, Extent = extent };
+        return new RendererBoundsPayload(mode == Camera ? "camera" : "fixed", padding) { Center = center, Extent = extent };
     }
 
     private static double[] Vector(JsonElement? value, double fallback) =>

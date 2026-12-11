@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b17b0000-0000-4000-8000-000000000e10",
+  "namespace": "LiberaFx",
+  "name": "CameraAnchorFollow",
+  "values": [
+    { "value": 0, "name": "Position", "displayNameKey": "Camera.Follow.Position" },
+    { "value": 1, "name": "PositionAndYaw", "displayNameKey": "Camera.Follow.PositionAndYaw" },
+    { "value": 2, "name": "FullRotation", "displayNameKey": "Camera.Follow.FullRotation" }
+  ]
+}

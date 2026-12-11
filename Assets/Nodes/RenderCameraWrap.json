@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4e7d6a10-5c1f-4b7e-9a10-000000000020",
+  "namespace": "LiberaFx", "kind": "RenderCameraWrap", "name": "Camera Wrap",
+  "displayNameKey": "Camera.Node.Wrap", "descriptionKey": "Camera.Help.Wrap",
+  "group": "Render Graph", "groupNameKey": "RenderGraph.Group",
+  "portType": "FloatX3", "portCategory": "Parameter",
+  "places": { "cpuRender": "usable", "gpuRender": "usable" },
+  "inputPorts": [
+    { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Port.Position", "portType": "FloatX3" }
+  ],
+  "outputPorts": [
+    { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Port.Position", "portType": "FloatX3" },
+    { "id": "fade", "name": "Edge Fade", "displayNameKey": "Camera.Port.EdgeFade", "portType": "Float" }
+  ],
+  "parameters": [
+    { "id": "size", "name": "Box size (m)", "displayNameKey": "Camera.Parameter.BoxSize", "type": "vector3", "defaultValue": [20, 20, 20] },
+    { "id": "center", "name": "Box centre from the camera (m)", "displayNameKey": "Camera.Parameter.BoxCenter", "type": "vector3", "defaultValue": [0, 0, 0] },
+    { "id": "fade", "name": "Edge fade (m)", "displayNameKey": "Camera.Parameter.EdgeFade", "type": "float", "defaultValue": 1 }
+  ]
+}

@@ -2344,6 +2344,33 @@
       }
     },
     {
+      "id": "camera-weather",
+      "title": "Camera Weather and Owner Discontinuity",
+      "group": "render",
+      "summary": "#128 rain and snow as independent options: Camera Wrap (Render Graph draw-time wrap around the camera, Edge Fade), Camera Anchor (camera matrix to emitter matrix, Follow position / yaw / full), Camera bounds mode, and the general Owner Discontinuity signal (reserved __LFX_DISCONTINUITY properties, engine report APIs and auto-detection) with graph-side reactions; samples CameraRainVolume, CameraSnowFollow, CameraDustAhead.",
+      "paths": [
+        "Services/Compilation/RenderGraphCameraWrapLowering.cs",
+        "Services/Compilation/CameraFollowLowering.cs",
+        "Services/Compilation/CameraLoweringBuilder.cs",
+        "Services/Compilation/OwnerDiscontinuityLowering.cs",
+        "Services/Samples/ParticleSamples.Weather.cs",
+        "Assets/Nodes/RenderCameraWrap.json",
+        "Assets/Nodes/CameraAnchor.json",
+        "Assets/Nodes/OwnerDiscontinuity.json",
+        "Assets/Enums/CameraAnchorFollow.json",
+        "Assets/Translations/Camera.*.json",
+        "Assets/Samples/Camera*.lfxproj",
+        "Tests/CameraWeatherTests.cs"
+      ],
+      "dependsOn": ["render-graph", "game-io", "bounds", "cpu-particles", "matrix-transforms"],
+      "tests": {
+        "dotnet": ["--camera-weather", "--bounds", "--particle-samples"]
+      },
+      "smoke": {
+        "dotnet": ["--camera-weather"]
+      }
+    },
+    {
       "id": "live-preview",
       "title": "Live Preview and Package Preview",
       "group": "live",

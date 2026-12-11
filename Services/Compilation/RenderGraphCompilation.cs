@@ -73,6 +73,7 @@ public static class RenderGraphCompilation
         graph = graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() };
         // #127: Facing, Roll Axes and Orient Axes become vector math (and the Render View / Render Particle reads
         // they need) before the context nodes below are lowered.
+        graph = RenderGraphCameraWrapLowering.Lower(graph); // #128, before Facing (which may read its position)
         graph = RenderGraphOrientationLowering.Lower(graph);
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();

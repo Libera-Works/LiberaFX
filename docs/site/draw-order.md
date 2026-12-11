@@ -151,10 +151,15 @@ renderer card says how that box is found, in the Inspector under
   and wobble.
 - **Fixed**: the box you set, **Bounds center** and **Bounds half size**
   (metres, every half size above 0), grown by the padding. GPU renderers are
-  always Fixed (their positions never reach the CPU): they start with a 5 m
-  half size at the owner and no padding, and the Inspector offers only Fixed.
-  A Ribbon Draw that draws GPU particles must be Fixed too; one added to a
+  never Auto (their positions never reach the CPU): they start Fixed with a
+  5 m half size at the owner and no padding, and the Inspector offers Fixed
+  and Camera. A Ribbon Draw that draws GPU particles must not be Auto either; one added to a
   GPU particle starts that way.
+- **Camera** (any renderer, GPU included): the same box, but centred at the
+  drawing camera's position plus Bounds center, on world axes, re-placed every
+  frame. Use it for renderers that draw around the camera with
+  [Camera Wrap](render-graph.md#camera-wrap-rain-snow-dust); Fixed with a
+  Camera Wrap fails to compile.
 
 The box is in the scope owner's space (the effect, or each Spawnable
 instance; the same point the draw order sorts at), not the Draw Matrix's: a

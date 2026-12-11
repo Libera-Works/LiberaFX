@@ -103,6 +103,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         NodeAvailability.RequireUsable(graph);
         // #112: Post Process Screen nodes only at the top of the Effect Graph.
         PostProcessLowering.Validate(GraphLayers.StripLayers(graph));
+        // #128: Camera Anchor becomes matrix math; each particle's On Camera Cut becomes Update / Emission nodes.
+        graph = CameraFollowLowering.Lower(graph);
         // #130: every renderer's Sort Group index and rank inside its section, from the authored document.
         graph = DrawOrderLowering.Lower(graph, out var sortGroups);
         // Direct Draw is a one-particle CPU Particle from here on (DirectDrawSchema).

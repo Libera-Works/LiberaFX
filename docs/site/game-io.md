@@ -113,6 +113,53 @@ The **Instance Game I/O** group has the same four nodes for a single spawned ins
 * Once the instance has ended, calls for it return *InvalidHandle*.
 * Instance Game I/O needs an `.lfxp` package.
 
+## Owner discontinuity (cuts, switches, teleports)
+
+Sometimes the thing an effect follows jumps: a camera cut, a switch from one
+camera (or bone) to another, a teleport. Whether that means "same place,
+new angle" or "meanwhile, elsewhere" only the game knows, so Libera sends
+one general signal and the graph decides what to do.
+
+Add an **Owner Discontinuity** node (Game I/O group) to the effect. On the
+frame of a jump it fires **Then** and sets **Happened** to 1; **Kind**,
+**Offset** (new minus previous position), **Distance**, **Delta Matrix**
+(new × previous⁻¹), **Previous Matrix** and **New Matrix** describe it and
+keep their values until the next one.
+
+Who reports a jump:
+
+| | Unity (`LiberaFxSpawnableComponent`) | Unreal (`ULiberaEffectComponent`) | Godot (`LiberaEffectPlayer`) |
+| --- | --- | --- | --- |
+| The game, with both transforms | `ReportOwnerDiscontinuity(previous, next, kind)` | **Report Owner Discontinuity** | `report_owner_discontinuity(previous, next, kind)` |
+| The game, from where the owner was and is | `ReportOwnerJump(kind)` | **Report Owner Jump** | `report_owner_jump(kind)` |
+| Re-attached to another parent (Kind −1) | `detectReattach` | **Detect Reattach** | `detect_reattach` |
+| Moved further than a distance in one frame (Kind −2) | `teleportDistance` (0 = off) | **Teleport Distance** | `teleport_distance` |
+| The Game camera cut (Kind −3) | `detectCameraCut` | **Detect Camera Cut** | `detect_camera_cut` |
+
+The game's own Kind is 0 or more; pick your own meaning (for example 0 =
+same place, 1 = far away). Auto-detection is switched per effect.
+
+What to do is ordinary graph work, no hidden policy:
+
+- **Keep**: do nothing.
+- **Prefill**: wire Then into the Emission's external **Burst** pin.
+- **Kill**: wire Happened into a particle Float input; in Update, lerp Life
+  to 0 by it × (Step Delta > 0), so particles born this step survive.
+- **Relocate**: in Update, Transform Point the position by the Emitter Delta
+  Matrix (or add Offset) the same way.
+- **Branch**: Step or Compare on Distance or Kind first.
+
+The samples show three contrasting set-ups: `CameraRainVolume` (a
+[Camera Wrap](render-graph.md#camera-wrap-rain-snow-dust) volume that needs
+no reaction), `CameraSnowFollow` (a **Camera Anchor** keeps the emitter at
+the camera; a jump under 5 m keeps the flakes, a far one kills them and
+bursts new ones) and `CameraDustAhead` (Camera Anchor 6 m ahead following
+position and yaw; any jump relocates the motes). **Camera Anchor** turns a
+Current Camera matrix into an emitter matrix: Follow = Position (world
+axes), Position and yaw (no pitch or roll), or Full rotation, plus an Offset
+in its own axes. GPU particles react through the Emission burst; killing or
+moving GPU particles on a jump comes later.
+
 ## Limits
 
 * The editor cannot set Input Properties or target a spawned instance while previewing.

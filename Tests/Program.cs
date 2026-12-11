@@ -880,6 +880,12 @@ internal static class Program
             LiberaFx.Tests.BoundsTests.WriteFixtures(boundsDirectory);
             return;
         }
+        if (args is ["--camera-weather"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.CameraWeatherTests.Run();
+            return;
+        }
         if (args is ["--bounds"])
         {
             InitializeIsolatedUi();

@@ -52,6 +52,8 @@ public static class GraphMatrixLowering
         {
             // #127: a Render Graph's Orient Axes takes a Matrix (Draw Matrix by default). It becomes vector math
             // (Matrix Axes and friends) first, so the Matrix wire lands on a node this lowering understands.
+            // #128: Camera Wrap first, so a Facing that reads the wrapped position sees the lowered math.
+            current = LiberaFx.Services.Compilation.RenderGraphCameraWrapLowering.Lower(current);
             current = LiberaFx.Services.Compilation.RenderGraphOrientationLowering.Lower(current);
             var original = current.Nodes.ToDictionary(node => node.Id);
             var incoming = current.Connections.ToLookup(edge => edge.TargetNodeId);

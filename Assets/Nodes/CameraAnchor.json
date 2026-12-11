@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b17b0000-0000-4000-8000-000000000110",
+  "namespace": "LiberaFx",
+  "kind": "CameraAnchor",
+  "name": "Camera Anchor",
+  "displayNameKey": "Camera.Node.Anchor",
+  "descriptionKey": "Camera.Help.Anchor",
+  "group": "Orientation",
+  "groupNameKey": "Modules.Category.Orientation",
+  "portType": "Matrix",
+  "portCategory": "Parameter",
+  "places": { "effect": "usable", "spawnable": "usable" },
+  "inputPorts": [
+    { "id": "camera", "name": "Camera Matrix", "displayNameKey": "Modules.CurrentCamera.Matrix", "portType": "Matrix" }
+  ],
+  "outputPorts": [
+    { "id": "matrix", "name": "Anchor Matrix", "displayNameKey": "Camera.Port.AnchorMatrix", "portType": "Matrix" }
+  ],
+  "parameters": [
+    { "id": "rotation", "name": "Follow", "displayNameKey": "Camera.Parameter.Follow", "type": "enum:b17b0000-0000-4000-8000-000000000e10", "defaultValue": 0 },
+    { "id": "offset", "name": "Offset (m)", "displayNameKey": "Camera.Parameter.Offset", "type": "vector3", "defaultValue": [0, 0, 0] }
+  ]
+}
