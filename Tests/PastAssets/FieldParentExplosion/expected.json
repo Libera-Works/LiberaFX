@@ -1,0 +1,209 @@
+{
+  "asset": "FieldParentExplosion",
+  "load": {
+    "problems": [],
+    "nodes": 79,
+    "connections": 73,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 1,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 4,
+      "sortGroups": 2
+    }
+  },
+  "info": {
+    "packageBytes": 70008,
+    "packageSha256": "e5d5e39315a9cb24eda900740f99b925434fb5486ffcd5ff6195adca4cb19636"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Debris group",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Debris group#0",
+            "system": "Debris",
+            "count": 800,
+            "min": [
+              -3.0725,
+              -0.3115,
+              -3.1041
+            ],
+            "max": [
+              3.2117,
+              0.3222,
+              3.195
+            ],
+            "mean": [
+              -0.0147,
+              0.0058,
+              0.1086
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Blast",
+            "count": 600,
+            "min": [
+              -4.5599,
+              -4.5529,
+              -4.5567
+            ],
+            "max": [
+              4.5571,
+              4.5159,
+              4.5565
+            ],
+            "mean": [
+              -0.0253,
+              0.1373,
+              0.1408
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Debris group",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Debris group#0",
+            "system": "Debris",
+            "count": 800,
+            "min": [
+              -3.19,
+              -0.3299,
+              -3.2101
+            ],
+            "max": [
+              3.3803,
+              0.3433,
+              3.345
+            ],
+            "mean": [
+              -0.0127,
+              0.0066,
+              0.1147
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Blast",
+            "count": 600,
+            "min": [
+              -7.6383,
+              -7.6266,
+              -7.633
+            ],
+            "max": [
+              7.6337,
+              7.5646,
+              7.6326
+            ],
+            "mean": [
+              -0.0425,
+              0.23,
+              0.2358
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Debris group",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Debris group#0",
+            "system": "Debris",
+            "count": 800,
+            "min": [
+              -3.2079,
+              -0.3322,
+              -3.2235
+            ],
+            "max": [
+              3.4015,
+              0.346,
+              3.3642
+            ],
+            "mean": [
+              -0.0125,
+              0.0067,
+              0.1155
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Blast",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [
+          {
+            "container": "Debris group",
+            "count": 1
+          }
+        ],
+        "particles": [
+          {
+            "scope": "Debris group#0",
+            "system": "Debris",
+            "count": 800,
+            "min": [
+              -3.2081,
+              -0.3322,
+              -3.2237
+            ],
+            "max": [
+              3.4018,
+              0.346,
+              3.3645
+            ],
+            "mean": [
+              -0.0125,
+              0.0067,
+              0.1155
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Blast",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}
