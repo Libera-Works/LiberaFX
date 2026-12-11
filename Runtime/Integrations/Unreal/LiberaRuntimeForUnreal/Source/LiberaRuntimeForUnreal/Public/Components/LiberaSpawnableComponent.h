@@ -557,6 +557,9 @@ public:
     // #141: true while this component plays a package the editor transferred for its asset (development builds).
     bool IsPlayingAssetOverride() const { return bPlayingAssetOverride; }
 
+    // #100: the native effect instance a Libera Field Source names in Ignored Effects (null when not playing).
+    const liberafx::SpawnableHost* GetNativeHostForFields() const { return NativeHost.Get(); }
+
     void GetNativeRenderSubmissionStats(int32& logicalRenderObjects, int32& nativePrimitives,
         int32& opaqueBatches, int32& cpuParticleBatches, int32& liveCpuParticles,
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;

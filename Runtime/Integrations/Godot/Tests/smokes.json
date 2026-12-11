@@ -162,6 +162,10 @@
         {
           "from": "wf/pebble.lfxp",
           "to": "pebble.lfxp"
+        },
+        {
+          "from": "wf/field-actor.txt",
+          "to": "field-actor.txt"
         }
       ],
       "repoFiles": [],

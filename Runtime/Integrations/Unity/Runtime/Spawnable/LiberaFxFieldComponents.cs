@@ -23,6 +23,8 @@ namespace LiberaFx.Unity
     }
 
     // Registers this transform's shape with Libera every frame (W7a), before the shared simulation.
+    // Actor Field (#100, docs/design/actor-field.md): one shape per listed bone, a strength multiplier,
+    // four Channels effects read, and effects that ignore it. Disabling the component removes its shapes.
     [DefaultExecutionOrder(31000)]
     [AddComponentMenu("LIBERA FX/Libera Field Source")]
     public sealed class LiberaFxFieldSource : MonoBehaviour
@@ -34,59 +36,102 @@ namespace LiberaFx.Unity
         [Tooltip("Capsule height including the caps, along local Y (like a CapsuleCollider).")]
         [Min(0)] public float height = 2f;
         public Vector3 boxSize = Vector3.one;
-        private Vector3 lastPosition;
-        private bool hasLast, registered;
+        [Tooltip("Multiplies the Strength of every Collect External Shapes that reads this source (0 still answers Distance and Channels).")]
+        public float strength = 1;
+        [Tooltip("Four values effects read as the Channels output of the World Field node (from the nearest shape).")]
+        public Vector4 channels = Vector4.zero;
+        [Tooltip("Bones (or any transforms) to place one shape each, every frame. Empty: one shape at this transform.")]
+        public List<Transform> bones = new List<Transform>();
+        [Tooltip("Effects that do not see this source (for example the player's own aura).")]
+        public List<LiberaFxSpawnableComponent> ignoredEffects = new List<LiberaFxSpawnableComponent>();
+        private readonly List<Vector3> lastPositions = new List<Vector3>();
+        private readonly List<bool> hasLast = new List<bool>();
+        private readonly ulong[] ignored = new ulong[64];
+        private int registeredCount;
 
         private static ulong nextId = 0x4c46530000000000ul;
         private ulong id;
-        private ulong Id => id != 0 ? id : (id = ++nextId);
+        // Entry i uses Id + i; sources are 2^20 ids apart.
+        private ulong Id => id != 0 ? id : (id = (nextId += 1ul << 20));
 
         private unsafe void LateUpdate()
         {
-            var t = transform;
-            var position = t.position;
-            var velocity = hasLast && Time.deltaTime > 0 ? (position - lastPosition) / Time.deltaTime : Vector3.zero;
-            lastPosition = position;
-            hasLast = true;
-            var scale = t.lossyScale;
-            var native = new ExternalFieldShape();
-            // Unity's capsule runs along local Y; the core's along the third axis.
-            var axes = shape == LiberaFieldSourceShape.Capsule
-                ? new[] { t.right, t.forward, t.up }
-                : new[] { t.right, t.up, t.forward };
-            for (var k = 0; k < 3; ++k)
+            // Effects this source ignores, resolved to their current native instance every frame (a replayed effect is new).
+            var ignoredCount = 0;
+            foreach (var effect in ignoredEffects)
             {
-                native.center[k] = position[k];
-                native.velocity[k] = velocity[k];
-                for (var axis = 0; axis < 3; ++axis) native.axes[axis * 3 + k] = axes[axis][k];
+                var handle = effect ? effect.NativeHostForFields : 0;
+                if (handle != 0 && ignoredCount < ignored.Length && System.Array.IndexOf(ignored, handle, 0, ignoredCount) < 0)
+                    ignored[ignoredCount++] = handle;
             }
-            switch (shape)
+            var entries = Mathf.Max(1, bones.Count);
+            while (lastPositions.Count < entries) { lastPositions.Add(Vector3.zero); hasLast.Add(false); }
+            for (var entry = 0; entry < entries; ++entry)
             {
-                case LiberaFieldSourceShape.Capsule:
-                    native.type = 1;
-                    var r = radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
-                    native.extent[0] = r;
-                    native.extent[2] = Mathf.Max(0, height * 0.5f * Mathf.Abs(scale.y) - r);
-                    break;
-                case LiberaFieldSourceShape.Box:
-                    native.type = 2;
-                    native.extent[0] = Mathf.Abs(boxSize.x * scale.x) * 0.5f;
-                    native.extent[1] = Mathf.Abs(boxSize.y * scale.y) * 0.5f;
-                    native.extent[2] = Mathf.Abs(boxSize.z * scale.z) * 0.5f;
-                    break;
-                default:
-                    native.type = 0;
-                    native.extent[0] = radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Max(Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
-                    break;
+                var t = bones.Count > 0 ? bones[entry] : transform;
+                if (!t)
+                {
+                    // A missing bone registers nothing and removes its earlier shape.
+                    LiberaFxSharedSimulation.RemoveExternalShape(Id + (ulong)entry);
+                    hasLast[entry] = false;
+                    continue;
+                }
+                var position = t.position;
+                var velocity = hasLast[entry] && Time.deltaTime > 0 ? (position - lastPositions[entry]) / Time.deltaTime : Vector3.zero;
+                lastPositions[entry] = position;
+                hasLast[entry] = true;
+                var scale = t.lossyScale;
+                var native = new ExternalFieldShape();
+                // The third axis is the up axis (local Y) for every shape: capsules run along it and Push Around turns around it.
+                var axes = new[] { t.right, t.forward, t.up };
+                for (var k = 0; k < 3; ++k)
+                {
+                    native.center[k] = position[k];
+                    native.velocity[k] = velocity[k];
+                    for (var axis = 0; axis < 3; ++axis) native.axes[axis * 3 + k] = axes[axis][k];
+                }
+                switch (shape)
+                {
+                    case LiberaFieldSourceShape.Capsule:
+                        native.type = 1;
+                        var r = radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+                        native.extent[0] = r;
+                        native.extent[2] = Mathf.Max(0, height * 0.5f * Mathf.Abs(scale.y) - r);
+                        break;
+                    case LiberaFieldSourceShape.Box:
+                        native.type = 2;
+                        native.extent[0] = Mathf.Abs(boxSize.x * scale.x) * 0.5f;
+                        native.extent[1] = Mathf.Abs(boxSize.z * scale.z) * 0.5f;
+                        native.extent[2] = Mathf.Abs(boxSize.y * scale.y) * 0.5f;
+                        break;
+                    default:
+                        native.type = 0;
+                        native.extent[0] = radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Max(Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
+                        break;
+                }
+                native.strength = strength;
+                for (var k = 0; k < 4; ++k) native.channels[k] = channels[k];
+                LiberaFxSharedSimulation.SetExternalShape(Id + (ulong)entry, tags, native, ignored, ignoredCount);
             }
-            registered = LiberaFxSharedSimulation.SetExternalShape(Id, tags, native);
+            RemoveShapes(entries);
+            registeredCount = entries;
+        }
+
+        private void RemoveShapes(int keep)
+        {
+            for (var entry = keep; entry < registeredCount; ++entry) LiberaFxSharedSimulation.RemoveExternalShape(Id + (ulong)entry);
+            registeredCount = Mathf.Min(registeredCount, keep);
+            if (lastPositions.Count > keep)
+            {
+                lastPositions.RemoveRange(keep, lastPositions.Count - keep);
+                hasLast.RemoveRange(keep, hasLast.Count - keep);
+            }
         }
 
         private void OnDisable()
         {
-            if (registered) LiberaFxSharedSimulation.RemoveExternalShape(Id);
-            registered = false;
-            hasLast = false;
+            RemoveShapes(0);
+            for (var i = 0; i < hasLast.Count; ++i) hasLast[i] = false;
         }
     }
 

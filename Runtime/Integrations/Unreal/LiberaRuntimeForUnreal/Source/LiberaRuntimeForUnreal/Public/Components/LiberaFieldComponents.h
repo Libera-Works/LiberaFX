@@ -63,8 +63,12 @@ struct LIBERARUNTIMEFORUNREAL_API FLiberaFieldSample
     FVector Force = FVector::ZeroVector;
 };
 
+class ULiberaSpawnableComponent;
+
 // Registers this component's shape with Libera every frame (W7a). Effects collect
 // it with Collect External Shapes by its tags (for example a hand pushing plasma).
+// Actor Field (#100, docs/design/actor-field.md): one shape per listed bone, a strength
+// multiplier, four Channels effects read, and effects that ignore it.
 UCLASS(ClassGroup = (Libera), meta = (BlueprintSpawnableComponent, DisplayName = "Libera Field Source"))
 class LIBERARUNTIMEFORUNREAL_API ULiberaFieldSourceComponent : public USceneComponent
 {
@@ -92,13 +96,36 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Field")
     FVector BoxExtent = FVector(50);
 
+    // Off: effects no longer see this source (its shapes are removed until it is on again).
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Field")
+    bool bEnabled = true;
+
+    // Multiplies the Strength of every Collect External Shapes that reads this source (0 still answers Distance and Channels).
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Field")
+    float Strength = 1;
+
+    // Four values effects read as the Channels output of the World Field node (from the nearest shape).
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Field")
+    FVector4 Channels = FVector4(0, 0, 0, 0);
+
+    // Bones or sockets of the component this source is attached to (for example a Skeletal Mesh); one shape
+    // each, posed every frame. Empty: one shape at this component.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Field")
+    TArray<FName> Bones;
+
+    // Effects that do not see this source (for example the player's own aura).
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera FX|Field")
+    TArray<TObjectPtr<ULiberaSpawnableComponent>> IgnoredEffects;
+
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction *ThisTickFunction) override;
     virtual void OnUnregister() override;
 
 private:
-    FVector LastLocation = FVector::ZeroVector;
-    bool bHasLastLocation = false;
-    bool bRegistered = false;
+    void RemoveShapes(int32 keep);
+    // Entry i's last location (for its velocity); its shape id is derived from this component and i.
+    TArray<FVector> LastLocations;
+    TArray<bool> HasLastLocation;
+    int32 RegisteredCount = 0;
 };
 
 // Reads the published Fields matching its tags at the owner's location (W7b) and,

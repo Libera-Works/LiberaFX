@@ -168,15 +168,18 @@ namespace LiberaFx.Unity
             }
             finally { for (var i = 0; i < used; ++i) Marshal.FreeHGlobal(pointers[i]); }
         }
-        // W7a (Libera Field Source): a shape stays registered until removed.
-        internal static bool SetExternalShape(ulong id, IReadOnlyList<string> tags, ExternalFieldShape shape)
+        // W7a (Libera Field Source): a shape stays registered until removed. #100: effects whose hosts are
+        // listed in ignored (at most 64) do not see it.
+        internal static bool SetExternalShape(ulong id, IReadOnlyList<string> tags, ExternalFieldShape shape, ulong[] ignored = null, int ignoredCount = 0)
         {
             var owner = Ensure();
             if (owner.world == 0) return false;
             return WithTags(tags, (pointers, used) =>
             {
                 fixed (IntPtr* data = pointers)
-                    return PreparedNative.libera_effect_world_set_external_shape(owner.world, id, data, (uint)used, ref shape, ref owner.basis);
+                fixed (ulong* hosts = ignored)
+                    return PreparedNative.libera_effect_world_set_external_shape(owner.world, id, data, (uint)used, ref shape, ref owner.basis,
+                        ignoredCount > 0 ? hosts : null, (uint)ignoredCount);
             }) == NativeResult.Ok;
         }
         internal static void RemoveExternalShape(ulong id)

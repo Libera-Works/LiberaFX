@@ -3,6 +3,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaSharedEffectWorld.h"
+#include "LiberaSpawnableComponent.h"
 
 ULiberaFieldSourceComponent::ULiberaFieldSourceComponent()
 {
@@ -10,53 +11,105 @@ ULiberaFieldSourceComponent::ULiberaFieldSourceComponent()
     PrimaryComponentTick.TickGroup = TG_PostPhysics;
 }
 
+namespace
+{
+// Entry i of a source: a stable id from the component and i (actor-field.md §3).
+uint64 ShapeId(const UObject &source, int32 entry)
+{
+    return (static_cast<uint64>(source.GetUniqueID()) << 20) + static_cast<uint64>(entry);
+}
+} // namespace
+
 void ULiberaFieldSourceComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction *ThisTickFunction)
 {
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
     auto *world = GetWorld();
     if (!world || !world->IsGameWorld()) return;
-    const auto transform = GetComponentTransform();
-    const auto location = transform.GetLocation();
-    const auto scale = transform.GetScale3D().GetAbs();
-    auto velocity = FVector::ZeroVector;
-    if (bHasLastLocation && DeltaTime > 0) velocity = (location - LastLocation) / DeltaTime;
-    LastLocation = location;
-    bHasLastLocation = true;
+    if (!bEnabled)
+    {
+        RemoveShapes(0);
+        return;
+    }
+    // Effects this source ignores, resolved to their current native instance every frame (a replayed effect is new).
+    TArray<const liberafx::SpawnableHost *> ignored;
+    for (const auto &effect : IgnoredEffects)
+    {
+        const auto *host = effect ? effect->GetNativeHostForFields() : nullptr;
+        if (host && ignored.Num() < static_cast<int32>(liberafx::kLbMaxIgnoredEffects)) ignored.AddUnique(host);
+    }
+    const auto entries = FMath::Max(1, Bones.Num());
+    LastLocations.SetNum(entries);
+    HasLastLocation.SetNum(entries);
+    auto *parent = GetAttachParent();
+    for (auto entry = 0; entry < entries; ++entry)
+    {
+        auto transform = GetComponentTransform();
+        if (Bones.Num() > 0)
+        {
+            // A missing bone or socket registers nothing and removes its earlier shape.
+            if (!parent || !parent->DoesSocketExist(Bones[entry]))
+            {
+                LiberaSharedEffects::RemoveExternalShape(world, ShapeId(*this, entry));
+                HasLastLocation[entry] = false;
+                continue;
+            }
+            transform = parent->GetSocketTransform(Bones[entry]);
+        }
+        const auto location = transform.GetLocation();
+        const auto scale = transform.GetScale3D().GetAbs();
+        auto velocity = FVector::ZeroVector;
+        if (HasLastLocation[entry] && DeltaTime > 0) velocity = (location - LastLocations[entry]) / DeltaTime;
+        LastLocations[entry] = location;
+        HasLastLocation[entry] = true;
 
-    auto shape = liberafx::ExternalFieldShape{};
-    const FVector axes[3] = {transform.GetUnitAxis(EAxis::X), transform.GetUnitAxis(EAxis::Y), transform.GetUnitAxis(EAxis::Z)};
-    for (auto k = 0; k < 3; ++k)
-    {
-        shape.center[k] = location[k];
-        shape.velocity[k] = velocity[k];
-        for (auto axis = 0; axis < 3; ++axis) shape.axes[axis][k] = axes[axis][k];
+        auto shape = liberafx::ExternalFieldShape{};
+        // The third axis is the up axis (Z) for every shape: Push Around turns around it.
+        const FVector axes[3] = {transform.GetUnitAxis(EAxis::X), transform.GetUnitAxis(EAxis::Y), transform.GetUnitAxis(EAxis::Z)};
+        for (auto k = 0; k < 3; ++k)
+        {
+            shape.center[k] = location[k];
+            shape.velocity[k] = velocity[k];
+            for (auto axis = 0; axis < 3; ++axis) shape.axes[axis][k] = axes[axis][k];
+        }
+        const auto radius = Radius * FMath::Max(scale.X, scale.Y);
+        switch (Shape)
+        {
+        case ELiberaFieldSourceShape::Capsule:
+            shape.type = 1;
+            shape.extent[0] = radius;
+            shape.extent[2] = FMath::Max(0.0, HalfHeight * scale.Z - radius);
+            break;
+        case ELiberaFieldSourceShape::Box:
+            shape.type = 2;
+            for (auto k = 0; k < 3; ++k) shape.extent[k] = FMath::Abs(BoxExtent[k]) * scale[k];
+            break;
+        default:
+            shape.type = 0;
+            shape.extent[0] = Radius * scale.GetMax();
+            break;
+        }
+        shape.strength = Strength;
+        for (auto k = 0; k < 4; ++k) shape.channels[k] = Channels[k];
+        shape.ignoredEffects = ignored.GetData();
+        shape.ignoredEffectCount = static_cast<std::size_t>(ignored.Num());
+        LiberaSharedEffects::SetExternalShape(world, ShapeId(*this, entry), Tags, shape);
     }
-    const auto radius = Radius * FMath::Max(scale.X, scale.Y);
-    switch (Shape)
-    {
-    case ELiberaFieldSourceShape::Capsule:
-        shape.type = 1;
-        shape.extent[0] = radius;
-        shape.extent[2] = FMath::Max(0.0, HalfHeight * scale.Z - radius);
-        break;
-    case ELiberaFieldSourceShape::Box:
-        shape.type = 2;
-        for (auto k = 0; k < 3; ++k) shape.extent[k] = FMath::Abs(BoxExtent[k]) * scale[k];
-        break;
-    default:
-        shape.type = 0;
-        shape.extent[0] = Radius * scale.GetMax();
-        break;
-    }
-    bRegistered = LiberaSharedEffects::SetExternalShape(world, GetUniqueID(), Tags, shape);
+    RemoveShapes(entries);
+    RegisteredCount = entries;
+}
+
+void ULiberaFieldSourceComponent::RemoveShapes(int32 keep)
+{
+    if (auto *world = GetWorld())
+        for (auto entry = keep; entry < RegisteredCount; ++entry) LiberaSharedEffects::RemoveExternalShape(world, ShapeId(*this, entry));
+    RegisteredCount = FMath::Min(RegisteredCount, keep);
+    LastLocations.SetNum(FMath::Min(LastLocations.Num(), keep));
+    HasLastLocation.SetNum(FMath::Min(HasLastLocation.Num(), keep));
 }
 
 void ULiberaFieldSourceComponent::OnUnregister()
 {
-    if (bRegistered)
-        if (auto *world = GetWorld()) LiberaSharedEffects::RemoveExternalShape(world, GetUniqueID());
-    bRegistered = false;
-    bHasLastLocation = false;
+    RemoveShapes(0);
     Super::OnUnregister();
 }
 

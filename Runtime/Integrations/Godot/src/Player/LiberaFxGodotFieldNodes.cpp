@@ -5,9 +5,12 @@
 #include <godot_cpp/classes/physics_direct_space_state3d.hpp>
 #include <godot_cpp/classes/physics_shape_query_parameters3d.hpp>
 #include <godot_cpp/classes/rigid_body3d.hpp>
+#include <godot_cpp/classes/skeleton3d.hpp>
 #include <godot_cpp/classes/sphere_shape3d.hpp>
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
+#include <algorithm>
+#include <cmath>
 #include <unordered_set>
 
 namespace liberafx::godot_adapter {
@@ -94,16 +97,45 @@ void LiberaSharedEffectWorld::applyPhysicsEvents()
     }
 }
 
-// Registers its shape with the shared world every frame (before the shared world advances).
+// Registers its shape with the shared world every frame (before the shared world advances). Actor Field
+// (#100, docs/design/actor-field.md): one shape per listed bone of a Skeleton3D, a strength multiplier,
+// four Channels effects read, effects that ignore it, and enabled (off removes its shapes).
 class LiberaFieldSource final : public godot::Node3D {
     GDCLASS(LiberaFieldSource, godot::Node3D)
     PackedStringArray tags_;
     int shape_ = 0; // 0 sphere, 1 capsule (along local Y, like CapsuleShape3D), 2 box
     double radius_ = 0.5, height_ = 2;
     Vector3 boxSize_ = Vector3(1, 1, 1);
-    Vector3 last_;
-    bool hasLast_ = false, registered_ = false;
-    uint64_t id() const { return static_cast<uint64_t>(get_instance_id()) | 0x4c46470000000000ull; }
+    bool enabled_ = true;
+    double strength_ = 1;
+    godot::Vector4 channels_;
+    PackedStringArray bones_;
+    godot::NodePath skeleton_;
+    godot::TypedArray<godot::NodePath> ignored_;
+    std::vector<Vector3> last_;
+    std::vector<bool> hasLast_;
+    int registered_ = 0;
+    // Entry i: a stable id from this node and i.
+    uint64_t id(int entry) const
+    {
+        return ((static_cast<uint64_t>(get_instance_id()) << 16) | 0x4c46470000000000ull) + static_cast<uint64_t>(entry);
+    }
+    void removeShapes(LiberaSharedEffectWorld* shared, int keep)
+    {
+        if (shared)
+            for (auto entry = keep; entry < registered_; ++entry) shared->remove_external_shape(id(entry));
+        registered_ = std::min(registered_, keep);
+        last_.resize(std::min<std::size_t>(last_.size(), static_cast<std::size_t>(keep)));
+        hasLast_.resize(last_.size());
+    }
+    // The Skeleton3D of bones: the given path, else the nearest ancestor.
+    godot::Skeleton3D* skeleton() const
+    {
+        if (!skeleton_.is_empty()) return godot::Object::cast_to<godot::Skeleton3D>(get_node_or_null(skeleton_));
+        for (auto* node = get_parent(); node; node = node->get_parent())
+            if (auto* found = godot::Object::cast_to<godot::Skeleton3D>(node)) return found;
+        return nullptr;
+    }
 
 protected:
     static void _bind_methods()
@@ -121,20 +153,38 @@ protected:
         ClassDB::bind_method(D_METHOD("get_height"), &LiberaFieldSource::get_height);
         ClassDB::bind_method(D_METHOD("set_box_size", "size"), &LiberaFieldSource::set_box_size);
         ClassDB::bind_method(D_METHOD("get_box_size"), &LiberaFieldSource::get_box_size);
+        ClassDB::bind_method(D_METHOD("set_enabled", "enabled"), &LiberaFieldSource::set_enabled);
+        ClassDB::bind_method(D_METHOD("get_enabled"), &LiberaFieldSource::get_enabled);
+        ClassDB::bind_method(D_METHOD("set_strength", "strength"), &LiberaFieldSource::set_strength);
+        ClassDB::bind_method(D_METHOD("get_strength"), &LiberaFieldSource::get_strength);
+        ClassDB::bind_method(D_METHOD("set_channels", "channels"), &LiberaFieldSource::set_channels);
+        ClassDB::bind_method(D_METHOD("get_channels"), &LiberaFieldSource::get_channels);
+        ClassDB::bind_method(D_METHOD("set_bones", "bones"), &LiberaFieldSource::set_bones);
+        ClassDB::bind_method(D_METHOD("get_bones"), &LiberaFieldSource::get_bones);
+        ClassDB::bind_method(D_METHOD("set_skeleton", "skeleton"), &LiberaFieldSource::set_skeleton);
+        ClassDB::bind_method(D_METHOD("get_skeleton"), &LiberaFieldSource::get_skeleton);
+        ClassDB::bind_method(D_METHOD("set_ignored_effects", "effects"), &LiberaFieldSource::set_ignored_effects);
+        ClassDB::bind_method(D_METHOD("get_ignored_effects"), &LiberaFieldSource::get_ignored_effects);
         ADD_PROPERTY(PropertyInfo(Variant::PACKED_STRING_ARRAY, "tags"), "set_tags", "get_tags");
         ADD_PROPERTY(PropertyInfo(Variant::INT, "shape", godot::PROPERTY_HINT_ENUM, "Sphere,Capsule,Box"), "set_shape", "get_shape");
         ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "radius", godot::PROPERTY_HINT_RANGE, "0,1000,0.01,or_greater"), "set_radius", "get_radius");
         ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "height", godot::PROPERTY_HINT_RANGE, "0,1000,0.01,or_greater"), "set_height", "get_height");
         ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "box_size"), "set_box_size", "get_box_size");
+        ADD_PROPERTY(PropertyInfo(Variant::BOOL, "enabled"), "set_enabled", "get_enabled");
+        ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "strength"), "set_strength", "get_strength");
+        ADD_PROPERTY(PropertyInfo(Variant::VECTOR4, "channels"), "set_channels", "get_channels");
+        ADD_PROPERTY(PropertyInfo(Variant::PACKED_STRING_ARRAY, "bones"), "set_bones", "get_bones");
+        ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "skeleton", godot::PROPERTY_HINT_NODE_PATH_VALID_TYPES, "Skeleton3D"), "set_skeleton",
+                     "get_skeleton");
+        ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "ignored_effects", godot::PROPERTY_HINT_TYPE_STRING,
+                                  godot::String::num_int64(Variant::NODE_PATH) + "/" + godot::String::num_int64(godot::PROPERTY_HINT_NODE_PATH_VALID_TYPES) +
+                                      ":LiberaEffectPlayer"),
+                     "set_ignored_effects", "get_ignored_effects");
     }
     void _notification(int what)
     {
         if (what == NOTIFICATION_READY) set_process(true);
-        if (what == NOTIFICATION_EXIT_TREE) {
-            if (registered_)
-                if (auto* shared = LiberaSharedEffectWorld::of(*this)) shared->remove_external_shape(id());
-            registered_ = hasLast_ = false;
-        }
+        if (what == NOTIFICATION_EXIT_TREE) removeShapes(LiberaSharedEffectWorld::of(*this), 0);
     }
 
 public:
@@ -148,40 +198,87 @@ public:
     double get_height() const { return height_; }
     void set_box_size(const Vector3& value) { boxSize_ = value.abs(); }
     Vector3 get_box_size() const { return boxSize_; }
+    void set_enabled(bool value) { enabled_ = value; }
+    bool get_enabled() const { return enabled_; }
+    void set_strength(double value) { strength_ = std::isfinite(value) ? value : 0.0; }
+    double get_strength() const { return strength_; }
+    void set_channels(const godot::Vector4& value) { channels_ = value; }
+    godot::Vector4 get_channels() const { return channels_; }
+    void set_bones(const PackedStringArray& value) { bones_ = value; }
+    PackedStringArray get_bones() const { return bones_; }
+    void set_skeleton(const godot::NodePath& value) { skeleton_ = value; }
+    godot::NodePath get_skeleton() const { return skeleton_; }
+    void set_ignored_effects(const godot::TypedArray<godot::NodePath>& value) { ignored_ = value; }
+    godot::TypedArray<godot::NodePath> get_ignored_effects() const { return ignored_; }
 
     void _process(double delta) override
     {
         auto* shared = LiberaSharedEffectWorld::of(*this);
         if (!shared) return;
-        const auto transform = get_global_transform();
-        const auto position = transform.origin;
-        const auto velocity = hasLast_ && delta > 0 ? (position - last_) / static_cast<float>(delta) : Vector3();
-        last_ = position;
-        hasLast_ = true;
-        const auto scale = transform.basis.get_scale().abs();
-        auto native = ExternalFieldShape{};
-        const Vector3 x = transform.basis.get_column(0).normalized(), y = transform.basis.get_column(1).normalized(),
-                      z = transform.basis.get_column(2).normalized();
-        // Godot's capsule runs along local Y; the core's along the third axis.
-        const Vector3 axes[3] = {x, shape_ == 1 ? z : y, shape_ == 1 ? y : z};
-        for (auto k = 0; k < 3; ++k) {
-            native.center[k] = position[k];
-            native.velocity[k] = velocity[k];
-            for (auto axis = 0; axis < 3; ++axis) native.axes[axis][k] = axes[axis][k];
+        if (!enabled_) {
+            removeShapes(shared, 0);
+            return;
         }
-        if (shape_ == 1) {
-            native.type = 1;
-            const auto r = radius_ * std::max(scale.x, scale.z);
-            native.extent[0] = r;
-            native.extent[2] = std::max(0.0, height_ * 0.5 * scale.y - r);
-        } else if (shape_ == 2) {
-            native.type = 2;
-            for (auto k = 0; k < 3; ++k) native.extent[k] = boxSize_[k] * scale[k] * 0.5;
-        } else {
-            native.type = 0;
-            native.extent[0] = radius_ * std::max({scale.x, scale.y, scale.z});
+        // Effects this source ignores, resolved to their current native instance every frame (a replayed effect is new).
+        std::vector<const SpawnableHost*> ignored;
+        for (auto i = int64_t{}; i < ignored_.size() && ignored.size() < kLbMaxIgnoredEffects; ++i) {
+            auto* player = godot::Object::cast_to<LiberaEffectPlayer>(get_node_or_null(ignored_[i]));
+            const auto* host = player ? player->field_host() : nullptr;
+            if (host && std::find(ignored.begin(), ignored.end(), host) == ignored.end()) ignored.push_back(host);
         }
-        registered_ = shared->set_external_shape(id(), tags_, native);
+        auto* bones = bones_.is_empty() ? nullptr : skeleton();
+        const auto entries = std::max<int>(1, static_cast<int>(bones_.size()));
+        last_.resize(static_cast<std::size_t>(entries));
+        hasLast_.resize(last_.size());
+        for (auto entry = 0; entry < entries; ++entry) {
+            auto transform = get_global_transform();
+            if (!bones_.is_empty()) {
+                // A missing skeleton or bone registers nothing and removes its earlier shape.
+                const auto bone = bones ? bones->find_bone(bones_[entry]) : -1;
+                if (bone < 0) {
+                    shared->remove_external_shape(id(entry));
+                    hasLast_[entry] = false;
+                    continue;
+                }
+                transform = bones->get_global_transform() * bones->get_bone_global_pose(bone);
+            }
+            const auto position = transform.origin;
+            const auto velocity = hasLast_[entry] && delta > 0 ? (position - last_[entry]) / static_cast<float>(delta) : Vector3();
+            last_[entry] = position;
+            hasLast_[entry] = true;
+            const auto scale = transform.basis.get_scale().abs();
+            auto native = ExternalFieldShape{};
+            const Vector3 x = transform.basis.get_column(0).normalized(), y = transform.basis.get_column(1).normalized(),
+                          z = transform.basis.get_column(2).normalized();
+            // The third axis is the up axis (local Y) for every shape: capsules run along it and Push Around turns around it.
+            const Vector3 axes[3] = {x, z, y};
+            for (auto k = 0; k < 3; ++k) {
+                native.center[k] = position[k];
+                native.velocity[k] = velocity[k];
+                for (auto axis = 0; axis < 3; ++axis) native.axes[axis][k] = axes[axis][k];
+            }
+            if (shape_ == 1) {
+                native.type = 1;
+                const auto r = radius_ * std::max(scale.x, scale.z);
+                native.extent[0] = r;
+                native.extent[2] = std::max(0.0, height_ * 0.5 * scale.y - r);
+            } else if (shape_ == 2) {
+                native.type = 2;
+                native.extent[0] = boxSize_.x * scale.x * 0.5;
+                native.extent[1] = boxSize_.z * scale.z * 0.5;
+                native.extent[2] = boxSize_.y * scale.y * 0.5;
+            } else {
+                native.type = 0;
+                native.extent[0] = radius_ * std::max({scale.x, scale.y, scale.z});
+            }
+            native.strength = strength_;
+            for (auto k = 0; k < 4; ++k) native.channels[k] = channels_[k];
+            native.ignoredEffects = ignored.data();
+            native.ignoredEffectCount = ignored.size();
+            shared->set_external_shape(id(entry), tags_, native);
+        }
+        removeShapes(shared, entries);
+        registered_ = entries;
     }
 };
 

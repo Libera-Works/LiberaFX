@@ -17,6 +17,8 @@ namespace LiberaFx.Unity
                 private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
                 private ulong handle;
                 internal ulong RuntimeHandle => Alive;
+                // #100: the handle, or 0 once released (a Field Source's Ignored Effects).
+                internal ulong HandleOrZero => handle;
                 private Action returnedToPool;
                 public bool UsesPreparedStorage => returnedToPool != null;
                 internal NativeSpawnableHostBase(ulong preparedHandle, Action returned = null)

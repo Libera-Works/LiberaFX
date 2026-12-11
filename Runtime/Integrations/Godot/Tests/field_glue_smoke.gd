@@ -3,8 +3,11 @@ extends SceneTree
 # World Field glue (world-layers.md §8) in Godot, same expectations as Unreal's Libera.Runtime.FieldGlue:
 # a Gust effect (origin) publishes a box of wind blowing +Y with engine physics; a Pebble effect (x = 4)
 # collects the sphere a LiberaFieldSource registers at (5, 0, 0); a LiberaFieldReceiver queries the wind.
-# Fixtures: CommentImageSmokeTests --world-field-fixtures <dir>; copy gust.lfxp, pebble.lfxp and
-# field-glue.txt next to this script. Requires LIBERAFX_GODOT_TEST_HOOKS.
+# Actor Field (#100, actor-field.md): the Hand has strength 0.5 and Channels; the Pebble effect's Spinner (CPU)
+# and its GPU particle read the Around push at x = 6 and must agree (field-actor.txt); ignored effects,
+# Skeleton3D bones and enabled.
+# Fixtures: CommentImageSmokeTests --world-field-fixtures <dir>; copy gust.lfxp, pebble.lfxp,
+# field-glue.txt and field-actor.txt next to this script. Requires LIBERAFX_GODOT_TEST_HOOKS.
 
 
 func _initialize() -> void:
@@ -20,6 +23,14 @@ func run() -> void:
 	var lines := FileAccess.get_file_as_string("res://field-glue.txt").strip_edges().split("\n")
 	if not check(lines.size() == 2, "Two field glue fixtures"):
 		return
+	# field-actor.txt: "spinner <system>" and "gpu <GPU Particle node>" of the Pebble effect.
+	var spinner_system := ""
+	for line in FileAccess.get_file_as_string("res://field-actor.txt").strip_edges().split("\n"):
+		var words := line.strip_edges().split(" ", false)
+		if words.size() == 2 and words[0] == "spinner":
+			spinner_system = words[1]
+	if not check(not spinner_system.is_empty(), "field-actor.txt names the Spinner"):
+		return
 	var players: Array = []
 	var pebble_system := ""
 	for i in 2:
@@ -27,13 +38,16 @@ func run() -> void:
 		var bytes := FileAccess.get_file_as_bytes("res://" + parts[1])
 		if not check(parts.size() == 3 and not bytes.is_empty(), "Fixture " + parts[0] + " exists"):
 			return
+		if i == 1:
+			# Root GPU particles (the Pebble's) need a manually ended root, as on Unreal.
+			bytes[28] = 0
 		var holder := Node3D.new()
 		# The fixtures place their systems through Owner Matrix -> Draw Matrix (#92).
 		holder.position = Vector3(0 if i == 0 else 4, 0, 0)
 		root.add_child(holder)
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		holder.add_child(player)
-		if not check(player.play_package(bytes) == 0, "Play " + parts[0]):
+		if not check(player.play_package(bytes) == 0, "Play " + parts[0] + ": " + player.get_gpu_error()):
 			return
 		players.append(player)
 		pebble_system = parts[2]
@@ -41,10 +55,12 @@ func run() -> void:
 	root.add_child(camera)
 	camera.position = Vector3(2, 0, 10)
 	camera.make_current()
-	# The Hand: a Field Source sphere of radius 0.5 at (5, 0, 0).
+	# The Hand: a Field Source sphere of radius 0.5 at (5, 0, 0), strength 0.5, Channels (0.1, 0.2, 0.3, 0.4).
 	var hand: Node3D = ClassDB.instantiate("LiberaFieldSource")
 	hand.tags = PackedStringArray(["Libera.Hand.Left"])
 	hand.radius = 0.5
+	hand.strength = 0.5
+	hand.channels = Vector4(0.1, 0.2, 0.3, 0.4)
 	hand.position = Vector3(5, 0, 0)
 	root.add_child(hand)
 	# The Receiver reads the wind at x = 2 (1 outside the box: half push).
@@ -75,7 +91,73 @@ func run() -> void:
 	print("OBS: Pebble at the Hand ", center, ", next to it ", next)
 	if not check(center.size() == 4 and near(center[1], -0.5) and near(center[2], 1), "Inside the Hand"):
 		return
-	if not check(next.size() == 4 and near(next[1], 0.5) and near(next[2], 0) and near(next[3], 1), "Next to the Hand"):
+	# Push 2 x shape strength 0.5 x weight 0.5.
+	if not check(next.size() == 4 and near(next[1], 0.5) and near(next[2], 0) and near(next[3], 0.5), "Next to the Hand"):
+		return
+	# #100: the Spinner at x = 6 reads Spin (radius 2, strength 2, Around): weight 0.75, push 0.75 around the Hand's
+	# up axis, perpendicular to the way to the Hand; Channels x from the Hand. The GPU particle at the same place reads
+	# it on the GPU: Color = (force, influence), Size = (Channels x, Channels w).
+	var spin := particle(players[1].call("_test_read_cpu_particles", spinner_system), 2)
+	print("OBS: Spinner next to the Hand ", spin)
+	if not check(spin.size() == 4 and near(Vector3(spin[0], spin[1], spin[2]).length(), 0.75) and near(spin[0], 0) and near(spin[3], 0.1),
+			"Around pushes along the Hand"):
+		return
+	var gpu: Dictionary = players[1].call("_test_read_gpu_particles", 0)
+	if not check(gpu.get("result", -1) == 0, "GPU particle readback: " + str(gpu.get("error", ""))):
+		return
+	var state: PackedFloat32Array = gpu["state"]
+	var alive_bytes := state.to_byte_array()
+	var found := false
+	for index in int(gpu["capacity"]):
+		if alive_bytes.decode_u32(index * 80 + 68) == 0:
+			continue
+		found = true
+		var base := index * 20
+		print("OBS: GPU Spin ", [state[base + 8], state[base + 9], state[base + 10], state[base + 11]], ", channels x ",
+				state[base + 12], " w ", state[base + 13])
+		if not check(near(state[base + 8], spin[0]) and near(state[base + 9], spin[1]) and near(state[base + 10], spin[2])
+				and near(state[base + 11], 0.75) and near(state[base + 12], 0.1) and near(state[base + 13], 0.4),
+				"GPU and CPU read the same Around push and Channels"):
+			return
+		break
+	if not check(found, "A GPU particle is alive"):
+		return
+	# Ignored effects: the Pebble no longer sees the Hand.
+	var ignored: Array[NodePath] = [hand.get_path_to(players[1])]
+	hand.ignored_effects = ignored
+	for frame in 3:
+		await process_frame
+	next = particle(players[1].call("_test_read_cpu_particles", pebble_system), 2)
+	if not check(next.size() == 4 and near(next[3], 0), "An ignoring Hand is not seen: " + str(next)):
+		return
+	# Bones: the Hand moves away, but its bone Palm of a Skeleton3D stays at (5, 0, 0).
+	hand.ignored_effects = [] as Array[NodePath]
+	var skeleton := Skeleton3D.new()
+	root.add_child(skeleton)
+	skeleton.add_bone("Palm")
+	skeleton.set_bone_pose_position(0, Vector3(5, 0, 0))
+	hand.position = Vector3(20, 0, 0)
+	hand.skeleton = hand.get_path_to(skeleton)
+	hand.bones = PackedStringArray(["Palm"])
+	for frame in 3:
+		await process_frame
+	next = particle(players[1].call("_test_read_cpu_particles", pebble_system), 2)
+	if not check(next.size() == 4 and near(next[3], 0.5), "A bone places the shape: " + str(next)):
+		return
+	# enabled = false removes the shape.
+	hand.enabled = false
+	for frame in 3:
+		await process_frame
+	next = particle(players[1].call("_test_read_cpu_particles", pebble_system), 2)
+	if not check(next.size() == 4 and near(next[3], 0), "A disabled Hand is not seen: " + str(next)):
+		return
+	hand.enabled = true
+	hand.bones = PackedStringArray()
+	hand.position = Vector3(5, 0, 0)
+	for frame in 3:
+		await process_frame
+	next = particle(players[1].call("_test_read_cpu_particles", pebble_system), 2)
+	if not check(next.size() == 4 and near(next[3], 0.5), "An enabled Hand is seen again: " + str(next)):
 		return
 	# A removed Field Source no longer pushes.
 	hand.queue_free()

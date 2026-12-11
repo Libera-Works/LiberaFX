@@ -133,6 +133,8 @@ public:
     LiberaSharedEffectWorld* shared_world();
     int prewarm_package(const PackedByteArray& bytes, int capacity = 256, int workers = 4);
     SpawnableHost* shared_host(uint64_t generation, uint64_t revision);
+    // #100: the native effect instance a LiberaFieldSource names in ignored_effects (null when not playing).
+    const SpawnableHost* field_host() const { return playback_ && playback_->packageHost ? playback_->packageHost.get() : nullptr; }
     int complete_shared(uint64_t generation, double elapsed, Result result);
 
     void stop();

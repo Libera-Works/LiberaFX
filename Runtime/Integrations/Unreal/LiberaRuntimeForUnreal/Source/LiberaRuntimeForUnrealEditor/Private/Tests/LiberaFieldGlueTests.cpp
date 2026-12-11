@@ -2,9 +2,13 @@
 #include "Camera/CameraComponent.h"
 #include "Components/LiberaFieldComponents.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
+#include "LiberaGpuEffectRuntime.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "Materials/Material.h"
@@ -15,11 +19,15 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "RHIGlobals.h"
+#include "UObject/UObjectHash.h"
 
 // World Field glue in a real Unreal world (world-layers.md §8): a Gust effect (origin) publishes a
 // box of wind blowing +Y with engine physics; a Pebble effect (actor at +4 X) collects the sphere a
 // Libera Field Source registers at (5, 0, 0); a Libera Field Receiver queries the wind. Fixtures:
-// `CommentImageSmokeTests --world-field-fixtures <new dir>` (field-glue.txt).
+// `CommentImageSmokeTests --world-field-fixtures <new dir>` (field-glue.txt). Actor Field (#100,
+// actor-field.md): the Hand has strength 0.5 and Channels; the Pebble effect's Spinner (CPU) and its GPU
+// particle read the Around push at x = 6 and must agree (field-actor.txt); ignored effects and Enabled.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFieldGlueTest, "Libera.Runtime.FieldGlue",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -51,6 +59,8 @@ bool FLiberaFieldGlueTest::RunTest(const FString &)
         {
             return false;
         }
+        // Root GPU particles (the Pebble's GPU twin of the Spinner) need a manually ended root.
+        if (i == 1) bytes[28] = 0;
         packages[i] = NewObject<ULiberaSpawnableAsset>();
         if (!TestEqual(TEXT("Accept package"), packages[i]->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
         {
@@ -125,11 +135,13 @@ bool FLiberaFieldGlueTest::RunTest(const FString &)
         }
         effects[i] = effect;
     }
-    // The Hand: a Field Source sphere of radius 0.5 at (5, 0, 0).
+    // The Hand: a Field Source sphere of radius 0.5 at (5, 0, 0), strength 0.5, Channels (0.1, 0.2, 0.3, 0.4).
     auto *handActor = actorAt(FVector(5, 0, 0));
     auto *hand = NewObject<ULiberaFieldSourceComponent>(handActor);
     hand->Tags = {TEXT("Libera.Hand.Left")};
     hand->Radius = .5f;
+    hand->Strength = .5f;
+    hand->Channels = FVector4(.1, .2, .3, .4);
     hand->SetupAttachment(handActor->GetRootComponent());
     hand->RegisterComponent();
     // The Receiver reads the wind where the actor stands (1 outside the box: half push).
@@ -169,14 +181,14 @@ bool FLiberaFieldGlueTest::RunTest(const FString &)
 
     // W7a: the Pebble reads the Hand (velocity z, distance, inside, force x): particle 2 at x = 6
     // is half a metre outside the sphere.
-    const auto color = [&](uint64 id, FVector4 &out) -> bool {
+    const auto colorOf = [&](const FGuid &system, uint64 id, FVector4 &out) -> bool {
         uint32 count = 0;
-        if (effects[1]->ReadCpuParticleCount(systems[1], count) != ELiberaRuntimeResult::Ok) return false;
+        if (effects[1]->ReadCpuParticleCount(system, count) != ELiberaRuntimeResult::Ok) return false;
         for (uint32 index = 0; index < count; ++index)
         {
             uint64 particle = 0;
             double x, y, z, r, g, b, a, sx, sy;
-            if (effects[1]->ReadCpuParticleAt(systems[1], index, particle, x, y, z, r, g, b, a, sx, sy) == ELiberaRuntimeResult::Ok &&
+            if (effects[1]->ReadCpuParticleAt(system, index, particle, x, y, z, r, g, b, a, sx, sy) == ELiberaRuntimeResult::Ok &&
                 particle == id)
             {
                 out = FVector4(r, g, b, a);
@@ -185,13 +197,116 @@ bool FLiberaFieldGlueTest::RunTest(const FString &)
         }
         return false;
     };
+    const auto color = [&](uint64 id, FVector4 &out) { return colorOf(systems[1], id, out); };
     FVector4 center, next;
     if (TestTrue(TEXT("Pebble particles alive"), color(1, center) && color(2, next)))
     {
         AddInfo(FString::Printf(TEXT("Pebble at the Hand %s, next to it %s"), *center.ToString(), *next.ToString()));
         TestTrue(TEXT("Inside the Hand"), closeTo(center.Y, -.5) && closeTo(center.Z, 1));
-        TestTrue(TEXT("Next to the Hand"), closeTo(next.Y, .5) && closeTo(next.Z, 0) && closeTo(next.W, 1));
+        // Push 2 x shape strength 0.5 x weight 0.5.
+        TestTrue(TEXT("Next to the Hand"), closeTo(next.Y, .5) && closeTo(next.Z, 0) && closeTo(next.W, .5));
     }
+
+    // #100: the Spinner (CPU) at x = 6 reads Spin (radius 2, strength 2, Around): weight 0.75, push 2 x 0.5 x 0.75
+    // around the Hand's up axis, perpendicular to the way to the Hand; Channels x from the Hand. Its GPU twin at the
+    // same place reads the same Field on the GPU: Color = (force, influence), Size = (Channels x, Channels w).
+    TArray<FString> actorLines;
+    FGuid spinner;
+    if (TestTrue(TEXT("Read field-actor.txt"), FFileHelper::LoadFileToStringArray(actorLines, *FPaths::Combine(directory, TEXT("field-actor.txt")))) &&
+        TestTrue(TEXT("field-actor.txt names the Spinner"), actorLines.Num() >= 1 && FGuid::Parse(actorLines[0].RightChop(8).TrimStartAndEnd(), spinner)))
+    {
+        FVector4 spin;
+        if (TestTrue(TEXT("Spinner particle alive"), colorOf(spinner, 2, spin)))
+        {
+            AddInfo(FString::Printf(TEXT("Spinner next to the Hand %s"), *spin.ToString()));
+            const auto push = FVector(spin.X, spin.Y, spin.Z);
+            TestTrue(TEXT("Around pushes along the Hand, not away from it"), closeTo(push.Size(), .75) && closeTo(push.X, 0));
+            TestTrue(TEXT("Channels come from the Hand"), closeTo(spin.W, .1));
+            if (!GUsingNullRHI)
+            {
+                TArray<UObject *> objects;
+                GetObjectsWithOuter(effects[1]->GetOwner(), objects, false);
+                ULiberaGpuEffectRuntime *gpu = nullptr;
+                for (auto *object : objects)
+                    if (auto *runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState()) gpu = runtime;
+                TArray<uint8> bytes;
+                FString report;
+                if (TestNotNull(TEXT("The Pebble runs its GPU particle"), gpu) &&
+                    TestTrue(TEXT("GPU particle readback"), gpu->ReadParticlesForTest(4, bytes, report)))
+                {
+                    auto found = false;
+                    for (auto index = 0; index < 4 && !found; ++index)
+                    {
+                        uint32 alive = 0;
+                        FMemory::Memcpy(&alive, bytes.GetData() + index * 80 + 68, sizeof(alive));
+                        if (alive == 0) continue;
+                        found = true;
+                        const auto *particle = reinterpret_cast<const float *>(bytes.GetData() + index * 80);
+                        AddInfo(FString::Printf(TEXT("GPU Spin force (%f, %f, %f) influence %f channels x %f w %f"), particle[8], particle[9],
+                                                particle[10], particle[11], particle[12], particle[13]));
+                        const auto gpuClose = [](double value, double expected) { return FMath::Abs(value - expected) < 1e-4; };
+                        TestTrue(TEXT("GPU Around push matches the CPU"),
+                                 gpuClose(particle[8], push.X) && gpuClose(particle[9], push.Y) && gpuClose(particle[10], push.Z));
+                        TestTrue(TEXT("GPU influence and Channels"),
+                                 gpuClose(particle[11], .75) && gpuClose(particle[12], .1) && gpuClose(particle[13], .4));
+                    }
+                    TestTrue(TEXT("A GPU particle is alive"), found);
+                }
+                else
+                {
+                    AddInfo(report);
+                }
+            }
+        }
+    }
+
+    const auto tickAll = [&] {
+        hand->TickComponent(1.0f / 60, LEVELTICK_All, &hand->PrimaryComponentTick);
+        for (auto *effect : effects) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
+        FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+    };
+    // Ignored Effects: the Pebble no longer sees the Hand; Enabled off removes it, on brings it back.
+    hand->IgnoredEffects = {effects[1]};
+    tickAll();
+    tickAll();
+    if (TestTrue(TEXT("Pebble particle alive"), color(2, next)))
+        TestTrue(TEXT("An ignoring Hand is not seen"), closeTo(next.W, 0));
+    hand->IgnoredEffects.Reset();
+    hand->bEnabled = false;
+    tickAll();
+    tickAll();
+    if (TestTrue(TEXT("Pebble particle alive"), color(2, next)))
+        TestTrue(TEXT("A disabled Hand is not seen"), closeTo(next.W, 0));
+    hand->bEnabled = true;
+    // Bones: attached to a mesh at (20, 0, 0) whose socket Palm sits at (5, 0, 0), the Hand is posed by the socket.
+    auto *meshActor = actorAt(FVector(20, 0, 0));
+    auto *mesh = NewObject<UStaticMesh>(GetTransientPackage(), NAME_None, RF_Transient);
+    auto *palm = NewObject<UStaticMeshSocket>(mesh);
+    palm->SocketName = TEXT("Palm");
+    palm->RelativeLocation = FVector(-15, 0, 0);
+    mesh->AddSocket(palm);
+    auto *body = NewObject<UStaticMeshComponent>(meshActor);
+    body->SetStaticMesh(mesh);
+    body->SetupAttachment(meshActor->GetRootComponent());
+    body->RegisterComponent();
+    hand->AttachToComponent(body, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+    hand->Bones = {TEXT("Palm")};
+    tickAll();
+    tickAll();
+    if (TestTrue(TEXT("Pebble particle alive"), color(2, next)))
+        TestTrue(TEXT("A socket places the shape"), closeTo(next.W, .5));
+    // A bone the Hand's parent does not have registers nothing.
+    hand->Bones = {TEXT("NoSuchBone")};
+    tickAll();
+    tickAll();
+    if (TestTrue(TEXT("Pebble particle alive"), color(2, next)))
+        TestTrue(TEXT("A missing bone registers nothing"), closeTo(next.W, 0));
+    hand->Bones.Reset();
+    hand->AttachToComponent(handActor->GetRootComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+    tickAll();
+    tickAll();
+    if (TestTrue(TEXT("Pebble particle alive"), color(2, next)))
+        TestTrue(TEXT("An enabled Hand is seen again"), closeTo(next.W, .5));
     // A removed Field Source no longer pushes.
     hand->UnregisterComponent();
     for (auto *effect : effects) effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);

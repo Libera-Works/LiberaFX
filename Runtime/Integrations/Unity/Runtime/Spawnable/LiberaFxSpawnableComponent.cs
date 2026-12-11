@@ -45,6 +45,8 @@ namespace LiberaFx.Unity
             UnityHostQuality.Read(qualityTierMapping, (ulong)Time.frameCount, previewQualityTier);
 
         private NativeSpawnableHost host;
+        // #100: the native effect instance a Libera Field Source ignores (0 when not playing).
+        internal ulong NativeHostForFields => host?.HandleOrZero ?? 0;
         public bool UsesPreparedStorage => host != null && host.UsesPreparedStorage;
         public int LastSimulationBatchSize { get; private set; }
         private LiberaFxRenderScope rootRenderScope;

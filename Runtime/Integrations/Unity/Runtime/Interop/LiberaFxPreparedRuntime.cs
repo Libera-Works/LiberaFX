@@ -39,6 +39,9 @@ namespace LiberaFx.Unity
         public fixed double axes[9];
         public fixed double extent[3];
         public fixed double velocity[3];
+        // #100 (actor-field.md): multiplies the readers' push; four values readers get from the nearest shape.
+        public double strength;
+        public fixed double channels[4];
     }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe struct FieldQueryResult
@@ -95,7 +98,7 @@ namespace LiberaFx.Unity
         internal static extern NativeResult libera_effect_world_release(ulong world);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_set_external_shape(ulong world, ulong id, IntPtr* tags, uint tagCount,
-            ref ExternalFieldShape shape, ref CoordinateBasis basis);
+            ref ExternalFieldShape shape, ref CoordinateBasis basis, ulong* ignoredHosts, uint ignoredHostCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_effect_world_remove_external_shape(ulong world, ulong id);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
