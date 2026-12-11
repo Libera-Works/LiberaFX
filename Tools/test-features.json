@@ -975,6 +975,7 @@
         "Tests/ConstraintTests.cs",
         "Tests/GpuConstraintTests.cs",
         "Runtime/tests/ConstraintTests.cpp",
+        "Runtime/tests/ConstraintParityTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuConstraintTests.cpp",
         "Runtime/Integrations/Godot/Tests/gpu_constraint_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuConstraintVerification.cs",
@@ -985,14 +986,14 @@
       "dependsOn": ["cpu-particles", "gpu-particles"],
       "tests": {
         "dotnet": ["--constraints", "--gpu-constraints"],
-        "ctest": ["liberafx_constraint_tests"],
+        "ctest": ["liberafx_constraint_tests", "liberafx_constraint_parity_tests"],
         "unreal": ["Libera.Runtime.GpuConstraints"],
         "godot": ["gpu_constraint_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--constraints"],
-        "ctest": ["liberafx_constraint_tests"],
+        "ctest": ["liberafx_constraint_tests", "liberafx_constraint_parity_tests"],
         "unreal": ["Libera.Runtime.GpuConstraints"],
         "godot": ["gpu_constraint_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaGpuConstraintVerification.Run"]

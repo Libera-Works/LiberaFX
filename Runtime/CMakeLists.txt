@@ -251,6 +251,11 @@ if(LIBERAFX_BUILD_TESTS)
     set_tests_properties(liberafx_cpu_particle_batch_tests PROPERTIES SKIP_RETURN_CODE 77)
     target_link_libraries(liberafx_cpu_particle_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_cpu_particle_tests COMMAND liberafx_cpu_particle_tests)
+    # Constraint Solver CPU/GPU parity (#108): the shared GpuConstraint.lsl kernels, compiled as C++ through an HLSL shim,
+    # against the CPU solver on the same setup.
+    add_executable(liberafx_constraint_parity_tests tests/ConstraintParityTests.cpp)
+    target_link_libraries(liberafx_constraint_parity_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_constraint_parity_tests COMMAND liberafx_constraint_parity_tests)
     add_executable(liberafx_render_graph_tests tests/RenderGraphTests.cpp)
     target_link_libraries(liberafx_render_graph_tests PRIVATE liberafx_runtime)
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
