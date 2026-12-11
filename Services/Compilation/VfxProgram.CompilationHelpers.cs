@@ -250,6 +250,9 @@ public sealed partial class VfxProgram
         if ((byte)opcode == 40 && definition.Kind.Value == "Scalability")
             inputTypes = [GraphValueType.Vector4, GraphValueType.Float];
         // Ease's easing type travels as one more constant input (VfxProgram.CustomNodeCompilation), likewise.
+        // #101 Point Set Count: its set index and domain travel as one constant Vector4 input.
+        if ((byte)opcode == 40 && definition.Kind.Value == "PointSetCount")
+            inputTypes = [GraphValueType.Vector4];
         if ((byte)opcode == 40 && definition.Kind.Value == "Ease")
             inputTypes = [.. inputTypes, GraphValueType.Float];
         if (inputTypes.Length > 4)

@@ -208,6 +208,48 @@ int main() {
         }
         assert(onHand == 200);
         assert(named.weight(Weighting{kBoneWeight, 0, 0, 1, {"Hand"}}) == Result::Ok); // exact names only: nobody, unweighted picks
+        // #101 material sections: triangle 0 (points 0 1 2) is "Body", triangle 1 (points 0 2 3) "Visor".
+        {
+            auto parts = rest;
+            assert(parts.sectionCount() == 1);
+            const std::uint32_t badFirst[2] = {1, 1};
+            assert(parts.setSections(badFirst, 2) == Result::InvalidArgument); // must start at 0
+            const std::uint32_t first[2] = {0, 1};
+            assert(parts.setSections(first, 2, {"Body", "Visor"}) == Result::Ok && parts.sectionCount() == 2);
+            assert(parts.weight(Weighting{kSectionWeight, 0, 0, 1, {}}) == Result::InvalidArgument);
+            assert(parts.weight(Weighting{kSectionWeight, 0, 0, 1, {"Vis*"}}) == Result::Ok && parts.weighted());
+            assert(parts.pickCount(Domain::Primitive) == 1 && parts.pickCount(Domain::Point) == 3 && parts.count(Domain::Point) == 4);
+            for (auto i = 0; i < 50; ++i) {
+                auto at = Location{};
+                assert(parts.sample(0, Domain::Primitive, -1, (i + .5) / 50, .3, .3, at) == Result::Ok && at.index == 1);
+                assert(parts.sample(0, Domain::Point, -1, (i + .5) / 50, .3, .3, at) == Result::Ok && at.index != 1);
+            }
+            // Index picks count through the selected part: points 0, 2, 3 in order, wrapped.
+            auto at = Location{};
+            const std::uint32_t expected[4] = {0, 2, 3, 0};
+            for (auto i = 0u; i < 4; ++i)
+                assert(parts.sample(0, Domain::Point, i, 0, 0, 0, at) == Result::Ok && at.index == expected[i]);
+            assert(parts.sample(0, Domain::Primitive, 5, 0, 0, 0, at) == Result::Ok && at.index == 1);
+            // "#0" picks by number; an unsectioned set is one section 0.
+            assert(parts.weight(Weighting{kSectionWeight, 0, 0, 1, {"#0"}}) == Result::Ok && parts.pickCount(Domain::Primitive) == 1);
+            assert(parts.sample(0, Domain::Primitive, 0, 0, 0, 0, at) == Result::Ok && at.index == 0);
+            auto whole = rest;
+            assert(whole.weight(Weighting{kSectionWeight, 0, 0, 1, {"#0"}}) == Result::Ok && whole.pickCount(Domain::Primitive) == 2);
+            // The GPU block carries the pick lists (word 25): [point list, primitive list], each a count then indices.
+            assert(parts.weight(Weighting{kSectionWeight, 0, 0, 1, {"Visor"}}) == Result::Ok);
+            auto words = std::vector<std::uint32_t>{};
+            const PointSet* packed[] = {&parts};
+            const auto block = packGpu(packed, 1, words);
+            const auto* header = &words[block + 1];
+            assert(header[25] != 0);
+            const auto points = block + words[block + header[25]];
+            const auto primitives = block + words[block + header[25] + 1];
+            assert(words[points] == 3 && words[points + 1] == 0 && words[points + 2] == 2 && words[points + 3] == 3);
+            assert(words[primitives] == 1 && words[primitives + 1] == 1);
+            auto plain = std::vector<std::uint32_t>{};
+            const PointSet* unweighted[] = {&rest};
+            assert(plain[packGpu(unweighted, 1, plain) + 1 + 25] == 0);
+        }
         double p[3];
         assert(skinned.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && p[0] == 1 && p[1] == 0); // identity pose
         // Bone 1: rotate +90 about Z (x -> y, y -> -x), then translate by (0, 2, 0).
@@ -267,7 +309,8 @@ int main() {
         }
         assert(std::abs(first - total * 2 / 3) <= 2);
         auto at = Location{};
-        assert(weighted.sample(0, Domain::Point, 3, .5, .5, .5, at) == Result::Ok && at.index == 3); // an index ignores weights
+        // #101: an index counts only the points above weight 0 (0 and 1), wrapped: 3 -> the second one.
+        assert(weighted.sample(0, Domain::Point, 3, .5, .5, .5, at) == Result::Ok && at.index == 1);
         // The GPU block carries the weighted area table and the point table.
         auto weightWords = std::vector<std::uint32_t>{};
         const PointSet* sets[] = {&weighted};

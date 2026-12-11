@@ -70,11 +70,13 @@ public static partial class CpuParticleCompilation
         var gpuPointSets = Gpu.GpuPointSetBinding.Reads(graph);
         // A Ribbon Draw of a Point Set topology reads the set through this scope's CPU world.
         var topologyPointSets = graph.Nodes.Any(node => node.Kind == TopologyLayer.DrawKind && TopologyLayer.ParticleRoute.Decode(node)?.PointSet >= 0);
-        var pointSets = gpuPointSets || topologyPointSets || pointSetTable.PublishesToWorldField ||
+        // #101: an Emission graph's Point Set Count reads the counts the CPU world publishes, also for GPU systems.
+        var countPointSets = GraphLayers.ContainsPointSets(graph) && ContainsPointSetCount(graph);
+        var pointSets = gpuPointSets || topologyPointSets || countPointSets || pointSetTable.PublishesToWorldField ||
             systems.Any(system => system.ChildGraph is { } child && GraphLayers.ContainsPointSets(child));
         var pointSetsUsed = new HashSet<string>(StringComparer.Ordinal);
         // A GPU-only effect still needs the CPU world, which collects and packs the Fields and Point Sets its GPU particles read.
-        if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true && !gpuPointSets && !topologyPointSets && !pointSetTable.PublishesToWorldField)
+        if (systems.Length == 0 && options?.WorldFields?.NeedsWorld != true && !gpuPointSets && !topologyPointSets && !countPointSets && !pointSetTable.PublishesToWorldField)
         {
             return (graph, [], new Dictionary<Guid, Guid>());
         }
@@ -336,6 +338,9 @@ public static partial class CpuParticleCompilation
         writer.Flush();
         return (graph with { Nodes = nodes, Connections = edges }, stream.ToArray(), types);
     }
+
+    private static bool ContainsPointSetCount(GraphSnapshot graph) => graph.Nodes.Any(node =>
+        node.Kind.Value == PointSetCountBinding.Kind || node.ChildGraph is { } child && ContainsPointSetCount(child));
 
     // World Field (#82 W2): reads a Field of this effect's World Field graph by name.
     // Each connected output becomes one hidden runtime read carrying the Field's

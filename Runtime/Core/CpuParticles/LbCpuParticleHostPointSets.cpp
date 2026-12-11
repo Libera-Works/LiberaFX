@@ -21,6 +21,19 @@ std::vector<std::string> SpawnableHost::pointSetMeshIdentities() const
 }
 
 namespace {
+// '\0'-terminated UTF-8 names filling `bytes` exactly (bone and section names).
+bool splitNames(const char* names, std::uint32_t bytes, std::vector<std::string>& out)
+{
+    for (auto at = std::uint32_t{}; at < bytes;)
+    {
+        const auto* end = static_cast<const char*>(std::memchr(names + at, 0, bytes - at));
+        if (!end) return false;
+        out.emplace_back(names + at, end);
+        at = static_cast<std::uint32_t>(end - names) + 1;
+    }
+    return true;
+}
+
 // The registry is copy-on-write: each change publishes a new snapshot the worlds pick up at their next step.
 void publishPointSetMesh(std::shared_ptr<const PointSetMeshes>& slot, const char* identity, std::shared_ptr<const point_set::PointSet> set)
 {
@@ -206,16 +219,28 @@ auto SpawnableHost::setPointSetMeshSkin(const char* identity, const std::uint16_
     {
         // Bone names: boneCount '\0'-terminated strings filling boneNamesBytes exactly.
         auto names = std::vector<std::string>{};
-        for (auto at = std::uint32_t{}; at < boneNamesBytes;)
-        {
-            const auto* end = static_cast<const char*>(std::memchr(boneNames + at, 0, boneNamesBytes - at));
-            if (!end) return Result::InvalidArgument;
-            names.emplace_back(boneNames + at, end);
-            at = static_cast<std::uint32_t>(end - boneNames) + 1;
-        }
-        if (boneNamesBytes && names.size() != boneCount) return Result::InvalidArgument;
+        if (!splitNames(boneNames, boneNamesBytes, names) || (boneNamesBytes && names.size() != boneCount)) return Result::InvalidArgument;
         auto set = std::make_shared<point_set::PointSet>(*current);
         if (const auto result = set->setSkin(bones, weights, boneCount, names); result != Result::Ok) return result;
+        publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
+auto SpawnableHost::setPointSetMeshSections(const char* identity, const std::uint32_t* first, std::uint32_t sectionCount,
+    const char* names, std::uint32_t namesBytes) noexcept -> Result
+{
+    if (!identity || !*identity || (!first && sectionCount) || (!names && namesBytes)) return Result::InvalidArgument;
+    if (impl_->operationActive) return Result::Busy;
+    const auto current = findPointSetMesh(impl_->pointSetMeshes, identity);
+    if (!current) return Result::InvalidArgument;
+    try
+    {
+        auto split = std::vector<std::string>{};
+        if (!splitNames(names, namesBytes, split) || (namesBytes && split.size() != sectionCount)) return Result::InvalidArgument;
+        auto set = std::make_shared<point_set::PointSet>(*current);
+        if (const auto result = set->setSections(first, sectionCount, split); result != Result::Ok) return result;
         publishPointSetMesh(impl_->pointSetMeshes, identity, std::move(set));
         return Result::Ok;
     }

@@ -9,7 +9,11 @@ namespace LiberaGpu.Core;
 public static class GpuPointSets
 {
     // 6 Binormal and 7 Scale: a curve's frame and knot scale; other sets give normal x tangent and 1 (#105).
-    public static IReadOnlyList<string> Attributes { get; } = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color", "Binormal", "Scale"];
+    // 8 BoneIndices and 9 BoneWeights (#101): a skinned set's four bones and weights; the packet carries them as runtime
+    // columns 24 and 25, after the user columns (RuntimeColumn).
+    public static IReadOnlyList<string> Attributes { get; } = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color", "Binormal", "Scale", "BoneIndices", "BoneWeights"];
+    public static bool IsBoneAttribute(int attribute) => attribute is 8 or 9;
+    public static int RuntimeColumn(int attribute) => IsBoneAttribute(attribute) ? 24 + attribute - 8 : attribute;
     // Picks: 0 vertex, 1 surface (random by area or length), then curve sets only: 2 curve (index = global u),
     // 3 sweep (effect time / duration), 4 uniform (spread over the particles spawned in this step).
     public static IReadOnlyList<string> Domains { get; } = ["vertex", "surface", "curve", "sweep", "uniform"];

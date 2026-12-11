@@ -728,6 +728,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_skin(
             boneNames, boneNamesBytes));
     });
 }
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_sections(
+    LiberaSpawnableHostHandle host, const char* identity, const uint32_t* first, uint32_t sectionCount,
+    const char* names, uint32_t namesBytes)
+{
+    if (!identity || (!first && sectionCount) || (!names && namesBytes)) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        return toLiberaResult(findSpawnableHost(host)->setPointSetMeshSections(identity, first, sectionCount, names, namesBytes));
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_pose(
     LiberaSpawnableHostHandle host, const char* identity, const float* matrices, uint32_t boneCount)
 {

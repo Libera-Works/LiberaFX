@@ -366,7 +366,7 @@ public static class GpuCompiler
                 else if (n.Op == GpuOp.PointSetRead)
                 {
                     if (selector < 0 || selector >= GpuPointSets.Attributes.Count)
-                        Add("PointSetAttribute", "Read Point Attributes needs one of Position, Normal, Tangent, UV0, UV1, Color, Binormal or Scale.", n.Id, "component");
+                        Add("PointSetAttribute", "Read Point Attributes needs one of Position, Normal, Tangent, UV0, UV1, Color, Binormal, Scale, BoneIndices or BoneWeights.", n.Id, "component");
                     else if (n.Type != GpuPointSets.AttributeType(selector))
                         Add("TypeMismatch", $"Point Set attribute {GpuPointSets.Attributes[selector]} is {GpuPointSets.AttributeType(selector)}.", n.Id, "out");
                 }

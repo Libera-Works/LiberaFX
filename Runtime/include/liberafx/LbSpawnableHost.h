@@ -293,6 +293,11 @@ public:
     Result setPointSetMeshSkin(const char* identity, const std::uint16_t* bones, const float* weights, std::uint32_t vertexCount,
         std::uint32_t boneCount, const char* boneNames = nullptr, std::uint32_t boneNamesBytes = 0) noexcept;
     Result setPointSetMeshPose(const char* identity, const float* matrices, std::uint32_t boneCount) noexcept;
+    // #101 material sections of a mesh above, after setPointSetMesh: section k covers triangles [first[k], first[k + 1])
+    // (first[0] = 0; the engine lists its sub-meshes in order). names (optional): sectionCount UTF-8 names, each
+    // ending in '\0', namesBytes in all (Point Set Weight, Sections). A new mesh clears them.
+    Result setPointSetMeshSections(const char* identity, const std::uint32_t* first, std::uint32_t sectionCount,
+        const char* names = nullptr, std::uint32_t namesBytes = 0) noexcept;
     // Morphs (blend shapes / morph targets) of a mesh above: once, morphCount blocks of vertexCount * 6 floats
     // (position delta, normal delta; host space), then a weight a morph whenever they change (usually each frame).
     Result setPointSetMeshMorphs(const char* identity, const float* deltas, std::uint32_t vertexCount, std::uint32_t morphCount) noexcept;

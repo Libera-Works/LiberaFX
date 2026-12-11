@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
@@ -102,6 +103,9 @@ Result LiberaEffectPlayer::supplyPointSetMeshes(SpawnableHost& host) const
         const godot::Ref<godot::ArrayMesh> blendMesh = mesh;
         const auto morphCount = skinned && blendMesh.is_valid() ? std::min<std::uint32_t>(static_cast<std::uint32_t>(blendMesh->get_blend_shape_count()), 256u) /* Core's morph limit */ : 0u;
         auto morphs = std::vector<std::vector<float>>(morphCount);
+        // Sections (#101): each triangle surface, named by the surface name (the imported material's) or its material.
+        auto sectionFirst = std::vector<std::uint32_t>{};
+        auto sectionNames = std::string{};
         for (auto surface = 0; surface < mesh->get_surface_count(); ++surface) {
             const godot::Ref<godot::ArrayMesh> arrayMesh = mesh;
             if (arrayMesh.is_valid() && arrayMesh->surface_get_primitive_type(surface) != godot::Mesh::PRIMITIVE_TRIANGLES) continue;
@@ -117,6 +121,12 @@ Result LiberaEffectPlayer::supplyPointSetMeshes(SpawnableHost& host) const
             const godot::PackedFloat32Array surfaceWeights = arrays[godot::Mesh::ARRAY_WEIGHTS];
             const auto first = static_cast<std::uint32_t>(vertices.size());
             const auto count = positions.size();
+            sectionFirst.push_back(static_cast<std::uint32_t>(indices.size() / 3));
+            auto sectionName = arrayMesh.is_valid() ? arrayMesh->surface_get_name(surface) : godot::String{};
+            if (const auto material = mesh->surface_get_material(surface); sectionName.is_empty() && material.is_valid())
+                sectionName = material->get_name();
+            sectionNames += sectionName.utf8().get_data();
+            sectionNames.push_back('\0');
             if (morphCount > 0) {
                 // Blend shape arrays hold absolute positions and normals in either mode: delta = shape - base.
                 const auto shapes = arrayMesh->surface_get_blend_shape_arrays(surface);
@@ -178,6 +188,9 @@ Result LiberaEffectPlayer::supplyPointSetMeshes(SpawnableHost& host) const
         }
         auto result = host.setPointSetMesh(identity.c_str(), vertices.data(), static_cast<std::uint32_t>(vertices.size()),
                                            indices.data(), static_cast<std::uint32_t>(indices.size()));
+        if (result != Result::Ok) return result;
+        result = host.setPointSetMeshSections(identity.c_str(), sectionFirst.data(), static_cast<std::uint32_t>(sectionFirst.size()),
+                                              sectionNames.data(), static_cast<std::uint32_t>(sectionNames.size()));
         if (result != Result::Ok) return result;
         if (!skinned) continue;
         if (morphCount > 0) {

@@ -248,6 +248,8 @@ auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
       invocation.realInstanceAge = realInstanceAge_;
       invocation.realFrameDelta = realFrameDelta_;
       invocation.quality = &quality_;
+      invocation.pointSetCounts = pointSetCounts_;
+      invocation.pointSetCountSize = pointSetCountSize_;
       auto debugStatus =
           debugResolvedInputs(index, time_, inputs.data(), inputWidths.data(),
                               descriptor->inputIsColor);

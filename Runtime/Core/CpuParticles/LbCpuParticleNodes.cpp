@@ -570,7 +570,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         if (!source.set) return Result::NotReady;
         const auto domain = static_cast<point_set::Domain>(static_cast<std::uint32_t>(domainIndex));
         if (operation == 0x96) {
-            call.outputs[0] = source.set->count(domain);
+            call.outputs[0] = source.set->pickCount(domain); // #101: a weighted set counts its selected part
             return Result::Ok;
         }
         // The same stream gives a particle the same location in every stage.
@@ -631,7 +631,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         if (!source.set) return Result::NotReady;
         const auto column = static_cast<std::uint32_t>(attribute);
         const auto expected = operation == 0x95 ? 4u : operation == 0x9a ? 1u : static_cast<std::uint32_t>(operation - 0x90);
-        if (point_set::isUserColumn(column)) {
+        if (point_set::isUserColumn(column) || column == point_set::kBoneIndicesAttribute || column == point_set::kBoneWeightsAttribute) {
             // #107 user columns hold 4 lanes; a reader takes the lanes of its declared type.
             double lanes[4] = {};
             if (const auto readStatus = source.set->read(location, column, lanes); readStatus != Result::Ok) return readStatus;

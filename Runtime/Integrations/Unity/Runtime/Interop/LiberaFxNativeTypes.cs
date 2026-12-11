@@ -453,6 +453,8 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_mesh_morph_weights(ulong host, byte* identity, float* weights, uint morphCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_set_point_set_mesh_sections(ulong host, byte* identity, uint* first, uint sectionCount, byte* names, uint namesBytes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_mesh_skin(ulong host, byte* identity, ushort* bones, float* weights, uint vertexCount, uint boneCount, byte* boneNames, uint boneNamesBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_point_set_mesh_pose(ulong host, byte* identity, float* matrices, uint boneCount);

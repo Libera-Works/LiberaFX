@@ -25,13 +25,28 @@ uint LiberaPointSetHeader(uint block, uint set LIBERA_CONTEXT_PARAMS)
     return block + 1u + set * 26u;
 }
 
-float LiberaPointSetCount(uint set, uint domain LIBERA_CONTEXT_PARAMS)
+// #101 pick list of a domain (header word 25): the word holding its count, or 0 when the set is unweighted (or no
+// element of the domain weighs above 0); the indices follow the count.
+uint LiberaPointSetPicks(uint block, uint header, uint domain LIBERA_CONTEXT_PARAMS)
 {
-    uint header = LiberaPointSetHeader(LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS), set LIBERA_CONTEXT_ARGS);
-    return header == 0u || domain > 1u ? 0.0 : float(LiberaPointSetWord(header + domain LIBERA_CONTEXT_ARGS));
+    uint table = LiberaPointSetWord(header + 25u LIBERA_CONTEXT_ARGS);
+    if (table == 0u) return 0u;
+    uint list = LiberaPointSetWord(block + table + domain LIBERA_CONTEXT_ARGS);
+    return list == 0u ? 0u : block + list;
 }
 
-// Picks a Location: an index >= 0 picks that element (wrapped); otherwise points are uniform and
+// The elements an index pick counts through: the selected part of a weighted set, else all.
+float LiberaPointSetCount(uint set, uint domain LIBERA_CONTEXT_PARAMS)
+{
+    uint block = LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS);
+    uint header = LiberaPointSetHeader(block, set LIBERA_CONTEXT_ARGS);
+    if (header == 0u || domain > 1u) return 0.0;
+    uint picks = LiberaPointSetPicks(block, header, domain LIBERA_CONTEXT_ARGS);
+    return float(picks != 0u ? LiberaPointSetWord(picks LIBERA_CONTEXT_ARGS) : LiberaPointSetWord(header + domain LIBERA_CONTEXT_ARGS));
+}
+
+// Picks a Location: an index >= 0 picks that element (wrapped; a weighted set counts only its selected part, #101);
+// otherwise points are uniform and
 // triangles are picked by area (upper bound in the running area table), with uniform barycentrics.
 // The three random values come from the particle seed and the stream, so Spawn and Update agree.
 float4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float stream LIBERA_CONTEXT_PARAMS)
@@ -47,7 +62,12 @@ float4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float
     float r1 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 2u));
     float r2 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 3u));
     uint picked = 0u;
-    if (index >= 0.0) picked = uint(floor(index)) % count;
+    if (index >= 0.0)
+    {
+        uint picks = LiberaPointSetPicks(block, header, domain LIBERA_CONTEXT_ARGS);
+        uint selected = picks != 0u ? LiberaPointSetWord(picks LIBERA_CONTEXT_ARGS) : 0u;
+        picked = selected != 0u ? LiberaPointSetWord(picks + 1u + uint(floor(index)) % selected LIBERA_CONTEXT_ARGS) : uint(floor(index)) % count;
+    }
     else if (domain == 0u && LiberaPointSetWord(header + 16u LIBERA_CONTEXT_ARGS) == 0u) picked = min(uint(r0 * float(count)), count - 1u);
     else
     {
@@ -358,9 +378,37 @@ float4 LiberaPointSetReadUser(float4 location, uint column LIBERA_CONTEXT_PARAMS
 // A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, then user columns from 8 (#107). Curves read their frame and
 // knot scale (a knot as the start of its segment, the last one as the end of the curve); other sets give
 // normal x tangent.xyz * tangent.w and a scale of 1.
+// #101 Bone Indices (24) / Bone Weights (25): a skinned set's four bones and weights of a point; a triangle reads its
+// corner with the largest barycentric weight. Zeros on sets without a skin.
+float4 LiberaPointSetReadBones(float4 location, uint column LIBERA_CONTEXT_PARAMS)
+{
+    float4 zero = float4(0.0, 0.0, 0.0, 0.0);
+    if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
+    uint packed = uint(location.x);
+    uint domain = packed % 4u;
+    uint block = LiberaPointSetBlock(0u LIBERA_CONTEXT_ARGS);
+    uint header = LiberaPointSetHeader(block, packed / 4u LIBERA_CONTEXT_ARGS);
+    if (header == 0u || domain > 1u || (LiberaPointSetWord(header + 11u LIBERA_CONTEXT_ARGS) & 2u) == 0u) return zero;
+    uint index = uint(location.y);
+    if (index >= LiberaPointSetWord(header + domain LIBERA_CONTEXT_ARGS)) return zero;
+    uint vertex = index;
+    if (domain == 1u)
+    {
+        float w0 = 1.0 - location.z - location.w;
+        uint corner = location.z > w0 && location.z >= location.w ? 1u : (location.w > w0 ? 2u : 0u);
+        vertex = LiberaPointSetWord(block + LiberaPointSetWord(header + 8u LIBERA_CONTEXT_ARGS) + index * 3u + corner LIBERA_CONTEXT_ARGS);
+    }
+    if (column == 25u) return LiberaPointSetLanes(block + LiberaPointSetWord(header + 13u LIBERA_CONTEXT_ARGS), vertex, 4u LIBERA_CONTEXT_ARGS);
+    uint bones = block + LiberaPointSetWord(header + 12u LIBERA_CONTEXT_ARGS) + vertex * 2u;
+    uint low = LiberaPointSetWord(bones LIBERA_CONTEXT_ARGS);
+    uint high = LiberaPointSetWord(bones + 1u LIBERA_CONTEXT_ARGS);
+    return float4(float(low & 0xffffu), float(low >> 16u), float(high & 0xffffu), float(high >> 16u));
+}
+
 float4 LiberaPointSetRead(float4 location, uint column LIBERA_CONTEXT_PARAMS)
 {
     if (column <= 5u) return LiberaPointSetReadColumn(location, column LIBERA_CONTEXT_ARGS);
+    if (column == 24u || column == 25u) return LiberaPointSetReadBones(location, column LIBERA_CONTEXT_ARGS);
     if (column >= 8u) return LiberaPointSetReadUser(location, column - 8u LIBERA_CONTEXT_ARGS);
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
     if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;

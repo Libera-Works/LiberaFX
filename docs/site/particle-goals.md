@@ -53,10 +53,21 @@ GPU particles store goals as custom attributes. In the stage settings, **+ Add C
 
 The **Spring**, **Arrive** and **Arrive Progress** operations work like the CPU nodes. When you place one, the editor wires the particle's Position, Velocity, Age, Home and Target for you. Spring gives an acceleration: multiply it by `DeltaTime` and add it to Velocity with your other forces, and use Arrive Progress to blend Color toward `TargetColor`.
 
+## Morph between shapes {#morph-between-shapes}
+
+A [Point Set](point-sets.md) gives every particle both a birth point and a goal. Open the `CpuPointSetMorph` sample: the sphere's 325 points flow onto a torus of 833 points.
+
+1. **Emission**: **Point Set Count** of `MorphFrom` is wired into **Initial Burst**, so one particle is born per sphere point.
+2. **Spawn**: **Particle ID** goes into the **Index** of two **Point Set Sample** nodes (Pick **Vertex**). The first reads `MorphFrom` for the Position. The second reads `MorphTo` with **Index mode** **Fit to another set** and **Fit to** `MorphFrom`, so particle i takes torus point ⌊i × 833 ÷ 325⌋; its Position goes into **Target**.
+3. **Update**: **Arrive** (Arrival Time 2.5 s, In-Out Cubic) carries each particle from Home to Target; **Progress** blends blue into orange.
+
+Change either shape in the Attribute Graph to morph between other forms. A **Point Set Weight** on either set narrows the count and the picks to the selected part (one section of a mesh, say). With engine meshes, the count is 0 until the engine has sent the mesh.
+
+On GPU particles (`GpuPointSetMorph`), the kernels do the same by hand: one burst of 4,096, `@Lifetime` 0 for a `particleId` past `pointSetCount("MorphFrom:points")`, and `pointSetSample("MorphTo:vertex", floor(particleId * to / from))` for `@Target`.
+
 ## Not covered here
 
 - To attract particles to a point without storing a goal, use a World Field **Attractor** ([World Fields](fields.md)).
-- Using the points of a Point Set as goals and morphing between shapes come later.
 
 ## Next steps
 

@@ -23,7 +23,8 @@ internal static partial class PointSetCompilationTests
                 new NodeParameterSnapshot("lane", "string", System.Text.Json.JsonSerializer.SerializeToElement(lane)),
                 new NodeParameterSnapshot("low", "float", System.Text.Json.JsonSerializer.SerializeToElement(low)),
                 new NodeParameterSnapshot("high", "float", System.Text.Json.JsonSerializer.SerializeToElement(high)),
-                new NodeParameterSnapshot("bones", "string", System.Text.Json.JsonSerializer.SerializeToElement(bones))
+                new NodeParameterSnapshot("bones", "string", System.Text.Json.JsonSerializer.SerializeToElement(bones)),
+                new NodeParameterSnapshot("sections", "string", System.Text.Json.JsonSerializer.SerializeToElement(bones))
             ]);
         var child = graph with
         {
@@ -348,8 +349,19 @@ internal static partial class PointSetCompilationTests
                     Expect(() => PointSetTable.Extract(Weighted(graph, "Bones", "x", .5, .5, "Hand*")), "needs a Skeletal Mesh");
                     Expect(() => PointSetTable.Extract(Weighted(engineGraph, "Bones", "x", .5, .5, " , ")), "name the bones");
                     engineGraph = Weighted(engineGraph, "Bones", "x", .5, .5, "Hand*, Spine");
-                    Require(PointSetTable.Extract(engineGraph).Sets.Single().Weighting is { Attribute: 6, Bones: ["Hand*", "Spine"] },
+                    Require(PointSetTable.Extract(engineGraph).Sets.Single().Weighting is { Attribute: 6, Names: ["Hand*", "Spine"] },
                         "The bone group is read from the Point Set Weight.");
+                }
+                else
+                {
+                    // #101 sections: material sections by name pattern or "#k"; the package carries the names.
+                    var sectioned = Weighted(engineGraph, "Sections", "x", .5, .5, "Body*, #2");
+                    Require(PointSetTable.Extract(sectioned).Sets.Single().Weighting is { Attribute: 7, Names: ["Body*", "#2"] },
+                        "The section group is read from the Point Set Weight.");
+                    Expect(() => PointSetTable.Extract(Weighted(engineGraph, "Sections", "x", .5, .5, " , ")), "name the");
+                    var sectionBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(sectioned));
+                    Check(create(sectionBytes, (ulong)sectionBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var sectionHost));
+                    Check(release(sectionHost));
                 }
                 Require(PointSetTable.Extract(engineGraph).EngineMeshes.SequenceEqual([identity]), "The table names the engine mesh.");
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(engineGraph));

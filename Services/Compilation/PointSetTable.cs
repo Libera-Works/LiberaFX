@@ -34,10 +34,13 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
 
 // An attribute lane (Position, Normal, Tangent, UV0, UV1, Color; x..w) mapped to weight 0 at Low and 1 at High.
 // Attribute 6 (bone groups, Skeletal Mesh only): the summed skin weight on the named bones ("Name*" = prefix).
+// Attribute 7 (#101 material sections): 1 in the named sections ("Name*" = prefix, "#k" = section k), else 0.
 public sealed record PointSetWeighting(int Attribute, int Lane, float Low, float High)
 {
-    public const int BonesAttribute = 6;
-    public IReadOnlyList<string> Bones { get; init; } = [];
+    public const int BonesAttribute = 6, SectionsAttribute = 7;
+    // Bone names (attribute 6) or section names (attribute 7).
+    public IReadOnlyList<string> Names { get; init; } = [];
+    public bool HasNames => Attribute is BonesAttribute or SectionsAttribute;
 }
 
 public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
@@ -131,14 +134,16 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         var high = Number(node, "high", 1);
         if (!float.IsFinite(low) || !float.IsFinite(high) || high < low)
             throw new InvalidDataException($"'{node.Name}': High must be at least Low.");
-        if (Parameter(node, "attribute") == "Bones")
+        if (Parameter(node, "attribute") is "Bones" or "Sections")
         {
-            var bones = Parameter(node, "bones").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            var sections = Parameter(node, "attribute") == "Sections";
+            var names = Parameter(node, sections ? "sections" : "bones").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Distinct(StringComparer.Ordinal).ToArray();
-            if (bones.Length == 0) throw new InvalidDataException($"'{node.Name}': name the bones, for example Hand_L*.");
-            if (bones.Length > 256 || bones.Any(bone => System.Text.Encoding.UTF8.GetByteCount(bone) > 256 || bone == "*"))
-                throw new InvalidDataException($"'{node.Name}': use at most 256 bone names of up to 256 bytes (a lone * is not a name).");
-            return new PointSetWeighting(PointSetWeighting.BonesAttribute, 0, low, high) { Bones = bones };
+            if (names.Length == 0)
+                throw new InvalidDataException(sections ? $"'{node.Name}': name the sections, for example Visor or #1." : $"'{node.Name}': name the bones, for example Hand_L*.");
+            if (names.Length > 256 || names.Any(name => System.Text.Encoding.UTF8.GetByteCount(name) > 256 || name == "*"))
+                throw new InvalidDataException($"'{node.Name}': use at most 256 names of up to 256 bytes (a lone * is not a name).");
+            return new PointSetWeighting(sections ? PointSetWeighting.SectionsAttribute : PointSetWeighting.BonesAttribute, 0, low, high) { Names = names };
         }
         var attribute = Array.IndexOf(WeightAttributes, Parameter(node, "attribute") is { Length: > 0 } text ? text : "Color");
         if (attribute < 0) throw new InvalidDataException($"'{node.Name}' has an unknown attribute.");
@@ -221,6 +226,9 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 ?? throw new InvalidDataException($"Point Set '{name}' has no source: connect a Procedural Model, Procedural Spline, Engine Mesh, Skeletal Mesh, Engine Spline, External Points, Particle Points or Topology Points to its Source input.");
             if (weighting?.Attribute == PointSetWeighting.BonesAttribute && model.Kind.Value != SkeletalMeshKind)
                 throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
+            // #101: sections are a mesh's sub-meshes (a Procedural Model is one section, #0).
+            if (weighting?.Attribute == PointSetWeighting.SectionsAttribute && !IsEngineMeshKind(model.Kind.Value) && ProceduralResourceSchema.Name(model.Kind) != "ProceduralModel")
+                throw new InvalidDataException($"Point Set '{name}': weighting by sections needs a mesh source (Engine Mesh, Skeletal Mesh or Procedural Model).");
             // Every set this output makes (an Engine Spline's several) takes the output's Point Attributes.
             var attributes = Attributes(graph, output.Id);
             if (attributes is not null)

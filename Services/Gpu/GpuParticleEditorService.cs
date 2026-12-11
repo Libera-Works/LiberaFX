@@ -281,7 +281,7 @@ public static class GpuParticleEditorService
                     !Enum.IsDefined(k.Stage) ||
                     k.Nodes is null || k.Writes is null || k.Nodes.Count > 4096 || k.Writes.Count > 4096 ||
                     k.Nodes.Any(n => n is null || n.Id is not { Length: > 0 and <= 128 } ||
-                        n.Inputs is null || n.Value is null || n.Inputs.Count > 4 || n.Value.Count > 4 ||
+                        n.Inputs is null || n.Value is null || n.Inputs.Count > (GpuOperationRegistry.Operations.TryGetValue(n.Op, out var descriptor) ? Math.Max(4, descriptor.MaxInputs) : 4) || n.Value.Count > 4 ||
                         !Enum.IsDefined(n.Op) || !Enum.IsDefined(n.Type) ||
                         n.Attribute is { Length: > 128 } || n.Uniform is { Length: > 128 } || n.Resource is { Length: > 128 } ||
                         n.Inputs.Any(s => s is null || s.Length > 128) ||

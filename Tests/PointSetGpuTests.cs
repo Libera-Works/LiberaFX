@@ -453,7 +453,23 @@ internal static class PointSetGpuTests
         }
         private static float Random(uint x) => (Hash(x) >> 8) * (1f / 16777216f);
 
-        public float[] Sample(uint set, uint domain, float index, uint seed, uint stream)
+        private uint Picks(uint header, uint domain)
+        {
+            var table = words[header + 25];
+            if (table == 0) return 0;
+            var list = words[words[26] + table + domain];
+            return list == 0 ? 0 : words[26] + list;
+        }
+
+        public uint Count(uint set, uint domain)
+        {
+            var header = Header(set);
+            if (header == 0 || domain > 1) return 0;
+            var picks = Picks(header, domain);
+            return picks != 0 ? words[picks] : words[header + domain];
+        }
+
+                public float[] Sample(uint set, uint domain, float index, uint seed, uint stream)
         {
             var empty = new float[] { set * 4 + domain, 0, 0, 0 };
             var header = Header(set);
@@ -463,7 +479,13 @@ internal static class PointSetGpuTests
             var s = stream * 3;
             float r0 = Random(seed ^ Hash(s + 1)), r1 = Random(seed ^ Hash(s + 2)), r2 = Random(seed ^ Hash(s + 3));
             uint picked;
-            if (index >= 0) picked = (uint)MathF.Floor(index) % count;
+            if (index >= 0)
+            {
+                // #101: a weighted set counts only its selected part (pick lists, header word 25).
+                var picks = Picks(header, domain);
+                var selected = picks != 0 ? words[picks] : 0;
+                picked = selected != 0 ? words[picks + 1 + (uint)MathF.Floor(index) % selected] : (uint)MathF.Floor(index) % count;
+            }
             else if (domain == 0 && words[header + 16] == 0) picked = Math.Min((uint)(r0 * count), count - 1);
             else
             {

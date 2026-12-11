@@ -124,6 +124,9 @@ public:
     // At a new effect step, deliver previous step's explicit LastById reductions
     // before root evaluation, and signals after it. Inputs are then sampled once.
     Result prepare(Instance& root) noexcept;
+    // #101: hands `root` the scope's Point Set pick counts (Point Set Count in Emission graphs), after taking any engine
+    // mesh the host has published. prepare and advance call it; hosts call it once before the first evaluation.
+    Result publishPointSetCounts(Instance& root) noexcept;
     Result deliverSignals(Instance& root, double time, std::size_t budget) noexcept;
     Result advance(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality,
         double frameDelta = 0) noexcept;

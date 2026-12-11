@@ -79,6 +79,22 @@
       "category": "Parameter",
       "displayNameKey": "PointSet.Attribute.Scale",
       "advanced": true
+    },
+    {
+      "id": "BoneIndices",
+      "name": "Bone Indices",
+      "portType": "FloatX4",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.BoneIndices",
+      "advanced": true
+    },
+    {
+      "id": "BoneWeights",
+      "name": "Bone Weights",
+      "portType": "FloatX4",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Attribute.BoneWeights",
+      "advanced": true
     }
   ],
   "parameters": []

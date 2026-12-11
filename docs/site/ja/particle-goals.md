@@ -53,10 +53,21 @@ GPU パーティクルでは目標をカスタム属性に持たせます。ス�
 
 **Spring**・**Arrive**・**Arrive Progress** の演算は CPU のノードと同じ働きです。置くと、エディターがパーティクルの Position・Velocity・Age・Home・Target を自動で配線します。Spring は加速度を返すので、`DeltaTime` を掛けてほかの力と一緒に Velocity へ足し、色の補間には Arrive Progress を使って `TargetColor` へ近づけます。
 
+## 形から形へモーフ {#morph-between-shapes}
+
+[Point Set](point-sets.md) を使うと、粒ごとに生まれる点と目標の点の両方を決められます。サンプル `CpuPointSetMorph` を開くと、球の 325 点がトーラスの 833 点へ流れ込みます。
+
+1. **Emission**：`MorphFrom` の **Point Set Count** を **Initial Burst** につないであるので、球の点 1 つにつき粒が 1 つ生まれます。
+2. **Spawn**：**パーティクル ID** を 2 つの **Point Set Sample**（選び方 **頂点**）の **インデックス** につなぎます。1 つ目は `MorphFrom` を読んで Position にします。2 つ目は `MorphTo` を **番号の扱い** **別の集合に合わせる**・**合わせる集合** `MorphFrom` で読むので、粒 i はトーラスの点 ⌊i × 833 ÷ 325⌋ を取ります。その Position を **Target** に書きます。
+3. **Update**：**Arrive**（Arrival Time 2.5 秒、In-Out Cubic）が Home から Target へ運び、**Progress** で青からオレンジへ色を移します。
+
+Attribute Graph の形を変えると、別の形どうしのモーフになります。どちらかの集合に **Point Set Weight** をつけると、数と番号は選んだ部分（メッシュの 1 セクションなど）だけになります。エンジンのメッシュは、エンジンが送ってくるまで数が 0 です。
+
+GPU パーティクル（`GpuPointSetMorph`）では、カーネルで同じことを書きます。4,096 個を一度に出し、`particleId` が `pointSetCount("MorphFrom:points")` 以上なら `@Lifetime` を 0 にし、`@Target` は `pointSetSample("MorphTo:vertex", floor(particleId * to / from))` から読みます。
+
 ## このページで扱わないこと
 
 - 目標を覚えずに 1 点へ引き寄せるだけなら、World Field の **Attractor** を使います（[World Field](fields.md)）。
-- Point Set の点を目標にすることや、形から形への変形は今後の機能です。
 
 ## 次に進む
 

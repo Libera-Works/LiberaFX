@@ -104,6 +104,7 @@
     <Compile Include="..\..\Services\Compilation\OwnerDiscontinuityLowering.cs" Link="Services\OwnerDiscontinuityLowering.cs" />
     <Compile Include="..\..\Services\Compilation\GpuDiscontinuityLowering.cs" Link="Services\GpuDiscontinuityLowering.cs" />
     <Compile Include="..\..\Services\Compilation\PointSetTable.cs" Link="Services\PointSetTable.cs" />
+    <Compile Include="..\..\Services\Compilation\PointSetCountBinding.cs" Link="Services\PointSetCountBinding.cs" />
     <Compile Include="..\..\Services\Compilation\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
     <Compile Include="..\..\Services\Compilation\CurveNodeLowering.cs" Link="Services\CurveNodeLowering.cs" />
     <Compile Include="..\..\Services\Compilation\CpuParticleBinaryOptimizer.cs" Link="Services\CpuParticleBinaryOptimizer.cs" />

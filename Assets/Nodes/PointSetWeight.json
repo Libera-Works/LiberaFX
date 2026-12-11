@@ -10,7 +10,9 @@
   "groupNameKey": "PointSet.Group",
   "portType": "Model",
   "portCategory": "Parameter",
-  "places": { "attribute": "usable" },
+  "places": {
+    "attribute": "usable"
+  },
   "inputPorts": [
     {
       "id": "value",
@@ -73,6 +75,11 @@
             "value": "Bones",
             "name": "Bones (skin weight)",
             "displayNameKey": "PointSet.Attribute.Bones"
+          },
+          {
+            "value": "Sections",
+            "name": "Sections (material slots)",
+            "displayNameKey": "PointSet.Attribute.Sections"
           }
         ]
       }
@@ -106,7 +113,10 @@
       },
       "enabledWhen": {
         "parameter": "attribute",
-        "notEquals": "Bones"
+        "notEquals": [
+          "Bones",
+          "Sections"
+        ]
       }
     },
     {
@@ -121,18 +131,37 @@
       }
     },
     {
+      "id": "sections",
+      "name": "Sections (comma separated; Name* by prefix, #0 by number)",
+      "displayNameKey": "PointSet.Sections",
+      "type": "string",
+      "defaultValue": "",
+      "enabledWhen": {
+        "parameter": "attribute",
+        "equals": "Sections"
+      }
+    },
+    {
       "id": "low",
       "name": "Low (weight 0)",
       "displayNameKey": "PointSet.WeightLow",
       "type": "float",
-      "defaultValue": 0
+      "defaultValue": 0,
+      "enabledWhen": {
+        "parameter": "attribute",
+        "notEquals": "Sections"
+      }
     },
     {
       "id": "high",
       "name": "High (weight 1)",
       "displayNameKey": "PointSet.WeightHigh",
       "type": "float",
-      "defaultValue": 1
+      "defaultValue": 1,
+      "enabledWhen": {
+        "parameter": "attribute",
+        "notEquals": "Sections"
+      }
     }
   ]
 }

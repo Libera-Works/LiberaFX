@@ -141,6 +141,11 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   if (result != Result::Ok) {
     return result;
   }
+  // #101: Emission graphs read Point Set counts already at the start burst.
+  result = cpuParticles->publishPointSetCounts(*rootInstance);
+  if (result != Result::Ok) {
+    return result;
+  }
   auto sample = LifetimeSample{};
   const auto *startNode =
       packageData.onStartNodeId ? packageData.onStartNodeId->data() : nullptr;

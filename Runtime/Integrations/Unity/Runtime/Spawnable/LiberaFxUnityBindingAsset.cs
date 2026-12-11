@@ -59,6 +59,9 @@ namespace LiberaFx.Unity
         // frame's weight (a renderer weight of frameWeight is a full morph).
         [HideInInspector] public float[] morphs = Array.Empty<float>();
         [HideInInspector] public float[] morphFrameWeights = Array.Empty<float>();
+        // Sections (#101): the first triangle of each triangle submesh, and its material's name ("" when unknown).
+        [HideInInspector] public uint[] sectionFirst = Array.Empty<uint>();
+        [HideInInspector] public string[] sectionNames = Array.Empty<string>();
     }
 
     // Engine asset identities remain opaque in the package. This project-local

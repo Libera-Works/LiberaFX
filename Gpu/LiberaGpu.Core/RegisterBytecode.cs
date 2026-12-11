@@ -210,6 +210,9 @@ public sealed class CompiledRegisterKernel
             if (n.Op == GpuOp.WorldField) integer = (uint)n.ComponentIndex!.Value;
             // An unbound user attribute (#107) gets a column no set has, so it reads zeros.
             if (GpuPointSets.IsPointSetOp(n.Op)) integer = n.ComponentIndex is { } component ? (uint)component : 0xffffu;
+            // #101: the built-in Bone Indices / Bone Weights reads are runtime columns 24 / 25 (after the user columns).
+            if (n.Op == GpuOp.PointSetRead && n.Resource is null && n.ComponentIndex is { } bone && GpuPointSets.IsBoneAttribute(bone))
+                integer = (uint)GpuPointSets.RuntimeColumn(bone);
             if (n.Op == GpuOp.PointSetSample) floats[0] = n.Value.Count > 0 ? (float)n.Value[0] : 0f;
             if (n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide)
             {

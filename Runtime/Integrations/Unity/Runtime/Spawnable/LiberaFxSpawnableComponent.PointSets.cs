@@ -48,7 +48,7 @@ namespace LiberaFx.Unity
                     mesh = renderer.sharedMesh;
                 }
                 LiberaFxUnityPointSetMeshBake use = null;
-                if (mesh != null && (mesh.isReadable || Application.isEditor) && TryReadPointSetMesh(mesh, identity, skinned, out var fresh))
+                if (mesh != null && (mesh.isReadable || Application.isEditor) && TryReadPointSetMesh(mesh, identity, skinned, SectionMaterials(mesh, renderer), out var fresh))
                 {
                     if (skinned) fresh.boneNames = Array.ConvertAll(renderer.bones, bone => bone != null ? bone.name : "");
                     use = fresh;
@@ -63,6 +63,8 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("LiberaFx: Engine Mesh '" + identity + "' needs a mesh in the binding asset's " +
                         "render assets (in a player build: Read/Write enabled, or play the effect once in the editor to bake it).");
                 var result = candidate.SetPointSetMesh(identity, use.vertices, use.indices);
+                if (result == NativeResult.Ok && use.sectionFirst != null && use.sectionFirst.Length > 0)
+                    result = candidate.SetPointSetMeshSections(identity, use.sectionFirst, use.sectionNames);
                 if (result == NativeResult.Ok && skinned)
                 {
                     if (use.boneCount <= 0 || use.bones.Length != use.vertices.Length / PointSetFloatsPerVertex * 4)
@@ -124,14 +126,25 @@ namespace LiberaFx.Unity
             return current.SetPointSetMeshPose(skin.identity, skin.matrices, (uint)count);
         }
 
+        // The materials of the renderer drawing `mesh` on this object or its children (section names), or none.
+        private Material[] SectionMaterials(Mesh mesh, Renderer renderer)
+        {
+            if (renderer != null) return renderer.sharedMaterials;
+            foreach (var filter in GetComponentsInChildren<MeshFilter>(true))
+                if (filter.sharedMesh == mesh && filter.TryGetComponent<MeshRenderer>(out var meshRenderer)) return meshRenderer.sharedMaterials;
+            return Array.Empty<Material>();
+        }
+
         private static bool SameBake(LiberaFxUnityPointSetMeshBake a, LiberaFxUnityPointSetMeshBake b) =>
             a.vertices.AsSpan().SequenceEqual(b.vertices) && a.indices.AsSpan().SequenceEqual(b.indices) &&
             a.bones.AsSpan().SequenceEqual(b.bones) && a.weights.AsSpan().SequenceEqual(b.weights) && a.boneCount == b.boneCount &&
             (a.boneNames ?? Array.Empty<string>()).AsSpan().SequenceEqual(b.boneNames ?? Array.Empty<string>()) &&
             (a.morphs ?? Array.Empty<float>()).AsSpan().SequenceEqual(b.morphs ?? Array.Empty<float>()) &&
-            (a.morphFrameWeights ?? Array.Empty<float>()).AsSpan().SequenceEqual(b.morphFrameWeights ?? Array.Empty<float>());
+            (a.morphFrameWeights ?? Array.Empty<float>()).AsSpan().SequenceEqual(b.morphFrameWeights ?? Array.Empty<float>()) &&
+            (a.sectionFirst ?? Array.Empty<uint>()).AsSpan().SequenceEqual(b.sectionFirst ?? Array.Empty<uint>()) &&
+            (a.sectionNames ?? Array.Empty<string>()).AsSpan().SequenceEqual(b.sectionNames ?? Array.Empty<string>());
 
-        private static bool TryReadPointSetMesh(Mesh mesh, string identity, bool skinned, out LiberaFxUnityPointSetMeshBake bake)
+        private static bool TryReadPointSetMesh(Mesh mesh, string identity, bool skinned, Material[] materials, out LiberaFxUnityPointSetMeshBake bake)
         {
             bake = null;
             var positions = mesh.vertices;
@@ -160,13 +173,19 @@ namespace LiberaFx.Unity
                 vertices[o + 14] = c.r; vertices[o + 15] = c.g; vertices[o + 16] = c.b; vertices[o + 17] = c.a;
             }
             var indices = new List<uint>();
+            var sections = new List<uint>();
+            var sectionNames = new List<string>();
             for (var submesh = 0; submesh < mesh.subMeshCount; ++submesh)
             {
                 if (mesh.GetTopology(submesh) != MeshTopology.Triangles) continue;
+                // Sections (#101): each triangle submesh, named by the material the renderer draws it with.
+                sections.Add((uint)(indices.Count / 3));
+                sectionNames.Add(submesh < materials.Length && materials[submesh] != null ? materials[submesh].name : "");
                 foreach (var index in mesh.GetTriangles(submesh)) indices.Add((uint)index);
             }
             if (indices.Count == 0) return false;
-            bake = new LiberaFxUnityPointSetMeshBake { assetIdentity = identity, vertices = vertices, indices = indices.ToArray() };
+            bake = new LiberaFxUnityPointSetMeshBake { assetIdentity = identity, vertices = vertices, indices = indices.ToArray(),
+                sectionFirst = sections.ToArray(), sectionNames = sectionNames.ToArray() };
             if (skinned)
             {
                 // The four strongest influences (BoneWeight), indexing the bind poses.

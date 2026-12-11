@@ -6,10 +6,12 @@ namespace LiberaFx.Models.Graph;
 public sealed record NodeParameterChoice(string Value, string Name, string? DisplayNameKey = null);
 public sealed record NodeParameterEditorDefinition(string Kind, double? Minimum, double? Maximum, double? Step,
     IReadOnlyList<NodeParameterChoice>? Choices = null);
-/// <summary>Enables a parameter while another one equals <see cref="Expected"/> (or, with <see cref="Negate"/>, differs from it).</summary>
+/// <summary>Enables a parameter while another one equals <see cref="Expected"/> (or, with <see cref="Negate"/>, differs from it).
+/// An array <see cref="Expected"/> lists several values: equal to any of them (or, negated, to none).</summary>
 public sealed record NodeParameterCondition(string Parameter, JsonElement Expected, bool Negate = false)
 {
-    public bool IsMet(JsonElement value) => JsonElement.DeepEquals(value, Expected) != Negate;
+    public IEnumerable<JsonElement> Values => Expected.ValueKind == JsonValueKind.Array ? Expected.EnumerateArray() : [Expected];
+    public bool IsMet(JsonElement value) => Values.Any(expected => JsonElement.DeepEquals(value, expected)) != Negate;
 }
 public sealed record NodeParameterDefinition(string Id, string Name, string Type, JsonElement DefaultValue)
 {

@@ -339,6 +339,13 @@ void Instance::cleanupStates() noexcept {
   initializedStateCount_ = 0;
 }
 
+void Instance::setPointSetCounts(const std::uint32_t *counts, std::uint32_t size) noexcept {
+  pointSetCountSize_ = counts ? (size < kMaxPointSetCounts ? size : kMaxPointSetCounts) : 0;
+  for (auto i = 0u; i < pointSetCountSize_; ++i) {
+    pointSetCounts_[i] = counts[i];
+  }
+}
+
 auto Instance::setHostQuality(const HostQualitySnapshot &snapshot) noexcept
     -> Result {
   if (dispatching_ ||

@@ -101,6 +101,13 @@ struct FLiberaPointSetMeshBake
 
     UPROPERTY()
     int32 MorphCount = 0;
+
+    // Sections (#101): the first triangle of each mesh section, and its material slot name (Point Set Weight Sections).
+    UPROPERTY()
+    TArray<uint32> SectionFirst;
+
+    UPROPERTY()
+    TArray<FString> SectionNames;
 };
 
 // A Skeletal Mesh Point Set bound to the skinned mesh component whose pose it follows.

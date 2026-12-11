@@ -551,6 +551,14 @@ public sealed partial class VfxProgram
                     customInputs = [new VfxCustomInput(-1, 0, 0, false, [Tier("low"), Tier("medium"), Tier("high"), Tier("ultra")]),
                         new VfxCustomInput(-1, 0, 0, false, [Tier("cinematic"), 0, 0, 0])];
                 }
+                if (definition.Kind.Value == "PointSetCount")
+                {
+                    // #101: PointSetCountBinding resolved the Point Set's name to its index in the scope's table.
+                    var set = (node.Parameters?.FirstOrDefault(p => p.Id == "set")?.Value)?.GetDouble() ?? -1;
+                    if (!(set >= 0)) throw new InvalidDataException($"'{node.Name}' needs a Point Set: choose one from the Attribute Graph.");
+                    var domain = (node.Parameters?.FirstOrDefault(p => p.Id == "domain")?.Value)?.GetString() == "surface" ? 1 : 0;
+                    customInputs = [new VfxCustomInput(-1, 0, 0, false, [set, domain, 0, 0])];
+                }
                 if (definition.Kind.Value == "Ease")
                 {
                     var typeParam = definition.Parameters.First(p => p.Id == "type");

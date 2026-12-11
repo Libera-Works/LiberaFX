@@ -22,6 +22,21 @@ namespace
 {
 constexpr int32 FloatsPerVertex = 18;
 
+// Sections (#101): each section's first triangle and its slot name, each name ending in a zero byte.
+liberafx::Result PublishPointSetSections(liberafx::SpawnableHost& host, const std::string& name, const FLiberaPointSetMeshBake& bake)
+{
+    if (bake.SectionFirst.Num() == 0) return liberafx::Result::Ok;
+    auto names = std::string{};
+    if (bake.SectionNames.Num() == bake.SectionFirst.Num())
+        for (const auto& section : bake.SectionNames)
+        {
+            names += TCHAR_TO_UTF8(*section);
+            names.push_back('\0');
+        }
+    return host.setPointSetMeshSections(name.c_str(), bake.SectionFirst.GetData(), static_cast<uint32>(bake.SectionFirst.Num()),
+        names.empty() ? nullptr : names.data(), static_cast<uint32>(names.size()));
+}
+
 UStaticMesh* FindPointSetMesh(const ULiberaSpawnableComponent& owner, const FString& identity)
 {
     for (const auto& binding : owner.AssetBindings)
@@ -49,24 +64,31 @@ bool ReadMeshDescription(UStaticMesh& mesh, FLiberaPointSetMeshBake& out)
     const auto signs = attributes.GetVertexInstanceBinormalSigns();
     const auto uvs = attributes.GetVertexInstanceUVs();
     const auto colors = attributes.GetVertexInstanceColors();
+    const auto slotNames = attributes.GetPolygonGroupMaterialSlotNames();
     auto indexOf = TMap<FVertexInstanceID, uint32>{};
-    for (const auto triangle : description->Triangles().GetElementIDs())
+    // Section by section (polygon groups, #101), so each section's triangles are contiguous.
+    for (const auto group : description->PolygonGroups().GetElementIDs())
     {
-        for (const auto instance : description->GetTriangleVertexInstances(triangle))
+        out.SectionFirst.Add(static_cast<uint32>(out.Indices.Num() / 3));
+        out.SectionNames.Add(slotNames.IsValid() ? slotNames[group].ToString() : FString());
+        for (const auto triangle : description->GetPolygonGroupTriangles(group))
         {
-            if (const auto* found = indexOf.Find(instance))
+            for (const auto instance : description->GetTriangleVertexInstances(triangle))
             {
-                out.Indices.Add(*found);
-                continue;
+                if (const auto* found = indexOf.Find(instance))
+                {
+                    out.Indices.Add(*found);
+                    continue;
+                }
+                const auto index = static_cast<uint32>(out.Vertices.Num() / FloatsPerVertex);
+                indexOf.Add(instance, index);
+                const auto channels = uvs.GetNumChannels();
+                const auto color = colors.IsValid() ? FLinearColor(colors[instance]) : FLinearColor::White;
+                AddVertex(out.Vertices, positions[description->GetVertexInstanceVertex(instance)], normals[instance], tangents[instance],
+                          signs[instance], channels > 0 ? uvs.Get(instance, 0) : FVector2f::ZeroVector,
+                          channels > 1 ? uvs.Get(instance, 1) : FVector2f::ZeroVector, color);
+                out.Indices.Add(index);
             }
-            const auto index = static_cast<uint32>(out.Vertices.Num() / FloatsPerVertex);
-            indexOf.Add(instance, index);
-            const auto channels = uvs.GetNumChannels();
-            const auto color = colors.IsValid() ? FLinearColor(colors[instance]) : FLinearColor::White;
-            AddVertex(out.Vertices, positions[description->GetVertexInstanceVertex(instance)], normals[instance], tangents[instance],
-                      signs[instance], channels > 0 ? uvs.Get(instance, 0) : FVector2f::ZeroVector,
-                      channels > 1 ? uvs.Get(instance, 1) : FVector2f::ZeroVector, color);
-            out.Indices.Add(index);
         }
     }
     return true;
@@ -93,6 +115,16 @@ bool ReadRenderData(UStaticMesh& mesh, FLiberaPointSetMeshBake& out)
                   hasColor ? FLinearColor(buffers.ColorVertexBuffer.VertexColor(i)) : FLinearColor::White);
     }
     lod.IndexBuffer.GetCopy(out.Indices);
+    // Sections (#101) in index order, named by their material slots.
+    auto sections = lod.Sections;
+    sections.Sort([](const FStaticMeshSection& a, const FStaticMeshSection& b) { return a.FirstIndex < b.FirstIndex; });
+    const auto& materials = mesh.GetStaticMaterials();
+    for (const auto& section : sections)
+    {
+        out.SectionFirst.Add(section.FirstIndex / 3);
+        out.SectionNames.Add(materials.IsValidIndex(section.MaterialIndex) ? materials[section.MaterialIndex].MaterialSlotName.ToString() : FString());
+    }
+    if (out.SectionFirst.Num() > 0 && out.SectionFirst[0] != 0) { out.SectionFirst.Reset(); out.SectionNames.Reset(); }
     return out.Indices.Num() > 0;
 }
 }
@@ -123,6 +155,13 @@ bool ReadSkeletalModel(USkeletalMesh& mesh, FLiberaPointSetMeshBake& out)
         }
     }
     out.Indices = lod.IndexBuffer;
+    // Sections (#101) in index order, named by their material slots.
+    const auto& materials = mesh.GetMaterials();
+    for (const auto& section : lod.Sections)
+    {
+        out.SectionFirst.Add(section.BaseIndex / 3);
+        out.SectionNames.Add(materials.IsValidIndex(section.MaterialIndex) ? materials[section.MaterialIndex].MaterialSlotName.ToString() : FString());
+    }
     out.BoneCount = mesh.GetRefSkeleton().GetRawBoneNum();
     for (auto bone = 0; bone < out.BoneCount; ++bone) out.BoneNames.Add(mesh.GetRefSkeleton().GetBoneName(bone).ToString());
     // Morph targets: LOD 0 deltas, whose SourceIdx counts the soft vertices above.
@@ -182,7 +221,8 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
 #endif
     auto* baked = PointSetMeshBakes.FindByPredicate([&](const FLiberaPointSetMeshBake& entry) { return entry.Identity == identity; });
 #if WITH_EDITOR
-    if (read && (!baked || baked->Vertices != fresh.Vertices || baked->Bones != fresh.Bones || baked->Weights != fresh.Weights || baked->BoneNames != fresh.BoneNames || baked->Morphs != fresh.Morphs))
+    if (read && (!baked || baked->Vertices != fresh.Vertices || baked->Bones != fresh.Bones || baked->Weights != fresh.Weights || baked->BoneNames != fresh.BoneNames || baked->Morphs != fresh.Morphs ||
+                 baked->SectionFirst != fresh.SectionFirst || baked->SectionNames != fresh.SectionNames))
     {
         Modify();
         if (baked) *baked = fresh;
@@ -199,6 +239,7 @@ bool ULiberaSpawnableComponent::SupplySkeletalPointSet(const FString& identity, 
     const auto vertices = static_cast<uint32>(use->Vertices.Num() / FloatsPerVertex);
     auto result = NativeHost->setPointSetMesh(name.c_str(), reinterpret_cast<const LiberaProceduralModelVertex*>(use->Vertices.GetData()),
         vertices, use->Indices.GetData(), static_cast<uint32>(use->Indices.Num()));
+    if (result == liberafx::Result::Ok) result = PublishPointSetSections(*NativeHost, name, *use);
     // Bone names, each ending in a zero byte (bone groups in Point Set Weight).
     auto names = std::string{};
     if (use->BoneNames.Num() == use->BoneCount)
@@ -289,13 +330,16 @@ bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
             {
                 fresh.Vertices.Reset();
                 fresh.Indices.Reset();
+                fresh.SectionFirst.Reset();
+                fresh.SectionNames.Reset();
                 read = ReadRenderData(*mesh, fresh);
             }
         }
         auto* baked = PointSetMeshBakes.FindByPredicate([&](const FLiberaPointSetMeshBake& entry) { return entry.Identity == identity; });
 #if WITH_EDITOR
         // Keep the bake current so a cooked build reads the same mesh (only editor-world components are saved).
-        if (read && (!baked || baked->Vertices != fresh.Vertices || baked->Indices != fresh.Indices))
+        if (read && (!baked || baked->Vertices != fresh.Vertices || baked->Indices != fresh.Indices ||
+                     baked->SectionFirst != fresh.SectionFirst || baked->SectionNames != fresh.SectionNames))
         {
             Modify();
             if (baked) *baked = fresh;
@@ -310,8 +354,9 @@ bool ULiberaSpawnableComponent::SupplyPointSetMeshes()
                                         TEXT("In a cooked build, play the effect once in the editor (or Bake Point Set Meshes) first."), *identity);
             return false;
         }
-        const auto result = NativeHost->setPointSetMesh(name.c_str(), reinterpret_cast<const LiberaProceduralModelVertex*>(use->Vertices.GetData()),
+        auto result = NativeHost->setPointSetMesh(name.c_str(), reinterpret_cast<const LiberaProceduralModelVertex*>(use->Vertices.GetData()),
             static_cast<uint32>(use->Vertices.Num() / FloatsPerVertex), use->Indices.GetData(), static_cast<uint32>(use->Indices.Num()));
+        if (result == liberafx::Result::Ok) result = PublishPointSetSections(*NativeHost, name, *use);
         if (result != liberafx::Result::Ok)
         {
             LastError = FString::Printf(TEXT("Engine Mesh '%s' could not be used as a Point Set (%d)."), *identity, static_cast<int32>(result));

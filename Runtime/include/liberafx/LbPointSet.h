@@ -50,7 +50,8 @@ LIBERA_RUNTIME_CORE_API Result decode(const double* lanes, Location& location) n
 //     point weight (float), 18 morph deltas (6 floats a point a morph, morph-major: position xyz, normal xyz),
 //     19 morph count, 20 morph weights (a float a morph), 21-23 curves (LbPointSetCurve.cpp), 24 user column table
 //     (#107; 0 = none): kMaxUserColumns words, the offset of user column k (4 floats a point) or 0 when the set does
-//     not have it, 25 reserved (0) for later extensions. Offsets are relative to the block; floats are bits.
+//     not have it, 25 pick lists (#101; 0 = unweighted): two words, the offsets of the point list and the primitive
+//     list, each a count then the indices of the elements whose weight is above 0 (index picks count through them). Offsets are relative to the block; floats are bits.
 // Morphs (#103, blend shapes / morph targets): reads add sum(weight * delta) to Position and Normal before skinning.
 // Weighted (#103 Point Set Weight): words 9 and 10 hold the running area * weight table and its total instead of
 // the plain areas, and words 16 and 17 the running point weights, so surface and vertex picks favour heavy elements.
@@ -66,17 +67,25 @@ inline constexpr std::uint32_t kUserColumnBase = 8, kMaxUserColumns = 16;
 inline constexpr bool isUserColumn(std::uint32_t attribute) noexcept {
     return attribute >= kUserColumnBase && attribute < kUserColumnBase + kMaxUserColumns;
 }
+// #101: a skinned set's four bone indices (as floats) and normalised weights of a point (4 lanes each); a primitive
+// location reads its corner with the largest barycentric weight. Sets without a skin read zeros.
+inline constexpr std::uint32_t kBoneIndicesAttribute = kUserColumnBase + kMaxUserColumns, kBoneWeightsAttribute = kBoneIndicesAttribute + 1;
 
 // Point Set Weight: an attribute lane mapped to a pick weight, 0 at `low` and 1 at `high` (clamped). low == high is
 // a mask: 1 from `low` up, 0 below. Read from the rest values (skinned sets keep the weights of their rest pose).
-// attribute == kBoneWeight (bone groups): the value is a point's summed skin weight on the bones named in `bones`
+// attribute == kBoneWeight (bone groups): the value is a point's summed skin weight on the bones named in `names`
 // (a name ending in '*' matches by prefix); a set without a skin or bone names stays unweighted.
-inline constexpr std::uint32_t kBoneWeight = 6;
+// attribute == kSectionWeight (#101, material sections): a triangle in a section named in `names` weighs 1, any other
+// 0 ('*' prefix as above; "#k" is section k by number); a point weighs 1 when a selected triangle uses it. A set
+// without sections is one unnamed section 0. low / high are not used.
+inline constexpr std::uint32_t kBoneWeight = 6, kSectionWeight = 7, kMaxSections = 1024;
 struct Weighting {
     std::uint32_t attribute = static_cast<std::uint32_t>(Attribute::Color), lane = 0;
     float low = 0, high = 1;
-    std::vector<std::string> bones;
+    std::vector<std::string> names;
 };
+// Whether `name` matches one of `patterns` (a pattern ending in '*' matches by prefix).
+LIBERA_RUNTIME_CORE_API bool matchesName(const std::vector<std::string>& patterns, const std::string& name) noexcept;
 
 // Curves (#105, docs/design/spline-point-sets.md): a curve set's points are its knots and its primitives its
 // segments, stored as (i, i + 1, i + 1) like lines. A segment location's u is the arc-length fraction inside the
@@ -122,6 +131,10 @@ public:
     // Pose: boneCount row-major 3x4 matrices (rest to posed, in effect space).
     Result setPose(const float* matrices, std::uint32_t boneCount) noexcept;
     bool skinned() const noexcept { return geometry_->boneCount != 0; }
+    // #101 material sections: section k covers primitives [first[k], first[k + 1]) (the last runs to the end);
+    // first[0] must be 0 and the starts must not decrease. names: one a section (may be empty). count 0 clears them.
+    Result setSections(const std::uint32_t* first, std::uint32_t count, const std::vector<std::string>& names = {}) noexcept;
+    std::uint32_t sectionCount() const noexcept { return geometry_->sectionFirst.empty() ? 1u : static_cast<std::uint32_t>(geometry_->sectionFirst.size()); }
     // Morphs: morphCount blocks of 6 floats a point (position delta, normal delta; effect space). Clears the
     // weights to 0. setMorphWeights gives one weight a morph (usually each frame). A new mesh clears the morphs.
     Result setMorphs(const float* deltas, std::uint32_t morphCount) noexcept;
@@ -133,6 +146,8 @@ public:
     // The geometry is shared: copies are cheap, so a new pose costs one copy of the matrices.
 
     std::uint32_t count(Domain domain) const noexcept;
+    // #101: the elements an index pick counts through: those weighing above 0 when weighted (all when none do).
+    std::uint32_t pickCount(Domain domain) const noexcept;
     std::uint32_t attributeCount() const noexcept { return static_cast<std::uint32_t>(geometry_->columns.size()); }
     std::uint32_t width(std::uint32_t attribute) const noexcept;
     double area() const noexcept { return geometry_->area; }
@@ -164,7 +179,8 @@ public:
     bool hasUserColumn(std::uint32_t column) const noexcept;
 
     // r0..r2 are uniform values in [0,1). Points are picked uniformly; primitives by
-    // area, with uniform barycentrics. index >= 0 picks that element (wrapped) instead.
+    // area, with uniform barycentrics. index >= 0 picks that element (wrapped) instead; on a weighted set it counts
+    // only the elements weighing above 0 (#101: a part of a mesh, numbered in its own order).
     // Weighted sets pick by weight (primitives by area * mean corner weight); when every weight is 0 they pick as
     // if unweighted, so a set always emits.
     Result sample(std::uint32_t set, Domain domain, double index, double r0, double r1, double r2,
@@ -199,6 +215,8 @@ private:
         std::vector<std::uint16_t> bones; // 4 a point
         std::vector<float> weights;       // 4 a point
         std::vector<std::string> boneNames;
+        std::vector<std::uint32_t> sectionFirst; // #101: first primitive of each section (empty: one section)
+        std::vector<std::string> sectionNames;
         std::uint32_t morphCount = 0;
         std::vector<float> morphs; // 6 a point a morph
         std::shared_ptr<const CurveData> curve; // curve sets only
@@ -206,6 +224,7 @@ private:
     struct Weights {
         std::vector<double> pointEnd, primitiveEnd; // running totals
         double points = 0, primitives = 0;
+        std::vector<std::uint32_t> pointPicks, primitivePicks; // #101: elements weighing above 0, in order
     };
     void corner(std::uint32_t attribute, std::uint32_t point, double* value) const noexcept;
     std::shared_ptr<const Weights> weights_;

@@ -67,7 +67,7 @@ auto readTags(const std::uint8_t*& cursor, std::size_t& left, std::vector<std::s
 }
 
 // After the tags: u8 weighted, then (when 1) u8 attribute, u8 lane, f32 low, f32 high (Point Set Weight); attribute 6
-// (bone groups) is followed by u32 count <= 256 bone names (u32 length <= 256, UTF-8).
+// (bone groups) and 7 (#101 material sections) are followed by u32 count <= 256 names (u32 length <= 256, UTF-8).
 auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool;
 
 // After the weighting: u32 length and the Point Attributes rule (#106, LFPA; 0 = none).
@@ -96,13 +96,14 @@ auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSourc
     if (!readF32(cursor, left, source.weighting.low) || !readF32(cursor, left, source.weighting.high) ||
         !std::isfinite(source.weighting.low) || !std::isfinite(source.weighting.high) ||
         source.weighting.low > source.weighting.high) return false;
-    if (source.weighting.attribute == liberafx::point_set::kBoneWeight) {
+    if (source.weighting.attribute == liberafx::point_set::kBoneWeight ||
+        source.weighting.attribute == liberafx::point_set::kSectionWeight) {
         auto count = std::uint32_t{};
         if (!readU32(cursor, left, count) || count == 0 || count > 256) return false;
         for (auto index = 0u; index < count; ++index) {
             auto length = std::uint32_t{};
             if (!readU32(cursor, left, length) || length == 0 || length > 256 || length > left) return false;
-            source.weighting.bones.emplace_back(reinterpret_cast<const char*>(cursor), length);
+            source.weighting.names.emplace_back(reinterpret_cast<const char*>(cursor), length);
             cursor += length;
             left -= length;
         }

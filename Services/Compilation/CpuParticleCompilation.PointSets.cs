@@ -14,7 +14,8 @@ public static partial class CpuParticleCompilation
     internal const int LocationSlotPending = -2;
 
     // 6 Binormal and 7 Scale read a curve's frame and knot scale (#105); other sets give normal x tangent and 1.
-    private static readonly string[] AttributeColumns = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color", "Binormal", "Scale"];
+    // 8 BoneIndices and 9 BoneWeights (#101) are runtime attributes 24 and 25 (after the user columns).
+    private static readonly string[] AttributeColumns = ["Position", "Normal", "Tangent", "UV0", "UV1", "Color", "Binormal", "Scale", "BoneIndices", "BoneWeights"];
 
     private static GraphNodeSnapshot RuntimeNode(string kind, Guid id, GraphNodeSnapshot near, params (string Id, double Value)[] values)
     {
@@ -44,6 +45,60 @@ public static partial class CpuParticleCompilation
             $"Point Set '{name}' is not in the Attribute Graph. Add a Point Set Output named '{name}'.");
         used.Add(name);
         return index;
+    }
+
+    // #101 Index mode of a Point Set Sample: Wrap (as given), Clamp (stop at the last element) or Fit (spread an index
+    // over another set's count: floor(i * count / max(count of Fit to, 1)), so particle i of set A finds its partner in B).
+    // Lowers to Point Set Info counts and plain math feeding the Index input; random picks (no index) are left alone.
+    private static void LowerIndexMode(GraphNodeSnapshot node, int set, int domain, double indexParameter, PointSetTable table,
+        HashSet<string> names, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> edges)
+    {
+        var mode = ParameterText(node, "indexMode", "wrap");
+        if (mode is not ("wrap" or "clamp" or "fit")) throw new InvalidDataException($"'{node.Name}' has an unknown Index mode '{mode}'.");
+        if (mode == "wrap") return;
+        var incoming = edges.SingleOrDefault(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "index");
+        if (incoming is null && indexParameter < 0) return; // random picks have no index to map
+        GraphNodeSnapshot Add(string kind, string role, params (string Id, double Value)[] values)
+        {
+            var added = RuntimeNode(kind, PointSetId(node.Id, "index:" + role), node, values);
+            nodes.Add(added);
+            return added;
+        }
+        // The index as a node output: the wired source, or the parameter through a Multiply by 1.
+        GraphConnectionSnapshot From(GraphNodeSnapshot target, string port) => incoming is not null
+            ? incoming with { TargetNodeId = target.Id, TargetPortId = port }
+            : new GraphConnectionSnapshot(Add("Multiply", "constant", ("a", indexParameter), ("b", 1)).Id, target.Id, port);
+        if (incoming is not null) edges.Remove(incoming);
+        var count = Add("CpuParticlePointSetRuntimeCount", "count", ("set", set), ("domain", domain));
+        GraphNodeSnapshot result;
+        if (mode == "clamp")
+        {
+            var last = Add("Subtract", "last", ("a", 0), ("b", 1));
+            result = Add("Min", "clamp", ("a", 0), ("b", 0));
+            edges.Add(new(count.Id, last.Id, "a", "value"));
+            edges.Add(From(result, "a"));
+            edges.Add(new(last.Id, result.Id, "b"));
+        }
+        else
+        {
+            var other = ParameterText(node, "fitTo", "").Trim();
+            if (other.Length == 0) throw new InvalidDataException($"'{node.Name}': Index mode Fit needs a Point Set in Fit to (the set the index counts through).");
+            var otherIndex = table.IndexOf(other);
+            if (otherIndex < 0) throw new InvalidDataException($"Point Set '{other}' is not in the Attribute Graph. Add a Point Set Output named '{other}'.");
+            names.Add(other);
+            var otherCount = Add("CpuParticlePointSetRuntimeCount", "fitCount", ("set", otherIndex), ("domain", domain));
+            var scaled = Add("Multiply", "scaled", ("a", 0), ("b", 0));
+            var safe = Add("Max", "safe", ("a", 0), ("b", 1));
+            var divided = Add("Divide", "divided", ("a", 0), ("b", 1));
+            result = Add("Floor", "fit", ("a", 0), ("b", 1));
+            edges.Add(From(scaled, "a"));
+            edges.Add(new(count.Id, scaled.Id, "b", "value"));
+            edges.Add(new(otherCount.Id, safe.Id, "a", "value"));
+            edges.Add(new(scaled.Id, divided.Id, "a"));
+            edges.Add(new(safe.Id, divided.Id, "b", "value"));
+            edges.Add(new(divided.Id, result.Id, "a"));
+        }
+        edges.Add(new(result.Id, node.Id, "index", "value"));
     }
 
     private static GraphSnapshot LowerPointSets(GraphSnapshot graph, PointSetTable table, HashSet<string> names)
@@ -85,9 +140,12 @@ public static partial class CpuParticleCompilation
                     var stream = ParameterNumber(node, "stream", 0);
                     if (stream is < 0 or > 1000 || Math.Truncate(stream) != stream)
                         throw new InvalidDataException($"'{node.Name}' Random stream must be a whole number from 0 to 1000.");
+                    var set = PointSetIndex(node, table, names);
+                    var indexParameter = ParameterNumber(node, "index", -1);
+                    LowerIndexMode(node, set, domain, indexParameter, table, names, nodes, edges);
                     // Same ID: the Index input edge stays; the Location output becomes the runtime value.
                     nodes[nodes.IndexOf(node)] = RuntimeNode("CpuParticlePointSetRuntimeSample", node.Id, node,
-                        ("set", PointSetIndex(node, table, names)), ("domain", domain), ("index", ParameterNumber(node, "index", -1)), ("stream", stream));
+                        ("set", set), ("domain", domain), ("index", indexParameter), ("stream", stream));
                     for (var index = 0; index < edges.Count; index++)
                         if (edges[index].SourceNodeId == node.Id) edges[index] = edges[index] with { SourcePortId = "value" };
                     break;
@@ -145,11 +203,11 @@ public static partial class CpuParticleCompilation
                         {
                             "UV0" or "UV1" => "CpuParticlePointSetRuntimeRead2",
                             "Position" or "Normal" or "Binormal" or "Scale" => "CpuParticlePointSetRuntimeRead3",
-                            "Tangent" => "CpuParticlePointSetRuntimeRead4",
+                            "Tangent" or "BoneIndices" or "BoneWeights" => "CpuParticlePointSetRuntimeRead4",
                             _ => "CpuParticlePointSetRuntimeReadColor"
                         };
                         var id = PointSetId(node.Id, port);
-                        nodes.Add(RuntimeNode(kind, id, node, ("attribute", column)));
+                        nodes.Add(RuntimeNode(kind, id, node, ("attribute", column >= 8 ? 24 + column - 8 : column)));
                         edges.Add(location with { TargetNodeId = id, TargetPortId = "location" });
                         foreach (var edge in outgoing) edges[edges.IndexOf(edge)] = edge with { SourceNodeId = id, SourcePortId = "value" };
                     }
@@ -277,10 +335,11 @@ public static partial class CpuParticleCompilation
                     table_.Write((byte)weighting.Lane);
                     table_.Write(weighting.Low);
                     table_.Write(weighting.High);
-                    if (weighting.Attribute == PointSetWeighting.BonesAttribute)
+                    if (weighting.HasNames)
                     {
-                        table_.Write(weighting.Bones.Count);
-                        foreach (var bone in weighting.Bones)
+                        // Bone (6) or section (7, #101) names.
+                        table_.Write(weighting.Names.Count);
+                        foreach (var bone in weighting.Names)
                         {
                             var bytes = Encoding.UTF8.GetBytes(bone);
                             table_.Write(bytes.Length);

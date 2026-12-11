@@ -1403,13 +1403,28 @@ uint LiberaPointSetHeader(uint block, uint set)
     return block + 1u + set * 26u;
 }
 
-float LiberaPointSetCount(uint set, uint domain)
+// #101 pick list of a domain (header word 25): the word holding its count, or 0 when the set is unweighted (or no
+// element of the domain weighs above 0); the indices follow the count.
+uint LiberaPointSetPicks(uint block, uint header, uint domain)
 {
-    uint header = LiberaPointSetHeader(LiberaPointSetBlock(0u), set);
-    return header == 0u || domain > 1u ? 0.0 : float(LiberaPointSetWord(header + domain));
+    uint table = LiberaPointSetWord(header + 25u);
+    if (table == 0u) return 0u;
+    uint list = LiberaPointSetWord(block + table + domain);
+    return list == 0u ? 0u : block + list;
 }
 
-// Picks a Location: an index >= 0 picks that element (wrapped); otherwise points are uniform and
+// The elements an index pick counts through: the selected part of a weighted set, else all.
+float LiberaPointSetCount(uint set, uint domain)
+{
+    uint block = LiberaPointSetBlock(0u);
+    uint header = LiberaPointSetHeader(block, set);
+    if (header == 0u || domain > 1u) return 0.0;
+    uint picks = LiberaPointSetPicks(block, header, domain);
+    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
+}
+
+// Picks a Location: an index >= 0 picks that element (wrapped; a weighted set counts only its selected part, #101);
+// otherwise points are uniform and
 // triangles are picked by area (upper bound in the running area table), with uniform barycentrics.
 // The three random values come from the particle seed and the stream, so Spawn and Update agree.
 vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float stream)
@@ -1425,7 +1440,12 @@ vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float s
     float r1 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 2u));
     float r2 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 3u));
     uint picked = 0u;
-    if (index >= 0.0) picked = uint(floor(index)) % count;
+    if (index >= 0.0)
+    {
+        uint picks = LiberaPointSetPicks(block, header, domain);
+        uint selected = picks != 0u ? LiberaPointSetWord(picks) : 0u;
+        picked = selected != 0u ? LiberaPointSetWord(picks + 1u + uint(floor(index)) % selected) : uint(floor(index)) % count;
+    }
     else if (domain == 0u && LiberaPointSetWord(header + 16u) == 0u) picked = min(uint(r0 * float(count)), count - 1u);
     else
     {
@@ -1500,7 +1520,8 @@ vec4 LiberaPointSetCorner(uint block, uint header, uint column, uint index, uint
         float weight = LiberaPointSetFloat(weights + lane);
         if (weight == 0.0) continue;
         any = true;
-        uint pair = LiberaPointSetWord(bones + lane / 2u);
+)LFX"
+R"LFX(        uint pair = LiberaPointSetWord(bones + lane / 2u);
         uint boneWord = pose + ((lane % 2u) == 0u ? (pair & 0xFFFFu) : (pair >> 16u)) * 12u;
         skinned.x += weight * dot(LiberaPointSetLanes(boneWord, 0u, 4u), rest);
         skinned.y += weight * dot(LiberaPointSetLanes(boneWord + 4u, 0u, 4u), rest);
@@ -1518,8 +1539,7 @@ vec3 LiberaPointSetCurvePoint(uint controls, float t)
 {
     float s = 1.0 - t;
     return LiberaPointSetLanes(controls, 0u, 3u).xyz * (s * s * s) +
-)LFX"
-R"LFX(        LiberaPointSetLanes(controls, 1u, 3u).xyz * (3.0 * s * s * t) +
+        LiberaPointSetLanes(controls, 1u, 3u).xyz * (3.0 * s * s * t) +
         LiberaPointSetLanes(controls, 2u, 3u).xyz * (3.0 * s * t * t) +
         LiberaPointSetLanes(controls, 3u, 3u).xyz * (t * t * t);
 }
@@ -1737,9 +1757,38 @@ vec4 LiberaPointSetReadUser(vec4 location, uint column)
 // A column at a Location: the built-in columns, then 6 Binormal and 7 Scale, then user columns from 8 (#107). Curves read their frame and
 // knot scale (a knot as the start of its segment, the last one as the end of the curve); other sets give
 // normal x tangent.xyz * tangent.w and a scale of 1.
+// #101 Bone Indices (24) / Bone Weights (25): a skinned set's four bones and weights of a point; a triangle reads its
+// corner with the largest barycentric weight. Zeros on sets without a skin.
+vec4 LiberaPointSetReadBones(vec4 location, uint column)
+{
+    vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(    if (!(location.x >= 0.0) || !(location.y >= 0.0)) return zero;
+    uint packed = uint(location.x);
+    uint domain = packed % 4u;
+    uint block = LiberaPointSetBlock(0u);
+    uint header = LiberaPointSetHeader(block, packed / 4u);
+    if (header == 0u || domain > 1u || (LiberaPointSetWord(header + 11u) & 2u) == 0u) return zero;
+    uint index = uint(location.y);
+    if (index >= LiberaPointSetWord(header + domain)) return zero;
+    uint vertex = index;
+    if (domain == 1u)
+    {
+        float w0 = 1.0 - location.z - location.w;
+        uint corner = location.z > w0 && location.z >= location.w ? 1u : (location.w > w0 ? 2u : 0u);
+        vertex = LiberaPointSetWord(block + LiberaPointSetWord(header + 8u) + index * 3u + corner);
+    }
+    if (column == 25u) return LiberaPointSetLanes(block + LiberaPointSetWord(header + 13u), vertex, 4u);
+    uint bones = block + LiberaPointSetWord(header + 12u) + vertex * 2u;
+    uint low = LiberaPointSetWord(bones);
+    uint high = LiberaPointSetWord(bones + 1u);
+    return vec4(float(low & 0xffffu), float(low >> 16u), float(high & 0xffffu), float(high >> 16u));
+}
+
 vec4 LiberaPointSetRead(vec4 location, uint column)
 {
     if (column <= 5u) return LiberaPointSetReadColumn(location, column);
+    if (column == 24u || column == 25u) return LiberaPointSetReadBones(location, column);
     if (column >= 8u) return LiberaPointSetReadUser(location, column - 8u);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(location.x >= 0.0) || !(location.y >= 0.0) || column > 7u) return zero;
@@ -1769,8 +1818,7 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
     if (column == 7u) return vec4(1.0, 1.0, 1.0, 0.0);
     vec3 normal = LiberaPointSetReadColumn(location, 1u).xyz;
     vec4 tangent = LiberaPointSetReadColumn(location, 2u);
-)LFX"
-R"LFX(    return vec4(cross(normal, tangent.xyz) * tangent.w, 0.0);
+    return vec4(cross(normal, tangent.xyz) * tangent.w, 0.0);
 }
 
 
@@ -1969,7 +2017,8 @@ LiberaSceneHit LiberaGpuSceneDepth(uint aux, vec3 effectPosition)
     if (!(center.z > 1e-4)) return hit;
     // Normal from the neighbours on the side with the smaller depth step (keeps silhouettes sharp).
     vec3 left = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(texel.x, 0.0));
-    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
+)LFX"
+R"LFX(    vec3 right = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(texel.x, 0.0));
     vec3 up = LiberaGpuScenePoint(aux, projection, texel, uv - vec2(0.0, texel.y));
     vec3 down = LiberaGpuScenePoint(aux, projection, texel, uv + vec2(0.0, texel.y));
     vec3 du = abs(right.z - center.z) < abs(center.z - left.z) ? right - center : center - left;
@@ -2008,8 +2057,7 @@ uvec4 LiberaGpuSceneCollide(uint aux, uint selector, float thickness, vec3 posit
     if (selector == 0u) return asuint(vec4(touching ? hit.surface + hit.normal * radius : position, 0.0));
     float normalSpeed = dot(velocity, hit.normal);
     vec3 tangent = velocity - hit.normal * normalSpeed;
-)LFX"
-R"LFX(    vec3 bounced = tangent * (1.0 - saturate(settings.z)) - hit.normal * (normalSpeed * max(settings.y, 0.0));
+    vec3 bounced = tangent * (1.0 - saturate(settings.z)) - hit.normal * (normalSpeed * max(settings.y, 0.0));
     return asuint(vec4(touching && normalSpeed < 0.0 ? bounced : velocity, 0.0));
 }
 

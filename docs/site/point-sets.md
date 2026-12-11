@@ -69,7 +69,7 @@ The viewer opens for a Procedural Model, an Engine Mesh or a Skeletal Mesh (in i
 
 [![The particle Spawn stage: Point Set Sample into Read Point Attributes, then Transform Point and Spawn Output](images/editor/point-set-emitter-en.png)](images/editor/point-set-emitter-en.png)
 
-Play the preview: the particles leave the sphere's surface. Set **Pick** to **Vertex** to emit from the points themselves. **Index** (0 or more) picks that triangle or vertex instead of a random one; −1 picks at random. The same **Random stream** gives a particle the same place in Spawn and Update.
+Play the preview: the particles leave the sphere's surface. Set **Pick** to **Vertex** to emit from the points themselves. **Index** (0 or more) picks that triangle or vertex instead of a random one; −1 picks at random. **Index mode** says what an index past the end does: **Wrap** starts again from 0, **Clamp** stays on the last one, and **Fit to another set** scales it by the two sets' counts (see [One particle per point](#one-particle-per-point)). The same **Random stream** gives a particle the same place in Spawn and Update.
 
 ### Emit from part of the shape
 
@@ -80,8 +80,19 @@ Put a **Point Set Weight** between the source and the **Point Set Output** (Sour
 * Set **Low** and **High** to the same value for a mask: points at or above it emit, the rest never do. Position Y with Low = High = 0.01 emits from the upper half only.
 
 * For a **Skeletal Mesh** (only), choose **Bones (skin weight)** and list bones, for example `Hand_L*, Forearm_L` (a name ending in `*` matches by prefix). Each point weighs its skin weight on those bones, so particles come from one part of the character and follow it as it moves.
+* For an **Engine Mesh**, **Skeletal Mesh** or **Procedural Model**, choose **Sections (material slots)** and list sections, for example `Visor` or `Body*`, or `#1` for the second section. Triangles in those sections weigh 1 and the rest 0, so particles come only from that part (the visor of a helmet, say). Engine meshes name each section by its material slot (Unreal), the renderer's material (Unity) or the surface name (Godot); a Procedural Model is one section, `#0`.
 
-The Point Set viewer then shows a **Weight** column (not for bone groups, which need the engine's skin). When every weight is 0, the set is picked as if it had no weight, so the effect still emits. A Skeletal Mesh keeps the weights of its rest pose.
+The Point Set viewer then shows a **Weight** column (not for bone groups or sections, which need the engine's mesh). When every weight is 0, the set is picked as if it had no weight, so the effect still emits. A Skeletal Mesh keeps the weights of its rest pose.
+
+A weighted set also narrows **Index** picks and **Point Set Count**: index 0 is the first selected point, index 1 the next, and so on, so you can walk through just the chosen part.
+
+On a Skeletal Mesh, **Read Point Attributes** also offers **Bone Indices** and **Bone Weights** (advanced pins): the point's four strongest bones and their skin weights (on a triangle, those of its nearest corner). Other sets read 0.
+
+### One particle per point {#one-particle-per-point}
+
+**Point Set Count** (in the Emission graph) gives the number of points of a Point Set, or of triangles with **Count** set to **Triangles / segments**. Wire it into the **Initial Burst** value and the system spawns exactly one particle per point. A weighted set counts only its selected part; an engine mesh counts 0 until the engine has sent it.
+
+In Spawn, wire **Particle ID** into **Point Set Sample → Index** with **Pick** set to **Vertex**: particle i is born on point i. To pair two sets of different sizes, sample the second set with the same index, **Index mode** **Fit to another set** and **Fit to** the first set: index i becomes ⌊i × (points of this set) ÷ (points of the other)⌋, so the particles spread evenly over the second shape. The `CpuPointSetMorph` sample uses this to morph a sphere into a torus ([Particle Goals](particle-goals.md#morph-between-shapes)).
 
 ### Colour the points
 

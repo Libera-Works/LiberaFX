@@ -398,6 +398,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_po
     uint32_t boneCount, const char* boneNames, uint32_t boneNamesBytes);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_pose(
     LiberaSpawnableHostHandle host, const char* identity, const float* matrices, uint32_t boneCount);
+/* #101 material sections, after set_point_set_mesh: section k covers triangles [first[k], first[k + 1]) (first[0] = 0,
+   sub-meshes in order); names (may be null): sectionCount UTF-8 names, each ending in '\0', namesBytes in all. They
+   select parts of the mesh in Point Set Weight (Sections). A new mesh clears them. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_point_set_mesh_sections(
+    LiberaSpawnableHostHandle host, const char* identity, const uint32_t* first, uint32_t sectionCount,
+    const char* names, uint32_t namesBytes);
 /* Morphs (blend shapes / morph targets, <= 256): set_point_set_mesh_morphs once after the mesh, morphCount blocks
    of vertexCount * 6 floats (position delta, normal delta; host space); set_point_set_mesh_morph_weights gives a
    weight a morph whenever they change. Reads add sum(weight * delta) before skinning. */

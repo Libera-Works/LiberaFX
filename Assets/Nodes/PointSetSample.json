@@ -91,6 +91,54 @@
       "defaultValue": -1
     },
     {
+      "id": "indexMode",
+      "name": "Index mode",
+      "displayNameKey": "PointSet.IndexMode",
+      "type": "string",
+      "defaultValue": "wrap",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "wrap",
+            "name": "Wrap",
+            "displayNameKey": "PointSet.IndexMode.Wrap"
+          },
+          {
+            "value": "clamp",
+            "name": "Clamp",
+            "displayNameKey": "PointSet.IndexMode.Clamp"
+          },
+          {
+            "value": "fit",
+            "name": "Fit to another set",
+            "displayNameKey": "PointSet.IndexMode.Fit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fitTo",
+      "name": "Fit to",
+      "displayNameKey": "PointSet.FitTo",
+      "type": "string",
+      "defaultValue": "",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "",
+            "name": "(none)",
+            "displayNameKey": "PointSet.None"
+          }
+        ]
+      },
+      "enabledWhen": {
+        "parameter": "indexMode",
+        "equals": "fit"
+      }
+    },
+    {
       "id": "stream",
       "name": "Random stream",
       "displayNameKey": "PointSet.Stream",

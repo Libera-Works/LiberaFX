@@ -356,6 +356,20 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Spawn stage. A Point Set can also feed a World Field (tag its output) or a
   Topology Source. Engine and skeletal mesh Point Sets need a connected engine
   that supplies the mesh; procedural ones work anywhere.
+- Part of a shape: **Point Set Weight** (`PointSetWeight`) `attribute` =
+  a channel (with `lane`, `low`, `high`), `Bones` (Skeletal Mesh, `bones` =
+  `"Hand_L*, Spine"`) or `Sections` (material slots of an Engine/Skeletal
+  Mesh or Procedural Model, `sections` = `"Visor, Body*, #1"`). A weighted set
+  counts and indexes only its selected part.
+- One particle per point / morph (#101): **Point Set Count**
+  (`PointSetCount`, Emission graph, `pointSet`, `domain` vertex|surface) into
+  the Initial Burst value; in Spawn, Particle ID → Point Set Sample `index`
+  (`domain` vertex). For a second set of another size use `indexMode` = fit
+  and `fitTo` = the first set (also wrap | clamp), Read Position → Particle
+  Stage Output `target`, and Arrive in Update. GPU: `pointSetCount("Set:points")`
+  and `floor(particleId * countB / countA)` by hand. Read Point Attributes has
+  BoneIndices / BoneWeights (Skeletal Mesh; GPU `pointSetRead("BoneIndices", l)`).
+  Samples: `CpuPointSetMorph`, `GpuPointSetMorph`.
 - To emit along a curve: use a **Procedural Spline** as the Point Set's source
   (`knots` is a JSON list of `{"position":[x,y,z]}`, Catmull-Rom by default;
   `closed` loops it). Surface sampling spreads particles evenly by length;

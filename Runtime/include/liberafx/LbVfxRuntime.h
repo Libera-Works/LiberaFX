@@ -87,6 +87,9 @@ struct CustomNodeInvocation final {
     double realFrameDelta = 0;
     // #109: the live quality tier of the owning instance (never null during evaluation).
     const HostQualitySnapshot* quality = nullptr;
+    // #101: the scope's Point Set pick counts, two a set (points, primitives), as its particle world last saw them.
+    const std::uint32_t* pointSetCounts = nullptr;
+    std::uint32_t pointSetCountSize = 0;
 };
 
 struct CustomNodeBinding final {
@@ -310,6 +313,10 @@ public:
     double realFrameDelta() const noexcept { return realFrameDelta_; }
     Result clearTimeContext() noexcept;
     Result setHostQuality(const HostQualitySnapshot& snapshot) noexcept;
+    // #101 Point Set Count (Emission): the scope's Point Set pick counts, two a set (points, primitives); at most
+    // kMaxPointSetCounts values (the rest are dropped). The particle world publishes them before each evaluation.
+    static constexpr std::uint32_t kMaxPointSetCounts = 128;
+    void setPointSetCounts(const std::uint32_t* counts, std::uint32_t size) noexcept;
     Result enableForceRequests() noexcept;
     Result pendingForceRequest(std::uint8_t& scope) const noexcept;
     Result updateAsync(double time, Enqueue enqueue, void* queueContext) noexcept;
@@ -385,6 +392,8 @@ private:
     std::uint8_t currentPhase_ = 0, pendingPhase_ = 0;
     double phaseStartTime_ = 0, pendingPhaseTime_ = 0;
     HostQualitySnapshot quality_{};
+    std::uint32_t pointSetCounts_[kMaxPointSetCounts]{};
+    std::uint32_t pointSetCountSize_ = 0;
     DeferredSignal* deferredSignals_ = nullptr;
     std::size_t deferredCapacity_ = 0;
     std::size_t deferredCount_ = 0;

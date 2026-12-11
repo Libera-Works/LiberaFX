@@ -244,6 +244,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000002")] = "LifecycleRuntimeNormalizedAge",
         [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000050")] = "Scalability",
         [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000051")] = "QualityTier",
+        [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000052")] = "PointSetCount",
         [Guid.Parse("eb710a39-f520-4c02-9140-ec1100000002")] = "OnStart",
         [Guid.Parse("eb710a39-f520-4c02-9140-ec1100000003")] = "SpawnOutputVector3",
         [Guid.Parse("eb710a39-f520-4c02-9140-ec1100000004")] = "SpawnOutputFloat",
@@ -798,7 +799,7 @@ public sealed record GraphNodeDefinition(
             if (parameter.EnabledWhen is not { } condition) continue;
             var dependency = parameters.FirstOrDefault(item => item.Id == condition.Parameter);
             if (dependency is null || dependency.Id == parameter.Id ||
-                !NodeParameter.IsValidValue(dependency.Type, condition.Expected))
+                !condition.Values.Any() || !condition.Values.All(value => NodeParameter.IsValidValue(dependency.Type, value)))
                 throw new InvalidDataException("Invalid parameter enable condition.");
         }
         if (node.TypeId == Guid.Parse("8f4bc759-b775-41ab-a7da-2ac5c17e29ed") &&

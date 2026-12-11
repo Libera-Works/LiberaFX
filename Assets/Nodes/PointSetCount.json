@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4a94e882-39e8-4efb-92c7-180000000052",
+  "namespace": "LiberaFx",
+  "kind": "PointSetCount",
+  "name": "Point Set Count",
+  "displayNameKey": "PointSet.Node.Count",
+  "descriptionKey": "PointSet.Help.Count",
+  "group": "Emitters",
+  "groupNameKey": "Editor.NodeGroup.Emitters",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "emission": "usable", "cpuRender": "unusable", "gpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
+  "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
+  "inputPorts": [],
+  "outputPorts": [{ "id": "value", "name": "Count", "displayNameKey": "PointSet.Count", "portType": "Float", "category": "Parameter" }],
+  "parameters": [
+    {
+      "id": "pointSet",
+      "name": "Point Set",
+      "displayNameKey": "PointSet.PointSet",
+      "type": "string",
+      "defaultValue": "",
+      "editor": { "kind": "choices", "choices": [{ "value": "", "name": "(none)", "displayNameKey": "PointSet.None" }] }
+    },
+    {
+      "id": "domain",
+      "name": "Count",
+      "displayNameKey": "PointSet.CountOf",
+      "type": "string",
+      "defaultValue": "vertex",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "vertex", "name": "Points", "displayNameKey": "PointSet.CountOf.Points" },
+          { "value": "surface", "name": "Triangles / segments", "displayNameKey": "PointSet.CountOf.Primitives" }
+        ]
+      }
+    },
+    { "id": "set", "name": "Set index", "type": "float", "defaultValue": -1, "hidden": true }
+  ]
+}

@@ -106,6 +106,17 @@ auto evaluateQualityTier(CustomNodeInvocation& call) noexcept -> Result
     return Result::Ok;
 }
 
+// #101 Point Set Count (Emission): inputs[0] = the set's index in the scope's table, inputs[1] = domain (0 points,
+// 1 primitives); the compiler bakes both. A set the world has not published yet counts 0.
+auto evaluatePointSetCount(CustomNodeInvocation& call) noexcept -> Result
+{
+    const auto set = call.inputs[0], domain = call.inputs[1];
+    if (!std::isfinite(set) || !std::isfinite(domain) || set < 0 || domain < 0 || domain > 1) return Result::InvalidArgument;
+    const auto slot = static_cast<std::uint64_t>(set) * 2 + static_cast<std::uint64_t>(domain);
+    call.outputs[0] = call.pointSetCounts && slot < call.pointSetCountSize ? static_cast<double>(call.pointSetCounts[slot]) : 0.0;
+    return Result::Ok;
+}
+
 auto makeQualityDescriptor(std::uint8_t suffix, std::uint8_t inputs, CustomNodeFunction function) noexcept -> CustomNodeDescriptor
 {
     auto descriptor = CustomNodeDescriptor{};
@@ -119,6 +130,7 @@ auto makeQualityDescriptor(std::uint8_t suffix, std::uint8_t inputs, CustomNodeF
         descriptor.inputWidths[0] = 4;
         descriptor.inputWidths[1] = 1;
     }
+    if (inputs == 1) descriptor.inputWidths[0] = 4;
     descriptor.outputWidth = 1;
     descriptor.function = function;
     return descriptor;
@@ -147,7 +159,8 @@ auto qualityNodeDescriptors() noexcept -> const QualityNodeDescriptors&
 {
     static const auto descriptors = QualityNodeDescriptors{
         builtin_time_detail::makeQualityDescriptor(0x50, 2, builtin_time_detail::evaluateScalability),
-        builtin_time_detail::makeQualityDescriptor(0x51, 0, builtin_time_detail::evaluateQualityTier)};
+        builtin_time_detail::makeQualityDescriptor(0x51, 0, builtin_time_detail::evaluateQualityTier),
+        builtin_time_detail::makeQualityDescriptor(0x52, 1, builtin_time_detail::evaluatePointSetCount)};
     return descriptors;
 }
 } // namespace liberafx::builtin_node_detail

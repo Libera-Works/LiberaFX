@@ -7,8 +7,9 @@ public enum GpuBackendInput { RegisterPackets, GeneratedShader }
 public sealed class GpuBackendCapabilities
 {
     private const ulong Budget = 256UL * 1024 * 1024;
+    // Ease (48) is in the shared interpreter (GpuInterpreterCore.lsl) for every engine; Arrive lowers to it (#99).
     private static readonly GpuInstructionOpcode[] V1Operations =
-        Enum.GetValues<GpuInstructionOpcode>().Where(opcode => (uint)opcode <= 43).ToArray();
+        Enum.GetValues<GpuInstructionOpcode>().Where(opcode => (uint)opcode <= 43).Append(GpuInstructionOpcode.Ease).ToArray();
 
     // Fields (#82) are implemented on Unreal first; Unity and Godot report them as unsupported.
     public static GpuBackendCapabilities Unreal { get; } = new("unreal-lgpk", GpuBackendInput.RegisterPackets, 1,

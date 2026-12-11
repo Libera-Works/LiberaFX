@@ -109,12 +109,39 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
+auto matchesName(const std::vector<std::string>& patterns, const std::string& name) noexcept -> bool {
+    for (const auto& pattern : patterns) {
+        const auto prefix = !pattern.empty() && pattern.back() == '*';
+        if (prefix ? name.size() >= pattern.size() - 1 && name.compare(0, pattern.size() - 1, pattern, 0, pattern.size() - 1) == 0
+                   : name == pattern) return true;
+    }
+    return false;
+}
+
+auto PointSet::setSections(const std::uint32_t* first, std::uint32_t count, const std::vector<std::string>& names) noexcept -> Result {
+    const auto primitives = static_cast<std::uint32_t>(geometry_->triangles.size());
+    if ((count && !first) || count > kMaxSections || (!names.empty() && names.size() != count) || (count && first[0] != 0))
+        return Result::InvalidArgument;
+    for (auto k = 1u; k < count; ++k)
+        if (first[k] < first[k - 1] || first[k] > primitives) return Result::InvalidArgument;
+    try {
+        auto candidate = std::make_shared<Geometry>(*geometry_);
+        candidate->sectionFirst.assign(first, first + count);
+        candidate->sectionNames = names;
+        candidate->sectionNames.resize(count);
+        geometry_ = std::move(candidate);
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
 auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
     const auto& g = *geometry_;
     const auto bones = weighting.attribute == kBoneWeight;
+    const auto sections = weighting.attribute == kSectionWeight;
     const auto segments = g.lines || g.curve; // primitives (a, b, b)
-    if ((!bones && (weighting.attribute >= g.columns.size() || weighting.lane >= g.columns[weighting.attribute].width)) ||
-        (bones && weighting.bones.empty()) ||
+    if ((!bones && !sections && (weighting.attribute >= g.columns.size() || weighting.lane >= g.columns[weighting.attribute].width)) ||
+        ((bones || sections) && weighting.names.empty()) ||
         !std::isfinite(weighting.low) || !std::isfinite(weighting.high) || weighting.high < weighting.low)
         return Result::InvalidArgument;
     // Bone groups need the skin and its names; until the engine gives them the set picks unweighted.
@@ -124,38 +151,55 @@ auto PointSet::weight(const Weighting& weighting) noexcept -> Result {
         std::vector<char> grouped;
         if (bones) {
             grouped.resize(g.boneCount);
-            for (auto bone = std::size_t{}; bone < g.boneCount; ++bone)
-                for (const auto& pattern : weighting.bones) {
-                    const auto& name = g.boneNames[bone];
-                    const auto prefix = !pattern.empty() && pattern.back() == '*';
-                    if (prefix ? name.compare(0, pattern.size() - 1, pattern, 0, pattern.size() - 1) == 0 &&
-                                     name.size() >= pattern.size() - 1
-                               : name == pattern) { grouped[bone] = 1; break; }
-                }
+            for (auto bone = std::size_t{}; bone < g.boneCount; ++bone) grouped[bone] = matchesName(weighting.names, g.boneNames[bone]);
         }
-        const auto* column = bones ? nullptr : &g.columns[weighting.attribute];
+        // Sections: a selected flag a primitive, from the section names ("#k" = section k).
+        std::vector<char> chosen;
+        if (sections) {
+            const auto sectionCount = this->sectionCount();
+            std::vector<char> picked(sectionCount);
+            for (auto k = 0u; k < sectionCount; ++k) {
+                const auto name = g.sectionNames.empty() ? std::string{} : g.sectionNames[k];
+                picked[k] = matchesName(weighting.names, name) || matchesName(weighting.names, "#" + std::to_string(k));
+            }
+            chosen.resize(g.triangles.size());
+            for (auto k = 0u; k < sectionCount; ++k) {
+                const auto begin = g.sectionFirst.empty() ? 0u : g.sectionFirst[k];
+                const auto end = k + 1 < g.sectionFirst.size() ? g.sectionFirst[k + 1] : static_cast<std::uint32_t>(g.triangles.size());
+                for (auto t = begin; t < end && t < chosen.size(); ++t) chosen[t] = picked[k];
+            }
+        }
+        const auto* column = bones || sections ? nullptr : &g.columns[weighting.attribute];
         std::vector<double> point(g.points);
+        if (sections)
+            for (auto t = std::size_t{}; t < g.triangles.size(); ++t)
+                if (chosen[t]) for (const auto corner : g.triangles[t]) point[corner] = 1;
         for (auto i = std::size_t{}; i < g.points; ++i) {
             double value = 0;
-            if (bones)
+            if (sections) value = point[i];
+            else if (bones)
                 for (auto lane = 0u; lane < 4; ++lane)
                     value += grouped[g.bones[i * 4 + lane]] ? g.weights[i * 4 + lane] : 0.0f;
             else value = (colors_ && weighting.attribute == static_cast<std::uint32_t>(Attribute::Color) ? *colors_ : column->values)
                 [i * column->width + weighting.lane];
-            point[i] = weighting.high == weighting.low ? (value >= weighting.low ? 1.0 : 0.0)
-                                                       : std::clamp((value - weighting.low) / (double(weighting.high) - weighting.low), 0.0, 1.0);
+            if (!sections)
+                point[i] = weighting.high == weighting.low ? (value >= weighting.low ? 1.0 : 0.0)
+                                                           : std::clamp((value - weighting.low) / (double(weighting.high) - weighting.low), 0.0, 1.0);
             weights->points += point[i];
             weights->pointEnd.push_back(weights->points);
+            if (point[i] > 0) weights->pointPicks.push_back(static_cast<std::uint32_t>(i));
         }
         weights->primitiveEnd.reserve(g.triangles.size());
         for (auto t = std::size_t{}; t < g.triangles.size(); ++t) {
             const auto& triangle = g.triangles[t];
             const auto area = g.areaEnd[t] - (t ? g.areaEnd[t - 1] : 0.0);
             // A segment (a, b, b) weighs its two ends equally.
-            const auto mean = segments ? (point[triangle[0]] + point[triangle[1]]) / 2
-                                      : (point[triangle[0]] + point[triangle[1]] + point[triangle[2]]) / 3;
+            const auto mean = sections ? (chosen[t] ? 1.0 : 0.0)
+                              : segments ? (point[triangle[0]] + point[triangle[1]]) / 2
+                                         : (point[triangle[0]] + point[triangle[1]] + point[triangle[2]]) / 3;
             weights->primitives += area * mean;
             weights->primitiveEnd.push_back(weights->primitives);
+            if (mean > 0) weights->primitivePicks.push_back(static_cast<std::uint32_t>(t));
         }
         weights_ = std::move(weights);
         ++revision_;
@@ -316,8 +360,16 @@ auto PointSet::count(Domain domain) const noexcept -> std::uint32_t {
     return domain == Domain::Point ? geometry_->points : static_cast<std::uint32_t>(geometry_->triangles.size());
 }
 
+auto PointSet::pickCount(Domain domain) const noexcept -> std::uint32_t {
+    if (weights_) {
+        const auto& picks = domain == Domain::Point ? weights_->pointPicks : weights_->primitivePicks;
+        if (!picks.empty()) return static_cast<std::uint32_t>(picks.size());
+    }
+    return count(domain);
+}
+
 auto PointSet::width(std::uint32_t attribute) const noexcept -> std::uint32_t {
-    if (isUserColumn(attribute)) return 4;
+    if (isUserColumn(attribute) || attribute == kBoneIndicesAttribute || attribute == kBoneWeightsAttribute) return 4;
     if (attribute >= static_cast<std::uint32_t>(CurveAttribute::Binormal)) return curveAttributeWidth(attribute);
     return attribute < geometry_->columns.size() ? geometry_->columns[attribute].width : 0;
 }
@@ -335,12 +387,17 @@ auto PointSet::sample(std::uint32_t set, Domain domain, double index, double r0,
         const auto target = std::min(r0 * sum, std::nextafter(sum, 0.0));
         return static_cast<std::uint32_t>(std::upper_bound(ends.begin(), ends.end(), target) - ends.begin());
     };
+    // A weighted set numbers only its elements above weight 0 (#101), so index i is the i-th of the selected part.
+    auto byIndex = [&](const std::vector<std::uint32_t>* picks) {
+        const auto wrapped = [&](std::uint32_t n) { return static_cast<std::uint32_t>(std::fmod(std::floor(index), n)); };
+        return picks && !picks->empty() ? (*picks)[wrapped(static_cast<std::uint32_t>(picks->size()))] : wrapped(total);
+    };
     if (domain == Domain::Point) {
-        if (picked) result.index = static_cast<std::uint32_t>(std::fmod(std::floor(index), total));
+        if (picked) result.index = byIndex(weights_ ? &weights_->pointPicks : nullptr);
         else if (weights_ && weights_->points > 0) result.index = pick(weights_->pointEnd, weights_->points);
         else result.index = std::min(static_cast<std::uint32_t>(r0 * total), total - 1);
     } else {
-        if (picked) result.index = static_cast<std::uint32_t>(std::fmod(std::floor(index), total));
+        if (picked) result.index = byIndex(weights_ ? &weights_->primitivePicks : nullptr);
         else if (weights_ && weights_->primitives > 0) result.index = pick(weights_->primitiveEnd, weights_->primitives);
         else {
             const auto area = geometry_->area;
@@ -362,6 +419,21 @@ auto PointSet::sample(std::uint32_t set, Domain domain, double index, double r0,
 auto PointSet::read(const Location& location, std::uint32_t attribute, double* output) const noexcept -> Result {
     const auto& g = *geometry_;
     if (output && isUserColumn(attribute)) return readUser(location, attribute - kUserColumnBase, output);
+    if (output && (attribute == kBoneIndicesAttribute || attribute == kBoneWeightsAttribute)) {
+        std::fill_n(output, 4, 0.0);
+        if (!skinned() || location.index >= count(location.domain)) return Result::Ok;
+        auto point = location.index;
+        if (location.domain == Domain::Primitive) {
+            if (!std::isfinite(location.u) || !std::isfinite(location.v)) return Result::NonFinite;
+            const auto& triangle = g.triangles[location.index];
+            const double weights[3] = {1.0 - location.u - location.v, location.u, location.v};
+            const auto corner = weights[1] > weights[0] && weights[1] >= weights[2] ? 1 : weights[2] > weights[0] ? 2 : 0;
+            point = triangle[corner];
+        }
+        for (auto lane = 0u; lane < 4; ++lane)
+            output[lane] = attribute == kBoneIndicesAttribute ? double(g.bones[std::size_t{point} * 4 + lane]) : double(g.weights[std::size_t{point} * 4 + lane]);
+        return Result::Ok;
+    }
     if (output && attribute >= static_cast<std::uint32_t>(CurveAttribute::Binormal)) return readCurve(location, attribute, output);
     if (!output || attribute >= g.columns.size()) return Result::InvalidArgument;
     const auto width = g.columns[attribute].width;
@@ -479,6 +551,19 @@ void PointSet::appendGpu(std::vector<std::uint32_t>& out, std::uint32_t block, s
             if ((*user_)[column].empty()) continue;
             out[table + column] = offset();
             for (const auto value : (*user_)[column]) out.push_back(bits(value));
+        }
+    }
+    if (weights_ && (!weights_->pointPicks.empty() || !weights_->primitivePicks.empty())) {
+        // #101 pick lists: [point list, primitive list] offsets, each list a count then the indices (0 = none).
+        header[25] = offset();
+        const auto table = out.size();
+        out.resize(out.size() + 2);
+        const std::vector<std::uint32_t>* lists[] = {&weights_->pointPicks, &weights_->primitivePicks};
+        for (auto list = 0u; list < 2; ++list) {
+            if (lists[list]->empty()) continue;
+            out[table + list] = offset();
+            out.push_back(static_cast<std::uint32_t>(lists[list]->size()));
+            out.insert(out.end(), lists[list]->begin(), lists[list]->end());
         }
     }
     if (weights_ && weights_->points > 0) {

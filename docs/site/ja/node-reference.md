@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 367 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 368 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -52,7 +52,7 @@ title: 標準ノード図鑑
 - [描画とパーティクル](#category-visuals)
   - [描画 (8)](#family-14)
   - [リボン (2)](#family-group-ribbon)
-  - [Emitter (11)](#family-group-emitters)
+  - [Emitter (12)](#family-group-emitters)
   - [CPU パーティクル (61)](#family-group-cpu-particles)
   - [GPU (7)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
@@ -2760,6 +2760,18 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 毎秒の生成数 `rate` (`float`): `30`
 
+<span id="node-pointsetcount"></span>
+#### Point Set Count
+
+`PointSetCount` — Point Set の点（または三角形）の数です。Emission グラフで使います。Burst の値につなぐと、点 1 つにつき粒が 1 つ生まれます。重みをつけた集合（Point Set Weight）は、選んだ部分だけを数えます。エンジンのメッシュは、エンジンがメッシュを送ってから数えるので、それまでは 0 です。
+
+- **入力:** なし
+- **出力:** 数 `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ
+- **設定と既定値:**
+  - Point Set `pointSet` (`string`): `""`
+  - 数える要素 `domain` (`string`): `"vertex"`
+
 <span id="node-pointsetcurvefollow"></span>
 #### Follow Curve
 
@@ -2806,7 +2818,7 @@ title: 標準ノード図鑑
 `PointSetRead` — Location にある Point Set のアトリビュート（位置・法線・UV0・色。接線・UV1・従法線・スケールは詳細の中）を読みます。三角形の上では角の値を混ぜるので、モデルが動いてもパーティクルは表面に乗ったままです。曲線では法線・従法線・接線がフレームで、UV0 は（全体の u, 区間の u）、UV1 は（始点からの長さ, ロール）、スケールは Knot のスケールです。位置はモデル自身の空間なので、Emitter Input の行列で動かします。
 
 - **入力:** Location `location`: `Location`
-- **出力:** 位置 `Position`: `FloatX3`, 法線 `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, 色 `Color`: `Color`, 接線 `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, 従法線 `Binormal`: `FloatX3`, スケール `Scale`: `FloatX3`
+- **出力:** 位置 `Position`: `FloatX3`, 法線 `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, 色 `Color`: `Color`, 接線 `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, 従法線 `Binormal`: `FloatX3`, スケール `Scale`: `FloatX3`, ボーン番号 `BoneIndices`: `FloatX4`, ボーンの重み `BoneWeights`: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-pointsetreadattribute"></span>
@@ -2824,7 +2836,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetsample"></span>
 #### Point Set Sample
 
-`PointSetSample` — パーティクルごとに Point Set の中の場所を 1 つ選び、Location として出力します。表面は三角形を面積に比例して選び、その上の点を一様に選びます（曲線では区間を長さに比例して選びます）。頂点は頂点を選びます。インデックスを 0 以上にすると、乱数ではなくその三角形か頂点を選びます。乱数の系列が同じなら、Spawn と Update で同じ場所になります。曲線の Point Set では、曲線（u の位置）はインデックスで渡した全体の u（長さで 0 が始点、1 が終点）に置きます。曲線スイープはエフェクト時間でスイープの秒数をかけて曲線を進みます。曲線に等間隔は、1 ステップで発生したパーティクルを曲線に均等に並べます。Location は Read Point Attributes につなぐか、Particle Stage Output ▸ Location に保存して、あとで読み直せます。
+`PointSetSample` — パーティクルごとに Point Set の中の場所を 1 つ選び、Location として出力します。表面は三角形を面積に比例して選び、その上の点を一様に選びます（曲線では区間を長さに比例して選びます）。頂点は頂点を選びます。インデックスを 0 以上にすると、乱数ではなくその三角形か頂点を選びます。乱数の系列が同じなら、Spawn と Update で同じ場所になります。曲線の Point Set では、曲線（u の位置）はインデックスで渡した全体の u（長さで 0 が始点、1 が終点）に置きます。曲線スイープはエフェクト時間でスイープの秒数をかけて曲線を進みます。曲線に等間隔は、1 ステップで発生したパーティクルを曲線に均等に並べます。Location は Read Point Attributes につなぐか、Particle Stage Output ▸ Location に保存して、あとで読み直せます。 番号の扱い（Index を指定したとき）: 折り返すは、最後の要素の次に最初へ戻ります。最後で止めるは、最後の要素のままです。別の集合に合わせるは、「合わせる集合」の要素の並びに合わせて、この集合の上に番号を引き伸ばします（番号 × この集合の数 ÷ 合わせる集合の数）。500 点の形の粒 i が、2000 点の形の対応する点を見つけられます。モーフに使います: 集合 A で Index = Particle ID として生まれ、同じ Index と「合わせる集合 = A」で集合 B から Target を書きます。
 
 - **入力:** インデックス `index`: `Float`
 - **出力:** Location `location`: `Location`
@@ -2833,6 +2845,8 @@ title: 標準ノード図鑑
   - Point Set `pointSet` (`string`): `""`
   - 選び方 `domain` (`string`): `"surface"`
   - インデックス `index` (`float`): `-1`
+  - 番号の扱い `indexMode` (`string`): `"wrap"`
+  - 合わせる集合 `fitTo` (`string`): `""`
   - 乱数の系列 `stream` (`int`): `0`
   - スイープの秒数 `duration` (`float`): `1`
 
@@ -3552,7 +3566,7 @@ title: 標準ノード図鑑
 
 `GpuParticle` — 対応バックエンド向けの GPU パーティクルを構成します。エンジンの対応範囲を確認してください。
 
-- **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, Emitter の行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`
+- **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, Emitter の行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`, 不連続: Happened（起きた） `discontinuityHappened`: `Float`, 不連続: Kind（種類） `discontinuityKind`: `Float`, 不連続: Distance（距離） `discontinuityDistance`: `Float`, 不連続: Offset（移動量） `discontinuityOffset`: `FloatX3`, 不連続: Delta Matrix（差分行列） `discontinuityDelta`: `Matrix`
 - **出力:** なし
 - **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
@@ -4094,7 +4108,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetweight"></span>
 #### Point Set Weight
 
-`PointSetWeight` — 点ごとに選ばれやすさを変えます。各点の重みは、選んだアトリビュートのチャンネルを Low で 0、High で 1 に変換した値です。三角形の重みは、面積 × 3 つの角の重みの平均です。Low と High を同じ値にするとマスクになり、その値以上の点だけから出ます。例: Procedural Model → Point Set Weight（色・R・0.5・0.5）→ Point Set Output で、赤い部分だけから出ます。すべての重みが 0 のときは、重みなしと同じに選びます。Skeletal Mesh では基本ポーズの値で重みを決めます。 ボーン（Skeletal Mesh のみ）: 指定したボーンへのスキンウェイトが重みになります。たとえば Hand_L* で、キャラクターの一部分から出せます。
+`PointSetWeight` — 点ごとに選ばれやすさを変えます。各点の重みは、選んだアトリビュートのチャンネルを Low で 0、High で 1 に変換した値です。三角形の重みは、面積 × 3 つの角の重みの平均です。Low と High を同じ値にするとマスクになり、その値以上の点だけから出ます。例: Procedural Model → Point Set Weight（色・R・0.5・0.5）→ Point Set Output で、赤い部分だけから出ます。すべての重みが 0 のときは、重みなしと同じに選びます。Skeletal Mesh では基本ポーズの値で重みを決めます。 ボーン（Skeletal Mesh のみ）: 指定したボーンへのスキンウェイトが重みになります。たとえば Hand_L* で、キャラクターの一部分から出せます。 セクション（マテリアルスロットを持つメッシュ）: 指定したセクションの三角形の重みが 1、それ以外が 0 になります。たとえばヘルメットのバイザーだけから出せます（Visor、または 2 番目のセクションなら #1）。番号で拾うときは、選んだ部分だけを順に数えます。
 
 - **入力:** ソース `value`: `Model`
 - **出力:** 点 `points`: `Model`
@@ -4103,6 +4117,7 @@ title: 標準ノード図鑑
   - アトリビュート `attribute` (`string`): `"Color"`
   - チャンネル `lane` (`string`): `"x"`
   - ボーン（カンマ区切り。名前* で前方一致） `bones` (`string`): `""`
+  - セクション（カンマ区切り。名前* で前方一致、#0 で番号） `sections` (`string`): `""`
   - Low（重み 0） `low` (`float`): `0`
   - High（重み 1） `high` (`float`): `1`
 
@@ -4259,7 +4274,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Target `target`: `FloatX3`, Axis `axis`: `FloatX3`, Twist `twist`: `Float`
 - **出力:** Normal `normal`: `FloatX3`, Width Direction（幅の向き） `side`: `FloatX3`
-- **使える場所:** CPU Render Graph
+- **使える場所:** CPU Render Graph、GPU Render Graph
 - **設定と既定値:**
   - 向ける先 `mode` (`RibbonFacingMode`): カメラ (0) — 選択肢: カメラ / 対象の位置 / 固定の軸
   - Target `target` (`vector3`): `[0, 0, 0]`

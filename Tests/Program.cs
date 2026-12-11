@@ -336,6 +336,12 @@ internal static class Program
             LiberaFx.Tests.PointSetGpuTests.Run();
             return;
         }
+        if (args is ["--point-set-morph"])
+        {
+            InitializeIsolatedUi();
+            PointSetMorphTests.Run();
+            return;
+        }
         if (args is ["--point-set-viewer"])
         {
             InitializeIsolatedUi();

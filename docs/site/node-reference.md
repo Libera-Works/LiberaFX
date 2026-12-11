@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 367 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 368 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -52,7 +52,7 @@ This reference covers 367 built-in authoring definitions. Some typed variants ar
 - [Rendering and particles](#category-visuals)
   - [Rendering (8)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
-  - [Emitters (11)](#family-group-emitters)
+  - [Emitters (12)](#family-group-emitters)
   - [CPU Particles (61)](#family-group-cpu-particles)
   - [GPU (7)](#family-2)
 - [Authoring and preview](#category-tools)
@@ -2760,6 +2760,18 @@ This reference covers 367 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Particles / second `rate` (`float`): `30`
 
+<span id="node-pointsetcount"></span>
+#### Point Set Count
+
+`PointSetCount` — The number of points (or triangles) in a Point Set, for Emission graphs: wire it into a Burst's value to spawn one particle per point. A weighted set (Point Set Weight) counts only its selected part. Engine meshes count once the engine has sent the mesh, so their count is 0 until then.
+
+- **Inputs:** None
+- **Outputs:** Count `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage
+- **Settings and defaults:**
+  - Point Set `pointSet` (`string`): `""`
+  - Count `domain` (`string`): `"vertex"`
+
 <span id="node-pointsetcurvefollow"></span>
 #### Follow Curve
 
@@ -2806,7 +2818,7 @@ This reference covers 367 built-in authoring definitions. Some typed variants ar
 `PointSetRead` — Reads the attributes of a Point Set at a Location: Position, Normal, UV0 and Color (Tangent, UV1, Binormal and Scale under advanced). On a triangle they are blended from its corners, so a particle stays on the surface while the model animates. On a curve, Normal, Binormal and Tangent are its frame, UV0 is (global u, segment u), UV1 is (length so far, roll) and Scale the knots' scale. Positions are in the model's own space; move them with the Emitter Input matrix.
 
 - **Inputs:** Location `location`: `Location`
-- **Outputs:** Position `Position`: `FloatX3`, Normal `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, Color `Color`: `Color`, Tangent `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, Binormal `Binormal`: `FloatX3`, Scale `Scale`: `FloatX3`
+- **Outputs:** Position `Position`: `FloatX3`, Normal `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, Color `Color`: `Color`, Tangent `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, Binormal `Binormal`: `FloatX3`, Scale `Scale`: `FloatX3`, Bone Indices `BoneIndices`: `FloatX4`, Bone Weights `BoneWeights`: `FloatX4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-pointsetreadattribute"></span>
@@ -2824,7 +2836,7 @@ This reference covers 367 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetsample"></span>
 #### Point Set Sample
 
-`PointSetSample` — Picks a place in a Point Set for each particle and outputs it as a Location. Surface picks a triangle by its area and a uniform point on it (on a curve, a segment by its length); Vertex picks a vertex. Index (0 or more) picks that triangle or vertex instead of a random one. The same Random stream gives a particle the same place in Spawn and Update. On a curve Point Set, Curve (at u) places the particle at the global u given by Index (0 start, 1 end, by length); Curve sweep moves along the curve over Sweep seconds of effect time; Curve uniform spreads the particles spawned in one step evenly along it. Connect the Location to Read Point Attributes, or store it with Particle Stage Output ▸ Location to read it again later.
+`PointSetSample` — Picks a place in a Point Set for each particle and outputs it as a Location. Surface picks a triangle by its area and a uniform point on it (on a curve, a segment by its length); Vertex picks a vertex. Index (0 or more) picks that triangle or vertex instead of a random one. The same Random stream gives a particle the same place in Spawn and Update. On a curve Point Set, Curve (at u) places the particle at the global u given by Index (0 start, 1 end, by length); Curve sweep moves along the curve over Sweep seconds of effect time; Curve uniform spreads the particles spawned in one step evenly along it. Connect the Location to Read Point Attributes, or store it with Particle Stage Output ▸ Location to read it again later. Index mode (when an Index is given): Wrap starts again from the first element after the last; Clamp stays on the last; Fit spreads the index over this set as Fit to's elements spread over theirs (index × count of this set ÷ count of Fit to), so particle i of a shape with 500 points finds its partner on a shape with 2000. Use it to morph: spawn on set A with Index = Particle ID, and write the Target from set B with the same Index and Fit to = A.
 
 - **Inputs:** Index `index`: `Float`
 - **Outputs:** Location `location`: `Location`
@@ -2833,6 +2845,8 @@ This reference covers 367 built-in authoring definitions. Some typed variants ar
   - Point Set `pointSet` (`string`): `""`
   - Pick `domain` (`string`): `"surface"`
   - Index `index` (`float`): `-1`
+  - Index mode `indexMode` (`string`): `"wrap"`
+  - Fit to `fitTo` (`string`): `""`
   - Random stream `stream` (`int`): `0`
   - Sweep seconds `duration` (`float`): `1`
 
@@ -3552,7 +3566,7 @@ This reference covers 367 built-in authoring definitions. Some typed variants ar
 
 `GpuParticle` — Author GPU particle work for a supported backend; consult the engine compatibility guide.
 
-- **Inputs:** Emitter Position (default) `emitterPosition`: `FloatX3`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`
+- **Inputs:** Emitter Position (default) `emitterPosition`: `FloatX3`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`, Discontinuity: Happened `discontinuityHappened`: `Float`, Discontinuity: Kind `discontinuityKind`: `Float`, Discontinuity: Distance `discontinuityDistance`: `Float`, Discontinuity: Offset `discontinuityOffset`: `FloatX3`, Discontinuity: Delta Matrix `discontinuityDelta`: `Matrix`
 - **Outputs:** None
 - **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
@@ -4094,7 +4108,7 @@ This reference covers 367 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetweight"></span>
 #### Point Set Weight
 
-`PointSetWeight` — Makes some points more likely to be picked than others. Each point's weight is the chosen attribute channel mapped from Low (weight 0) to High (weight 1); a triangle weighs its area times the mean weight of its corners. Set Low and High to the same value for a mask: points at or above it emit, the rest do not. Example: Procedural Model → Point Set Weight (Color, R, 0.5, 0.5) → Point Set Output, so only the red part emits. When every weight is 0, the set is picked as if unweighted. Weights use the rest pose of a Skeletal Mesh. Bones (Skeletal Mesh only): the weight is each point's skin weight on the named bones, for example Hand_L*, so particles come from one part of a character.
+`PointSetWeight` — Makes some points more likely to be picked than others. Each point's weight is the chosen attribute channel mapped from Low (weight 0) to High (weight 1); a triangle weighs its area times the mean weight of its corners. Set Low and High to the same value for a mask: points at or above it emit, the rest do not. Example: Procedural Model → Point Set Weight (Color, R, 0.5, 0.5) → Point Set Output, so only the red part emits. When every weight is 0, the set is picked as if unweighted. Weights use the rest pose of a Skeletal Mesh. Bones (Skeletal Mesh only): the weight is each point's skin weight on the named bones, for example Hand_L*, so particles come from one part of a character. Sections (meshes with material slots): triangles in the named sections weigh 1 and the rest 0, so particles come only from, for example, the visor of a helmet (Visor, or #1 for the second section). Index picks count only the selected part, in order.
 
 - **Inputs:** Source `value`: `Model`
 - **Outputs:** Points `points`: `Model`
@@ -4103,6 +4117,7 @@ This reference covers 367 built-in authoring definitions. Some typed variants ar
   - Attribute `attribute` (`string`): `"Color"`
   - Channel `lane` (`string`): `"x"`
   - Bones (comma separated; Name* matches by prefix) `bones` (`string`): `""`
+  - Sections (comma separated; Name* by prefix, #0 by number) `sections` (`string`): `""`
   - Low (weight 0) `low` (`float`): `0`
   - High (weight 1) `high` (`float`): `1`
 
@@ -4259,7 +4274,7 @@ This reference covers 367 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Target `target`: `FloatX3`, Axis `axis`: `FloatX3`, Twist `twist`: `Float`
 - **Outputs:** Normal `normal`: `FloatX3`, Width Direction `side`: `FloatX3`
-- **Usable in:** CPU Render Graph
+- **Usable in:** CPU Render Graph, GPU Render Graph
 - **Settings and defaults:**
   - Face `mode` (`RibbonFacingMode`): Camera (0) — Options: Camera / Target position / Fixed axis
   - Target `target` (`vector3`): `[0, 0, 0]`

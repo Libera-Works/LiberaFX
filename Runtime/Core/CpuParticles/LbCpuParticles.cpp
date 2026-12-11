@@ -389,8 +389,36 @@ auto CpuParticleWorld::systemIdAt(std::size_t index, std::uint8_t out[16]) const
     std::copy_n(impl_->systems[index]->id.data(), 16, out);
     return Result::Ok;
 }
+auto CpuParticleWorld::publishPointSetCounts(Instance& root) noexcept -> Result
+{
+    if (!impl_->hasPointSets)
+    {
+        root.setPointSetCounts(nullptr, 0);
+        return Result::Ok;
+    }
+    auto& library = impl_->pointSets;
+    try
+    {
+        // Engine meshes arrive between steps; refresh at the last time only swaps in new host meshes.
+        if (library.lastTime >= 0)
+            if (const auto result = library.refresh(library.lastTime); result != Result::Ok) return result;
+    }
+    catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+    std::uint32_t counts[Instance::kMaxPointSetCounts]{};
+    auto size = std::uint32_t{};
+    for (const auto& source : library.sources)
+    {
+        if (size + 2 > Instance::kMaxPointSetCounts) break;
+        counts[size++] = source->set ? source->set->pickCount(point_set::Domain::Point) : 0;
+        counts[size++] = source->set ? source->set->pickCount(point_set::Domain::Primitive) : 0;
+    }
+    root.setPointSetCounts(counts, size);
+    return Result::Ok;
+}
+
 auto CpuParticleWorld::prepare(Instance& root) noexcept -> Result
 {
+    if (const auto result = publishPointSetCounts(root); result != Result::Ok) return result;
     for (auto& system : impl_->systems)
     {
         system->pending.swap(system->delivery);
@@ -554,6 +582,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
             else if (impl_->pointSets.gpu && impl_->pointSets.poseRevision != impl_->packedPoseRevision) impl_->patchGpuPoses();
         }
         catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+        if (const auto result = publishPointSetCounts(root); result != Result::Ok) return result;
     }
     if (impl_->lifecycleJournalsEnabled)
     {

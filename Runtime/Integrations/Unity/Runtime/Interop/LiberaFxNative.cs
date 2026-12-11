@@ -267,6 +267,20 @@ namespace LiberaFx.Unity
                             names.Length == 0 ? null : namesPointer, (uint)names.Length);
                 }
 
+                // Sections (#101): the first triangle of each section (material slot), with optional names (Point Set Weight Sections).
+                public NativeResult SetPointSetMeshSections(string identity, uint[] first, string[] sectionNames = null)
+                {
+                    if (identity == null || first == null) return NativeResult.InvalidArgument;
+                    var name = System.Text.Encoding.UTF8.GetBytes(identity + "\0");
+                    var names = sectionNames == null || sectionNames.Length != first.Length
+                        ? Array.Empty<byte>() : System.Text.Encoding.UTF8.GetBytes(string.Join("\0", sectionNames) + "\0");
+                    fixed (byte* namePointer = name)
+                    fixed (byte* namesPointer = names)
+                    fixed (uint* firstPointer = first)
+                        return Native.libera_spawnable_host_set_point_set_mesh_sections(Alive, namePointer, firstPointer, (uint)first.Length,
+                            names.Length == 0 ? null : namesPointer, (uint)names.Length);
+                }
+
                 // Morphs (blend shapes): morphCount blocks of vertexCount * 6 floats (position delta, normal delta), then weights.
                 public NativeResult SetPointSetMeshMorphs(string identity, float[] deltas, uint vertexCount, uint morphCount)
                 {
