@@ -55,7 +55,8 @@ public static class ProjectDocumentReader
             WarmupFps = document.WarmupFps > 0 ? document.WarmupFps : WarmupSettings.DefaultFps,
             ResourceIdentities = document.ResourceIdentities,
             TargetEngines = EngineTargets.Normalize(document.TargetEngines),
-            SortGroups = DrawOrder.Normalize(document.SortGroups)
+            SortGroups = DrawOrder.Normalize(document.SortGroups),
+            RenderView = RenderViews.Normalize(document.RenderView)
         };
         WarmupSettings.Validate(graph.WarmupTime, graph.WarmupFps);
         if (document.ResourceIdentities is { } resourceIdentities)

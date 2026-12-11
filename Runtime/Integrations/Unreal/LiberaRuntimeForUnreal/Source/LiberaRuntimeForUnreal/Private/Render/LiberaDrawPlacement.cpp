@@ -5,6 +5,9 @@
 #include "GameFramework/Actor.h"
 #include "LiberaSpawnableComponent.h"
 #include "Render/LiberaRenderTargets.h"
+#include "Misc/ScopeLock.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogLiberaRenderView, Log, All);
 
 namespace
 {
@@ -45,6 +48,26 @@ TArray<int32> LiberaDrawPlacement::ReadSortGroups(const TSharedPtr<FJsonObject>&
         out.Add(Whole(group, TEXT("globalOrder"), MIN_int16, MAX_int16, 0));
     }
     return out;
+}
+
+FString LiberaDrawPlacement::ReadRenderView(const TSharedPtr<FJsonObject>& renderConfiguration)
+{
+    auto name = FString(TEXT("Game"));
+    if (!renderConfiguration || !renderConfiguration->TryGetStringField(TEXT("renderView"), name) || name.IsEmpty())
+        name = TEXT("Game");
+    if (name != TEXT("Game"))
+    {
+        static FCriticalSection lock;
+        static TSet<FString> reported;
+        FScopeLock guard(&lock);
+        if (!reported.Contains(name))
+        {
+            reported.Add(name);
+            UE_LOG(LogLiberaRenderView, Warning,
+                TEXT("Render View '%s' is not drawn by this engine yet; its renderers draw into Game."), *name);
+        }
+    }
+    return name;
 }
 
 bool LiberaDrawPlacement::Read(const TSharedPtr<FJsonObject>& renderer, const TArray<int32>& groups,

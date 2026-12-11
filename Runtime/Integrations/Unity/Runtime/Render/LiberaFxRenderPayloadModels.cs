@@ -24,6 +24,8 @@ namespace LiberaFx.Unity
         public LiberaFxProceduralResourcePayload[] proceduralResources;
         // Draw order (#130): the scope's Sort Groups and their Global Orders (absent: one group, Global Order 0).
         public LiberaFxSortGroupPayload[] sortGroups;
+        // #127: the Render View this scope draws into (absent: Game). Only Game is drawn today.
+        public string renderView;
     }
 
     [Serializable] internal sealed class LiberaFxGpuSpawnRatePayload

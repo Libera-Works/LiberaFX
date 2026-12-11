@@ -95,6 +95,15 @@
         </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.RenderView.Title}" />
+                <TextBox x:Name="RootRenderViewBox" Text="{Binding RootRenderView, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                         IsEnabled="{Binding CanEditRootWarmup}" />
+                <TextBlock Text="{DynamicResource Text.RenderGraph.RenderView.Help}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+            </StackPanel>
+        </Border>
+        <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
+            <StackPanel Spacing="6">
                 <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Resources.TargetEngines}" />
                 <TextBlock Text="{DynamicResource Text.Resources.TargetEnginesHelp}" TextWrapping="Wrap"
                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
@@ -141,6 +150,15 @@
                         <Button Content="120" Command="{Binding SetSpawnableWarmupFpsCommand}" CommandParameter="120" IsEnabled="{Binding CanEditSpawnableWarmup}" />
                     </StackPanel>
                     <TextBlock Text="{Binding SpawnableWarmupSummary}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </StackPanel>
+            </Border>
+            <Border Classes="editor-card" IsVisible="{Binding ShowSpawnableWarmupSettings}">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.RenderView.Title}" />
+                    <TextBox x:Name="SpawnableRenderViewBox" Text="{Binding SpawnableRenderView, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             IsEnabled="{Binding CanEditSpawnableWarmup}" />
+                    <TextBlock Text="{DynamicResource Text.RenderGraph.RenderView.Help}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </StackPanel>
             </Border>
             <Border Classes="editor-card" IsVisible="{Binding HasLiveDebugValues}">

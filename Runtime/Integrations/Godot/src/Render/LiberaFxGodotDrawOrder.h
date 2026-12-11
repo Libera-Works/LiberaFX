@@ -37,6 +37,9 @@ struct Key final {
 // The scope's Sort Groups' Global Orders ("sortGroups" of a render configuration); empty when absent or malformed.
 auto readGroups(const godot::Dictionary& renderConfig) -> std::vector<std::int32_t>;
 auto readGroups(const std::vector<std::uint8_t>& renderConfig) -> std::vector<std::int32_t>;
+// #127: the Render View a scope draws into ("renderView", absent = Game). Only Game is drawn today; another name
+// draws as Game and is logged once per name.
+auto readRenderView(const godot::Dictionary& renderConfig) -> godot::String;
 // A renderer entry's target.order / target.group; absent or malformed values read as 0 (older packages).
 auto read(const godot::Dictionary& renderer, const std::vector<std::int32_t>& groups) -> Key;
 // Sets key.priority from its group (an unknown group draws with Global Order 0).

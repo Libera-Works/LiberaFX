@@ -1,0 +1,65 @@
+using System.Text.Json;
+using Avalonia.Threading;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Project;
+using LiberaFx.ViewModels.Graph;
+
+namespace LiberaFx.Tests;
+
+// #127 step 6 (docs/design/camera-views.md): every package scope names the Render View it draws into (default Game);
+// the effect root and each Spawnable Group store it, the render configuration carries it as "renderView".
+public static partial class DrawOrderTests
+{
+    private static void RenderViewScopes()
+    {
+        string View(byte[] render) => JsonDocument.Parse(render).RootElement.GetProperty(RenderViews.Property).GetString()!;
+        var document = Document(out var debris, out _);
+        var package = SpawnableGroupPackage.Compile(document);
+        Require(View(package.RootRenderConfiguration) == RenderViews.Game &&
+                package.Templates.All(template => View(template.RenderConfiguration) == RenderViews.Game),
+            "Every scope draws into Game by default.");
+
+        Require(RenderViews.Normalize("Game") is null && RenderViews.Normalize(" Close_Up ") == "Close_Up", "Game is stored as null.");
+        foreach (var bad in new[] { "two words", "dash-name", new string('a', RenderViews.MaximumLength + 1) })
+        {
+            var rejected = false;
+            try { RenderViews.Normalize(bad); }
+            catch (InvalidDataException) { rejected = true; }
+            Require(rejected, $"Render View '{bad}' is rejected.");
+        }
+
+        var graph = Workspace(document);
+        graph.SetRootRenderView("Minimap");
+        graph.SetScopeRenderView(debris.Id, "Close_Up");
+        Require(graph.RenderViewScopes().Select(scope => scope.RenderView).SequenceEqual(["Minimap", "Close_Up"]),
+            "The root and a Spawnable Group keep their own Render View.");
+        var edited = graph.CreateSnapshot();
+        Require(!GraphSnapshot.ContentEquals(document, edited), "A Render View edit changes the document.");
+        package = SpawnableGroupPackage.Compile(edited);
+        Require(View(package.RootRenderConfiguration) == "Minimap" &&
+                View(package.Templates.Single(template => template.ContainerId == debris.Id).RenderConfiguration) == "Close_Up",
+            "The package carries each scope's Render View.");
+
+        using var saved = new MemoryStream();
+        new ProjectFileService().SaveAsync(saved, graph).GetAwaiter().GetResult();
+        saved.Position = 0;
+        var loaded = ProjectDocumentReader.LoadAsync(saved).GetAwaiter().GetResult().Graph;
+        Require(loaded.RenderView == "Minimap" &&
+                loaded.Nodes.Single(node => node.Id == debris.Id).ChildGraph!.RenderView == "Close_Up",
+            "Render Views are saved with the document.");
+        Require(graph.History.Undo() && graph.RenderViewScopes()[1].RenderView == RenderViews.Game &&
+                graph.History.Undo() && graph.RenderView == RenderViews.Game, "Render View edits undo one by one.");
+
+        var provider = new ActiveGraphProvider(graph);
+        T Wait<T>(Task<T> task) { Dispatcher.UIThread.RunJobs(); return task.GetAwaiter().GetResult(); }
+        using (var read = JsonDocument.Parse(Wait(Services.Mcp.RenderViewMcpTools.Set(provider, "Overview", debris.Id.ToString()))))
+            Require(read.RootElement[1].GetProperty("renderView").GetString() == "Overview" &&
+                    read.RootElement[0].GetProperty("renderView").GetString() == RenderViews.Game,
+                "libera_render_view_set edits one scope: " + read.RootElement.GetRawText());
+        var failed = false;
+        try { Wait(Services.Mcp.RenderViewMcpTools.Set(provider, "not valid")); }
+        catch (ModelContextProtocol.McpException) { failed = true; }
+        Require(failed && graph.RenderView == RenderViews.Game, "An invalid Render View is an MCP error and changes nothing.");
+    }
+}

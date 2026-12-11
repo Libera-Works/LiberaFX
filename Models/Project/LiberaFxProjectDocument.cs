@@ -31,6 +31,9 @@ public sealed record LiberaFxProjectDocument
     // #130: the effect root's Sort Groups ({name, globalOrder}); missing means one Default group.
     public List<LiberaFx.Models.Graph.SortGroup>? SortGroups { get; init; }
 
+    // #127: the Render View the effect root draws into; missing means Game.
+    public string? RenderView { get; init; }
+
     // #117: what the project needs besides itself (custom nodes, groups, engine assets, tool and format versions).
     public ProjectDependencies? Dependencies { get; init; }
 }

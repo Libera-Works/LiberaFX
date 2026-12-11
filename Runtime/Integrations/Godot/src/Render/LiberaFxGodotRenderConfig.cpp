@@ -128,6 +128,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
     auto config = godot::Dictionary{};
     config = parsed;
     const auto sortGroups = draw_order::readGroups(config); // Global Order per Sort Group (sort-order.md)
+    draw_order::readRenderView(config); // #127: every scope draws into Game today (logs other names once).
     auto type = godot::String{};
     if (!readString(config, "type", type) || type != "render_config") {
         return Result::InvalidBinary;

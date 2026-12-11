@@ -9,8 +9,12 @@
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/string.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 #include <algorithm>
+#include <mutex>
+#include <set>
+#include <string>
 #include <cmath>
 
 namespace liberafx::godot_adapter::draw_order {
@@ -44,6 +48,24 @@ auto readGroups(const godot::Dictionary& renderConfig) -> std::vector<std::int32
         out.push_back(integer(group.get("globalOrder", godot::Variant{}), priorityMin, priorityMax, 0));
     }
     return out;
+}
+
+auto readRenderView(const godot::Dictionary& renderConfig) -> godot::String
+{
+    const auto value = renderConfig.get("renderView", godot::Variant{});
+    auto name = value.get_type() == godot::Variant::STRING ? godot::String(value) : godot::String{};
+    if (name.is_empty()) name = "Game";
+    if (name != "Game")
+    {
+        static std::mutex lock;
+        static std::set<std::string> reported;
+        const auto key = std::string(name.utf8().get_data());
+        const auto guard = std::lock_guard(lock);
+        if (reported.insert(key).second)
+            godot::UtilityFunctions::push_warning("LiberaFX: Render View '", name,
+                "' is not drawn by this engine yet; its renderers draw into Game.");
+    }
+    return name;
 }
 
 auto readGroups(const std::vector<std::uint8_t>& renderConfig) -> std::vector<std::int32_t>

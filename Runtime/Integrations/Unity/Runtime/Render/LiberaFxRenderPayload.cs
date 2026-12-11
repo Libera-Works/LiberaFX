@@ -112,6 +112,7 @@ namespace LiberaFx.Unity
             var renderConfiguration = ParseRender(renderBytes);
             // Draw order (#130): each Sort Group's Global Order, read by every renderer entry's target.group.
             var sortGroups = LiberaFxDrawSort.ReadGroups(renderConfiguration.sortGroups);
+            LiberaFxDrawSort.ReadRenderView(renderConfiguration.renderView); // #127: every scope draws into Game today.
             // Every renderer under a Render Texture target draws into its slot (ValidateRenderTarget, #132).
             foreach (var particle in renderConfiguration.cpuParticles ?? Array.Empty<LiberaFxCpuParticlePayload>())
                 ValidateRenderTarget(particle?.target);

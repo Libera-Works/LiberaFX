@@ -15,7 +15,7 @@ namespace LiberaFx.Tests;
 // Draw order (docs/design/sort-order.md §1, §3, #130): the hidden sortGroup / sortOrder renderer parameters, scope Sort
 // Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule, Draw Stack edits (one undo step each), the
 // package (target.group / target.order as dense ranks, render configuration sortGroups) and the Draw Order screen.
-public static class DrawOrderTests
+public static partial class DrawOrderTests
 {
     private const string Slot = "Distortion";
 
@@ -32,6 +32,7 @@ public static class DrawOrderTests
         AppendRule();
         Persistence();
         Mcp();
+        RenderViewScopes();
         Screen();
         Console.WriteLine("Draw order: parameters, groups, package ranks, Spawnable scopes, edits, append rule, persistence and the Draw Stack screen passed.");
     }

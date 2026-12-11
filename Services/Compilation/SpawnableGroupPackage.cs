@@ -97,6 +97,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     private static SpawnableGroupPackage CompileCore(GraphSnapshot graph, bool includePreviewSignalKeys,
         IRenderResourceBindingContext? resourceContext, VfxCompileOptions? options)
     {
+        // #127: each scope's Render View, read from the authored document (the lowerings below rebuild scopes).
+        var renderViews = RenderViews.Collect(graph);
         // #121: every node is usable where it sits (node places); the error names the node.
         NodeAvailability.RequireUsable(graph);
         // #112: Post Process Screen nodes only at the top of the Effect Graph.
@@ -203,6 +205,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             render = CpuParticleCompilation.AddDraws(render, cpuSource, scopeResources, options);
             render = ParticleMaterialRenderCompilation.ApplyGpu(render, cpuSource);
             render = RenderTargetCompilation.AddSlots(render, cpuSource, sortGroups.For(ownerContainerId));
+            render = RenderViews.AddTo(render, renderViews.GetValueOrDefault(ownerContainerId ?? Guid.Empty)); // #127: "renderView", Game unless the scope names another.
 
             var nodes = flat.Nodes.ToDictionary(node => node.Id);
             foreach (var node in flat.Nodes.Where(item => item.Kind == GraphNodeKind.SpawnableGroup))

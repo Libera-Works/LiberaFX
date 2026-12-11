@@ -36,6 +36,21 @@ namespace LiberaFx.Unity
     {
         internal const float Epsilon = 0.001f; // metres, one Draw Stack position
         internal const int MinimumGlobalOrder = -128, MaximumGlobalOrder = 127;
+        static readonly HashSet<string> ReportedRenderViews = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// #127: the Render View a scope draws into ("renderView", absent = Game). Only Game is drawn today; another
+        /// name draws as Game and is logged once per name.
+        /// </summary>
+        internal static string ReadRenderView(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "Game";
+            if (name != "Game")
+                lock (ReportedRenderViews)
+                    if (ReportedRenderViews.Add(name))
+                        Debug.LogWarning($"LiberaFX: Render View '{name}' is not drawn by this engine yet; its renderers draw into Game.");
+            return name;
+        }
         private const int MaximumOrder = 1 << 20;
 
         // A renderer without a package entry (standalone GPU runtime, older paths): today's bounds, no order.

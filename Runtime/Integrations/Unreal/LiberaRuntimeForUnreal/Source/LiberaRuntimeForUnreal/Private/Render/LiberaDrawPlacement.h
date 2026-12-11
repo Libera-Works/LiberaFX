@@ -55,6 +55,9 @@ namespace LiberaDrawPlacement
 {
 // The Global Order of each Sort Group of a scope ("sortGroups" of its render configuration); empty when absent.
 TArray<int32> ReadSortGroups(const TSharedPtr<FJsonObject>& renderConfiguration);
+// #127: the Render View a scope draws into ("renderView", absent = Game). Only Game is drawn today; another name
+// draws as Game and is logged once per name.
+FString ReadRenderView(const TSharedPtr<FJsonObject>& renderConfiguration);
 // A renderer entry's target.order / target.group (absent: 0, unsorted) and bounds (absent: Legacy). Malformed
 // bounds fail with error.
 bool Read(const TSharedPtr<FJsonObject>& renderer, const TArray<int32>& groups, FLiberaDrawPlacement& placement,

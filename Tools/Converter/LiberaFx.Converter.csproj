@@ -93,6 +93,7 @@
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.Sdf.cs" Link="Services\WorldFieldTable.Sdf.cs" />
     <Compile Include="..\..\Services\Compilation\WorldFieldTable.Local.cs" Link="Services\WorldFieldTable.Local.cs" />
     <Compile Include="..\..\Models\Graph\LocalFieldScopes.cs" Link="Models\LocalFieldScopes.cs" />
+    <Compile Include="..\..\Models\Graph\RenderViews.cs" Link="Models\RenderViews.cs" />
     <Compile Include="..\..\Services\Compilation\RenderGraphOrientationLowering.cs" Link="Services\RenderGraphOrientationLowering.cs" />
     <Compile Include="..\..\Services\Compilation\PointSetTable.cs" Link="Services\PointSetTable.cs" />
     <Compile Include="..\..\Services\Compilation\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />

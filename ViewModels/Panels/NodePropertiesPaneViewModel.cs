@@ -18,7 +18,7 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.ViewModels.Panels;
 
-public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
+public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
 {
     private readonly ActiveGraphProvider _activeGraph;
     private readonly EditorPlayback? _playback;
@@ -392,6 +392,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.InspectorNode) && !IsPinned) RefreshNode();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.TargetEngines))
             foreach (var option in TargetEngineOptions) option.Refresh();
+        if (e.PropertyName == nameof(GraphWorkspaceViewModel.RenderView)) RaiseRenderViewChanged();
         if (e.PropertyName is nameof(GraphWorkspaceViewModel.WarmupTime) or nameof(GraphWorkspaceViewModel.WarmupFps))
         {
             OnPropertyChanged(nameof(RootWarmupTime));
@@ -561,6 +562,7 @@ public sealed class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(SpawnableWarmupTime));
         OnPropertyChanged(nameof(SpawnableWarmupFps));
         OnPropertyChanged(nameof(SpawnableWarmupSummary));
+        RaiseRenderViewChanged();
         OnPropertyChanged(nameof(IsPinned));
         OnPropertyChanged(nameof(CanTogglePin));
         OnPropertyChanged(nameof(InspectorPinIcon));

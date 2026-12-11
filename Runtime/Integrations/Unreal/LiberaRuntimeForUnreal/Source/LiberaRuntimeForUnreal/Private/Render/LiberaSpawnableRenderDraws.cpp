@@ -105,6 +105,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
     }
     definition.GpuBytes += LiberaProcedural::Bytes(definition.Procedural);
     definition.SortGroups = LiberaDrawPlacement::ReadSortGroups(root);
+    LiberaDrawPlacement::ReadRenderView(root); // #127: every scope draws into Game today (logs other names once).
     const TArray<TSharedPtr<FJsonValue>>* cpuParticles = nullptr;
     if (root->HasField(TEXT("cpuParticles")) &&
         !root->TryGetArrayField(TEXT("cpuParticles"), cpuParticles))

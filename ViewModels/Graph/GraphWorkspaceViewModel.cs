@@ -276,6 +276,92 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
         OnPropertyChanged(nameof(WarmupFps));
     }
 
+    /// <summary>#127: the Render View the effect root draws into (null or "Game" = Game).</summary>
+    public string RenderView => RenderViews.Effective(_rootSnapshot.RenderView);
+
+    public void SetRootRenderView(string? name)
+    {
+        var normalized = RenderViews.Normalize(name);
+        var before = CreateSnapshot();
+        if (before.RenderView == normalized) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { RenderView = normalized }, "Update Render View"));
+        OnPropertyChanged(nameof(RenderView));
+    }
+
+    /// <summary>#127: the Render View a Spawnable Group's scope draws into.</summary>
+    public void SetSpawnableRenderView(GraphNodeViewModel spawnableNode, string? name)
+    {
+        RenderViews.Normalize(name);
+        if (IsReadOnly || spawnableNode.IsLocked || spawnableNode.Definition.Kind != GraphNodeKind.SpawnableGroup)
+            return;
+        SetScopeRenderView(spawnableNode.Id, name);
+    }
+
+    /// <summary>#127: sets the Render View of the effect root (scopeId null) or of a Spawnable Group at any depth.</summary>
+    public void SetScopeRenderView(Guid? scopeId, string? name)
+    {
+        var normalized = RenderViews.Normalize(name);
+        if (IsReadOnly) throw new InvalidOperationException("The document is read-only.");
+        if (scopeId is null) { SetRootRenderView(name); return; }
+        var before = CreateSnapshot();
+        if (FindScope(before, scopeId.Value) is null)
+            throw new ArgumentException("scopeId is not a Spawnable Group of this effect.");
+        var updatedScope = ReplaceNodeChild(before, scopeId.Value,
+            child => child.RenderView == normalized ? null : child with { RenderView = normalized });
+        if (updatedScope is null) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, updatedScope, "Update Spawnable Render View"));
+    }
+
+    /// <summary>#127: every package scope (effect root first, then Spawnable Groups depth-first) and its Render View.</summary>
+    public IReadOnlyList<(Guid? ScopeId, string Name, string RenderView)> RenderViewScopes()
+    {
+        var root = CreateSnapshot();
+        var scopes = new List<(Guid?, string, string)> { (null, "Effect", RenderViews.Effective(root.RenderView)) };
+        void Visit(GraphSnapshot graph)
+        {
+            foreach (var node in graph.Nodes)
+            {
+                if (node.ChildGraph is not { } child) continue;
+                if (node.Kind == GraphNodeKind.SpawnableGroup) scopes.Add((node.Id, node.Name, RenderViews.Effective(child.RenderView)));
+                Visit(child);
+            }
+        }
+        Visit(root);
+        return scopes;
+    }
+
+    private static GraphNodeSnapshot? FindScope(GraphSnapshot graph, Guid id)
+    {
+        foreach (var node in graph.Nodes)
+        {
+            if (node.ChildGraph is not { } child) continue;
+            if (node.Id == id && node.Kind == GraphNodeKind.SpawnableGroup) return node;
+            if (FindScope(child, id) is { } found) return found;
+        }
+        return null;
+    }
+
+    private static GraphSnapshot? ReplaceNodeChild(GraphSnapshot graph, Guid targetId, Func<GraphSnapshot, GraphSnapshot?> update)
+    {
+        var changed = false;
+        var nodes = graph.Nodes.Select(node =>
+        {
+            if (node.Id == targetId && node.ChildGraph is { } child)
+            {
+                if (update(child) is not { } updated) return node;
+                changed = true;
+                return node with { ChildGraph = updated };
+            }
+            if (node.ChildGraph is { } nested && ReplaceNodeChild(nested, targetId, update) is { } updatedNested)
+            {
+                changed = true;
+                return node with { ChildGraph = updatedNested };
+            }
+            return node;
+        }).ToArray();
+        return changed ? graph with { Nodes = nodes } : null;
+    }
+
     public void SetSpawnableWarmup(GraphNodeViewModel spawnableNode, double warmupTime, int warmupFps)
     {
         WarmupSettings.Validate(warmupTime, warmupFps);

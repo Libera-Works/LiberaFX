@@ -20,11 +20,14 @@ public sealed record GraphSnapshot(
     public IReadOnlyList<string>? TargetEngines { get; init; }
     // #130 the effect root's Sort Groups (root only; Spawnable Groups keep theirs in a hidden parameter); null = one Default group.
     public IReadOnlyList<SortGroup>? SortGroups { get; init; }
+    // #127 the Render View this scope draws into (effect root and each Spawnable Group's child graph); null = Game.
+    public string? RenderView { get; init; }
 
     public static bool ContentEquals(GraphSnapshot left, GraphSnapshot right) =>
         left.AutoDestroyWhenIdle == right.AutoDestroyWhenIdle &&
         left.WarmupTime.Equals(right.WarmupTime) &&
         left.WarmupFps == right.WarmupFps &&
+        RenderViews.Effective(left.RenderView) == RenderViews.Effective(right.RenderView) &&
         ResourceIdentitiesEqual(left.ResourceIdentities, right.ResourceIdentities) &&
         EngineTargets.Effective(left).SequenceEqual(EngineTargets.Effective(right)) &&
         DrawOrder.Effective(left.SortGroups).SequenceEqual(DrawOrder.Effective(right.SortGroups)) &&
@@ -58,6 +61,7 @@ public sealed record GraphSnapshot(
         if (left.AutoDestroyWhenIdle != right.AutoDestroyWhenIdle ||
             !left.WarmupTime.Equals(right.WarmupTime) ||
             left.WarmupFps != right.WarmupFps ||
+            RenderViews.Effective(left.RenderView) != RenderViews.Effective(right.RenderView) ||
             left.Nodes.Count != right.Nodes.Count || left.Connections.Count != right.Connections.Count) return false;
         var ids = new Dictionary<Guid, Guid>();
         for (var index = 0; index < left.Nodes.Count; index++)

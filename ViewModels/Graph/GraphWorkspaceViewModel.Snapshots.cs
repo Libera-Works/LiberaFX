@@ -63,7 +63,8 @@ public sealed partial class GraphWorkspaceViewModel
         return new GraphSnapshot(nodes, connections, currentGraph.ExposedItems)
         {
             WarmupTime = currentGraph.WarmupTime,
-            WarmupFps = currentGraph.WarmupFps
+            WarmupFps = currentGraph.WarmupFps,
+            RenderView = currentGraph.RenderView
         };
     }
 
