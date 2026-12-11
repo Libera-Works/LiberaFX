@@ -11,6 +11,7 @@
 #include "liberafx/LbInteropDrawDescription.h"
 #include "liberafx/LbProceduralModel.h"
 #include "liberafx/LbProceduralPixel.h"
+#include "liberafx/LbTopologyCompute.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -48,6 +49,25 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_update
 /* The strip built by the last update: counts.vertices vertices and counts.indices triangle indices. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_geometry(LiberaRibbonAdapterHandle adapter,
     const LiberaSpriteVertex** outVertices, const uint32_t** outIndices, LiberaRibbonCounts* outCounts);
+
+/* #88 Topology backend (docs/design/topology-backend.md). A particle (or Field) topology follows the host's
+   LiberaSpawnableHostOptions::topologyBackend. With ComputeOnly the adapter runs the topology through the engine's
+   executor (set it once after create; NULL removes it). Without an executor, or when compute cannot give the same
+   result, the CPU builds it and the status says why. Owner thread. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_topology_compute(
+    LiberaRibbonAdapterHandle adapter, const LiberaTopologyComputeExecutor* executor);
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaTopologyStatus {
+    uint32_t structSize;
+    uint32_t backend;       /* the host's LIBERA_TOPOLOGY_BACKEND_* as of the last update */
+    uint32_t lastOnCompute; /* 1: the last update ran on the compute kernels */
+    uint32_t fallback;      /* LIBERA_TOPOLOGY_FALLBACK_* of the last update (ComputeOnly only) */
+    uint64_t computeUpdates, cpuUpdates;
+} LiberaTopologyStatus;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_topology_status(
+    LiberaRibbonAdapterHandle adapter, LiberaTopologyStatus* outStatus);
+/* The host's topology backend (LiberaSpawnableHostOptions::topologyBackend). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_topology_backend(
+    LiberaSpawnableHostHandle host, uint32_t* outBackend);
 
 /* ---- Procedural resources (Procedural Model, Texture and Material nodes) ---- */
 

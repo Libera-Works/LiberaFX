@@ -93,7 +93,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostOptions {
     uint64_t cpuTopologyJournalCapacityPerSystem;
     uint64_t cpuTopologyMaxStreamsPerEpoch;      /* 0 = 128 */
     uint32_t cpuTopologyRequireCoordinator;      /* needs the journal */
-    uint32_t reserved;
+    uint32_t topologyBackend;                    /* #88 LIBERA_TOPOLOGY_BACKEND_*: 0 Parent, 1 ComputeOnly */
     uint64_t cpuTopologyMaxCoordinators;         /* 0 = 128 */
 } LiberaSpawnableHostOptions;
 

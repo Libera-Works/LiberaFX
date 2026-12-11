@@ -112,7 +112,7 @@ option(LIBERAFX_BUILD_INTEROP "Build the native C ABI plugin" ON)
 # point whether or not its own code calls it, and the static library's copies are never pulled in beside them.
 # Without the DLL (engine builds such as Godot) they are plain static code, and nothing extra is exported.
 set(LIBERAFX_EXPORTED_C_SOURCES
-    Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCustom.cpp
+    Core/LbRibbonDraw.cpp Core/LbRibbonTopology.cpp Core/LbRibbonTopologyCompute.cpp Core/LbRibbonTopologyCustom.cpp
     Core/ProceduralModel/LbProceduralModel.cpp Core/ProceduralModel/LbProceduralPixel.cpp)
 if(LIBERAFX_BUILD_INTEROP)
     add_library(liberafx_exported_c OBJECT ${LIBERAFX_EXPORTED_C_SOURCES})
@@ -291,6 +291,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_constraint_parity_tests tests/ConstraintParityTests.cpp)
     target_link_libraries(liberafx_constraint_parity_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_constraint_parity_tests COMMAND liberafx_constraint_parity_tests)
+    add_executable(liberafx_topology_compute_parity_tests tests/TopologyComputeParityTests.cpp)
+    target_link_libraries(liberafx_topology_compute_parity_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_topology_compute_parity_tests COMMAND liberafx_topology_compute_parity_tests)
     add_executable(liberafx_render_graph_tests tests/RenderGraphTests.cpp)
     target_link_libraries(liberafx_render_graph_tests PRIVATE liberafx_runtime)
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
@@ -490,6 +493,14 @@ if(LIBERAFX_BUILD_TESTS)
                 "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuRibbonFaceCamera.lfxp"
                 "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/procedural/Beam.render.json")
             set_tests_properties(liberafx_interop_adapters_tests PROPERTIES SKIP_RETURN_CODE 77)
+        endif()
+        add_executable(liberafx_interop_topology_backend_tests tests/InteropTopologyBackendTests.cpp)
+        target_link_libraries(liberafx_interop_topology_backend_tests PRIVATE liberafx_native)
+        target_compile_features(liberafx_interop_topology_backend_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+        if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+            add_test(NAME liberafx_interop_topology_backend_tests COMMAND liberafx_interop_topology_backend_tests
+                "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/samples/CpuTopologyRibbons.lfxp")
+            set_tests_properties(liberafx_interop_topology_backend_tests PROPERTIES SKIP_RETURN_CODE 77)
         endif()
         add_executable(liberafx_interop_draw_rules_tests tests/InteropDrawRulesTests.cpp)
         target_link_libraries(liberafx_interop_draw_rules_tests PRIVATE liberafx_native)

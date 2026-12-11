@@ -1,5 +1,6 @@
 // #139: runtime custom nodes and full host options through the C ABI (liberafx/LbInteropCustomNodes.h).
 #include "liberafx/LbInteropCustomNodes.h"
+#include "liberafx/LbTopologyCompute.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -69,9 +70,9 @@ int main(int argc, char** argv)
     auto host = LiberaSpawnableHostHandle{};
     require(libera_spawnable_host_create_ex(bytes.data(), bytes.size(), &options, &host) == LIBERA_INVALID_ARGUMENT);
     options.cpuTopologyRequireCoordinator = 0;
-    options.reserved = 1;
+    options.topologyBackend = 2; // #88: only Parent (0) and ComputeOnly (1)
     require(libera_spawnable_host_create_ex(bytes.data(), bytes.size(), &options, &host) == LIBERA_INVALID_ARGUMENT);
-    options.reserved = 0;
+    options.topologyBackend = LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY;
     options.structSize = 8;
     require(libera_spawnable_host_create_ex(bytes.data(), bytes.size(), &options, &host) == LIBERA_INVALID_ARGUMENT);
     options.structSize = sizeof(options);

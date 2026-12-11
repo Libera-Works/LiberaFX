@@ -72,7 +72,7 @@ auto liberafx::interop_detail::toHostOptions(const LiberaSpawnableHostOptions *c
   options = {};
   if (configuration) {
     const auto &c = *configuration;
-    if (c.structSize < sizeof(LiberaSpawnableHostOptions) || c.reserved ||
+    if (c.structSize < sizeof(LiberaSpawnableHostOptions) || c.topologyBackend > 1 ||
         c.memoryBudgetBytesPerTemplate > std::numeric_limits<std::size_t>::max() ||
         c.cpuTopologyJournalCapacityPerSystem > std::numeric_limits<std::size_t>::max() ||
         c.cpuTopologyMaxStreamsPerEpoch > std::numeric_limits<std::size_t>::max() ||
@@ -90,6 +90,7 @@ auto liberafx::interop_detail::toHostOptions(const LiberaSpawnableHostOptions *c
     if (c.cpuTopologyMaxStreamsPerEpoch)
       options.cpuTopologyMaxStreamsPerEpoch = static_cast<std::size_t>(c.cpuTopologyMaxStreamsPerEpoch);
     options.cpuTopologyRequireCoordinator = c.cpuTopologyRequireCoordinator != 0;
+    options.topologyBackend = static_cast<liberafx::TopologyBackend>(c.topologyBackend);
     if (c.cpuTopologyMaxCoordinators)
       options.cpuTopologyMaxCoordinators = static_cast<std::size_t>(c.cpuTopologyMaxCoordinators);
   }

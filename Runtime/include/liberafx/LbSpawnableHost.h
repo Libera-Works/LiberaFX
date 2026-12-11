@@ -63,6 +63,12 @@ struct SpawnableHostEvent final {
     GeneratorInstanceId parentInstanceId = 0;
 };
 
+// #88 (docs/design/topology-backend.md): where CPU particle topologies are built. Parent follows the particle
+// type (CPU particles on the CPU, GPU particles on the GPU); ComputeOnly builds CPU particle topologies with the GPU
+// topology kernels too, through an engine's compute executor (ribbon_adapter::Geometry::setTopologyCompute). GPU
+// particles always build theirs on the GPU. Values match LIBERA_TOPOLOGY_BACKEND_*.
+enum class TopologyBackend : std::uint8_t { Parent = 0, ComputeOnly = 1 };
+
 struct SpawnableHostOptions final {
     std::size_t maxActivePerTemplate = 32;
     std::size_t memoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
@@ -100,6 +106,8 @@ struct SpawnableHostOptions final {
     // coordinator overloads below can capture, acknowledge or validate.
     bool cpuTopologyRequireCoordinator = false;
     std::size_t cpuTopologyMaxCoordinators = 128;
+    // #88: chosen when the host is created; read by the engines' Ribbon Draws (topologyBackend()).
+    TopologyBackend topologyBackend = TopologyBackend::Parent;
 };
 struct EffectTimeSnapshot final {
     double realTime = 0, effectTime = 0, realDelta = 0, effectDelta = 0, timeScale = 1;
@@ -192,6 +200,8 @@ public:
     // The last snapshot setHostQuality accepted (Unprovided before the first). Owner thread, between
     // advances: engines pass it to Render Graph evaluators so Scalability follows the same tier (#109).
     HostQualitySnapshot hostQuality() const noexcept;
+    // #88: SpawnableHostOptions::topologyBackend, as created.
+    TopologyBackend topologyBackend() const noexcept;
     Result setNodeParameter(const std::uint8_t containerId[16], const std::uint8_t nodeId[16],
                             std::uint32_t inputSlot, std::uint32_t component,
                             bool isInt32, std::int32_t intValue, double floatValue);

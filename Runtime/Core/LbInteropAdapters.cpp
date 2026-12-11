@@ -138,6 +138,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_update(LiberaRibbonAdapte
               })
             : liberafx::ribbon_adapter::ReadParticles{};
         adapter->geometry.setQuality(native.hostQuality());
+        adapter->geometry.setTopologyBackend(static_cast<std::uint32_t>(native.topologyBackend()));
         adapter->history.beginUpdate();
         return adapter->geometry.update(definition, adapter->history, valueReader(native, readFrom), time, view,
             readParticles);
@@ -153,6 +154,57 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_geometry(LiberaRibbonAdap
     *outIndices = adapter->geometry.indices().data();
     *outCounts = adapter->geometry.counts();
     return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_set_topology_compute(LiberaRibbonAdapterHandle adapter,
+    const LiberaTopologyComputeExecutor* executor)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (adapter->owner != std::this_thread::get_id()) return LIBERA_BUSY;
+    if (executor && (executor->structSize < sizeof(LiberaTopologyComputeExecutor) || !executor->run))
+        return LIBERA_INVALID_ARGUMENT;
+    return guardedAdapter([&]() -> LiberaResult {
+        if (!executor)
+        {
+            adapter->geometry.setTopologyCompute({});
+            return LIBERA_OK;
+        }
+        const auto run = executor->run;
+        auto* const user = executor->user;
+        adapter->geometry.setTopologyCompute([run, user](const LiberaTopologyComputeFrame& frame,
+                                                 LiberaTopologyComputeReadback& readback) {
+            return run(user, &frame, &readback);
+        });
+        return LIBERA_OK;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_adapter_topology_status(LiberaRibbonAdapterHandle adapter,
+    LiberaTopologyStatus* outStatus)
+{
+    if (!adapter) return LIBERA_INVALID_HANDLE;
+    if (!outStatus || outStatus->structSize < sizeof(LiberaTopologyStatus)) return LIBERA_INVALID_ARGUMENT;
+    const auto& status = adapter->geometry.topologyStatus();
+    auto out = LiberaTopologyStatus{};
+    out.structSize = sizeof out;
+    out.backend = status.backend;
+    out.lastOnCompute = status.lastOnCompute ? 1u : 0u;
+    out.fallback = status.fallback;
+    out.computeUpdates = status.computeUpdates;
+    out.cpuUpdates = status.cpuUpdates;
+    *outStatus = out;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_topology_backend(LiberaSpawnableHostHandle host,
+    uint32_t* outBackend)
+{
+    if (!outBackend) return LIBERA_INVALID_ARGUMENT;
+    *outBackend = LIBERA_TOPOLOGY_BACKEND_PARENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        *outBackend = static_cast<uint32_t>(findSpawnableHost(host)->topologyBackend());
+        return LIBERA_OK;
+    });
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural_count(LiberaRenderDescriptionHandle description,

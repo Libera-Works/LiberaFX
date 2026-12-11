@@ -1,0 +1,389 @@
+// #88 Topology backend parity (docs/design/topology-backend.md): a CPU particle topology built by the gpu-topology
+// kernels (ComputeOnly) gives the same strips as the CPU rules (Parent). Every rule runs two handles on the same
+// particles over many updates (moves, births, deaths, time going back); one through libera_ribbon_topology_update,
+// one through libera_ribbon_topology_compute_prepare -> the emulated kernels -> _complete. Then the fallbacks.
+#include "TopologyComputeEmulator.h"
+#include "liberafx/LbRibbonDraw.h"
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+void check(bool condition, const std::string& message)
+{
+    if (condition) return;
+    if (++failures <= 30) std::fprintf(stderr, "FAIL: %s\n", message.c_str());
+}
+
+// A small deterministic generator (no std distributions: same numbers on every platform).
+struct Random {
+    std::uint64_t state;
+    double next()
+    {
+        state = state * 6364136223846793005ull + 1442695040888963407ull;
+        return static_cast<double>(state >> 11) / static_cast<double>(1ull << 53);
+    }
+};
+
+struct Particle {
+    LiberaCpuParticleSnapshot snapshot{};
+    double velocity[3]{};
+    int dies = 0;
+};
+
+// A system: some particles at the start, a few born and some dying every step.
+struct System {
+    Random random;
+    std::vector<Particle> live;
+    std::uint64_t nextId = 1;
+    double spread;
+    explicit System(std::uint64_t seed, double spread = 4) : random{seed}, spread(spread) {}
+    void spawn(int step)
+    {
+        auto p = Particle{};
+        p.snapshot.id = nextId;
+        nextId += 1 + static_cast<std::uint64_t>(random.next() * 3); // ids increase with gaps
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            p.snapshot.position[axis] = (random.next() - 0.5) * spread;
+            p.velocity[axis] = (random.next() - 0.5) * 2;
+        }
+        for (auto c = 0; c < 4; ++c) p.snapshot.color[c] = 0.1 + random.next() * 0.9;
+        p.snapshot.size[0] = p.snapshot.size[1] = 0.05 + random.next() * 0.2;
+        p.dies = step + 5 + static_cast<int>(random.next() * 40);
+        live.push_back(p);
+    }
+    void step(int step, double dt, int births)
+    {
+        for (auto& p : live)
+            for (auto axis = 0; axis < 3; ++axis) p.snapshot.position[axis] += p.velocity[axis] * dt;
+        live.erase(std::remove_if(live.begin(), live.end(), [step](const Particle& p) { return p.dies <= step; }), live.end());
+        for (auto b = 0; b < births; ++b) spawn(step);
+    }
+    // Any order: the engines read pool order, not spawn order.
+    auto snapshots() -> std::vector<LiberaCpuParticleSnapshot>
+    {
+        auto out = std::vector<LiberaCpuParticleSnapshot>{};
+        for (const auto& p : live) out.push_back(p.snapshot);
+        for (auto index = out.size(); index > 1; --index)
+            std::swap(out[index - 1], out[static_cast<std::size_t>(random.next() * static_cast<double>(index))]);
+        return out;
+    }
+};
+
+struct Strips {
+    const LiberaRibbonPoint* points = nullptr;
+    const std::uint32_t* starts = nullptr;
+    std::uint32_t pointCount = 0, stripCount = 0;
+};
+
+auto strips(LiberaRibbonTopologyHandle topology) -> Strips
+{
+    auto s = Strips{};
+    if (libera_ribbon_topology_strips(topology, &s.points, &s.pointCount, &s.starts, &s.stripCount) != LIBERA_OK) std::abort();
+    return s;
+}
+
+auto close(float a, float b, float tolerance) -> bool
+{
+    return std::fabs(a - b) <= tolerance * std::max(1.0f, std::max(std::fabs(a), std::fabs(b)));
+}
+
+// Compares the strips of both handles: same starts, same points (float positions exact up to rounding of sums).
+auto same(const std::string& name, int step, LiberaRibbonTopologyHandle cpu, LiberaRibbonTopologyHandle gpu,
+    float tolerance) -> bool
+{
+    const auto a = strips(cpu), b = strips(gpu);
+    const auto where = name + " step " + std::to_string(step);
+    if (a.stripCount != b.stripCount || a.pointCount != b.pointCount)
+    {
+        check(false, where + ": " + std::to_string(a.stripCount) + "/" + std::to_string(a.pointCount) + " CPU strips/points, " +
+            std::to_string(b.stripCount) + "/" + std::to_string(b.pointCount) + " compute");
+        return false;
+    }
+    for (auto s = 0u; s < a.stripCount; ++s)
+        if (a.starts[s] != b.starts[s]) { check(false, where + ": strip " + std::to_string(s) + " starts differ"); return false; }
+    for (auto i = 0u; i < a.pointCount; ++i)
+    {
+        const auto& p = a.points[i];
+        const auto& q = b.points[i];
+        const float pv[8] = {p.x, p.y, p.z, p.width, p.r, p.g, p.b, p.a};
+        const float qv[8] = {q.x, q.y, q.z, q.width, q.r, q.g, q.b, q.a};
+        for (auto lane = 0; lane < 8; ++lane)
+            if (!close(pv[lane], qv[lane], tolerance))
+            {
+                check(false, where + ": point " + std::to_string(i) + " lane " + std::to_string(lane) + " CPU " +
+                    std::to_string(pv[lane]) + " compute " + std::to_string(qv[lane]));
+                return false;
+            }
+    }
+    return true;
+}
+
+auto computeUpdate(LiberaRibbonTopologyHandle topology, TopologyComputeEmulator& emulator, double time,
+    const std::vector<LiberaCpuParticleSnapshot>& particles, std::uint32_t& fallback) -> LiberaResult
+{
+    const LiberaTopologyComputeFrame* frame = nullptr;
+    auto result = libera_ribbon_topology_compute_prepare(topology, time, particles.data(),
+        static_cast<std::uint32_t>(particles.size()), &frame, &fallback);
+    if (result != LIBERA_OK) return result;
+    if (!frame) return libera_ribbon_topology_update(topology, time, particles.data(), static_cast<std::uint32_t>(particles.size()));
+    auto readback = LiberaTopologyComputeReadback{};
+    if (frame->dispatchCount)
+    {
+        result = emulator.execute(*frame, readback);
+        if (result != LIBERA_OK) return result;
+    }
+    return libera_ribbon_topology_compute_complete(topology, &readback);
+}
+
+auto baseDesc(std::uint32_t rule) -> LiberaRibbonTopologyDesc
+{
+    auto d = LiberaRibbonTopologyDesc{};
+    d.rule = rule;
+    d.maxParticles = 400;
+    d.tailWidth = 1;
+    d.tailAlpha = 1;
+    d.subdivisions = 1;
+    return d;
+}
+
+struct Case {
+    std::string name;
+    LiberaRibbonTopologyDesc desc;
+    int steps = 90, births = 3, initial = 40;
+    double spread = 4;
+    float tolerance = 1e-6f;
+    bool backInTime = false;
+    bool sameTimeTwice = false;
+};
+
+void run(const Case& c, bool reverse)
+{
+    auto* cpu = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+    auto* gpu = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+    if (libera_ribbon_topology_create(&c.desc, &cpu) != LIBERA_OK || libera_ribbon_topology_create(&c.desc, &gpu) != LIBERA_OK)
+    {
+        check(false, c.name + ": create");
+        return;
+    }
+    auto emulator = TopologyComputeEmulator{};
+    emulator.reverse = reverse;
+    auto system = System{0x88 + c.name.size() * 131, c.spread};
+    for (auto i = 0; i < c.initial; ++i) system.spawn(0);
+    auto time = 0.0;
+    const auto dt = 1.0 / 60.0;
+    auto computed = 0;
+    for (auto step = 0; step < c.steps; ++step)
+    {
+        system.step(step, dt, c.births);
+        time += dt;
+        if (c.backInTime && step == c.steps / 2) time = 0.25;
+        const auto particles = system.snapshots();
+        const auto count = static_cast<std::uint32_t>(particles.size());
+        for (auto again = 0; again < (c.sameTimeTwice && step % 7 == 3 ? 2 : 1); ++again)
+        {
+            auto fallback = std::uint32_t{};
+            const auto a = libera_ribbon_topology_update(cpu, time, particles.data(), count);
+            const auto b = computeUpdate(gpu, emulator, time, particles, fallback);
+            check(a == LIBERA_OK && b == LIBERA_OK, c.name + ": update result " + std::to_string(a) + "/" + std::to_string(b));
+            check(fallback == LIBERA_TOPOLOGY_FALLBACK_NONE, c.name + ": unexpected fallback " + std::to_string(fallback));
+            if (!same(c.name + (reverse ? " (reverse)" : ""), step, cpu, gpu, c.tolerance)) step = c.steps;
+        }
+        computed = emulator.frames;
+    }
+    check(computed > 0, c.name + ": the kernels never ran");
+    libera_ribbon_topology_destroy(cpu);
+    libera_ribbon_topology_destroy(gpu);
+}
+
+auto cases() -> std::vector<Case>
+{
+    auto out = std::vector<Case>{};
+    {
+        auto d = baseDesc(LIBERA_RIBBON_TOPOLOGY_CHAIN);
+        out.push_back({"chain", d});
+        d.maxSegment = 1.2f;
+        d.subdivisions = 3;
+        d.tailWidth = 0.2f;
+        d.tailAlpha = 0.5f;
+        out.push_back({"chain max segment + style", d});
+        d = baseDesc(LIBERA_RIBBON_TOPOLOGY_CHAIN);
+        d.filterLength = 0.9f;
+        out.push_back({"chain filter", d});
+        d = baseDesc(LIBERA_RIBBON_TOPOLOGY_CHAIN);
+        d.maxParticles = 6000;
+        auto big = Case{"chain over 4096 points", d, 4, 0, 5000};
+        out.push_back(big);
+    }
+    out.push_back({"sequential", baseDesc(LIBERA_RIBBON_TOPOLOGY_SEQUENTIAL), 90, 3, 40, 4, 1e-6f});
+    {
+        auto d = baseDesc(LIBERA_RIBBON_TOPOLOGY_RADIAL);
+        d.centerX = 0.5f; d.centerY = -1; d.centerZ = 2;
+        d.tailWidth = 0;
+        out.push_back({"radial", d});
+    }
+    {
+        auto d = baseDesc(LIBERA_RIBBON_TOPOLOGY_TRAIL);
+        d.trailPoints = 12;
+        d.maxAge = 0.3;
+        out.push_back({"trail", d});
+        d.minDistance = 0.04f;
+        d.subdivisions = 2;
+        d.tailAlpha = 0;
+        auto c = Case{"trail min distance, same time twice", d};
+        c.sameTimeTwice = true;
+        out.push_back(c);
+        d = baseDesc(LIBERA_RIBBON_TOPOLOGY_TRAIL);
+        d.trailPoints = 40;
+        d.maxAge = 0.5;
+        auto back = Case{"trail back in time", d, 120, 4, 30};
+        back.backInTime = true;
+        out.push_back(back);
+    }
+    {
+        auto d = baseDesc(LIBERA_RIBBON_TOPOLOGY_SPATIAL);
+        d.radius = 1.1f;
+        d.maxNeighbors = 4;
+        out.push_back({"spatial", d, 40});
+        d.maxNeighbors = 64;
+        d.filterLength = 0.8f;
+        out.push_back({"spatial 64 + filter", d, 20});
+    }
+    for (auto metric = 0u; metric < 2; ++metric)
+        for (auto falloff = 0u; falloff < 3; ++falloff)
+        {
+            auto d = baseDesc(LIBERA_RIBBON_TOPOLOGY_SHORTEST_PATH);
+            d.radius = 1.0f;
+            d.maxNeighbors = 6;
+            d.metric = metric;
+            d.falloff = falloff;
+            d.maxDistance = falloff == 2 ? 3.5f : 0.0f;
+            out.push_back({"shortest path m" + std::to_string(metric) + " f" + std::to_string(falloff), d, 25, 3, 60, 4, 2e-5f});
+        }
+    for (auto aggregate = 0u; aggregate < 4; ++aggregate)
+    {
+        auto d = baseDesc(LIBERA_RIBBON_TOPOLOGY_PROPAGATION);
+        d.radius = 1.0f;
+        d.maxNeighbors = 5;
+        d.aggregate = aggregate;
+        d.passes = 1 + aggregate;
+        d.blendWeight = 0.6f;
+        d.includeSelf = aggregate & 1u;
+        out.push_back({"propagation a" + std::to_string(aggregate), d, 25, 3, 60, 4, 1e-5f});
+    }
+    return out;
+}
+
+void fallbacks()
+{
+    auto emulator = TopologyComputeEmulator{};
+    auto fallback = std::uint32_t{};
+    const LiberaTopologyComputeFrame* frame = nullptr;
+    // Custom Topology stays on the CPU.
+    {
+        auto d = baseDesc(LIBERA_RIBBON_TOPOLOGY_CUSTOM);
+        auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+        check(libera_ribbon_topology_create(&d, &topology) == LIBERA_OK, "custom create");
+        check(libera_ribbon_topology_compute_prepare(topology, 0, nullptr, 0, &frame, &fallback) == LIBERA_OK &&
+            !frame && fallback == LIBERA_TOPOLOGY_FALLBACK_RULE_NOT_ON_COMPUTE, "custom falls back");
+        libera_ribbon_topology_destroy(topology);
+    }
+    // A neighbour rule over the GPU limit runs that update on the CPU.
+    {
+        auto d = baseDesc(LIBERA_RIBBON_TOPOLOGY_SPATIAL);
+        d.radius = 0.01f;
+        d.maxNeighbors = 2;
+        d.maxParticles = 9000;
+        auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+        check(libera_ribbon_topology_create(&d, &topology) == LIBERA_OK, "spatial create");
+        auto system = System{7, 100};
+        for (auto i = 0; i < LIBERA_TOPOLOGY_COMPUTE_MAX_NEIGHBOUR_PARTICLES + 1; ++i) system.spawn(0);
+        const auto particles = system.snapshots();
+        check(libera_ribbon_topology_compute_prepare(topology, 0, particles.data(), static_cast<std::uint32_t>(particles.size()),
+            &frame, &fallback) == LIBERA_OK && !frame && fallback == LIBERA_TOPOLOGY_FALLBACK_TOO_MANY_PARTICLES, "too many");
+        check(libera_ribbon_topology_compute_prepare(topology, 0, particles.data(), 100, &frame, &fallback) == LIBERA_OK &&
+            frame && fallback == LIBERA_TOPOLOGY_FALLBACK_NONE, "the next update is on compute again");
+        // Malformed readback: an error, then abandon until reset.
+        auto bad = LiberaTopologyComputeReadback{};
+        bad.structSize = sizeof bad;
+        check(libera_ribbon_topology_compute_complete(topology, &bad) == LIBERA_INVALID_ARGUMENT, "malformed readback");
+        check(libera_ribbon_topology_compute_complete(topology, &bad) == LIBERA_NOT_READY, "nothing pending");
+        libera_ribbon_topology_compute_abandon(topology);
+        check(libera_ribbon_topology_compute_prepare(topology, 0, particles.data(), 100, &frame, &fallback) == LIBERA_OK &&
+            !frame && fallback == LIBERA_TOPOLOGY_FALLBACK_COMPUTE_FAILED, "abandoned");
+        libera_ribbon_topology_reset(topology);
+        check(libera_ribbon_topology_compute_prepare(topology, 0, particles.data(), 100, &frame, &fallback) == LIBERA_OK &&
+            frame, "reset clears the failure");
+        // Invalid particles are the update's errors.
+        auto broken = particles;
+        broken[1].id = broken[0].id;
+        check(libera_ribbon_topology_compute_prepare(topology, 0, broken.data(), 100, &frame, &fallback) ==
+            LIBERA_INVALID_ARGUMENT, "duplicate ids");
+        libera_ribbon_topology_destroy(topology);
+    }
+    // Trail: too large for the history budget; slots full restarts on the CPU.
+    {
+        auto d = baseDesc(LIBERA_RIBBON_TOPOLOGY_TRAIL);
+        d.trailPoints = 4096;
+        d.maxAge = 1;
+        d.maxParticles = 1000;
+        auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+        check(libera_ribbon_topology_create(&d, &topology) == LIBERA_OK, "trail create");
+        check(libera_ribbon_topology_compute_prepare(topology, 0, nullptr, 0, &frame, &fallback) == LIBERA_OK && !frame &&
+            fallback == LIBERA_TOPOLOGY_FALLBACK_TRAIL_TOO_LARGE, "trail too large");
+        libera_ribbon_topology_destroy(topology);
+        d.trailPoints = 4;
+        d.maxParticles = 4;
+        d.maxAge = 10;
+        check(libera_ribbon_topology_create(&d, &topology) == LIBERA_OK, "trail create small");
+        // Four live particles per update, all new: after 8 slots the dead ones are still drawn (Max Age 10 s).
+        auto id = std::uint64_t{1};
+        auto full = false;
+        for (auto step = 0; step < 4 && !full; ++step)
+        {
+            auto particles = std::vector<LiberaCpuParticleSnapshot>(4);
+            for (auto& p : particles)
+            {
+                p.id = id++;
+                p.position[0] = static_cast<double>(id);
+                p.size[0] = 1;
+                p.color[3] = 1;
+            }
+            check(libera_ribbon_topology_compute_prepare(topology, step * 0.1, particles.data(), 4, &frame, &fallback) == LIBERA_OK,
+                "trail prepare");
+            if (!frame) { full = fallback == LIBERA_TOPOLOGY_FALLBACK_TRAIL_SLOTS_FULL; break; }
+            auto readback = LiberaTopologyComputeReadback{};
+            check(emulator.execute(*frame, readback) == LIBERA_OK, "trail run");
+            check(libera_ribbon_topology_compute_complete(topology, &readback) == LIBERA_OK, "trail complete");
+        }
+        check(full, "trail slots full");
+        libera_ribbon_topology_destroy(topology);
+    }
+}
+
+} // namespace
+
+int main()
+{
+    for (const auto& c : cases())
+    {
+        run(c, false);
+        if (c.initial < 1000) run(c, true);
+    }
+    fallbacks();
+    if (failures)
+    {
+        std::fprintf(stderr, "%d failure(s)\n", failures);
+        return 1;
+    }
+    std::printf("topology compute parity: ok\n");
+    return 0;
+}

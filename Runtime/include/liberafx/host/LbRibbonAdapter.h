@@ -3,6 +3,7 @@
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbRibbonDraw.h"
 #include "liberafx/LbRibbonUv.h"
+#include "liberafx/LbTopologyCompute.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -111,6 +112,18 @@ using Read = std::function<LiberaResult(const Id&, double*, std::uint8_t&)>;
 // Reads live particles of the definition's system from first (any order); written < capacity ends the read.
 using ReadParticles = std::function<LiberaResult(std::uint32_t first, LiberaCpuParticleSnapshot* output,
     std::uint32_t capacity, std::uint32_t& written)>;
+
+// #88 (docs/design/topology-backend.md): runs a prepared topology frame on the engine's GPU and fills the readback
+// (engine-owned memory, read during the call that follows). Synchronous, on the owner thread.
+using TopologyComputeRun = std::function<LiberaResult(const LiberaTopologyComputeFrame&, LiberaTopologyComputeReadback&)>;
+
+// Where a particle topology was built: the host's choice, what the last update used and why it fell back.
+struct TopologyStatus {
+    std::uint32_t backend = LIBERA_TOPOLOGY_BACKEND_PARENT; // the host's LIBERA_TOPOLOGY_BACKEND_*
+    bool lastOnCompute = false;
+    std::uint32_t fallback = LIBERA_TOPOLOGY_FALLBACK_NONE; // of the last update (ComputeOnly only)
+    std::uint64_t computeUpdates = 0, cpuUpdates = 0;
+};
 
 // Standard base64 (the payload's Custom Topology "program"); false on any invalid character or padding.
 inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool
@@ -378,6 +391,46 @@ class Geometry final {
     std::vector<float> normals_;                 // #127: 3 per point when the graph writes a normal
     std::vector<LiberaRibbonPoint> stripPoints_; // #127: a topology's strip points, then the graph's outputs
     std::vector<float> tangents_;                // #128: 3 per point, Render Particle Tangent
+    TopologyComputeRun computeRun_;              // #88: the engine's executor (empty: no compute)
+    TopologyStatus topologyStatus_;
+
+    // #88: the host's backend picks the CPU rules or the compute kernels; the result is the same.
+    auto updateTopology(double time, std::uint32_t count) -> LiberaResult
+    {
+        auto& status = topologyStatus_;
+        if (status.backend == LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY)
+        {
+            auto fallback = std::uint32_t{LIBERA_TOPOLOGY_FALLBACK_NO_COMPUTE};
+            if (computeRun_)
+            {
+                const LiberaTopologyComputeFrame* frame = nullptr;
+                const auto prepared = libera_ribbon_topology_compute_prepare(topology_.get(), time, particles_.data(), count,
+                    &frame, &fallback);
+                if (prepared != LIBERA_OK) return prepared;
+                if (frame)
+                {
+                    auto readback = LiberaTopologyComputeReadback{};
+                    readback.structSize = sizeof readback;
+                    auto ran = frame->dispatchCount ? computeRun_(*frame, readback) : LIBERA_OK;
+                    if (ran == LIBERA_OK) ran = libera_ribbon_topology_compute_complete(topology_.get(), &readback);
+                    if (ran == LIBERA_OK)
+                    {
+                        status.lastOnCompute = true;
+                        status.fallback = LIBERA_TOPOLOGY_FALLBACK_NONE;
+                        ++status.computeUpdates;
+                        return LIBERA_OK;
+                    }
+                    libera_ribbon_topology_compute_abandon(topology_.get());
+                    fallback = LIBERA_TOPOLOGY_FALLBACK_COMPUTE_FAILED;
+                }
+            }
+            status.fallback = fallback;
+        }
+        else status.fallback = LIBERA_TOPOLOGY_FALLBACK_NONE;
+        status.lastOnCompute = false;
+        ++status.cpuUpdates;
+        return libera_ribbon_topology_update(topology_.get(), time, particles_.data(), count);
+    }
 
     // Places each point with the Render Graph: Draw Matrix context (list / history; identity for topology
     // strips, already in effect world), a view at the camera. Fills normals_ when the graph has a normal.
@@ -540,7 +593,7 @@ class Geometry final {
         }
         auto result = placeParticles(definition, read, count);
         if (result != LIBERA_OK) return result;
-        result = libera_ribbon_topology_update(topology_.get(), time, particles_.data(), count);
+        result = updateTopology(time, count);
         auto width = std::array<double, 4>{}, tint = std::array<double, 4>{};
         if (result == LIBERA_OK) result = readInput(definition, "width", read, width);
         if (result == LIBERA_OK) result = readInput(definition, "tint", read, tint);
@@ -611,6 +664,12 @@ public:
     // #109: the host quality the Render Graph's Scalability / Quality Tier nodes read from the next
     // update on (High until set, or when the tier is not Known).
     void setQuality(const HostQualitySnapshot& quality) noexcept { quality_ = quality; }
+    // #88: the host's topology backend (SpawnableHost::topologyBackend, LIBERA_TOPOLOGY_BACKEND_*) and the engine's
+    // compute executor (empty when the engine cannot run compute: ComputeOnly then builds on the CPU with
+    // TopologyStatus::fallback NO_COMPUTE). Applies from the next update; GPU particle topologies never come here.
+    void setTopologyBackend(std::uint32_t backend) noexcept { topologyStatus_.backend = backend; }
+    void setTopologyCompute(TopologyComputeRun run) { computeRun_ = std::move(run); }
+    auto topologyStatus() const noexcept -> const TopologyStatus& { return topologyStatus_; }
     // Seek, reuse or a restarted system.
     void reset()
     {
