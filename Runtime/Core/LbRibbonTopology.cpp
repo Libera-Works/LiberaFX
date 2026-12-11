@@ -613,9 +613,20 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(
     float widthScale, const float tint[4], LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts)
 {
+    return libera_ribbon_topology_generate_points(topology, nullptr, 0, nullptr, options, ribbonMode, widthScale, tint,
+        vertices, vertexCapacity, indices, indexCapacity, counts);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_points(
+    LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
+    const LiberaRibbonOptions* options, uint32_t ribbonMode, float widthScale, const float tint[4],
+    LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
+    LiberaRibbonCounts* counts)
+{
     if (!counts) return LIBERA_INVALID_ARGUMENT;
     *counts = {};
     if (!topology) return LIBERA_INVALID_HANDLE;
+    if (points && pointCount != topology->points.size()) return LIBERA_INVALID_ARGUMENT;
     if (!options || !tint || !finiteValue(widthScale) || widthScale < 0 || ribbonMode > 1 ||
         !finiteValue(tint[0]) || !finiteValue(tint[1]) || !finiteValue(tint[2]) || !finiteValue(tint[3]))
         return LIBERA_INVALID_ARGUMENT;
@@ -625,7 +636,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(
         scaled.resize(topology->points.size());
         for (auto index = std::size_t{}; index < scaled.size(); ++index)
         {
-            const auto& p = topology->points[index];
+            const auto& p = points ? points[index] : topology->points[index];
             const double values[5] = {static_cast<double>(p.width) * widthScale, static_cast<double>(p.r) * tint[0],
                 static_cast<double>(p.g) * tint[1], static_cast<double>(p.b) * tint[2], static_cast<double>(p.a) * tint[3]};
             for (const auto value : values) if (!finiteValue(value)) return LIBERA_ARITHMETIC_OVERFLOW;
@@ -640,8 +651,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(
             const auto first = topology->starts[strip];
             const auto end = strip + 1 < strips ? topology->starts[strip + 1] : static_cast<std::uint32_t>(scaled.size());
             auto part = LiberaRibbonCounts{};
-            const auto result = libera_ribbon_generate_ribbon(scaled.data() + first, end - first, options, ribbonMode,
-                nullptr, 0, nullptr, 0, &part);
+            const auto result = libera_ribbon_generate_ribbon_normals(scaled.data() + first, end - first,
+                normals ? normals + first * 3 : nullptr, options, ribbonMode, nullptr, 0, nullptr, 0, &part);
             if (result != LIBERA_OK && result != LIBERA_INSUFFICIENT_WORK) return result;
             total += part.vertices;
             totalIndices += part.indices;
@@ -657,7 +668,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate(
             const auto first = topology->starts[strip];
             const auto end = strip + 1 < strips ? topology->starts[strip + 1] : static_cast<std::uint32_t>(scaled.size());
             auto part = LiberaRibbonCounts{};
-            const auto result = libera_ribbon_generate_ribbon(scaled.data() + first, end - first, options, ribbonMode,
+            const auto result = libera_ribbon_generate_ribbon_normals(scaled.data() + first, end - first,
+                normals ? normals + first * 3 : nullptr, options, ribbonMode,
                 vertices + vertexOffset, vertexCapacity - vertexOffset, indices + indexOffset, indexCapacity - indexOffset, &part);
             if (result != LIBERA_OK) return LIBERA_INTERNAL_ERROR; // pass 1 accepted this strip
             for (auto index = 0u; index < part.indices; ++index) indices[indexOffset + index] += vertexOffset;

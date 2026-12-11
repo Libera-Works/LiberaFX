@@ -55,6 +55,14 @@ namespace LiberaFx.Unity
             throw new InvalidOperationException("The Render Graph does not declare output '" + id + "'.");
         }
 
+        // #127: the float offset of an optional output of the given width, -1 when the graph does not declare it.
+        public int Optional(string id, int width)
+        {
+            foreach (var output in outputs)
+                if (output.id == id) return Require(id, width);
+            return -1;
+        }
+
         // The drawing camera in effect world (columns Right, Up, Forward, Position) and its effect-space projection
         // (#124: mode, vertical FOV or orthographic height, aspect, near).
         public void SetView(Matrix4x4 cameraToEffectWorld, double[] projection)

@@ -28,7 +28,8 @@
     "outputs": [
       { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Output.Position", "portType": "FloatX3", "space": "Position", "default": { "particle": "position" } },
       { "id": "size", "name": "Size", "displayNameKey": "RenderGraph.Output.RibbonSize", "portType": "FloatX2", "space": "Length", "default": { "particle": "size" } },
-      { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Output.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } }
+      { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Output.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } },
+      { "id": "normal", "name": "Normal", "displayNameKey": "RenderGraph.Output.RibbonNormal", "portType": "FloatX3", "space": "Direction", "default": { "value": [0, 0, 0] } }
     ]
   },
   "parameters": [

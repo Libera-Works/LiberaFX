@@ -1,6 +1,7 @@
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbSpawnablePackage.h"
+#include "liberafx/host/LbRibbonAdapter.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -191,6 +192,45 @@ void verifyOrientation(const std::filesystem::path& folder)
     requireVector(out.data() + 9, {0, 0, 2}, "Identity Orientation keeps the Draw Matrix Z axis");
 }
 
+// #127 step 7: a particle ribbon evaluates its Render Graph per strip point; a Normal output twists the ribbon. Two
+// particles along X with fixed up (0, 0, 1) put the sides along Y; the graph's Normal (0, 1, 0) moves them onto Z.
+void verifyRibbonNormal(const std::filesystem::path& folder)
+{
+    using namespace liberafx::ribbon_adapter;
+    auto definition = Definition{};
+    definition.source[15] = 9;
+    definition.particles = true;
+    definition.topology = {LIBERA_RIBBON_TOPOLOGY_CHAIN, 0, 0, 0, 300, 1, 1, 0, 1};
+    definition.options = {0, 0, 0, 0, 1, 0, 0, 0, 1};
+    definition.inputs = {{"width", {}, {1, 0, 0, 0}, 1, 0, false}, {"tint", {}, {1, 1, 1, 1}, 4, 0, false}};
+    auto live = std::vector<LiberaCpuParticleSnapshot>(2);
+    for (auto index = 0u; index < live.size(); ++index) {
+        live[index].id = index + 1;
+        live[index].position[0] = index;
+        live[index].size[0] = 1;
+        live[index].color[0] = live[index].color[1] = live[index].color[2] = live[index].color[3] = 1;
+    }
+    const auto readLive = ReadParticles{[&](std::uint32_t first, LiberaCpuParticleSnapshot* output, std::uint32_t capacity,
+        std::uint32_t& written) -> LiberaResult {
+        written = static_cast<std::uint32_t>(std::min<std::size_t>(capacity, live.size() - std::min<std::size_t>(first, live.size())));
+        std::copy_n(live.begin() + first, written, output);
+        return LIBERA_OK;
+    }};
+    const auto side = [&](bool graph) {
+        definition.renderGraph = graph ? load(read(folder / "RibbonNormal.lfrg")) : nullptr;
+        require(validate(definition), "The particle ribbon definition is valid.");
+        auto geometry = Geometry(definition);
+        auto scope = HistoryScope{};
+        require(geometry.update(definition, scope, Read{}, 0, cameraAt(0, 5, 5), readLive) == LIBERA_OK &&
+            geometry.counts().vertices == 4, "The particle ribbon draws one segment.");
+        return geometry.vertices()[0];
+    };
+    const auto plain = side(false);
+    require(std::abs(plain.z) < 1e-6 && std::abs(std::abs(plain.y) - 0.5) < 1e-6, "Without a Normal the sides follow Fixed up.");
+    const auto twisted = side(true);
+    require(std::abs(twisted.y) < 1e-6 && std::abs(std::abs(twisted.z) - 0.5) < 1e-6, "The Render Graph Normal twists the ribbon.");
+}
+
 // #127: a CPU stage that writes Rotation and Orientation stores them in compiler-assigned channels, and the render
 // read hands them to the Render Graph as they were written (the evaluator normalizes Orientation).
 void verifyCpuRenderAttributes(const std::filesystem::path& folder)
@@ -354,6 +394,7 @@ auto main(int argc, char** argv) -> int
         verifyRotated(folder);
         verifyOrientation(folder);
         verifyCpuRenderAttributes(folder);
+        verifyRibbonNormal(folder);
         verifyScalability(folder);
         verifyProjection(folder);
         verifyRejects(folder);

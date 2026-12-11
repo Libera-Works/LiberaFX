@@ -76,6 +76,15 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon
     LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts);
 
+/* #127: libera_ribbon_generate_ribbon with a per-point normal (3 floats per point, may be null): a nonzero normal is
+   the ribbon surface's normal there (the side is tangent x normal, which twists the ribbon); a zero normal uses
+   options' facing. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon_normals(
+    const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
+    const LiberaRibbonOptions* options, uint32_t ribbonMode,
+    LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
+    uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts);
+
 LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_history_reset(
     LiberaRibbonHistory* history);
 
@@ -181,6 +190,14 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_genera
     LiberaRibbonTopologyHandle topology, const LiberaRibbonOptions* options, uint32_t ribbonMode,
     float widthScale, const float tint[4], LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts);
+/* #127: libera_ribbon_topology_generate from the caller's strip points (a Render Graph's outputs):
+   pointCount equals the strips' point count (libera_ribbon_topology_strips), points null uses the topology's own;
+   normals (3 floats per point, may be null) as in libera_ribbon_generate_ribbon_normals. */
+LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_generate_points(
+    LiberaRibbonTopologyHandle topology, const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals,
+    const LiberaRibbonOptions* options, uint32_t ribbonMode, float widthScale, const float tint[4],
+    LiberaSpriteVertex* vertices, uint32_t vertexCapacity, uint32_t* indices, uint32_t indexCapacity,
+    LiberaRibbonCounts* counts);
 #ifdef __cplusplus
 }
 #endif

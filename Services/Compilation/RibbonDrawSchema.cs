@@ -393,7 +393,9 @@ public static class RibbonDrawSchema
         var hasDrawMatrix = nodes.ContainsKey(drawRows[0]);
         // A plain list / history Ribbon Draw with a connected Draw Matrix gets the default Render Graph, whose
         // world-space point position is the Draw Matrix x the point: the matrix places the ribbon.
-        if (particles is null && (node.ChildGraph is not null || hasDrawMatrix))
+        // #127: a ribbon of CPU particles, a Field or a Point Set evaluates its Render Graph per strip point (Position,
+        // Size = (width, width), Color of the point in effect world; Width, Color and Normal replace it).
+        if (particles is null && (node.ChildGraph is not null || hasDrawMatrix) || particles is { Gpu: false })
             renderGraph = Convert.ToBase64String(RenderGraphCompilation.Compile(
                 node.ChildGraph is null ? node with { ChildGraph = RenderGraphSchema.CreateDefault(node.Kind) } : node,
                 resources).Binary);
@@ -437,6 +439,23 @@ public static class RibbonDrawSchema
     /// strips with its fixed shader: a texture and Alpha / Additive blending. Width and Tint are
     /// constants; engine materials, procedural materials and wired inputs are not supported there yet.
     /// </summary>
+    /// <summary>#127: true when a ribbon's Render Graph wires each output to its default (what GPU ribbons draw).</summary>
+    public static bool IsDefaultRenderGraph(GraphNodeKind kind, GraphSnapshot graph)
+    {
+        var contract = GraphNodeDefinition.All.Single(item => item.Kind == kind).RenderGraph!;
+        var output = graph.Nodes.SingleOrDefault(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        if (output is null) return false;
+        var byId = graph.Nodes.ToDictionary(node => node.Id);
+        foreach (var slot in contract.Outputs)
+        {
+            var edge = graph.Connections.SingleOrDefault(item => item.TargetNodeId == output.Id && item.TargetPortId == slot.Id);
+            if (edge is null) continue;
+            if (slot.Default.Particle is not { } attribute || edge.SourcePortId != attribute ||
+                byId[edge.SourceNodeId].Kind.Value != RenderGraphSchema.ParticleKind) return false;
+        }
+        return true;
+    }
+
     public static Gpu.GpuTopologyDraw CreateGpuTopologyDraw(GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> connections,
         IRenderResourceBindingContext? resources, double sizeScale)
     {
@@ -444,6 +463,9 @@ public static class RibbonDrawSchema
             : throw new InvalidDataException("Expected a Ribbon Draw of GPU particles.");
         var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind), node.Parameters);
         var wired = connections[node.Id].Select(edge => edge.TargetPortId).Where(port => port is "width" or "tint" or "proceduralMaterial" or "proceduralTexture").ToArray();
+        // #127: GPU ribbons have no Render Graph evaluation yet; only the default (pass-through) graph is accepted.
+        if (node.ChildGraph is { } child && !IsDefaultRenderGraph(node.Kind, child))
+            throw new InvalidDataException($"Ribbon Draw '{node.Name}' draws GPU particles: its Render Graph must stay the default (GPU ribbons do not evaluate a Render Graph yet).");
         if (wired.Length != 0)
             throw new InvalidDataException($"Ribbon Draw '{node.Name}' draws GPU particles: '{wired[0]}' must not be connected (the GPU topology uses the Width and Tint values and a texture).");
         if (RenderNodeSchema.ReadMaterials(definition, node.Parameters).Any(slot => !string.IsNullOrEmpty(slot.Path)) ||

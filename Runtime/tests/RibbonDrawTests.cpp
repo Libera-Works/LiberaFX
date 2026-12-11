@@ -141,4 +141,29 @@ int main()
     assert(state.count == 0 && other.count == 1 && otherStorage[0].time == 5);
     assert(libera_ribbon_history_copy(&state, storage.data(), 3, output.data(), 3, &count)
         == LIBERA_OK && count == 0);
+
+    // #127: a per-point normal replaces the facing reference (side = tangent x normal): fixed up (0, 0, 1) puts the
+    // sides along Y; normal (0, 1, 0) twists them onto Z. A zero normal keeps the facing.
+    {
+        const LiberaRibbonPoint strip[2] = {{0, 0, 0, 2, 1, 1, 1, 1}, {1, 0, 0, 2, 1, 1, 1, 1}};
+        auto up = LiberaRibbonOptions{};
+        up.upZ = 1;
+        auto twisted = std::array<LiberaSpriteVertex, 4>{};
+        auto plain = std::array<LiberaSpriteVertex, 4>{};
+        auto twistIndices = std::array<uint32_t, 6>{};
+        auto plainIndices = std::array<uint32_t, 6>{};
+        auto twistCounts = LiberaRibbonCounts{};
+        auto plainCounts = LiberaRibbonCounts{};
+        const float normals[6] = {0, 1, 0, 0, 1, 0};
+        const float zero[6] = {};
+        assert(libera_ribbon_generate_ribbon_normals(strip, 2, normals, &up, 0, twisted.data(), 4, twistIndices.data(), 6,
+            &twistCounts) == LIBERA_OK && twistCounts.vertices == 4);
+        assert(libera_ribbon_generate_ribbon_normals(strip, 2, zero, &up, 0, plain.data(), 4, plainIndices.data(), 6,
+            &plainCounts) == LIBERA_OK && plainCounts.vertices == 4);
+        assert(std::abs(twisted[0].y) < 1e-6f && std::abs(std::abs(twisted[0].z) - 1) < 1e-6f);
+        assert(std::abs(plain[0].z) < 1e-6f && std::abs(std::abs(plain[0].y) - 1) < 1e-6f);
+        const float bad[6] = {std::numeric_limits<float>::quiet_NaN(), 0, 0, 0, 0, 0};
+        assert(libera_ribbon_generate_ribbon_normals(strip, 2, bad, &up, 0, plain.data(), 4, plainIndices.data(), 6,
+            &plainCounts) == LIBERA_INVALID_ARGUMENT);
+    }
 }

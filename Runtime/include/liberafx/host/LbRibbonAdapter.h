@@ -67,9 +67,11 @@ struct Definition {
     // Field table) captured instead of a particle system (engines call
     // SpawnableHost::cpuFieldRead); source is then only an identity.
     std::int32_t field = -1;
-    // Render Graph (a Direct Draw Ribbon card): each list / history point is evaluated as a particle
-    // (position, size = (width, width), color) and its position, size.x and color outputs replace the
-    // point. Evaluated in the ribbon's own space (as the points); drawRows are the Draw Matrix rows.
+    // Render Graph: each list / history point, or each strip point of a particle / Field / Point Set topology
+    // (#127), is evaluated as a particle (position, size = (width, width), color) and its position, size.x and
+    // color outputs replace the point; a nonzero normal output twists the ribbon there (its surface normal).
+    // List / history points are evaluated in the ribbon's own space with the Draw Matrix rows (drawRows) as
+    // context; topology strip points are already in effect world (identity context).
     std::shared_ptr<const RenderGraphProgram> renderGraph;
     std::array<Id, 4> drawRows{};
     bool hasDrawRows = false;
@@ -84,7 +86,7 @@ struct Definition {
 inline auto decodeBase64(const std::string& text, std::vector<std::uint8_t>& out) -> bool;
 
 // Loads the payload's base64 "renderGraph" (empty text: none). A ribbon Render Graph declares
-// position (3), size (2) and color (4) and reads no custom particle data.
+// position (3), size (2) and color (4), optionally normal (3, #127), and reads no custom particle data.
 inline auto loadRenderGraph(const std::string& base64, Definition& definition) -> bool
 {
     definition.renderGraph.reset();
@@ -98,7 +100,8 @@ inline auto loadRenderGraph(const std::string& base64, Definition& definition) -
         const auto index = program->find(id);
         return index >= 0 && program->output(static_cast<std::size_t>(index))->width == width;
     };
-    if (!has("position", 3) || !has("size", 2) || !has("color", 4)) return false;
+    if (!has("position", 3) || !has("size", 2) || !has("color", 4) || program->find("normal") >= 0 && !has("normal", 3))
+        return false;
     definition.renderGraph = std::move(program);
     return true;
 }
@@ -191,7 +194,6 @@ inline auto validate(const Definition& definition) -> bool
     if (!definition.particles && definition.hasSourceDrawRows) return false;
     if (definition.particles)
     {
-        if (definition.renderGraph) return false;
         const auto& topology = definition.topology;
         return !definition.history && definition.points.empty() && definition.capacity == 0 &&
             definition.maxAge == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_CUSTOM &&
@@ -373,10 +375,13 @@ class Geometry final {
     HostQualitySnapshot quality_{};
     std::vector<RenderParticle> renderParticles_;
     std::vector<double> renderOutputs_;
+    std::vector<float> normals_;                 // #127: 3 per point when the graph writes a normal
+    std::vector<LiberaRibbonPoint> stripPoints_; // #127: a topology's strip points, then the graph's outputs
 
-    // Places each point with the Render Graph: Draw Matrix context, a view at the camera.
-    auto evaluateRenderGraph(const Definition& definition, const Read& read, std::uint32_t count,
-                             const Camera& camera) -> LiberaResult
+    // Places each point with the Render Graph: Draw Matrix context (list / history; identity for topology
+    // strips, already in effect world), a view at the camera. Fills normals_ when the graph has a normal.
+    auto evaluateRenderGraph(const Definition& definition, const Read& read, LiberaRibbonPoint* points,
+                             std::uint32_t count, const Camera& camera) -> LiberaResult
     {
         const auto& program = *definition.renderGraph;
         if (!evaluator_ || &evaluator_->program() != &program)
@@ -385,7 +390,7 @@ class Geometry final {
             if (RenderGraphEvaluator::create(definition.renderGraph, evaluator_) != Result::Ok) return LIBERA_INVALID_BINARY;
         }
         double draw[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-        if (definition.hasDrawRows)
+        if (definition.hasDrawRows && !definition.particles)
         {
             if (!read) return LIBERA_INVALID_ARGUMENT;
             for (auto row = 0u; row < 4u; ++row)
@@ -406,7 +411,7 @@ class Geometry final {
         renderParticles_.resize(count);
         for (auto index = 0u; index < count; ++index)
         {
-            const auto& p = points_[index];
+            const auto& p = points[index];
             auto& particle = renderParticles_[index];
             particle = RenderParticle{};
             particle.position[0] = p.x; particle.position[1] = p.y; particle.position[2] = p.z;
@@ -422,6 +427,8 @@ class Geometry final {
             return program.output(static_cast<std::size_t>(program.find(id)))->offset;
         };
         const auto position = offset("position"), size = offset("size"), color = offset("color");
+        const auto normal = program.find("normal") >= 0 ? static_cast<int>(offset("normal")) : -1;
+        normals_.assign(normal >= 0 ? static_cast<std::size_t>(count) * 3 : 0, 0.0f);
         for (auto index = 0u; index < count; ++index)
         {
             const auto* out = renderOutputs_.data() + static_cast<std::size_t>(index) * stride;
@@ -429,9 +436,14 @@ class Geometry final {
                 out[color], out[color + 1], out[color + 2], out[color + 3]};
             if (!std::all_of(values.begin(), values.end(), finiteFloat)) return LIBERA_ARITHMETIC_OVERFLOW;
             if (values[3] < 0) return LIBERA_INVALID_ARGUMENT;
-            points_[index] = {static_cast<float>(values[0]), static_cast<float>(values[1]), static_cast<float>(values[2]),
+            points[index] = {static_cast<float>(values[0]), static_cast<float>(values[1]), static_cast<float>(values[2]),
                 static_cast<float>(values[3]), static_cast<float>(values[4]), static_cast<float>(values[5]),
                 static_cast<float>(values[6]), static_cast<float>(values[7])};
+            for (auto lane = 0; normal >= 0 && lane < 3; ++lane)
+            {
+                if (!finiteFloat(out[normal + lane])) return LIBERA_ARITHMETIC_OVERFLOW;
+                normals_[index * 3 + lane] = static_cast<float>(out[normal + lane]);
+            }
         }
         return LIBERA_OK;
     }
@@ -481,7 +493,7 @@ class Geometry final {
     }
 
     auto updateParticles(const Definition& definition, const Read& read, const ReadParticles& readParticles,
-                         double time, const LiberaRibbonOptions& options) -> LiberaResult
+                         double time, const LiberaRibbonOptions& options, const Camera& camera) -> LiberaResult
     {
         if (created_ != LIBERA_OK) return created_;
         if (!readParticles) return LIBERA_INVALID_ARGUMENT;
@@ -508,17 +520,45 @@ class Geometry final {
         if (result == LIBERA_OK) result = readInput(definition, "tint", read, tint);
         if (result != LIBERA_OK) return result;
         if (width[0] < 0) return LIBERA_INVALID_ARGUMENT;
-        const float color[4] = {static_cast<float>(tint[0]), static_cast<float>(tint[1]),
+        float color[4] = {static_cast<float>(tint[0]), static_cast<float>(tint[1]),
             static_cast<float>(tint[2]), static_cast<float>(tint[3])};
+        auto widthScale = static_cast<float>(width[0]);
         const auto mode = definition.crossRibbon ? 1u : 0u;
-        result = libera_ribbon_topology_generate(topology_.get(), &options, mode, static_cast<float>(width[0]), color,
-            nullptr, 0, nullptr, 0, &counts_);
+        // #127: the Render Graph sees each strip point after Width and Tint (as list ribbons do), then replaces it.
+        const LiberaRibbonPoint* points = nullptr;
+        auto pointCount = 0u;
+        normals_.clear();
+        if (definition.renderGraph)
+        {
+            const LiberaRibbonPoint* strips = nullptr;
+            const std::uint32_t* starts = nullptr;
+            auto stripCount = 0u;
+            result = libera_ribbon_topology_strips(topology_.get(), &strips, &pointCount, &starts, &stripCount);
+            if (result != LIBERA_OK) return result;
+            stripPoints_.assign(strips, strips + pointCount);
+            for (auto& p : stripPoints_)
+            {
+                const double values[5] = {p.width * width[0], p.r * tint[0], p.g * tint[1], p.b * tint[2], p.a * tint[3]};
+                if (!std::all_of(values, values + 5, finiteFloat)) return LIBERA_ARITHMETIC_OVERFLOW;
+                p.width = static_cast<float>(values[0]);
+                p.r = static_cast<float>(values[1]); p.g = static_cast<float>(values[2]);
+                p.b = static_cast<float>(values[3]); p.a = static_cast<float>(values[4]);
+            }
+            result = evaluateRenderGraph(definition, read, stripPoints_.data(), pointCount, camera);
+            if (result != LIBERA_OK) return result;
+            points = stripPoints_.data();
+            widthScale = 1;
+            color[0] = color[1] = color[2] = color[3] = 1;
+        }
+        const auto* normals = normals_.empty() ? nullptr : normals_.data();
+        result = libera_ribbon_topology_generate_points(topology_.get(), points, pointCount, normals, &options, mode,
+            widthScale, color, nullptr, 0, nullptr, 0, &counts_);
         if (result == LIBERA_INSUFFICIENT_WORK)
         {
             if (vertices_.size() < counts_.vertices) vertices_.resize(counts_.vertices);
             if (indices_.size() < counts_.indices) indices_.resize(counts_.indices);
-            result = libera_ribbon_topology_generate(topology_.get(), &options, mode, static_cast<float>(width[0]), color,
-                vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
+            result = libera_ribbon_topology_generate_points(topology_.get(), points, pointCount, normals, &options, mode,
+                widthScale, color, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
                 static_cast<std::uint32_t>(indices_.size()), &counts_);
         }
         if (result != LIBERA_OK) counts_ = {};
@@ -575,7 +615,7 @@ public:
         }
         if (definition.particles)
         {
-            return updateParticles(definition, read, readParticles, time, withCamera(definition.options, camera));
+            return updateParticles(definition, read, readParticles, time, withCamera(definition.options, camera), camera);
         }
         auto position = std::array<double, 4>{}, color = std::array<double, 4>{}, width = std::array<double, 4>{};
         auto count = std::uint32_t{};
@@ -649,14 +689,15 @@ public:
             p.b = static_cast<float>(values[3]);
             p.a = static_cast<float>(values[4]);
         }
+        normals_.clear();
         if (definition.renderGraph)
         {
-            result = evaluateRenderGraph(definition, read, count, camera);
+            result = evaluateRenderGraph(definition, read, points_.data(), count, camera);
             if (result != LIBERA_OK) return result;
         }
         const auto options = withCamera(definition.options, camera);
-        return libera_ribbon_generate_ribbon(points_.data(), count, &options,
-            definition.crossRibbon ? 1u : 0u, vertices_.data(),
+        return libera_ribbon_generate_ribbon_normals(points_.data(), count, normals_.empty() ? nullptr : normals_.data(),
+            &options, definition.crossRibbon ? 1u : 0u, vertices_.data(),
             static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
             static_cast<std::uint32_t>(indices_.size()), &counts_);
     }

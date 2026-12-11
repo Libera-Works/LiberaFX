@@ -46,7 +46,7 @@ auto validHistory(const LiberaRibbonHistory& history, const LiberaRibbonTimedPoi
 auto generatePass(const LiberaRibbonPoint* points, uint32_t pointCount,
                   const LiberaRibbonOptions& options, uint32_t ribbonMode,
                   double total, uint32_t segmentCount,
-                  LiberaSpriteVertex* vertices, uint32_t* indices) -> bool
+                  LiberaSpriteVertex* vertices, uint32_t* indices, const float* normals) -> bool
 {
     auto emitPlane = [&](uint32_t planeIndex, uint32_t vertexOffset, uint32_t indexOffset) -> bool
     {
@@ -58,7 +58,7 @@ auto generatePass(const LiberaRibbonPoint* points, uint32_t pointCount,
         while (true)
         {
             auto p = position(points[current]);
-            auto f = frame(points, previous, current, next < pointCount ? next : current, options);
+            auto f = frame(points, previous, current, next < pointCount ? next : current, options, normals);
             auto side = planeIndex == 0 ? f.side : normalized(cross(f.tangent, f.side));
             auto half = static_cast<double>(points[current].width) * 0.5;
             auto u = ribbonU(options, distance, total);
@@ -128,6 +128,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon(
     uint32_t ribbonMode, LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
     uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts)
 {
+    return libera_ribbon_generate_ribbon_normals(points, pointCount, nullptr, options, ribbonMode, vertices,
+        vertexCapacity, indices, indexCapacity, counts);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon_normals(
+    const LiberaRibbonPoint* points, uint32_t pointCount, const float* normals, const LiberaRibbonOptions* options,
+    uint32_t ribbonMode, LiberaSpriteVertex* vertices, uint32_t vertexCapacity,
+    uint32_t* indices, uint32_t indexCapacity, LiberaRibbonCounts* counts)
+{
     if (!counts)
     {
         return LIBERA_INVALID_ARGUMENT;
@@ -143,7 +152,8 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon(
     }
     for (auto i = 0u; i < pointCount; ++i)
     {
-        if (!finitePoint(points[i]))
+        if (!finitePoint(points[i]) || normals && (!std::isfinite(normals[i * 3]) ||
+            !std::isfinite(normals[i * 3 + 1]) || !std::isfinite(normals[i * 3 + 2])))
         {
             return LIBERA_INVALID_ARGUMENT;
         }
@@ -170,7 +180,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon(
     {
         return LIBERA_OK;
     }
-    if (!generatePass(points, pointCount, *options, ribbonMode, total, count, nullptr, nullptr))
+    if (!generatePass(points, pointCount, *options, ribbonMode, total, count, nullptr, nullptr, normals))
     {
         return LIBERA_ARITHMETIC_OVERFLOW;
     }
@@ -182,7 +192,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_ribbon(
     {
         return LIBERA_INSUFFICIENT_WORK;
     }
-    generatePass(points, pointCount, *options, ribbonMode, total, count, vertices, indices);
+    generatePass(points, pointCount, *options, ribbonMode, total, count, vertices, indices, normals);
     return LIBERA_OK;
 }
 

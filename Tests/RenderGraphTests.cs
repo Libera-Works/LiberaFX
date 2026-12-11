@@ -188,6 +188,20 @@ internal static class RenderGraphTests
         Require(BitConverter.ToUInt32(binary, 0) == RenderGraphCompilation.Magic, "Every CPU draw carries its compiled Render Graph.");
         // #127: Rotation and Orientation written by a stage take compiler-assigned channels.
         SpawnableGroupPackage.Compile(RenderAttributeEffect());
+
+        // #127 step 7: every CPU particle / Field / Point Set ribbon carries its Render Graph (with a Normal slot);
+        // GPU ribbons accept only the default graph.
+        var ribbon = Definition("RibbonDraw").RenderGraph!;
+        Require(string.Join(",", ribbon.Outputs.Select(item => item.Id)) == "position,size,color,normal" &&
+                ribbon.Find("normal")!.Space == RenderGraphSpace.Direction, "The ribbon contract adds a Normal direction.");
+        var topology = SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create("CpuTopologyRibbons"));
+        var ribbons = JsonNode.Parse(Encoding.UTF8.GetString(topology.RootRenderConfiguration))!["nodes"]!.AsArray()
+            .Where(node => node?["kind"]?.GetValue<string>() == "ribbon" && node["ribbon"]?["topology"] is not null).ToArray();
+        Require(ribbons.Length > 0 && ribbons.All(node => node!["renderGraph"]?.GetValue<string>() is { Length: > 0 }),
+            "Particle topology ribbons carry a Render Graph.");
+        Require(RibbonDrawSchema.IsDefaultRenderGraph(Definition("RibbonDraw").Kind, RenderGraphSchema.CreateDefault(Definition("RibbonDraw").Kind)) &&
+                !RibbonDrawSchema.IsDefaultRenderGraph(Definition("RibbonDraw").Kind, TwistedRibbon().ChildGraph!),
+            "Only the default ribbon graph is pass-through (what GPU ribbons accept).");
     }
 
     private static void VerifyPersistence()
@@ -229,6 +243,8 @@ internal static class RenderGraphTests
         File.WriteAllBytes(Path.Combine(directory, "SpriteAxisFacing.lfrg"),
             RenderGraphCompilation.Compile(FacingRenderer(RenderGraphOrientationLowering.Axis)).Binary);
         File.WriteAllBytes(Path.Combine(directory, "ModelOrientation.lfrg"), RenderGraphCompilation.Compile(ModelRenderer()).Binary);
+        // #127: a ribbon whose Render Graph writes Normal = (0, 1, 0) (the ribbon twists to lie in the XZ plane).
+        File.WriteAllBytes(Path.Combine(directory, "RibbonNormal.lfrg"), RenderGraphCompilation.Compile(TwistedRibbon()).Binary);
         File.WriteAllBytes(Path.Combine(directory, "CpuRenderAttributes.lfxp"),
             SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RenderAttributeEffect())));
         var graph = Effect();
@@ -275,6 +291,17 @@ internal static class RenderGraphTests
         update = update with { ChildGraph = stage };
         system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == update.Id ? update : node).ToArray() } };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
+    }
+
+    /// <summary>#127: a Ribbon Draw whose Render Graph writes a constant Normal (0, 1, 0).</summary>
+    internal static GraphNodeSnapshot TwistedRibbon()
+    {
+        var renderer = Definition("RibbonDraw");
+        var graph = RenderGraphSchema.CreateDefault(renderer.Kind);
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var normal = Node("FloatX3", ("value", (object)new double[] { 0, 1, 0 }));
+        return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, "Ribbon", 0, 0, renderer.PortType, renderer.PortCategory,
+            ChildGraph: graph with { Nodes = [.. graph.Nodes, normal], Connections = [.. graph.Connections, new(normal.Id, output.Id, "normal", null)] });
     }
 
     /// <summary>#127: the default sprite graph with its Facing node set to a mode.</summary>

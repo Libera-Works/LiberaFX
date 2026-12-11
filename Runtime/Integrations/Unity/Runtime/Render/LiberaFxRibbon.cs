@@ -87,6 +87,12 @@ namespace LiberaFx.Unity
             [In] LiberaFxRibbonPoint[] points, uint pointCount, ref LiberaFxRibbonOptions options, uint ribbonMode,
             [Out] SpriteVertex[] vertices, uint vertexCapacity, [Out] uint[] indices, uint indexCapacity,
             out LiberaFxRibbonCounts counts);
+        // #127: per-point normals (3 floats per point, null: options' facing everywhere).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_ribbon_generate_ribbon_normals(
+            [In] LiberaFxRibbonPoint[] points, uint pointCount, [In] float[] normals, ref LiberaFxRibbonOptions options,
+            uint ribbonMode, [Out] SpriteVertex[] vertices, uint vertexCapacity, [Out] uint[] indices, uint indexCapacity,
+            out LiberaFxRibbonCounts counts);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_ribbon_history_update(ref LiberaFxRibbonHistory history,
             [In, Out] LiberaFxRibbonTimedPoint[] storage, uint capacity, double time, double maxAge,
@@ -278,7 +284,7 @@ namespace LiberaFx.Unity
             prepared.Require("tint", 4);
             if (!string.IsNullOrEmpty(node.renderGraph))
             {
-                if (particles) throw new InvalidOperationException("A particle Ribbon has no Render Graph.");
+                // #127: list / history points or (particles, Field, Point Set) each topology strip point.
                 try { prepared.renderGraph = Convert.FromBase64String(node.renderGraph); }
                 catch (FormatException) { throw new InvalidOperationException("Invalid Ribbon Render Graph."); }
                 using (var graph = new LiberaFxRenderGraph(prepared.renderGraph))
@@ -286,6 +292,7 @@ namespace LiberaFx.Unity
                     graph.Require("position", 3);
                     graph.Require("size", 2);
                     graph.Require("color", 4);
+                    graph.Optional("normal", 3);
                     if (graph.CustomSlotCount != 0) throw new InvalidOperationException("A Ribbon Render Graph reads no custom data.");
                 }
             }
@@ -462,6 +469,7 @@ namespace LiberaFx.Unity
         private readonly LiberaFxRenderGraph renderGraph;
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
         private double[] renderOutputs = Array.Empty<double>();
+        private float[] renderNormals = Array.Empty<float>(); // #127: the Render Graph's per-point normals
         private readonly List<Vector3> vertices = new List<Vector3>();
         private readonly List<Vector2> uv = new List<Vector2>();
         private readonly List<Color> colors = new List<Color>();
@@ -694,11 +702,10 @@ namespace LiberaFx.Unity
                     camera = back;
                 }
             }
+            var viewPosition = facing == 2 ? effectToWorld.inverse.MultiplyPoint3x4(definition.camera.transform.position) : camera;
+            float[] normals = null;
             if (renderGraph != null && !definition.particles)
-            {
-                EvaluateRenderGraph(host, root, container, instance, (int)count,
-                    facing == 2 ? effectToWorld.inverse.MultiplyPoint3x4(definition.camera.transform.position) : camera);
-            }
+                normals = EvaluateRenderGraph(host, root, container, instance, points, (int)count, viewPosition, true);
             var options = new LiberaFxRibbonOptions
             {
                 facing = facing,
@@ -717,21 +724,24 @@ namespace LiberaFx.Unity
                 // #92: particles in effect world: the Ribbon Draw's Draw Matrix x the producer's (identity unconnected).
                 var placement = ReadRows(host, root, container, instance, definition.drawRows) *
                     ReadRows(host, root, container, instance, definition.sourceDrawRows);
+                // #127: the Render Graph replaces each strip point (already in effect world: identity context).
+                Func<LiberaFxRibbonPoint[], int, float[]> evaluate = renderGraph == null ? null
+                    : (strip, stripCount) => EvaluateRenderGraph(host, root, container, instance, strip, stripCount, viewPosition, false);
                 counts = topology.Generate(host, root ? null : container, root ? 0 : instance, time, options,
-                    definition.ribbonMode, width, tint, ref nativeVertices, ref nativeIndices, placement);
+                    definition.ribbonMode, width, tint, ref nativeVertices, ref nativeIndices, placement, evaluate);
             }
             else
             {
-                var result = LiberaFxRibbonNative.libera_ribbon_generate_ribbon(points, count, ref options, definition.ribbonMode,
-                    nativeVertices, (uint)nativeVertices.Length, nativeIndices, (uint)nativeIndices.Length,
+                var result = LiberaFxRibbonNative.libera_ribbon_generate_ribbon_normals(points, count, normals, ref options,
+                    definition.ribbonMode, nativeVertices, (uint)nativeVertices.Length, nativeIndices, (uint)nativeIndices.Length,
                     out counts);
                 if (result == NativeResult.InsufficientWork)
                 {
                     // A cross ribbon needs two strips.
                     nativeVertices = new SpriteVertex[counts.vertices];
                     nativeIndices = new uint[counts.indices];
-                    result = LiberaFxRibbonNative.libera_ribbon_generate_ribbon(points, count, ref options, definition.ribbonMode,
-                        nativeVertices, (uint)nativeVertices.Length, nativeIndices, (uint)nativeIndices.Length,
+                    result = LiberaFxRibbonNative.libera_ribbon_generate_ribbon_normals(points, count, normals, ref options,
+                        definition.ribbonMode, nativeVertices, (uint)nativeVertices.Length, nativeIndices, (uint)nativeIndices.Length,
                         out counts);
                 }
                 if (result != NativeResult.Ok)
@@ -806,11 +816,13 @@ namespace LiberaFx.Unity
         // Matrix rows are its context and the view sits at the camera. Outputs replace position, width and color.
         readonly double[] renderProjection = new double[4];
 
-        private unsafe void EvaluateRenderGraph(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
-            ulong instance, int count, Vector3 camera)
+        // #127: target is the list / history points (drawContext: the Draw Matrix rows are the context) or a topology's
+        // strip points (already in effect world: identity). Returns the per-point normals, null without a normal output.
+        private unsafe float[] EvaluateRenderGraph(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
+            ulong instance, LiberaFxRibbonPoint[] target, int count, Vector3 camera, bool drawContext)
         {
             var draw = Matrix4x4.identity;
-            if (definition.drawRows != null)
+            if (definition.drawRows != null && drawContext)
             {
                 for (var row = 0; row < 4; row++)
                 {
@@ -832,8 +844,9 @@ namespace LiberaFx.Unity
             if (renderOutputs.Length < count * renderGraph.Stride) renderOutputs = new double[count * renderGraph.Stride];
             for (var index = 0; index < count; index++)
             {
-                var p = points[index];
+                var p = target[index];
                 var particle = new NativeRenderParticle { id = (ulong)index };
+                particle.orientation[3] = 1;
                 particle.position[0] = p.x; particle.position[1] = p.y; particle.position[2] = p.z;
                 particle.color[0] = p.r; particle.color[1] = p.g; particle.color[2] = p.b; particle.color[3] = p.a;
                 particle.size[0] = p.width; particle.size[1] = p.width;
@@ -841,12 +854,20 @@ namespace LiberaFx.Unity
             }
             renderGraph.Evaluate(renderParticles, count, null, 0, renderOutputs);
             int position = renderGraph.Require("position", 3), size = renderGraph.Require("size", 2), color = renderGraph.Require("color", 4);
+            var normal = renderGraph.Optional("normal", 3);
+            float[] normals = null;
+            if (normal >= 0)
+            {
+                if (renderNormals.Length < count * 3) renderNormals = new float[count * 3];
+                normals = renderNormals;
+            }
             for (var index = 0; index < count; index++)
             {
                 var o = index * renderGraph.Stride;
                 var width = Checked(renderOutputs[o + size]);
                 if (width < 0) throw new InvalidOperationException("Ribbon Render Graph width is negative.");
-                points[index] = new LiberaFxRibbonPoint
+                for (var lane = 0; normals != null && lane < 3; lane++) normals[index * 3 + lane] = Checked(renderOutputs[o + normal + lane]);
+                target[index] = new LiberaFxRibbonPoint
                 {
                     x = Checked(renderOutputs[o + position]), y = Checked(renderOutputs[o + position + 1]),
                     z = Checked(renderOutputs[o + position + 2]), width = width,
