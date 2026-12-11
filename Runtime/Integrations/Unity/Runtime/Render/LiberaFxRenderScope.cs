@@ -208,6 +208,7 @@ namespace LiberaFx.Unity
                     runtime.ConfigureDrawSort(gpu.sort);
                     runtime.ConfigureRenderTarget(gpu.sort);
                     runtime.ConfigureFieldSource(gpu.fieldSource);
+                    runtime.ConfigureParticleFields(gpu.particleFields);
                     scope.gpuPrograms.Add(runtime);
                     scope.gpuDrawTransforms.Add(runtime, gpu);
                 }
@@ -360,6 +361,7 @@ namespace LiberaFx.Unity
             ApplyVolumes(host);
             if (gpuPrograms.Count != 0 || volumePrograms.Count != 0) HandOffFieldSources(host);
             HandOffFluidFieldSources(host);
+            HandOffParticleFieldSources(host);
             foreach (var gpu in gpuPrograms)
             {
                 gpu.SkipUnseenDraws = skipUnseenDraws; // #135
@@ -690,6 +692,7 @@ namespace LiberaFx.Unity
                 fieldSourceHost = null;
             }
             ReleaseFluidFieldSources();
+            ReleaseParticleFieldSources();
             if (scopeObject) scopeObject.SetActive(false);
             foreach (var gpu in gpuPrograms)
             {

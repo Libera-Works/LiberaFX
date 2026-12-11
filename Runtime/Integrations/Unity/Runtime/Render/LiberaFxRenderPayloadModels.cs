@@ -199,6 +199,8 @@ namespace LiberaFx.Unity
         public LiberaGpuTopologyDrawPayload[] topologyDraws;
         // W6-3 / W8-5: the tags this system publishes to World Fields through GPU readback.
         public LiberaGpuFieldSourcePayload fieldSource;
+        // #120: the Particle Fields this system feeds through a GPU gather and readback.
+        public LiberaGpuParticleFieldPayload[] particleFields;
     }
 
     [Serializable] internal sealed class LiberaFxGpuRendererBinding
@@ -289,6 +291,7 @@ namespace LiberaFx.Unity
         public LiberaGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LiberaGpuTopologyDrawPayload>();
         public Texture[] topologyTextures = Array.Empty<Texture>();
         public LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source
+        public LiberaGpuParticleFieldPayload[] particleFields = Array.Empty<LiberaGpuParticleFieldPayload>(); // #120
     }
 
     internal sealed class LiberaFxPreparedFluidProgram

@@ -531,6 +531,10 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_fluid_field_source_collected(ulong host, uint source, out uint collected);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_set_particle_field_source(ulong host, uint source, uint field, uint* dims, uint* cells);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_particle_field_source_collected(ulong host, uint source, out uint collected);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_post_process_entries(ulong host, double* cameraToWorld, double* projection,
             NativePostProcessEntry* entries, uint capacity, out uint count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

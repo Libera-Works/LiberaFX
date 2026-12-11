@@ -495,6 +495,7 @@ namespace LiberaFx.Unity
             DispatchSimulation(state, deltaTime, spawnStart, spawnCount);
             BuildTopologies(state, elapsed);
             ReduceFieldSource(state);
+            GatherParticleFields(state); // #120
             RuntimeExecuted = true;
             DecideVisibility(); // #135
             billboardSubmission.Update(emitterPosition, camera);
@@ -861,6 +862,7 @@ namespace LiberaFx.Unity
             billboardSubmission = null;
             ReleaseTopologies();
             ReleaseFieldReadback();
+            ReleaseParticleFieldGathers();
             ReleaseModel();
             ReleaseMetaball();
             ReleaseConstraints();

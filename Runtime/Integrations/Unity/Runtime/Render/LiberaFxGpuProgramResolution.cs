@@ -138,10 +138,16 @@ namespace LiberaFx.Unity
             }
             var fieldSource = delivery.fieldSource != null && delivery.fieldSource.IsSource ? delivery.fieldSource : null;
             fieldSource?.Validate();
+            var particleFields = delivery.particleFields ?? Array.Empty<LiberaGpuParticleFieldPayload>();
+            if (particleFields.Length > 64)
+                throw new InvalidOperationException("Invalid GPU Particle Fields: at most 64 per program (" + nodeId + ").");
+            foreach (var particleField in particleFields)
+                (particleField ?? throw new InvalidOperationException("Invalid GPU Particle Field.")).Validate(packageMetadata.customFloatStride);
             ValidateRenderTarget(renderBindings[0].target);
             return new LiberaFxPreparedGpuProgram
             {
                 fieldSource = fieldSource,
+                particleFields = particleFields,
                 sort = LiberaFxDrawSort.Read(renderBindings[0].target, renderBindings[0].bounds, sortGroups, "GPU Renderer " + nodeId),
                 topologyDraws = topologyDraws,
                 topologyTextures = topologyTextures,
