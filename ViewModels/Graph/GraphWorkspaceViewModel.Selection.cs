@@ -120,8 +120,10 @@ public sealed partial class GraphWorkspaceViewModel
     /// </summary>
     public void PasteDocument(GraphSnapshot snapshot, double x, double y)
     {
-        var layers = snapshot.Nodes.Where(node => GraphLayers.IsLayer(node.Kind)).ToArray();
-        var effect = snapshot with { Nodes = snapshot.Nodes.Where(node => !GraphLayers.IsLayer(node.Kind)).ToArray() };
+        // The root's Local Field graph (#120) merges like the World layers: a document holds one per scope.
+        static bool Merged(GraphNodeSnapshot node) => GraphLayers.IsLayer(node.Kind) || node.Kind == GraphLayers.LocalFieldKind;
+        var layers = snapshot.Nodes.Where(Merged).ToArray();
+        var effect = snapshot with { Nodes = snapshot.Nodes.Where(node => !Merged(node)).ToArray() };
         if (layers.Length > 0 && (_graphPath.Count != 0 || !ReferenceEquals(_document, this)))
             throw new InvalidOperationException("A document with World Field or World Topology graphs is pasted at the root graph.");
         if (effect.Nodes.Count > 0) PasteSnapshot(effect, x, y);
@@ -130,8 +132,9 @@ public sealed partial class GraphWorkspaceViewModel
         var after = before;
         foreach (var layer in layers)
         {
-            var kind = GraphLayers.LayerOf(new GraphSnapshot([layer], []), [layer.Id]);
-            after = GraphLayers.Ensure(after, kind, out var container);
+            GraphNodeSnapshot container;
+            if (layer.Kind == GraphLayers.LocalFieldKind) after = GraphLayers.EnsureLocalField(after, out container);
+            else after = GraphLayers.Ensure(after, GraphLayers.LayerOf(new GraphSnapshot([layer], []), [layer.Id]), out container);
             var merged = CloneGraph(layer.ChildGraph ?? new GraphSnapshot([], []));
             var graph = container.ChildGraph ?? new GraphSnapshot([], []);
             var updated = container with { ChildGraph = graph with

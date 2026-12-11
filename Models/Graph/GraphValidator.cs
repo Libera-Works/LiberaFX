@@ -88,7 +88,8 @@ public static class GraphValidator
                 (node.GroupAsset is not null &&
                  (node.Kind != GraphNodeKind.GraphGroup && node.Kind != GraphNodeKind.SpawnableGroup || node.GroupAsset.Id == Guid.Empty || node.GroupAsset.Revision < 1)) ||
                 !nodes.TryAdd(node.Id, node))
-                throw new InvalidDataException("The project contains an invalid graph node.");
+                throw new InvalidDataException(node is null ? "The project contains an invalid graph node." :
+                    $"The project contains an invalid graph node ({node.Kind.Value} \"{node.Name}\").");
             if (node.Curve is not null) FCurve.Validate(node.Curve);
             SignalTimeline.Validate(node.Kind, node.SignalKeys);
             if (node.GroupOverrides is not null && node.ChildGraph is null)
