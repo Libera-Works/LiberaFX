@@ -397,7 +397,7 @@ public static class RibbonDrawSchema
         // Size = (width, width), Color of the point in effect world; Width, Color and Normal replace it).
         if (particles is null && (node.ChildGraph is not null || hasDrawMatrix) || particles is { Gpu: false })
             renderGraph = Convert.ToBase64String(RenderGraphCompilation.Compile(
-                node.ChildGraph is null ? node with { ChildGraph = RenderGraphSchema.CreateDefault(node.Kind) } : node,
+                node.ChildGraph is null ? node with { ChildGraph = DefaultRenderGraph(node) } : node,
                 resources).Binary);
         if ((renderGraph is not null || particles is not null) && hasDrawMatrix) drawMatrixRowNodeIds = drawRows;
         // #92: a particle topology is built in effect world: the producer CPU system's Draw Matrix rows (bound by
@@ -434,11 +434,21 @@ public static class RibbonDrawSchema
     public static bool IsGpuTopology(GraphNodeSnapshot node) =>
         IsNode(node.Kind) && TopologyLayer.ParticleRoute.Decode(node) is { Gpu: true };
 
-    /// <summary>
-    /// The GPU program's copy of a Ribbon Draw of its particles (W6-2). The GPU builds and draws the
-    /// strips with its fixed shader: a texture and Alpha / Additive blending. Width and Tint are
-    /// constants; engine materials, procedural materials and wired inputs are not supported there yet.
-    /// </summary>
+    /// <summary>#127: the default Render Graph of a ribbon without one, with node ids derived from the ribbon so
+    /// the package stays byte-identical between compiles.</summary>
+    private static GraphSnapshot DefaultRenderGraph(GraphNodeSnapshot node)
+    {
+        var graph = RenderGraphSchema.CreateDefault(node.Kind);
+        var ids = graph.Nodes.Select((item, index) => (item.Id, Id: new Guid(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"LiberaFx.ribbon-render-graph.v1:{node.Id:D}:{index}")).AsSpan(0, 16), true)))
+            .ToDictionary(item => item.Item1, item => item.Id);
+        return graph with
+        {
+            Nodes = [.. graph.Nodes.Select(item => item with { Id = ids[item.Id] })],
+            Connections = [.. graph.Connections.Select(edge => edge with { SourceNodeId = ids[edge.SourceNodeId], TargetNodeId = ids[edge.TargetNodeId] })]
+        };
+    }
+
     /// <summary>#127: true when a ribbon's Render Graph wires each output to its default (what GPU ribbons draw).</summary>
     public static bool IsDefaultRenderGraph(GraphNodeKind kind, GraphSnapshot graph)
     {
@@ -456,6 +466,11 @@ public static class RibbonDrawSchema
         return true;
     }
 
+    /// <summary>
+    /// The GPU program's copy of a Ribbon Draw of its particles (W6-2). The GPU builds and draws the
+    /// strips with its fixed shader: a texture and Alpha / Additive blending. Width and Tint are
+    /// constants; engine materials, procedural materials and wired inputs are not supported there yet.
+    /// </summary>
     public static Gpu.GpuTopologyDraw CreateGpuTopologyDraw(GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> connections,
         IRenderResourceBindingContext? resources, double sizeScale)
     {

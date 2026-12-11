@@ -133,13 +133,25 @@ public static partial class ParticleSamples
     private static NodeParameterSnapshot Value(string id, string type, object value) =>
         new(id, type, JsonSerializer.SerializeToElement(value));
 
-    // Edits a renderer's default Render Graph (Render View → Matrix Axes, Render Particle, Render Output).
+    // Edits a renderer's default Render Graph (Render Particle, Render Output; #127: a sprite faces the camera with
+    // Facing, so Render View → Matrix Axes are added when a sample needs the camera's axes).
     private sealed class RenderEdit(GraphSnapshot graph)
     {
         private readonly List<GraphNodeSnapshot> _nodes = graph.Nodes.ToList();
         private readonly List<GraphConnectionSnapshot> _edges = graph.Connections.ToList();
-        public Guid View => Find(RenderGraphSchema.ViewKind);
-        public Guid Axes => Find("MatrixAxes");
+        public Guid View => _nodes.SingleOrDefault(node => node.Kind.Value == RenderGraphSchema.ViewKind)?.Id
+            ?? Add(RenderGraphSchema.ViewKind, "Render View");
+        public Guid Axes
+        {
+            get
+            {
+                if (_nodes.SingleOrDefault(node => node.Kind.Value == "MatrixAxes") is { } axes) return axes.Id;
+                var view = View;
+                var added = Add("MatrixAxes", "Camera axes");
+                Wire(view, added, "matrix", "matrix");
+                return added;
+            }
+        }
         public Guid Particle => Find(RenderGraphSchema.ParticleKind);
         public Guid Output => Find(RenderGraphSchema.OutputKind);
         private Guid Find(string kind) => _nodes.Single(node => node.Kind.Value == kind).Id;

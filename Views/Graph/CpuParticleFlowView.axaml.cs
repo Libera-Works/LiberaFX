@@ -152,11 +152,12 @@ public partial class CpuParticleFlowView : UserControl
             }
             if (CpuParticleSchema.IsRibbonRenderer(draw.Definition.Kind))
             {
-                // A Ribbon renderer draws the ◆ topology it names; it has no Render Graph to open.
+                // A Ribbon renderer draws the ◆ topology it names (selected by clicking the card); its Render Graph
+                // places each strip point (#127).
                 var name = draw.Parameters?.FirstOrDefault(p => p.Id == TopologyLayer.DrawParameter)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value ? value.GetString() : null;
                 return new(draw, $"{index}. {draw.Name}",
                     string.IsNullOrEmpty(name) ? text.Get("Particle.Ribbon.NoTopology") : text.Get("Particle.Ribbon.Draws", "◆ " + name),
-                    text.Get("Particle.Ribbon.Select"), true, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
+                    text.Get("Cpu.RenderGraph.Open"), true, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
                     CanRemove: !graph.IsReadOnly, RemoveText: text.Get("Cpu.Flow.RemoveRenderer"));
             }
             var detail = string.IsNullOrEmpty(draw.CpuSpriteDrawSummary)
@@ -234,10 +235,9 @@ public partial class CpuParticleFlowView : UserControl
         }
         graph.ActivateEditingWorkspace();
         // Every renderer owns a mandatory Render Graph child graph: open it like a stage.
-        // A particle's Ribbon renderer is selected (it names a topology); a Direct Draw Ribbon card opens its Render Graph.
+        // Ribbon renderers too (#127): a Direct Draw Ribbon card and a CPU particle's Ribbon renderer.
         if (CpuParticleSchema.IsStage(node.Definition.Kind) || ParticleEmission.IsStage(node.Definition.Kind) ||
-            RenderGraphSchema.IsRenderer(node.Definition.Kind) &&
-            (!CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind) || graph.IsDirectDrawOverview))
+            RenderGraphSchema.IsRenderer(node.Definition.Kind))
             graph.EnterInlineStage(node);
         else
             graph.SelectNode(node);
