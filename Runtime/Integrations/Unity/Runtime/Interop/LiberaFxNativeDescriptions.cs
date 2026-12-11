@@ -238,7 +238,7 @@ namespace LiberaFx.Unity
 #else
         private const string Library = "liberafx_native";
 #endif
-        internal const int Ok = 0, InsufficientWork = 3;
+        internal const int Ok = 0, InsufficientWork = 4; // LIBERA_OK, LIBERA_INSUFFICIENT_WORK (LbInterop.h)
 
         // LIBERA_GPU_* (LbInteropGpuPayload.h)
         internal const uint StageSpawn = 0, StageUpdate = 1;

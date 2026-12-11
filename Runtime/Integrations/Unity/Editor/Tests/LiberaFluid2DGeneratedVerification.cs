@@ -32,7 +32,7 @@ namespace LiberaFx.Unity.Editor
                 // Sprites take textures only through materials (sprite-materials.md): a generated texture slot keeps its
                 // producer binding but no longer consumes the fluid, so the fluid keeps its automatic plane.
                 Require(!json.Contains("\"automaticPlane\""), "A texture-slot consumer must not suppress the automatic plane.");
-                Reject(json.Replace("\"renderer\":{\"material\":", "\"automaticPlane\":null,\"renderer\":{\"material\":"),
+                Reject(json.Replace("\"renderer\":{\"material\":", "\"automaticPlane\":1,\"renderer\":{\"material\":"),
                     "Plane selection must be a boolean.");
                 Reject(json.Replace("\"outputId\":\"DyeOutput\"", "\"outputId\":\"Unknown\""), "Unknown outputs must fail preflight.");
                 var producer = LiberaFluidTestManifest.Parse(json).fluidPrograms[0].nodeId;
