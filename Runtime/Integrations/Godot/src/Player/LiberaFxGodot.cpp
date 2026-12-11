@@ -1,5 +1,6 @@
 // The shared effect world and the GDExtension entry point.
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotLiveGame.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotPostProcess.h"
@@ -70,6 +71,7 @@ void initialize(godot::ModuleInitializationLevel level)
         registerSceneDepthClasses();
         registerPostProcessClasses();
         registerGodotDebugPlayback();
+        registerLiveGameClasses();
     }
 }
 

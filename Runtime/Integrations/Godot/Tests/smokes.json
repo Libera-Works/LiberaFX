@@ -1497,6 +1497,22 @@
       "args": [],
       "timeoutSeconds": 180,
       "$comment": "Diagnostics control: it must run WITHOUT the extension loaded (it fails if the extension is loaded) and always exits 0."
+    },
+    "live_game_smoke": {
+      "files": [
+        {
+          "from": "cpu/cpu-particles.lfxp",
+          "to": "cpu-particles.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": false,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
     }
   }
 }
