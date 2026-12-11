@@ -14,6 +14,22 @@ namespace LiberaFx.Unity
         private byte reportedDrops;
         private ulong reportedVisibilitySkips;
 
+        /// <summary>#88 (diagnostics and tests): the Ribbon Draws' generated vertices (position, UV, color as floats) and
+        /// where their topologies were built (backend, updates on compute and on the CPU, last fallback reason).</summary>
+        internal LiberaFxTopologyStatus TopologyRibbons(List<float> vertices)
+        {
+            var total = new LiberaFxTopologyStatus { structSize = 32 };
+            vertices?.Clear();
+            rootRenderScope?.CollectTopologyRibbons(vertices ?? new List<float>(), ref total);
+            foreach (var scope in instanceScopes.Values) scope.CollectTopologyRibbons(vertices ?? new List<float>(), ref total);
+            return total;
+        }
+
+        /// <summary>#88: the topology backend the playing host was created with (Parent when nothing plays).</summary>
+        public LiberaFxTopologyBackend TopologyBackendInUse =>
+            host != null && NativeTopologyCompute.libera_spawnable_host_topology_backend(host.RuntimeHandle, out var backend) == NativeResult.Ok &&
+            backend == 1 ? LiberaFxTopologyBackend.ComputeOnly : LiberaFxTopologyBackend.Parent;
+
         private void ReportStatistics(NativeSpawnableHost current)
         {
             GetDrawVisibility(out _, out var skipped, out _);

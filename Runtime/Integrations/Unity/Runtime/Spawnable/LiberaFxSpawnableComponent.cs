@@ -26,6 +26,10 @@ namespace LiberaFx.Unity
         [SerializeField, Min(1024)] private int memoryBudgetBytesPerTemplate = 4 * 1024 * 1024;
         [SerializeField, Min(1)] private int eventCapacity = 128;
         [SerializeField] private uint instructionBudget = 10000;
+        [SerializeField, Tooltip("#88: where this effect's CPU particle topologies are built. ProjectDefault follows LiberaFxTopology.DefaultBackend; applies from the next Play.")]
+        private LiberaFxTopologyBackendChoice topologyBackend = LiberaFxTopologyBackendChoice.ProjectDefault;
+        /// <summary>#88: where this effect's CPU particle topologies are built (applies from the next Play).</summary>
+        public LiberaFxTopologyBackendChoice TopologyBackend { get => topologyBackend; set => topologyBackend = value; }
         [SerializeField] private bool usePreparedHosts = true;
         [SerializeField, Min(1)] private int preparedHostCapacity = 256;
         [SerializeField, Range(1, 16)] private int preparationWorkers = 4;
@@ -303,7 +307,8 @@ namespace LiberaFx.Unity
         private PreparedHostOptions PreparedOptions => new PreparedHostOptions {
             capacity = (uint)Math.Min(1024UL, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedHostPool,
                 LiberaFxRuntimeProfile.Tier(ReadHostQuality()), (ulong)Math.Max(1, preparedHostCapacity))), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
-            eventCapacity = (uint)Math.Max(1, eventCapacity), instructionBudget = instructionBudget };
+            eventCapacity = (uint)Math.Max(1, eventCapacity), instructionBudget = instructionBudget,
+            topologyBackend = (uint)LiberaFxTopology.Resolve(topologyBackend) };
 
         // Call while loading, before actors start casting. Awake also prepares
         // assigned scene effects, once per shared asset/options combination.
@@ -607,7 +612,7 @@ namespace LiberaFx.Unity
                     (uint)Math.Min(uint.MaxValue, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MaxActivePerTemplate, profileTier, (ulong)Math.Max(1, maxActivePerTemplate))),
                     LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.MemoryPerTemplateKiB, profileTier, ulong.MaxValue) is var kib && kib != ulong.MaxValue
                         ? Math.Min(ulong.MaxValue / 1024, kib) * 1024 : (ulong)Math.Max(1024, memoryBudgetBytesPerTemplate),
-                    (uint)Math.Max(1, eventCapacity), instructionBudget);
+                    (uint)Math.Max(1, eventCapacity), instructionBudget, LiberaFxTopology.Resolve(topologyBackend));
                 var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : playRate);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));

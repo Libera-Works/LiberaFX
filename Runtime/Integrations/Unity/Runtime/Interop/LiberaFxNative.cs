@@ -28,6 +28,19 @@ namespace LiberaFx.Unity
                     returnedToPool = returned;
                 }
                 private readonly Dictionary<uint, string> gameIoPortNames = new Dictionary<uint, string>();
+                // Every host option (libera_spawnable_host_create_ex), e.g. the topology backend (#88).
+                internal NativeSpawnableHostBase(byte[] compiledPackage, SpawnableHostOptions options)
+                {
+                    if (compiledPackage == null) throw new ArgumentNullException(nameof(compiledPackage));
+                    NativeAbi.ValidateLayout();
+                    if (Native.libera_abi_version() != 1) throw new NotSupportedException("LiberaFx ABI version mismatch.");
+                    options.structSize = (uint)Marshal.SizeOf<SpawnableHostOptions>();
+                    fixed (byte* bytes = compiledPackage)
+                    {
+                        NativeInstance.Check(PreparedNative.libera_spawnable_host_create_ex(bytes,
+                            (ulong)compiledPackage.LongLength, ref options, out handle));
+                    }
+                }
                 public NativeSpawnableHostBase(byte[] compiledPackage, uint maxActivePerTemplate = 32,
                     ulong memoryBudgetBytesPerTemplate = 4 * 1024 * 1024, uint eventCapacity = 128,
                     uint instructionBudget = 10000)
@@ -1030,6 +1043,12 @@ namespace LiberaFx.Unity
     public sealed class NativeSpawnableHost : NativeInstance.NativeSpawnableHostBase
     {
         internal NativeSpawnableHost(ulong preparedHandle, Action returned = null) : base(preparedHandle, returned) { }
+        // #88: a host with a topology backend (the other limits as in the constructor below).
+        public NativeSpawnableHost(byte[] compiledPackage, uint maxActivePerTemplate, ulong memoryBudgetBytesPerTemplate,
+            uint eventCapacity, uint instructionBudget, LiberaFxTopologyBackend topologyBackend)
+            : base(compiledPackage, new SpawnableHostOptions { maxActivePerTemplate = maxActivePerTemplate,
+                memoryBudgetBytesPerTemplate = memoryBudgetBytesPerTemplate, eventCapacity = eventCapacity,
+                instructionBudget = instructionBudget, cpuParticleBatching = 1, topologyBackend = (uint)topologyBackend }) { }
         public NativeSpawnableHost(byte[] compiledPackage, uint maxActivePerTemplate = 32,
             ulong memoryBudgetBytesPerTemplate = 4 * 1024 * 1024, uint eventCapacity = 128,
             uint instructionBudget = 10000)

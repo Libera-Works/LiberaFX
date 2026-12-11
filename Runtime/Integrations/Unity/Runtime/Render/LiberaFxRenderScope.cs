@@ -65,6 +65,19 @@ namespace LiberaFx.Unity
         private double gpuEmissionSeconds;
         private bool gpuEmissionOpen = true;
         private bool disposed;
+        // #88 (tests): the Ribbon Draws' vertices and where their topologies were built, summed.
+        internal void CollectTopologyRibbons(List<float> vertices, ref LiberaFxTopologyStatus total)
+        {
+            foreach (var ribbon in ribbons)
+            {
+                var status = ribbon.TopologyStatus;
+                total.backend = status.backend;
+                total.computeUpdates += status.computeUpdates;
+                total.cpuUpdates += status.cpuUpdates;
+                if (status.fallback != 0) total.fallback = status.fallback;
+                ribbon.AppendVertexFloats(vertices);
+            }
+        }
         // Model draws: the CPU Model Renderers (Direct Draw model cards among them).
         internal IEnumerable<ILiberaFxDrawInspection> DrawNodes =>
             cpuParticleRenderers.Where(renderer => renderer.Model != null).Select(renderer => (ILiberaFxDrawInspection)renderer.Model);

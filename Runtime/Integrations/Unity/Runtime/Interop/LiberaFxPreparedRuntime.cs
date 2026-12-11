@@ -3,10 +3,21 @@ using System.Runtime.InteropServices;
 
 namespace LiberaFx.Unity
 {
+    /// <summary>Where CPU particle topologies are built (#88, docs/design/topology-backend.md). GPU particles always
+    /// build theirs on the GPU.</summary>
+    public enum LiberaFxTopologyBackend
+    {
+        /// <summary>Follow the particle type: CPU particles on the CPU, GPU particles on the GPU.</summary>
+        Parent = 0,
+        /// <summary>CPU particle topologies run the GPU topology kernels too (same strips; the CPU when compute cannot).</summary>
+        ComputeOnly = 1
+    }
+
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     public struct PreparedHostOptions
     {
         public uint capacity, preparationWorkers, eventCapacity, instructionBudget;
+        public uint topologyBackend; // #88 LiberaFxTopologyBackend: 0 Parent, 1 ComputeOnly
     }
     // liberafx/LbInteropCustomNodes.h LiberaSpawnableHostOptions (#139); zero keeps Core's defaults.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -16,11 +27,11 @@ namespace LiberaFx.Unity
         public ulong memoryBudgetBytesPerTemplate;
         public uint eventCapacity, instructionBudget, cpuParticleBatching, cpuTopologyJournal;
         public ulong cpuTopologyJournalCapacityPerSystem, cpuTopologyMaxStreamsPerEpoch;
-        public uint cpuTopologyRequireCoordinator, reserved;
+        public uint cpuTopologyRequireCoordinator, topologyBackend; // #88: 0 Parent, 1 ComputeOnly
         public ulong cpuTopologyMaxCoordinators;
         internal static SpawnableHostOptions From(PreparedHostOptions options) => new SpawnableHostOptions {
             structSize = (uint)Marshal.SizeOf<SpawnableHostOptions>(), eventCapacity = options.eventCapacity,
-            instructionBudget = options.instructionBudget, cpuParticleBatching = 1 };
+            instructionBudget = options.instructionBudget, cpuParticleBatching = 1, topologyBackend = options.topologyBackend };
     }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct SharedEffectFrame
@@ -74,6 +85,9 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_pool_acquire(ulong pool, out ulong host);
         // Core's prepared playback cache (liberafx/LbInteropPlayback.h, #139).
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_spawnable_host_create_ex(byte* bytes, ulong count, ref SpawnableHostOptions options,
+            out ulong host);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_prepared_cache_create(out ulong cache);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

@@ -699,6 +699,13 @@
       "timeoutSeconds": 900,
       "$comment": "Optional LIBERAFX_UNITY_SCENE_DEPTH_CAPTURE adds the capture path."
     },
+    "LiberaFx.Unity.Editor.LiberaTopologyComputeVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"
+      },
+      "draws": true,
+      "timeoutSeconds": 900
+    },
     "LiberaFx.Unity.Editor.LiberaTopologyRibbonVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_TOPOLOGY_FIXTURES": "{fixtures}/topo"

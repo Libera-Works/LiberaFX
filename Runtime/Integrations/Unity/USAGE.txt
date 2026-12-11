@@ -10,6 +10,12 @@ See source SDK docs/runtime-shared-simulation.md for eligibility and lifetimes.
 Prepared Host Capacity defaults to 256 per package/options pool; preparation
 workers remain 4. Existing serialized capacities keep their saved values.
 
+Topology backend (#88): LiberaFxTopology.DefaultBackend (set from start-up code)
+or the component's Topology Backend choose where CPU particle topologies are
+built when Play starts. ComputeOnly dispatches LiberaGpuTopology.compute and
+reads the lines back in the same frame (same lines as Parent); devices without
+compute shaders stay on the CPU. TopologyBackendInUse reports the host's value.
+
 Sprite editor animations (updated sources)
   Select a CPU, GPU or Direct Sprite renderer, then use Sprite Animation's
   Apply to selected node. Sequences retain arbitrary cells, per-frame durations,

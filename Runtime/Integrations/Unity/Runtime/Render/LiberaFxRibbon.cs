@@ -152,6 +152,10 @@ namespace LiberaFx.Unity
         private readonly int ownerThread;
         // Core's ribbon adapter of this draw in this scope: it keeps the trail history and the topology state.
         private IntPtr adapter;
+        // #88: the host's topology backend, read on the first update; ComputeOnly runs on topologyCompute when it can.
+        private bool topologyConfigured;
+        private LiberaFxTopologyCompute topologyCompute;
+        private uint lastTopologyFallback;
         private Material ownedMaterial;
         private bool disposed;
 
@@ -325,10 +329,20 @@ namespace LiberaFx.Unity
                 if (container == null || container.Length != 16) throw new InvalidOperationException("Ribbon scope container is invalid.");
                 for (var index = 0; index < 16; index++) scope.container[index] = container[index];
             }
+            if (!topologyConfigured) ConfigureTopology(host);
             var updated = NativeRibbonAdapter.libera_ribbon_adapter_update(adapter, host.RuntimeHandle, ref scope, time, ref camera);
             if (updated != NativeResult.Ok)
             {
                 throw new InvalidOperationException("Ribbon geometry failed: " + updated);
+            }
+            // #88: say once when a ComputeOnly topology runs on the CPU, and why.
+            var status = TopologyStatus;
+            if (status.fallback != lastTopologyFallback)
+            {
+                lastTopologyFallback = status.fallback;
+                if (status.fallback != 0)
+                    Debug.LogWarning("LIBERA FX Ribbon Draw: ComputeOnly topology runs on the CPU (" +
+                        NativeTopologyCompute.FallbackName(status.fallback) + ").", parent);
             }
             var read = NativeRibbonAdapter.libera_ribbon_adapter_geometry(adapter, out var nativeVertices, out var nativeIndices, out var counts);
             if (read != NativeResult.Ok)
@@ -337,6 +351,9 @@ namespace LiberaFx.Unity
             }
             if (counts.vertices == 0 || counts.indices == 0)
             {
+                vertices.Clear();
+                uv.Clear();
+                colors.Clear();
                 submission.enabled = false;
                 return;
             }
@@ -367,6 +384,40 @@ namespace LiberaFx.Unity
             submission.effectToWorld = effectToWorld;
             submission.enabled = true;
             statistics?.GeometryUpload(vertices.Count);
+        }
+
+        private void ConfigureTopology(NativeInstance.NativeSpawnableHostBase host)
+        {
+            topologyConfigured = true;
+            if (NativeTopologyCompute.libera_spawnable_host_topology_backend(host.RuntimeHandle, out var backend) != NativeResult.Ok ||
+                backend != (uint)LiberaFxTopologyBackend.ComputeOnly)
+                return;
+            topologyCompute = LiberaFxTopologyCompute.TryCreate();
+            if (topologyCompute == null) return; // no compute shaders: the CPU, reported as NoCompute
+            var executor = topologyCompute.Executor;
+            NativeInstance.Check(NativeTopologyCompute.libera_ribbon_adapter_set_topology_compute(adapter, ref executor));
+        }
+
+        /// <summary>#88: where the last update built this Ribbon Draw's topology.</summary>
+        internal LiberaFxTopologyStatus TopologyStatus
+        {
+            get
+            {
+                var status = new LiberaFxTopologyStatus { structSize = (uint)sizeof(LiberaFxTopologyStatus) };
+                if (adapter != IntPtr.Zero) NativeTopologyCompute.libera_ribbon_adapter_topology_status(adapter, ref status);
+                return status;
+            }
+        }
+
+        /// <summary>#88 (tests): the last generated vertices as floats (position, UV, color).</summary>
+        internal void AppendVertexFloats(List<float> output)
+        {
+            for (var index = 0; index < vertices.Count; index++)
+            {
+                output.Add(vertices[index].x); output.Add(vertices[index].y); output.Add(vertices[index].z);
+                output.Add(uv[index].x); output.Add(uv[index].y);
+                output.Add(colors[index].r); output.Add(colors[index].g); output.Add(colors[index].b); output.Add(colors[index].a);
+            }
         }
 
         private static Vector4 ReadInput(NativeInstance.NativeSpawnableHostBase host, bool root, byte[] container,
@@ -434,6 +485,8 @@ namespace LiberaFx.Unity
             disposed = true;
             if (adapter != IntPtr.Zero) NativeRibbonAdapter.libera_ribbon_adapter_destroy(adapter);
             adapter = IntPtr.Zero;
+            topologyCompute?.Dispose();
+            topologyCompute = null;
             submission?.Dispose();
             DestroyOwned(mesh);
             DestroyOwned(ownedMaterial);
