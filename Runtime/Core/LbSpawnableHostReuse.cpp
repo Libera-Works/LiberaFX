@@ -124,6 +124,20 @@ Result SpawnableHost::prepareForPoolReuse() noexcept
                 state->idleCpuWorlds.push_back(std::move(world));
             }
         }
+        // #128: returning a scope merges its per-system drop counts into retiredSystems. Reserve one entry per
+        // distinct system of every template now, so a return never grows the vector.
+        auto systems = std::size_t{};
+        for (const auto &state : host.templates)
+        {
+            if (!state->idleCpuWorlds.empty() && state->idleCpuWorlds.front())
+            {
+                systems += state->idleCpuWorlds.front()->systemCount();
+            }
+        }
+        host.retiredSystems.reserve(host.retiredSystems.size() + systems);
+        // #120: captureWorldFields' Local Field scratch (owner per live instance, one scope's age chain).
+        host.captureOwners.reserve(host.templates.size() * host.options.maxActivePerTemplate);
+        host.captureScopeTimes.reserve(Impl::kLbMaxScopeDepth + 2);
         host.retainForPool = true;
         return Result::Ok;
     }

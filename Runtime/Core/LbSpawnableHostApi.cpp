@@ -9,7 +9,6 @@
 #include <limits>
 #include <new>
 #include <optional>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -23,23 +22,42 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
     host.cpuParticles->captureWorldFields(frame, instance, host.rootAge);
   // Local Fields (#120): a child's scope ages, nearest first up to the root, by the parent instance chain
   // (a child's ownerTag is its parent instance's scopeTag).
-  auto owners = std::unordered_map<std::uint64_t, const Impl::InstanceInfo *>{};
-  for (const auto &state : host.templates)
-    for (const auto &child : state->instances)
-      if (child.scopeTag != 0) owners.emplace(child.scopeTag, &child);
-  auto scopeTimes = std::vector<double>{};
-  for (const auto &state : host.templates)
-    for (const auto &child : state->instances)
-      if (child.cpuParticles && child.cpuParticles->usesWorldFields()) {
-        scopeTimes.assign(1, host.rootAge - child.start);
-        auto owner = owners.find(child.ownerTag);
-        for (auto depth = 0; owner != owners.end() && depth < 64; ++depth) {
-          scopeTimes.push_back(host.rootAge - owner->second->start);
-          owner = owners.find(owner->second->ownerTag);
+  // The scratch vectors are reserved at pool preparation, so this does not allocate per frame.
+  const auto usesFields = std::any_of(host.templates.begin(), host.templates.end(), [](const auto &state) {
+    return std::any_of(state->instances.begin(), state->instances.end(), [](const auto &child) {
+      return child.cpuParticles && child.cpuParticles->usesWorldFields();
+    });
+  });
+  if (usesFields) {
+    auto &owners = host.captureOwners;
+    owners.clear();
+    for (const auto &state : host.templates)
+      for (const auto &child : state->instances)
+        if (child.scopeTag != 0) {
+          // Sorted insert (no temporary buffer); after equal tags, so the first instance wins as a map's emplace.
+          const auto at = std::upper_bound(owners.begin(), owners.end(), child.scopeTag,
+                                           [](std::uint64_t value, const auto &item) { return value < item.first; });
+          owners.emplace(at, child.scopeTag, &child);
         }
-        scopeTimes.push_back(host.rootAge);
-        child.cpuParticles->captureWorldFields(frame, instance, host.rootAge - child.start, &scopeTimes);
-      }
+    const auto findOwner = [&](std::uint64_t tag) -> const Impl::InstanceInfo * {
+      const auto found = std::lower_bound(owners.begin(), owners.end(), tag,
+                                          [](const auto &item, std::uint64_t value) { return item.first < value; });
+      return found != owners.end() && found->first == tag ? found->second : nullptr;
+    };
+    auto &scopeTimes = host.captureScopeTimes;
+    for (const auto &state : host.templates)
+      for (const auto &child : state->instances)
+        if (child.cpuParticles && child.cpuParticles->usesWorldFields()) {
+          scopeTimes.assign(1, host.rootAge - child.start);
+          auto owner = findOwner(child.ownerTag);
+          for (std::size_t depth = 0; owner && depth < Impl::kLbMaxScopeDepth; ++depth) {
+            scopeTimes.push_back(host.rootAge - owner->start);
+            owner = findOwner(owner->ownerTag);
+          }
+          scopeTimes.push_back(host.rootAge);
+          child.cpuParticles->captureWorldFields(frame, instance, host.rootAge - child.start, &scopeTimes);
+        }
+  }
   if (host.rootFinished) return;
   for (const auto &gpu : host.gpuFieldSources) {
     gpu->collected = false;

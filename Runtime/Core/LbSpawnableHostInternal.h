@@ -17,6 +17,7 @@
 #include <new>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace liberafx::spawnable_host_detail {
@@ -280,6 +281,11 @@ struct SpawnableHost::Impl final {
   CpuParticleWorld::Drops retiredDrops{}; // #109: drops of instances that already ended
   // #128 statistics (LbSpawnableHostStatistics.cpp): counts of ended scopes, the engine's report, advance timing.
   std::vector<SystemStatistics> retiredSystems;
+  // Local Fields (#120): captureWorldFields' scratch, reserved by preparePoolStorage so a frame does not allocate.
+  // Owners are (scopeTag, instance) sorted by tag; scope times hold one scope's age chain.
+  static constexpr std::size_t kLbMaxScopeDepth = 64;
+  mutable std::vector<std::pair<std::uint64_t, const InstanceInfo *>> captureOwners;
+  mutable std::vector<double> captureScopeTimes;
   CpuParticleWorld::FieldTruncations retiredTruncations{};
   EngineStatistics engineStatistics{};
   std::array<std::uint64_t, static_cast<std::size_t>(StatisticsCounter::Count)> engineCounts{};
