@@ -371,8 +371,8 @@ namespace LiberaFx.Unity.Editor
                 Directory.CreateDirectory(folder);
                 created = true;
                 var mixedJson = File.ReadAllText(Path.Combine(fixtureDir, "mixed.json"));
-                LiberaFluid2DManifestValidation.Validate(mixedJson);
-                var mixed = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(mixedJson);
+                LiberaFluidTestManifest.Validate(mixedJson);
+                var mixed = LiberaFluidTestManifest.Parse(mixedJson);
                 Require(mixed.programs.Length == 1 && mixed.fluidPrograms.Length == 1, "Expected mixed compiler output.");
                 var particle = mixed.programs[0];
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
@@ -404,8 +404,8 @@ namespace LiberaFx.Unity.Editor
                 foreach (var name in new[] { "fluid-only", "mixed", "nested" })
                 {
                     var text = File.ReadAllText(Path.Combine(fixtureDir, name + ".json"));
-                    LiberaFluid2DManifestValidation.Validate(text);
-                    var manifest = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(text);
+                    LiberaFluidTestManifest.Validate(text);
+                    var manifest = LiberaFluidTestManifest.Parse(text);
                     var ids = new StringBuilder("[");
                     foreach (var item in manifest.programs)
                     {
@@ -587,8 +587,8 @@ namespace LiberaFx.Unity.Editor
                     !string.IsNullOrEmpty(outputDirectory) && Path.IsPathRooted(outputDirectory),
                     "Absolute compiler fixture/output paths required.");
                 var json = File.ReadAllText(Path.Combine(fixtureDir, "fluid-only.json"));
-                LiberaFluid2DManifestValidation.Validate(json);
-                var manifest = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(json);
+                LiberaFluidTestManifest.Validate(json);
+                var manifest = LiberaFluidTestManifest.Parse(json);
                 owner = new GameObject("Fluid orientation owner") { layer = 8 };
                 cameraObject = new GameObject("Fluid orientation camera");
                 var camera = cameraObject.AddComponent<Camera>();
@@ -606,7 +606,7 @@ namespace LiberaFx.Unity.Editor
                 foreach (var mode in new[] { "velocity", "buoyancy" })
                 {
                     // Preserve compiler output and vary only the isolated test instance.
-                    var settings = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(json).fluidPrograms[0].settings;
+                    var settings = LiberaFluidTestManifest.Settings(json);
                     if (mode == "velocity") settings.buoyancy = 0;
                     else { settings.sourceVelocityX = 0; settings.sourceVelocityY = 0; }
                     fluid = new LiberaFluid2DInstance(owner.transform, new LiberaFxPreparedFluidProgram

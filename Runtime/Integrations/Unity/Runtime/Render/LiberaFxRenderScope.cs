@@ -33,8 +33,6 @@ namespace LiberaFx.Unity
         private readonly double[] fieldDrawLanes = new double[16];
         private readonly double startTime;
         private readonly Transform owner;
-        private readonly List<LiberaFxDirectRenderNodeInstance> renderNodes =
-            new List<LiberaFxDirectRenderNodeInstance>();
         private readonly List<LiberaFxRibbonRenderer> ribbons =
             new List<LiberaFxRibbonRenderer>();
         private readonly LiberaFxRibbonHistoryScope ribbonHistory =
@@ -70,9 +68,9 @@ namespace LiberaFx.Unity
         private double gpuEmissionSeconds;
         private bool gpuEmissionOpen = true;
         private bool disposed;
-        // Model draws: direct render nodes, then CPU Model Renderers (Direct Draw model cards among them).
-        internal IEnumerable<ILiberaFxDrawInspection> DrawNodes => renderNodes.Cast<ILiberaFxDrawInspection>()
-            .Concat(cpuParticleRenderers.Where(renderer => renderer.Model != null).Select(renderer => renderer.Model));
+        // Model draws: the CPU Model Renderers (Direct Draw model cards among them).
+        internal IEnumerable<ILiberaFxDrawInspection> DrawNodes =>
+            cpuParticleRenderers.Where(renderer => renderer.Model != null).Select(renderer => (ILiberaFxDrawInspection)renderer.Model);
 
         private LiberaFxRenderScope(Transform owner, bool isRoot, byte[] id, ulong instance, double time,
             LiberaFxRenderStatisticsCounter statistics)
@@ -154,18 +152,10 @@ namespace LiberaFx.Unity
                             node.generatedTextures.Length != 0 && node.generatedTextures[0].outputId == "FieldOutput",
                             scope.proceduralResources));
                     }
-                    else if (node.debugDraw != null)
+                    else if (node.debugDraw != null && !suppressDebugDraw)
                     {
-                        if (!suppressDebugDraw)
-                        {
-                            scope.debugDraws.Add(LiberaFxDebugDrawInstance.Create(
-                                node, instanceId, renderParent.gameObject.scene));
-                        }
-                    }
-                    else
-                    {
-                        scope.renderNodes.Add(LiberaFxDirectRenderNodeInstance.Create(
-                            renderParent, node, statistics, Resolve));
+                        scope.debugDraws.Add(LiberaFxDebugDrawInstance.Create(
+                            node, instanceId, renderParent.gameObject.scene));
                     }
                 }
                 foreach (var cpuParticle in prepared.cpuParticles)
@@ -308,8 +298,6 @@ namespace LiberaFx.Unity
             {
                 plane.Update(host, rootScope, containerId, instanceId, localTime);
             }
-            foreach (var node in renderNodes)
-                node.Update(host, rootScope, containerId, instanceId, localTime);
             foreach (var cpuParticleRenderer in cpuParticleRenderers)
             {
                 // #135: the simulation ran; skip the card's render data when no camera saw it for 2 frames.
@@ -540,14 +528,6 @@ namespace LiberaFx.Unity
 
         internal bool TryGetRenderMatrix(string nodeId, out Matrix4x4 matrix)
         {
-            foreach (var node in renderNodes)
-            {
-                if (node.nodeId == nodeId)
-                {
-                    matrix = node.worldMatrix;
-                    return true;
-                }
-            }
             // A CPU model draw (a Direct Draw model card): its first live particle.
             foreach (var renderer in cpuParticleRenderers)
             {
@@ -718,7 +698,6 @@ namespace LiberaFx.Unity
                 gpu.StopSimulation();
                 gpu.Dispose();
             }
-            foreach (var node in renderNodes) node.Dispose();
             foreach (var draw in proceduralDraws) draw.Dispose();
             proceduralDraws.Clear();
             foreach (var producer in proceduralResources.Values) producer.Dispose();
@@ -740,7 +719,6 @@ namespace LiberaFx.Unity
             }
             foreach (var draw in debugDraws) draw.Dispose();
             debugDraws.Clear();
-            renderNodes.Clear();
             cpuParticleRenderers.Clear();
             gpuPrograms.Clear();
             gpuDrawTransforms.Clear();

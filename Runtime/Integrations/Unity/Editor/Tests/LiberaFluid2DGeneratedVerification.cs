@@ -27,7 +27,7 @@ namespace LiberaFx.Unity.Editor
                 Require(Path.IsPathRooted(fixtures) && Path.IsPathRooted(output) && !Directory.Exists(folder), "Fresh verification paths required.");
                 Directory.CreateDirectory(folder); created = true;
                 var json = File.ReadAllText(Path.Combine(fixtures, "generated-output.json"));
-                LiberaFluid2DManifestValidation.Validate(json);
+                LiberaFluidTestManifest.Validate(json);
                 Reject(json.Replace("\"version\":1,", "\"version\":2,"), "Only the current manifest version is accepted.");
                 // Sprites take textures only through materials (sprite-materials.md): a generated texture slot keeps its
                 // producer binding but no longer consumes the fluid, so the fluid keeps its automatic plane.
@@ -35,10 +35,10 @@ namespace LiberaFx.Unity.Editor
                 Reject(json.Replace("\"renderer\":{\"material\":", "\"automaticPlane\":null,\"renderer\":{\"material\":"),
                     "Plane selection must be a boolean.");
                 Reject(json.Replace("\"outputId\":\"DyeOutput\"", "\"outputId\":\"Unknown\""), "Unknown outputs must fail preflight.");
-                var producer = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(json).fluidPrograms[0].nodeId;
+                var producer = LiberaFluidTestManifest.Parse(json).fluidPrograms[0].nodeId;
                 Reject(json.Replace("\"producerNodeId\":\"" + producer + "\"", "\"producerNodeId\":\"" + Guid.NewGuid() + "\""),
                     "A generated reference cannot resolve outside its scope.");
-                var manifest = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(json);
+                var manifest = LiberaFluidTestManifest.Parse(json);
                 var particle = manifest.programs[0];
                 File.Copy(Path.Combine(fixtures, "generated-output.lfxp"), folder + "/Effect.lfxp");
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
@@ -154,7 +154,7 @@ namespace LiberaFx.Unity.Editor
 
         private static void Reject(string json, string message)
         {
-            try { LiberaFluid2DManifestValidation.Validate(json); }
+            try { LiberaFluidTestManifest.Validate(json); }
             catch (InvalidOperationException) { return; }
             throw new InvalidOperationException(message);
         }

@@ -5,25 +5,14 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    // GpuProgramDelivery.fieldSource (#82 W6-3 / W8-5): the tags a GPU particle system publishes to
-    // World Fields and its reduction cell. Validated like Unreal.
-    [Serializable] internal sealed class LiberaGpuFieldSourcePayload
+    // GpuProgramDelivery.fieldSource (#82 W6-3 / W8-5): the tags a GPU particle system (or a Fluid 3D) publishes to
+    // World Fields and its reduction cell, read and checked by Core (libera_gpu_payload_program / _fluid).
+    internal sealed class LiberaGpuFieldSourcePayload
     {
         public string[] tags;
-        public double cell, slots;
+        public double cell;
 
         internal bool IsSource => tags != null && tags.Length != 0;
-
-        internal void Validate()
-        {
-            if (!IsSource) return;
-            if (tags.Length > 64 || double.IsNaN(cell) || double.IsInfinity(cell) || cell < 1e-3 || cell > 1e4 ||
-                slots != LiberaGpuFieldReadback.Slots)
-                throw new InvalidOperationException("Invalid GPU Field source: 1 to 64 tags, a cell of 0.001 to 10000 and 1024 slots.");
-            foreach (var tag in tags)
-                if (string.IsNullOrEmpty(tag) || tag.Length > 256 || tag.IndexOf('\0') >= 0)
-                    throw new InvalidOperationException("Invalid GPU Field source tag.");
-        }
     }
 
     /// <summary>

@@ -17,15 +17,12 @@ namespace LiberaFx.Unity.Editor
             try
             {
                 var json = File.ReadAllText(Environment.GetEnvironmentVariable("LIBERAFX_FLUID_SETTINGS"));
-                var settings = JsonUtility.FromJson<LiberaFluid2DSettings>(json);
-                settings.Validate();
-                Require(settings.vorticity > 0, "The compiler fixture must enable vorticity.");
                 var id = Guid.NewGuid().ToString("D");
                 var manifest = "{\"version\":1,\"programs\":[],\"fluidPrograms\":[{\"nodeId\":\"" + id +
                     "\",\"settings\":" + json + ",\"renderer\":{\"material\":\"builtin:fluid-alpha\",\"sizeScale\":1}}]}";
-                LiberaFluid2DManifestValidation.Validate(manifest);
-                var oldSettings = JsonUtility.FromJson<LiberaFluid2DSettings>(json.Replace("\"vorticity\": 12.5,", ""));
-                Require(oldSettings.vorticity == 0, "Legacy settings must default to disabled confinement.");
+                // Core reads and checks the settings (libera_gpu_payload_fluid2d_settings).
+                var settings = LiberaFluidTestManifest.Settings(manifest);
+                Require(settings.vorticity > 0, "The compiler fixture must enable vorticity.");
 
                 var width = settings.width; var height = settings.height;
                 var count = width * height;

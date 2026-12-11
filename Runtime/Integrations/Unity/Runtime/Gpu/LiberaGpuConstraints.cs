@@ -4,10 +4,9 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     // The "constraints" section of GPU metadata (#108 stage 1, docs/design/constraints.md; Core
-    // GpuConstraintMetadata): the XPBD solver settings and where its state lives in each particle's custom words
-    // (offsets count 32-bit words). JsonUtility materializes an omitted section with zero values, so a section
-    // whose fields are all zero/false counts as absent; any other section must be fully valid.
-    [Serializable] public sealed class LiberaGpuConstraintMetadata
+    // GpuConstraintMetadata, read and checked by libera_gpu_payload_constraints): the XPBD solver settings and where
+    // its state lives in each particle's custom words (offsets count 32-bit words).
+    public sealed class LiberaGpuConstraintMetadata
     {
         public int pattern, strand, width;
         public bool bend;
@@ -16,33 +15,10 @@ namespace LiberaFx.Unity
         public int idOffset, prevOffset, restOffset, invMassOffset;
         public int scratchFloat4PerParticle;
 
-        public const int MaximumSize = 1000000, MaximumIterations = 32, MaximumSubsteps = 8, ScratchFloat4 = 5;
+        public const int ScratchFloat4 = 5;
 
         // Jacobi passes per step: substeps x iterations Solve dispatches.
         internal int Passes => substeps * iterations;
-
-        internal bool IsEmpty => pattern == 0 && strand == 0 && width == 0 && !bend && iterations == 0 && substeps == 0 &&
-            compliance == 0 && bendCompliance == 0 && damping == 0 && breakStretch == 0 && idOffset == 0 && prevOffset == 0 &&
-            restOffset == 0 && invMassOffset == 0 && scratchFloat4PerParticle == 0;
-
-        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
-
-        // The same checks as Unreal's LiberaReadGpuConstraints: Chain/Grid sizes 2-1000000, 1-32 iterations,
-        // 1-8 substeps, compliances finite and >= 0, damping 0-1, break stretch 0 or above 1, solver words inside
-        // the custom attributes (id 1 word, prev 3, rest 8, InvMass 1) and 5 scratch float4s per particle.
-        internal void Validate(int customFloatStride)
-        {
-            bool Inside(int offset, int words) => offset >= 0 && (long)offset + words <= customFloatStride;
-            if (pattern < 0 || pattern > 1 || strand < 2 || strand > MaximumSize || width < 2 || width > MaximumSize ||
-                iterations < 1 || iterations > MaximumIterations || substeps < 1 || substeps > MaximumSubsteps ||
-                !Finite(compliance) || compliance < 0 || !Finite(bendCompliance) || bendCompliance < 0 ||
-                !Finite(damping) || damping < 0 || damping > 1 ||
-                !Finite(breakStretch) || breakStretch < 0 || breakStretch != 0 && breakStretch <= 1 ||
-                !Inside(idOffset, 1) || !Inside(prevOffset, 3) || !Inside(restOffset, 8) || !Inside(invMassOffset, 1) ||
-                scratchFloat4PerParticle != ScratchFloat4)
-                throw new ArgumentException("Invalid GPU constraints: Chain/Grid sizes 2-1000000, 1-32 iterations, 1-8 substeps, " +
-                    "damping 0-1, break stretch 0 or above 1, and solver words inside the custom attributes.");
-        }
 
         // The particle-system-wide absolute spawn count after this step's spawns (Unreal
         // LiberaGpuConstraintSpawnTotal). The ring cursor equals it modulo capacity; when an outside path moved the

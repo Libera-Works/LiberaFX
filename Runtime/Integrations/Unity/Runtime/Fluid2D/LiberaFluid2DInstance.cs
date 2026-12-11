@@ -84,20 +84,16 @@ namespace LiberaFx.Unity
             settings = prepared.settings;
             sizeScale = prepared.sizeScale;
             drawRows = prepared.drawMatrixRowNodeBytes;
-            settings.Validate();
             if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
-            forceUniforms[0].x = settings.forces?.Length ?? 0;
-            for (var index = 0; index < (settings.forces?.Length ?? 0); index++)
+            forceUniforms[0].x = settings.forces.Length;
+            for (var index = 0; index < settings.forces.Length; index++)
             {
                 var node = settings.forces[index];
-                forceUniforms[1 + index * 3] = new Vector4(node.KindId, node.x, node.y, node.strength);
+                forceUniforms[1 + index * 3] = new Vector4(node.kind, node.x, node.y, node.strength);
                 forceUniforms[2 + index * 3] = new Vector4(node.frequency, node.seed, node.octaves, node.roughness);
-                var inputA = node.inputA == null ? 0 : 1 + Array.FindIndex(settings.forces, value => Guid.Parse(value.id) == Guid.Parse(node.inputA));
-                var inputB = node.inputB == null ? 0 : 1 + Array.FindIndex(settings.forces, value => Guid.Parse(value.id) == Guid.Parse(node.inputB));
-                var outputNode = (node.KindId < 3 || node.KindId >= 7) && !Array.Exists(settings.forces,
-                    value => value.inputA != null && Guid.Parse(value.inputA) == Guid.Parse(node.id) ||
-                        value.inputB != null && Guid.Parse(value.inputB) == Guid.Parse(node.id));
-                forceUniforms[3 + index * 3] = new Vector4(node.animationSpeed, inputA, inputB, outputNode ? 1 : 0);
+                var outputNode = (node.kind < 3 || node.kind >= 7) &&
+                    !Array.Exists(settings.forces, value => value.inputA == index + 1 || value.inputB == index + 1);
+                forceUniforms[3 + index * 3] = new Vector4(node.animationSpeed, node.inputA, node.inputB, outputNode ? 1 : 0);
             }
             var worldForces = settings.worldForces ?? Array.Empty<LiberaFluid2DWorldForce>();
             forceUniforms[0].z = worldForces.Length;

@@ -105,8 +105,7 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxRenderTargetSprites Sprite(List<LiberaFxRenderTargetSprites> draws, GameObject owner, string slot, int order,
             string blend, Vector3 centre, Color color)
         {
-            var sort = LiberaFxDrawSort.Read(new LiberaFxRenderTargetPayload { kind = "renderTexture", slot = slot, order = order, blend = blend },
-                null, null, "Slot sprite");
+            var sort = SlotSort(slot, order, blend);
             var draw = new LiberaFxRenderTargetSprites(sort, owner.transform, null, false);
             draws.Add(draw);
             var instances = Buffer(4, new[] { new Vector4(6, 0, 0, centre.x), new Vector4(0, 6, 0, centre.y), new Vector4(0, 0, 1, centre.z), (Vector4)color });

@@ -32,37 +32,43 @@ namespace LiberaFx.Unity
 
         internal long CellCount => (long)width * height * depth;
 
-        internal void Validate()
+        // Settings as Core read and checked them (libera_gpu_payload_fluid3d_settings).
+        internal static unsafe LiberaFluid3DSettings FromCore(NativeGpuFluid3DSettings s)
         {
-            static bool Range(float value, float min, float max) => !float.IsNaN(value) && !float.IsInfinity(value) && value >= min && value <= max;
-            if (forces.Length > 8 || worldForces.Length > 4) throw new InvalidOperationException("Too many Fluid 3D force nodes.");
-            for (var index = 0; index < forces.Length; index++)
+            var settings = new LiberaFluid3DSettings
             {
-                var node = forces[index];
-                if (node == null || node.kind < 0 || node.kind > 10 || node.inputA < 0 || node.inputA > index || node.inputB < 0 || node.inputB > index ||
-                    !Range(node.x, -1000, 1000) || !Range(node.y, -1000, 1000) || !Range(node.z, -1000, 1000) ||
-                    !Range(node.strength, 0, 100) || !Range(node.frequency, .001f, 1000) || node.seed < 0 || node.seed > 16777215 ||
-                    node.octaves < 1 || node.octaves > 8 || !Range(node.roughness, 0, 1) || !Range(node.animationSpeed, -100, 100))
-                    throw new InvalidOperationException("Invalid Fluid 3D cell-force node.");
+                model = (int)s.model, width = (int)s.width, height = (int)s.height, depth = (int)s.depth,
+                pressureIterations = (int)s.pressureIterations, maximumSubsteps = (int)s.maximumSubsteps, marchSteps = (int)s.marchSteps,
+                domainWidth = s.domainWidth, domainHeight = s.domainHeight, domainDepth = s.domainDepth, maximumStep = s.maximumStep,
+                velocityDissipation = s.velocityDissipation, densityDissipation = s.densityDissipation, buoyancy = s.buoyancy,
+                vorticity = s.vorticity, sourceEnabled = s.sourceEnabled != 0, sourceX = s.sourceX, sourceY = s.sourceY,
+                sourceZ = s.sourceZ, sourceRadius = s.sourceRadius, sourceAmount = s.sourceAmount,
+                sourceVelocityX = s.sourceVelocityX, sourceVelocityY = s.sourceVelocityY, sourceVelocityZ = s.sourceVelocityZ,
+                fuelBurnRate = s.fuelBurnRate, ignitionTemperature = s.ignitionTemperature, heatYield = s.heatYield,
+                coolingRate = s.coolingRate, sourceTemperature = s.sourceTemperature, gravity = s.gravity,
+                initialWaterLevel = s.initialWaterLevel, maximumWaterSpeed = s.maximumWaterSpeed, colorR = s.colorR,
+                colorG = s.colorG, colorB = s.colorB, colorA = s.colorA, absorption = s.absorption, emission = s.emission,
+                foam = s.foam, publishThreshold = s.publishThreshold,
+                forces = new LiberaFluid3DForceNode[s.forceCount],
+                worldForces = new LiberaFluid2DWorldForce[s.worldForceCount]
+            };
+            var forces = s.forces;
+            for (var index = 0; index < settings.forces.Length; ++index)
+            {
+                var w = forces + index * 12;
+                settings.forces[index] = new LiberaFluid3DForceNode
+                {
+                    kind = (int)w[0], x = LiberaFluid2DSettings.F(w[1]), y = LiberaFluid2DSettings.F(w[2]),
+                    z = LiberaFluid2DSettings.F(w[3]), strength = LiberaFluid2DSettings.F(w[4]),
+                    frequency = LiberaFluid2DSettings.F(w[5]), seed = (int)w[6], octaves = (int)w[7], inputA = (int)w[8],
+                    inputB = (int)w[9], roughness = LiberaFluid2DSettings.F(w[10]), animationSpeed = LiberaFluid2DSettings.F(w[11])
+                };
             }
-            foreach (var force in worldForces)
-                if (force == null || force.fieldIndex < 0 || force.fieldIndex > 255 || force.output < 0 || force.output > 1 ||
-                    !Range(force.strength, -1000, 1000))
-                    throw new InvalidOperationException("Invalid Fluid 3D World force.");
-            if (model < 0 || model > 2 || width < 8 || width > 256 || height < 8 || height > 256 || depth < 8 || depth > 256 ||
-                CellCount > 1864135 || pressureIterations < 1 || pressureIterations > 128 || maximumSubsteps < 1 || maximumSubsteps > 64 ||
-                marchSteps < 8 || marchSteps > 512 || !Range(maximumStep, .0001f, .05f) ||
-                !Range(domainWidth, .001f, 10000) || !Range(domainHeight, .001f, 10000) || !Range(domainDepth, .001f, 10000) ||
-                !Range(velocityDissipation, 0, 100) || !Range(densityDissipation, 0, 100) || !Range(buoyancy, -100, 100) ||
-                !Range(vorticity, 0, 100) || !Range(sourceX, 0, 1) || !Range(sourceY, 0, 1) || !Range(sourceZ, 0, 1) ||
-                !Range(sourceRadius, .0001f, 10000) || !Range(sourceAmount, 0, 1000) ||
-                !Range(sourceVelocityX, -1000, 1000) || !Range(sourceVelocityY, -1000, 1000) || !Range(sourceVelocityZ, -1000, 1000) ||
-                !Range(fuelBurnRate, 0, 100) || !Range(ignitionTemperature, .001f, 100) || !Range(heatYield, 0, 100) ||
-                !Range(coolingRate, 0, 100) || !Range(sourceTemperature, 0, 100) || !Range(gravity, .001f, 100) ||
-                !Range(initialWaterLevel, 0, 1) || !Range(maximumWaterSpeed, .001f, 1000) ||
-                !Range(colorR, 0, 1) || !Range(colorG, 0, 1) || !Range(colorB, 0, 1) || !Range(colorA, 0, 1) ||
-                !Range(absorption, 0, 10000) || !Range(emission, 0, 100) || !Range(foam, 0, 10) || !Range(publishThreshold, 0, 1000))
-                throw new InvalidOperationException("Invalid or unsupported Fluid 3D settings.");
+            var world = s.worldForces;
+            for (var index = 0; index < settings.worldForces.Length; ++index)
+                settings.worldForces[index] = new LiberaFluid2DWorldForce
+                    { fieldIndex = (int)world[index * 3], output = (int)world[index * 3 + 1], strength = LiberaFluid2DSettings.F(world[index * 3 + 2]) };
+            return settings;
         }
 
         // Fluid3DField order; Published holds two float4 per cell.
@@ -154,14 +160,6 @@ namespace LiberaFx.Unity
                 nodes[32 + index] = new Vector4(worldForces[index].fieldIndex, worldForces[index].output, worldForces[index].strength, 0);
             return nodes;
         }
-    }
-
-    internal sealed class LiberaFxFluid3DManifestProgram
-    {
-        internal string nodeId;
-        internal LiberaFluid3DSettings settings;
-        internal LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source
-        internal LiberaFluidFieldGrid fluidField; // null: not a Fluid Field source
     }
 
     internal sealed class LiberaFxPreparedFluid3DProgram

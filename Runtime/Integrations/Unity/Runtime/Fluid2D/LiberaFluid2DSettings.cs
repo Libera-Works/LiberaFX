@@ -2,14 +2,13 @@ using System;
 
 namespace LiberaFx.Unity
 {
-    [Serializable]
+    // A cell-force graph node (liberafx/gpu/LbFluid2D.h Fluid2DForceNode); inputs are 1-based earlier nodes, 0 = none.
     internal sealed class LiberaFluid2DForceNode
     {
-        public string id, kind, inputA, inputB;
-        public float x, y, strength, frequency, roughness, animationSpeed;
-        public int seed, octaves;
-        internal static readonly string[] Kinds = { "Acceleration", "Noise", "CurlNoise", "CellPosition", "Time", "Density", "Temperature", "Add", "Multiply", "Sine", "Smoothstep" };
-        internal int KindId => Array.IndexOf(Kinds, kind);
+        internal int kind;
+        internal float x, y, strength = 1, frequency = 1, roughness = .5f, animationSpeed;
+        internal int seed, octaves = 3;
+        internal int inputA, inputB;
     }
     // A World Field that pushes the fluid (world-layers.md §4.6); the name was lowered to a Field table index.
     internal sealed class LiberaFluid2DWorldForce
@@ -25,32 +24,22 @@ namespace LiberaFx.Unity
         public double DiscardedDelta { get; internal set; }
     }
 
-    [Serializable]
+    // Fluid 2D settings (liberafx/gpu/LbFluid2D.h Fluid2DSettings) as Core read and checked them
+    // (libera_gpu_payload_fluid2d_settings).
     internal sealed class LiberaFluid2DSettings
     {
-        public int version, width, height, pressureIterations, maximumSubsteps;
+        public int version = 1, width, height, pressureIterations, maximumSubsteps;
         public float domainWidth, domainHeight, maximumStep, velocityDissipation, densityDissipation;
         public bool sourceEnabled;
         public float sourceX, sourceY, sourceRadius, sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy;
         public float colorR, colorG, colorB, colorA;
         public float vorticity;
-        public string model;
-        public float gravity, initialWaterDepth, maximumWaterSpeed, fuelBurnRate;
-        public float ignitionTemperature, heatYield, coolingRate, sourceTemperature;
-        public LiberaFluid2DForceNode[] forces;
-        [NonSerialized] internal LiberaFluid2DWorldForce[] worldForces;
-        internal int ModelId => model == "FreeSurface" ? 1 : model == "ShallowWater" ? 2 : model == "Combustion" ? 3 : 0;
-        internal static string MaterialFor(int modelId) => modelId == 1 || modelId == 2 ? "builtin:fluid-water" : modelId == 3 ? "builtin:fluid-fire" : "builtin:fluid-alpha";
-
-        internal void ApplyModel(LiberaFluid2DModelParameters parameters)
-        {
-            model = parameters.model; gravity = parameters.gravity;
-            initialWaterDepth = parameters.initialWaterDepth; maximumWaterSpeed = parameters.maximumWaterSpeed;
-            fuelBurnRate = parameters.fuelBurnRate; ignitionTemperature = parameters.ignitionTemperature;
-            heatYield = parameters.heatYield; coolingRate = parameters.coolingRate; sourceTemperature = parameters.sourceTemperature;
-            forces = parameters.forces;
-            worldForces = parameters.worldForces;
-        }
+        public float gravity = 9.81f, initialWaterDepth = .25f, maximumWaterSpeed = 4, fuelBurnRate = 4;
+        public float ignitionTemperature = .5f, heatYield = 2, coolingRate = 1, sourceTemperature = 1;
+        // 0 Smoke, 1 FreeSurface, 2 ShallowWater, 3 Combustion.
+        internal int ModelId;
+        internal LiberaFluid2DForceNode[] forces = Array.Empty<LiberaFluid2DForceNode>();
+        internal LiberaFluid2DWorldForce[] worldForces = Array.Empty<LiberaFluid2DWorldForce>();
 
         internal double MaximumStableStep()
         {
@@ -60,45 +49,42 @@ namespace LiberaFx.Unity
             return Math.Min(maximumStep, .4 / (speed * (width / (double)domainWidth + height / (double)domainHeight)));
         }
 
-        internal void Validate()
+        internal static unsafe LiberaFluid2DSettings FromCore(NativeGpuFluid2DSettings s)
         {
-            if (model == null) ApplyModel(new LiberaFluid2DModelParameters());
-            var ids = new System.Collections.Generic.HashSet<string>();
-            if ((forces?.Length ?? 0) > 8) throw new InvalidOperationException("At most eight cell-force nodes are supported.");
-            if ((worldForces?.Length ?? 0) > 4) throw new InvalidOperationException("At most four World Field forces are supported.");
-            foreach (var force in worldForces ?? Array.Empty<LiberaFluid2DWorldForce>())
-                if (force == null || force.fieldIndex < 0 || force.fieldIndex > 255 || force.output < 0 || force.output > 1 ||
-                    !Range(force.strength, -1000, 1000))
-                    throw new InvalidOperationException("Invalid World Field force.");
-            foreach (var node in forces ?? Array.Empty<LiberaFluid2DForceNode>())
+            var settings = new LiberaFluid2DSettings
             {
-                if (node == null || !Guid.TryParse(node.id, out var id) || id == Guid.Empty || !ids.Add(id.ToString("D")) ||
-                    node.KindId < 0 ||
-                    node.inputA != null && !ids.Contains(node.inputA) || node.inputB != null && !ids.Contains(node.inputB) ||
-                    node.inputA == node.id || node.inputB == node.id ||
-                    !Range(node.x, -1000, 1000) || !Range(node.y, -1000, 1000) || !Range(node.strength, 0, 100) ||
-                    !Range(node.frequency, .001f, 1000) || node.seed < 0 || node.seed > 16777215 || node.octaves < 1 || node.octaves > 8 ||
-                    !Range(node.roughness, 0, 1) || !Range(node.animationSpeed, -100, 100))
-                    throw new InvalidOperationException("Invalid cell-force node.");
+                version = (int)s.version, width = (int)s.width, height = (int)s.height,
+                pressureIterations = (int)s.pressureIterations, maximumSubsteps = (int)s.maximumSubsteps,
+                domainWidth = s.domainWidth, domainHeight = s.domainHeight, maximumStep = s.maximumStep,
+                velocityDissipation = s.velocityDissipation, densityDissipation = s.densityDissipation,
+                sourceEnabled = s.sourceEnabled != 0, sourceX = s.sourceX, sourceY = s.sourceY, sourceRadius = s.sourceRadius,
+                sourceDensity = s.sourceDensity, sourceVelocityX = s.sourceVelocityX, sourceVelocityY = s.sourceVelocityY,
+                buoyancy = s.buoyancy, vorticity = s.vorticity, gravity = s.gravity, initialWaterDepth = s.initialWaterDepth,
+                maximumWaterSpeed = s.maximumWaterSpeed, fuelBurnRate = s.fuelBurnRate,
+                ignitionTemperature = s.ignitionTemperature, heatYield = s.heatYield, coolingRate = s.coolingRate,
+                sourceTemperature = s.sourceTemperature, colorR = s.colorR, colorG = s.colorG, colorB = s.colorB,
+                colorA = s.colorA, ModelId = (int)s.model,
+                forces = new LiberaFluid2DForceNode[s.forceCount],
+                worldForces = new LiberaFluid2DWorldForce[s.worldForceCount]
+            };
+            var forces = s.forces;
+            for (var index = 0; index < settings.forces.Length; ++index)
+            {
+                var w = forces + index * 12;
+                settings.forces[index] = new LiberaFluid2DForceNode
+                {
+                    kind = (int)w[0], x = F(w[1]), y = F(w[2]), strength = F(w[4]), frequency = F(w[5]),
+                    seed = (int)w[6], octaves = (int)w[7], inputA = (int)w[8], inputB = (int)w[9],
+                    roughness = F(w[10]), animationSpeed = F(w[11])
+                };
             }
-            if (version != 1 || width < 8 || width > 1024 || height < 8 || height > 1024 ||
-                pressureIterations < 1 || pressureIterations > 128 || maximumSubsteps < 1 || maximumSubsteps > 64 ||
-                model != "Smoke" && model != "FreeSurface" && model != "ShallowWater" && model != "Combustion" ||
-                !Range(gravity, .001f, 100) || !Range(initialWaterDepth, .0001f, 1000) ||
-                !Range(maximumWaterSpeed, .001f, 1000) || !Range(fuelBurnRate, 0, 100) ||
-                !Range(ignitionTemperature, .001f, 100) || !Range(heatYield, 0, 100) ||
-                !Range(coolingRate, 0, 100) || !Range(sourceTemperature, 0, 100) ||
-                !Range(maximumStep, .0001f, .05f) || !Range(domainWidth, .001f, 10000) ||
-                !Range(domainHeight, .001f, 10000) || !Range(velocityDissipation, 0, 100) ||
-                !Range(densityDissipation, 0, 100) || !Range(sourceX, 0, 1) || !Range(sourceY, 0, 1) ||
-                !Range(sourceRadius, .0001f, 10000) || !Range(sourceDensity, 0, 1000) ||
-                !Range(sourceVelocityX, -1000, 1000) || !Range(sourceVelocityY, -1000, 1000) ||
-                !Range(buoyancy, -100, 100) || !Range(vorticity, 0, 100) || !Range(colorR, 0, 1) || !Range(colorG, 0, 1) ||
-                !Range(colorB, 0, 1) || !Range(colorA, 0, 1))
-                throw new InvalidOperationException("Invalid or unsupported Fluid2D settings.");
+            var world = s.worldForces;
+            for (var index = 0; index < settings.worldForces.Length; ++index)
+                settings.worldForces[index] = new LiberaFluid2DWorldForce
+                    { fieldIndex = (int)world[index * 3], output = (int)world[index * 3 + 1], strength = F(world[index * 3 + 2]) };
+            return settings;
         }
 
-        private static bool Range(float value, float min, float max) =>
-            !float.IsNaN(value) && !float.IsInfinity(value) && value >= min && value <= max;
+        internal static float F(uint word) => BitConverter.Int32BitsToSingle((int)word);
     }
 }

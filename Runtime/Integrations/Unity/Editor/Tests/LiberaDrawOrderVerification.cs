@@ -102,42 +102,23 @@ namespace LiberaFx.Unity.Editor
 
         // ---- Parsing and arithmetic ----
 
+        // A target and bounds as Core resolves them (its parsing and range rules are Core's native tests).
+        static LiberaFxDrawSort CoreSort(bool hasBounds, uint mode = NativeDescriptions.BoundsAuto, double padding = 0,
+            double[] center = null, double[] extent = null, uint group = 0, int globalOrder = 0, uint order = 0) =>
+            LiberaFxDrawSort.FromCore(NativeDescriptions.TargetFramebuffer, 0, group, globalOrder, order, null, hasBounds, mode,
+                padding, center ?? new double[3], extent ?? new double[3]);
+
         static void ParseChecks()
         {
-            var groups = LiberaFxDrawSort.ReadGroups(new[]
-            {
-                new LiberaFxSortGroupPayload { name = "Default", globalOrder = 0 },
-                new LiberaFxSortGroupPayload { name = "Front", globalOrder = 500 }
-            });
-            Check(groups.SequenceEqual(new[] { 0, 127 }), "Global Order clamps to -128..127: " + string.Join(",", groups));
-            var absent = LiberaFxDrawSort.Read(null, new LiberaFxBoundsPayload(), groups, "absent");
+            var absent = CoreSort(false);
             Check(absent.framebuffer && absent.order == 0 && absent.globalOrder == 0 && absent.mode == LiberaFxBoundsMode.Engine,
-                "Absent target and bounds read as Framebuffer, order 0, engine bounds.");
-            var auto = LiberaFxDrawSort.Read(new LiberaFxRenderTargetPayload { kind = "framebuffer", group = 1, order = 3 },
-                new LiberaFxBoundsPayload { mode = "auto", padding = 0.5 }, groups, "auto");
+                "Absent bounds keep the engine's own bounds.");
+            var auto = CoreSort(true, NativeDescriptions.BoundsAuto, 0.5, group: 1, globalOrder: 127, order: 3);
             Check(auto.order == 3 && auto.group == 1 && auto.globalOrder == 127 && auto.mode == LiberaFxBoundsMode.Auto &&
-                Mathf.Approximately(auto.padding, 0.5f), "Auto bounds and target.group / order parse.");
-            var fixedSort = LiberaFxDrawSort.Read(new LiberaFxRenderTargetPayload { kind = "framebuffer" },
-                new LiberaFxBoundsPayload { mode = "fixed", padding = 1, center = new[] { 0, 2.0, 0 }, extent = new[] { 5.0, 5, 5 } },
-                groups, "fixed");
+                Mathf.Approximately(auto.padding, 0.5f), "Auto bounds and the target's group / order carry over.");
+            var fixedSort = CoreSort(true, NativeDescriptions.BoundsFixed, 1, new[] { 0, 2.0, 0 }, new[] { 5.0, 5, 5 });
             Check(fixedSort.mode == LiberaFxBoundsMode.Fixed && fixedSort.center == new Vector3(0, 2, 0) &&
-                fixedSort.extent == new Vector3(5, 5, 5), "Fixed bounds parse.");
-            var slot = LiberaFxDrawSort.Read(new LiberaFxRenderTargetPayload { kind = "renderTexture", slot = "Distortion", order = 2 },
-                null, groups, "slot");
-            Check(!slot.framebuffer && slot.globalOrder == 0, "A slot draw has no Global Order and does not sort.");
-            foreach (var (label, bounds) in new[]
-            {
-                ("unknown mode", new LiberaFxBoundsPayload { mode = "loose" }),
-                ("negative padding", new LiberaFxBoundsPayload { mode = "auto", padding = -1 }),
-                ("zero half size", new LiberaFxBoundsPayload { mode = "fixed", center = new double[3], extent = new[] { 1.0, 0, 1 } }),
-                ("short centre", new LiberaFxBoundsPayload { mode = "fixed", center = new double[2], extent = new[] { 1.0, 1, 1 } })
-            })
-            {
-                var rejected = false;
-                try { LiberaFxDrawSort.Read(null, bounds, groups, label); }
-                catch (InvalidOperationException) { rejected = true; }
-                Check(rejected, "Malformed bounds are rejected: " + label);
-            }
+                fixedSort.extent == new Vector3(5, 5, 5), "Fixed bounds carry over.");
             // Fixed box in the owner's space: owner at (10, 0, 0), identity basis.
             var ownerSpace = Matrix4x4.Translate(new Vector3(10, 0, 0));
             var cameraSpace = LiberaFxDrawSort.CameraSpace(new Vector3(0, 5, -20), Matrix4x4.identity);
@@ -148,10 +129,8 @@ namespace LiberaFx.Unity.Editor
             Check(Close(auto.TrueBounds(measured, ownerSpace, cameraSpace).extents, new Vector3(1.5f, 1.5f, 1.5f)), "Auto bounds grow by the padding.");
             Check(absent.TrueBounds(measured, ownerSpace, cameraSpace) == measured, "Without package bounds the engine's box is kept.");
             // #128 Camera bounds: the same box at the view's position, effect axes (no owner rotation), effect units.
-            var cameraSort = LiberaFxDrawSort.Read(new LiberaFxRenderTargetPayload { kind = "framebuffer" },
-                new LiberaFxBoundsPayload { mode = "camera", padding = 1, center = new[] { 0, 2.0, 0 }, extent = new[] { 5.0, 3, 5 } },
-                groups, "camera");
-            Check(cameraSort.mode == LiberaFxBoundsMode.Camera && cameraSort.extent == new Vector3(5, 3, 5), "Camera bounds parse.");
+            var cameraSort = CoreSort(true, NativeDescriptions.BoundsCamera, 1, new[] { 0, 2.0, 0 }, new[] { 5.0, 3, 5 });
+            Check(cameraSort.mode == LiberaFxBoundsMode.Camera && cameraSort.extent == new Vector3(5, 3, 5), "Camera bounds carry over.");
             var rotatedOwner = Matrix4x4.TRS(new Vector3(10, 0, 0), Quaternion.Euler(0, 45, 0), Vector3.one);
             var cameraBox = cameraSort.TrueBounds(new Bounds(), rotatedOwner, cameraSpace);
             Check(Close(cameraBox.center, new Vector3(0, 7, -20)) && Close(cameraBox.extents, new Vector3(6, 4, 6)),

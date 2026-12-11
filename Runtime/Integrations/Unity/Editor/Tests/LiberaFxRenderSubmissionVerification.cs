@@ -303,38 +303,24 @@ namespace LiberaFx.Unity.Editor
 
                 var nodeId = Guid.NewGuid().ToString("D");
                 var sourceId = Guid.NewGuid().ToString("D");
-                var payload = new LiberaFxRibbonPayload
+                // A list ribbon as Core describes it (libera_render_description_draw_ribbon).
+                var ribbon = new LiberaFxRibbonDescription
                 {
-                    version = 1,
-                    sourceKind = "list",
                     sourceNodeId = sourceId,
-                    facing = "fixedUp",
-                    uvMode = "stretch",
+                    sourceBytes = new NativeSignal(sourceId).Id,
+                    options = new LiberaFxRibbonOptions { facing = 0, uvMode = 0, upZ = 1, repeatLength = 1 },
                     points = new[]
                     {
-                        new LiberaFxRibbonPointPayload
-                        {
-                            position = new[] { -0.7, 0.0, 0.0 },
-                            color = new[] { 1.0, 0.0, 0.0, 1.0 },
-                            width = 0.25
-                        },
-                        new LiberaFxRibbonPointPayload
-                        {
-                            position = new[] { 0.7, 0.0, 0.0 },
-                            color = new[] { 1.0, 0.0, 0.0, 1.0 },
-                            width = 0.25
-                        }
-                    },
-                    capacity = 0,
-                    maxAge = 0,
-                    repeatLength = 1,
-                    up = new[] { 0.0, 0.0, 1.0 }
+                        new LiberaFxRibbonPoint { x = -0.7f, width = 0.25f, r = 1, a = 1 },
+                        new LiberaFxRibbonPoint { x = 0.7f, width = 0.25f, r = 1, a = 1 }
+                    }
                 };
                 var node = new LiberaFxRenderNodePayload
                 {
                     nodeId = nodeId,
                     kind = "ribbon",
                     assetPath = "/verification/vertex-color",
+                    ribbon = ribbon,
                     inputs = new[]
                     {
                         Input("position0", new[] { -0.7, 0.0, 0.0 }),
@@ -343,8 +329,7 @@ namespace LiberaFx.Unity.Editor
                         Input("tint", new[] { 1.0, 1.0, 1.0, 1.0 })
                     }
                 };
-                var prepared = LiberaFxPreparedRibbon.Prepare(node, payload,
-                    Texture2D.whiteTexture, material, "_MainTex", null);
+                var prepared = LiberaFxPreparedRibbon.Prepare(node, Texture2D.whiteTexture, material, "_MainTex", null);
                 var statistics = new LiberaFxRenderStatisticsCounter();
                 var history = new LiberaFxRibbonHistoryScope();
                 renderer = new LiberaFxRibbonRenderer(owner.transform,
@@ -572,9 +557,9 @@ namespace LiberaFx.Unity.Editor
                 {
                     Require(player.GetRootPayload(SpawnableTemplatePayloadKind.RenderConfiguration, out var payload) == NativeResult.Ok,
                         "Could not read the CPU fixture's root configuration.");
-                    var config = JsonUtility.FromJson<LiberaFxRenderPayload>(
-                        System.Text.Encoding.UTF8.GetString(payload));
-                    var id = new NativeSignal(config.cpuParticles[0].nodeId).Id;
+                    byte[] id;
+                    using (var description = NativeRenderDescription.Describe(payload, false))
+                        id = description.Draw(0).NodeIdBytes();
                     Require(player.InspectCpuParticleCount(id, out var count) == NativeResult.Ok && count == 3,
                         "Expected three actual native snapshots: " + count + ".");
                     for (var index = 0u; index < count; index++)

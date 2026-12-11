@@ -731,12 +731,12 @@ namespace LiberaFx.Unity
             if (countResult != NativeResult.Ok || count > MaximumTemplates)
                 throw new InvalidOperationException("Native template count is invalid or exceeds " + MaximumTemplates + ".");
             var rootKeepAlive = ReadRootDynamicEmissionKeepAlive(packageBytes, count);
-            if (autoDestroyWhenIdle && !rootKeepAlive && LiberaFxUnityBindingLookup.HasGpuContainers(rootContainers))
+            var rootPrograms = GetGpuProgramsPayload(candidate, null);
+            var root = bindings.Prepare("root", rootRender, rootContainers, rootPrograms, true);
+            if (autoDestroyWhenIdle && !rootKeepAlive && root.gpuContainerCount != 0)
                 throw new NotSupportedException(
                     "Root GPU programs cannot auto-drain with AutoDestroyWhenIdle. Set AutoDestroyWhenIdle=false " +
                     "and call RequestNaturalEnd or Stop explicitly.");
-            var rootPrograms = GetGpuProgramsPayload(candidate, null, rootContainers);
-            var root = bindings.Prepare("root", rootRender, rootContainers, rootPrograms, true);
 
             var templates = new Dictionary<string, LiberaFxPreparedScope>(StringComparer.Ordinal);
             for (ulong index = 0; index < count; ++index)
@@ -750,7 +750,7 @@ namespace LiberaFx.Unity
                     SpawnableTemplatePayloadKind.GpuContainers, out var templateContainers);
                 if (templateRenderResult != NativeResult.Ok || templateContainersResult != NativeResult.Ok)
                     throw new InvalidOperationException("Could not read template payload for " + templateId + ".");
-                var gpuPrograms = GetGpuProgramsPayload(candidate, idBytes, templateContainers);
+                var gpuPrograms = GetGpuProgramsPayload(candidate, idBytes);
                 var prepared = bindings.Prepare(templateId, templateRender, templateContainers, gpuPrograms);
                 if (templates.ContainsKey(templateId))
                     throw new InvalidOperationException("Duplicate native template identity " + templateId + ".");
@@ -759,16 +759,15 @@ namespace LiberaFx.Unity
             return new PlaybackPlan { bindings = bindings, root = root, templates = templates };
         }
 
-        private byte[] GetGpuProgramsPayload(NativeSpawnableHost candidate, byte[] templateId, byte[] authoredContainers)
+        private static byte[] GetGpuProgramsPayload(NativeSpawnableHost candidate, byte[] templateId)
         {
             byte[] payload;
             var result = templateId == null
                 ? candidate.GetRootPayload(SpawnableTemplatePayloadKind.GpuPrograms, out payload)
                 : candidate.GetTemplatePayload(templateId, SpawnableTemplatePayloadKind.GpuPrograms, out payload);
             if (result == NativeResult.Ok) return payload ?? Array.Empty<byte>();
-            if (result is NativeResult.InvalidArgument or NativeResult.NotReady &&
-                !LiberaFxUnityBindingLookup.HasGpuContainers(authoredContainers))
-                return Array.Empty<byte>();
+            // No program manifest: Core rejects the scope later if it has GPU containers.
+            if (result is NativeResult.InvalidArgument or NativeResult.NotReady) return Array.Empty<byte>();
             throw new InvalidOperationException("Could not read executable GPU payload: " + result + ".");
         }
 

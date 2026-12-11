@@ -24,22 +24,24 @@ namespace LiberaFx.Unity.Editor
             Require(Math.Abs(actual - expected) < .002f, message + ": " + actual + " expected " + expected);
         }
 
-        // The delivery's metadata, changed by edit, as JSON for LiberaGpuMetadata.Parse.
-        static string Mutated(string deliveryJson, Action<LiberaGpuMetadata> edit)
+        const string SpawnStep = "{\"id\":\"spawnStep\",\"kind\":\"Spawn\",\"kernelId\":\"spawn\",\"resourceId\":null}";
+        const string UpdateStep = "{\"id\":\"updateStep\",\"kind\":\"Update\",\"kernelId\":\"update\",\"resourceId\":null}";
+
+        // The delivery JSON with one exact piece replaced.
+        static string Mutated(string deliveryJson, string from, string to)
         {
-            var metadata = LiberaGpuProgram.Parse(deliveryJson).Metadata;
-            edit(metadata);
-            return JsonUtility.ToJson(metadata);
+            Require(deliveryJson.Contains(from), "The delivery fixture has no " + from);
+            return deliveryJson.Replace(from, to);
         }
 
-        static void RequireMetadataRejection(string json, string expected, string message)
+        // Core reads the delivery (libera_gpu_payload_read_program) and rejects it.
+        static void RequireDeliveryRejection(string json, string message)
         {
             try
             {
-                LiberaGpuMetadata.Parse(json);
+                LiberaGpuProgram.Parse(json);
             }
-            catch (SystemException exception) when ((exception is ArgumentException || exception is NotSupportedException) &&
-                exception.Message.StartsWith(expected, StringComparison.Ordinal))
+            catch (ArgumentException)
             {
                 return;
             }
@@ -64,10 +66,10 @@ namespace LiberaFx.Unity.Editor
                 Require(shader != null && !ShaderUtil.ShaderHasError(shader), "Sprite shader import error");
                 Require(program.Metadata.resources.Length == 0,
                     "A v6 sprite program declares no texture: its textures come through its material");
-                RequireMetadataRejection(Mutated(orangeDelivery, m => Array.Reverse(m.flow, 0, 2)),
-                    "Unsupported GPU", "Update followed by Spawn was accepted");
-                RequireMetadataRejection(Mutated(orangeDelivery, m => { m.flow[1].kind = m.flow[0].kind; m.flow[1].kernelId = m.flow[0].kernelId; }),
-                    "Unsupported GPU", "Two Spawn dispatches were accepted");
+                RequireDeliveryRejection(Mutated(orangeDelivery, SpawnStep + "," + UpdateStep, UpdateStep + "," + SpawnStep),
+                    "Update followed by Spawn was accepted");
+                RequireDeliveryRejection(Mutated(orangeDelivery, UpdateStep, UpdateStep.Replace("\"Update\"", "\"Spawn\"").Replace("\"update\"", "\"spawn\"")),
+                    "Two Spawn dispatches were accepted");
                 material = new Material(shader) { enableInstancing = true };
                 emitter = new GameObject("GPU verification emitter");
                 var runtime = emitter.AddComponent<LiberaGpuParticleRuntime>();
@@ -183,15 +185,11 @@ namespace LiberaFx.Unity.Editor
                 var bluePixel = image.GetPixel(64, 64);
                 File.WriteAllBytes(Output("blue.png"), image.EncodeToPNG());
                 Require(bluePixel.b > .4f && bluePixel.r < .1f, "Blue GPU framebuffer " + bluePixel);
-                rejected = false;
-                try { LiberaGpuMetadata.Parse("{\"version\":99}"); } catch (ArgumentException) { rejected = true; }
-                Require(rejected, "Unsupported metadata version accepted");
-                rejected = false;
-                try { LiberaGpuMetadata.Parse(Mutated(orangeDelivery, m => m.flow[2].kind = "ComputePass")); } catch (NotSupportedException) { rejected = true; }
-                Require(rejected, "Unsupported flow accepted");
-                rejected = false;
-                try { LiberaGpuMetadata.Parse(Mutated(orangeDelivery, m => m.particleStride = 64)); } catch (ArgumentException) { rejected = true; }
-                Require(rejected, "Invalid particle stride accepted");
+                RequireDeliveryRejection(Mutated(orangeDelivery, "\"version\":1,", "\"version\":99,"), "Unsupported metadata version accepted");
+                RequireDeliveryRejection(Mutated(orangeDelivery, "\"kind\":\"RenderSprite\"", "\"kind\":\"ComputePass\""),
+                    "Unsupported flow accepted");
+                RequireDeliveryRejection(Mutated(orangeDelivery, "\"particleStride\":80", "\"particleStride\":64"),
+                    "Invalid particle stride accepted");
                 rejected = false;
                 try { runtime.Configure(program, material, new[] { new LiberaGpuTextureBinding { resourceId = "undeclared", texture = Texture2D.whiteTexture } }); }
                 catch (ArgumentException) { rejected = true; }

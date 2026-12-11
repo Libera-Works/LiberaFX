@@ -77,12 +77,24 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
+        // A Render Texture target as Core resolves it: the slot, its order and an optional blend override.
+        static LiberaFxDrawSort SlotSort(string slot, int order, string blend)
+        {
+            var slotBlend = 0u;
+            if (!string.IsNullOrEmpty(blend))
+            {
+                if (!LiberaFxRenderTargetSlots.TryParseBlend(blend, out var parsed)) throw new System.ArgumentException("Unknown blend " + blend);
+                slotBlend = (uint)parsed + 1;
+            }
+            return LiberaFxDrawSort.FromCore(NativeDescriptions.TargetRenderTexture, slotBlend, 0, 0, (uint)order, slot, false, 0, 0,
+                new double[3], new double[3]);
+        }
+
         // One 6 x 6 quad at centre in the Test slot, drawn in order with blend by its own shader.
         static void Mesh(List<LiberaFxRenderSubmission> submissions, List<Material> materials, GameObject owner, Shader shader, Mesh quad,
             int order, string blend, Vector3 centre, Color color)
         {
-            var sort = LiberaFxDrawSort.Read(new LiberaFxRenderTargetPayload { kind = "renderTexture", slot = "Test", order = order, blend = blend },
-                null, null, "Slot mesh");
+            var sort = SlotSort("Test", order, blend);
             var material = new Material(shader) { color = color };
             materials.Add(material);
             var submission = new LiberaFxRenderSubmission(new LiberaFxDrawPropertyState(4)) { owner = owner.transform, sort = sort };

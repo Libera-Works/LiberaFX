@@ -78,7 +78,6 @@ namespace LiberaFx.Unity
             DrawRows = prepared.drawMatrixRowNodeBytes;
             FieldSource = prepared.fieldSource;
             settings = prepared.settings;
-            settings.Validate();
             plan = settings.Plan();
             memoryCounter = statistics;
             try

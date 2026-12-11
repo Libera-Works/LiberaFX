@@ -4,171 +4,57 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    // GPU particles as Topology sources (#82 W6-2 / W8-4), as Unreal's LiberaGpuTopology: one Ribbon
-    // Draw of the program's particles. GpuProgramDelivery.TopologyDraws; validated like Unreal.
-    [Serializable] internal sealed class LiberaGpuTopologyDrawPayload
+    // GPU particles as Topology sources (#82 W6-2 / W8-4), as Unreal's LiberaGpuTopology: one Ribbon Draw of the
+    // program's particles (GpuProgramDelivery.TopologyDraws), read and checked by Core (libera_gpu_payload_topology).
+    internal sealed class LiberaGpuTopologyDrawPayload
     {
-        public string nodeId, rule, texture;
-        public double trailPoints, subdivisions, maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
-        public double[] center, tint, up;
-        public bool cameraFacing, crossRibbon, additive;
+        public string nodeId, texture;
+        public uint rule, trailPoints, subdivisions, maxNeighbors, metric, falloff, aggregate, passes;
+        public float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
+        public float[] center, tint, up;
+        public bool cameraFacing, crossRibbon, additive, includeSelf;
         // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and the shader's Uv
         // constant (GpuShared/GpuRibbonUv.lsl): Tile (repeat length, 0, 0, 0); 3-Slice (head, tail, head U, tail U).
-        public double uvMode;
-        public double[] uvParams;
+        public uint uvMode;
+        public float[] uvParams;
         // Neighbour rules (spatial, shortestPath, propagation) and the Filter length.
-        public double radius, maxNeighbors, maxDistance, metric, falloff, aggregate, passes, blendWeight, filterLength;
-        public bool includeSelf;
-        // Custom Topology (rule "custom"): the rule graph (CustomTopologyCompilation.GpuProgram).
+        public float radius, maxDistance, blendWeight, filterLength;
+        // Custom Topology (rule 7): the rule graph (CustomTopologyCompilation.GpuProgram).
         public LiberaGpuTopologyCustomPayload custom;
-        // #92: the Ribbon Draw's own Draw Matrix rows (FloatX4 values in the program's scope) when connected;
-        // it applies on top of the system's Draw Matrix. Empty: identity.
-        public string[] drawMatrixRowNodeIds;
-        // The Ribbon Draw's Target (LiberaFxRenderTargets.cs); one under a render texture is not drawn yet.
-        public LiberaFxRenderTargetPayload target;
-        // Bounds (#133); with target.order / group resolved into sort (#130, LiberaFxDrawOrder.cs).
-        public LiberaFxBoundsPayload bounds;
-        // #128: the Ribbon Draw's own Render Graph (stride 12) when it is not the default; absent: nothing to evaluate.
-        public LiberaGpuRenderGraph renderGraph;
-        [NonSerialized] internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
-        [NonSerialized] internal byte[][] DrawRowBytes;
-        [NonSerialized] internal uint[] RenderWords;
-        [NonSerialized] internal uint RenderRegisters;
+        // #92: the Ribbon Draw's own Draw Matrix rows (FloatX4 values in the program's scope) when connected; it
+        // applies on top of the system's Draw Matrix. Null: identity.
+        internal byte[][] DrawRowBytes;
+        // #130 / #133: its target, draw order and bounds.
+        internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
+        // #128: the Ribbon Draw's own Render Graph (stride 12) when it is not the default; null: nothing to evaluate.
+        internal uint[] RenderWords;
+        internal uint RenderRegisters;
 
-        static readonly string[] Rules = { "chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom" };
-        internal uint Rule => (uint)Math.Max(Array.IndexOf(Rules, rule), 0);
-        internal bool Neighbours => Rule >= 3 && Rule <= 5;
-        internal bool Custom => Rule == 7;
+        internal bool Neighbours => rule >= 3 && rule <= 5;
+        internal bool Custom => rule == 7;
+        internal uint Rule => rule;
         internal uint Planes => crossRibbon ? 2u : 1u;
         // Worst-case built points: a trail's history plus its head, two per radial line or path link,
         // two per neighbour pair (at most capacity x neighbours), one per chain point.
-        internal uint PointCapacity(int capacity) => (uint)capacity * (Rule == 1 ? (uint)trailPoints + 1 :
-            Rule == 2 || Rule == 4 || Rule == 7 ? 2u : Rule == 3 || Rule == 5 ? 2u * (uint)maxNeighbors : 1u);
+        internal uint PointCapacity(int capacity) => (uint)capacity * (rule == 1 ? trailPoints + 1 :
+            rule == 2 || rule == 4 || rule == 7 ? 2u : rule == 3 || rule == 5 ? 2u * maxNeighbors : 1u);
         // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
-        internal uint PackedRule(uint pass) => Rule | (uint)metric << 8 | (uint)falloff << 10 | (uint)aggregate << 12 |
-            (includeSelf ? 1u : 0u) << 14 | ((uint)passes & 255u) << 16 | (pass & 255u) << 24;
+        internal uint PackedRule(uint pass) => rule | metric << 8 | falloff << 10 | aggregate << 12 |
+            (includeSelf ? 1u : 0u) << 14 | (passes & 255u) << 16 | (pass & 255u) << 24;
 
-        internal Vector4 Uv => new Vector4((float)uvParams[0], (float)uvParams[1], (float)uvParams[2], (float)uvParams[3]);
-
-        // LbRibbonUv.h validGpuUv: Tile needs a positive repeat length; 3-Slice lengths >= 0, ratios and U 0..1
-        // with head + tail <= 1.
-        bool ValidUv()
-        {
-            static bool Unit(double value) => value >= 0 && value <= 1;
-            var mode = (int)uvMode;
-            if (mode == 1) return uvParams[0] > 0;
-            if (mode == 2 && (uvParams[0] < 0 || uvParams[1] < 0)) return false;
-            if (mode == 3 && (!Unit(uvParams[0]) || !Unit(uvParams[1]) || uvParams[0] + uvParams[1] > 1 + 1e-6)) return false;
-            return mode < 2 || (Unit(uvParams[2]) && Unit(uvParams[3]) && uvParams[2] + uvParams[3] <= 1 + 1e-6);
-        }
-
-        internal void Validate(int capacity)
-        {
-            static bool In(double value, double minimum, double maximum) =>
-                !double.IsNaN(value) && !double.IsInfinity(value) && value >= minimum && value <= maximum;
-            static bool Vector(double[] values, int width)
-            {
-                if (values == null || values.Length != width) return false;
-                foreach (var value in values) if (!In(value, -3.0e38, 3.0e38)) return false;
-                return true;
-            }
-            static bool Whole(double value, double maximum) => In(value, 0, maximum) && Math.Floor(value) == value;
-            if (!Guid.TryParse(nodeId, out var id) || id == Guid.Empty || Array.IndexOf(Rules, rule) < 0 ||
-                !In(subdivisions, 1, 16) || Math.Floor(subdivisions) != subdivisions || !In(maxAge, 0, 1e6) || !In(maxSegment, 0, 1e15) ||
-                !In(tailWidth, 0, 1e6) || !In(tailAlpha, 0, 1) || !In(minDistance, 0, 1e6) || !In(width, 0, 1e6) ||
-                !In(sizeScale, 1e-6, 10000) || !Vector(center, 3) || !Vector(tint, 4) || !Vector(up, 3) ||
-                string.IsNullOrWhiteSpace(texture) || !Whole(uvMode, 3) || !Vector(uvParams, 4) || !ValidUv() ||
-                !In(radius, 0, 1e15) || !Whole(maxNeighbors, 64) || !In(maxDistance, 0, 1e15) || !Whole(metric, 1) ||
-                !Whole(falloff, 2) || !Whole(aggregate, 3) || !Whole(passes, 255) || !In(blendWeight, 0, 1) || !In(filterLength, 0, 1e15))
-                throw new InvalidOperationException("Invalid GPU topology draw.");
-            if ((Neighbours && (radius <= 0 || maxNeighbors < 1 || capacity > 8192)) || ((Rule == 4 || Rule == 5) && passes < 1))
-                throw new InvalidOperationException("Invalid GPU topology draw (neighbour rules: radius > 0, 1..64 neighbours, capacity <= 8192, passes 1..255).");
-            var hasCustom = custom != null && !string.IsNullOrEmpty(custom.packet);
-            if (Custom != hasCustom || (Custom && capacity > 8192))
-                throw new InvalidOperationException("Invalid GPU topology draw: a Custom Topology needs its compiled rule graph (capacity <= 8192).");
-            if (Custom) custom.Validate();
-            RenderWords = LiberaGpuTopologyRenderPass.Validate(renderGraph, out RenderRegisters);
-            if (RenderWords == null) renderGraph = null;
-            DrawRowBytes = null;
-            if (drawMatrixRowNodeIds != null && drawMatrixRowNodeIds.Length != 0)
-            {
-                if (drawMatrixRowNodeIds.Length != 4)
-                    throw new InvalidOperationException("Invalid GPU topology draw: its Draw Matrix needs four rows.");
-                DrawRowBytes = new byte[4][];
-                for (var row = 0; row < 4; ++row)
-                {
-                    if (!Guid.TryParse(drawMatrixRowNodeIds[row], out var rowId) || rowId == Guid.Empty)
-                        throw new InvalidOperationException("Invalid GPU topology draw Matrix row.");
-                    DrawRowBytes[row] = new NativeSignal(drawMatrixRowNodeIds[row]).Id;
-                }
-            }
-            if ((Rule == 1 && (trailPoints < 2 || trailPoints > 4096 || Math.Floor(trailPoints) != trailPoints || maxAge <= 0 ||
-                    (ulong)capacity * (ulong)trailPoints > 2ul * 1024 * 1024)) || (Rule != 1 && trailPoints != 0) || capacity < 1 || capacity > 65536)
-                throw new InvalidOperationException("GPU topology draw exceeds its limits (capacity 1..65536, trail 2..4096 points, capacity x points <= 2Mi).");
-        }
+        internal Vector4 Uv => new Vector4(uvParams[0], uvParams[1], uvParams[2], uvParams[3]);
     }
 
-    // The rule graph of a Custom Topology: a Render-stage register packet, its output row (Link To,
-    // Width and Color offsets), wrap, and per input (kind, pick, parameter, 0); validated like Unreal.
-    [Serializable] internal sealed class LiberaGpuTopologyCustomPayload
+    // The rule graph of a Custom Topology: a Render-stage register packet, its output row (Link To, Width and Color
+    // offsets), wrap, and per input (kind, pick, parameter, 0).
+    internal sealed class LiberaGpuTopologyCustomPayload
     {
-        public string packet;
-        public double stride, linkTo, width, color;
+        public uint stride, linkTo, width, color;
         public bool wrap;
-        public double[] inputs;
-        [NonSerialized] internal uint[] Words;
-        [NonSerialized] internal Vector4[] Inputs;
-        [NonSerialized] internal uint Registers;
-
-        internal void Validate()
-        {
-            static bool Whole(double value, double maximum) =>
-                !double.IsNaN(value) && !double.IsInfinity(value) && value >= 0 && value <= maximum && Math.Floor(value) == value;
-            byte[] bytes;
-            try { bytes = Convert.FromBase64String(packet ?? ""); }
-            catch (FormatException) { throw new InvalidOperationException("Invalid GPU Custom Topology."); }
-            if (!Whole(stride, 64) || stride < 6 || !Whole(linkTo, stride - 1) || !Whole(width, stride - 1) || !Whole(color, stride - 4) ||
-                inputs == null || inputs.Length % 4 != 0 || inputs.Length > 4 * 32)
-                throw new InvalidOperationException("Invalid GPU Custom Topology.");
-            Inputs = new Vector4[32];
-            for (var index = 0; index < inputs.Length; index += 4)
-            {
-                var kind = inputs[index];
-                var nearest = kind == 2 || kind == 3;
-                // Kinds 0..5 (LbRibbonTopologyCustom.cpp); nearest: radius > 0; birth offset: |n| <= 65536.
-                if (!Whole(kind, 5) || !Whole(inputs[index + 1], 2) || (!nearest && inputs[index + 1] != 0) ||
-                    double.IsNaN(inputs[index + 2]) || double.IsInfinity(inputs[index + 2]) ||
-                    (nearest && !(inputs[index + 2] > 0 && inputs[index + 2] <= 1e15)) || (kind == 4 && Math.Abs(inputs[index + 2]) > 65536))
-                    throw new InvalidOperationException("Invalid GPU Custom Topology input.");
-                Inputs[index / 4] = new Vector4((float)kind, (float)inputs[index + 1], (float)inputs[index + 2], 0);
-            }
-            const int block = 64;
-            uint Word(int offset) => BitConverter.ToUInt32(bytes, offset);
-            var count = bytes.Length >= block ? Word(12) : 0u;
-            Registers = bytes.Length >= block ? Word(16) : 0u;
-            if (bytes.Length < block || bytes[0] != 'L' || bytes[1] != 'G' || bytes[2] != 'P' || bytes[3] != 'K' || Word(8) != block ||
-                Word(20) != 2 || count == 0 || count > 8192 || Registers == 0 || Registers > 8192 || (ulong)bytes.Length != block + (ulong)count * block)
-                throw new InvalidOperationException("Invalid GPU Custom Topology packet.");
-            var inputCount = (uint)(inputs.Length / 4);
-            for (var n = 0u; n < count; ++n)
-            {
-                var at = (int)(block * (n + 1));
-                uint op = Word(at), dst = Word(at + 4), type = Word(at + 20), aux = Word(at + 24);
-                var references = true;
-                foreach (var offset in new[] { 8, 12, 16, 28 })
-                {
-                    var reference = Word(at + offset);
-                    references &= reference == 0xffffffffu || reference < Registers;
-                }
-                var lanes = type >= 4 && type <= 6 ? type - 2 : 1u;
-                // Inputs: time (1) and the topology inputs (32 + k); no view or draw rows.
-                if (!(op <= 36 || op == 42 || op == 43) || !references || type > 6 || (op != 18 && dst >= Registers) || (op == 1 && aux > 11) ||
-                    (op == 2 && aux != 1 && (aux < 32 || aux >= 32 + inputCount)) || (op == 18 && aux + lanes > (uint)stride))
-                    throw new NotSupportedException("GPU Custom Topology packet contains an unsupported instruction.");
-            }
-            Words = new uint[bytes.Length / 4];
-            System.Buffer.BlockCopy(bytes, 0, Words, 0, bytes.Length);
-        }
+        internal uint[] Words;
+        internal Vector4[] Inputs = new Vector4[32];
+        internal int InputCount;
+        internal uint Registers;
     }
 
     /// <summary>
@@ -362,7 +248,7 @@ namespace LiberaFx.Unity
             customShader.SetInt(OutputStrideId, (int)custom.stride);
             customShader.SetInts(LayoutId, (int)custom.linkTo, (int)custom.width, (int)custom.color, custom.wrap ? 1 : 0);
             customShader.SetInt(UvModeId, (int)draw.uvMode);
-            customShader.SetInt(InputCountId, custom.inputs.Length / 4);
+            customShader.SetInt(InputCountId, custom.InputCount);
             customShader.SetFloat(WidthScaleId, (float)draw.width);
             customShader.SetVector(UvId, draw.Uv);
             customShader.SetFloat(FilterLengthId, (float)draw.filterLength);

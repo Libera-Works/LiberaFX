@@ -57,7 +57,7 @@ namespace LiberaFx.Unity.Editor
                     "combustion", "cold-fuel", "force-acceleration", "force-noise", "force-curl", "force-masked", "force-masked-empty", "combustion-oracle" })
                 {
                     var json = File.ReadAllText(Path.Combine(fixtures, mode + ".json"));
-                    var manifest = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(json);
+                    var manifest = LiberaFluidTestManifest.Parse(json);
                     var id = manifest.fluidPrograms[0].nodeId;
                     var prepared = new LiberaFxUnityBindingLookup(null).Prepare("root", Array.Empty<byte>(),
                         Encoding.UTF8.GetBytes("[{\"id\":\"" + id + "\"}]"), Encoding.UTF8.GetBytes(json), true).fluidPrograms[0];

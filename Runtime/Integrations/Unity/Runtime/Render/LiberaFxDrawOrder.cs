@@ -5,22 +5,6 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    /// <summary>A renderer entry's "bounds" (docs/design/bounds.md §4): metres in the scope owner's effect space.</summary>
-    [Serializable] internal sealed class LiberaFxBoundsPayload
-    {
-        public string mode;
-        public double padding;
-        public double[] center;
-        public double[] extent;
-    }
-
-    /// <summary>One of a scope's Sort Groups ("sortGroups" of the render configuration, sort-order.md §3).</summary>
-    [Serializable] internal sealed class LiberaFxSortGroupPayload
-    {
-        public string name;
-        public int globalOrder;
-    }
-
     // Camera (#128): the authored box centred on the effect's Game view position, effect axes, refreshed every frame.
     internal enum LiberaFxBoundsMode { Engine, Auto, Fixed, Camera }
 
@@ -36,12 +20,12 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxDrawSort
     {
         internal const float Epsilon = 0.001f; // metres, one Draw Stack position
-        internal const int MinimumGlobalOrder = -128, MaximumGlobalOrder = 127;
         static readonly HashSet<string> ReportedRenderViews = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>
-        /// #127/#128: the Render View a scope draws into ("renderView", absent = Game; an invalid name draws into Game
-        /// and is logged once). Cameras draw it when they carry the name (LiberaFxRenderViews).
+        /// #127/#128: the Render View a scope draws into (Core checks the name; "Game" unless the scope names another).
+        /// Cameras draw it when they carry the name (LiberaFxRenderViews); a name Unity cannot draw falls back to Game
+        /// and is logged once.
         /// </summary>
         internal static string ReadRenderView(string name)
         {
@@ -62,7 +46,6 @@ namespace LiberaFx.Unity
             if (!ReferenceEquals(this, None)) renderView = LiberaFxRenderViewFilter.Effective(view);
             return this;
         }
-        private const int MaximumOrder = 1 << 20;
 
         // A renderer without a package entry (standalone GPU runtime, older paths): today's bounds, no order.
         internal static readonly LiberaFxDrawSort None = new LiberaFxDrawSort(false, 0, 0, 0, LiberaFxBoundsMode.Engine, 0,
@@ -93,66 +76,28 @@ namespace LiberaFx.Unity
             this.extent = extent;
         }
 
-        /// <summary>Each Sort Group's Global Order, clamped to -128..127; empty when the scope lists none.</summary>
-        internal static int[] ReadGroups(LiberaFxSortGroupPayload[] groups)
-        {
-            if (groups == null) return Array.Empty<int>();
-            var result = new int[Math.Min(groups.Length, 256)];
-            for (var index = 0; index < result.Length; ++index)
-                result[index] = Math.Max(MinimumGlobalOrder, Math.Min(MaximumGlobalOrder, groups[index]?.globalOrder ?? 0));
-            return result;
-        }
-
         /// <summary>
-        /// A renderer entry's target.order / target.group / target.slot / target.blend and bounds. Absent keys read as
-        /// order 0, group 0, the slot's blend and the engine's own bounds (older packages); a malformed bounds object or
-        /// an unknown blend is an error.
+        /// A renderer's target, draw order and bounds as Core resolved them (docs/design/custom-engine-core.md): the
+        /// Global Order comes from the Sort Group its framebuffer target names; a render texture names its slot and an
+        /// optional blend override (LIBERA_DRAW_SLOT_BLEND_*); bounds are absent only for GPU renderers without any
+        /// (the engine's own bounds then). A slot the project does not define is an error.
         /// </summary>
-        internal static LiberaFxDrawSort Read(LiberaFxRenderTargetPayload target, LiberaFxBoundsPayload bounds, int[] groups,
-            string label)
+        internal static LiberaFxDrawSort FromCore(uint targetKind, uint slotBlend, uint sortGroup, int globalOrder, uint order,
+            string slot, bool hasBounds, uint boundsMode, double padding, double[] center, double[] extent)
         {
-            var framebuffer = target == null || string.IsNullOrEmpty(target.kind) || target.kind == "framebuffer";
-            var order = Math.Max(0, Math.Min(MaximumOrder, target?.order ?? 0));
-            var group = framebuffer ? Math.Max(0, Math.Min(255, target?.group ?? 0)) : 0;
-            var globalOrder = framebuffer && groups != null && group < groups.Length ? groups[group] : 0;
-            LiberaFxRenderTargetBlend? slotBlend = null;
-            if (!framebuffer && !string.IsNullOrEmpty(target.blend))
-            {
-                if (!LiberaFxRenderTargetSlots.TryParseBlend(target.blend, out var parsed))
-                    throw new InvalidOperationException(label + " overrides its slot blend with '" + target.blend + "' (Add, Max, Alpha or Multiply).");
-                slotBlend = parsed;
-            }
-            var mode = LiberaFxBoundsMode.Engine;
-            float padding = 0;
-            Vector3 center = Vector3.zero, extent = Vector3.zero;
-            if (bounds != null && !string.IsNullOrEmpty(bounds.mode))
-            {
-                if (bounds.mode == "auto") mode = LiberaFxBoundsMode.Auto;
-                else if (bounds.mode == "fixed") mode = LiberaFxBoundsMode.Fixed;
-                else if (bounds.mode == "camera") mode = LiberaFxBoundsMode.Camera;
-                else throw new InvalidOperationException(label + " has an unknown bounds mode '" + bounds.mode + "'.");
-                if (!Finite(bounds.padding) || bounds.padding < 0)
-                    throw new InvalidOperationException(label + " bounds padding must be finite and not negative.");
-                padding = (float)bounds.padding;
-                if (mode == LiberaFxBoundsMode.Fixed || mode == LiberaFxBoundsMode.Camera)
-                {
-                    center = Vector(bounds.center, label + " bounds center");
-                    extent = Vector(bounds.extent, label + " bounds half size");
-                    if (extent.x <= 0 || extent.y <= 0 || extent.z <= 0)
-                        throw new InvalidOperationException(label + " bounds half size must be above 0.");
-                }
-            }
-            return new LiberaFxDrawSort(framebuffer, order, group, globalOrder, mode, padding, center, extent,
-                framebuffer ? null : target.slot, slotBlend);
-        }
-
-        private static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value) && Math.Abs(value) < 1e9;
-
-        private static Vector3 Vector(double[] lanes, string label)
-        {
-            if (lanes == null || lanes.Length != 3 || !Finite(lanes[0]) || !Finite(lanes[1]) || !Finite(lanes[2]))
-                throw new InvalidOperationException(label + " must be three finite numbers.");
-            return new Vector3((float)lanes[0], (float)lanes[1], (float)lanes[2]);
+            var framebuffer = targetKind == NativeDescriptions.TargetFramebuffer;
+            if (!framebuffer && LiberaFxRenderTargetSlots.Find(slot) == null)
+                throw new InvalidOperationException("This project has no render target slot '" + slot +
+                    "' (Resources/LiberaRenderTargets.json or LiberaFxRenderTargetSlots.SetSlotDefinitions): define it as in the editor's project settings.");
+            LiberaFxRenderTargetBlend? blend = framebuffer || slotBlend == 0 ? null : (LiberaFxRenderTargetBlend)(slotBlend - 1);
+            var mode = !hasBounds ? LiberaFxBoundsMode.Engine : boundsMode == NativeDescriptions.BoundsFixed ? LiberaFxBoundsMode.Fixed
+                : boundsMode == NativeDescriptions.BoundsCamera ? LiberaFxBoundsMode.Camera : LiberaFxBoundsMode.Auto;
+            var c = mode == LiberaFxBoundsMode.Fixed || mode == LiberaFxBoundsMode.Camera
+                ? new Vector3((float)center[0], (float)center[1], (float)center[2]) : Vector3.zero;
+            var e = mode == LiberaFxBoundsMode.Fixed || mode == LiberaFxBoundsMode.Camera
+                ? new Vector3((float)extent[0], (float)extent[1], (float)extent[2]) : Vector3.zero;
+            return new LiberaFxDrawSort(framebuffer, (int)order, framebuffer ? (int)sortGroup : 0, framebuffer ? globalOrder : 0, mode,
+                hasBounds ? (float)padding : 0, c, e, framebuffer ? null : slot, blend);
         }
 
         /// <summary>

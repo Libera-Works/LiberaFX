@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -7,7 +6,8 @@ namespace LiberaFx.Unity
 {
     /// <summary>
     /// GpuProgramDelivery fieldGrid (docs/design/field-kinds.md §7.1): the tags a Fluid 2D / 3D publishes to
-    /// Collect Libera Fluids Fields and its coarse grid, as liberafx/gpu/LbFluidField.h.
+    /// Collect Libera Fluids Fields and its coarse grid (liberafx/gpu/LbFluidField.h), read and checked by Core
+    /// against the grid the fluid's settings give (libera_gpu_payload_fluid).
     /// </summary>
     internal sealed class LiberaFluidFieldGrid
     {
@@ -17,69 +17,6 @@ namespace LiberaFx.Unity
         internal readonly double[] boxMin = new double[3], boxSize = { 1, 1, 1 };
 
         internal int CellCount => (int)(dims[0] * dims[1] * dims[2]);
-
-        // The smallest factor that keeps every axis at most 64 coarse cells and the grid at most 32768.
-        internal static int FactorFor(int width, int height, int depth)
-        {
-            for (var f = 1; f < 1024; ++f)
-            {
-                long x = (width + f - 1) / f, y = (height + f - 1) / f, z = (depth + f - 1) / f;
-                if (x <= 64 && y <= 64 && z <= 64 && x * y * z <= 32768) return f;
-            }
-            return 1024;
-        }
-
-        // Fluid 3D: the domain spans [0, size]; the box covers whole coarse cells.
-        internal static LiberaFluidFieldGrid For3D(int width, int height, int depth, double domainWidth, double domainHeight, double domainDepth)
-        {
-            var grid = new LiberaFluidFieldGrid { factor = FactorFor(width, height, depth) };
-            int[] n = { width, height, depth };
-            double[] size = { domainWidth, domainHeight, domainDepth };
-            for (var axis = 0; axis < 3; ++axis)
-            {
-                grid.dims[axis] = (uint)((n[axis] + grid.factor - 1) / grid.factor);
-                grid.boxSize[axis] = size[axis] / n[axis] * grid.factor * grid.dims[axis];
-            }
-            return grid;
-        }
-
-        // Fluid 2D: centred on its origin in its xy plane, one coarse cell thick.
-        internal static LiberaFluidFieldGrid For2D(int width, int height, double domainWidth, double domainHeight)
-        {
-            var grid = new LiberaFluidFieldGrid { factor = FactorFor(width, height, 1) };
-            int[] n = { width, height };
-            double[] size = { domainWidth, domainHeight };
-            for (var axis = 0; axis < 2; ++axis)
-            {
-                grid.dims[axis] = (uint)((n[axis] + grid.factor - 1) / grid.factor);
-                grid.boxMin[axis] = -size[axis] / 2;
-                grid.boxSize[axis] = size[axis] / n[axis] * grid.factor * grid.dims[axis];
-            }
-            grid.boxSize[2] = (grid.boxSize[0] / grid.dims[0] + grid.boxSize[1] / grid.dims[1]) / 2;
-            grid.boxMin[2] = -grid.boxSize[2] / 2;
-            return grid;
-        }
-
-        /// <summary>Reads {tags, factor, dims} against the grid the fluid's settings give (validated like Unreal).</summary>
-        internal static LiberaFluidFieldGrid Read(Dictionary<string, object> value, LiberaFluidFieldGrid expected)
-        {
-            if (value == null || value.Count != 3 || !value.TryGetValue("tags", out var tagsValue) || !(tagsValue is List<object> tags) ||
-                tags.Count == 0 || tags.Count > 64 || !value.TryGetValue("factor", out var factor) || !(factor is double f) || f != expected.factor ||
-                !value.TryGetValue("dims", out var dimsValue) || !(dimsValue is List<object> dims) || dims.Count != 3)
-                throw new InvalidOperationException("Invalid Fluid Field grid: 1 to 64 tags and the fluid's coarse factor and cells.");
-            for (var axis = 0; axis < 3; ++axis)
-                if (!(dims[axis] is double d) || d != expected.dims[axis])
-                    throw new InvalidOperationException("Invalid Fluid Field grid: 1 to 64 tags and the fluid's coarse factor and cells.");
-            expected.tags = new string[tags.Count];
-            for (var index = 0; index < tags.Count; ++index)
-            {
-                var tag = tags[index] as string;
-                if (string.IsNullOrEmpty(tag) || tag.Length > 256 || tag.IndexOf('\0') >= 0)
-                    throw new InvalidOperationException("Invalid Fluid Field tag.");
-                expected.tags[index] = tag;
-            }
-            return expected;
-        }
     }
 
     /// <summary>

@@ -112,14 +112,15 @@ namespace LiberaFx.Unity
                     ValidateMappedPropertyType(planeMaterial, unityPropertyName, input.materialParameter.name, propertyKind);
                     planeMatPropNames.Add(unityPropertyName);
                 }
+                var ribbon = LiberaFxPreparedRibbon.Prepare(node, planeTexture, planeMaterial, "_MainTex", Camera.main,
+                    useProceduralShader, planeTexParams.ToArray(), planeMatPropNames.ToArray());
+                ribbon.sort = node.sort ?? LiberaFxDrawSort.None;
                 return new LiberaFxPreparedRenderNode
                 {
                     nodeId = node.nodeId,
                     inputs = node.inputs,
                     generatedTextures = generated,
-                    ribbon = LiberaFxPreparedRibbon.Prepare(node, node.ribbon,
-                        planeTexture, planeMaterial, "_MainTex", Camera.main,
-                        useProceduralShader, planeTexParams.ToArray(), planeMatPropNames.ToArray())
+                    ribbon = ribbon
                 };
             }
             if (node.kind == "debugText" || node.kind == "debugModel")
@@ -245,13 +246,10 @@ namespace LiberaFx.Unity
 
             if (node.billboard && !Camera.main)
                 throw new InvalidOperationException("A billboard draw requires an enabled MainCamera before Play.");
-            if (!string.IsNullOrEmpty(node.rotationConvention) && node.rotationConvention != "liberafx-world")
-                throw new InvalidOperationException("Unsupported render rotation convention.");
             return new LiberaFxPreparedRenderNode
             {
                 nodeId = node.nodeId,
                 billboard = node.billboard,
-                worldRotation = node.rotationConvention == "liberafx-world",
                 mesh = asset.mesh,
                 materials = resolvedMaterials,
                 tintPropertyNames = tintPropertyNames,

@@ -5,9 +5,10 @@ using UnityEngine.Rendering;
 namespace LiberaFx.Unity
 {
     // GpuProgramDelivery.particleFields (#120, docs/design/field-kinds.md §10.6): one Particle Field this GPU system
-    // feeds. field: the Field table row; boxMin (effect world), cell and dims: the axis-aligned grid; channel 0
-    // density, 1 velocity, 2 custom attribute (customOffset/customWidth: its first CustomData word and lanes).
-    [Serializable] internal sealed class LiberaGpuParticleFieldPayload
+    // feeds, read and checked by Core (libera_gpu_payload_particle_field). field: the Field table row; boxMin (effect
+    // world), cell and dims: the axis-aligned grid; channel 0 density, 1 velocity, 2 custom attribute
+    // (customOffset/customWidth: its first CustomData word and lanes).
+    internal sealed class LiberaGpuParticleFieldPayload
     {
         public int field;
         public double[] boxMin;
@@ -16,21 +17,6 @@ namespace LiberaFx.Unity
         public int channel, customOffset, customWidth;
 
         internal int CellCount => dims[0] * dims[1] * dims[2];
-
-        internal void Validate(int customFloatStride)
-        {
-            var valid = field >= 0 && field < 256 && boxMin != null && boxMin.Length == 3 && dims != null && dims.Length == 3 &&
-                !double.IsNaN(cell) && !double.IsInfinity(cell) && cell >= 1e-3 && cell <= 1e3 && channel >= 0 && channel <= 2;
-            for (var axis = 0; valid && axis < 3; ++axis)
-                valid = !double.IsNaN(boxMin[axis]) && !double.IsInfinity(boxMin[axis]) && dims[axis] >= 1 &&
-                    dims[axis] <= LiberaGpuParticleFieldGather.MaxAxisCells;
-            valid = valid && CellCount <= LiberaGpuParticleFieldGather.MaxCells;
-            if (valid && channel == 2)
-                valid = customWidth >= 1 && customWidth <= 3 && customOffset >= 0 && (long)customOffset + customWidth <= customFloatStride;
-            if (!valid)
-                throw new InvalidOperationException("Invalid GPU Particle Field: a row below 256, a finite box, a cell of 0.001 to 1000, " +
-                    "1 to 64 cells an axis (at most 32768) and a channel of 0 to 2 (an attribute inside the custom data).");
-        }
     }
 
     /// <summary>

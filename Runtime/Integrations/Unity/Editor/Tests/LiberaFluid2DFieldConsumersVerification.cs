@@ -25,7 +25,7 @@ namespace LiberaFx.Unity.Editor
                 Directory.CreateDirectory(folder); created = true;
                 foreach (var mode in new[] { "generated-fields", "generated-mask", "local-field-nested" })
                 {
-                    var manifest = JsonUtility.FromJson<LiberaFxGpuManifestPayload>(File.ReadAllText(Path.Combine(fixtures, mode + ".json")));
+                    var manifest = LiberaFluidTestManifest.Parse(File.ReadAllText(Path.Combine(fixtures, mode + ".json")));
                     var particle = manifest.programs[0];
                     var packagePath = folder + "/" + mode + ".lfxp";
                     File.Copy(Path.Combine(fixtures, mode + ".lfxp"), packagePath);

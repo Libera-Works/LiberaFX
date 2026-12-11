@@ -257,28 +257,13 @@ namespace LiberaFx.Unity
             if (!Application.isPlaying || !IsConfigured || running || selectedFrame != null || RuntimeExecuted || frame != 0 ||
                 program.capacity > 4096 || gpuProgram.IsModel ||
                 proceduralMaterial != null || spriteAnimation != null || !gpuProgram.HasRenderGraph ||
-                drawTransformConnected || program.customFloatStride != 0 || program.emitterMatrix ||
-                program.emitterDeltaMatrix || spritePrepared == null || spritePrepared.engineMaterial != null ||
+                drawTransformConnected || program.customFloatStride != 0 || spritePrepared == null || spritePrepared.engineMaterial != null ||
                 spritePrepared.textureValues.Length != 0 || SpriteMaterial == null || SpriteMaterial.GetInteger("_UsePixelProgram") != 0 ||
                 !selectionInputs.Capture().IsCurrent ||
                 !SystemInfo.supportsAsyncGPUReadback || !SystemInfo.supportsGraphicsFence || !SystemInfo.supportsAsyncCompute)
                 throw new NotSupportedException("Selected verification requires a fresh static-white built-in sprite and fences; CPU verification also requires async readback.");
-            int draws = 0, simulationStage = 0;
-            for (int i = 0; i < program.flow.Length; ++i)
-            {
-                if (program.flow[i].kind == "RenderSprite")
-                {
-                    if (simulationStage != 2)
-                        throw new NotSupportedException("Topology requires Spawn then Update before rendering.");
-                    draws++;
-                }
-                else if (draws != 0 || program.flow[i].kind != (simulationStage == 0 ? "Spawn" : "Update") ||
-                    simulationStage >= 2)
-                    throw new NotSupportedException("Topology requires exactly one Spawn then one Update.");
-                else simulationStage++;
-            }
-            if (simulationStage != 2) throw new NotSupportedException("Topology requires complete simulation stages.");
-            if (draws == 0) throw new NotSupportedException("Selected verification requires a sprite draw.");
+            // Core read the program as one Spawn, one Update and its RenderSprite step.
+            const int draws = 1;
             if (program.resources.Length != 0)
                 throw new NotSupportedException("Selected verification does not support simulation texture inputs.");
             var cpu = new CpuFrame {cursor = cursor, frame = frame, time = elapsed, fraction = spawnFraction,
