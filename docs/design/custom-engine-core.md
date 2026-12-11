@@ -117,23 +117,26 @@ an error with the JSON path (the only optional default: a renderer's `sizeScale`
   packets allow no extra outputs.
 - Targets and bounds use the draw description rules; topology draws in one program have unique node ids.
 - Render configuration bindings (draw and emitter matrices, discontinuity rows, burst triggers, spawn rates) must
-  name scope containers, be unique, and each must be consumed by a program or fluid.
+  name scope containers, be unique, and each must be consumed by a program or fluid. `gpuEmitterPositions` must be
+  empty: a GPU emitter takes its place from an Emitter Matrix (UnsupportedBinary otherwise).
+- One program delivery on its own (an engine asset made from a single program, outside a package scope) is read by
+  `readGpuProgram` / `libera_gpu_payload_read_program` with the same program rules; there are no scope bindings.
 - Fluid Field grids must equal the grid the fluid's settings give. Ancestor producers come with `parentScopes`
   (1..128, only the last may be null).
 - Textures, materials and meshes stay identity strings; the engine resolves them.
 
 ## Open
 
-1. Draw descriptions: move Unreal and Unity onto `readGpuPayload` (GPU program JSON; Godot done 2026-12-11) and
-   Unity onto `describeRender`, and delete their readers. Godot moved onto `describeRender` 2026-12-11: `readDraws`
+1. Draw descriptions: move Unity onto `readGpuPayload` (GPU program JSON; Godot and Unreal done 2026-12-11) and
+   onto `describeRender`, and delete its readers. Godot moved onto `describeRender` 2026-12-11: `readDraws`
    takes its descriptions (CPU Sprite / Model / Metaball renderers, Ribbon Draws, targets, Sort Groups, Render View,
    bounds) and only resolves meshes, materials and textures, checks shader uniforms and rejects what Godot cannot
    draw; its GPU sprite materials and models reach the same resolvers as Core's types (`sprites::MaterialSource`,
-   `draw::Model`), so Godot parses no render configuration JSON except procedural resource definitions. Unreal moved onto `describeRender` 2026-12-11:
-   `ReadDraws` takes its descriptions and only resolves assets, checks material parameters and picks engine materials;
-   its GPU renderer bindings go through `LiberaSpawnableRenderJsonBindings.cpp` (JSON to Core's types) until it reads
-   `readGpuPayload`. Procedural resources (`LiberaProcedural::Prepare`) and the GPU-only root fields
-   (`gpuEmitterPositions`, `gpuBurstTriggers`, `gpuSpawnRates`) are still read from the JSON there.
+   `draw::Model`), so Godot parses no render configuration JSON except procedural resource definitions. Unreal reads
+   both through Core since 2026-12-11: `ReadDraws` takes `describeRender`'s descriptions, and the Spawnable, package
+   import, resource keys, fluid prewarm and the GPU effect asset (`readGpuProgram`) take `readGpuPayload`'s programs;
+   Unreal only resolves assets, checks material parameters and picks engine materials. Procedural resources
+   (`LiberaProcedural::Prepare`) are still read from the JSON in Unreal and Godot.
 2. Done 2026-12-11: Unreal, Godot and Unity use `FrameInputs`, `scopeEmissionWindow` and Core's sort stack; Godot uses `resolveBounds` (Unreal and Unity keep their engine-space bounds code on the same rule).
 3. Done 2026-12-11: `Runtime/examples/MinimalAdapter` (C, C ABI only) plays fixtures and compares its log with
    `expected/*.log`; `advanceFrame` / `libera_frame_inputs_advance` run publish → advance → drain in one call, with
