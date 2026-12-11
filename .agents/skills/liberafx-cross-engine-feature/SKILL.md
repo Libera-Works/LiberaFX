@@ -7,6 +7,15 @@ description: Deliver a LIBERA FX node or runtime feature from node definition th
 
 Agree on the design with the user first, and record the decisions in the relevant `docs/design/*.md`. Then work through the layers in this order and keep each layer's tests green before moving on.
 
+## Before you start: split Core's meaning from the engines' execution (decided 2026-12-11)
+
+Before writing code, write down in the feature's `docs/design/*.md` which part Core guarantees and which part each engine carries out:
+
+- **Core guarantees the meaning.** The data model, the package fields and how they are read and checked, the rules and formulas, and the CPU and GPU behaviour, including edge cases (non-finite values, dead or unborn partners, empty inputs, substeps). CPU and GPU must give the same result for the same input; add a CPU/GPU comparison test, not only per-path tests.
+- **Engines carry out the execution.** Resolving resources (meshes, materials, textures), uploading GPU data and issuing dispatches, timing inside the engine's frame, object lifecycles, and the editor/runtime boundary of that engine.
+- **Lift shared logic into Core when it appears.** You do not have to abstract everything up front. When the same rule shows up in two adapters (or an adapter starts interpreting package data), move it into Core (C++ and C ABI) before the next feature builds on it.
+- **Fix drift before adding.** When a review or test finds CPU/GPU or engine-to-engine drift, fixing it comes before the next feature in that area.
+
 ## 0. Engine targets (decided policy)
 
 Every feature must work on each target below. Record new per-engine decisions in this section, with the date; it is the single place for them.
