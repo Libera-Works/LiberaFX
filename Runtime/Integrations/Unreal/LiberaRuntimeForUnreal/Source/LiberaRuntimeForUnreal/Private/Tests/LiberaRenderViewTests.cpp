@@ -19,6 +19,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Render/LiberaRenderViewTokens.h"
+#include "TextureResource.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 

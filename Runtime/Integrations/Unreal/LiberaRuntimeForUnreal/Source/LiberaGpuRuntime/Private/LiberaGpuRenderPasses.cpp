@@ -2,6 +2,7 @@
 // Sprites draw as engine quad instances with their material (LiberaGpuModelRenderer.cpp); the
 // billboard raster only renders particles in tests and verification.
 #include "LiberaGpuState.h"
+#include "Misc/Base64.h"
 
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
 DECLARE_GPU_STAT_NAMED(LiberaFxGpuRenderGraph, TEXT("LiberaFX GPU Render Graph"));
