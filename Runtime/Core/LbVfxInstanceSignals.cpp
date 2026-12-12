@@ -323,7 +323,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
       auto field = activePayload.field(fieldIndex);
       auto sourceIndex = 0u;
       for (; sourceIndex < program_->nodeCount_; ++sourceIndex) {
-        if (std::memcmp(instruction(program_->bytes_, 3, sourceIndex),
+        if (std::memcmp(program_->bytes_ + program_->nodeIdsOffset_ + std::size_t{sourceIndex} * 16,
                         field->id.data(), 16) == 0) {
           break;
         }
@@ -332,7 +332,17 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
           field->kind != SignalValueKind::Vector4) {
         return Result::InvalidBinary;
       }
-      std::copy_n(field->components, 4, work_ + sourceIndex * 4);
+      {
+        auto sourceNode = readNode(program_->bytes_, program_->nodeMapOffset_, sourceIndex);
+        auto sourceValue = readValue(program_->bytes_, program_->valuesOffset_, sourceNode.firstValue);
+        if (sourceNode.valueCount == 0 || sourceValue.type != kLbTypeFloat4 ||
+            (sourceValue.offset & kLbConstantBit) != 0) {
+          return Result::InvalidBinary;
+        }
+        for (auto lane = 0u; lane < 4; ++lane) {
+          values()[sourceValue.offset + lane] = static_cast<float>(field->components[lane]);
+        }
+      }
       (reinterpret_cast<std::uint8_t *>(work_) +
        program_->logicalDirtyOffset_)[sourceIndex] = 1;
     }
@@ -340,7 +350,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
     if (status != Result::Ok) {
       return status;
     }
-    auto current = instruction(program_->bytes_, 3, event.nodeIndex);
+    auto current = readNode(program_->bytes_, program_->nodeMapOffset_, event.nodeIndex);
     if (event.isRoot == 2) {
       auto branch = event.inputSlot;
       auto fanout = routeCount(event.nodeIndex, branch);
@@ -357,25 +367,25 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
       continue;
     }
     ++visited;
-    auto guardId = branchGuard(current, program_->version_);
+    auto guardId = current.guard;
     if (guardId != kLbNoInput && !isBranchActive(guardId)) {
       --logicalQueueCount_;
       logicalQueueHead_ =
           (logicalQueueHead_ + 1) % program_->logicalQueueCapacity_;
       continue;
     }
-    if (event.isRoot == 0 && current[16] != kLbCustomSignalOpcode &&
-        current[16] != kLbLogicalEventSignalOpcode) {
+    if (event.isRoot == 0 && current.kind != NodeKind::CustomSignal &&
+        current.kind != NodeKind::Logical) {
       return Result::InvalidBinary;
     }
-    if (event.isRoot == 1 && current[16] != kLbCustomSignalOpcode) {
+    if (event.isRoot == 1 && current.kind != NodeKind::CustomSignal) {
       return Result::InvalidValueType;
     }
     auto maxFanout = std::size_t{0};
     auto logicalDescriptor =
         program_->bindings_[event.nodeIndex].logicalDescriptor;
     auto customDescriptor = program_->bindings_[event.nodeIndex].descriptor;
-    if (current[16] == kLbLogicalEventSignalOpcode) {
+    if (current.kind == NodeKind::Logical) {
       if (logicalDescriptor == nullptr ||
           logicalDescriptor->onSignal == nullptr ||
           event.inputSlot >= logicalDescriptor->signalInputCount) {
@@ -400,99 +410,35 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
     if (logicalQueueCount_ - 1 + maxFanout > program_->logicalQueueCapacity_) {
       return Result::InstructionBudgetExceeded;
     }
-
-    alignas(kLbCustomWorkAlignment) auto inputs =
-        std::array<double, kLbCustomMaxPorts * 4>{};
-    auto inputWidths = std::array<std::uint8_t, kLbCustomMaxPorts>{};
-    alignas(kLbCustomWorkAlignment) auto constants =
-        std::array<double, kLbCustomMaxPorts * 4>{};
-    auto inputCount = current[18];
-    auto outputWidth = current[17];
-    auto state = reinterpret_cast<std::uint8_t *>(work_) +
-                 stateOffset(program_->bindings_, event.nodeIndex);
-    if (current[16] == kLbLogicalEventSignalOpcode) {
-      for (auto input = 0u; input < inputCount; ++input) {
-        auto inputRecord = current + 48 + input * 8;
-        auto sourceIndex = read32(inputRecord);
-        inputWidths[input] = logicalDescriptor->inputWidths[input];
-        for (auto lane = 0u; lane < inputWidths[input]; ++lane) {
-          constants[input * 4 + lane] =
-              defaults_ == nullptr
-                  ? readDouble(current + 80 + input * 32 + lane * 8)
-                  : defaults_[event.nodeIndex * 16 + input * 4 + lane];
-          inputs[input * 4 + lane] =
-              sourceIndex == kLbNoInput
-                  ? constants[input * 4 + lane]
-                  : work_[sourceIndex * 4 + inputRecord[5] + lane];
-        }
-      }
-      auto invocation = LogicalNodeInvocation{inputs.data(),
-                                              inputCount,
-                                              inputWidths.data(),
-                                              work_ + event.nodeIndex * 4,
-                                              outputWidth,
-                                              state,
-                                              logicalDescriptor->stateBytes,
-                                              0,
-                                              evaluationSerial_,
-                                              event.inputSlot,
-                                              0,
-                                              time_,
-                                              &quality_};
-      auto record = static_cast<const std::uint8_t *>(nullptr);
-      for (auto logicalIndex = 0u;
-           logicalIndex < program_->logicalInstructionCount_; ++logicalIndex) {
-        auto candidate =
-            program_->bytes_ + program_->logicalInstructionRecordsOffset_ +
-            std::size_t{logicalIndex} * kLbLogicalInstructionRecordSize;
-        if (read32(candidate) == event.nodeIndex) {
-          record = candidate;
-          break;
-        }
-      }
-      if (record == nullptr) {
-        return Result::InvalidBinary;
-      }
-      invocation.configuration = read32(record + 24);
-      invocation.stepTime = evaluatedTimeContext_ ? effectTime_ : time_;
-      status = debugResolvedInputs(
-          event.nodeIndex, time_, inputs.data(), inputWidths.data(), nullptr,
-          event.reserved == 0
-              ? nullptr
-              : instruction(program_->bytes_, 3, event.reserved - 1));
+    std::uint32_t operands[3 + kLbCustomMaxInputs];
+    {
+      auto instruction = program_->bytes_ + program_->codeOffset_ + current.code;
+      std::memcpy(operands, instruction + 4,
+                  std::size_t{readInstruction(instruction).operandCount} * 4);
+    }
+    auto signalSource = event.reserved == 0
+        ? nullptr
+        : program_->bytes_ + program_->nodeIdsOffset_ + std::size_t{event.reserved - 1u} * 16;
+    if (current.kind == NodeKind::Logical) {
+      auto emitted = std::uint64_t{};
+      auto captured = false;
+      status = callLogical(event.nodeIndex, operands, event.inputSlot, evaluationSerial_, 1,
+                           signalSource, emitted, captured);
       if (status != Result::Ok) {
         return status;
       }
-      if (signalObserver_ != nullptr) {
-        status = signalObserver_(signalObserverContext_, current);
-        if (status != Result::Ok) {
-          return status;
-        }
-      }
-      status = logicalDescriptor->onSignal(invocation);
-      if (status != Result::Ok) {
-        return status;
-      }
-      auto validBranches =
-          logicalDescriptor->signalBranchCount == 0
-              ? std::uint64_t{0}
-              : (std::uint64_t{1} << logicalDescriptor->signalBranchCount) - 1;
-      if ((invocation.emittedBranches & ~validBranches) != 0) {
-        return Result::InvalidValueType;
-      }
-      for (auto lane = 0u; lane < outputWidth; ++lane) {
-        if (!std::isfinite(work_[event.nodeIndex * 4 + lane])) {
-          return Result::NonFinite;
-        }
-      }
-      if (invocation.captureSignalValue) {
-        if (payloadQueue == nullptr || outputWidth != 4) {
+      if (captured) {
+        auto output = values() + operands[2];
+        if (payloadQueue == nullptr || logicalDescriptor->outputWidth != 4) {
           return Result::UnsupportedBinary;
         }
         auto field = SignalFieldValue{};
-        std::copy_n(current, 16, field.id.data());
+        std::copy_n(program_->bytes_ + program_->nodeIdsOffset_ + std::size_t{event.nodeIndex} * 16, 16,
+                    field.id.data());
         field.kind = SignalValueKind::Vector4;
-        std::copy_n(work_ + event.nodeIndex * 4, 4, field.components);
+        for (auto lane = 0u; lane < 4; ++lane) {
+          field.components[lane] = output[lane];
+        }
         status = activePayload.set(field);
         if (status != Result::Ok) {
           return status;
@@ -506,7 +452,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
           (logicalQueueHead_ + 1) % program_->logicalQueueCapacity_;
       for (auto branch = 0u; branch < logicalDescriptor->signalBranchCount;
            ++branch) {
-        if ((invocation.emittedBranches & (std::uint64_t{1} << branch)) != 0) {
+        if ((emitted & (std::uint64_t{1} << branch)) != 0) {
           status =
               appendRoutes(event.nodeIndex, static_cast<std::uint8_t>(branch));
           if (status != Result::Ok) {
@@ -515,59 +461,8 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         }
       }
     } else {
-      for (auto input = 0u; input < inputCount; ++input) {
-        auto inputRecord = current + 48 + input * 8;
-        auto sourceIndex = read32(inputRecord);
-        inputWidths[input] = customDescriptor->inputWidths[input];
-        for (auto lane = 0u; lane < inputWidths[input]; ++lane) {
-          constants[input * 4 + lane] =
-              defaults_ == nullptr
-                  ? readDouble(current + 80 + input * 32 + lane * 8)
-                  : defaults_[event.nodeIndex * 16 + input * 4 + lane];
-          inputs[input * 4 + lane] =
-              sourceIndex == kLbNoInput
-                  ? constants[input * 4 + lane]
-                  : work_[sourceIndex * 4 + inputRecord[5] + lane];
-        }
-      }
-      auto invocation = CustomNodeInvocation{inputs.data(),
-                                             inputCount,
-                                             inputWidths.data(),
-                                             nullptr,
-                                             0,
-                                             constants.data(),
-                                             std::size_t{inputCount} * 4,
-                                             state,
-                                             customDescriptor->stateBytes,
-                                             time_,
-                                             0xff,
-                                             customDescriptor->context,
-                                             effectTime_,
-                                             frameDelta_,
-                                             evaluatedTimeContext_};
-      invocation.signalPayload = &activePayload;
-      invocation.realEffectTime = realEffectTime_;
-      invocation.realInstanceAge = realInstanceAge_;
-      invocation.realFrameDelta = realFrameDelta_;
-      invocation.quality = &quality_;
-      invocation.pointSetCounts = pointSetCounts_;
-      invocation.pointSetCountSize = pointSetCountSize_;
-      status = debugResolvedInputs(
-          event.nodeIndex, time_, inputs.data(), inputWidths.data(),
-          customDescriptor->inputIsColor,
-          event.reserved == 0
-              ? nullptr
-              : instruction(program_->bytes_, 3, event.reserved - 1));
-      if (status != Result::Ok) {
-        return status;
-      }
-      if (signalObserver_ != nullptr) {
-        status = signalObserver_(signalObserverContext_, current);
-        if (status != Result::Ok) {
-          return status;
-        }
-      }
-      status = customDescriptor->function(invocation);
+      auto invocation = CustomNodeInvocation{};
+      status = callCustom(event.nodeIndex, operands, &activePayload, signalSource, &invocation);
       if (status != Result::Ok) {
         return status;
       }
@@ -593,7 +488,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         generatedQueueSeeded_ = generatedSignalsPending_ = false;
         return Result::Ok;
       }
-      if (current[19] == 0) {
+      if (current.branchCount == 0) {
         --logicalQueueCount_;
         logicalQueueHead_ =
             (logicalQueueHead_ + 1) % program_->logicalQueueCapacity_;
@@ -621,7 +516,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
         if (deferredCount_ == deferredCapacity_) {
           return Result::QueueRejected;
         }
-        if (invocation.selectedBranch >= current[19]) {
+        if (invocation.selectedBranch >= current.branchCount) {
           return Result::InvalidValueType;
         }
         deferredSignals_[deferredCount_++] = {
@@ -634,7 +529,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
             (logicalQueueHead_ + 1) % program_->logicalQueueCapacity_;
         continue;
       }
-      if (invocation.selectedBranch >= current[19]) {
+      if (invocation.selectedBranch >= current.branchCount) {
         return Result::InvalidValueType;
       }
       --logicalQueueCount_;
@@ -672,64 +567,83 @@ auto Instance::refreshDirtyPure() noexcept -> Result {
   if (!anyDirty) {
     return Result::Ok;
   }
-
-  auto sourceIsDirty = [&](std::uint32_t sourceIndex) noexcept {
-    return sourceIndex != kLbNoInput && sourceIndex < program_->nodeCount_ &&
-           dirty[sourceIndex];
-  };
-  for (auto index = 0u; index < program_->nodeCount_; ++index) {
-    auto current = instruction(program_->bytes_, 3, index);
-    auto opcode = current[16];
-    if (dirty[index] || opcode == kLbCustomSignalOpcode) {
-      continue;
+  // A source operand depends on a dirty node when it reads one of that node's values.
+  auto readsDirty = [&](std::uint32_t operand) noexcept {
+    if (operand == kLbNoInput || (operand & kLbConstantBit) != 0) {
+      return false;
     }
-    auto guardId = branchGuard(current, program_->version_);
-    if (guardId != kLbNoInput && !isBranchActive(guardId)) {
-      continue;
-    }
-    auto depends = false;
-    if (opcode == kLbCustomParameterOpcode || opcode == kLbLogicalEventSignalOpcode) {
-      for (auto input = 0u; input < current[18]; ++input) {
-        depends = depends || sourceIsDirty(read32(current + 48 + input * 8));
+    for (auto record = 0u; record < program_->valueRecordCount_; ++record) {
+      auto value = readValue(program_->bytes_, program_->valuesOffset_, record);
+      if (dirty[value.node] && (value.offset & kLbConstantBit) == 0 &&
+          operand >= value.offset && operand < value.offset + vmTypeWords(value.type)) {
+        return true;
       }
-      if (depends && opcode == kLbLogicalEventSignalOpcode) {
-        if (std::memcmp(current + 24, kLbLogicalSignalCaptureTypeId.data(), 16) !=
-            0) {
+    }
+    return false;
+  };
+  auto shared = (program_->flags_ & 1u) != 0;
+  for (auto index = 0u; index < program_->nodeCount_; ++index) {
+    auto current = readNode(program_->bytes_, program_->nodeMapOffset_, index);
+    if (dirty[index] || current.kind == NodeKind::CustomSignal || current.kind == NodeKind::Alias) {
+      continue;
+    }
+    if (current.guard != kLbNoInput && !isBranchActive(current.guard)) {
+      continue;
+    }
+    auto instruction = program_->bytes_ + program_->codeOffset_ + current.code;
+    auto header = readInstruction(instruction);
+    auto operand = [&](std::uint32_t at) noexcept { return read32(instruction + 4 + std::size_t{at} * 4); };
+    auto depends = false;
+    switch (current.kind) {
+    case NodeKind::CustomParameter:
+    case NodeKind::Logical:
+      for (auto input = 3u; input < header.operandCount; ++input) {
+        depends = depends || readsDirty(operand(input));
+      }
+      if (depends && current.kind == NodeKind::Logical) {
+        auto type = readType(program_->bytes_, program_->typesOffset_, operand(1));
+        if (std::memcmp(type.typeId, kLbLogicalSignalCaptureTypeId.data(), 16) != 0) {
           return Result::UnsupportedBinary;
         }
         continue;
       }
-      if (depends &&
-          !isLatePureBuiltin(program_->bindings_[index].descriptor)) {
+      if (depends && !isLatePureBuiltin(program_->bindings_[index].descriptor)) {
         return Result::UnsupportedBinary;
       }
-    } else if (opcode == kLbEnumValueOpcode) {
-      depends = sourceIsDirty(read32(current + 24));
-    } else if (opcode == kLbEnumSelectOpcode) {
-      for (auto selectIndex = 0u; selectIndex < program_->enumSelectCount_;
-           ++selectIndex) {
+      break;
+    case NodeKind::EnumSelect:
+      for (auto selectIndex = 0u; selectIndex < program_->enumSelectCount_; ++selectIndex) {
         auto record = program_->bytes_ + program_->enumSelectRecordsOffset_ +
                       std::size_t{selectIndex} * kLbEnumSelectRecordSize;
         if (read32(record) != index) {
           continue;
         }
-        depends = sourceIsDirty(read32(record + 4)) ||
-                  sourceIsDirty(read32(record + 8));
-        auto caseCount = record[29];
+        auto sourceIsDirty = [&](std::uint32_t source) noexcept {
+          return source != kLbNoInput && source < program_->nodeCount_ && dirty[source];
+        };
+        depends = sourceIsDirty(read32(record + 4)) || sourceIsDirty(read32(record + 8));
         auto caseOffset = read32(record + 32);
-        for (auto caseIndex = 0u; caseIndex < caseCount; ++caseIndex) {
-          depends =
-              depends || sourceIsDirty(read32(
-                             program_->bytes_ +
-                             program_->enumBranchMetadataOffset_ + caseOffset +
-                             std::size_t{caseIndex} * kLbEnumCaseRecordSize + 4));
+        for (auto caseIndex = 0u; caseIndex < record[29]; ++caseIndex) {
+          depends = depends ||
+                    sourceIsDirty(read32(program_->bytes_ + program_->enumBranchMetadataOffset_ + caseOffset +
+                                         std::size_t{caseIndex} * kLbEnumCaseRecordSize + 4));
         }
         break;
       }
-    } else if ((opcode >= 1 && opcode <= 39) || opcode == kLbCurveOpcode ||
-               opcode == kLbBranchTimeOpcode) {
-      depends = sourceIsDirty(read32(current + 24)) ||
-                sourceIsDirty(read32(current + 28));
+      break;
+    case NodeKind::Operation:
+    case NodeKind::EnumValue:
+      for (auto input = 1u; input < header.operandCount; ++input) {
+        depends = depends || readsDirty(operand(input));
+      }
+      // Recycled words (liveness sharing) are only safe to re-read when every pure value is recomputed in order.
+      depends = depends || shared;
+      break;
+    case NodeKind::Curve:
+      depends = readsDirty(operand(1)) || shared;
+      break;
+    default:
+      break;
     }
     if (depends) {
       dirty[index] = true;
@@ -771,11 +685,11 @@ auto Instance::dispatchSignalInternal(const SignalHandle &entry, double time,
     return status;
   }
   auto index = entry.nodeIndex;
-  auto entryInstruction = instruction(program_->bytes_, 3, index);
-  if (entryInstruction[16] != kLbCustomSignalOpcode) {
+  auto entryNode = readNode(program_->bytes_, program_->nodeMapOffset_, index);
+  if (entryNode.kind != NodeKind::CustomSignal) {
     return Result::InvalidValueType;
   }
-  if (!isBranchActive(branchGuard(entryInstruction, program_->version_))) {
+  if (!isBranchActive(entryNode.guard)) {
     return resumeBranch >= 0 ? Result::NotReady : Result::Ok;
   }
   if (logicalQueueCount_ != 0 || generatedSignalsPending_ ||
@@ -823,32 +737,17 @@ void Instance::run(void *context) noexcept {
                       instance->program_->logicalInstructionRecordsOffset_ +
                       std::size_t{logicalIndex} * kLbLogicalInstructionRecordSize;
         auto nodeIndex = read32(record);
-        auto current = instruction(instance->program_->bytes_, 3, nodeIndex);
-        if (!instance->isBranchActive(
-                branchGuard(current, instance->program_->version_))) {
+        auto current = readNode(instance->program_->bytes_, instance->program_->nodeMapOffset_, nodeIndex);
+        if (!instance->isBranchActive(current.guard)) {
           continue;
         }
-        auto binding = instance->program_->bindings_[nodeIndex];
-        if (binding.logicalDescriptor == nullptr ||
-            binding.logicalDescriptor->commit == nullptr) {
-          continue;
-        }
-        auto state = reinterpret_cast<std::uint8_t *>(instance->work_) +
-                     stateOffset(instance->program_->bindings_, nodeIndex);
-        auto invocation =
-            LogicalNodeInvocation{nullptr,
-                                  0,
-                                  nullptr,
-                                  instance->work_ + nodeIndex * 4,
-                                  binding.logicalDescriptor->outputWidth,
-                                  state,
-                                  binding.logicalDescriptor->stateBytes,
-                                  read32(record + 24),
-                                  instance->pendingEvaluationSerial_,
-                                  0xff,
-                                  0,
-                                  instance->time_};
-        binding.logicalDescriptor->commit(invocation);
+        std::uint32_t operands[3 + kLbCustomMaxInputs];
+        auto instruction = instance->program_->bytes_ + instance->program_->codeOffset_ + current.code;
+        std::memcpy(operands, instruction + 4, std::size_t{readInstruction(instruction).operandCount} * 4);
+        auto emitted = std::uint64_t{};
+        auto captured = false;
+        instance->callLogical(nodeIndex, operands, 0xff, instance->pendingEvaluationSerial_, 2, nullptr,
+                              emitted, captured);
       }
       instance->evaluationSerial_ = instance->pendingEvaluationSerial_;
       instance->generatedSignalsPending_ =

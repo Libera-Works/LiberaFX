@@ -24,7 +24,7 @@ auto makeDelayDescriptor() noexcept -> CustomNodeDescriptor
     descriptor.abiVersion = 1;
     descriptor.execution = CustomExecution::Signal;
     descriptor.inputCount = 1;
-    descriptor.inputWidths[0] = 1;
+    descriptor.inputTypes[0] = 1;
     descriptor.branchCount = 1;
     descriptor.function = evaluateDelay;
     return descriptor;

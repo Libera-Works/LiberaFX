@@ -22,8 +22,26 @@ enum class ValueType : std::uint8_t {
     Vector3 = 4,
     Vector4 = 5,
     Color = 6,
-    Enum = 7
+    Enum = 7,
+    Matrix3x3 = 8,
+    Matrix3x4 = 9,
+    Matrix4x4 = 10
 };
+
+// Custom node ABI v2 (#144): typed ports, float values. Port types are liberafx::vm::LbVmType ids
+// (1 Float, 2 Float2, 3 Float3, 4 Float4, 5 Int32, 6 Matrix3x3, 7 Matrix3x4, 8 Matrix4x4); Quaternion is Float4.
+inline constexpr std::uint8_t kLbCustomMaxInputs = 16;
+inline constexpr std::uint8_t kLbCustomMaxOutputs = 8;
+inline constexpr std::uint8_t kLbCustomMaxBranches = 8;
+
+// One typed value inside a packed float buffer: words = the type's word count, offset in words.
+struct CustomValueSlot final {
+    std::uint8_t type = 0;
+    std::uint8_t isColor = 0;
+    std::uint16_t words = 0;
+    std::uint32_t offset = 0;
+};
+static_assert(sizeof(CustomValueSlot) == 8, "CustomValueSlot ABI size must remain stable.");
 
 enum class CustomExecution : std::uint8_t { Parameter = 1, Signal = 2 };
 
@@ -33,6 +51,9 @@ struct LogicalNodeDescriptor;
 // Parameter callbacks run on scheduler workers; signal callbacks run only from explicit
 // owner-thread dispatch. Callbacks may not traverse the graph or allocate during execution.
 using CustomNodeFunction = Result (*)(CustomNodeInvocation&) noexcept;
+// Optional SoA entry (stage 4 batch path): one column pointer per input and output word, count particles each.
+using CustomNodeBatchFunction = Result (*)(CustomNodeInvocation&, std::size_t count,
+    const float* const* inputColumns, float* const* outputColumns) noexcept;
 using CustomNodeInitialize = Result (*)(void* state, std::size_t stateBytes, void* context) noexcept;
 using CustomNodeCleanup = void (*)(void* state, std::size_t stateBytes, void* context) noexcept;
 using SignalObserver = Result (*)(void* context, const std::uint8_t nodeId[16]) noexcept;
@@ -42,13 +63,16 @@ struct CustomNodeDescriptor final {
     std::uint32_t abiVersion = 0;
     CustomExecution execution = CustomExecution::Parameter;
     std::uint8_t inputCount = 0;
-    std::uint8_t inputWidths[4]{};
-    std::uint8_t inputIsColor[4]{};
-    std::uint8_t outputWidth = 0;
-    bool outputIsColor = false;
+    std::uint8_t inputTypes[kLbCustomMaxInputs]{};
+    std::uint8_t inputIsColor[kLbCustomMaxInputs]{};
+    // Parameter nodes have 1 to 8 outputs; Signal nodes none.
+    std::uint8_t outputCount = 0;
+    std::uint8_t outputTypes[kLbCustomMaxOutputs]{};
+    std::uint8_t outputIsColor[kLbCustomMaxOutputs]{};
     std::uint8_t branchCount = 0;
     std::size_t stateBytes = 0;
     CustomNodeFunction function = nullptr;
+    CustomNodeBatchFunction functionBatch = nullptr;
     CustomNodeInitialize initialize = nullptr;
     CustomNodeCleanup cleanup = nullptr;
     void* context = nullptr;
@@ -58,15 +82,17 @@ struct CustomNodeDescriptor final {
 };
 
 struct CustomNodeInvocation final {
-    // inputs/constants are 16-byte aligned; outputs and state meet the Program and
-    // descriptor alignment requirements respectively. All double pointers are at
-    // least alignof(double)-aligned.
-    const double* inputs = nullptr;
+    // Values are float (Int32 ports carry int32 bits). Input i starts at inputSlots[i].offset words, which is
+    // always a multiple of 4 (so inputs[i * 4 + lane] addresses ports of up to 4 words); outputs likewise by
+    // outputSlots. inputs, constants and outputs are 16-byte aligned. constants holds the input defaults in
+    // the input layout.
+    const float* inputs = nullptr;
     std::uint8_t inputCount = 0;
-    const std::uint8_t* inputWidths = nullptr;
-    double* outputs = nullptr;
-    std::uint8_t outputWidth = 0;
-    const double* constants = nullptr;
+    const CustomValueSlot* inputSlots = nullptr;
+    float* outputs = nullptr;
+    std::uint8_t outputCount = 0;
+    const CustomValueSlot* outputSlots = nullptr;
+    const float* constants = nullptr;
     std::size_t constantCount = 0;
     void* state = nullptr;
     std::size_t stateBytes = 0;
@@ -207,7 +233,7 @@ public:
     // The program and its bytecode must remain immutable and alive while instances use them.
     static Result load(const void* bytes, std::size_t size, Program& out,
                        const ProfilingHooks& profiling = {}) noexcept;
-    // V3 requires caller-owned bindings (one entry per instruction). Built-ins are
+    // Custom nodes need caller-owned bindings (one entry per node). Built-ins are
     // resolved automatically if their type is absent from the caller's registry.
     // The bytecode, descriptor array and binding storage must outlive this Program and its Instances.
     static Result load(const void* bytes, std::size_t size,
@@ -217,12 +243,18 @@ public:
     std::size_t nodeCount() const noexcept { return nodeCount_; }
     bool isPureRestartable() const noexcept;
     std::size_t workBytes() const noexcept;
+    // Bytes at the start of the work buffer that hold node values (the f32/i32 value area).
+    std::size_t valueBytes() const noexcept { return valueBytes_; }
     // Caller-owned work storage must be aligned to this value and contain workBytes().
     std::size_t workAlignment() const noexcept;
     std::size_t parameterValueCount() const noexcept;
     // Defaults contain doubles and need at least defaultsAlignment() alignment.
     std::size_t defaultsAlignment() const noexcept;
-    Result valueType(std::size_t instructionIndex, ValueType& out) const noexcept;
+    Result valueType(std::size_t nodeIndex, ValueType& out) const noexcept;
+    // The type of an input default (PMAP); InvalidArgument when the node has no such slot.
+    Result parameterType(std::size_t nodeIndex, std::uint8_t slot, ValueType& out) const noexcept;
+    // The node's output port types (vm::LbVmType ids); InvalidArgument past the node's outputs.
+    Result valueSlotType(std::size_t nodeIndex, std::uint8_t port, std::uint8_t& vmType) const noexcept;
     std::size_t bindingCount() const noexcept { return bindings_ != nullptr ? nodeCount_ : 0; }
     std::uint16_t version() const noexcept { return version_; }
     std::size_t gameIoPortCount() const noexcept { return gameIoPortCount_; }
@@ -231,16 +263,24 @@ public:
 private:
     friend class Instance;
     const std::uint8_t* bytes_ = nullptr;
+    std::size_t size_ = 0;
     std::uint32_t nodeCount_ = 0;
     std::uint16_t version_ = 0;
+    std::uint32_t flags_ = 0;
     std::uint64_t generation_ = 0;
     CustomNodeBinding* bindings_ = nullptr;
-    std::size_t stateBytes_ = 0;
-    std::size_t signalRoutesOffset_ = 0;
+    // Block offsets into bytes_ (payload starts) and counts.
+    std::size_t nodeIdsOffset_ = 0, nodeMapOffset_ = 0, codeOffset_ = 0, codeBytes_ = 0;
+    std::size_t constantsOffset_ = 0, valuesOffset_ = 0, parametersOffset_ = 0, typesOffset_ = 0;
+    std::size_t curvesOffset_ = 0;
+    std::uint32_t valueWords_ = 0, constantWords_ = 0, valueRecordCount_ = 0, parameterCount_ = 0;
+    std::uint32_t typeCount_ = 0, curveKeyCount_ = 0;
+    // Work layout (bytes from the start of work).
+    std::size_t valueBytes_ = 0, constantCopyOffset_ = 0, stateBytes_ = 0, workBytes_ = 0;
+    bool constantsInWork_ = false;
     std::size_t signalStackOffset_ = 0;
     std::size_t signalStackCapacity_ = 0;
     std::size_t gameIoMetadataOffset_ = 0;
-    std::size_t valueTypeMetadataOffset_ = 0;
     std::uint16_t gameIoPortCount_ = 0;
     std::size_t enumBranchMetadataOffset_ = 0;
     std::size_t enumSelectRecordsOffset_ = 0;
@@ -324,7 +364,8 @@ public:
     {
         return updateAsync(time, scheduler.enqueue, scheduler.context);
     }
-    // Legacy slots are A/B (0/1); v3 custom slots index declared numeric input ports (0..3).
+    // Slots are A/B (0/1) for operations and the declared input port index for custom, logical and
+    // matrix nodes (Runtime/BYTECODE.md, PMAP).
     Result setParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot,
                         std::uint8_t component, double value) noexcept;
     // Capture targets must not have a connected producer, which would mask
@@ -334,7 +375,11 @@ public:
     Result result() const noexcept;
     Result setSignalObserver(SignalObserver observer, void* context) noexcept;
     Result value(const std::uint8_t nodeId[16], double& out) const noexcept;
+    // Values of at most four words (Int32 as its integer value); a matrix reports InvalidValueType.
     Result valueComponents(const std::uint8_t nodeId[16], double out[4], std::uint8_t& componentCount) const noexcept;
+    // #144 typed read: output port of a node as raw words (Int32 as bits), vmType an LbVmType id.
+    Result valueWords(const std::uint8_t nodeId[16], std::uint8_t port, std::uint8_t& vmType,
+                      float out[16], std::uint8_t& wordCount) const noexcept;
     // Synchronous, owner-thread-only execution after a successful update.
     // maxInstructions bounds all callbacks across the depth-first traversal. An error
     // stops the remaining branches without rolling back callbacks already executed.
@@ -358,12 +403,28 @@ private:
     static void run(void* context) noexcept;
     Result evaluate(bool pureRefresh = false, const bool* dirty = nullptr) noexcept;
     Result beforeDebugNode(std::uint32_t index) noexcept;
-    Result debugResolvedInputs(std::uint32_t index, double time,
-        const double* inputs, const std::uint8_t* widths,
-        const std::uint8_t* colorFlags = nullptr,
+    Result debugOperands(std::uint32_t index, const std::uint32_t* sources, const std::uint8_t* types,
+        const std::uint8_t* flags, std::size_t count,
         const std::uint8_t* signalSource = nullptr) noexcept;
-    Result debugEnumSelect(std::uint32_t index, std::uint32_t selector,
-        std::uint32_t selectedSource, const std::uint8_t* selectedDefaults) noexcept;
+    Result debugEnumSelect(std::uint32_t index, std::uint32_t selector, std::uint32_t selectedSource,
+        const float* selected, std::uint8_t type, std::uint8_t flags) noexcept;
+    Result evaluateEnumSelect(std::uint32_t index, std::uint32_t target) noexcept;
+    Result callCustom(std::uint32_t index, const std::uint32_t* operands, const SignalPayload* payload,
+        const std::uint8_t* signalSource, CustomNodeInvocation* invocationOut = nullptr) noexcept;
+    bool guardMatches(std::uint32_t guardIndex) const noexcept;
+    bool isPureNode(std::uint32_t index) const noexcept;
+    std::int32_t selectorValue(std::uint32_t nodeIndex) const noexcept;
+    const float* operandPointer(std::uint32_t operand) const noexcept;
+    std::uint32_t sourceNodeOf(std::uint32_t operand) const noexcept;
+    Result findParameter(std::uint32_t nodeIndex, std::uint8_t slot, std::uint32_t& record) const noexcept;
+    Result callLogical(std::uint32_t index, const std::uint32_t* operands, std::uint8_t signalSlot,
+        std::uint64_t serial, int mode, const std::uint8_t* signalSource, std::uint64_t& emitted,
+        bool& captured) noexcept;
+    Result gatherInputs(std::uint32_t index, const std::uint32_t* sources, std::size_t count,
+        const std::uint8_t* types, float* inputs, float* constants, CustomValueSlot* slots) const noexcept;
+    const float* constantBase() const noexcept;
+    float* mutableConstants() const noexcept;
+    float* values() const noexcept { return reinterpret_cast<float*>(work_); }
     Result updateBranchClocks(std::uint32_t guardId, bool& active) noexcept;
     bool isBranchActive(std::uint32_t guardId) const noexcept;
     Result dispatchSignalInternal(const SignalHandle& entry, double time,
@@ -385,6 +446,7 @@ private:
     bool pendingTimeContext_ = false, evaluatedTimeContext_ = false;
     std::uint64_t generation_ = 0;
     double* stateWork_ = nullptr;
+    float* constantCopy_ = nullptr;
     std::size_t initializedStateCount_ = 0;
     bool dispatching_ = false;
     bool forceRequestsEnabled_ = false;

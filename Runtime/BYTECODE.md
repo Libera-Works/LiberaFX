@@ -10,104 +10,154 @@ not as a standalone program file. The 24-byte package header and existing field
 endianness remain unchanged; see [SPAWNABLE-GROUP.txt](SPAWNABLE-GROUP.txt).
 Use matching editor, converter and engine SDK revisions.
 
-## Version 1
+## Version 1 (typed values, #144)
 
-The instruction stream has a single layout, version `1`; the loader accepts no
-other version (see [format versions](../docs/design/format-versions.md)). It has a
-16-byte header:
+The instruction stream has a single layout, version `1`; the loader accepts no other version and has no reader for the
+earlier 256-byte record layout (prerelease policy, [format versions](../docs/design/format-versions.md)). Every value
+takes exactly its type's width in 4-byte words; the design is
+[docs/design/vm-typed-values.md](../docs/design/vm-typed-values.md). All numbers are little endian. Node GUIDs are RFC 4122
+bytes (`Guid.TryWriteBytes(bigEndian: true)`).
+
+### Types
+
+| Id | Type | Words | Layout |
+| ---: | --- | ---: | --- |
+| 1 | Float | 1 | f32. Bool is Float 0/1. |
+| 2 | Float2 | 2 | x y |
+| 3 | Float3 | 3 | x y z |
+| 4 | Float4 | 4 | x y z w. Color (flag) and Quaternion and Location are Float4. |
+| 5 | Int32 | 1 | i32 two's complement bits. Enum values are Int32 (flag). |
+| 6 | Matrix3x3 | 9 | row-major |
+| 7 | Matrix3x4 | 12 | row-major, translation in column 3, implied row (0, 0, 0, 1) |
+| 8 | Matrix4x4 | 16 | row-major |
+
+The ids are `LbVmType` / `VmType` in the generated operation tables and `LiberaVmType` in the custom node C ABI (`LiberaValueType` in `LbInterop.h` is the public parameter type).
+Values in the work area and in the constant pool are aligned: Float3, Float4 and matrices to 4 words, Float2 to 2.
+
+### Header (32 bytes)
 
 | Offset | Size | Meaning |
 | --- | ---: | --- |
 | 0 | 4 | `LFXB` |
 | 4 | 2 | Version (`1`) |
-| 6 | 1 | Endianness (`1`, little-endian) |
-| 7 | 1 | Reserved, zero |
-| 8 | 4 | Instruction count, at most 10,000 |
-| 12 | 2 | Instruction size (`256`) |
-| 14 | 2 | Reserved extension field, zero |
+| 6 | 2 | Header bytes (`32`) |
+| 8 | 4 | Node count, 0 to 10,000 (an empty graph has no nodes) |
+| 12 | 4 | Value words: the size of the value area at the start of the work buffer |
+| 16 | 4 | Constant words (the `CNST` pool) |
+| 20 | 4 | Flags: bit 0 values share space (liveness allocation); other bits zero |
+| 24 | 8 | Reserved, zero |
 
-The remainder holds exactly `count * 256` bytes of instruction records, followed
-by the metadata tables described below. Built-in opcodes (`1`–`39`) use the
-first 96 bytes of the record as follows and require the remaining bytes to be
-zero:
+### Blocks
 
-| Offset | Size | Meaning |
-| --- | ---: | --- |
-| 0 | 16 | Nonzero, unique node GUID |
-| 16 | 1 | Opcode (`1`–`39`; other values are reserved) |
-| 17 | 1 | Output component count (`1`–`4`) |
-| 18–19 | 2 | Connected A/B source component counts; zero when unconnected |
-| 20 | 1 | Type flags: bit 0 output is Color, bit 1 A is Color, bit 2 B is Color |
-| 21–22 | 2 | Selected A/B output lane; zero for single-output sources |
-| 23 | 1 | Reserved, zero |
-| 24–27 | 4 | A source instruction index or `0xffffffff` for the parameter default |
-| 28–31 | 4 | B source instruction index or `0xffffffff` for the parameter default |
-| 32–63 | 32 | Four A/default lanes |
-| 64–95 | 32 | Four B/default lanes |
+Blocks follow the header in this order. `NODE` through `CURV` are always present (possibly empty), each as a 4-byte
+tag, a u32 payload byte count (a multiple of 4) and the payload. `LFEB`, the optional `LFIO` and `LFLE` follow with
+their own headers, unchanged from the earlier layout; the stream ends exactly after `LFLE`.
 
-Sources must refer to an earlier instruction and have matching component counts and Color identity. BreakVector2/3/4 instructions preserve their vector inputs internally and expose stable scalar output lanes x/y/z/w; downstream edges encode the selected lane in the source-lane byte. Arithmetic defaults are componentwise. Scalar-to-vector conversion broadcasts; vector dimension extension copies existing lanes and fills every added lane from A/default lane 0; dimension reduction keeps the leading components. Mask selects exactly the output width from x/y/z/w (indices 0/1/2/3). Color conversion preserves RGBA, including HDR RGB values.
+| Block | Payload |
+| --- | --- |
+| `NODE` | node count × 16 bytes: nonzero, unique node GUIDs. Authored nodes keep their ids, including matrix nodes. |
+| `SMAP` | node count × 16-byte node records (below). |
+| `CODE` | The instruction stream (below). |
+| `CNST` | constant words × 4 bytes: f32 or i32 bits. It holds every input default; nothing is inline. |
+| `VALS` | value records, 12 bytes each (below). |
+| `PMAP` | parameter records, 12 bytes each (below). |
+| `TYPE` | custom and logical node types, 56 bytes each (below). |
+| `CURV` | F-Curve keys, 40 bytes each: four binary64 (time, value, in slope, out slope), interpolation byte (0 step, 1 linear, 2 cubic), seven zero bytes. Times increase strictly per curve; at most 10,000 keys per curve and 100,000 per program. |
+| `LFEB` | Enum branches, as before: enum value, Enum Select and guard records; sources are node indices. |
+| `LFIO` | Optional Game I/O ports, as before (a matrix port still names four Float4 row nodes in this stage). |
+| `LFLE` | Logical events and every Signal route (custom Signal and logical nodes), sorted by source node and branch. |
 
-Opcodes: 1 Scalar, 2 Time, 3–6 scalar Add/Subtract/Multiply/Divide, 7–9 Vector2/3/4 constants, 10 Color constant, 11–22 vector Add/Subtract/Multiply/Divide grouped by width, 23–25 scalar broadcast, 26–28 BreakVector2/3/4 vector passthrough with component output pins, 29–34 dimension conversion, 35–37 masks, 38 Color-to-Vector4, 39 Vector4-to-Color.
-
-The runtime stores four doubles per result node, regardless of its output width. `Program::workBytes()` reports that result-work size; `Program::workAlignment()` reports the required work-buffer alignment (at least `alignof(double)`). `Program::parameterValueCount()` reports the optional caller-owned default-lane buffer size, and `Program::defaultsAlignment()` reports its required alignment (`alignof(double)`). The optional buffer is copied from immutable bytecode during `Instance::initialize`; `Instance::setParameter` updates its lanes only between jobs. The work and defaults buffers must be distinct, remain alive while used, and are never allocated or resized by the runtime. Pass buffers meeting these reported alignments; the bytecode itself does not need to be aligned.
-
-Header extension bytes and unassigned opcodes are reserved. The loader rejects unknown versions, endianness, instruction sizes, and opcodes rather than interpreting them as known formats.
-
-## Registered custom nodes
-
-Custom opcode `40` is a parameter node for a project-defined native node; opcode `41` is an explicit signal node.
-
-Custom records use these fields:
+**Node record (`SMAP`)**
 
 | Offset | Size | Meaning |
 | --- | ---: | --- |
-| 0 | 16 | Nonzero, unique node GUID |
-| 16 | 1 | Opcode `40` (parameter) or `41` (signal) |
-| 17 | 1 | Parameter output width (`1`–`4`); zero for a signal node |
-| 18 | 1 | Numeric parameter input count (`0`–`4`) |
-| 19 | 1 | Signal branch count (`0` for parameter nodes; `1`–`4` for signal nodes) |
-| 20 | 1 | Parameter output Color flag (bit 0); zero for signals |
-| 21–23 | 3 | Reserved, zero |
-| 24 | 16 | Registered `TypeId`, RFC 4122/network byte order |
-| 40 | 4 | Runtime ABI version, little-endian |
-| 44 | 4 | Custom branch guard field (see below); otherwise zero |
-| 48 | 32 | Four 8-byte input records: source index (`0xffffffff` if default), source width, selected source lane, Color flag, reserved |
-| 80 | 128 | Four sets of four little-endian binary64 input-default components |
-| 208 | 16 | Four signal branch target indices (`0xffffffff` for an unconnected branch) |
-| 224–255 | 32 | Reserved, zero |
+| 0 | 4 | Byte offset of the node's instruction in `CODE`, or `0xffffffff` (no instruction: an alias node) |
+| 4 | 4 | Index of the node's first `VALS` record, or `0xffffffff` |
+| 8 | 1 | Value count (the node's numeric output ports) |
+| 9 | 1 | Kind: 0 operation, 1 alias, 2 custom parameter, 3 custom Signal, 4 logical, 5 F-Curve, 6 enum value, 7 Enum Select, 8 Branch Time, 9 Current Phase, 10 Phase Time, 11 Time |
+| 10 | 1 | Flags: bit 0 the first output is a Color |
+| 11 | 1 | Signal branch count (custom Signal and logical nodes) |
+| 12 | 2 | Enum branch guard id, or `0xffff` |
+| 14 | 2 | Reserved, zero |
 
-Custom numeric inputs accept scalar, Vector2/3/4, or Color values as declared by the registered descriptor. Parameter dependencies must reference earlier records; signal targets must be forward references to signal records. These constraints reject parameter cycles and signal-flow cycles. Signal programs intentionally have no general loop instruction.
+Instructions appear in `CODE` in node order (offsets increase strictly), so a node only reads values of earlier nodes.
+An alias node (Break Vector, Break Matrix of a 3x4 or 4x4) has no instruction: its values point into its source's
+value or into the constant pool.
 
-In custom records, input defaults occupy offsets 80–207, including offset 112
-(where ordinary instructions keep their branch guard). When custom callbacks are
-mixed with enum or logical branch metadata, the custom guard field is therefore at
-offset 44. This keeps a guard from overwriting the second input's first binary64
-default.
+**Value record (`VALS`)**: u32 node index, u8 output port index, u8 type, u8 flags (bit 0 Color, bit 1 Enum), u8 zero,
+u32 word offset (bit 31 set: an offset into the constant pool). Records are ordered by node and port; a node's records
+are contiguous. A multi-output operation writes one result record and its ports point at the fields
+(`LbVmOperations.generated.h` gives the offsets). A custom node's outputs are packed at 4-word steps (output `i`
+starts at the sum of the earlier outputs' word counts, each rounded up to 4).
 
-### Native registration and execution
+**Parameter record (`PMAP`)**: u32 node index, u8 input slot, u8 type, u8 flags, u8 zero, u32 constant word offset.
+Flags: bit 0 Color (RGB ≥ 0, alpha in 0..1), bit 1 connected (the input has a producer, so the constant is masked), bit
+2 Enum, bit 3 channel index (each component an integer 0..3). Records are sorted by node, then slot. Slots keep the
+numbering of the parameter API: 0 for a constant node's value, 0 and 1 for the A and B inputs of arithmetic, the fill of
+a dimension extension and the channels of a mask, and the declared input port index for custom, logical and matrix
+nodes. Live parameter edits and `Instance::setParameter` write through this map into the instance's constant copy.
 
-Load programs that contain custom nodes with `Program::load(bytes, size, registry, registryCount, bindings, bindingCount, out)`. `registry` is an immutable caller-owned `CustomNodeDescriptor` array; its descriptors and the caller-owned per-instruction `bindings` array must stay alive while the Program is in use. The loader resolves `TypeId` and ABI once and stores descriptor pointers in `bindings`; no registry lookup occurs during evaluation. Unknown types fail with `UnknownCustomNode`; descriptor/layout mismatches fail rather than being guessed.
+**Type record (`TYPE`)**: 16-byte type GUID, u32 ABI version, u8 kind (2 parameter, 3 Signal, 4 logical), u8 input
+count (≤ 16), u8 output count (≤ 8, zero for Signal), u8 branch count (≤ 8), 16 input type ids, 8 output type ids, u16
+input Color mask, u8 output Color mask, u8 zero, u32 zero. The loader matches each record against the registered
+descriptor (types, widths, colour flags, branch count) once.
 
-`CustomNodeInvocation::inputs` and `constants` are flat groups of four doubles per input, indexed as `port * 4 + component`; `inputWidths` gives each port width. Inputs are resolved once from the topological schedule and shared in the result buffer. A parameter callback runs once per node per `updateAsync` on the scheduler worker. It must be pure with respect to graph topology, thread-safe for the descriptor's shared `context`, allocation-free, and must not call graph/UUID lookup APIs. Outputs and all components within their declared width must be finite.
+### Instructions
 
-Signal callbacks do not run in `updateAsync`. Bind an entry once with `Instance::bindSignal(nodeId, handle)`, then call `dispatchSignal(handle, time, instructionBudget)` after a successful update, on the owning thread. The node-ID overload is retained as a convenience; the handle overload does not scan nodes. The callback chooses a zero-based `selectedBranch`; the runtime follows the precompiled target. Dispatch uses only stack/caller-owned storage, executes synchronously, and stops on a terminal branch or when the budget is exceeded. Callback state is per Instance in the caller's work buffer; optional initialize/cleanup hooks are run on the owner thread. A cleanup hook is called even if its corresponding initialize hook reports failure, so it must tolerate partially initialized state. The caller must wait for jobs to finish before reinitializing or destroying an Instance.
+Each instruction starts with a u32: `op` (bits 0-15, `LbVmOp`), flags (bits 16-23, zero), operand count (bits 24-31).
+Operands follow as u32. A **destination** is a work word offset. A **source** is a work word offset, or a constant pool
+offset with bit 31 set. A binary operation is 16 bytes.
 
-`Program::workBytes()` includes four result doubles per instruction plus alignment padding and callback state; pass `ceil(workBytes()/sizeof(double))` as `workCount`. `Program::workAlignment()` is at least 16 and may be larger for over-aligned custom state. The optional defaults buffer still needs only `Program::defaultsAlignment()` (`alignof(double)`). `CustomNodeDescriptor::stateAlignment` declares the power-of-two state alignment (16 through 64; default 16); invalid values are rejected during load. State offsets are individually padded to that alignment, with overflow checked. `CustomNodeInvocation::inputs` and `constants` are 16-byte aligned; parameter-node `outputs` satisfy `workAlignment()`, and `state` satisfies its descriptor's `stateAlignment`. Every double pointer is also naturally aligned for `double`. `parameterValueCount()` reports sixteen doubles per instruction (four input ports × four lanes); provide that many separate, caller-owned defaults when overrides are needed. With no defaults buffer, bytecode defaults are read directly and overrides are unavailable.
+Table operations (`Assets/Vm/Operations.json`, ids 1 to `kLbVmOpCount - 1`) take `dst, source...` with exactly one
+source per declared input. Their types are fixed by the opcode, so the interpreter needs no width byte. The system
+instructions follow the table:
+
+| Op | Operands | Meaning |
+| --- | --- | --- |
+| `Time` | dst | Float: the evaluation time |
+| `PhaseTime` | dst | Float: time since the current phase began |
+| `CurrentPhase` | dst | Int32: the current phase index |
+| `BranchTime` | dst, guard | Float: the local clock of an enum branch guard |
+| `Curve` | dst, time, node, first key, key count | Float F-Curve sample; time is a source or `0xffffffff` for the evaluation time; node indexes curve overrides |
+| `EnumSelect` | dst, node | Copies the selected case (record in `LFEB`; case sources are nodes, read at their first value) |
+| `CallParameter` | node, type, dst, input sources... | A custom parameter node; `dst` receives its packed outputs |
+| `CallSignal` | node, type, input sources... | A custom Signal node; its inputs are read when the Signal is dispatched |
+| `Logical` | node, type, dst, input sources... | A logical event node (Core descriptors) |
+
+Arithmetic is IEEE binary32 in the order the design states, with no contraction. As before, a non-finite result, a
+Float division by zero, Int32 overflow and Int32 division by zero stop evaluation with an error. Matrix, quaternion and
+transcendental operations use `LbTypedMath` and `LbDeterministicMath`; a singular inverse or failed decompose writes
+zeros and `valid = 0`.
+
+### Work and constants
+
+`Program::workBytes()` covers the value area (`valueWords × 4`), a copy of the constant pool, custom node state, the
+logical queue, Signal payloads, branch clocks, event masks and dirty flags. `Program::workAlignment()` is at least 16.
+`Program::parameterValueCount()` is the optional caller-owned defaults buffer in doubles (it holds the constant pool,
+`ceil(constantWords / 2)` doubles); with it, the instance's constants live there, as before. Without it the
+instance reads the constants from the bytecode (copied into the work buffer only when the bytecode is not 4-byte
+aligned) and parameter writes are rejected.
+
+### Custom nodes (ABI v2)
+
+A custom node declares up to 16 typed inputs and up to 8 typed outputs (`CustomNodeDescriptor::inputTypes`,
+`outputTypes`; Quaternion is Float4; Int32 is allowed). `CustomNodeInvocation` carries `inputSlots` / `outputSlots`
+(type, Color flag, words, word offset) and float `inputs` / `outputs`. Each input starts on a 4-word boundary and a
+matrix arrives as one row-major value. `constants` holds the input defaults in the same layout. An optional
+`functionBatch` entry receives one column pointer per input and output word. The C ABI mirrors this in
+`LbInteropCustomNodes.h`. `abiVersion` stays the node's own version; `structSize` identifies the layout. There is no
+v1 shim.
+
+Load programs that contain custom nodes with `Program::load(bytes, size, registry, registryCount, bindings,
+bindingCount, out)`. The registry and the per-node bindings array are caller-owned and must outlive the Program. A
+parameter callback runs once per node per `updateAsync` on the scheduler worker and must be pure, thread-safe for its
+`context`, allocation-free, and write finite outputs. Signal callbacks run only from `dispatchSignal` on the owning
+thread; the callback chooses `selectedBranch` and the runtime follows the routes in `LFLE` depth-first, with a shared
+instruction budget. Callback state is per Instance in the work buffer, aligned to the descriptor's `stateAlignment`
+(16 to 64).
 
 ### JSON node metadata
 
-Project node definitions opt in with `runtime: { "kind": "custom", "abiVersion": 1, "execution": "parameter" }` or `"signal"`. The definition's stable `typeId` is the native registration key. Per-port `category` may override legacy `portCategory`; data ports use Float/FloatX2/FloatX3/FloatX4/Color and signal execution ports use type `Signal`. A custom signal node may therefore declare both parameter inputs and exec pins. The compiler also emits the built-in Signal passthrough for ordinary Signal nodes and Group Signal boundaries; the standard native registry supplies its descriptor. Ordinary project-defined nodes without runtime declarations remain editor-only. All exported graphs use `.lfxp` packages, which preserve the host metadata required by Signal, Spawnable and lifecycle graphs.
-
-## Curves and Signal fan-out
-
-Opcode `42` is a scalar FCurve. Its record stores a byte offset and key count at offsets 224 and 228. Key records follow all instructions in instruction order; each 40-byte record contains four binary64 values (time in seconds, value, incoming slope, outgoing slope), an interpolation byte (0 step, 1 linear, 2 cubic), and seven zero bytes. Times must increase strictly. The loader bounds keys to 10,000 per curve and 100,000 per program.
-
-Signal records support ordered fan-out. For signal records only, bytes 224–255 contain four pairs of little-endian uint32 values: byte offset and count of extra targets for each branch. The first target is at offset 208. Extra targets are uint32 instruction indices in a contiguous table after all curve keys, ordered by instruction and branch; an empty list has both fields zero. Every target must be a forward reference to a Signal instruction, and the total extra target count is limited to 1,000,000. Other reserved fields remain zero.
-
-Dispatch visits the first target and each additional target in connection order, executing each branch depth-first. The instruction budget is shared across the whole dispatch. On error or budget exhaustion, remaining branches do not run and prior callbacks are not rolled back. `Program::workBytes()` includes the aligned caller-owned pending-target stack; no dispatch allocation is performed. Hosts must use the runtime-reported work size rather than deriving it from the node count.
-
-## Value types and exact Int32 values
-
-Every program ends with an `LFTY` value-type table after the other metadata tables. The 8-byte table header contains the marker, schema version `1`, and 8-byte record size. There is one record per instruction in instruction order: output type, input count, four input type tags, then two reserved zero bytes. Tags are `0` none, `1` Float, `2` Int32, `3` Vector2, `4` Vector3, `5` Vector4, `6` Color, and `7` Enum. The table length is derived from the instruction count and must end exactly at EOF. The loader validates the table against instruction shapes, defaults, and links; Int32 is not interchangeable with Float despite both using one binary64 lane.
-
-Opcodes `48`–`52` are Int32 literal, Add, Subtract, Multiply, and Divide; `53` converts Float to Int32 by truncating toward zero; `54` explicitly converts Int32 to Float. Int32 arithmetic overflow, divide-by-zero, `INT32_MIN / -1`, and out-of-range Float conversion stop evaluation with an error. Non-finite Float input is rejected.
+Project node definitions opt in with `runtime: { "kind": "custom", "abiVersion": 1, "execution": "parameter" }` or
+`"signal"`. Data ports use Float/FloatX2/FloatX3/FloatX4/Color/Int32/Matrix3x3/Matrix3x4/Matrix4x4 and Signal ports use
+type `Signal`. Ordinary project-defined nodes without runtime declarations remain editor-only.

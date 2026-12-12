@@ -555,7 +555,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
     }
     if (operation >= 0x5c && operation <= 0x5f) {
         const auto row = static_cast<std::size_t>(operation - 0x5c);
-        std::copy_n(&system.deltaEmitterMatrix[row * 4], 4, call.outputs);
+        for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = static_cast<float>(system.deltaEmitterMatrix[row * 4 + lane]);
         return Result::Ok;
     }
     if (operation == 0x60) {
@@ -637,11 +637,14 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             // #107 user columns hold 4 lanes; a reader takes the lanes of its declared type.
             double lanes[4] = {};
             if (const auto readStatus = source.set->read(location, column, lanes); readStatus != Result::Ok) return readStatus;
-            std::copy_n(lanes, expected, call.outputs);
+            for (auto lane = 0u; lane < expected; ++lane) call.outputs[lane] = static_cast<float>(lanes[lane]);
             return Result::Ok;
         }
         if (source.set->width(column) != expected) return Result::InvalidValueType;
-        return source.set->read(location, column, call.outputs);
+        double lanes[4] = {};
+        if (const auto readStatus = source.set->read(location, column, lanes); readStatus != Result::Ok) return readStatus;
+        for (auto lane = 0u; lane < expected; ++lane) call.outputs[lane] = static_cast<float>(lanes[lane]);
+        return Result::Ok;
     }
     if (operation == 0x97) {
         if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
@@ -762,7 +765,9 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
     }
     if (operation == 0xC1)
     {
-        if (const auto status = system.constraints.configure(call.inputs); status != Result::Ok) return status;
+        double records[12];
+        std::copy_n(call.inputs, 12, records);
+        if (const auto status = system.constraints.configure(records); status != Result::Ok) return status;
         call.selectedBranch = 0;
         return Result::Ok;
     }
@@ -951,9 +956,10 @@ auto emitterDescriptors() noexcept -> const std::array<CustomNodeDescriptor, 2>&
             descriptor.abiVersion = 1;
             descriptor.execution = CustomExecution::Parameter;
             descriptor.inputCount = static_cast<std::uint8_t>(index + 1);
-            descriptor.inputWidths[0] = 1;
-            descriptor.inputWidths[1] = index == 1 ? 1 : 0;
-            descriptor.outputWidth = 1;
+            descriptor.inputTypes[0] = 1;
+            descriptor.inputTypes[1] = index == 1 ? 1 : 0;
+            descriptor.outputCount = (1) != 0 ? 1 : 0;
+    descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
             descriptor.stateBytes = sizeof(EmitterState);
             descriptor.initialize = initializeEmitter;
             descriptor.function = index == 0 ? rate : burst;

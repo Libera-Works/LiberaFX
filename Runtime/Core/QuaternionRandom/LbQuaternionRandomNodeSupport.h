@@ -18,8 +18,8 @@ inline auto validate(CustomNodeInvocation& call, std::initializer_list<unsigned>
     {
         return Result::InvalidArgument;
     }
-    if (call.outputs == nullptr || call.inputCount != widths.size() || call.outputWidth != outputWidth ||
-        (widths.size() != 0 && call.inputWidths == nullptr))
+    if (call.outputs == nullptr || call.inputCount != widths.size() || call.outputCount != 1 || call.outputSlots[0].words != outputWidth ||
+        (widths.size() != 0 && call.inputSlots == nullptr))
     {
         return Result::InvalidArgument;
     }
@@ -30,7 +30,7 @@ inline auto validate(CustomNodeInvocation& call, std::initializer_list<unsigned>
     auto index = 0u;
     for (auto width : widths)
     {
-        if (call.inputWidths[index] != width)
+        if (call.inputSlots[index].words != width)
         {
             return Result::InvalidArgument;
         }
@@ -63,12 +63,16 @@ auto output(CustomNodeInvocation& call, const std::array<double, count>& value) 
 {
     for (auto component : value)
     {
-        if (!std::isfinite(component))
+        // Outputs are binary32 (#144): a double that overflows float is not finite either.
+        if (!std::isfinite(static_cast<float>(component)))
         {
             return Result::NonFinite;
         }
     }
-    std::copy(value.begin(), value.end(), call.outputs);
+    for (auto lane = std::size_t{}; lane < count; ++lane)
+    {
+        call.outputs[lane] = static_cast<float>(value[lane]);
+    }
     return Result::Ok;
 }
 

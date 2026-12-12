@@ -33,7 +33,6 @@ add_library(liberafx_runtime STATIC
     Core/LbAssetOverrides.cpp
     Core/LbBuiltinNodes.cpp
     Core/LbBuiltinMathNodes.cpp
-    Core/LbBuiltinMatrixNodes.cpp
     Core/LbBuiltinSignalNodes.cpp
     Core/LbBuiltinTimeNodes.cpp
     Core/LbMatrixMath.cpp

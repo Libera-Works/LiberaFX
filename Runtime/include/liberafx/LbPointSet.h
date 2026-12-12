@@ -39,6 +39,16 @@ struct Location final {
 // Four VM lanes: set * 4 + domain, index, u, v. Integers are exact in doubles.
 LIBERA_RUNTIME_CORE_API void encode(const Location& location, double* lanes) noexcept;
 LIBERA_RUNTIME_CORE_API Result decode(const double* lanes, Location& location) noexcept;
+// #144 VM values are float: a Location Float4 is exact while set*4+domain and index stay below 2^24.
+inline void encode(const Location& location, float* lanes) noexcept {
+    double wide[4];
+    encode(location, wide);
+    for (auto lane = 0u; lane < 4; ++lane) lanes[lane] = static_cast<float>(wide[lane]);
+}
+inline Result decode(const float* lanes, Location& location) noexcept {
+    const double wide[4] = {lanes[0], lanes[1], lanes[2], lanes[3]};
+    return decode(wide, location);
+}
 
 // GPU layout, appended to the World Field block (word 26 of its header = block offset):
 //   block + 0: set count S; block + 1 + 12 * s: set s —

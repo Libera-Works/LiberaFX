@@ -1,58 +1,95 @@
 // Include inside namespace liberafx, after the instruction decoding helpers.
 // These methods capture operands already selected by the evaluator. They must
 // never follow graph links recursively or call into descriptors themselves.
-auto Instance::debugResolvedInputs(std::uint32_t index, double time, const double* inputs,
-    const std::uint8_t* widths, const std::uint8_t* colorFlags,
-    const std::uint8_t* signalSource) noexcept -> Result
+
+// The node that produced the value at a work offset (0xffffffff for a constant or an unknown source).
+auto Instance::sourceNodeOf(std::uint32_t operand) const noexcept -> std::uint32_t
 {
-    if (!debugging_.beforeNode) return Result::Ok;
-    auto current = instruction(program_->bytes_, program_->version_, index);
-    auto values = std::array<DebugInputValue, kLbCustomMaxPorts>{};
-    for (auto slot = 0u; slot < current[18]; ++slot)
+    if ((operand & kLbConstantBit) != 0) return kLbNoInput;
+    for (auto record = 0u; record < program_->valueRecordCount_; ++record)
     {
-        auto& value = values[slot];
-        value.slot = static_cast<std::uint8_t>(slot);
-        value.width = widths[slot];
-        value.kind = colorFlags && colorFlags[slot] ? DebugValueKind::Color : DebugValueKind::Numeric;
-        {
-            auto type = valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_, index)[2 + slot];
-            if (type == kLbValueTypeInt32 || type == kLbValueTypeEnum) value.kind = DebugValueKind::Int32;
-            else if (type == kLbValueTypeColor) value.kind = DebugValueKind::Color;
-        }
-        auto source = read32(current + 48 + slot * 8);
-        value.connected = source != kLbNoInput;
-        if (value.connected)
-            std::memcpy(value.sourceNodeId, instruction(program_->bytes_, program_->version_, source), 16);
-        for (auto lane = 0u; lane < value.width; ++lane)
-            value.components[lane] = inputs[slot * 4 + lane];
+        auto value = readValue(program_->bytes_, program_->valuesOffset_, record);
+        if ((value.offset & kLbConstantBit) != 0 || operand < value.offset ||
+            operand >= value.offset + vmTypeWords(value.type))
+            continue;
+        if (readNode(program_->bytes_, program_->nodeMapOffset_, value.node).kind != NodeKind::Alias)
+            return value.node;
     }
-    return debugging_.beforeNode(debugging_.context, {current, values.data(), current[18], time, signalSource});
+    return kLbNoInput;
 }
 
-auto Instance::debugEnumSelect(std::uint32_t index, std::uint32_t selector,
-    std::uint32_t selectedSource, const std::uint8_t* selectedDefaults) noexcept -> Result
+inline void captureDebugValue(DebugInputValue& value, const float* words, std::uint8_t type, std::uint8_t flags) noexcept
+{
+    value.width = static_cast<std::uint8_t>(vmTypeWords(type));
+    value.kind = type == kLbTypeInt32 ? DebugValueKind::Int32
+                 : (flags & kLbValueFlagColor) != 0 && type == kLbTypeFloat4 ? DebugValueKind::Color
+                                                                          : DebugValueKind::Numeric;
+    for (auto word = 0u; word < value.width; ++word)
+        value.components[word] = type == kLbTypeInt32 ? static_cast<double>(wordToInt(words[word]))
+                                                      : static_cast<double>(words[word]);
+}
+
+auto Instance::debugOperands(std::uint32_t index, const std::uint32_t* sources, const std::uint8_t* types,
+    const std::uint8_t* flags, std::size_t count, const std::uint8_t* signalSource) noexcept -> Result
 {
     if (!debugging_.beforeNode) return Result::Ok;
-    auto current = instruction(program_->bytes_, program_->version_, index);
+    auto inputs = std::array<DebugInputValue, kLbCustomMaxInputs>{};
+    count = std::min(count, inputs.size());
+    for (auto slot = std::size_t{}; slot < count; ++slot)
+    {
+        auto& value = inputs[slot];
+        value.slot = static_cast<std::uint8_t>(slot);
+        captureDebugValue(value, operandPointer(sources[slot]), types[slot], flags ? flags[slot] : 0);
+        auto source = sourceNodeOf(sources[slot]);
+        value.connected = (sources[slot] & kLbConstantBit) == 0;
+        if (source != kLbNoInput) std::memcpy(value.sourceNodeId, program_->bytes_ + program_->nodeIdsOffset_ + std::size_t{source} * 16, 16);
+    }
+    auto nodeId = program_->bytes_ + program_->nodeIdsOffset_ + std::size_t{index} * 16;
+    return debugging_.beforeNode(debugging_.context, {nodeId, inputs.data(), count, time_, signalSource});
+}
+
+auto Instance::beforeDebugNode(std::uint32_t index) noexcept -> Result
+{
+    if (debugging_.beforeNode == nullptr) return Result::Ok;
+    auto node = readNode(program_->bytes_, program_->nodeMapOffset_, index);
+    auto instruction = program_->bytes_ + program_->codeOffset_ + node.code;
+    auto header = readInstruction(instruction);
+    std::uint32_t sources[vm::kLbVmMaxInputs]{};
+    std::uint8_t types[vm::kLbVmMaxInputs]{};
+    auto count = std::size_t{};
+    if (node.kind == NodeKind::Operation || node.kind == NodeKind::EnumValue)
+    {
+        const auto& info = vm::kLbVmOperations[header.op];
+        count = info.inputCount;
+        for (auto input = 0u; input < count; ++input)
+        {
+            sources[input] = read32(instruction + 8 + input * 4);
+            types[input] = static_cast<std::uint8_t>(info.inputs[input]);
+        }
+    }
+    else if (node.kind == NodeKind::Curve && read32(instruction + 8) != kLbNoInput)
+    {
+        count = 1;
+        sources[0] = read32(instruction + 8);
+        types[0] = kLbTypeFloat;
+    }
+    return debugOperands(index, sources, types, nullptr, count);
+}
+
+auto Instance::debugEnumSelect(std::uint32_t index, std::uint32_t selector, std::uint32_t selectedSource,
+    const float* selected, std::uint8_t type, std::uint8_t flags) noexcept -> Result
+{
+    if (!debugging_.beforeNode) return Result::Ok;
+    auto nodeIds = program_->bytes_ + program_->nodeIdsOffset_;
     auto values = std::array<DebugInputValue, 2>{};
     values[0].width = 1;
     values[0].kind = DebugValueKind::Int32;
     values[0].connected = true;
-    values[0].components[0] = work_[selector * 4];
-    std::memcpy(values[0].sourceNodeId, instruction(program_->bytes_, program_->version_, selector), 16);
+    values[0].components[0] = selectorValue(selector);
+    std::memcpy(values[0].sourceNodeId, nodeIds + std::size_t{selector} * 16, 16);
     values[1].slot = 1; // Only the selected case; no inactive branch is read.
-    values[1].width = current[17];
-    values[1].kind = current[20] & 1 ? DebugValueKind::Color : DebugValueKind::Numeric;
-    {
-        auto type = valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_, index)[0];
-        if (type == kLbValueTypeInt32 || type == kLbValueTypeEnum) values[1].kind = DebugValueKind::Int32;
-        else if (type == kLbValueTypeColor) values[1].kind = DebugValueKind::Color;
-    }
+    captureDebugValue(values[1], selected, type, flags);
     values[1].connected = selectedSource != kLbNoInput;
-    if (values[1].connected)
-        std::memcpy(values[1].sourceNodeId, instruction(program_->bytes_, program_->version_, selectedSource), 16);
-    for (auto lane = 0u; lane < values[1].width; ++lane)
-        values[1].components[lane] = values[1].connected ? work_[selectedSource * 4 + lane] :
-            readDouble(selectedDefaults + lane * 8);
-    return debugging_.beforeNode(debugging_.context, {current, values.data(), values.size(), time_});
+    if (values[1].connected) std::memcpy(values[1].sourceNodeId, nodeIds + std::size_t{selectedSource} * 16, 16);
+    return debugging_.beforeNode(debugging_.context, {nodeIds + std::size_t{index} * 16, values.data(), values.size(), time_});
 }

@@ -122,29 +122,11 @@ auto readValues(NativeInstance &native, const LiberaBinding *bindings, std::uint
 auto parameterValueType(const NativeInstance &native, const liberafx::ParameterHandle &handle,
                         LiberaValueType &outType) noexcept -> LiberaResult {
   outType = LIBERA_VALUE_TYPE_UNKNOWN;
-  const auto &program = native.owner->program;
-  const auto &bytes = native.owner->bytes;
-  auto instructionCount = program.nodeCount();
-  auto tableSize = std::size_t{8} + instructionCount * 8;
-  if (bytes.size() < tableSize || handle.nodeIndex >= instructionCount || handle.inputSlot >= 4)
+  auto type = liberafx::ValueType::None;
+  auto status = native.owner->program.parameterType(handle.nodeIndex, handle.inputSlot, type);
+  if (status != liberafx::Result::Ok)
   {
-    return LIBERA_INVALID_BINARY;
-  }
-  auto tableOffset = bytes.size() - tableSize;
-  auto table = bytes.data() + tableOffset;
-  if (std::memcmp(table, "LFTY", 4) != 0 || table[4] != 1 || table[5] != 0 || table[6] != 8 || table[7] != 0)
-  {
-    return LIBERA_INVALID_BINARY;
-  }
-  auto record = table + 8 + std::size_t{handle.nodeIndex} * 8;
-  if (handle.inputSlot >= record[1])
-  {
-    return LIBERA_INVALID_HANDLE;
-  }
-  auto type = record[2 + handle.inputSlot];
-  if (type > LIBERA_VALUE_TYPE_ENUM)
-  {
-    return LIBERA_INVALID_BINARY;
+    return status == liberafx::Result::InvalidArgument ? LIBERA_INVALID_HANDLE : toLiberaResult(status);
   }
   outType = static_cast<LiberaValueType>(type);
   return LIBERA_OK;

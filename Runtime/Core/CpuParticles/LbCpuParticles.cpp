@@ -352,7 +352,7 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
                 if (callback.operation == 0x37)
                 {
                     descriptor.inputCount = 1;
-                    descriptor.inputWidths[0] = 1;
+                    descriptor.inputTypes[0] = 1;
                 }
                 descriptor.branchCount = 1;
                 descriptor.function = System::invoke;

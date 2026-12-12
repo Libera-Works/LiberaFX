@@ -20,34 +20,52 @@ extern "C" {
 
 enum { LIBERA_CUSTOM_EXECUTION_PARAMETER = 1, LIBERA_CUSTOM_EXECUTION_SIGNAL = 2 };
 
-/* One call. Inputs and outputs are lanes of doubles (a Vector3 is 3 lanes). Fields marked out are read back after the
-   callback returns. */
+/* #144 custom node ABI v2: typed values in float. Quaternion is FLOAT4; Int32 ports carry int32 bits. */
+typedef enum LiberaVmType {
+    LIBERA_VM_FLOAT = 1, LIBERA_VM_FLOAT2 = 2, LIBERA_VM_FLOAT3 = 3, LIBERA_VM_FLOAT4 = 4, LIBERA_VM_INT32 = 5,
+    LIBERA_VM_MATRIX3X3 = 6, LIBERA_VM_MATRIX3X4 = 7, LIBERA_VM_MATRIX4X4 = 8
+} LiberaVmType;
+enum { LIBERA_CUSTOM_MAX_INPUTS = 16, LIBERA_CUSTOM_MAX_OUTPUTS = 8, LIBERA_CUSTOM_MAX_BRANCHES = 8 };
+
+/* One value inside a packed float buffer: words = the type's word count (1..4, 9, 12, 16), offset in words. */
+typedef struct LiberaValueSlot {
+    uint8_t type;                  /* LiberaVmType */
+    uint8_t isColor;
+    uint16_t words;
+    uint32_t offset;
+} LiberaValueSlot;
+
+/* One call. Input i starts at inputSlots[i].offset (a multiple of 4 words); a matrix is one row-major value. Fields
+   marked out are read back after the callback returns. */
 typedef struct LiberaCustomNodeInvocation {
     uint32_t structSize;
-    uint32_t inputCount;
-    const double* inputs;          /* 4 lanes per input, 16-byte aligned */
-    const uint8_t* inputWidths;    /* inputCount entries, 1..4 */
-    double* outputs;               /* outputWidth lanes */
-    uint32_t outputWidth;
-    uint32_t constantCount;
-    const double* constants;
-    void* state;                   /* stateBytes of per-instance state, stateAlignment aligned */
+    uint32_t inputCount, outputCount;  /* up to 16 / 8 */
+    uint32_t constantCount;            /* words in constants, same layout as inputs */
+    const LiberaValueSlot* inputSlots;
+    const LiberaValueSlot* outputSlots;
+    const float* inputs;               /* 16-byte aligned */
+    float* outputs;                    /* packed by outputSlots, 16-byte aligned */
+    const float* constants;            /* the input defaults */
+    void* state;                       /* stateBytes of per-instance state, stateAlignment aligned */
     uint64_t stateBytes;
-    void* context;                 /* the descriptor's context */
+    void* context;                     /* the descriptor's context */
     double time, effectTime, frameDelta;
     double realEffectTime, realInstanceAge, realFrameDelta;
     uint32_t hasTimeContext;
-    uint32_t qualityTier;          /* the owning instance's live quality tier */
-    const uint32_t* pointSetCounts;/* two per Point Set (points, primitives) */
+    uint32_t qualityTier;              /* the owning instance's live quality tier */
+    const uint32_t* pointSetCounts;    /* two per Point Set (points, primitives) */
     uint32_t pointSetCountSize;
     /* out (Signal nodes): */
-    uint32_t selectedBranch;       /* 0..branchCount-1, or 0xff for none */
+    uint32_t selectedBranch;           /* 0..branchCount-1, or 0xff for none */
     uint32_t deferSignal;
     double delaySeconds;
     uint32_t forceScope, enterPhase;
 } LiberaCustomNodeInvocation;
 
 typedef int32_t(LIBERA_INTEROP_CALL* LiberaCustomNodeFunction)(LiberaCustomNodeInvocation* invocation);
+/* Optional SoA entry for the CPU particle batch path: one column pointer per input and output word, count each. */
+typedef int32_t(LIBERA_INTEROP_CALL* LiberaCustomNodeBatchFunction)(LiberaCustomNodeInvocation* invocation,
+    uint64_t count, const float* const* inputColumns, float* const* outputColumns);
 typedef int32_t(LIBERA_INTEROP_CALL* LiberaCustomNodeInitialize)(void* state, uint64_t stateBytes, void* context);
 typedef void(LIBERA_INTEROP_CALL* LiberaCustomNodeCleanup)(void* state, uint64_t stateBytes, void* context);
 
@@ -56,15 +74,18 @@ typedef struct LiberaCustomNodeDescriptor {
     uint32_t abiVersion;           /* the node's own version, matched against packages */
     uint8_t typeId[16];
     uint32_t execution;            /* LIBERA_CUSTOM_EXECUTION_* */
-    uint32_t inputCount;           /* 0..4 */
-    uint8_t inputWidths[4];        /* 1..4 lanes each */
-    uint8_t inputIsColor[4];
-    uint32_t outputWidth;          /* 0..4 */
-    uint32_t outputIsColor;
-    uint32_t branchCount;          /* Signal nodes */
+    uint32_t inputCount;           /* 0..16 */
+    uint32_t outputCount;          /* 1..8 for Parameter nodes, 0 for Signal nodes */
+    uint32_t branchCount;          /* Signal nodes, 0..8 */
+    uint8_t inputTypes[16];        /* LiberaVmType */
+    uint8_t inputIsColor[16];      /* FLOAT4 only */
+    uint8_t outputTypes[8];
+    uint8_t outputIsColor[8];
     uint32_t stateAlignment;       /* 16..64, power of two; 0 = 16 */
+    uint32_t reserved0;
     uint64_t stateBytes;
     LiberaCustomNodeFunction function;
+    LiberaCustomNodeBatchFunction functionBatch; /* may be NULL */
     LiberaCustomNodeInitialize initialize; /* may be NULL */
     LiberaCustomNodeCleanup cleanup;       /* may be NULL */
     void* context;

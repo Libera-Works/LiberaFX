@@ -1,5 +1,6 @@
 #include "LbBuiltinNodesInternal.h"
 #include "liberafx/LbVfxRuntime.h"
+#include "liberafx/math/LbDeterministicMath.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -7,7 +8,8 @@
 
 namespace liberafx::builtin_math_detail
 {
-constexpr auto pi = 3.141592653589793238462643383279502884;
+constexpr auto pi = 3.14159265358979323846f;
+namespace det = liberafx::math::deterministic;
 enum class Op
 {
     Abs,
@@ -47,7 +49,7 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
 {
     for (auto input = 0u; input < call.inputCount; ++input)
     {
-        for (auto lane = 0u; lane < call.inputWidths[input]; ++lane)
+        for (auto lane = 0u; lane < call.inputSlots[input].words; ++lane)
         {
             if (!std::isfinite(call.inputs[input * 4 + lane]))
             {
@@ -71,12 +73,12 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
     }
     else if constexpr (op == Op::Length || op == Op::Normalize)
     {
-        auto scale = 0.0;
+        auto scale = 0.0f;
         for (auto lane = 0u; lane < width; ++lane)
         {
             scale = std::max(scale, std::abs(a[lane]));
         }
-        auto sum = 0.0;
+        auto sum = 0.0f;
         if (scale != 0)
         {
             for (auto lane = 0u; lane < width; ++lane)
@@ -84,7 +86,7 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
                 sum += (a[lane] / scale) * (a[lane] / scale);
             }
         }
-        auto factor = std::sqrt(sum);
+        auto factor = det::sqrt(sum);
         if constexpr (op == Op::Length)
         {
             call.outputs[0] = scale * factor;
@@ -99,7 +101,7 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
     }
     else if constexpr (op == Op::Dot)
     {
-        auto sum = 0.0;
+        auto sum = 0.0f;
         for (auto lane = 0u; lane < width; ++lane)
         {
             sum += a[lane] * b[lane];
@@ -119,7 +121,7 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
             auto x = a[lane];
             auto y = b[lane];
             auto z = c[lane];
-            auto value = 0.0;
+            auto value = 0.0f;
             if constexpr (op == Op::Abs)
             {
                 value = std::abs(x);
@@ -138,43 +140,43 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
             }
             if constexpr (op == Op::Sign)
             {
-                value = (x > 0) - (x < 0);
+                value = static_cast<float>((x > 0) - (x < 0));
             }
             if constexpr (op == Op::Sqrt)
             {
-                value = std::sqrt(x);
+                value = det::sqrt(x);
             }
             if constexpr (op == Op::Pow)
             {
-                value = std::pow(x, y);
+                value = det::pow(x, y);
             }
             if constexpr (op == Op::Log)
             {
-                value = std::log(x);
+                value = det::log(x);
             }
             if constexpr (op == Op::Log10)
             {
-                value = std::log10(x);
+                value = det::log10(x);
             }
             if constexpr (op == Op::Sin)
             {
-                value = std::sin(x);
+                value = det::sin(x);
             }
             if constexpr (op == Op::Cos)
             {
-                value = std::cos(x);
+                value = det::cos(x);
             }
             if constexpr (op == Op::Tan)
             {
-                value = std::tan(x);
+                value = det::tan(x);
             }
             if constexpr (op == Op::ATan)
             {
-                value = std::atan(x);
+                value = det::atan(x);
             }
             if constexpr (op == Op::ATan2)
             {
-                value = std::atan2(x, y);
+                value = det::atan2(x, y);
             }
             if constexpr (op == Op::DegToRad)
             {
@@ -186,7 +188,7 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
             }
             if constexpr (op == Op::NormalizeRad || op == Op::NormalizeDeg)
             {
-                auto half = op == Op::NormalizeRad ? pi : 180.0;
+                auto half = op == Op::NormalizeRad ? pi : 180.0f;
                 value = std::fmod(x, 2 * half);
                 if (value >= half)
                 {
@@ -215,7 +217,7 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
             }
             if constexpr (op == Op::Lerp)
             {
-                value = x * (1 - c[0]) + y * c[0];
+                value = x * (1.0f - c[0]) + y * c[0];
             }
             if constexpr (op == Op::Mad)
             {
@@ -224,7 +226,7 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
             call.outputs[lane] = value;
         }
     }
-    for (auto lane = 0u; lane < call.outputWidth; ++lane)
+    for (auto lane = 0u; lane < call.outputSlots[0].words; ++lane)
     {
         if (!std::isfinite(call.outputs[lane]))
         {
@@ -247,11 +249,12 @@ auto makeDescriptor(unsigned id, unsigned inputCount, unsigned outputWidth, unsi
     descriptor.typeId[15] = static_cast<std::uint8_t>(id);
     descriptor.abiVersion = 1;
     descriptor.inputCount = static_cast<std::uint8_t>(inputCount);
-    descriptor.inputWidths[0] = static_cast<std::uint8_t>(width);
-    descriptor.inputWidths[1] = static_cast<std::uint8_t>(secondWidth);
-    descriptor.inputWidths[2] = static_cast<std::uint8_t>(thirdWidth);
-    descriptor.inputWidths[3] = static_cast<std::uint8_t>(width);
-    descriptor.outputWidth = static_cast<std::uint8_t>(outputWidth);
+    descriptor.inputTypes[0] = static_cast<std::uint8_t>(width);
+    descriptor.inputTypes[1] = static_cast<std::uint8_t>(secondWidth);
+    descriptor.inputTypes[2] = static_cast<std::uint8_t>(thirdWidth);
+    descriptor.inputTypes[3] = static_cast<std::uint8_t>(width);
+    descriptor.outputCount = 1;
+    descriptor.outputTypes[0] = static_cast<std::uint8_t>(outputWidth);
     descriptor.function = evaluate<op, width>;
     return descriptor;
 }

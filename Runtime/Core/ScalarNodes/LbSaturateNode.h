@@ -10,6 +10,6 @@ inline auto saturate(CustomNodeInvocation& call) noexcept -> Result
     {
         return Result::NonFinite;
     }
-    return store(call, std::max(0.0, std::min(1.0, call.inputs[0])));
+    return store(call, std::max(0.0, std::min(1.0, static_cast<double>(call.inputs[0]))));
 }
 }

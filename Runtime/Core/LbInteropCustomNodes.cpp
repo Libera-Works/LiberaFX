@@ -37,11 +37,13 @@ auto invoke(CustomNodeInvocation& in) noexcept -> Result
     const auto& record = *static_cast<const Record*>(in.context);
     auto call = LiberaCustomNodeInvocation{};
     call.structSize = sizeof(call);
+    static_assert(sizeof(LiberaValueSlot) == sizeof(CustomValueSlot), "LiberaValueSlot mirrors CustomValueSlot.");
     call.inputCount = in.inputCount;
+    call.outputCount = in.outputCount;
+    call.inputSlots = reinterpret_cast<const LiberaValueSlot*>(in.inputSlots);
+    call.outputSlots = reinterpret_cast<const LiberaValueSlot*>(in.outputSlots);
     call.inputs = in.inputs;
-    call.inputWidths = in.inputWidths;
     call.outputs = in.outputs;
-    call.outputWidth = in.outputWidth;
     call.constantCount = static_cast<std::uint32_t>(in.constantCount);
     call.constants = in.constants;
     call.state = in.state;
@@ -71,6 +73,29 @@ auto invoke(CustomNodeInvocation& in) noexcept -> Result
     return result;
 }
 
+auto invokeBatch(CustomNodeInvocation& in, std::size_t count, const float* const* inputColumns,
+                 float* const* outputColumns) noexcept -> Result
+{
+    const auto& record = *static_cast<const Record*>(in.context);
+    auto call = LiberaCustomNodeInvocation{};
+    call.structSize = sizeof(call);
+    call.inputCount = in.inputCount;
+    call.outputCount = in.outputCount;
+    call.inputSlots = reinterpret_cast<const LiberaValueSlot*>(in.inputSlots);
+    call.outputSlots = reinterpret_cast<const LiberaValueSlot*>(in.outputSlots);
+    call.constantCount = static_cast<std::uint32_t>(in.constantCount);
+    call.constants = in.constants;
+    call.state = in.state;
+    call.stateBytes = in.stateBytes;
+    call.context = record.c.context;
+    call.time = in.time;
+    call.effectTime = in.effectTime;
+    call.frameDelta = in.frameDelta;
+    call.hasTimeContext = in.hasTimeContext ? 1u : 0u;
+    call.qualityTier = in.quality ? static_cast<std::uint32_t>(in.quality->tier) : 0u;
+    return fromCallback(record.c.functionBatch(&call, count, inputColumns, outputColumns));
+}
+
 auto initialize(void* state, std::size_t bytes, void* context) noexcept -> Result
 {
     const auto& record = *static_cast<const Record*>(context);
@@ -87,9 +112,20 @@ auto valid(const LiberaCustomNodeDescriptor& c) -> bool
 {
     if (c.structSize < sizeof(c) || !c.function || c.reserved) return false;
     if (c.execution != LIBERA_CUSTOM_EXECUTION_PARAMETER && c.execution != LIBERA_CUSTOM_EXECUTION_SIGNAL) return false;
-    if (c.inputCount > 4 || c.outputWidth > 4 || c.branchCount > 255) return false;
+    if (c.reserved0 || c.inputCount > LIBERA_CUSTOM_MAX_INPUTS || c.outputCount > LIBERA_CUSTOM_MAX_OUTPUTS ||
+        c.branchCount > LIBERA_CUSTOM_MAX_BRANCHES)
+        return false;
+    if (c.execution == LIBERA_CUSTOM_EXECUTION_PARAMETER ? (c.outputCount == 0 || c.branchCount != 0)
+                                                         : c.outputCount != 0)
+        return false;
     for (auto index = 0u; index < c.inputCount; ++index)
-        if (c.inputWidths[index] < 1 || c.inputWidths[index] > 4) return false;
+        if (c.inputTypes[index] < LIBERA_VM_FLOAT || c.inputTypes[index] > LIBERA_VM_MATRIX4X4 || c.inputIsColor[index] > 1 ||
+            (c.inputIsColor[index] && c.inputTypes[index] != LIBERA_VM_FLOAT4))
+            return false;
+    for (auto index = 0u; index < c.outputCount; ++index)
+        if (c.outputTypes[index] < LIBERA_VM_FLOAT || c.outputTypes[index] > LIBERA_VM_MATRIX4X4 ||
+            c.outputIsColor[index] > 1 || (c.outputIsColor[index] && c.outputTypes[index] != LIBERA_VM_FLOAT4))
+            return false;
     const auto alignment = c.stateAlignment ? c.stateAlignment : 16u;
     if (alignment < 16 || alignment > 64 || (alignment & (alignment - 1))) return false;
     return true;
@@ -103,14 +139,16 @@ auto toCore(const Record& record) -> CustomNodeDescriptor
     descriptor.abiVersion = c.abiVersion;
     descriptor.execution = static_cast<CustomExecution>(c.execution);
     descriptor.inputCount = static_cast<std::uint8_t>(c.inputCount);
-    std::memcpy(descriptor.inputWidths, c.inputWidths, 4);
-    std::memcpy(descriptor.inputIsColor, c.inputIsColor, 4);
-    descriptor.outputWidth = static_cast<std::uint8_t>(c.outputWidth);
-    descriptor.outputIsColor = c.outputIsColor != 0;
+    std::memcpy(descriptor.inputTypes, c.inputTypes, sizeof(descriptor.inputTypes));
+    std::memcpy(descriptor.inputIsColor, c.inputIsColor, sizeof(descriptor.inputIsColor));
+    descriptor.outputCount = static_cast<std::uint8_t>(c.outputCount);
+    std::memcpy(descriptor.outputTypes, c.outputTypes, sizeof(descriptor.outputTypes));
+    std::memcpy(descriptor.outputIsColor, c.outputIsColor, sizeof(descriptor.outputIsColor));
     descriptor.branchCount = static_cast<std::uint8_t>(c.branchCount);
     descriptor.stateBytes = static_cast<std::size_t>(c.stateBytes);
     descriptor.stateAlignment = c.stateAlignment ? c.stateAlignment : 16u;
     descriptor.function = invoke;
+    descriptor.functionBatch = c.functionBatch ? invokeBatch : nullptr;
     descriptor.initialize = c.initialize ? initialize : nullptr;
     descriptor.cleanup = c.cleanup ? cleanup : nullptr;
     descriptor.context = const_cast<Record*>(&record);

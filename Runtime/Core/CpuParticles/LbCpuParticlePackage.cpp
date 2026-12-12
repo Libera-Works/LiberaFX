@@ -486,9 +486,10 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         descriptor.abiVersion = 1;
         descriptor.execution = signal ? CustomExecution::Signal : CustomExecution::Parameter;
         descriptor.inputCount = static_cast<std::uint8_t>(inputs.size());
-        std::copy(inputs.begin(), inputs.end(), descriptor.inputWidths);
-        descriptor.outputWidth = width;
-        descriptor.outputIsColor = !signal && color;
+        std::copy(inputs.begin(), inputs.end(), descriptor.inputTypes);
+        descriptor.outputCount = width != 0 ? 1 : 0;
+        descriptor.outputTypes[0] = width;
+        descriptor.outputIsColor[0] = !signal && color ? 1 : 0;
         descriptor.inputIsColor[0] = signal && color ? 1 : 0;
         descriptor.branchCount = signal ? 1 : 0;
         descriptor.function = invoke;

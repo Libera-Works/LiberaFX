@@ -22,9 +22,10 @@ auto customScaleDescriptor() noexcept -> const liberafx::CustomNodeDescriptor&
         value.abiVersion = 1;
         value.execution = liberafx::CustomExecution::Parameter;
         value.inputCount = 2;
-        value.inputWidths[0] = 1;
-        value.inputWidths[1] = 1;
-        value.outputWidth = 1;
+        value.inputTypes[0] = 1;
+        value.inputTypes[1] = 1;
+        value.outputCount = (1) != 0 ? 1 : 0;
+    value.outputTypes[0] = static_cast<std::uint8_t>(1);
         value.function = scale;
         return value;
     }();

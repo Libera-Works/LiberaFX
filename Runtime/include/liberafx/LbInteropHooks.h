@@ -26,7 +26,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDebugInputValue {
     uint8_t kind;      /* LIBERA_DEBUG_VALUE_* */
     uint8_t connected;
     uint32_t reserved;
-    double components[4];
+    double components[16];    /* width words: 1-4, or 9/12/16 for a 3x3/3x4/4x4 matrix, row-major */
     uint8_t sourceNodeId[16]; /* zero for a default or an unknown source */
 } LiberaDebugInputValue;
 

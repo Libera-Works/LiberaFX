@@ -188,7 +188,6 @@ try {
         'LbLivePreview.cpp',
         'LbBuiltinNodes.cpp',
         'LbBuiltinMathNodes.cpp',
-        'LbBuiltinMatrixNodes.cpp',
         'LbBuiltinSignalNodes.cpp',
         'LbBuiltinTimeNodes.cpp',
         'LbMatrixMath.cpp',

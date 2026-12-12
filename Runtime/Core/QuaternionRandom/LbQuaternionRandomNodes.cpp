@@ -15,9 +15,10 @@ auto makeDescriptor(unsigned id, std::initializer_list<unsigned> widths, unsigne
     auto index = 0u;
     for (auto width : widths)
     {
-        descriptor.inputWidths[index++] = static_cast<std::uint8_t>(width);
+        descriptor.inputTypes[index++] = static_cast<std::uint8_t>(width);
     }
-    descriptor.outputWidth = static_cast<std::uint8_t>(outputWidth);
+    descriptor.outputCount = (static_cast<std::uint8_t>(outputWidth)) != 0 ? 1 : 0;
+    descriptor.outputTypes[0] = static_cast<std::uint8_t>(static_cast<std::uint8_t>(outputWidth));
     descriptor.function = function;
     return descriptor;
 }

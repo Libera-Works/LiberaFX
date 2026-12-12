@@ -17,35 +17,75 @@
 #include <vector>
 
 namespace liberafx::spawnable_host_detail {
-auto bytecodeInstructionBytes(const std::vector<std::uint8_t> &bytes,
-                              std::size_t &size) noexcept -> Result {
-  if (bytes.size() < kLbBytecodeHeaderBytes ||
-      std::memcmp(bytes.data(), "LFXB", 4) != 0 || bytes[4] != formatVersions::kLbVfxProgram ||
-      bytes[5] != 0 || bytes[6] != 1 || bytes[7] != 0 ||
-      bytes[12] != 0 || bytes[13] != 1 || bytes[14] != 0 || bytes[15] != 0)
-  {
-    return Result::InvalidBinary;
-  }
-  size = kLbCustomInstructionBytes;
-  return Result::Ok;
+namespace spawnable_host_bytecode_detail {
+auto read32(const std::uint8_t *bytes) noexcept -> std::uint32_t {
+  return static_cast<std::uint32_t>(bytes[0]) | (static_cast<std::uint32_t>(bytes[1]) << 8) |
+         (static_cast<std::uint32_t>(bytes[2]) << 16) | (static_cast<std::uint32_t>(bytes[3]) << 24);
 }
+} // namespace spawnable_host_bytecode_detail
 
 auto bytecodeNodeCount(const std::vector<std::uint8_t> &bytes,
                        std::size_t &count) noexcept -> Result {
-  auto instructionBytes = std::size_t{};
-  auto result = bytecodeInstructionBytes(bytes, instructionBytes);
-  if (result != Result::Ok) {
-    return result;
+  using spawnable_host_bytecode_detail::read32;
+  if (bytes.size() < kLbBytecodeHeaderBytes || std::memcmp(bytes.data(), "LFXB", 4) != 0 ||
+      bytes[4] != formatVersions::kLbVfxProgram || bytes[5] != 0 || bytes[6] != kLbBytecodeHeaderBytes ||
+      bytes[7] != 0) {
+    return Result::InvalidBinary;
   }
-  auto value = std::uint32_t{};
-  for (auto index = 0u; index < 4; ++index) {
-    value |= std::uint32_t{bytes[8 + index]} << (index * 8);
-  }
-  if (value > 10000 ||
-      bytes.size() < kLbBytecodeHeaderBytes + instructionBytes * value) {
+  auto value = read32(bytes.data() + 8);
+  if (value > 10000) {
     return Result::InvalidBinary;
   }
   count = value;
+  return Result::Ok;
+}
+
+auto findSignalNodes(const std::vector<std::uint8_t> &bytes, const std::uint8_t nodeId[16],
+                     std::array<std::uint8_t, 16> &typeId, std::uint8_t &inputCount,
+                     std::size_t &matches) noexcept -> Result {
+  using spawnable_host_bytecode_detail::read32;
+  matches = 0;
+  auto count = std::size_t{};
+  auto result = bytecodeNodeCount(bytes, count);
+  if (result != Result::Ok) {
+    return result;
+  }
+  // The typed blocks (Runtime/BYTECODE.md): NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE, CURV.
+  const char *tags[] = {"NODE", "SMAP", "CODE", "CNST", "VALS", "PMAP", "TYPE", "CURV"};
+  std::size_t offsets[8]{}, sizes[8]{};
+  auto cursor = kLbBytecodeHeaderBytes;
+  for (auto block = 0u; block < 8; ++block) {
+    if (bytes.size() - cursor < 8 || std::memcmp(bytes.data() + cursor, tags[block], 4) != 0) {
+      return Result::InvalidBinary;
+    }
+    sizes[block] = read32(bytes.data() + cursor + 4);
+    offsets[block] = cursor + 8;
+    if (sizes[block] > bytes.size() - offsets[block]) {
+      return Result::InvalidBinary;
+    }
+    cursor = offsets[block] + sizes[block];
+  }
+  if (sizes[0] != count * 16 || sizes[1] != count * 16) {
+    return Result::InvalidBinary;
+  }
+  for (auto index = std::size_t{}; index < count; ++index) {
+    const auto *map = bytes.data() + offsets[1] + index * 16;
+    if (map[9] != 3 || !sameId(bytes.data() + offsets[0] + index * 16, nodeId)) {
+      continue;
+    }
+    auto code = read32(map);
+    if (code > sizes[2] || sizes[2] - code < 12) {
+      return Result::InvalidBinary;
+    }
+    auto type = read32(bytes.data() + offsets[2] + code + 8);
+    if (type >= sizes[6] / 56) {
+      return Result::InvalidBinary;
+    }
+    const auto *record = bytes.data() + offsets[6] + std::size_t{type} * 56;
+    std::memcpy(typeId.data(), record, typeId.size());
+    inputCount = record[21];
+    ++matches;
+  }
   return Result::Ok;
 }
 
@@ -67,20 +107,11 @@ auto loadProgram(const std::vector<std::uint8_t> &bytes,
 auto findSignalType(const std::vector<std::uint8_t> &bytes,
                     const std::uint8_t nodeId[16],
                     std::array<std::uint8_t, 16> &typeId) noexcept -> Result {
-  auto count = std::size_t{};
-  auto result = bytecodeNodeCount(bytes, count);
+  auto matches = std::size_t{};
+  auto inputCount = std::uint8_t{};
+  auto result = findSignalNodes(bytes, nodeId, typeId, inputCount, matches);
   if (result != Result::Ok) {
     return result;
-  }
-  auto matches = std::size_t{};
-  for (auto index = std::size_t{}; index < count; ++index) {
-    const auto *record =
-        bytes.data() + kLbBytecodeHeaderBytes + index * kLbCustomInstructionBytes;
-    if (record[16] != 41 || !sameId(record, nodeId)) {
-      continue;
-    }
-    std::memcpy(typeId.data(), record + 24, typeId.size());
-    ++matches;
   }
   return matches == 1 && isNonzero(typeId.data()) ? Result::Ok
                                                   : Result::InvalidBinary;

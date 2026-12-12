@@ -42,9 +42,10 @@ inline auto descriptor(std::uint8_t id, std::uint8_t inputCount, CustomNodeFunct
     result.inputCount = inputCount;
     for (auto i = 0u; i < inputCount; ++i)
     {
-        result.inputWidths[i] = 1;
+        result.inputTypes[i] = 1;
     }
-    result.outputWidth = 1;
+    result.outputCount = (1) != 0 ? 1 : 0;
+    result.outputTypes[0] = static_cast<std::uint8_t>(1);
     result.function = function;
     return result;
 }

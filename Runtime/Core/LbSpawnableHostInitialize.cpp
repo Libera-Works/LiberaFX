@@ -167,30 +167,20 @@ auto SpawnableHost::Impl::initialize() -> Result {
       spawnDescriptor.function = enqueueSpawn;
       spawnDescriptor.context = &callback;
       for (auto input = 0u; input < spawnDescriptor.inputCount; ++input) {
-        spawnDescriptor.inputWidths[input] = callback.widths[input];
+        spawnDescriptor.inputTypes[input] = callback.widths[input];
         spawnDescriptor.inputIsColor[input] =
             candidate->data->inputs[input].isColor ? 1 : 0;
       }
-      auto parentCount = std::size_t{};
-      result = bytecodeNodeCount(state.data->bytecode, parentCount);
+      auto recordMatches = std::size_t{};
+      auto recordType = std::array<std::uint8_t, 16>{};
+      auto recordInputs = std::uint8_t{};
+      result = findSignalNodes(state.data->bytecode, candidate->data->containerId.data(), recordType,
+                               recordInputs, recordMatches);
       if (result != Result::Ok) {
         return result;
       }
-      auto recordMatches = std::size_t{};
-      for (auto node = std::size_t{}; node < parentCount; ++node) {
-        const auto *record = state.data->bytecode.data() +
-                             kLbBytecodeHeaderBytes + node * kLbCustomInstructionBytes;
-        if (record[16] != 41 ||
-            !sameId(record, candidate->data->containerId.data()) ||
-            !sameId(record + 24, candidate->data->signalTypeId.data())) {
-          continue;
-        }
-        if (record[18] != callback.inputCount) {
-          return Result::InvalidBinary;
-        }
-        ++recordMatches;
-      }
-      if (recordMatches != 1) {
+      if (recordMatches != 1 || !sameId(recordType.data(), candidate->data->signalTypeId.data()) ||
+          recordInputs != callback.inputCount) {
         return Result::InvalidBinary;
       }
 
@@ -385,29 +375,20 @@ auto SpawnableHost::Impl::initialize() -> Result {
     descriptor.function = enqueueSpawn;
     descriptor.context = &context.callback;
     for (auto input = 0u; input < descriptor.inputCount; ++input) {
-      descriptor.inputWidths[input] = context.callback.widths[input];
+      descriptor.inputTypes[input] = context.callback.widths[input];
       descriptor.inputIsColor[input] =
           state.data->inputs[input].isColor ? 1 : 0;
     }
     auto recordMatches = std::size_t{};
-    auto parentCount = std::size_t{};
-    result = bytecodeNodeCount(packageData.parentBytecode, parentCount);
+    auto recordType = std::array<std::uint8_t, 16>{};
+    auto recordInputs = std::uint8_t{};
+    result = findSignalNodes(packageData.parentBytecode, state.data->containerId.data(), recordType,
+                             recordInputs, recordMatches);
     if (result != Result::Ok) {
       return result;
     }
-    for (auto node = std::size_t{}; node < parentCount; ++node) {
-      const auto *record = packageData.parentBytecode.data() +
-                           kLbBytecodeHeaderBytes + node * kLbCustomInstructionBytes;
-      if (record[16] != 41 || !sameId(record, state.data->containerId.data()) ||
-          !sameId(record + 24, state.data->signalTypeId.data())) {
-        continue;
-      }
-      if (record[18] != descriptor.inputCount) {
-        return Result::InvalidBinary;
-      }
-      ++recordMatches;
-    }
-    if (recordMatches != 1) {
+    if (recordMatches != 1 || !sameId(recordType.data(), state.data->signalTypeId.data()) ||
+        recordInputs != descriptor.inputCount) {
       return Result::InvalidBinary;
     }
   }

@@ -3,12 +3,16 @@
 #include "liberafx/LbExecutionDebugger.h"
 
 namespace liberafx::host {
-// Fixed-width local protocol; UUIDs are RFC 4122; all numbers little endian.
+// Fixed-width local protocol LFD3 (#144); UUIDs are RFC 4122; all numbers little endian.
+// Frame: 56-byte header, 16 input records of 148 bytes (slot, width 0-16, kind, connected, source id,
+// 16 doubles), then generation (2424), instance (2432) and container id (2440).
 // Bytecode identity is not authentication. The transport must authenticate its peer.
 class ExecutionDebugProtocol final {
 public:
     using Command = std::array<std::uint8_t, 32>;
-    using Frame = std::array<std::uint8_t, 56 + 16 * 56 + 32>;
+    static constexpr std::size_t kInputRecordBytes = 148;
+    static constexpr std::size_t kTrailerOffset = 56 + 16 * kInputRecordBytes;
+    using Frame = std::array<std::uint8_t, kTrailerOffset + 32>;
     static std::uint64_t programIdentity(const std::uint8_t* bytes, std::size_t length) noexcept
     {
         auto hash = UINT64_C(14695981039346656037);
@@ -25,7 +29,7 @@ public:
     ExecutionDebugger& debugger() noexcept { return debugger_; }
     bool exchange(const Command& command, Frame& out) noexcept
     {
-        if (std::memcmp(command.data(), "LFD2", 4) != 0 ||
+        if (std::memcmp(command.data(), "LFD3", 4) != 0 ||
             command[5] || command[6] || command[7] || command[4] > 6)
             return false;
         auto identity = std::uint64_t{};
@@ -45,12 +49,12 @@ public:
             }
         }
         out = {};
-        std::memcpy(out.data(), "LFD2", 4);
+        std::memcpy(out.data(), "LFD3", 4);
         out[5] = static_cast<std::uint8_t>(result);
         if (identity != identity_) return true; // Never disclose program contents on mismatch.
-        number(out.data() + 952, generation_);
-        number(out.data() + 960, instance_);
-        std::memcpy(out.data() + 968, container_.data(), 16);
+        number(out.data() + kTrailerOffset, generation_);
+        number(out.data() + kTrailerOffset + 8, instance_);
+        std::memcpy(out.data() + kTrailerOffset + 16, container_.data(), 16);
         auto snapshot = DebugPauseSnapshot{};
         auto state = debugger_.sample(snapshot);
         out[4] = static_cast<std::uint8_t>(state);
@@ -63,7 +67,7 @@ public:
         for (auto i = std::size_t{}; i < snapshot.inputCount; ++i)
         {
             const auto& input = snapshot.inputs[i];
-            auto value = out.data() + 56 + i * 56;
+            auto value = out.data() + 56 + i * kInputRecordBytes;
             value[0] = input.slot;
             value[1] = state == DebugExecutionState::Paused ? input.width : 0;
             value[2] = state == DebugExecutionState::Paused ?

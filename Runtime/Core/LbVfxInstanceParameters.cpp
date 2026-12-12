@@ -1,539 +1,283 @@
-// Instance values and parameters: binding, validation, reads and writes.
-#include "LbVfxRuntimeValueInternal.h"
+// Instance values and parameters: binding, validation, reads and writes (PMAP, #144).
+#include "LbVfxRuntimeInternal.h"
 
 #include <new>
 #include <vector>
 
-namespace liberafx {
+namespace liberafx::vfx_parameters_detail
+{
 using namespace vfx_runtime_detail;
 
-auto Instance::bindValue(const std::uint8_t nodeId[16],
-                         ValueHandle &out) const noexcept -> Result {
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind,
-                                   kLbNoProfileNode, profiling_.accessors);
-  if (program_ == nullptr || nodeId == nullptr) {
-    return Result::InvalidArgument;
-  }
-  for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index) {
-    if (std::memcmp(instruction(program_->bytes_, program_->version_, index),
-                    nodeId, 16) == 0) {
-      auto node = instruction(program_->bytes_, program_->version_, index);
-      auto width = node[17];
-      if (node[16] == kLbCustomSignalOpcode) {
-        return Result::InvalidValueType;
-      }
-      out = {program_, generation_, program_->generation_, index,
-             static_cast<std::uint8_t>(width)};
-      return Result::Ok;
-    }
-  }
-  return Result::NodeNotFound;
-}
-
-auto Instance::bindParameter(const std::uint8_t nodeId[16],
-                             std::uint8_t inputSlot, std::uint8_t component,
-                             ParameterHandle &out) const noexcept -> Result {
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind,
-                                   kLbNoProfileNode, profiling_.accessors);
-  if (program_ == nullptr || nodeId == nullptr) {
-    return Result::InvalidArgument;
-  }
-  for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index) {
-    if (std::memcmp(instruction(program_->bytes_, program_->version_, index),
-                    nodeId, 16) == 0) {
-      auto current = instruction(program_->bytes_, program_->version_, index);
-      auto laneCount = std::uint8_t{0};
-      if ((current[16] == kLbCustomParameterOpcode ||
-                                      current[16] == kLbCustomSignalOpcode)) {
-        laneCount =
-            inputSlot < current[18]
-                ? program_->bindings_[index].descriptor->inputWidths[inputSlot]
-                : 0;
-      } else {
-        auto opcode = current[16];
-        auto width = current[17];
-        if (inputSlot == 0) {
-          if (opcode == kLbEnumValueOpcode) {
-            laneCount = 1;
-          }
-          if (opcode == 1 || (opcode >= 7 && opcode <= 10) ||
-              (opcode >= 3 && opcode <= 6) || (opcode >= 11 && opcode <= 22)) {
-            laneCount = width;
-          } else if (opcode == 29 || opcode == 30 || opcode == 32) {
-            laneCount = 1;
-          } else if (opcode >= 35 && opcode <= 37) {
-            laneCount = width;
-          } else if (opcode == kLbInt32Opcode ||
-                     (opcode >= kLbInt32AddOpcode &&
-                      opcode <= kLbInt32DivideOpcode) ||
-                     opcode == kLbFloatToInt32Opcode ||
-                     opcode == kLbInt32ToFloatOpcode) {
-            laneCount = 1;
-          }
-        } else if ((opcode >= 3 && opcode <= 6) ||
-                   (opcode >= 11 && opcode <= 22)) {
-          laneCount = width;
-        } else if (inputSlot == 1 && opcode >= kLbInt32AddOpcode &&
-                   opcode <= kLbInt32DivideOpcode) {
-          laneCount = 1;
+inline auto findNodeIndex(const std::uint8_t* bytes, std::size_t idsOffset, std::uint32_t count,
+                          const std::uint8_t* nodeId, std::uint32_t& out) noexcept -> bool
+{
+    for (auto index = 0u; index < count; ++index)
+    {
+        if (std::memcmp(bytes + idsOffset + std::size_t{index} * 16, nodeId, 16) == 0)
+        {
+            out = index;
+            return true;
         }
-      }
-      if (component >= laneCount) {
-        return Result::InvalidValueType;
-      }
-      out = {program_, generation_, program_->generation_,
-             index,    inputSlot,   component};
-      return Result::Ok;
     }
-  }
-  return Result::NodeNotFound;
+    return false;
 }
 
-auto Instance::validateParameter(const Program &program,
-                                 const std::uint8_t nodeId[16],
-                                 std::uint8_t inputSlot, std::uint8_t component,
-                                 bool isInt32, std::int32_t intValue,
-                                 double floatValue) noexcept -> Result {
-  if (program.bytes_ == nullptr || nodeId == nullptr) {
-    return Result::InvalidArgument;
-  }
-  try {
-    auto defaults = std::vector<double>(program.parameterValueCount());
+inline auto wordToDouble(float word, std::uint8_t type) noexcept -> double
+{
+    return type == kLbTypeInt32 ? static_cast<double>(wordToInt(word)) : static_cast<double>(word);
+}
+} // namespace liberafx::vfx_parameters_detail
+
+namespace liberafx
+{
+using namespace vfx_runtime_detail;
+using namespace vfx_parameters_detail;
+
+auto Instance::bindValue(const std::uint8_t nodeId[16], ValueHandle& out) const noexcept -> Result
+{
+    auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind, kLbNoProfileNode, profiling_.accessors);
+    if (program_ == nullptr || nodeId == nullptr) return Result::InvalidArgument;
+    auto index = std::uint32_t{};
+    if (!findNodeIndex(program_->bytes_, program_->nodeIdsOffset_, program_->nodeCount_, nodeId, index))
+        return Result::NodeNotFound;
+    auto node = readNode(program_->bytes_, program_->nodeMapOffset_, index);
+    if (node.kind == NodeKind::CustomSignal || node.valueCount == 0) return Result::InvalidValueType;
+    auto words = vmTypeWords(readValue(program_->bytes_, program_->valuesOffset_, node.firstValue).type);
+    if (words > 4) return Result::InvalidValueType;
+    out = {program_, generation_, program_->generation_, index, static_cast<std::uint8_t>(words)};
+    return Result::Ok;
+}
+
+auto Instance::bindParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot, std::uint8_t component,
+                             ParameterHandle& out) const noexcept -> Result
+{
+    auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind, kLbNoProfileNode, profiling_.accessors);
+    if (program_ == nullptr || nodeId == nullptr) return Result::InvalidArgument;
+    auto index = std::uint32_t{};
+    if (!findNodeIndex(program_->bytes_, program_->nodeIdsOffset_, program_->nodeCount_, nodeId, index))
+        return Result::NodeNotFound;
+    auto record = std::uint32_t{};
+    if (findParameter(index, inputSlot, record) != Result::Ok) return Result::InvalidValueType;
+    auto parameter = readParameter(program_->bytes_, program_->parametersOffset_, record);
+    if (component >= vmTypeWords(parameter.type)) return Result::InvalidValueType;
+    out = {program_, generation_, program_->generation_, index, inputSlot, component};
+    return Result::Ok;
+}
+
+auto Instance::validateParameter(const Program& program, const std::uint8_t nodeId[16], std::uint8_t inputSlot,
+                                 std::uint8_t component, bool isInt32, std::int32_t intValue,
+                                 double floatValue) noexcept -> Result
+{
+    if (program.bytes_ == nullptr || nodeId == nullptr) return Result::InvalidArgument;
+    try
+    {
+        auto defaults = std::vector<double>(std::max<std::size_t>(1, program.parameterValueCount()));
+        auto probe = Instance{};
+        probe.program_ = &program;
+        probe.defaults_ = defaults.data();
+        probe.generation_ = 1;
+        auto handle = ParameterHandle{};
+        auto result = probe.bindParameter(nodeId, inputSlot, component, handle);
+        if (result != Result::Ok) return result;
+        return isInt32 ? probe.setParameterInt32(handle, intValue) : probe.setParameter(handle, floatValue);
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+auto Instance::defaultParameter(const Program& program, const std::uint8_t nodeId[16], std::uint8_t inputSlot,
+                                std::uint8_t component, double& out) noexcept -> Result
+{
+    if (program.bytes_ == nullptr || nodeId == nullptr) return Result::InvalidArgument;
     auto probe = Instance{};
     probe.program_ = &program;
-    probe.defaults_ = defaults.data();
     probe.generation_ = 1;
     auto handle = ParameterHandle{};
     auto result = probe.bindParameter(nodeId, inputSlot, component, handle);
-    if (result != Result::Ok) {
-      return result;
-    }
-    return isInt32 ? probe.setParameterInt32(handle, intValue)
-                   : probe.setParameter(handle, floatValue);
-  } catch (const std::bad_alloc &) {
-    return Result::InsufficientWork;
-  }
+    return result == Result::Ok ? probe.parameter(handle, out) : result;
 }
 
-auto Instance::defaultParameter(const Program &program,
-                                const std::uint8_t nodeId[16],
-                                std::uint8_t inputSlot, std::uint8_t component,
-                                double &out) noexcept -> Result {
-  if (program.bytes_ == nullptr || nodeId == nullptr) {
-    return Result::InvalidArgument;
-  }
-  auto probe = Instance{};
-  probe.program_ = &program;
-  probe.generation_ = 1;
-  auto handle = ParameterHandle{};
-  auto result = probe.bindParameter(nodeId, inputSlot, component, handle);
-  return result == Result::Ok ? probe.parameter(handle, out) : result;
-}
-
-auto Instance::bindSignal(const std::uint8_t nodeId[16],
-                          SignalHandle &out) const noexcept -> Result {
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind,
-                                   kLbNoProfileNode, profiling_.accessors);
-  if (program_ == nullptr || nodeId == nullptr) {
-    return Result::InvalidArgument;
-  }
-  for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index) {
-    if (std::memcmp(instruction(program_->bytes_, program_->version_, index),
-                    nodeId, 16) == 0) {
-      if (instruction(program_->bytes_, program_->version_, index)[16] !=
-          kLbCustomSignalOpcode) {
+auto Instance::bindSignal(const std::uint8_t nodeId[16], SignalHandle& out) const noexcept -> Result
+{
+    auto profileScope = ProfileScope(profiling_, ProfileEvent::Bind, kLbNoProfileNode, profiling_.accessors);
+    if (program_ == nullptr || nodeId == nullptr) return Result::InvalidArgument;
+    auto index = std::uint32_t{};
+    if (!findNodeIndex(program_->bytes_, program_->nodeIdsOffset_, program_->nodeCount_, nodeId, index))
+        return Result::NodeNotFound;
+    if (readNode(program_->bytes_, program_->nodeMapOffset_, index).kind != NodeKind::CustomSignal)
         return Result::InvalidValueType;
-      }
-      out = {program_, generation_, program_->generation_, index};
-      return Result::Ok;
-    }
-  }
-  return Result::NodeNotFound;
-}
-
-auto Instance::value(const ValueHandle &handle, double out[4]) const noexcept
-    -> Result {
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadValue,
-                                   handle.nodeIndex, profiling_.accessors);
-  if (out == nullptr) {
-    return Result::InvalidArgument;
-  }
-  if (program_ == nullptr || handle.programIdentity != program_ ||
-      handle.generation != generation_ ||
-      handle.programGeneration != program_->generation_ ||
-      handle.nodeIndex >= program_->nodeCount_) {
-    return Result::InvalidHandle;
-  }
-  if (handle.componentCount == 0 || handle.componentCount > 4) {
-    return Result::InvalidHandle;
-  }
-  auto node =
-      instruction(program_->bytes_, program_->version_, handle.nodeIndex);
-  if ((node[16] == kLbCustomSignalOpcode) ||
-      handle.componentCount != node[17]) {
-    return Result::InvalidHandle;
-  }
-  auto status = result();
-  if (status != Result::Ok) {
-    return status;
-  }
-  auto base = handle.nodeIndex * 4;
-  for (auto lane = 0u; lane < handle.componentCount; ++lane) {
-    out[lane] = work_[base + lane];
-  }
-  for (auto lane = handle.componentCount; lane < 4; ++lane) {
-    out[lane] = 0;
-  }
-  return Result::Ok;
-}
-
-auto Instance::valueInt32(const ValueHandle &handle,
-                          std::int32_t &out) const noexcept -> Result {
-  auto values = std::array<double, 4>{};
-  auto status = value(handle, values.data());
-  if (status != Result::Ok) {
-    return status;
-  }
-  auto type = ValueType::None;
-  status = program_->valueType(handle.nodeIndex, type);
-  if (status != Result::Ok) {
-    return status;
-  }
-  if (type != ValueType::Int32 || handle.componentCount != 1) {
-    return Result::InvalidValueType;
-  }
-  return int32FromDouble(values[0], out);
-}
-
-auto Instance::parameter(const ParameterHandle &handle,
-                         double &out) const noexcept -> Result {
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadParameter,
-                                   handle.nodeIndex, profiling_.accessors);
-  if (phase_.load(std::memory_order_acquire) == Phase::Running) {
-    return Result::Busy;
-  }
-  if (program_ == nullptr || handle.programIdentity != program_ ||
-      handle.generation != generation_ ||
-      handle.programGeneration != program_->generation_ ||
-      handle.nodeIndex >= program_->nodeCount_) {
-    return Result::InvalidHandle;
-  }
-  auto node =
-      instruction(program_->bytes_, program_->version_, handle.nodeIndex);
-  auto valid = false;
-  if ((node[16] == kLbCustomParameterOpcode || node[16] == kLbCustomSignalOpcode)) {
-    auto descriptor = program_->bindings_[handle.nodeIndex].descriptor;
-    valid = descriptor != nullptr && handle.inputSlot < node[18] &&
-            handle.component < descriptor->inputWidths[handle.inputSlot];
-  } else {
-    auto opcode = node[16];
-    auto width = node[17];
-    auto laneCount = 0u;
-    if (handle.inputSlot == 0) {
-      if (opcode == kLbEnumValueOpcode) {
-        laneCount = 1;
-      }
-      if (opcode == 1 || (opcode >= 7 && opcode <= 10) ||
-          (opcode >= 3 && opcode <= 6) || (opcode >= 11 && opcode <= 22)) {
-        laneCount = width;
-      } else if (opcode == 29 || opcode == 30 || opcode == 32) {
-        laneCount = 1;
-      } else if (opcode >= 35 && opcode <= 37) {
-        laneCount = width;
-      } else if (opcode == kLbInt32Opcode ||
-                 (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode) ||
-                 opcode == kLbFloatToInt32Opcode || opcode == kLbInt32ToFloatOpcode) {
-        laneCount = 1;
-      }
-    } else if (handle.inputSlot == 1 &&
-               ((opcode >= 3 && opcode <= 6) ||
-                (opcode >= 11 && opcode <= 22) ||
-                (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode))) {
-      laneCount = width;
-    }
-    valid = handle.inputSlot <= 1 && handle.component < laneCount;
-  }
-  if (!valid) {
-    return Result::InvalidHandle;
-  }
-  if ((node[16] == kLbCustomParameterOpcode ||
-                                         node[16] == kLbCustomSignalOpcode)) {
-    out = defaults_ == nullptr
-              ? readDouble(node + 80 + handle.inputSlot * 32 +
-                           handle.component * 8)
-              : defaults_[handle.nodeIndex * 16 + handle.inputSlot * 4 +
-                          handle.component];
-  } else {
-    out =
-        defaults_ == nullptr
-            ? readDouble(node + (handle.inputSlot == 0 ? 32 : 64) +
-                         handle.component * 8)
-            : defaults_[handle.nodeIndex * 16 +
-                        handle.inputSlot * 4 + handle.component];
-  }
-  return Result::Ok;
-}
-
-auto Instance::setParameter(const ParameterHandle &handle,
-                            double value) noexcept -> Result {
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::WriteParameter,
-                                   handle.nodeIndex, profiling_.accessors);
-  if (dispatching_) {
-    return Result::Busy;
-  }
-  if (phase_.load(std::memory_order_acquire) == Phase::Running) {
-    return Result::Busy;
-  }
-  if (program_ == nullptr || defaults_ == nullptr ||
-      handle.programIdentity != program_ || handle.generation != generation_ ||
-      handle.programGeneration != program_->generation_ ||
-      handle.nodeIndex >= program_->nodeCount_) {
-    return Result::InvalidHandle;
-  }
-  if (!std::isfinite(value)) {
-    return Result::NonFinite;
-  }
-  auto node =
-      instruction(program_->bytes_, program_->version_, handle.nodeIndex);
-  if (handle.inputSlot < 4 &&
-      valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
-                      handle.nodeIndex)[2 + handle.inputSlot] ==
-          kLbValueTypeInt32 &&
-      !validInt32(value)) {
-    return Result::InvalidValueType;
-  }
-  if (node[16] == kLbEnumValueOpcode &&
-      (handle.inputSlot != 0 || handle.component != 0 ||
-       std::trunc(value) != value ||
-       value < std::numeric_limits<std::int32_t>::min() ||
-       value > std::numeric_limits<std::int32_t>::max())) {
-    return Result::InvalidValueType;
-  }
-  if ((node[16] == kLbCustomParameterOpcode || node[16] == kLbCustomSignalOpcode)) {
-    auto descriptor = program_->bindings_[handle.nodeIndex].descriptor;
-    if (descriptor == nullptr || handle.inputSlot >= node[18] ||
-        handle.component >= descriptor->inputWidths[handle.inputSlot]) {
-      return Result::InvalidHandle;
-    }
-    if (descriptor->inputIsColor[handle.inputSlot] != 0 &&
-        (value < 0 || (handle.component == 3 && value > 1))) {
-      return Result::InvalidValueType;
-    }
-    defaults_[handle.nodeIndex * 16 + handle.inputSlot * 4 + handle.component] =
-        value;
-  } else {
-    auto opcode = node[16];
-    auto width = node[17];
-    auto laneCount = 0u;
-    if (handle.inputSlot == 0) {
-      if (opcode == kLbEnumValueOpcode) {
-        laneCount = 1;
-      }
-      if (opcode == 1 || (opcode >= 7 && opcode <= 10) ||
-          (opcode >= 3 && opcode <= 6) || (opcode >= 11 && opcode <= 22)) {
-        laneCount = width;
-      } else if (opcode == 29 || opcode == 30 || opcode == 32) {
-        laneCount = 1;
-      } else if (opcode >= 35 && opcode <= 37) {
-        laneCount = width;
-      } else if (opcode == kLbInt32Opcode ||
-                 (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode) ||
-                 opcode == kLbFloatToInt32Opcode || opcode == kLbInt32ToFloatOpcode) {
-        laneCount = 1;
-      }
-    } else if (handle.inputSlot == 1 &&
-               ((opcode >= 3 && opcode <= 6) ||
-                (opcode >= 11 && opcode <= 22) ||
-                (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode))) {
-      laneCount = width;
-    }
-    if (handle.inputSlot > 1 || handle.component >= laneCount) {
-      return Result::InvalidHandle;
-    }
-    {
-      defaults_[handle.nodeIndex * 16 +
-                handle.inputSlot * 4 + handle.component] = value;
-    }
-  }
-  return Result::Ok;
-}
-
-auto Instance::setParameterInt32(const ParameterHandle &handle,
-                                 std::int32_t value) noexcept -> Result {
-  auto currentValue = 0.0;
-  auto status = parameter(handle, currentValue);
-  if (status != Result::Ok) {
-    return status;
-  }
-  if (program_ == nullptr || handle.inputSlot >= 4) {
-    return Result::InvalidValueType;
-  }
-  auto type = valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
-                              handle.nodeIndex)[2 + handle.inputSlot];
-  if (type != kLbValueTypeInt32 && type != kLbValueTypeEnum) {
-    return Result::InvalidValueType;
-  }
-  return setParameter(handle, static_cast<double>(value));
-}
-
-auto Instance::setParameter(const std::uint8_t nodeId[16],
-                            std::uint8_t inputSlot, std::uint8_t component,
-                            double value) noexcept -> Result {
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::WriteParameter,
-                                   kLbNoProfileNode, profiling_.accessors);
-  if (dispatching_) {
-    return Result::Busy;
-  }
-  if (phase_.load(std::memory_order_acquire) == Phase::Running) {
-    return Result::Busy;
-  }
-  if (program_ == nullptr || defaults_ == nullptr || nodeId == nullptr ||
-      inputSlot > 3) {
-    return Result::InvalidArgument;
-  }
-  if (!std::isfinite(value)) {
-    return Result::NonFinite;
-  }
-  for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index) {
-    auto current = instruction(program_->bytes_, program_->version_, index);
-    if (std::memcmp(current, nodeId, 16) != 0) {
-      continue;
-    }
-    auto opcode = current[16];
-    if (valueTypeRecord(program_->bytes_, program_->valueTypeMetadataOffset_,
-                        index)[2 + inputSlot] == kLbValueTypeInt32 &&
-        !validInt32(value)) {
-      return Result::InvalidValueType;
-    }
-    if ((opcode == kLbCustomParameterOpcode || opcode == kLbCustomSignalOpcode)) {
-      if (inputSlot >= current[18] || component >= 4) {
-        return Result::InvalidValueType;
-      }
-      auto descriptor = program_->bindings_[index].descriptor;
-      if (descriptor == nullptr ||
-          component >= descriptor->inputWidths[inputSlot]) {
-        return Result::InvalidValueType;
-      }
-      if (descriptor->inputIsColor[inputSlot] != 0 &&
-          (value < 0 || (component == 3 && value > 1))) {
-        return Result::InvalidValueType;
-      }
-      defaults_[index * 16 + inputSlot * 4 + component] = value;
-      return Result::Ok;
-    }
-    auto width = current[17];
-    auto laneCount = 0u;
-    if (inputSlot == 0) {
-      if (opcode == 1 || (opcode >= 7 && opcode <= 10)) {
-        laneCount = width;
-      } else if ((opcode >= 3 && opcode <= 6) ||
-                 (opcode >= 11 && opcode <= 22)) {
-        laneCount = width;
-      } else if (opcode == 29 || opcode == 30 || opcode == 32) {
-        laneCount = 1;
-      } else if (opcode >= 35 && opcode <= 37) {
-        laneCount = width;
-      } else if (opcode == kLbInt32Opcode ||
-                 (opcode >= kLbInt32AddOpcode && opcode <= kLbInt32DivideOpcode) ||
-                 opcode == kLbFloatToInt32Opcode || opcode == kLbInt32ToFloatOpcode) {
-        laneCount = 1;
-      }
-    } else if ((opcode >= 3 && opcode <= 6) || (opcode >= 11 && opcode <= 22)) {
-      laneCount = width;
-    } else if (inputSlot == 1 && opcode >= kLbInt32AddOpcode &&
-               opcode <= kLbInt32DivideOpcode) {
-      laneCount = 1;
-    }
-    if (component >= laneCount) {
-      return Result::InvalidValueType;
-    }
-    if (opcode >= 26 && opcode <= 28) {
-      auto inputWidth = current[18];
-      if (value < 0 || value >= inputWidth || std::floor(value) != value) {
-        return Result::InvalidValueType;
-      }
-    }
-    if (opcode >= 35 && opcode <= 37 &&
-        (value < 0 || value >= 4 || std::floor(value) != value)) {
-      return Result::InvalidValueType;
-    }
-    if (opcode == 10 && (value < 0 || (component == 3 && value > 1))) {
-      return Result::InvalidValueType;
-    }
-    defaults_[index * 16 + inputSlot * 4 + component] = value;
+    out = {program_, generation_, program_->generation_, index};
     return Result::Ok;
-  }
-  return Result::NodeNotFound;
 }
 
-auto Instance::value(const std::uint8_t nodeId[16], double &out) const noexcept
-    -> Result {
-  auto components = std::array<double, 4>{};
-  auto count = std::uint8_t{};
-  auto status = valueComponents(nodeId, components.data(), count);
-  if (status == Result::Ok) {
-    if (count != 1) {
-      return Result::InvalidValueType;
-    }
-    out = components[0];
-  }
-  return status;
+auto Instance::value(const ValueHandle& handle, double out[4]) const noexcept -> Result
+{
+    auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadValue, handle.nodeIndex, profiling_.accessors);
+    if (out == nullptr) return Result::InvalidArgument;
+    if (program_ == nullptr || handle.programIdentity != program_ || handle.generation != generation_ ||
+        handle.programGeneration != program_->generation_ || handle.nodeIndex >= program_->nodeCount_ ||
+        handle.componentCount == 0 || handle.componentCount > 4)
+        return Result::InvalidHandle;
+    auto node = readNode(program_->bytes_, program_->nodeMapOffset_, handle.nodeIndex);
+    if (node.kind == NodeKind::CustomSignal || node.valueCount == 0) return Result::InvalidHandle;
+    auto record = readValue(program_->bytes_, program_->valuesOffset_, node.firstValue);
+    if (handle.componentCount != vmTypeWords(record.type)) return Result::InvalidHandle;
+    auto status = result();
+    if (status != Result::Ok) return status;
+    auto words = operandPointer(record.offset);
+    for (auto lane = 0u; lane < 4; ++lane)
+        out[lane] = lane < handle.componentCount ? wordToDouble(words[lane], record.type) : 0.0;
+    return Result::Ok;
 }
 
-auto Instance::valueComponents(const std::uint8_t nodeId[16], double out[4],
-                               std::uint8_t &componentCount) const noexcept
-    -> Result {
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadValue,
-                                   kLbNoProfileNode, profiling_.accessors);
-  if (nodeId == nullptr || out == nullptr) {
-    return Result::InvalidArgument;
-  }
-  auto status = result();
-  if (status != Result::Ok) {
-    return status;
-  }
-  for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index) {
-    auto current = instruction(program_->bytes_, program_->version_, index);
-    if (std::memcmp(current, nodeId, 16) == 0) {
-      auto width = current[17];
-      if (current[16] == kLbCustomSignalOpcode) {
+auto Instance::valueInt32(const ValueHandle& handle, std::int32_t& out) const noexcept -> Result
+{
+    auto values = std::array<double, 4>{};
+    auto status = value(handle, values.data());
+    if (status != Result::Ok) return status;
+    auto type = ValueType::None;
+    status = program_->valueType(handle.nodeIndex, type);
+    if (status != Result::Ok) return status;
+    if ((type != ValueType::Int32 && type != ValueType::Enum) || handle.componentCount != 1)
         return Result::InvalidValueType;
-      }
-      for (auto lane = 0u; lane < width; ++lane) {
-        out[lane] = work_[index * 4u + lane];
-      }
-      for (auto lane = width; lane < 4; ++lane) {
-        out[lane] = 0;
-      }
-      componentCount = static_cast<std::uint8_t>(width);
-      return Result::Ok;
-    }
-  }
-  return Result::NodeNotFound;
+    return int32FromDouble(values[0], out);
 }
 
-auto Instance::setUnconnectedParameter(const std::uint8_t nodeId[16],
-                                       std::uint8_t inputSlot,
-                                       std::uint8_t component,
-                                       double value) noexcept -> Result {
-  if (program_ == nullptr || inputSlot > 3) {
-    return Result::InvalidArgument;
-  }
-  auto handle = ParameterHandle{};
-  auto status = bindParameter(nodeId, inputSlot, component, handle);
-  if (status != Result::Ok) {
+auto Instance::parameter(const ParameterHandle& handle, double& out) const noexcept -> Result
+{
+    auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadParameter, handle.nodeIndex, profiling_.accessors);
+    if (phase_.load(std::memory_order_acquire) == Phase::Running) return Result::Busy;
+    if (program_ == nullptr || handle.programIdentity != program_ || handle.generation != generation_ ||
+        handle.programGeneration != program_->generation_ || handle.nodeIndex >= program_->nodeCount_)
+        return Result::InvalidHandle;
+    auto record = std::uint32_t{};
+    if (findParameter(handle.nodeIndex, handle.inputSlot, record) != Result::Ok) return Result::InvalidHandle;
+    auto parameter = readParameter(program_->bytes_, program_->parametersOffset_, record);
+    if (handle.component >= vmTypeWords(parameter.type)) return Result::InvalidHandle;
+    auto offset = std::size_t{parameter.offset} + handle.component;
+    auto word = defaults_ != nullptr        ? reinterpret_cast<const float*>(defaults_)[offset]
+                : constantCopy_ != nullptr ? constantCopy_[offset]
+                                           : loadFloat(program_->bytes_ + program_->constantsOffset_ + offset * 4);
+    out = wordToDouble(word, parameter.type);
+    return Result::Ok;
+}
+
+auto Instance::setParameter(const ParameterHandle& handle, double value) noexcept -> Result
+{
+    auto profileScope = ProfileScope(profiling_, ProfileEvent::WriteParameter, handle.nodeIndex, profiling_.accessors);
+    if (dispatching_ || phase_.load(std::memory_order_acquire) == Phase::Running) return Result::Busy;
+    if (program_ == nullptr || defaults_ == nullptr || handle.programIdentity != program_ ||
+        handle.generation != generation_ || handle.programGeneration != program_->generation_ ||
+        handle.nodeIndex >= program_->nodeCount_)
+        return Result::InvalidHandle;
+    if (!std::isfinite(value)) return Result::NonFinite;
+    auto record = std::uint32_t{};
+    if (findParameter(handle.nodeIndex, handle.inputSlot, record) != Result::Ok) return Result::InvalidHandle;
+    auto parameter = readParameter(program_->bytes_, program_->parametersOffset_, record);
+    if (handle.component >= vmTypeWords(parameter.type)) return Result::InvalidHandle;
+    auto target = reinterpret_cast<float*>(defaults_) + parameter.offset + handle.component;
+    if (parameter.type == kLbTypeInt32)
+    {
+        if (!validInt32(value)) return Result::InvalidValueType;
+        *target = intToWord(static_cast<std::int32_t>(value));
+        return Result::Ok;
+    }
+    if (((parameter.flags & kLbParameterFlagColor) != 0 && (value < 0 || (handle.component == 3 && value > 1))) ||
+        ((parameter.flags & kLbParameterFlagChannel) != 0 &&
+         (value < 0 || value >= 4 || std::floor(value) != value)))
+        return Result::InvalidValueType;
+    auto word = static_cast<float>(value);
+    if (!std::isfinite(word)) return Result::NonFinite;
+    *target = word;
+    return Result::Ok;
+}
+
+auto Instance::setParameterInt32(const ParameterHandle& handle, std::int32_t value) noexcept -> Result
+{
+    auto currentValue = 0.0;
+    auto status = parameter(handle, currentValue);
+    if (status != Result::Ok) return status;
+    auto record = std::uint32_t{};
+    if (findParameter(handle.nodeIndex, handle.inputSlot, record) != Result::Ok) return Result::InvalidValueType;
+    if (readParameter(program_->bytes_, program_->parametersOffset_, record).type != kLbTypeInt32)
+        return Result::InvalidValueType;
+    return setParameter(handle, static_cast<double>(value));
+}
+
+auto Instance::setParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot, std::uint8_t component,
+                            double value) noexcept -> Result
+{
+    auto profileScope = ProfileScope(profiling_, ProfileEvent::WriteParameter, kLbNoProfileNode, profiling_.accessors);
+    if (dispatching_ || phase_.load(std::memory_order_acquire) == Phase::Running) return Result::Busy;
+    if (program_ == nullptr || defaults_ == nullptr || nodeId == nullptr || inputSlot >= kLbCustomMaxInputs)
+        return Result::InvalidArgument;
+    if (!std::isfinite(value)) return Result::NonFinite;
+    auto handle = ParameterHandle{};
+    auto status = bindParameter(nodeId, inputSlot, component, handle);
+    if (status != Result::Ok) return status;
+    status = setParameter(handle, value);
+    return status == Result::InvalidHandle ? Result::InvalidValueType : status;
+}
+
+auto Instance::value(const std::uint8_t nodeId[16], double& out) const noexcept -> Result
+{
+    auto components = std::array<double, 4>{};
+    auto count = std::uint8_t{};
+    auto status = valueComponents(nodeId, components.data(), count);
+    if (status == Result::Ok)
+    {
+        if (count != 1) return Result::InvalidValueType;
+        out = components[0];
+    }
     return status;
-  }
-  auto current =
-      instruction(program_->bytes_, program_->version_, handle.nodeIndex);
-  auto offset =
-      (current[16] == kLbCustomParameterOpcode ||
-                                    current[16] == kLbCustomSignalOpcode)
-          ? 48 + inputSlot * 8
-          : 24 + inputSlot * 4;
-  if (read32(current + offset) != kLbNoInput) {
-    return Result::InvalidValueType;
-  }
-  return setParameter(handle, value);
+}
+
+auto Instance::valueComponents(const std::uint8_t nodeId[16], double out[4], std::uint8_t& componentCount) const noexcept
+    -> Result
+{
+    auto words = std::array<float, 16>{};
+    auto type = std::uint8_t{};
+    auto count = std::uint8_t{};
+    auto status = valueWords(nodeId, 0, type, words.data(), count);
+    if (status != Result::Ok) return status;
+    if (count > 4) return Result::InvalidValueType;
+    for (auto lane = 0u; lane < 4; ++lane) out[lane] = lane < count ? wordToDouble(words[lane], type) : 0.0;
+    componentCount = count;
+    return Result::Ok;
+}
+
+auto Instance::valueWords(const std::uint8_t nodeId[16], std::uint8_t port, std::uint8_t& vmType, float out[16],
+                          std::uint8_t& wordCount) const noexcept -> Result
+{
+    auto profileScope = ProfileScope(profiling_, ProfileEvent::ReadValue, kLbNoProfileNode, profiling_.accessors);
+    if (nodeId == nullptr || out == nullptr) return Result::InvalidArgument;
+    auto status = result();
+    if (status != Result::Ok) return status;
+    auto index = std::uint32_t{};
+    if (!findNodeIndex(program_->bytes_, program_->nodeIdsOffset_, program_->nodeCount_, nodeId, index))
+        return Result::NodeNotFound;
+    auto node = readNode(program_->bytes_, program_->nodeMapOffset_, index);
+    if (node.kind == NodeKind::CustomSignal || port >= node.valueCount) return Result::InvalidValueType;
+    auto record = readValue(program_->bytes_, program_->valuesOffset_, node.firstValue + port);
+    vmType = record.type;
+    wordCount = static_cast<std::uint8_t>(vmTypeWords(record.type));
+    std::memcpy(out, operandPointer(record.offset), std::size_t{wordCount} * sizeof(float));
+    return Result::Ok;
+}
+
+auto Instance::setUnconnectedParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot, std::uint8_t component,
+                                       double value) noexcept -> Result
+{
+    if (program_ == nullptr || inputSlot >= kLbCustomMaxInputs) return Result::InvalidArgument;
+    auto handle = ParameterHandle{};
+    auto status = bindParameter(nodeId, inputSlot, component, handle);
+    if (status != Result::Ok) return status;
+    auto record = std::uint32_t{};
+    if (findParameter(handle.nodeIndex, inputSlot, record) != Result::Ok) return Result::InvalidValueType;
+    if ((readParameter(program_->bytes_, program_->parametersOffset_, record).flags & kLbParameterFlagConnected) != 0)
+        return Result::InvalidValueType;
+    return setParameter(handle, value);
 }
 } // namespace liberafx

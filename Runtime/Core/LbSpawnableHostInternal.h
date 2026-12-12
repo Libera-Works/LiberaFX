@@ -30,8 +30,7 @@ inline auto nextHostGeneration(std::uint64_t& out) noexcept -> Result {
   out=next;
   return Result::Ok;
 }
-inline constexpr auto kLbBytecodeHeaderBytes = std::size_t{16};
-inline constexpr auto kLbCustomInstructionBytes = std::size_t{256};
+inline constexpr auto kLbBytecodeHeaderBytes = std::size_t{32};
 
 inline auto isNonzero(const std::uint8_t id[16]) noexcept -> bool {
   for (auto index = 0u; index < 16; ++index) {
@@ -155,6 +154,10 @@ auto loadProgram(const std::vector<std::uint8_t> &bytes,
 auto findSignalType(const std::vector<std::uint8_t> &bytes,
                     const std::uint8_t nodeId[16],
                     std::array<std::uint8_t, 16> &typeId) noexcept -> Result;
+// Custom Signal nodes with this id: how many, and the type id and input count of the last one.
+auto findSignalNodes(const std::vector<std::uint8_t> &bytes, const std::uint8_t nodeId[16],
+                     std::array<std::uint8_t, 16> &typeId, std::uint8_t &inputCount,
+                     std::size_t &matches) noexcept -> Result;
 auto enqueueSpawn(CustomNodeInvocation &call) noexcept -> Result;
 auto dispatchTemplateSignal(CustomNodeInvocation &call) noexcept -> Result;
 auto dispatchCpuParticleSignal(CustomNodeInvocation &call) noexcept -> Result;

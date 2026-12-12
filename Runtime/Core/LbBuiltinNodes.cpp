@@ -31,12 +31,10 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         };
 
         append(builtin_node_detail::arithmeticNodeDescriptors());
-        append(builtin_node_detail::matrixNodeDescriptors());
         append(builtin_node_detail::signalNodeDescriptors());
         append(builtin_node_detail::lifetimeNodeDescriptors());
         append(builtin_node_detail::hostTimeNodeDescriptors());
         nodes[offset++] = makeDelayDescriptor();
-        append(builtin_node_detail::orderedMatrixNodeDescriptors());
         append(builtin_node_detail::forceNodeDescriptors());
         append(builtin_node_detail::phaseNodeDescriptors());
         using namespace scalar_node_detail;

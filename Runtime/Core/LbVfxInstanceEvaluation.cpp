@@ -1,663 +1,484 @@
-#include "LbVfxRuntimeValueInternal.h"
+// The typed interpreter (#144): a switch over table operations and system instructions.
+#include "LbVfxRuntimeInternal.h"
 
-namespace liberafx {
+#include "liberafx/LbVmReference.h"
+
+namespace liberafx::vfx_evaluation_detail
+{
 using namespace vfx_runtime_detail;
-auto Instance::isBranchActive(std::uint32_t guardId) const noexcept -> bool {
-  if (program_ == nullptr || guardId == kLbNoInput) {
+using vm::LbVmOp;
+
+inline auto finite(const float* values, unsigned count) noexcept -> bool
+{
+    for (auto index = 0u; index < count; ++index)
+    {
+        if (!std::isfinite(values[index])) return false;
+    }
     return true;
-  }
-  auto chain = std::array<std::uint32_t, 64>{};
-  auto depth = std::size_t{0};
-  auto currentGuard = guardId;
-  while (currentGuard != kLbNoInput) {
-    if (depth == chain.size() || currentGuard >= program_->branchGuardCount_) {
-      return false;
-    }
-    chain[depth++] = currentGuard;
-    auto record = program_->bytes_ + program_->enumGuardRecordsOffset_ +
-                  std::size_t{currentGuard} * kLbEnumGuardRecordSize;
-    currentGuard = read32(record + 20);
-  }
-  while (depth != 0) {
-    auto record = program_->bytes_ + program_->enumGuardRecordsOffset_ +
-                  std::size_t{chain[--depth]} * kLbEnumGuardRecordSize;
-    auto selector = read32(record);
-    auto selected = work_[selector * 4];
-    auto isInteger = std::isfinite(selected) &&
-                     std::trunc(selected) == selected &&
-                     selected >= std::numeric_limits<std::int32_t>::min() &&
-                     selected <= std::numeric_limits<std::int32_t>::max();
-    auto selectedValue = isInteger ? static_cast<std::int32_t>(selected) : 0;
-    auto matched = false;
-    auto caseCount = read16(record + 28);
-    auto valuesOffset = read32(record + 32);
-    for (auto index = 0u; index < caseCount; ++index) {
-      matched =
-          matched ||
-          (isInteger &&
-           readI32(program_->bytes_ + program_->enumBranchMetadataOffset_ +
-                   valuesOffset + std::size_t{index} * 4) == selectedValue);
-    }
-    if ((read32(record + 24) & 1u) != 0) {
-      auto excluded = false;
-      auto excludedCount = read16(record + 30);
-      auto excludedOffset = read32(record + 36);
-      for (auto index = 0u; index < excludedCount; ++index) {
-        excluded =
-            excluded ||
-            (isInteger &&
-             readI32(program_->bytes_ + program_->enumBranchMetadataOffset_ +
-                     excludedOffset + std::size_t{index} * 4) == selectedValue);
-      }
-      matched = matched || !excluded;
-    }
-    if (!matched) {
-      return false;
-    }
-  }
-  return true;
 }
 
-auto Instance::updateBranchClocks(std::uint32_t guardId, bool &active) noexcept
-    -> Result {
-  active = true;
-  if (program_ == nullptr || guardId == kLbNoInput) {
+enum class Arith
+{
+    Add,
+    Subtract,
+    Multiply,
+    Divide
+};
+
+// Lane counts are compile-time constants; bWidth is 1 for the scalar forms (F2F1 ...).
+template <Arith op, unsigned width, unsigned bWidth>
+inline auto arithmetic(float* out, const float* a, const float* b) noexcept -> Result
+{
+    if constexpr (op == Arith::Divide)
+    {
+        for (auto lane = 0u; lane < bWidth; ++lane)
+        {
+            if (b[lane] == 0.0f) return Result::DivideByZero;
+        }
+    }
+    float result[width];
+    for (auto lane = 0u; lane < width; ++lane)
+    {
+        const auto x = a[lane];
+        const auto y = b[bWidth == 1 ? 0 : lane];
+        if constexpr (op == Arith::Add) result[lane] = x + y;
+        if constexpr (op == Arith::Subtract) result[lane] = x - y;
+        if constexpr (op == Arith::Multiply) result[lane] = x * y;
+        if constexpr (op == Arith::Divide) result[lane] = x / y;
+    }
+    if (!finite(result, width)) return Result::NonFinite;
+    for (auto lane = 0u; lane < width; ++lane) out[lane] = result[lane];
     return Result::Ok;
-  }
-  auto chain = std::array<std::uint32_t, 64>{};
-  auto depth = std::size_t{0};
-  auto currentGuard = guardId;
-  while (currentGuard != kLbNoInput) {
-    if (depth == chain.size() || currentGuard >= program_->branchGuardCount_) {
-      return Result::InvalidBinary;
-    }
-    chain[depth++] = currentGuard;
-    auto record = program_->bytes_ + program_->enumGuardRecordsOffset_ +
-                  std::size_t{currentGuard} * kLbEnumGuardRecordSize;
-    currentGuard = read32(record + 20);
-  }
-  auto globalTime = evaluatedTimeContext_ ? effectTime_ : time_;
-  while (depth != 0) {
-    auto guardIndex = chain[--depth];
-    auto record = program_->bytes_ + program_->enumGuardRecordsOffset_ +
-                  std::size_t{guardIndex} * kLbEnumGuardRecordSize;
-    auto selector = read32(record);
-    auto selected = work_[selector * 4];
-    auto isInteger = std::isfinite(selected) &&
-                     std::trunc(selected) == selected &&
-                     selected >= std::numeric_limits<std::int32_t>::min() &&
-                     selected <= std::numeric_limits<std::int32_t>::max();
-    auto selectedValue = isInteger ? static_cast<std::int32_t>(selected) : 0;
-    auto matched = false;
-    auto caseCount = read16(record + 28);
-    auto valuesOffset = read32(record + 32);
-    for (auto index = 0u; index < caseCount; ++index) {
-      matched =
-          matched ||
-          (isInteger &&
-           readI32(program_->bytes_ + program_->enumBranchMetadataOffset_ +
-                   valuesOffset + std::size_t{index} * 4) == selectedValue);
-    }
-    if ((read32(record + 24) & 1u) != 0) {
-      auto excluded = false;
-      auto excludedCount = read16(record + 30);
-      auto excludedOffset = read32(record + 36);
-      for (auto index = 0u; index < excludedCount; ++index) {
-        excluded =
-            excluded ||
-            (isInteger &&
-             readI32(program_->bytes_ + program_->enumBranchMetadataOffset_ +
-                     excludedOffset + std::size_t{index} * 4) == selectedValue);
-      }
-      matched = matched || !excluded;
-    }
-    active = active && matched;
-    auto clock = reinterpret_cast<std::uint8_t *>(work_) +
-                 program_->branchClockOffset_ + std::size_t{guardIndex} * 24;
-    auto localTime = readDouble(clock);
-    auto lastGlobalTime = readDouble(clock + 8);
-    auto lastSerial = read64(clock + 16);
-    if (lastSerial != updateSerial_) {
-      auto delta = evaluatedTimeContext_ ? frameDelta_
-                                         : (globalTime >= lastGlobalTime
-                                                ? globalTime - lastGlobalTime
-                                                : 0.0);
-      if (lastSerial == 0) {
-        delta = 0;
-      }
-      if (active && delta > 0) {
-        localTime += delta;
-      }
-      if (!std::isfinite(localTime)) {
-        return Result::NonFinite;
-      }
-      writeDouble(clock, localTime);
-      writeDouble(clock + 8, globalTime);
-      write64(clock + 16, updateSerial_);
-    }
-  }
-  return Result::Ok;
 }
 
-auto Instance::evaluate(bool pureRefresh, const bool *dirty) noexcept
-    -> Result {
-  auto profileScope = ProfileScope(profiling_, ProfileEvent::Evaluate);
-  if (pureRefresh && dirty == nullptr) {
-    return Result::InvalidArgument;
-  }
-  if (!pureRefresh && ++updateSerial_ == 0) {
-    updateSerial_ = 1;
-    for (auto index = 0u; index < program_->branchGuardCount_; ++index) {
-      auto clock = reinterpret_cast<std::uint8_t *>(work_) +
-                   program_->branchClockOffset_ + std::size_t{index} * 24;
-      write64(clock + 16, 0);
+template <unsigned words> inline void move(float* out, const float* a) noexcept
+{
+    std::memcpy(out, a, words * sizeof(float));
+}
+
+inline auto integer(LbVmOp op, float* out, const float* a, const float* b) noexcept -> Result
+{
+    const auto x = std::int64_t{wordToInt(a[0])};
+    const auto y = std::int64_t{wordToInt(b[0])};
+    auto result = std::int64_t{};
+    switch (op)
+    {
+    case LbVmOp::AddI32: result = x + y; break;
+    case LbVmOp::SubtractI32: result = x - y; break;
+    case LbVmOp::MultiplyI32: result = x * y; break;
+    default:
+        if (y == 0) return Result::DivideByZero;
+        result = x / y;
+        break;
     }
-  }
-  if (!pureRefresh) {
-    pendingEvaluationSerial_ = evaluationSerial_ + 1;
-    auto eventMasks = reinterpret_cast<std::uint8_t *>(work_) +
-                      program_->logicalEventMaskOffset_;
-    std::memset(eventMasks, 0,
-                std::size_t{program_->nodeCount_} * sizeof(std::uint64_t));
-  }
-  for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index) {
-    auto current = instruction(program_->bytes_, program_->version_, index);
-    auto opcode = current[16];
-    if (pureRefresh) {
-      if (!dirty[index] || opcode == kLbCustomSignalOpcode ||
-          opcode == kLbLogicalEventSignalOpcode) {
-        continue;
-      }
+    if (result < std::numeric_limits<std::int32_t>::min() || result > std::numeric_limits<std::int32_t>::max())
+        return Result::ArithmeticOverflow;
+    out[0] = intToWord(static_cast<std::int32_t>(result));
+    return Result::Ok;
+}
+
+// Every other table operation goes through the reference kernels (matrices, quaternions, deterministic
+// functions), through a scratch record so a destination never aliases its sources mid-write.
+inline auto reference(LbVmOp op, const float* const* inputs, float* out) noexcept -> Result
+{
+    const auto& info = vm::kLbVmOperations[static_cast<std::uint16_t>(op)];
+    alignas(16) float scratch[32];
+    if (!vm::evaluateReference(op, inputs, scratch)) return Result::InvalidValueType;
+    for (auto output = 0u; output < info.outputCount; ++output)
+    {
+        if (info.outputs[output] == vm::LbVmType::Int32) continue;
+        if (!finite(scratch + info.outputOffsets[output],
+                    vmTypeWords(static_cast<std::uint8_t>(info.outputs[output]))))
+            return Result::NonFinite;
     }
-    auto guardId = branchGuard(current, program_->version_);
-    if (guardId != kLbNoInput) {
-      if (pureRefresh) {
-        if (!isBranchActive(guardId)) {
-          continue;
-        }
-      } else {
-        auto active = false;
-        auto clockStatus = updateBranchClocks(guardId, active);
-        if (clockStatus != Result::Ok) {
-          return clockStatus;
-        }
-        if (!active) {
-          continue;
-        }
-      }
+    std::memcpy(out, scratch, std::size_t{info.resultWords} * sizeof(float));
+    return Result::Ok;
+}
+
+// Executes one table operation; operands[0] is the destination, the sources follow.
+inline auto execute(std::uint16_t opcode, const std::uint32_t* operands, float* values,
+                    const float* constants) noexcept -> Result
+{
+    auto source = [&](unsigned index) noexcept -> const float* {
+        const auto operand = operands[1 + index];
+        return (operand & kLbConstantBit) != 0 ? constants + (operand & ~kLbConstantBit) : values + operand;
+    };
+    auto out = values + operands[0];
+    const auto op = static_cast<LbVmOp>(opcode);
+    switch (op)
+    {
+    case LbVmOp::AddF1: return arithmetic<Arith::Add, 1, 1>(out, source(0), source(1));
+    case LbVmOp::AddF2: return arithmetic<Arith::Add, 2, 2>(out, source(0), source(1));
+    case LbVmOp::AddF3: return arithmetic<Arith::Add, 3, 3>(out, source(0), source(1));
+    case LbVmOp::AddF4: return arithmetic<Arith::Add, 4, 4>(out, source(0), source(1));
+    case LbVmOp::SubtractF1: return arithmetic<Arith::Subtract, 1, 1>(out, source(0), source(1));
+    case LbVmOp::SubtractF2: return arithmetic<Arith::Subtract, 2, 2>(out, source(0), source(1));
+    case LbVmOp::SubtractF3: return arithmetic<Arith::Subtract, 3, 3>(out, source(0), source(1));
+    case LbVmOp::SubtractF4: return arithmetic<Arith::Subtract, 4, 4>(out, source(0), source(1));
+    case LbVmOp::MultiplyF1: return arithmetic<Arith::Multiply, 1, 1>(out, source(0), source(1));
+    case LbVmOp::MultiplyF2: return arithmetic<Arith::Multiply, 2, 2>(out, source(0), source(1));
+    case LbVmOp::MultiplyF3: return arithmetic<Arith::Multiply, 3, 3>(out, source(0), source(1));
+    case LbVmOp::MultiplyF4: return arithmetic<Arith::Multiply, 4, 4>(out, source(0), source(1));
+    case LbVmOp::MultiplyF2F1: return arithmetic<Arith::Multiply, 2, 1>(out, source(0), source(1));
+    case LbVmOp::MultiplyF3F1: return arithmetic<Arith::Multiply, 3, 1>(out, source(0), source(1));
+    case LbVmOp::MultiplyF4F1: return arithmetic<Arith::Multiply, 4, 1>(out, source(0), source(1));
+    case LbVmOp::DivideF1: return arithmetic<Arith::Divide, 1, 1>(out, source(0), source(1));
+    case LbVmOp::DivideF2: return arithmetic<Arith::Divide, 2, 2>(out, source(0), source(1));
+    case LbVmOp::DivideF3: return arithmetic<Arith::Divide, 3, 3>(out, source(0), source(1));
+    case LbVmOp::DivideF4: return arithmetic<Arith::Divide, 4, 4>(out, source(0), source(1));
+    case LbVmOp::DivideF2F1: return arithmetic<Arith::Divide, 2, 1>(out, source(0), source(1));
+    case LbVmOp::DivideF3F1: return arithmetic<Arith::Divide, 3, 1>(out, source(0), source(1));
+    case LbVmOp::DivideF4F1: return arithmetic<Arith::Divide, 4, 1>(out, source(0), source(1));
+    case LbVmOp::AddI32:
+    case LbVmOp::SubtractI32:
+    case LbVmOp::MultiplyI32:
+    case LbVmOp::DivideI32: return integer(op, out, source(0), source(1));
+    case LbVmOp::MoveF1:
+    case LbVmOp::MoveI32: out[0] = source(0)[0]; return Result::Ok;
+    case LbVmOp::MoveF2: move<2>(out, source(0)); return Result::Ok;
+    case LbVmOp::MoveF3: move<3>(out, source(0)); return Result::Ok;
+    case LbVmOp::MoveF4: move<4>(out, source(0)); return Result::Ok;
+    case LbVmOp::MoveM33: move<9>(out, source(0)); return Result::Ok;
+    case LbVmOp::MoveM34: move<12>(out, source(0)); return Result::Ok;
+    case LbVmOp::MoveM44: move<16>(out, source(0)); return Result::Ok;
+    case LbVmOp::BroadcastF2: out[0] = out[1] = source(0)[0]; return Result::Ok;
+    case LbVmOp::BroadcastF3: out[0] = out[1] = out[2] = source(0)[0]; return Result::Ok;
+    case LbVmOp::BroadcastF4: out[0] = out[1] = out[2] = out[3] = source(0)[0]; return Result::Ok;
+    case LbVmOp::ExtendF2F3: move<2>(out, source(0)); out[2] = source(1)[0]; return Result::Ok;
+    case LbVmOp::ExtendF2F4: move<2>(out, source(0)); out[2] = out[3] = source(1)[0]; return Result::Ok;
+    case LbVmOp::ExtendF3F4: move<3>(out, source(0)); out[3] = source(1)[0]; return Result::Ok;
+    case LbVmOp::TruncateF3F2:
+    case LbVmOp::TruncateF4F2: move<2>(out, source(0)); return Result::Ok;
+    case LbVmOp::TruncateF4F3: move<3>(out, source(0)); return Result::Ok;
+    case LbVmOp::FloatToInt32:
+    {
+        const auto value = source(0)[0];
+        if (!std::isfinite(value)) return Result::NonFinite;
+        const auto truncated = std::trunc(value);
+        if (truncated < -2147483648.0f || truncated >= 2147483648.0f) return Result::ArithmeticOverflow;
+        out[0] = intToWord(static_cast<std::int32_t>(truncated));
+        return Result::Ok;
     }
-    if (opcode != kLbCustomParameterOpcode && opcode != kLbCustomSignalOpcode &&
-        opcode != kLbLogicalEventSignalOpcode && opcode != kLbEnumSelectOpcode) {
-      auto debugStatus = beforeDebugNode(index);
-      if (debugStatus != Result::Ok) {
-        return debugStatus;
-      }
+    case LbVmOp::Int32ToFloat: out[0] = static_cast<float>(wordToInt(source(0)[0])); return Result::Ok;
+    case LbVmOp::ComposeMatrixM34:
+        move<4>(out, source(0));
+        move<4>(out + 4, source(1));
+        move<4>(out + 8, source(2));
+        return finite(out, 12) ? Result::Ok : Result::NonFinite;
+    case LbVmOp::ComposeMatrixM44:
+        move<4>(out, source(0));
+        move<4>(out + 4, source(1));
+        move<4>(out + 8, source(2));
+        move<4>(out + 12, source(3));
+        return finite(out, 16) ? Result::Ok : Result::NonFinite;
+    default:
+    {
+        if (opcode == 0 || opcode >= vm::kLbVmOpCount) return Result::UnsupportedBinary;
+        const auto& info = vm::kLbVmOperations[opcode];
+        const float* inputs[vm::kLbVmMaxInputs]{};
+        for (auto input = 0u; input < info.inputCount; ++input) inputs[input] = source(input);
+        return reference(op, inputs, out);
     }
-    auto nodeScope =
-        ProfileScope(profiling_, ProfileEvent::Node, index,
-                     profiling_.nodes && opcode != kLbCustomSignalOpcode);
-    if ((opcode == kLbCustomParameterOpcode || opcode == kLbCustomSignalOpcode)) {
-      if (opcode == kLbCustomSignalOpcode) {
-        continue;
-      }
-      auto descriptor = program_->bindings_[index].descriptor;
-      if (descriptor == nullptr) {
-        return Result::UnknownCustomNode;
-      }
-      if (pureRefresh && !isLatePureBuiltin(descriptor)) {
-        return Result::UnsupportedBinary;
-      }
-      alignas(kLbCustomWorkAlignment) auto inputs =
-          std::array<double, kLbCustomMaxPorts * 4>{};
-      auto inputWidths = std::array<std::uint8_t, kLbCustomMaxPorts>{};
-      alignas(kLbCustomWorkAlignment) auto constants =
-          std::array<double, kLbCustomMaxPorts * 4>{};
-      for (auto input = 0u; input < current[18]; ++input) {
-        auto inputRecord = current + 48 + input * 8;
-        auto sourceIndex = read32(inputRecord);
-        inputWidths[input] = descriptor->inputWidths[input];
-        for (auto lane = 0u; lane < descriptor->inputWidths[input]; ++lane) {
-          constants[input * 4 + lane] =
-              defaults_ == nullptr
-                  ? readDouble(current + 80 + input * 32 + lane * 8)
-                  : defaults_[index * 16 + input * 4 + lane];
-          inputs[input * 4 + lane] =
-              sourceIndex == kLbNoInput
-                  ? constants[input * 4 + lane]
-                  : work_[sourceIndex * 4 + inputRecord[5] + lane];
-        }
-      }
-      auto state = reinterpret_cast<std::uint8_t *>(work_) +
-                   stateOffset(program_->bindings_, index);
-      auto invocation = CustomNodeInvocation{inputs.data(),
-                                             current[18],
-                                             inputWidths.data(),
-                                             work_ + index * 4,
-                                             current[17],
-                                             constants.data(),
-                                             std::size_t{current[18]} * 4,
-                                             state,
-                                             descriptor->stateBytes,
-                                             time_,
-                                             0xff,
-                                             descriptor->context,
-                                             effectTime_,
-                                             frameDelta_,
-                                             evaluatedTimeContext_};
-      invocation.realEffectTime = realEffectTime_;
-      invocation.realInstanceAge = realInstanceAge_;
-      invocation.realFrameDelta = realFrameDelta_;
-      invocation.quality = &quality_;
-      invocation.pointSetCounts = pointSetCounts_;
-      invocation.pointSetCountSize = pointSetCountSize_;
-      auto debugStatus =
-          debugResolvedInputs(index, time_, inputs.data(), inputWidths.data(),
-                              descriptor->inputIsColor);
-      if (debugStatus != Result::Ok) {
-        return debugStatus;
-      }
-      auto status = descriptor->function(invocation);
-      if (status != Result::Ok) {
-        return status;
-      }
-      for (auto lane = 0u; lane < current[17]; ++lane) {
-        if (!std::isfinite(work_[index * 4 + lane])) {
-          return Result::NonFinite;
-        }
-      }
-      continue;
     }
-    if (opcode == kLbLogicalEventSignalOpcode) {
-      if (pureRefresh) {
-        continue;
-      }
-      auto descriptor = program_->bindings_[index].logicalDescriptor;
-      if (descriptor == nullptr || descriptor->update == nullptr) {
-        return Result::UnknownCustomNode;
-      }
-      auto record = static_cast<const std::uint8_t *>(nullptr);
-      for (auto logicalIndex = 0u;
-           logicalIndex < program_->logicalInstructionCount_; ++logicalIndex) {
-        auto candidate =
-            program_->bytes_ + program_->logicalInstructionRecordsOffset_ +
-            std::size_t{logicalIndex} * kLbLogicalInstructionRecordSize;
-        if (read32(candidate) == index) {
-          record = candidate;
-          break;
-        }
-      }
-      if (record == nullptr) {
-        return Result::InvalidBinary;
-      }
-      alignas(kLbCustomWorkAlignment) auto inputs =
-          std::array<double, kLbCustomMaxPorts * 4>{};
-      auto inputWidths = std::array<std::uint8_t, kLbCustomMaxPorts>{};
-      for (auto input = 0u; input < current[18]; ++input) {
-        auto inputRecord = current + 48 + input * 8;
-        auto sourceIndex = read32(inputRecord);
-        inputWidths[input] = descriptor->inputWidths[input];
-        for (auto lane = 0u; lane < descriptor->inputWidths[input]; ++lane) {
-          auto defaultValue =
-              defaults_ == nullptr
-                  ? readDouble(current + 80 + input * 32 + lane * 8)
-                  : defaults_[index * 16 + input * 4 + lane];
-          inputs[input * 4 + lane] =
-              sourceIndex == kLbNoInput
-                  ? defaultValue
-                  : work_[sourceIndex * 4 + inputRecord[5] + lane];
-        }
-      }
-      auto state = reinterpret_cast<std::uint8_t *>(work_) +
-                   stateOffset(program_->bindings_, index);
-      auto invocation = LogicalNodeInvocation{inputs.data(),
-                                              current[18],
-                                              inputWidths.data(),
-                                              work_ + index * 4,
-                                              current[17],
-                                              state,
-                                              descriptor->stateBytes,
-                                              read32(record + 24),
-                                              pendingEvaluationSerial_,
-                                              0xff,
-                                              0,
-                                              time_};
-      invocation.stepTime = evaluatedTimeContext_ ? effectTime_ : time_;
-      auto debugStatus =
-          debugResolvedInputs(index, time_, inputs.data(), inputWidths.data());
-      if (debugStatus != Result::Ok) {
-        return debugStatus;
-      }
-      auto status = descriptor->update(invocation);
-      if (status != Result::Ok) {
-        return status;
-      }
-      auto validBranches =
-          descriptor->signalBranchCount == 0
-              ? std::uint64_t{0}
-              : (std::uint64_t{1} << descriptor->signalBranchCount) - 1;
-      if ((invocation.emittedBranches & ~validBranches) != 0) {
-        return Result::InvalidValueType;
-      }
-      for (auto lane = 0u; lane < descriptor->outputWidth; ++lane) {
-        if (!std::isfinite(work_[index * 4 + lane])) {
-          return Result::NonFinite;
-        }
-      }
-      auto eventMasks = reinterpret_cast<std::uint8_t *>(work_) +
-                        program_->logicalEventMaskOffset_;
-      write64(eventMasks + std::size_t{index} * sizeof(std::uint64_t),
-              invocation.emittedBranches);
-      continue;
+}
+} // namespace liberafx::vfx_evaluation_detail
+
+namespace liberafx
+{
+using namespace vfx_runtime_detail;
+using namespace vfx_evaluation_detail;
+
+auto Instance::constantBase() const noexcept -> const float*
+{
+    if (defaults_ != nullptr) return reinterpret_cast<const float*>(defaults_);
+    if (constantCopy_ != nullptr) return constantCopy_;
+    return reinterpret_cast<const float*>(program_->bytes_ + program_->constantsOffset_);
+}
+
+auto Instance::mutableConstants() const noexcept -> float*
+{
+    return defaults_ != nullptr ? reinterpret_cast<float*>(defaults_) : nullptr;
+}
+
+auto Instance::isBranchActive(std::uint32_t guardId) const noexcept -> bool
+{
+    if (program_ == nullptr || guardId == kLbNoInput) return true;
+    auto chain = std::array<std::uint32_t, 64>{};
+    auto depth = std::size_t{0};
+    for (auto current = guardId; current != kLbNoInput;)
+    {
+        if (depth == chain.size() || current >= program_->branchGuardCount_) return false;
+        chain[depth++] = current;
+        current = read32(program_->bytes_ + program_->enumGuardRecordsOffset_ +
+                         std::size_t{current} * kLbEnumGuardRecordSize + 20);
     }
-    if (opcode == kLbCurrentPhaseOpcode || opcode == kLbPhaseTimeOpcode) {
-      if (time_ < phaseStartTime_) {
-        return Result::InvalidArgument;
-      }
-      work_[index * 4] = opcode == kLbCurrentPhaseOpcode
-                             ? static_cast<double>(currentPhase_)
-                             : time_ - phaseStartTime_;
-      continue;
+    while (depth != 0)
+    {
+        if (!guardMatches(chain[--depth])) return false;
     }
-    if (opcode == kLbEnumValueOpcode) {
-      auto sourceIndex = read32(current + 24);
-      auto enumValue = sourceIndex == kLbNoInput
-                           ? (defaults_ == nullptr ? readDouble(current + 32)
-                                                   : defaults_[index * 16])
-                           : work_[sourceIndex * 4 + current[21]];
-      if (!std::isfinite(enumValue) || std::trunc(enumValue) != enumValue ||
-          enumValue < std::numeric_limits<std::int32_t>::min() ||
-          enumValue > std::numeric_limits<std::int32_t>::max()) {
-        return Result::InvalidValueType;
-      }
-      work_[index * 4] = enumValue;
-      continue;
+    return true;
+}
+
+auto Instance::updateBranchClocks(std::uint32_t guardId, bool& active) noexcept -> Result
+{
+    active = true;
+    if (program_ == nullptr || guardId == kLbNoInput) return Result::Ok;
+    auto chain = std::array<std::uint32_t, 64>{};
+    auto depth = std::size_t{0};
+    for (auto current = guardId; current != kLbNoInput;)
+    {
+        if (depth == chain.size() || current >= program_->branchGuardCount_) return Result::InvalidBinary;
+        chain[depth++] = current;
+        current = read32(program_->bytes_ + program_->enumGuardRecordsOffset_ +
+                         std::size_t{current} * kLbEnumGuardRecordSize + 20);
     }
-    if (opcode == kLbEnumSelectOpcode) {
-      auto selectRecord = static_cast<const std::uint8_t *>(nullptr);
-      for (auto selectIndex = 0u; selectIndex < program_->enumSelectCount_;
-           ++selectIndex) {
+    auto globalTime = evaluatedTimeContext_ ? effectTime_ : time_;
+    while (depth != 0)
+    {
+        auto guardIndex = chain[--depth];
+        active = active && guardMatches(guardIndex);
+        auto clock = reinterpret_cast<std::uint8_t*>(work_) + program_->branchClockOffset_ + std::size_t{guardIndex} * 24;
+        auto localTime = readDouble(clock);
+        auto lastGlobalTime = readDouble(clock + 8);
+        auto lastSerial = read64(clock + 16);
+        if (lastSerial != updateSerial_)
+        {
+            auto delta = evaluatedTimeContext_ ? frameDelta_
+                         : (globalTime >= lastGlobalTime ? globalTime - lastGlobalTime : 0.0);
+            if (lastSerial == 0) delta = 0;
+            if (active && delta > 0) localTime += delta;
+            if (!std::isfinite(localTime)) return Result::NonFinite;
+            writeDouble(clock, localTime);
+            writeDouble(clock + 8, globalTime);
+            write64(clock + 16, updateSerial_);
+        }
+    }
+    return Result::Ok;
+}
+
+// The selector (an enum source node) against the guard's case list.
+auto Instance::guardMatches(std::uint32_t guardIndex) const noexcept -> bool
+{
+    auto record = program_->bytes_ + program_->enumGuardRecordsOffset_ + std::size_t{guardIndex} * kLbEnumGuardRecordSize;
+    auto selected = selectorValue(read32(record));
+    auto contains = [&](std::uint16_t count, std::uint32_t offset) noexcept {
+        for (auto index = 0u; index < count; ++index)
+        {
+            if (readI32(program_->bytes_ + program_->enumBranchMetadataOffset_ + offset + std::size_t{index} * 4) == selected)
+                return true;
+        }
+        return false;
+    };
+    auto matched = contains(read16(record + 28), read32(record + 32));
+    if ((read32(record + 24) & 1u) != 0) matched = matched || !contains(read16(record + 30), read32(record + 36));
+    return matched;
+}
+
+auto Instance::selectorValue(std::uint32_t nodeIndex) const noexcept -> std::int32_t
+{
+    auto node = readNode(program_->bytes_, program_->nodeMapOffset_, nodeIndex);
+    auto value = readValue(program_->bytes_, program_->valuesOffset_, node.firstValue);
+    return wordToInt(*operandPointer(value.offset));
+}
+
+auto Instance::operandPointer(std::uint32_t operand) const noexcept -> const float*
+{
+    return (operand & kLbConstantBit) != 0 ? constantBase() + (operand & ~kLbConstantBit) : values() + operand;
+}
+
+auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
+{
+    auto profileScope = ProfileScope(profiling_, ProfileEvent::Evaluate);
+    if (pureRefresh && dirty == nullptr) return Result::InvalidArgument;
+    if (!pureRefresh && ++updateSerial_ == 0)
+    {
+        updateSerial_ = 1;
+        for (auto index = 0u; index < program_->branchGuardCount_; ++index)
+            write64(reinterpret_cast<std::uint8_t*>(work_) + program_->branchClockOffset_ + std::size_t{index} * 24 + 16, 0);
+    }
+    if (!pureRefresh)
+    {
+        pendingEvaluationSerial_ = evaluationSerial_ + 1;
+        std::memset(reinterpret_cast<std::uint8_t*>(work_) + program_->logicalEventMaskOffset_, 0,
+                    std::size_t{program_->nodeCount_} * sizeof(std::uint64_t));
+    }
+    const auto bytes = program_->bytes_;
+    const auto code = bytes + program_->codeOffset_;
+    const auto constants = constantBase();
+    const auto vals = values();
+    std::uint32_t operands[3 + kLbCustomMaxInputs];
+    for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index)
+    {
+        const auto node = readNode(bytes, program_->nodeMapOffset_, index);
+        if (node.kind == NodeKind::Alias || node.kind == NodeKind::CustomSignal) continue;
+        if (pureRefresh && (!dirty[index] || node.kind == NodeKind::Logical)) continue;
+        if (node.guard != kLbNoInput)
+        {
+            if (pureRefresh)
+            {
+                if (!isBranchActive(node.guard)) continue;
+            }
+            else
+            {
+                auto active = false;
+                auto clockStatus = updateBranchClocks(node.guard, active);
+                if (clockStatus != Result::Ok) return clockStatus;
+                if (!active) continue;
+            }
+        }
+        const auto instruction = code + node.code;
+        const auto header = readInstruction(instruction);
+        // Little-endian hosts only (every supported target); operands are 4-byte words.
+        std::memcpy(operands, instruction + 4, std::size_t{header.operandCount} * 4);
+        if (node.kind != NodeKind::CustomParameter && node.kind != NodeKind::Logical &&
+            node.kind != NodeKind::EnumSelect && debugging_.beforeNode != nullptr)
+        {
+            auto debugStatus = beforeDebugNode(index);
+            if (debugStatus != Result::Ok) return debugStatus;
+        }
+        auto nodeScope = ProfileScope(profiling_, ProfileEvent::Node, index, profiling_.nodes);
+        auto status = Result::Ok;
+        switch (node.kind)
+        {
+        case NodeKind::Operation:
+        case NodeKind::EnumValue:
+            status = execute(header.op, operands, vals, constants);
+            break;
+        case NodeKind::Time:
+            vals[operands[0]] = static_cast<float>(time_);
+            break;
+        case NodeKind::CurrentPhase:
+        case NodeKind::PhaseTime:
+            if (time_ < phaseStartTime_) return Result::InvalidArgument;
+            vals[operands[0]] = node.kind == NodeKind::CurrentPhase ? intToWord(currentPhase_)
+                                                                    : static_cast<float>(time_ - phaseStartTime_);
+            break;
+        case NodeKind::BranchTime:
+            vals[operands[0]] = static_cast<float>(
+                readDouble(reinterpret_cast<std::uint8_t*>(work_) + program_->branchClockOffset_ + std::size_t{operands[1]} * 24));
+            break;
+        case NodeKind::Curve:
+        {
+            const auto sampleTime =
+                operands[1] == kLbNoInput ? time_ : static_cast<double>(*operandPointer(operands[1]));
+            if (!std::isfinite(sampleTime)) return Result::NonFinite;
+            auto value = evaluateCurve(bytes + program_->curvesOffset_ + std::size_t{operands[3]} * kLbCurveKeySize,
+                                       operands[4], sampleTime);
+            for (auto overrideIndex = std::size_t{}; overrideIndex < curveOverrideCount_; ++overrideIndex)
+            {
+                const auto& overrideValue = curveOverrides_[overrideIndex];
+                if (overrideValue.nodeIndex == index)
+                {
+                    value = evaluateCurve(overrideValue.keys, overrideValue.count, sampleTime);
+                    break;
+                }
+            }
+            const auto result = static_cast<float>(value);
+            if (!std::isfinite(result)) return Result::NonFinite;
+            vals[operands[0]] = result;
+            break;
+        }
+        case NodeKind::EnumSelect:
+            status = evaluateEnumSelect(index, operands[0]);
+            break;
+        case NodeKind::CustomParameter:
+        {
+            auto descriptor = program_->bindings_[index].descriptor;
+            if (descriptor == nullptr) return Result::UnknownCustomNode;
+            if (pureRefresh && !isLatePureBuiltin(descriptor)) return Result::UnsupportedBinary;
+            status = callCustom(index, operands, nullptr, nullptr);
+            break;
+        }
+        case NodeKind::Logical:
+        {
+            auto captured = false;
+            auto emitted = std::uint64_t{};
+            status = callLogical(index, operands, 0xff, pendingEvaluationSerial_, 0, nullptr, emitted, captured);
+            break;
+        }
+        default:
+            return Result::UnsupportedBinary;
+        }
+        if (status != Result::Ok) return status;
+    }
+    return Result::Ok;
+}
+
+// Core-owned values a time refresh may recompute without running stateful callbacks again.
+auto Instance::isPureNode(std::uint32_t index) const noexcept -> bool
+{
+    auto node = readNode(program_->bytes_, program_->nodeMapOffset_, index);
+    return node.kind == NodeKind::Operation || node.kind == NodeKind::Time || node.kind == NodeKind::Curve ||
+           (node.kind == NodeKind::CustomParameter && isLatePureBuiltin(program_->bindings_[index].descriptor));
+}
+
+auto Instance::evaluateEnumSelect(std::uint32_t index, std::uint32_t target) noexcept -> Result
+{
+    auto selectRecord = static_cast<const std::uint8_t*>(nullptr);
+    for (auto selectIndex = 0u; selectIndex < program_->enumSelectCount_; ++selectIndex)
+    {
         auto candidate = program_->bytes_ + program_->enumSelectRecordsOffset_ +
                          std::size_t{selectIndex} * kLbEnumSelectRecordSize;
-        if (read32(candidate) == index) {
-          selectRecord = candidate;
-          break;
+        if (read32(candidate) == index)
+        {
+            selectRecord = candidate;
+            break;
         }
-      }
-      if (selectRecord == nullptr) {
-        return Result::InvalidBinary;
-      }
-      auto selector = read32(selectRecord + 4);
-      auto selected = work_[selector * 4];
-      auto isInteger = std::isfinite(selected) &&
-                       std::trunc(selected) == selected &&
-                       selected >= std::numeric_limits<std::int32_t>::min() &&
-                       selected <= std::numeric_limits<std::int32_t>::max();
-      auto selectedValue = isInteger ? static_cast<std::int32_t>(selected) : 0;
-      auto caseCount = selectRecord[29];
-      auto casesOffset = read32(selectRecord + 32);
-      auto selectedCase = static_cast<const std::uint8_t *>(nullptr);
-      for (auto caseIndex = 0u; caseIndex < caseCount; ++caseIndex) {
-        auto candidate = program_->bytes_ +
-                         program_->enumBranchMetadataOffset_ + casesOffset +
+    }
+    if (selectRecord == nullptr) return Result::InvalidBinary;
+    auto selector = read32(selectRecord + 4);
+    auto selected = selectorValue(selector);
+    auto caseCount = selectRecord[29];
+    auto casesOffset = read32(selectRecord + 32);
+    auto selectedCase = static_cast<const std::uint8_t*>(nullptr);
+    for (auto caseIndex = 0u; caseIndex < caseCount; ++caseIndex)
+    {
+        auto candidate = program_->bytes_ + program_->enumBranchMetadataOffset_ + casesOffset +
                          std::size_t{caseIndex} * kLbEnumCaseRecordSize;
-        if (isInteger && readI32(candidate) == selectedValue) {
-          selectedCase = candidate;
-          break;
+        if (readI32(candidate) == selected)
+        {
+            selectedCase = candidate;
+            break;
         }
-      }
-      auto sourceIndex = kLbNoInput;
-      auto defaultValues = static_cast<const std::uint8_t *>(nullptr);
-      if (selectedCase != nullptr) {
+    }
+    auto sourceIndex = kLbNoInput;
+    auto defaultValues = static_cast<const std::uint8_t*>(nullptr);
+    if (selectedCase != nullptr)
+    {
         sourceIndex = read32(selectedCase + 4);
         defaultValues = selectedCase + 8;
-        if (sourceIndex == kLbNoInput && read32(selectRecord + 8) != kLbNoInput) {
-          sourceIndex = read32(selectRecord + 8);
-        }
-      } else {
+        if (sourceIndex == kLbNoInput && read32(selectRecord + 8) != kLbNoInput) sourceIndex = read32(selectRecord + 8);
+    }
+    else
+    {
         sourceIndex = read32(selectRecord + 8);
         defaultValues = selectRecord + 36;
-      }
-      auto debugStatus =
-          debugEnumSelect(index, selector, sourceIndex, defaultValues);
-      if (debugStatus != Result::Ok) {
-        return debugStatus;
-      }
-      for (auto lane = 0u; lane < current[17]; ++lane) {
-        work_[index * 4 + lane] = sourceIndex == kLbNoInput
-                                      ? readDouble(defaultValues + lane * 8)
-                                      : work_[sourceIndex * 4 + lane];
-      }
-      continue;
     }
-    if (opcode == kLbBranchTimeOpcode) {
-      auto clockIndex = read32(current + 112);
-      if (clockIndex >= program_->branchGuardCount_) {
-        return Result::InvalidBinary;
-      }
-      auto clock = reinterpret_cast<std::uint8_t *>(work_) +
-                   program_->branchClockOffset_ + std::size_t{clockIndex} * 24;
-      work_[index * 4] = readDouble(clock);
-      continue;
+    auto node = readNode(program_->bytes_, program_->nodeMapOffset_, index);
+    auto value = readValue(program_->bytes_, program_->valuesOffset_, node.firstValue);
+    auto words = vmTypeWords(value.type);
+    float result[4]{};
+    if (sourceIndex != kLbNoInput)
+    {
+        auto sourceNode = readNode(program_->bytes_, program_->nodeMapOffset_, sourceIndex);
+        auto sourceValue = readValue(program_->bytes_, program_->valuesOffset_, sourceNode.firstValue);
+        std::memcpy(result, operandPointer(sourceValue.offset), words * sizeof(float));
     }
-    if (opcode == kLbCurveOpcode) {
-      const auto timeIndex = read32(current + 24);
-      const auto sampleTime =
-          timeIndex == kLbNoInput ? time_ : work_[timeIndex * 4 + current[21]];
-      if (!std::isfinite(sampleTime)) {
-        return Result::NonFinite;
-      }
-      auto instructionBytes =
-          kLbTypedHeaderSize +
-          std::size_t{program_->nodeCount_} * kLbCustomInstructionSize;
-      auto curveKeys =
-          program_->bytes_ + instructionBytes + read32(current + 224);
-      auto value = evaluateCurve(curveKeys, read32(current + 228), sampleTime);
-      for (auto overrideIndex = std::size_t{}; overrideIndex < curveOverrideCount_; ++overrideIndex) {
-        const auto &overrideValue = curveOverrides_[overrideIndex];
-        if (overrideValue.nodeIndex == index) {
-          value = evaluateCurve(overrideValue.keys, overrideValue.count, sampleTime);
-          break;
+    else
+    {
+        for (auto lane = 0u; lane < words; ++lane)
+        {
+            auto component = readDouble(defaultValues + lane * 8);
+            result[lane] = value.type == kLbTypeInt32 ? intToWord(static_cast<std::int32_t>(component))
+                                                      : static_cast<float>(component);
         }
-      }
-      work_[index * 4] = value;
-      if (!std::isfinite(work_[index * 4])) {
-        return Result::NonFinite;
-      }
-      continue;
     }
-    auto outputWidth = current[17];
-    auto aIndex = read32(current + 24);
-    auto bIndex = read32(current + 28);
-    auto base = index * 4;
-    auto valueA = [&](auto lane) noexcept {
-      return aIndex == kLbNoInput
-                 ? (defaults_ == nullptr
-                        ? readDouble(current + 32 + lane * 8)
-                        : defaults_[index * 16 +
-                                    lane])
-                 : work_[aIndex * 4 + current[21] + lane];
-    };
-    auto valueB = [&](auto lane) noexcept {
-      return bIndex == kLbNoInput
-                 ? (defaults_ == nullptr
-                        ? readDouble(current + 64 + lane * 8)
-                        : defaults_[index * 16 +
-                                    4 + lane])
-                 : work_[bIndex * 4 + current[22] + lane];
-    };
-    if (opcode >= kLbInt32Opcode && opcode <= kLbInt32ToFloatOpcode) {
-      auto a = valueA(0);
-      if (opcode == kLbFloatToInt32Opcode) {
-        if (!std::isfinite(a)) {
-          return Result::NonFinite;
-        }
-        auto truncated = std::trunc(a);
-        if (truncated < std::numeric_limits<std::int32_t>::min() ||
-            truncated > std::numeric_limits<std::int32_t>::max()) {
-          return Result::ArithmeticOverflow;
-        }
-        work_[base] = truncated;
-        continue;
-      }
-      auto integerA = std::int32_t{};
-      auto status = int32FromDouble(a, integerA);
-      if (status != Result::Ok) {
-        return status;
-      }
-      if (opcode == kLbInt32Opcode) {
-        work_[base] = integerA;
-        continue;
-      }
-      if (opcode == kLbInt32ToFloatOpcode) {
-        work_[base] = static_cast<double>(integerA);
-        continue;
-      }
-      auto integerB = std::int32_t{};
-      status = int32FromDouble(valueB(0), integerB);
-      if (status != Result::Ok) {
-        return status;
-      }
-      if (opcode == kLbInt32DivideOpcode) {
-        if (integerB == 0) {
-          return Result::DivideByZero;
-        }
-        if (integerA == std::numeric_limits<std::int32_t>::min() &&
-            integerB == -1) {
-          return Result::ArithmeticOverflow;
-        }
-        work_[base] = integerA / integerB;
-        continue;
-      }
-      auto result = std::int64_t{};
-      if (opcode == kLbInt32AddOpcode) {
-        result = std::int64_t{integerA} + integerB;
-      } else if (opcode == kLbInt32SubtractOpcode) {
-        result = std::int64_t{integerA} - integerB;
-      } else if (opcode == kLbInt32MultiplyOpcode) {
-        result = std::int64_t{integerA} * integerB;
-      } else {
-        return Result::UnsupportedBinary;
-      }
-      if (result < std::numeric_limits<std::int32_t>::min() ||
-          result > std::numeric_limits<std::int32_t>::max()) {
-        return Result::ArithmeticOverflow;
-      }
-      work_[base] = static_cast<double>(result);
-      continue;
+    if (debugging_.beforeNode != nullptr)
+    {
+        auto status = debugEnumSelect(index, selector, sourceIndex, result, value.type, value.flags);
+        if (status != Result::Ok) return status;
     }
-    if (opcode == 1 || opcode == 7 || opcode == 8 || opcode == 9 ||
-        opcode == 10) {
-      for (auto lane = 0u; lane < outputWidth; ++lane) {
-        work_[base + lane] = valueA(lane);
-      }
-    } else if (opcode == 2) {
-      work_[base] = time_;
-    } else if (opcode >= 3 && opcode <= 22) {
-      if (outputWidth > 1) {
-        auto aValues = std::array<double, 4>{};
-        auto bValues = std::array<double, 4>{};
-        auto parameterStride = 16u;
-        auto a = aIndex != kLbNoInput      ? work_ + aIndex * 4 + current[21]
-                 : defaults_ != nullptr ? defaults_ + index * parameterStride
-                                        : nullptr;
-        auto b = bIndex != kLbNoInput ? work_ + bIndex * 4 + current[22]
-                 : defaults_ != nullptr
-                     ? defaults_ + index * parameterStride + 4
-                     : nullptr;
-        if (a == nullptr) {
-          for (auto lane = 0u; lane < outputWidth; ++lane) {
-            aValues[lane] = valueA(lane);
-          }
-          a = aValues.data();
-        }
-        if (b == nullptr) {
-          for (auto lane = 0u; lane < outputWidth; ++lane) {
-            bValues[lane] = valueB(lane);
-          }
-          b = bValues.data();
-        }
-        auto status =
-            math::arithmetic(work_ + base, a, b, outputWidth,
-                             static_cast<math::Arithmetic>((opcode - 3) % 4));
-        if (status == math::ArithmeticResult::DivideByZero) {
-          return Result::DivideByZero;
-        }
-        if (status == math::ArithmeticResult::NonFinite) {
-          return Result::NonFinite;
-        }
-        if (status != math::ArithmeticResult::Ok) {
-          return Result::InvalidArgument;
-        }
-        continue;
-      }
-      for (auto lane = 0u; lane < outputWidth; ++lane) {
-        auto a = valueA(lane);
-        auto b = valueB(lane);
-        auto value = double{};
-        switch ((opcode - 3) % 4) {
-        case 0:
-          value = a + b;
-          break;
-        case 1:
-          value = a - b;
-          break;
-        case 2:
-          value = a * b;
-          break;
-        case 3:
-          if (b == 0) {
-            return Result::DivideByZero;
-          }
-          value = a / b;
-          break;
-        }
-        if (!std::isfinite(value)) {
-          return Result::NonFinite;
-        }
-        work_[base + lane] = value;
-      }
-    } else if (opcode >= 23 && opcode <= 25) {
-      auto value = valueA(0);
-      for (auto lane = 0u; lane < outputWidth; ++lane) {
-        work_[base + lane] = value;
-      }
-    } else if (opcode >= 26 && opcode <= 28) {
-      for (auto lane = 0u; lane < outputWidth; ++lane) {
-        work_[base + lane] = valueA(lane);
-      }
-    } else if (opcode >= 29 && opcode <= 34) {
-      auto copied = opcode == 29 || opcode == 30   ? 2u
-                    : opcode == 31 || opcode == 32 ? 3u
-                                                   : 4u;
-      for (auto lane = 0u; lane < outputWidth; ++lane) {
-        work_[base + lane] =
-            lane < copied
-                ? valueA(lane)
-                : (defaults_ == nullptr
-                       ? readDouble(current + 32)
-                       : defaults_[index * 16]);
-      }
-    } else if (opcode >= 35 && opcode <= 37) {
-      for (auto lane = 0u; lane < outputWidth; ++lane) {
-        work_[base + lane] = valueA(static_cast<std::uint32_t>(
-            defaults_ == nullptr
-                ? readDouble(current + 32 + lane * 8)
-                : defaults_[index * 16 +
-                            lane]));
-      }
-    } else if (opcode == 38 || opcode == 39) {
-      for (auto lane = 0u; lane < 4; ++lane) {
-        work_[base + lane] = valueA(lane);
-      }
-    } else {
-      return Result::UnsupportedBinary;
-    }
-    for (auto lane = 0u; lane < outputWidth; ++lane) {
-      if (!std::isfinite(work_[base + lane])) {
-        return Result::NonFinite;
-      }
-    }
-  }
-  return Result::Ok;
+    std::memcpy(values() + target, result, words * sizeof(float));
+    return Result::Ok;
 }
 } // namespace liberafx

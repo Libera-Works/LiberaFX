@@ -161,7 +161,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
         static_cast<double*>(host.rootDefaults.data),host.parentProgram.parameterValueCount());
     if (status!=Result::Ok) { host.failure=status; return status; }
     // Match fresh work values without overwriting initialized custom state.
-    const auto numericBytes=host.parentProgram.nodeCount()*4u*sizeof(double);
+    const auto numericBytes=host.parentProgram.valueBytes();
     if (numericBytes) std::memset(host.rootWork.data,0,numericBytes);
     status=host.rootInstance->enableForceRequests();
     if (status==Result::Ok && host.cpuParticles) status=host.cpuParticles->resetForPoolReuse();

@@ -11,6 +11,7 @@
 #include <iterator>
 #include <new>
 #include <utility>
+#include <vector>
 
 namespace liberafx::gpu {
 
@@ -25,6 +26,120 @@ namespace liberafx::gpu {
 // destruction of this whitelisted portable CPU-only state may follow resource
 // retirement on another thread, only after all CPU operations relinquish it.
 // A prepared frame alone grants neither commit authority nor event publication.
+// The few typed programs (Runtime/BYTECODE.md) this facade builds and audits: one Float custom parameter node, one
+// custom Signal node without inputs, or one constant Float node, each with its own value words.
+struct TypedProgramWriter final {
+    struct Node final {
+        std::uint8_t id = 0;
+        std::uint8_t kind = 0;
+        std::uint32_t type = 0;
+        float constant = 0;
+    };
+    std::vector<Node> nodes;
+    std::vector<std::array<std::uint8_t, 56>> types;
+
+    auto addType(const std::uint8_t* typeId, std::uint8_t kind, std::uint8_t outputs, std::uint8_t branches)
+        -> std::uint32_t
+    {
+        auto record = std::array<std::uint8_t, 56>{};
+        std::memcpy(record.data(), typeId, 16);
+        record[16] = 1; // ABI version
+        record[20] = kind;
+        record[22] = outputs;
+        record[23] = branches;
+        record[40] = outputs != 0 ? 1 : 0; // Float
+        types.push_back(record);
+        return static_cast<std::uint32_t>(types.size() - 1);
+    }
+    void parameterNode(std::uint8_t id, const std::uint8_t* typeId, std::uint8_t) { nodes.push_back({id, 2, addType(typeId, 2, 1, 0), 0}); }
+    void signalNode(std::uint8_t id, const std::uint8_t* typeId, std::uint8_t branches)
+    {
+        nodes.push_back({id, 3, addType(typeId, 3, 0, branches), 0});
+    }
+    void constantNode(std::uint8_t id, float value) { nodes.push_back({id, 0, 0, value}); }
+
+    static void put(std::vector<std::uint8_t>& bytes, std::uint32_t value)
+    {
+        for (auto index = 0u; index < 4; ++index) bytes.push_back(std::uint8_t(value >> (index * 8)));
+    }
+    auto finish() const -> std::vector<std::uint8_t>
+    {
+        auto ids = std::vector<std::uint8_t>{}, map = std::vector<std::uint8_t>{}, code = std::vector<std::uint8_t>{},
+             constants = std::vector<std::uint8_t>{}, values = std::vector<std::uint8_t>{},
+             parameters = std::vector<std::uint8_t>{}, typeBytes = std::vector<std::uint8_t>{};
+        auto valueWords = 0u, constantWords = 0u, valueCount = 0u;
+        for (auto index = 0u; index < nodes.size(); ++index)
+        {
+            const auto& node = nodes[index];
+            ids.resize(ids.size() + 16, 0);
+            ids.back() = node.id;
+            put(map, static_cast<std::uint32_t>(code.size()));
+            put(map, node.kind == 3 ? UINT32_MAX : valueCount);
+            map.push_back(node.kind == 3 ? 0 : 1);
+            map.push_back(node.kind);
+            map.push_back(0);
+            map.push_back(node.kind == 3 ? types[node.type][23] : 0);
+            map.insert(map.end(), {0xff, 0xff, 0, 0});
+            if (node.kind == 3)
+            {
+                put(code, 109u | (2u << 24)); // CallSignal node, type
+                put(code, index);
+                put(code, node.type);
+                continue;
+            }
+            valueWords = (valueWords + 3) / 4 * 4;
+            if (node.kind == 2)
+            {
+                put(code, 108u | (3u << 24)); // CallParameter node, type, dst
+                put(code, index);
+                put(code, node.type);
+                put(code, valueWords);
+            }
+            else
+            {
+                put(code, 71u | (2u << 24)); // MoveF1 dst, constant
+                put(code, valueWords);
+                put(code, 0x80000000u | constantWords);
+                auto bits = std::uint32_t{};
+                std::memcpy(&bits, &node.constant, 4);
+                put(constants, bits);
+                put(parameters, index);
+                parameters.insert(parameters.end(), {0, 1, 0, 0});
+                put(parameters, constantWords++);
+            }
+            put(values, index);
+            values.insert(values.end(), {0, 1, 0, 0});
+            put(values, valueWords);
+            valueWords += node.kind == 2 ? 4 : 1;
+            ++valueCount;
+        }
+        for (const auto& type : types) typeBytes.insert(typeBytes.end(), type.begin(), type.end());
+        auto bytes = std::vector<std::uint8_t>{'L', 'F', 'X', 'B',
+            static_cast<std::uint8_t>(formatVersions::kLbVfxProgram), 0, 32, 0};
+        put(bytes, static_cast<std::uint32_t>(nodes.size()));
+        put(bytes, valueWords);
+        put(bytes, constantWords);
+        bytes.resize(32, 0);
+        const auto block = [&](const char* tag, const std::vector<std::uint8_t>& payload)
+        {
+            bytes.insert(bytes.end(), tag, tag + 4);
+            put(bytes, static_cast<std::uint32_t>(payload.size()));
+            bytes.insert(bytes.end(), payload.begin(), payload.end());
+        };
+        block("NODE", ids); block("SMAP", map); block("CODE", code); block("CNST", constants);
+        block("VALS", values); block("PMAP", parameters); block("TYPE", typeBytes); block("CURV", {});
+        for (const auto* tag : {"LFEB", "LFLE"})
+        {
+            const auto offset = bytes.size();
+            bytes.resize(offset + 16, 0);
+            std::memcpy(bytes.data() + offset, tag, 4);
+            bytes[offset + 4] = 1;
+            bytes[offset + 12] = 16;
+        }
+        return bytes;
+    }
+};
+
 class VerificationHostFrame final {
 public:
     using Frame = std::shared_ptr<const VerificationHostFrame>;
@@ -40,30 +155,11 @@ public:
     {
         auto package = SpawnablePackage{};
         package.autoDestroyWhenIdle = false;
-        auto& bytes = package.parentBytecode;
-        bytes.resize(16 + 256 + 16 + 16 + 8 + 8, 0);
-        const auto put = [&](std::size_t offset, std::uint32_t value)
-        {
-            for (auto index = 0u; index < 4; ++index)
-            {
-                bytes[offset + index] = std::uint8_t(value >> (index * 8));
-            }
-        };
-        std::memcpy(bytes.data(), "LFXB", 4);
-        bytes[4] = static_cast<std::uint8_t>(formatVersions::kLbVfxProgram); bytes[6] = 1; bytes[8] = 1; bytes[13] = 1;
-        bytes[16 + 15] = 1; bytes[16 + 16] = 40; bytes[16 + 17] = 1; bytes[16 + 40] = 1;
         constexpr auto type = std::array<std::uint8_t, 16>{
             0xc9,0x82,0xe1,0xbe,0x8f,0x78,0x4d,0x28,0x9a,0x65,0x4f,0x4a,0xa4,0x52,0x49,0xe6};
-        std::copy(type.begin(), type.end(), bytes.begin() + 16 + 24);
-        put(16 + 44, UINT32_MAX);
-        for (auto index = 0u; index < 4; ++index)
-        {
-            put(16 + 48 + index * 8, UINT32_MAX);
-            put(16 + 208 + index * 4, UINT32_MAX);
-        }
-        std::memcpy(bytes.data() + 272, "LFEB", 4); bytes[276] = 1; put(284, 16);
-        std::memcpy(bytes.data() + 288, "LFLE", 4); bytes[292] = 1; put(300, 16);
-        std::memcpy(bytes.data() + 304, "LFTY", 4); bytes[308] = 1; bytes[310] = 8; bytes[312] = 1;
+        auto writer = TypedProgramWriter{};
+        writer.parameterNode(1, type.data(), 1);
+        package.parentBytecode = writer.finish();
         return package;
     }
 
@@ -74,47 +170,20 @@ public:
     {
         auto package = clockFixture();
         package.packageVersion = formatVersions::kLbSpawnablePackage;
-        auto& root = package.parentBytecode;
-        root.insert(root.begin() + 272, 256, 0);
-        root[8] = 2;
-        const auto put = [](auto& bytes, std::size_t offset, std::uint32_t value)
-        {
-            for (auto index = 0u; index < 4; ++index)
-            {
-                bytes[offset + index] = std::uint8_t(value >> (index * 8));
-            }
-        };
-        const auto offset = std::size_t{272};
-        root[offset + 15] = 42;
-        root[offset + 16] = 41;
-        root[offset + 19] = 1;
-        root[offset + 39] = 77;
-        put(root, offset + 40, 1);
-        put(root, offset + 44, UINT32_MAX);
-        for (auto index = 0u; index < 4; ++index)
-        {
-            put(root, offset + 48 + index * 8, UINT32_MAX);
-            put(root, offset + 208 + index * 4, UINT32_MAX);
-        }
-        root.resize(root.size() + 8, 0); // LFTY signal output/input types are empty.
+        constexpr auto clock = std::array<std::uint8_t, 16>{
+            0xc9,0x82,0xe1,0xbe,0x8f,0x78,0x4d,0x28,0x9a,0x65,0x4f,0x4a,0xa4,0x52,0x49,0xe6};
+        auto signal = std::array<std::uint8_t, 16>{};
+        signal[15] = 77;
+        auto root = TypedProgramWriter{};
+        root.parameterNode(1, clock.data(), 1);
+        root.signalNode(42, signal.data(), 1);
+        package.parentBytecode = root.finish();
         auto child = SpawnablePackageTemplate{};
         child.containerId[15] = 42;
         child.signalTypeId[15] = 77;
-        child.bytecode = clockFixture().parentBytecode;
-        auto& bytes = child.bytecode;
-        std::fill(bytes.begin() + 16, bytes.begin() + 272, 0);
-        bytes[31] = 1;
-        bytes[32] = 1; bytes[33] = 1; // Constant scalar.
-        put(bytes, 16 + 24, UINT32_MAX);
-        put(bytes, 16 + 28, UINT32_MAX);
-        put(bytes, 16 + 112, UINT32_MAX);
-        // IEEE binary64 0.25, serialized little endian on every host.
-        const auto lifetime = std::uint64_t{0x3fd0000000000000};
-        for (auto index = 0u; index < 8; ++index)
-        {
-            bytes[16 + 32 + index] = std::uint8_t(lifetime >> (index * 8));
-        }
-        bytes[312] = 1; bytes[313] = 1; bytes[314] = 1;
+        auto lifetime = TypedProgramWriter{};
+        lifetime.constantNode(1, 0.25f); // Constant scalar.
+        child.bytecode = lifetime.finish();
         auto lifecycle = SpawnablePackageLifecycle{};
         lifecycle.lifeNodeId = std::array<std::uint8_t, 16>{};
         (*lifecycle.lifeNodeId)[15] = 1;
@@ -415,35 +484,46 @@ private:
                 !child.lifecycle->onStartNodeId && !child.lifecycle->ownerDestroyNodeId;
         }
         const auto& bytes = package.parentBytecode;
-        if (bytes.size() < 16 || bytes.size() > 1024 * 1024 || std::memcmp(bytes.data(), "LFXB", 4) != 0 ||
-            bytes[4] != formatVersions::kLbVfxProgram || bytes[5] != 0 || bytes[6] != 1 || bytes[7] != 0 ||
-            bytes[12] != 0 || bytes[13] != 1 || bytes[14] != 0 || bytes[15] != 0)
+        if (bytes.size() < 32 || bytes.size() > 1024 * 1024 || std::memcmp(bytes.data(), "LFXB", 4) != 0 ||
+            bytes[4] != formatVersions::kLbVfxProgram || bytes[5] != 0 || bytes[6] != 32 || bytes[7] != 0)
         {
             return false;
         }
-        auto count = std::uint32_t{};
-        for (auto index = 0u; index < 4; ++index)
+        const auto read = [&](std::size_t offset)
         {
-            count |= std::uint32_t(bytes[8 + index]) << (index * 8);
-        }
-        if (count > 1024 || count > (bytes.size() - 16) / 256)
+            auto value = std::uint32_t{};
+            for (auto index = 0u; index < 4; ++index) value |= std::uint32_t(bytes[offset + index]) << (index * 8);
+            return value;
+        };
+        const auto count = read(8);
+        // Typed blocks NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE, CURV (Runtime/BYTECODE.md).
+        const char* tags[] = {"NODE", "SMAP", "CODE", "CNST", "VALS", "PMAP", "TYPE", "CURV"};
+        std::size_t offsets[8]{}, sizes[8]{};
+        auto cursor = std::size_t{32};
+        for (auto block = 0u; block < 8; ++block)
         {
-            return false;
+            if (bytes.size() - cursor < 8 || std::memcmp(bytes.data() + cursor, tags[block], 4) != 0) return false;
+            sizes[block] = read(cursor + 4);
+            offsets[block] = cursor + 8;
+            if (sizes[block] > bytes.size() - offsets[block]) return false;
+            cursor = offsets[block] + sizes[block];
         }
+        if (count > 1024 || sizes[1] != std::size_t{count} * 16) return false;
         constexpr auto clockPrefix = std::array<std::uint8_t, 15>{
             0xc9,0x82,0xe1,0xbe,0x8f,0x78,0x4d,0x28,0x9a,0x65,0x4f,0x4a,0xa4,0x52,0x49};
         constexpr auto lifetimePrefix = std::array<std::uint8_t, 15>{
             0x4a,0x94,0xe8,0x82,0x39,0xe8,0x4e,0xfb,0x92,0xc7,0x18,0,0,0,0};
         for (auto index = 0u; index < count; ++index)
         {
-            const auto* record = bytes.data() + 16 + index * 256;
-            const auto* type = record + 24;
+            const auto* map = bytes.data() + offsets[1] + std::size_t{index} * 16;
+            const auto code = read(offsets[1] + std::size_t{index} * 16);
+            if (map[9] != 2 || code > sizes[2] || sizes[2] - code < 12) return false;
+            const auto typeIndex = read(offsets[2] + code + 8);
+            if (typeIndex >= sizes[6] / 56) return false;
+            const auto* type = bytes.data() + offsets[6] + std::size_t{typeIndex} * 56;
             const auto clock = std::memcmp(type, clockPrefix.data(), 15) == 0 && type[15] >= 0xe6 && type[15] <= 0xea;
             const auto lifetime = std::memcmp(type, lifetimePrefix.data(), 15) == 0 && type[15] >= 1 && type[15] <= 2;
-            if (record[16] != 40 || (!clock && !lifetime))
-            {
-                return false;
-            }
+            if (!clock && !lifetime) return false;
         }
         // Full malformed-bytecode/type validation remains in the real Host loader.
         return true;

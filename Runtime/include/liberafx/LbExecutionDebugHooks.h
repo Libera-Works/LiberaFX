@@ -6,11 +6,14 @@
 namespace liberafx {
 enum class Result : std::uint8_t;
 enum class DebugValueKind : std::uint8_t { Numeric, Color, Int32, Unavailable };
+// Width is the value's word count: 1 to 4 for Float..Float4 and Int32, 9/12/16 for a 3x3/3x4/4x4 matrix
+// (row-major). Int32 components hold the integer value.
+inline constexpr std::uint8_t kLbDebugMaxWords = 16;
 struct DebugInputValue final {
     std::uint8_t slot = 0, width = 0;
     DebugValueKind kind = DebugValueKind::Unavailable;
     bool connected = false;
-    double components[4]{};
+    double components[kLbDebugMaxWords]{};
     // RFC 4122 bytes; zero for a default or when the source is unknown.
     std::uint8_t sourceNodeId[16]{};
 };

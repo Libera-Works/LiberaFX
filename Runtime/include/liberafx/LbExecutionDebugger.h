@@ -156,7 +156,7 @@ private:
         for (auto index = std::size_t{}; index < visit.inputCount; ++index) {
             const auto& input = visit.inputs[index];
             if (static_cast<unsigned>(input.kind) > static_cast<unsigned>(DebugValueKind::Unavailable) ||
-                input.width > 4 ||
+                !(input.width <= 4 || input.width == 9 || input.width == 12 || input.width == 16) ||
                 (input.kind == DebugValueKind::Unavailable ? input.width != 0 : input.width == 0) ||
                 (input.kind == DebugValueKind::Color && input.width != 4) ||
                 (input.kind == DebugValueKind::Int32 && (input.width != 1 ||
