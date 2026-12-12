@@ -1,0 +1,62 @@
+---
+name: liberafx-parallel-work
+description: Run LIBERA FX work in parallel with a second AI (or person) that works on its own branch while the main session reviews, tests and lands it. Use when handing a task to another AI, when asked to review a branch made by another AI, or when deciding which areas a parallel worker may touch.
+---
+
+# LIBERA FX parallel work: worker branch, reviewer lands it
+
+Two roles:
+
+- **Worker**: another AI (or a person) that implements one task on its own branch.
+- **Reviewer**: the main session. It reviews the branch, tests it on top of current `main`, rebases, lands it and pushes.
+
+The worker never commits to `main` and never pushes `main`.
+
+## 1. Before handing out a task
+
+- Pick work that does not overlap the reviewer's current work. Ask the reviewer which areas are busy; by default these are **reserved for the main session**:
+  - `Runtime/Core/**`, `Runtime/include/**`, `Runtime/Integrations/**` (runtime, ABI, engine glue)
+  - `.github/workflows/**` (CI) and `docs/site/releases/**`, `docs/site/ja/releases/**` (release notes)
+  - anything an open main-session issue is changing right now (for example a #144 stage, #153)
+- Good worker tasks: editor UI (`Views/`, `ViewModels/`, `Assets/Translations/`), editor-only models and services, documentation wording, small cleanups from a review, editor-contained issues.
+- Heavy jobs: while the reviewer is packaging Unreal binaries or running engine suites, the worker does **not** build or launch Unreal, Unity or Godot. All scratch goes under `G:\libera_agent_test_work_space\<task>`, never drive C.
+
+## 2. Worker rules
+
+- Branch from current `main`: `feat/<issue>-<short-name>` (for example `feat/ui-142-review`). One topic per branch; several commits are fine.
+- Follow the repository rules the reviewer will check (section 4). Read the matching skill first (`liberafx-editor-ui` for UI, `liberafx-docs-sync` for any user-visible change).
+- Run the tests that cover what you changed (`Tools/Select-Tests.ps1 -Base main -Run -Engines None`, see `liberafx-local-test-suites`). Update UI tests when you move or rename controls they look up by name or text.
+- Fix review findings with **new commits on the same branch** (no force-push, no history rewrite), then hand over again.
+- Do not rebase onto `main` yourself unless the reviewer asks; the reviewer rebases when landing.
+
+### Handover note (give this to the reviewer)
+
+```
+Branch: feat/<...>   Head: <sha>
+What: <one line per change>
+Issues: #<n> (done / partly)
+Tests run: <command> -> <result>
+Not done / unsure: <...>
+```
+
+## 3. Reviewer steps
+
+1. **Size and overlap**: `git log main..<branch>`, `git diff --stat $(git merge-base main <branch>) <branch>`. List files that `main` also changed since the merge base; those are the rebase risk.
+2. **Read the code**, models and view-models first, then views. Look for behaviour bugs (wrong index or group, state not kept, two undo steps for one action), not only style.
+3. **Check the rules** in section 4.
+4. **Test on top of `main`, without touching the worker's branch**: `git worktree add G:\libera_agent_test_work_space\<task>\wt -b <task>-test <branch>`, `git rebase main` there. If a conflict is only because `main` already fixed the same thing, keep `main`'s side. Then hand the full .NET selection, shader-sdk, gpu-core, engine-parity, ctest, docs and packaging checks to a lighter-model sub-agent (`liberafx-local-test-suites`, "Delegate test runs to a lighter model"). `Select-Tests.ps1` stops at the first failure: ask it to run the remaining tiers too, so all failures show at once.
+5. **Report findings** to the user as "must fix before landing" and "nice to fix", with `file:line` and a concrete fix. The worker fixes them on the branch; repeat from step 1 for the new commits only.
+6. **Land**: when everything passes, fast-forward `main` to the tested rebased branch (`git merge --ff-only <task>-test`), push, and confirm the push CI goes green. Small fixes found during testing (for example a missing csproj link) may be committed by the reviewer on the test branch as a separate commit. Remove the test worktree and branch afterwards.
+7. **Close** the finished issue with a completion comment (Japanese), per `liberafx-issue-delivery`.
+
+## 4. Review checklist (what the worker must already satisfy)
+
+- User-visible behaviour changed → docs EN **and** JA updated in the same branch (`liberafx-docs-sync`): the page text, not only the screenshots. Docs that now say the opposite of the new behaviour are a must-fix.
+- Every UI string goes through `LocalizationService` with EN and JA keys; no literal `"Move Up"`-style headers, no raw enum names in combo boxes.
+- Files stay under about 1000 lines (split by responsibility; generated files exempt).
+- No empty or swallowing `catch`; catch only the expected exception types.
+- One user action = one undo step (use the history's compound edit when an action makes several edits).
+- `Tools/Converter/LiberaFx.Converter.csproj` links individual `Models/` and `Services/` files: a new type used by a linked file must be linked too, or the converter (and CI) stops compiling.
+- Tests updated for moved/renamed controls; new behaviour has a test.
+- No company, product or project names from anyone's past employment in public text.
+- Commit messages describe what changed; agent commits end with the attribution line the session requires.
