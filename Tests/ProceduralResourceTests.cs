@@ -164,11 +164,14 @@ internal static class ProceduralResourceTests
             Require(model.InputPorts.All(p => !p.Name.Contains("stage_")), "Ports must show friendly names instead of storage identities.");
             var flow = workspace.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "FlowPanel");
             Require(flow.Children.OfType<Button>().Count() == recipe.Modifiers.Length + 2, "Flow must show source, modifier cards and result.");
-            var palette = workspace.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "Palette");
-            var addTaper = palette.Children.OfType<Button>().Single(b => Equals(b.Content, LocalizationService.Shared.Get("Procedural.Modifier.Taper")));
-            addTaper.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Dispatcher.UIThread.RunJobs();
-            Require(flow.Children.OfType<Button>().Count() == recipe.Modifiers.Length + 3, "Palette actions must add real ordered stages.");
-            Require(graph.History.Undo(), "Palette additions must support Undo."); Dispatcher.UIThread.RunJobs();
+            var firstCard = flow.Children.OfType<Button>().First();
+            var addMenu = firstCard.ContextMenu!.ItemsSource!.OfType<MenuItem>().First();
+            var addTaper = addMenu.ItemsSource!.OfType<MenuItem>().Single(m => Equals(m.Header, LocalizationService.Shared.Get("Procedural.Modifier.Taper")));
+            addTaper.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)); Dispatcher.UIThread.RunJobs();
+            Require(flow.Children.OfType<Button>().Count() == recipe.Modifiers.Length + 3, "Context-menu additions must add real ordered stages.");
+            Require(ProceduralResourceSchema.Read(graph.GetNode(model.Id).BaseDefinition, graph.GetNode(model.Id).Parameters).Modifiers[0].Kind == 2,
+                "Adding from a selected/target card menu must insert right below that card.");
+            Require(graph.History.Undo(), "Context-menu additions must support Undo."); Dispatcher.UIThread.RunJobs();
             Require(flow.Children.OfType<Button>().Count() == recipe.Modifiers.Length + 2, "Undo must refresh the Flow after restoring the producer.");
             var modifierCard = flow.Children.OfType<Button>().Skip(1).FirstOrDefault();
             if (modifierCard is not null) modifierCard.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

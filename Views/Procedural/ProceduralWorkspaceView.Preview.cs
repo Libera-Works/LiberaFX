@@ -24,7 +24,10 @@ public sealed partial class ProceduralWorkspaceView
     private readonly CheckBox _previewCheckerToggle = new() { IsChecked = true, MinHeight = 26, VerticalAlignment = VerticalAlignment.Center };
     private readonly Image _textureImage = new() { Name = "TexturePreviewImage", Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
     private readonly ProceduralMeshPreviewView _meshPreview = new() { Name = "MeshPreview", HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
-    private readonly TextBlock _texturePreviewTitle = new();
+    private readonly TextBlock _texturePreviewTitle = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly Button _previewModeResult = new() { MinHeight = 22, Height = 22, Padding = new Thickness(7, 1), FontSize = 11 };
+    private readonly Button _previewModeSelected = new() { MinHeight = 22, Height = 22, Padding = new Thickness(7, 1), FontSize = 11 };
+    private bool _previewSelectedStage;
     private readonly TextBlock _texturePreviewStatus = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap };
     private readonly NumericUpDown _texturePreviewTime = new() { Minimum = 0, Maximum = 1_000_000, Value = 0, Increment = .1m, ShowButtonSpinner = false, Width = 68, Height = 26, MinHeight = 26, Padding = new Thickness(6, 3), VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly IconButton _texturePreviewPlay = new() { Icon = Models.Appearance.EditorIcon.Play, Width = 26, Height = 26, MinWidth = 26, MinHeight = 26, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
@@ -47,7 +50,30 @@ public sealed partial class ProceduralWorkspaceView
             _previewCheckerboard.IsVisible = showChecker;
             _previewSolidBackground.IsVisible = !showChecker;
         };
-        _texturePreview.Children.Add(_texturePreviewTitle);
+        _previewModeResult.Click += (_, _) =>
+        {
+            if (!_previewSelectedStage) return;
+            _previewSelectedStage = false;
+            RefreshTexturePreview();
+        };
+        _previewModeSelected.Click += (_, _) =>
+        {
+            if (_previewSelectedStage) return;
+            _previewSelectedStage = true;
+            RefreshTexturePreview();
+        };
+        var modeSwitch = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { _previewModeResult, _previewModeSelected }
+        };
+        var titleRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
+        Grid.SetColumn(modeSwitch, 1);
+        titleRow.Children.Add(_texturePreviewTitle);
+        titleRow.Children.Add(modeSwitch);
+        _texturePreview.Children.Add(titleRow);
         _texturePreview.Children.Add(image);
         var controls = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), ColumnSpacing = 6 };
         Grid.SetColumn(_texturePreviewTime, 1);
@@ -81,12 +107,41 @@ public sealed partial class ProceduralWorkspaceView
         return _texturePreview;
     }
 
+    private void UpdatePreviewModeButtons(bool canPreviewSelected)
+    {
+        _previewModeResult.Content = T("PreviewResult");
+        _previewModeSelected.Content = T("PreviewSelected");
+        _previewModeSelected.IsEnabled = canPreviewSelected;
+        var showSelected = _previewSelectedStage && canPreviewSelected;
+        void StyleToggle(Avalonia.Controls.Button button, bool active)
+        {
+            button.BorderThickness = new Thickness(active ? 1.5 : 1);
+            button.Bind(Avalonia.Controls.Primitives.TemplatedControl.BorderBrushProperty, button.GetResourceObservable(active ? "EffectSelectionBorderBrush" : "EffectBorderBrush"));
+            button.Bind(Avalonia.Controls.Primitives.TemplatedControl.BackgroundProperty, button.GetResourceObservable(active ? "EffectSurfaceBrush" : "EffectWindowBackgroundBrush"));
+        }
+        StyleToggle(_previewModeResult, !showSelected);
+        StyleToggle(_previewModeSelected, showSelected);
+    }
+
     private void RefreshTexturePreview()
     {
         _texturePreview.IsVisible = true;
         _textureImage.IsVisible = !Model;
         _meshPreview.IsVisible = Model;
-        _texturePreviewTitle.Text = T(Model ? "MeshPreview" : "TexturePreview");
+        var canPreviewSelected = _selected >= 0 || (_selected == -1 && Model);
+        UpdatePreviewModeButtons(canPreviewSelected);
+        var title = T(Model ? "MeshPreview" : "TexturePreview");
+        if (_previewSelectedStage && canPreviewSelected)
+        {
+            var r = Recipe;
+            var stageTitle = _selected == -1
+                ? T("Shape")
+                : Model
+                    ? StageLabel(_selected, "Modifier." + ProceduralResourceSchema.ModifierNames[r.Modifiers[_selected].Kind], r.Modifiers[_selected].Name)
+                    : StageLabel(_selected, "Pixel." + ProceduralResourceSchema.PixelNames[r.Operations[_selected].Kind], r.Operations[_selected].Name);
+            title = $"{title} · {stageTitle}";
+        }
+        _texturePreviewTitle.Text = title;
         ToolTip.SetTip(_texturePreviewTime, T("PreviewTime"));
         ToolTip.SetTip(_texturePreviewPlay, T("PreviewPlay"));
         QueueTexturePreview();
@@ -109,13 +164,17 @@ public sealed partial class ProceduralWorkspaceView
         var node = _node;
         var snapshot = new GraphNodeSnapshot(node.Id, node.BaseDefinition.Kind, node.Name, 0, 0,
             node.PortType, node.BaseDefinition.PortCategory, Parameters: node.Parameters);
+        var canPreviewSelected = _selected >= 0 || (_selected == -1 && Model);
+        var mainSnapshot = _previewSelectedStage && canPreviewSelected
+            ? BuildSlicedSnapshot(node, snapshot, _selected)
+            : snapshot;
         var time = (double)(_texturePreviewTime.Value ?? 0);
         _texturePreviewBusy = true;
         try
         {
             if (Model)
             {
-                var mesh = await Task.Run(() => ProceduralMeshPreview.Render(snapshot, time, token));
+                var mesh = await Task.Run(() => ProceduralMeshPreview.Render(mainSnapshot, time, token));
                 if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
                 _meshPreview.Show(mesh);
                 _texturePreviewStatus.Text = T("MeshPreviewHelp");
@@ -142,7 +201,7 @@ public sealed partial class ProceduralWorkspaceView
                 for (var slot = 0; slot < 4; slot++)
                     if (textureInputs[slot] is { } texSnap)
                         renderedInputs[slot] = ProceduralTexturePreview.Render(texSnap, time, token);
-                return ProceduralTexturePreview.Render(snapshot, time, token, textures: renderedInputs);
+                return ProceduralTexturePreview.Render(mainSnapshot, time, token, textures: renderedInputs);
             });
             if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
             var bitmap = ToBitmap(frame);
@@ -174,25 +233,30 @@ public sealed partial class ProceduralWorkspaceView
         return bitmap;
     }
 
+    private GraphNodeSnapshot BuildSlicedSnapshot(GraphNodeViewModel node, GraphNodeSnapshot snapshot, int stageIndex)
+    {
+        var baseRecipe = ProceduralResourceSchema.ReadEffective(node.BaseDefinition, node.Parameters);
+        var baseParams = (node.Parameters ?? []).Where(p => p.Id != "proceduralState").ToList();
+        var sliced = Model
+            ? baseRecipe with { Modifiers = stageIndex < 0 ? [] : baseRecipe.Modifiers[..(stageIndex + 1)] }
+            : baseRecipe with { Operations = baseRecipe.Operations[..(stageIndex + 1)], OutputRegister = (uint)(stageIndex + 1), OutputChannels = null };
+        var stageParams = new List<NodeParameterSnapshot>(baseParams)
+        {
+            new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(sliced)))
+        };
+        return snapshot with { Parameters = stageParams };
+    }
+
     private async Task RenderExpandedStagePreviewsAsync(GraphNodeViewModel node, GraphNodeSnapshot snapshot, double time,
         CancellationToken token, int generation, ProceduralTexturePreviewFrame?[]? renderedInputs)
     {
         if (_stagePreviewSlots.Count == 0) return;
-        var baseRecipe = ProceduralResourceSchema.ReadEffective(node.BaseDefinition, node.Parameters);
-        var baseParams = (node.Parameters ?? []).Where(p => p.Id != "proceduralState").ToList();
         var slots = _stagePreviewSlots.ToArray();
         ClearStageBitmaps();
         foreach (var (_, slot) in slots)
         {
             if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
-            var sliced = Model
-                ? baseRecipe with { Modifiers = slot.StageIndex < 0 ? [] : baseRecipe.Modifiers[..(slot.StageIndex + 1)] }
-                : baseRecipe with { Operations = baseRecipe.Operations[..(slot.StageIndex + 1)], OutputRegister = (uint)(slot.StageIndex + 1), OutputChannels = null };
-            var stageParams = new List<NodeParameterSnapshot>(baseParams)
-            {
-                new("proceduralState", "proceduralState", JsonSerializer.SerializeToElement(ProceduralResourceSchema.Encode(sliced)))
-            };
-            var stageSnapshot = snapshot with { Parameters = stageParams };
+            var stageSnapshot = BuildSlicedSnapshot(node, snapshot, slot.StageIndex);
             try
             {
                 if (slot.MeshPreview is { } meshView)

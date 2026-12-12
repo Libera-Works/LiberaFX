@@ -27,8 +27,8 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     private ProceduralRecipe Recipe => ProceduralResourceSchema.ReadEffective(_node.BaseDefinition, _node.Parameters);
     private bool Model => ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralModel";
 
-    private readonly StackPanel _palette = new() { Name = "Palette", Spacing = 4, Margin = new Thickness(8) };
     private readonly StackPanel _inspector = new() { Name = "NodeInspector", Spacing = 6, Margin = new Thickness(12) };
+    private readonly ScrollViewer _flowScroll;
     private readonly TextBlock _breadcrumb = new() { FontSize = 17, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _toolbar = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8) };
     private int _selected = -1;
@@ -47,13 +47,11 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         _toolbar.Children.Add(_breadcrumb);
         var header = new Border { Child = _toolbar, BorderThickness = new Thickness(0, 0, 0, 1) };
         header.Classes.Add("editor-bar"); grid.Children.Add(header);
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("190,*,280") };
+        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,280") };
         Grid.SetRow(body, 1);
-        var palette = new Border { Child = new ScrollViewer { Content = _palette }, BorderThickness = new Thickness(0, 0, 1, 0) };
-        palette.Bind(Border.BorderBrushProperty, palette.GetResourceObservable("EffectBorderBrush"));
-        body.Children.Add(palette);
-        var flow = new ScrollViewer { Content = _flow };
-        Grid.SetColumn(flow, 1); body.Children.Add(flow);
+        _flow.Background = Avalonia.Media.Brushes.Transparent;
+        _flowScroll = new ScrollViewer { Content = _flow, Name = "FlowScroll" };
+        Grid.SetColumn(_flowScroll, 0); body.Children.Add(_flowScroll);
         var inspectorBody = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
         inspectorBody.Children.Add(CreateTexturePreview());
         var inspectorScroll = new ScrollViewer { Content = _inspector };
@@ -61,7 +59,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         var inspector = new Border { Child = inspectorBody, BorderThickness = new Thickness(1, 0, 0, 0) };
         inspector.Classes.Add("editor-inspector");
         inspector.Bind(Border.BorderBrushProperty, inspector.GetResourceObservable("EffectBorderBrush"));
-        Grid.SetColumn(inspector, 2); body.Children.Add(inspector);
+        Grid.SetColumn(inspector, 1); body.Children.Add(inspector);
         grid.Children.Add(body);
         _status.Margin = new Thickness(10, 5);
         Grid.SetRow(_status, 2); grid.Children.Add(_status);
@@ -409,21 +407,60 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 Refresh(restoreFocus: true);
             }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        if (index >= 0 && !_workspace.IsReadOnly)
+        if (!_workspace.IsReadOnly)
         {
-            var r = Recipe;
-            var count = Model ? r.Modifiers.Length : r.Operations.Length;
-            var up = new MenuItem { Header = T("Up"), IsEnabled = index > 0 };
-            up.Click += (_, _) => MoveTo(index, index - 1);
-            var down = new MenuItem { Header = T("Down"), IsEnabled = index < count - 1 };
-            down.Click += (_, _) => MoveTo(index, index + 1);
-            var remove = new MenuItem { Header = T("Remove"), IsEnabled = Model || count > 1 };
-            remove.Click += (_, _) => Remove(index);
-            button.ContextMenu = new ContextMenu { ItemsSource = new Control[] { up, down, new Separator(), remove } };
+            var items = new List<Control>();
+            if (index == -1)
+            {
+                items.Add(BuildAddMenu(T("AddBelow"), 0));
+            }
+            else if (index >= 0)
+            {
+                var r = Recipe;
+                var count = Model ? r.Modifiers.Length : r.Operations.Length;
+                items.Add(BuildAddMenu(T("AddBelow"), index + 1));
+                items.Add(new Separator());
+                var up = new MenuItem { Header = T("Up"), IsEnabled = index > 0 };
+                up.Click += (_, _) => MoveTo(index, index - 1);
+                var down = new MenuItem { Header = T("Down"), IsEnabled = index < count - 1 };
+                down.Click += (_, _) => MoveTo(index, index + 1);
+                var remove = new MenuItem { Header = T("Remove"), IsEnabled = Model || count > 1 };
+                remove.Click += (_, _) => Remove(index);
+                items.Add(up);
+                items.Add(down);
+                items.Add(new Separator());
+                items.Add(remove);
+            }
+            else if (index == -2)
+            {
+                var r = Recipe;
+                var count = Model ? r.Modifiers.Length : r.Operations.Length;
+                items.Add(BuildAddMenu(T("AddAtEnd"), count));
+            }
+            if (items.Count > 0)
+                button.ContextMenu = new ContextMenu { ItemsSource = items };
         }
         if (index >= 0) _cards.Add(button);
         _flow.Children.Add(button);
     }
+    private MenuItem BuildAddMenu(string header, int insertIndex)
+    {
+        var choices = Model ? ProceduralResourceSchema.ModifierNames : ProceduralResourceSchema.PixelNames;
+        var children = new List<MenuItem>();
+        for (var i = 0; i < choices.Length; ++i)
+        {
+            var kind = i;
+            if (!Model && ProceduralResourceSchema.IsMaterialOnly((uint)kind) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
+            if (!Model && !ProceduralResourceSchema.IsAuthorable((uint)kind)) continue;
+            var item = new MenuItem { Header = T((Model ? "Modifier." : "Pixel.") + choices[i]) };
+            var tip = StageDescription((Model ? "ModifierDesc." : "PixelDesc.") + choices[i]);
+            if (!string.IsNullOrEmpty(tip)) ToolTip.SetTip(item, tip);
+            item.Click += (_, _) => Add(kind, insertIndex);
+            children.Add(item);
+        }
+        return new MenuItem { Header = header, ItemsSource = children };
+    }
+
     private void LanguageChanged(object? sender, EventArgs e)
     {
         _previewCheckerToggle.Content = T("PreviewCheckerboard");
@@ -570,12 +607,12 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 _selected = Model ? Array.FindIndex(r.Modifiers, m => m.Id == selectedId) : Array.FindIndex(r.Operations, op => op.Id == selectedId);
             if (_selected >= stageCount) _selected = -1;
             _selectedStage = _selected < 0 ? null : Model ? r.Modifiers[_selected].Id : r.Operations[_selected].Id;
-            _palette.IsEnabled = _inspector.IsEnabled = !_workspace.IsReadOnly;
+            _inspector.IsEnabled = !_workspace.IsReadOnly;
             _breadcrumb.Text = T(ProceduralResourceSchema.Name(_node.Definition.Kind)!) + " / " + T("Flow");
             _cards.Clear();
             ClearStageBitmaps();
             _stagePreviewSlots.Clear();
-            _flow.Children.Clear(); _palette.Children.Clear(); _inspector.Children.Clear();
+            _flow.Children.Clear(); _inspector.Children.Clear();
             _toolbar.Children.Clear();
             if (!UseDocumentNavigation)
             {
@@ -583,18 +620,23 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 _toolbar.Children.Add(_breadcrumb);
             }
             Button(_toolbar, "Compile", () => { try { _ = LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(_workspace.CreateSnapshot()); _status.Text = T("Valid"); } catch (Exception error) { _status.Text = T("Invalid") + " " + error.Message; } });
-            _palette.Children.Add(new TextBlock { Text = T("Palette"), FontSize = 17 });
-            var choices = Model ? ProceduralResourceSchema.ModifierNames : ProceduralResourceSchema.PixelNames;
-            for (var i = 0; i < choices.Length; ++i)
+            if (_workspace.IsReadOnly)
             {
-                var kind = i;
-                if (!Model && ProceduralResourceSchema.IsMaterialOnly((uint)kind) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
-                if (!Model && !ProceduralResourceSchema.IsAuthorable((uint)kind)) continue;
-                var add = new Button { Content = T((Model ? "Modifier." : "Pixel.") + choices[i]), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26, Padding = new Thickness(8, 3) };
-                var tip = StageDescription((Model ? "ModifierDesc." : "PixelDesc.") + choices[i]);
-                if (!string.IsNullOrEmpty(tip)) ToolTip.SetTip(add, tip);
-                add.Click += (_, _) => { _selected = Model ? Recipe.Modifiers.Length : Recipe.Operations.Length; _selectedStage = null; Add(kind); };
-                _palette.Children.Add(add);
+                _flowScroll.ContextMenu = null;
+            }
+            else
+            {
+                var flowMenuItems = new List<Control>();
+                if (_selected >= -1)
+                {
+                    flowMenuItems.Add(BuildAddMenu(T("AddBelow"), Math.Clamp(_selected + 1, 0, stageCount)));
+                    flowMenuItems.Add(BuildAddMenu(T("AddAtEnd"), stageCount));
+                }
+                else
+                {
+                    flowMenuItems.Add(BuildAddMenu(T("Add"), stageCount));
+                }
+                _flowScroll.ContextMenu = new ContextMenu { ItemsSource = flowMenuItems };
             }
             Card(T(Model ? "Shape" : "Resolution"), -1, BaseStageId, StageSummary(r, -1));
             if (_selected == -1)
@@ -795,22 +837,41 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     {
         var r = Recipe; var a = (ProceduralPixelOperation[])r.Operations.Clone(); a[index] = edit(a[index]); Save(r with { Operations = a });
     }
-    private void Add(int kind)
+    private void Add(int kind, int? insertAt = null)
     {
         var r = Recipe;
         if (Model)
         {
+            var insertIndex = Math.Clamp(insertAt ?? (_selected >= -1 ? _selected + 1 : r.Modifiers.Length), 0, r.Modifiers.Length);
             var values = new float[16];
             if (kind is 8 or 10) values[6] = values[7] = values[8] = 1;
             if (kind == 2) values[0] = 1;
             if (kind is 3 or 5) { values[0] = .1f; values[1] = 2; values[3] = 1; values[4] = .5f; }
             if (kind == 6) { values[0] = .5f; values[1] = .5f; }
             if (kind == 12) values[0] = .05f;
-            Save(r with { Modifiers = [.. r.Modifiers, new() { Kind = kind, Values = values, Flags = kind == 9 ? 9u : 1u }] });
+            var created = new ProceduralModifier { Kind = kind, Values = values, Flags = kind == 9 ? 9u : 1u };
+            var list = r.Modifiers.ToList();
+            list.Insert(insertIndex, created);
+            _selected = insertIndex;
+            _selectedStage = created.Id;
+            Save(r with { Modifiers = list.ToArray() });
         }
         else
         {
-            Save(r with { Operations = [.. r.Operations, ProceduralResourceSchema.CreatePixel((uint)kind, (uint)r.Operations.Length, r.Operations)], OutputRegister = (uint)r.Operations.Length + 1 });
+            var insertIndex = Math.Clamp(insertAt ?? (_selected >= -1 ? _selected + 1 : r.Operations.Length), 0, r.Operations.Length);
+            var created = ProceduralResourceSchema.CreatePixel((uint)kind, (uint)insertIndex, r.Operations);
+            var list = r.Operations.ToList();
+            list.Insert(insertIndex, created);
+            _selected = insertIndex;
+            _selectedStage = created.Id;
+            if (insertIndex == r.Operations.Length)
+            {
+                Save(r with { Operations = list.ToArray(), OutputRegister = (uint)list.Count });
+            }
+            else
+            {
+                RemapPixels(r, list.ToArray());
+            }
         }
     }
     private void MoveTo(int from, int to)
