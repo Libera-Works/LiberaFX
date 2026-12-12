@@ -489,6 +489,8 @@
         "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSharedSimulation.cs",
         "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxUnityBindingAsset.cs",
         "Runtime/tests/SpawnableHostPoolTests.cpp",
+        "Runtime/tests/PreparedPoolMemoryTests.cpp",
+        "Runtime/tests/CountingAllocator.h",
         "Runtime/tests/SpawnableHostTests.cpp",
         "Runtime/tests/GeneratorPoolTests.cpp",
         "Runtime/tests/InstanceSessionTests.cpp",
@@ -510,6 +512,7 @@
       "tests": {
         "ctest": [
           "liberafx_spawnable_host_pool_tests",
+          "liberafx_prepared_pool_memory_tests",
           "liberafx_generator_pool_tests",
           "liberafx_instance_session_tests",
           "liberafx_scoped_termination_tests",
