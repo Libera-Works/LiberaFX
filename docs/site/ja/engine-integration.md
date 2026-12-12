@@ -26,7 +26,8 @@ SDK、ランタイム、編集用プロジェクト、配布用バイナリー�
 | SDK のダウンロード | プロジェクト内の配置先 | 同梱ランタイム |
 | --- | --- | --- |
 | `LiberaForUnity-<version>.zip` | `Packages/works.libera.liberafx` | Windows x64・Linux x64・macOS arm64 用ネイティブプラグイン |
-| `LiberaForUnreal-<version>-UE5.7-win64.zip` | `Plugins/LiberaRuntimeForUnreal` | Unreal Engine 5.7 用のビルド済みプラグイン（Win64） |
+| `LiberaForUnreal-<version>-UE5.8-win64.zip` | `Plugins/LiberaRuntimeForUnreal` | Unreal Engine 5.8 用のビルド済みプラグイン（Win64） |
+| `LiberaForUnreal-<version>-UE5.9-win64.zip` | `Plugins/LiberaRuntimeForUnreal` | Unreal Engine 5.9 用のビルド済みプラグイン（Win64） |
 | `LiberaForUnreal-<version>.zip` | `Plugins/LiberaRuntimeForUnreal` | ポータブル Core を含むソースプラグイン。プロジェクトと一緒にビルドします |
 | `LiberaForGodot-<version>.zip` | `addons/liberafx` | Windows x64・Linux x64・macOS arm64 用 Godot 4.7 GDExtension と LIBERA FX エディタープラグイン |
 
@@ -41,13 +42,15 @@ Unreal では上書きで混ぜず、インストール用フォルダーごと�
 
 | エンジン | リリースのビルド | リリース前に確認した環境 |
 | --- | --- | --- |
-| Unreal Engine | UE 5.7（Win64 のビルド済みプラグイン、またはソースプラグイン） | Windows の UE 5.7、D3D12 |
+| Unreal Engine | UE 5.8 と UE 5.9（バージョンごとの Win64 ビルド済みプラグイン、またはソースプラグイン） | Windows の UE 5.9、D3D12。UE 5.8 用プラグインはリリース時にビルドします |
 | Unity | パッケージの最小バージョンは Unity 6000.0 | Windows の Unity 7.0 アルファ版、D3D11、ビルトインパイプラインと URP |
 | Godot | Godot 4.7 | Windows の Godot 4.7.2、Forward+ と Mobile |
 
-UE 5.8 以降、Unity 6 系（このリリースでは再確認していません）、macOS と Linux での描画、
+Unity 6 系（このリリースでは再確認していません）、macOS と Linux での描画、
 配布用のゲーム、その他の描画バックエンド、コンソール SDK は未検証です。
-ソースプラグインは UE 5.7 以降向けに書かれていますが、ビルドと確認をしていないバージョンは対象外です。
+LIBERA FX は Unreal Engine の最新 2 バージョン（現在は UE 5.8 と UE 5.9）に対応します。
+ソースプラグインには UE 5.7 など古いバージョン向けのコードが残っていることがありますが、
+ビルドも確認もしておらず、コンパイルできる保証はありません。
 GPU パーティクルと流体には GPU の描画バックエンドが必要で、Godot の Compatibility レンダラーや
 ヘッドレス実行では拒否されます。リリースごとの確認内容は[リリースノート](release-notes.md)を参照してください。
 コンパイル・インポート成功だけを画面表示の証拠にしないでください。

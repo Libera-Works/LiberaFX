@@ -75,10 +75,13 @@ The full pass takes tens of minutes. During development, run only the suites a c
 
 ## Unreal
 
-- **Project.** Use an isolated project (for example `MyProject28`) whose `Plugins/LiberaRuntimeForUnreal` is a junction to the repo plugin.
+- **Engine.** Develop and test on UE 5.9 (`C:\Program Files\Epic Games\UE_5.9`, the default of `scripts/run-ue-tests.ps1` and `Tools/Select-Tests.ps1`); UE 5.8 is compile-checked before a release (`liberafx-cross-engine-feature` §0).
+- **Project.** Use an isolated copy of the test project in the workspace (for example `G:\libera_agent_test_work_space\ue59\p\MyProject28`, `EngineAssociation` `5.9`), never the user's own project. Its `Plugins/LiberaRuntimeForUnreal` is a junction to the plugin of the checkout or worktree under test, and that plugin folder holds the gitignored `.libera-core-source-path` (the checkout's `Runtime` folder). Junction `Tools/Benchmarks/Unreal/LiberaEngineComparison` there too when the change touches it.
+  - Builds of two engine versions share the plugin's `Binaries` and `Intermediate` through the junction. For the UE 5.8 compile check use a second project with a copy of the plugin, not the same junction.
 - **Build and run.**
-  - Build with `Engine/Build/BatchFiles/Build.bat <Project>Editor Win64 Development -Project=<uproject> -WaitMutex`.
+  - Build with `Engine/Build/BatchFiles/Build.bat <Project>Editor Win64 Development -Project=<uproject> -WaitMutex -WarningsAsErrors`. Set `TEMP`/`TMP` and `UE-LocalDataCachePath` (local DDC and Zen data) to folders in the workspace first, so nothing lands on drive C.
   - Then run `scripts/run-ue-tests.ps1`. It runs `RunTests <filter>` and passes the whole fixture argument map.
+  - `cl : Command line error D8000` on every file: UE 5.9 puts the user-wide `PCHMemoryAllocationFactor` (`/Zm`, from `%APPDATA%\Unreal Engine\UnrealBuildTool\BuildConfiguration.xml`) into the shared response file, which MSVC rejects. Set `WindowsPlatform.PCHMemoryAllocationFactor = 0;` in the test project's `*.Target.cs` files rather than editing the user's configuration.
 - **Arguments.**
   - `FParse::Value` takes the first match, so a later duplicate argument does not override a mapped one.
   - `Libera.Editor.DebugDraw.LiveDisconnect` reads text-preview.lfxp from `-LiberaDebugTextFixture=`; EngineAssetPreview reads engine-preview.lfxp from `-LiberaDebugFixture=`. Pass both, and one full run covers both tests.

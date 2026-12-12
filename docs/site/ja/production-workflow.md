@@ -83,10 +83,13 @@ LIBERA FX なしで再生 → 一括変換・ゲームビルド**の順に進め
 Unreal を終了し、同じビルド番号の `LiberaRuntimeForUnreal` フォルダーを
 `<Project>\Plugins\LiberaRuntimeForUnreal` にコピーします。
 
-- **UE 5.7（Win64）** では、ビルド済みの `LiberaForUnreal-<version>-UE5.7-win64.zip` を使い、
+- **UE 5.8 または UE 5.9（Win64）** では、エンジンのバージョンに合うビルド済みの zip
+  （`LiberaForUnreal-<version>-UE5.8-win64.zip` または `LiberaForUnreal-<version>-UE5.9-win64.zip`）を使い、
   そのままプロジェクトを開きます。プラグインのビルドは不要です。
 - それ以外では `LiberaForUnreal-<version>.zip` のソースプラグインを使い、
-  プロジェクトの **Editor target** を再ビルドして起動します。確認済みなのは UE 5.7 だけです。
+  プロジェクトの **Editor target** を再ビルドして起動します。対応しているのは UE 5.8 と UE 5.9 です。
+  UE 5.7 など古いバージョン向けのコードがソースに残っていることがありますが、ビルドも確認もしておらず、
+  コンパイルできない場合があります。
 
 [導入・検証環境の詳細](engine-integration.md)も確認してください。
 

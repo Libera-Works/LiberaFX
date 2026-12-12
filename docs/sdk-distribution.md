@@ -98,20 +98,25 @@ machine or self-hosted runner with Unreal Engine installed:
 
 ```powershell
 .\Tools\Build-UnrealBinaryPlugin.ps1 `
-  -UnrealEngineRoot "C:\Program Files\Epic Games\UE_5.7" `
+  -UnrealEngineRoot "C:\Program Files\Epic Games\UE_5.9" `
   -OutputDirectory C:\SdkStaging\LiberaUnrealBinary `
   -TargetPlatforms Win64
 ```
 
-This writes a versioned directory such as `C:\SdkStaging\LiberaUnrealBinary\UE5.7\LiberaRuntimeForUnreal`
-(automatically detected from `Build.version`, or specified via `-EngineVersion 5.8` / `5.9` / `6.0`).
+This writes a versioned directory such as `C:\SdkStaging\LiberaUnrealBinary\UE5.9\LiberaRuntimeForUnreal`
+(automatically detected from `Build.version`, or specified via `-EngineVersion 5.8` / `5.9`).
 Use `-DryRun` to stage and validate the plugin layout without invoking `RunUAT`.
-Prebuilt Unreal binaries are specific to each engine minor version (e.g. `5.7`, `5.8`, `5.9`, `6.0`)
+Prebuilt Unreal binaries are specific to each engine minor version (e.g. `5.8`, `5.9`)
 and target platform; copy the inner `LiberaRuntimeForUnreal` folder from the matching `UE<version>`
 directory into your project's `Plugins/` folder.
 
-For release publishing, `Tools/Package-UnrealBinaryReleases.ps1` auto-discovers installed
-Unreal Engine 5.7+ versions (or accepts `-UnrealEngineRoots`) and emits separate per-version
+LIBERA FX supports the latest two Unreal Engine versions, listed in `SDK/compatibility.json`
+(`unreal.supportedVersions`, currently 5.8 and 5.9). Older versions may keep existing code paths in the
+source plugin, but they are not built, tested or packaged, and there is no guarantee that they compile.
+
+For release publishing, `Tools/Package-UnrealBinaryReleases.ps1` builds every supported version
+from `C:\Program Files\Epic Games\UE_<version>` (it stops when one is missing; or pass `-UnrealEngineRoots`;
+`-WorkDirectory` moves its scratch folder off the system drive) and emits separate per-version
 release archives (`LiberaForUnreal-<BuildVersion>-UE<Major>.<Minor>-win64.zip`) alongside
 the CI-built `LiberaForUnreal-<BuildVersion>.zip` source plugin:
 
@@ -275,7 +280,7 @@ For a first Windows install, start from a C++ Blank project and build its
 `<ProjectName>Editor` Win64 Development target after installing the plugin.
 Launch the project only after the build succeeds; the plugin is source-only.
 
-Use the `.lfxp` `ULiberaSpawnableAsset` and Spawnable component playback path for Unreal. The public placement/whole-effect entry point is being finalized in M4: the currently inspected `ULiberaSpawnableComponent` header is marked `HideDropdown` / `Internal`, so confirm the final exposed API and Blueprint workflow before publishing those setup steps. Read the included Unreal `USAGE.txt` for package import and resource bindings. UE 5.7+ is the current declared minimum. Keep the portable Core/Unreal integration Clang-compilable, and use MSVC for final Windows Unreal integration verification. This does not certify console SDKs, cooking or gameplay merely because a desktop source build succeeds.
+Use the `.lfxp` `ULiberaSpawnableAsset` and Spawnable component playback path for Unreal. The public placement/whole-effect entry point is being finalized in M4: the currently inspected `ULiberaSpawnableComponent` header is marked `HideDropdown` / `Internal`, so confirm the final exposed API and Blueprint workflow before publishing those setup steps. Read the included Unreal `USAGE.txt` for package import and resource bindings. UE 5.8 and UE 5.9 are the supported versions. Keep the portable Core/Unreal integration Clang-compilable, and use MSVC for final Windows Unreal integration verification. This does not certify console SDKs, cooking or gameplay merely because a desktop source build succeeds.
 
 ## Project-defined nodes in Spawnable packages
 

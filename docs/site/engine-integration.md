@@ -25,7 +25,8 @@ top-level install folder shown below. Each folder includes `VERSION.json`.
 | SDK download | Install folder in your project | Included runtime |
 | --- | --- | --- |
 | `LiberaForUnity-<version>.zip` | `Packages/works.libera.liberafx` | Native plugin for Windows x64, Linux x64 and macOS arm64 |
-| `LiberaForUnreal-<version>-UE5.7-win64.zip` | `Plugins/LiberaRuntimeForUnreal` | Prebuilt plugin for Unreal Engine 5.7, Win64 |
+| `LiberaForUnreal-<version>-UE5.8-win64.zip` | `Plugins/LiberaRuntimeForUnreal` | Prebuilt plugin for Unreal Engine 5.8, Win64 |
+| `LiberaForUnreal-<version>-UE5.9-win64.zip` | `Plugins/LiberaRuntimeForUnreal` | Prebuilt plugin for Unreal Engine 5.9, Win64 |
 | `LiberaForUnreal-<version>.zip` | `Plugins/LiberaRuntimeForUnreal` | Source plugin, including the portable Core; build it with your project |
 | `LiberaForGodot-<version>.zip` | `addons/liberafx` | Godot 4.7 GDExtension for Windows x64, Linux x64 and macOS arm64, plus the LIBERA FX editor plugin |
 
@@ -41,14 +42,15 @@ do not delete through a development junction.
 
 | Engine | Release build | Checked before release |
 | --- | --- | --- |
-| Unreal Engine | UE 5.7 (prebuilt Win64 plugin, or the source plugin) | UE 5.7 on Windows with D3D12 |
+| Unreal Engine | UE 5.8 and UE 5.9 (prebuilt Win64 plugin per version, or the source plugin) | UE 5.9 on Windows with D3D12; the UE 5.8 plugin is compiled for the release |
 | Unity | Package minimum Unity 6000.0 | Unity 7.0 alpha on Windows with D3D11, built-in pipeline and URP |
 | Godot | Godot 4.7 | Godot 4.7.2 on Windows with Forward+ and Mobile |
 
-UE 5.8 and later, Unity 6 versions (not rechecked for this release), macOS and Linux rendering, packaged games, other
-graphics backends and console SDKs are not verified. The source plugin is
-written for UE 5.7 and later, but a version that has not been built and tested
-is not supported. GPU particles and fluids need a GPU rendering backend: Godot's
+Unity 6 versions (not rechecked for this release), macOS and Linux rendering, packaged games, other
+graphics backends and console SDKs are not verified. LIBERA FX supports the two
+latest Unreal Engine versions, currently UE 5.8 and UE 5.9. The source plugin may
+still keep code paths for older versions such as UE 5.7, but they are not built
+or tested, and there is no guarantee that they compile. GPU particles and fluids need a GPU rendering backend: Godot's
 Compatibility renderer and headless runs reject them. See the
 [release notes](release-notes.md) for each release's exact checks; engine
 compilation or import tests alone are not visual acceptance.

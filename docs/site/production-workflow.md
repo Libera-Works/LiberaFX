@@ -82,11 +82,14 @@ For adding custom engine definitions, see [SDK and runtime reference](engine-int
 Close Unreal and copy a `LiberaRuntimeForUnreal` folder to
 `<Project>\Plugins\LiberaRuntimeForUnreal`:
 
-- For **UE 5.7 on Win64**, use the prebuilt `LiberaForUnreal-<version>-UE5.7-win64.zip`
-  and open the project; no plugin build is needed.
+- For **UE 5.8 or UE 5.9 on Win64**, use the prebuilt zip for your engine
+  version (`LiberaForUnreal-<version>-UE5.8-win64.zip` or
+  `LiberaForUnreal-<version>-UE5.9-win64.zip`) and open the project; no plugin
+  build is needed.
 - Otherwise use the source plugin from `LiberaForUnreal-<version>.zip`,
-  rebuild the project's **Editor target**, and open the project. Only UE 5.7 is
-  verified.
+  rebuild the project's **Editor target**, and open the project. UE 5.8 and
+  UE 5.9 are supported. Older versions such as UE 5.7 may still have code paths
+  in the source, but they are not built or tested and may not compile.
 
 See the [installation and verification reference](engine-integration.md).
 
