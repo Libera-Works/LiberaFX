@@ -3,7 +3,7 @@
 #include "ProgramFixture.h"
 
 #include <array>
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -395,10 +395,10 @@ auto delayCallback(CustomNodeInvocation& call) noexcept -> Result
 void checkValue(Instance& instance, const std::uint8_t* nodeId, double expected)
 {
     auto handle = ValueHandle{};
-    assert(instance.bindValue(nodeId, handle) == Result::Ok);
+    LIBERAFX_CHECK(instance.bindValue(nodeId, handle) == Result::Ok);
     auto values = std::array<double, 4>{};
-    assert(instance.value(handle, values.data()) == Result::Ok);
-    assert(handle.componentCount == 1 && values[0] == expected);
+    LIBERAFX_CHECK(instance.value(handle, values.data()) == Result::Ok);
+    LIBERAFX_CHECK(handle.componentCount == 1 && values[0] == expected);
 }
 
 // #144: the fixtures are built in the legacy record layout and translated to the typed program here.
@@ -412,32 +412,32 @@ void verifyInactiveDivideAndDefaults()
 {
     auto bytes = makeValueProgram(false, true, false);
     auto program = Program{};
-    assert(loadSimple(bytes, program) == Result::Ok);
+    LIBERAFX_CHECK(loadSimple(bytes, program) == Result::Ok);
     alignas(64) auto work = std::array<double, 128>{};
     alignas(64) auto defaults = std::array<double, 128>{};
     auto instance = Instance{};
-    assert(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
-    assert(update(instance, 0) == Result::Ok);
+    LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 0) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), 9);
     auto selector = ParameterHandle{};
-    assert(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, selector) == Result::Ok);
-    assert(instance.setParameter(selector, 1) == Result::Ok);
-    assert(update(instance, 1) == Result::DivideByZero);
-    assert(instance.setParameter(selector, 99) == Result::Ok);
-    assert(update(instance, 2) == Result::Ok);
+    LIBERAFX_CHECK(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, selector) == Result::Ok);
+    LIBERAFX_CHECK(instance.setParameter(selector, 1) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 1) == Result::DivideByZero);
+    LIBERAFX_CHECK(instance.setParameter(selector, 99) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 2) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), -7);
 
     auto explicitBytes = makeValueProgram(false, true, true);
     auto explicitProgram = Program{};
-    assert(loadSimple(explicitBytes, explicitProgram) == Result::Ok);
+    LIBERAFX_CHECK(loadSimple(explicitBytes, explicitProgram) == Result::Ok);
     alignas(64) auto explicitWork = std::array<double, 128>{};
     alignas(64) auto explicitDefaults = std::array<double, 128>{};
     auto explicitInstance = Instance{};
-    assert(explicitInstance.initialize(explicitProgram, explicitWork.data(), explicitWork.size(),
+    LIBERAFX_CHECK(explicitInstance.initialize(explicitProgram, explicitWork.data(), explicitWork.size(),
         explicitDefaults.data(), explicitDefaults.size()) == Result::Ok);
-    assert(explicitInstance.bindParameter(runtime_test_fixture::nodeIdAt(explicitBytes, 0), 0, 0, selector) == Result::Ok);
-    assert(explicitInstance.setParameter(selector, 99) == Result::Ok);
-    assert(update(explicitInstance, 0) == Result::Ok);
+    LIBERAFX_CHECK(explicitInstance.bindParameter(runtime_test_fixture::nodeIdAt(explicitBytes, 0), 0, 0, selector) == Result::Ok);
+    LIBERAFX_CHECK(explicitInstance.setParameter(selector, 99) == Result::Ok);
+    LIBERAFX_CHECK(update(explicitInstance, 0) == Result::Ok);
     checkValue(explicitInstance, runtime_test_fixture::nodeIdAt(explicitBytes, 4), 42);
 
     auto missingCaseBytes = makeValueProgram(false, false, false);
@@ -446,30 +446,30 @@ void verifyInactiveDivideAndDefaults()
     write32(metadata + caseRecordsOffset + kLbEnumCaseRecordSize + 4, kLbNoInput);
     writeDouble(metadata + caseRecordsOffset + kLbEnumCaseRecordSize + 8, 77);
     auto missingCaseProgram = Program{};
-    assert(loadSimple(missingCaseBytes, missingCaseProgram) == Result::Ok);
+    LIBERAFX_CHECK(loadSimple(missingCaseBytes, missingCaseProgram) == Result::Ok);
     alignas(64) auto missingCaseWork = std::array<double, 128>{};
     alignas(64) auto missingCaseDefaults = std::array<double, 128>{};
     auto missingCaseInstance = Instance{};
-    assert(missingCaseInstance.initialize(missingCaseProgram, missingCaseWork.data(),
+    LIBERAFX_CHECK(missingCaseInstance.initialize(missingCaseProgram, missingCaseWork.data(),
         missingCaseWork.size(), missingCaseDefaults.data(), missingCaseDefaults.size()) == Result::Ok);
-    assert(missingCaseInstance.bindParameter(runtime_test_fixture::nodeIdAt(missingCaseBytes, 0), 0, 0, selector) == Result::Ok);
-    assert(missingCaseInstance.setParameter(selector, 1) == Result::Ok);
-    assert(update(missingCaseInstance, 0) == Result::Ok);
+    LIBERAFX_CHECK(missingCaseInstance.bindParameter(runtime_test_fixture::nodeIdAt(missingCaseBytes, 0), 0, 0, selector) == Result::Ok);
+    LIBERAFX_CHECK(missingCaseInstance.setParameter(selector, 1) == Result::Ok);
+    LIBERAFX_CHECK(update(missingCaseInstance, 0) == Result::Ok);
     checkValue(missingCaseInstance, runtime_test_fixture::nodeIdAt(missingCaseBytes, 4), 77);
 
     auto declaredDefaultBytes = makeValueProgram(false, false, false);
     auto declaredMetadata = declaredDefaultBytes.data() + nodeOffset(5);
     write32(declaredMetadata + caseRecordsOffset + kLbEnumCaseRecordSize + 4, kLbNoInput);
     auto declaredProgram = Program{};
-    assert(loadSimple(declaredDefaultBytes, declaredProgram) == Result::Ok);
+    LIBERAFX_CHECK(loadSimple(declaredDefaultBytes, declaredProgram) == Result::Ok);
     alignas(64) auto declaredWork = std::array<double, 128>{};
     alignas(64) auto declaredDefaults = std::array<double, 128>{};
     auto declaredInstance = Instance{};
-    assert(declaredInstance.initialize(declaredProgram, declaredWork.data(), declaredWork.size(),
+    LIBERAFX_CHECK(declaredInstance.initialize(declaredProgram, declaredWork.data(), declaredWork.size(),
         declaredDefaults.data(), declaredDefaults.size()) == Result::Ok);
-    assert(declaredInstance.bindParameter(runtime_test_fixture::nodeIdAt(declaredDefaultBytes, 0), 0, 0, selector) == Result::Ok);
-    assert(declaredInstance.setParameter(selector, 1) == Result::Ok);
-    assert(update(declaredInstance, 0) == Result::Ok);
+    LIBERAFX_CHECK(declaredInstance.bindParameter(runtime_test_fixture::nodeIdAt(declaredDefaultBytes, 0), 0, 0, selector) == Result::Ok);
+    LIBERAFX_CHECK(declaredInstance.setParameter(selector, 1) == Result::Ok);
+    LIBERAFX_CHECK(update(declaredInstance, 0) == Result::Ok);
     checkValue(declaredInstance, runtime_test_fixture::nodeIdAt(declaredDefaultBytes, 4), 42);
 }
 
@@ -477,27 +477,27 @@ void verifyBranchClockPausesAndResumes()
 {
     auto bytes = makeValueProgram(true, false, false);
     auto program = Program{};
-    assert(loadSimple(bytes, program) == Result::Ok);
+    LIBERAFX_CHECK(loadSimple(bytes, program) == Result::Ok);
     alignas(64) auto work = std::array<double, 128>{};
     alignas(64) auto defaults = std::array<double, 128>{};
     auto instance = Instance{};
-    assert(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
+    LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
     auto selector = ParameterHandle{};
-    assert(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, selector) == Result::Ok);
-    assert(update(instance, 0) == Result::Ok);
-    assert(update(instance, 1) == Result::Ok);
+    LIBERAFX_CHECK(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, selector) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 0) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 1) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), 1);
-    assert(instance.setParameter(selector, 1) == Result::Ok);
-    assert(update(instance, 2) == Result::Ok);
-    assert(update(instance, 5) == Result::Ok);
+    LIBERAFX_CHECK(instance.setParameter(selector, 1) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 2) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 5) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), 42);
-    assert(instance.setParameter(selector, 0) == Result::Ok);
-    assert(update(instance, 6) == Result::Ok);
+    LIBERAFX_CHECK(instance.setParameter(selector, 0) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 6) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), 2);
-    assert(update(instance, 6.5) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 6.5) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), 2.5);
-    assert(instance.setParameter(selector, 99) == Result::Ok);
-    assert(update(instance, 7) == Result::Ok);
+    LIBERAFX_CHECK(instance.setParameter(selector, 99) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 7) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), -7);
 }
 
@@ -516,24 +516,24 @@ void verifyCallerOwnedStateIsPreserved()
     alignas(64) auto bindings = std::array<CustomNodeBinding, 4>{};
     auto program = Program{};
     bytes = runtime_test_fixture::translateLegacyProgram(bytes, &descriptor, 1);
-    assert(Program::load(bytes.data(), bytes.size(), &descriptor, 1, bindings.data(), bindings.size(),
+    LIBERAFX_CHECK(Program::load(bytes.data(), bytes.size(), &descriptor, 1, bindings.data(), bindings.size(),
         program) == Result::Ok);
     alignas(64) auto work = std::array<double, 128>{};
     alignas(64) auto defaults = std::array<double, 128>{};
     auto instance = Instance{};
-    assert(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
-    assert(update(instance, 0) == Result::Ok);
+    LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 0) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 3), 42);
     auto selector = ParameterHandle{};
-    assert(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, selector) == Result::Ok);
-    assert(instance.setParameter(selector, 0) == Result::Ok);
-    assert(update(instance, 1) == Result::Ok);
+    LIBERAFX_CHECK(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, selector) == Result::Ok);
+    LIBERAFX_CHECK(instance.setParameter(selector, 0) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 1) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 3), 1);
-    assert(instance.setParameter(selector, 1) == Result::Ok);
-    assert(update(instance, 2) == Result::Ok);
+    LIBERAFX_CHECK(instance.setParameter(selector, 1) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 2) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 3), 42);
-    assert(instance.setParameter(selector, 0) == Result::Ok);
-    assert(update(instance, 3) == Result::Ok);
+    LIBERAFX_CHECK(instance.setParameter(selector, 0) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 3) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 3), 2);
 }
 
@@ -551,25 +551,25 @@ void verifySignalSuppressionAndPausedDelay()
     alignas(64) auto signalBindings = std::array<CustomNodeBinding, 2>{};
     auto signalProgram = Program{};
     signalBytes = runtime_test_fixture::translateLegacyProgram(signalBytes, &signalDescriptor, 1);
-    assert(Program::load(signalBytes.data(), signalBytes.size(), &signalDescriptor, 1,
+    LIBERAFX_CHECK(Program::load(signalBytes.data(), signalBytes.size(), &signalDescriptor, 1,
         signalBindings.data(), signalBindings.size(), signalProgram) == Result::Ok);
     alignas(64) auto signalWork = std::array<double, 128>{};
     alignas(64) auto signalDefaults = std::array<double, 128>{};
     auto signalInstance = Instance{};
-    assert(signalInstance.initialize(signalProgram, signalWork.data(), signalWork.size(),
+    LIBERAFX_CHECK(signalInstance.initialize(signalProgram, signalWork.data(), signalWork.size(),
         signalDefaults.data(), signalDefaults.size()) == Result::Ok);
     auto signalHandle = SignalHandle{};
-    assert(signalInstance.bindSignal(runtime_test_fixture::nodeIdAt(signalBytes, 1), signalHandle) == Result::Ok);
+    LIBERAFX_CHECK(signalInstance.bindSignal(runtime_test_fixture::nodeIdAt(signalBytes, 1), signalHandle) == Result::Ok);
     auto selector = ParameterHandle{};
-    assert(signalInstance.bindParameter(runtime_test_fixture::nodeIdAt(signalBytes, 0), 0, 0, selector) == Result::Ok);
-    assert(update(signalInstance, 0) == Result::Ok);
-    assert(signalInstance.dispatchSignal(signalHandle, 0, 16) == Result::Ok && signalCalls == 0);
-    assert(signalInstance.setParameter(selector, 0) == Result::Ok);
-    assert(update(signalInstance, 1) == Result::Ok);
-    assert(signalInstance.dispatchSignal(signalHandle, 1, 16) == Result::Ok && signalCalls == 1);
-    assert(signalInstance.setParameter(selector, 1) == Result::Ok);
-    assert(update(signalInstance, 2) == Result::Ok);
-    assert(signalInstance.dispatchSignal(signalHandle, 2, 16) == Result::Ok && signalCalls == 1);
+    LIBERAFX_CHECK(signalInstance.bindParameter(runtime_test_fixture::nodeIdAt(signalBytes, 0), 0, 0, selector) == Result::Ok);
+    LIBERAFX_CHECK(update(signalInstance, 0) == Result::Ok);
+    LIBERAFX_CHECK(signalInstance.dispatchSignal(signalHandle, 0, 16) == Result::Ok && signalCalls == 0);
+    LIBERAFX_CHECK(signalInstance.setParameter(selector, 0) == Result::Ok);
+    LIBERAFX_CHECK(update(signalInstance, 1) == Result::Ok);
+    LIBERAFX_CHECK(signalInstance.dispatchSignal(signalHandle, 1, 16) == Result::Ok && signalCalls == 1);
+    LIBERAFX_CHECK(signalInstance.setParameter(selector, 1) == Result::Ok);
+    LIBERAFX_CHECK(update(signalInstance, 2) == Result::Ok);
+    LIBERAFX_CHECK(signalInstance.dispatchSignal(signalHandle, 2, 16) == Result::Ok && signalCalls == 1);
 
     auto delayDescriptor = CustomNodeDescriptor{};
     std::memcpy(delayDescriptor.typeId, delayNodeType.data(), delayNodeType.size());
@@ -581,34 +581,34 @@ void verifySignalSuppressionAndPausedDelay()
     alignas(64) auto delayBindings = std::array<CustomNodeBinding, 2>{};
     auto delayProgram = Program{};
     delayBytes = runtime_test_fixture::translateLegacyProgram(delayBytes, &delayDescriptor, 1);
-    assert(Program::load(delayBytes.data(), delayBytes.size(), &delayDescriptor, 1,
+    LIBERAFX_CHECK(Program::load(delayBytes.data(), delayBytes.size(), &delayDescriptor, 1,
         delayBindings.data(), delayBindings.size(), delayProgram) == Result::Ok);
     alignas(64) auto delayWork = std::array<double, 128>{};
     alignas(64) auto delayDefaults = std::array<double, 128>{};
     auto delayInstance = Instance{};
-    assert(delayInstance.initialize(delayProgram, delayWork.data(), delayWork.size(),
+    LIBERAFX_CHECK(delayInstance.initialize(delayProgram, delayWork.data(), delayWork.size(),
         delayDefaults.data(), delayDefaults.size()) == Result::Ok);
     auto deferred = std::array<liberafx::DeferredSignal, 2>{};
-    assert(delayInstance.setDeferredSignalStorage(deferred.data(), deferred.size()) == Result::Ok);
+    LIBERAFX_CHECK(delayInstance.setDeferredSignalStorage(deferred.data(), deferred.size()) == Result::Ok);
     auto delayHandle = SignalHandle{};
-    assert(delayInstance.bindSignal(runtime_test_fixture::nodeIdAt(delayBytes, 1), delayHandle) == Result::Ok);
-    assert(delayInstance.bindParameter(runtime_test_fixture::nodeIdAt(delayBytes, 0), 0, 0, selector) == Result::Ok);
-    assert(delayInstance.setParameter(selector, 0) == Result::Ok);
-    assert(update(delayInstance, 0) == Result::Ok);
-    assert(delayInstance.dispatchSignal(delayHandle, 0, 16) == Result::Ok);
+    LIBERAFX_CHECK(delayInstance.bindSignal(runtime_test_fixture::nodeIdAt(delayBytes, 1), delayHandle) == Result::Ok);
+    LIBERAFX_CHECK(delayInstance.bindParameter(runtime_test_fixture::nodeIdAt(delayBytes, 0), 0, 0, selector) == Result::Ok);
+    LIBERAFX_CHECK(delayInstance.setParameter(selector, 0) == Result::Ok);
+    LIBERAFX_CHECK(update(delayInstance, 0) == Result::Ok);
+    LIBERAFX_CHECK(delayInstance.dispatchSignal(delayHandle, 0, 16) == Result::Ok);
     auto due = 0.0;
     auto hasSignal = false;
-    assert(delayInstance.nextDeferredSignal(due, hasSignal) == Result::Ok && hasSignal && due == 1);
-    assert(delayInstance.setParameter(selector, 1) == Result::Ok);
-    assert(update(delayInstance, 1) == Result::Ok);
-    assert(delayInstance.nextDeferredSignal(due, hasSignal) == Result::Ok && hasSignal &&
+    LIBERAFX_CHECK(delayInstance.nextDeferredSignal(due, hasSignal) == Result::Ok && hasSignal && due == 1);
+    LIBERAFX_CHECK(delayInstance.setParameter(selector, 1) == Result::Ok);
+    LIBERAFX_CHECK(update(delayInstance, 1) == Result::Ok);
+    LIBERAFX_CHECK(delayInstance.nextDeferredSignal(due, hasSignal) == Result::Ok && hasSignal &&
         due == std::numeric_limits<double>::max());
-    assert(update(delayInstance, 5) == Result::Ok);
-    assert(delayInstance.setParameter(selector, 0) == Result::Ok);
-    assert(update(delayInstance, 6) == Result::Ok);
-    assert(delayInstance.nextDeferredSignal(due, hasSignal) == Result::Ok && hasSignal && due == 6);
-    assert(delayInstance.dispatchDeferredSignal(6, 16) == Result::Ok);
-    assert(delayInstance.nextDeferredSignal(due, hasSignal) == Result::Ok && !hasSignal);
+    LIBERAFX_CHECK(update(delayInstance, 5) == Result::Ok);
+    LIBERAFX_CHECK(delayInstance.setParameter(selector, 0) == Result::Ok);
+    LIBERAFX_CHECK(update(delayInstance, 6) == Result::Ok);
+    LIBERAFX_CHECK(delayInstance.nextDeferredSignal(due, hasSignal) == Result::Ok && hasSignal && due == 6);
+    LIBERAFX_CHECK(delayInstance.dispatchDeferredSignal(6, 16) == Result::Ok);
+    LIBERAFX_CHECK(delayInstance.nextDeferredSignal(due, hasSignal) == Result::Ok && !hasSignal);
 }
 
 }
@@ -633,18 +633,18 @@ void verifyCurrentEnumParameter()
     bytes[offset + 9] = 1;
     bytes[offset + 10] = 7;
     auto program = Program{};
-    assert(loadSimple(bytes, program) == Result::Ok);
+    LIBERAFX_CHECK(loadSimple(bytes, program) == Result::Ok);
     alignas(64) auto work = std::array<double, 128>{};
     alignas(64) auto defaults = std::array<double, 128>{};
     auto instance = Instance{};
-    assert(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
+    LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
     auto handle = ParameterHandle{};
-    assert(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, handle) == Result::Ok);
-    assert(instance.setParameterInt32(handle, -2147483647) == Result::Ok);
+    LIBERAFX_CHECK(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, handle) == Result::Ok);
+    LIBERAFX_CHECK(instance.setParameterInt32(handle, -2147483647) == Result::Ok);
     auto value = double{};
-    assert(instance.parameter(handle, value) == Result::Ok && value == -2147483647);
-    assert(Instance::validateParameter(program, runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, true, 2147483647, 0) == Result::Ok);
-    assert(update(instance, 0) == Result::Ok);
+    LIBERAFX_CHECK(instance.parameter(handle, value) == Result::Ok && value == -2147483647);
+    LIBERAFX_CHECK(Instance::validateParameter(program, runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, true, 2147483647, 0) == Result::Ok);
+    LIBERAFX_CHECK(update(instance, 0) == Result::Ok);
     checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 0), -2147483647);
 }
 

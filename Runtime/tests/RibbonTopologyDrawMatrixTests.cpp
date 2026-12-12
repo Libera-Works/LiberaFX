@@ -3,11 +3,8 @@
 // rule runs, so two producers merged into one Ribbon Draw meet in effect world and a Trail keeps
 // the effect-world positions it recorded.
 #include "liberafx/host/LbRibbonAdapter.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
 #include <array>
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -121,47 +118,47 @@ int main()
         b.hasSourceDrawRows = true;
         b.drawRows = rowsOf(30);
         b.hasDrawRows = true;
-        assert(validate(a) && validate(b));
+        LIBERAFX_CHECK(validate(a) && validate(b));
         auto history = HistoryScope{};
         auto ga = Geometry(a), gb = Geometry(b);
-        assert(ga.update(a, history, read, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_OK);
-        assert(gb.update(b, history, read, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_OK);
+        LIBERAFX_CHECK(ga.update(a, history, read, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_OK);
+        LIBERAFX_CHECK(gb.update(b, history, read, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_OK);
         const auto pa = centres(ga), pb = centres(gb);
-        assert(pa.size() == 2 && pb.size() == 2);
-        assert(contains(pa, 10, 0, 0) && contains(pa, 11, 0, 0));
-        assert(contains(pb, 0, 10, 0) && contains(pb, 0, 12, 0));
+        LIBERAFX_CHECK(pa.size() == 2 && pb.size() == 2);
+        LIBERAFX_CHECK(contains(pa, 10, 0, 0) && contains(pa, 11, 0, 0));
+        LIBERAFX_CHECK(contains(pb, 0, 10, 0) && contains(pb, 0, 12, 0));
         // Unreadable rows fail rather than draw in simulation space.
         auto missing = a;
         missing.sourceDrawRows = rowsOf(90);
         auto gm = Geometry(missing);
-        assert(gm.update(missing, history, read, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_NODE_NOT_FOUND);
+        LIBERAFX_CHECK(gm.update(missing, history, read, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_NODE_NOT_FOUND);
         // Unconnected: identity (simulation space is effect world).
         auto plain = ribbon(LIBERA_RIBBON_TOPOLOGY_CHAIN, 3);
         auto gp = Geometry(plain);
-        assert(gp.update(plain, history, Read{}, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_OK);
-        assert(contains(centres(gp), 0, 0, 0) && contains(centres(gp), 1, 0, 0));
+        LIBERAFX_CHECK(gp.update(plain, history, Read{}, 0, cameraAt(0, 0, 1), particlesOf(simulation)) == LIBERA_OK);
+        LIBERAFX_CHECK(contains(centres(gp), 0, 0, 0) && contains(centres(gp), 1, 0, 0));
         // Source rows need a particle topology.
         auto list = Definition{};
         list.sourceDrawRows = rowsOf(10);
         list.hasSourceDrawRows = true;
-        assert(!validate(list));
+        LIBERAFX_CHECK(!validate(list));
     }
     {
         // A Trail records effect-world positions: moving the Draw Matrix later does not move the history.
         auto trail = ribbon(LIBERA_RIBBON_TOPOLOGY_TRAIL, 4);
         trail.sourceDrawRows = rowsOf(40);
         trail.hasSourceDrawRows = true;
-        assert(validate(trail));
+        LIBERAFX_CHECK(validate(trail));
         auto history = HistoryScope{};
         auto geometry = Geometry(trail);
         const auto still = std::vector<std::array<float, 3>>{{0, 0, 0}};
         matrices.set(40, translate(10, 0, 0));
-        assert(geometry.update(trail, history, read, 0, cameraAt(0, 0, 1), particlesOf(still)) == LIBERA_OK);
+        LIBERAFX_CHECK(geometry.update(trail, history, read, 0, cameraAt(0, 0, 1), particlesOf(still)) == LIBERA_OK);
         matrices.set(40, translate(20, 0, 0));
-        assert(geometry.update(trail, history, read, 1, cameraAt(0, 0, 1), particlesOf(still)) == LIBERA_OK);
+        LIBERAFX_CHECK(geometry.update(trail, history, read, 1, cameraAt(0, 0, 1), particlesOf(still)) == LIBERA_OK);
         const auto points = centres(geometry);
-        assert(points.size() >= 2);
-        assert(contains(points, 10, 0, 0) && contains(points, 20, 0, 0));
+        LIBERAFX_CHECK(points.size() >= 2);
+        LIBERAFX_CHECK(contains(points, 10, 0, 0) && contains(points, 20, 0, 0));
     }
     std::puts("ribbon topology Draw Matrix tests passed");
     return 0;

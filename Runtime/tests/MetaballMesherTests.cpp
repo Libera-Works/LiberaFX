@@ -1,9 +1,6 @@
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
 #include "liberafx/LbMetaballMesher.h"
 
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -20,8 +17,8 @@ namespace {
 void TestEmptyInput() {
     liberafx::metaball::Settings settings;
     auto mesh = liberafx::metaball::BuildMesh(nullptr, 0, settings);
-    assert(mesh.vertices.empty());
-    assert(mesh.indices.empty());
+    LIBERAFX_CHECK(mesh.vertices.empty());
+    LIBERAFX_CHECK(mesh.indices.empty());
 }
 
 void TestSingleSphereOutwardNormalsAndColor() {
@@ -33,15 +30,15 @@ void TestSingleSphereOutwardNormalsAndColor() {
     };
     liberafx::metaball::Settings settings{0.5f, 0.1f, 32};
     auto mesh = liberafx::metaball::BuildMesh(&sphere, 1, settings);
-    assert(!mesh.vertices.empty());
-    assert(mesh.indices.size() == mesh.vertices.size());
+    LIBERAFX_CHECK(!mesh.vertices.empty());
+    LIBERAFX_CHECK(mesh.indices.size() == mesh.vertices.size());
 
     for (const auto& v : mesh.vertices) {
         const float dot = v.position[0] * v.normal[0] + v.position[1] * v.normal[1] + v.position[2] * v.normal[2];
-        assert(dot > 0.0f);
-        assert(std::abs(v.color[0] - 0.2f) < 0.02f);
-        assert(std::abs(v.color[1] - 0.8f) < 0.02f);
-        assert(std::abs(v.color[2] - 0.4f) < 0.02f);
+        LIBERAFX_CHECK(dot > 0.0f);
+        LIBERAFX_CHECK(std::abs(v.color[0] - 0.2f) < 0.02f);
+        LIBERAFX_CHECK(std::abs(v.color[1] - 0.8f) < 0.02f);
+        LIBERAFX_CHECK(std::abs(v.color[2] - 0.4f) < 0.02f);
     }
 }
 
@@ -52,7 +49,7 @@ void TestTwoSpheresBlendColors() {
     };
     liberafx::metaball::Settings settings{0.5f, 0.08f, 48};
     auto mesh = liberafx::metaball::BuildMesh(spheres, 2, settings);
-    assert(!mesh.vertices.empty());
+    LIBERAFX_CHECK(!mesh.vertices.empty());
 
     bool foundBlended = false;
     for (const auto& v : mesh.vertices) {
@@ -61,7 +58,7 @@ void TestTwoSpheresBlendColors() {
             break;
         }
     }
-    assert(foundBlended);
+    LIBERAFX_CHECK(foundBlended);
 }
 
 void TestGridClamping() {
@@ -72,7 +69,7 @@ void TestGridClamping() {
     };
     liberafx::metaball::Settings settings{0.5f, 0.05f, 16};
     auto mesh = liberafx::metaball::BuildMesh(spheres, 2, settings);
-    assert(!mesh.vertices.empty());
+    LIBERAFX_CHECK(!mesh.vertices.empty());
 }
 
 void TestNonFiniteSpheresAreSkipped() {
@@ -81,7 +78,7 @@ void TestNonFiniteSpheresAreSkipped() {
     liberafx::metaball::Sphere valid{{0.0f, 0.0f, 0.0f}, 0.5f, 1.0f, {1.0f, 1.0f, 1.0f, 1.0f}};
     liberafx::metaball::Settings settings{0.5f, 0.1f, 32};
     const auto reference = liberafx::metaball::BuildMesh(&valid, 1, settings);
-    assert(!reference.vertices.empty());
+    LIBERAFX_CHECK(!reference.vertices.empty());
 
     liberafx::metaball::Sphere spheres[7]{
         valid,
@@ -93,14 +90,14 @@ void TestNonFiniteSpheresAreSkipped() {
         {{0.3f, 0.0f, 0.0f}, 0.5f, inf, {nan, 1.0f, 1.0f, 1.0f}}
     };
     const auto mesh = liberafx::metaball::BuildMesh(spheres, 7, settings);
-    assert(mesh.vertices.size() == reference.vertices.size());
+    LIBERAFX_CHECK(mesh.vertices.size() == reference.vertices.size());
     for (const auto& v : mesh.vertices) {
         for (int a = 0; a < 3; ++a) {
-            assert(std::isfinite(v.position[a]));
-            assert(std::isfinite(v.normal[a]));
+            LIBERAFX_CHECK(std::isfinite(v.position[a]));
+            LIBERAFX_CHECK(std::isfinite(v.normal[a]));
         }
         for (int c = 0; c < 4; ++c) {
-            assert(std::isfinite(v.color[c]));
+            LIBERAFX_CHECK(std::isfinite(v.color[c]));
         }
     }
 
@@ -108,7 +105,7 @@ void TestNonFiniteSpheresAreSkipped() {
         {{nan, nan, nan}, 0.5f, 1.0f, {1.0f, 1.0f, 1.0f, 1.0f}},
         {{0.0f, 0.0f, 0.0f}, inf, inf, {1.0f, 1.0f, 1.0f, 1.0f}}
     };
-    assert(liberafx::metaball::BuildMesh(onlyBad, 2, settings).vertices.empty());
+    LIBERAFX_CHECK(liberafx::metaball::BuildMesh(onlyBad, 2, settings).vertices.empty());
 }
 
 } // namespace

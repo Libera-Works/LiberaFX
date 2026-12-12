@@ -1,8 +1,5 @@
 #include "../Core/LbWorldField.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -50,19 +47,19 @@ wf::Definition reader(wf::Kind kind, const std::vector<std::string> &tags)
 void timeShapes()
 {
     auto definition = publish();
-    assert(wf::timeScale(definition, 100) == 1);
+    LIBERAFX_CHECK(wf::timeScale(definition, 100) == 1);
     definition.timeShape = wf::TimeShape::Burst;
     definition.duration = 0.5;
-    assert(wf::timeScale(definition, 0) == 1 && wf::timeScale(definition, 0.49) == 1 && wf::timeScale(definition, 0.5) == 0);
+    LIBERAFX_CHECK(wf::timeScale(definition, 0) == 1 && wf::timeScale(definition, 0.49) == 1 && wf::timeScale(definition, 0.5) == 0);
     definition.timeShape = wf::TimeShape::Fade;
-    assert(near(wf::timeScale(definition, 0.25), 0.5) && wf::timeScale(definition, 0.6) == 0);
+    LIBERAFX_CHECK(near(wf::timeScale(definition, 0.25), 0.5) && wf::timeScale(definition, 0.6) == 0);
     // A Field whose time is over is not published at all.
     auto frame = wf::Frame{};
     frame.addAttractor(1, definition, wf::kLbIdentity, 0.6);
     const double p[3] = {0, 0, 0};
-    assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, p).count == 0);
+    LIBERAFX_CHECK(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, p).count == 0);
     frame.addAttractor(1, definition, wf::kLbIdentity, 0.25);
-    assert(near(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, p).force[0], 0)); // at the core: no pull direction
+    LIBERAFX_CHECK(near(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, p).force[0], 0)); // at the core: no pull direction
 }
 
 void pushes()
@@ -79,10 +76,10 @@ void pushes()
     frame.addAttractor(1, wind, world, 0);
     const double inBox[3] = {10.5, 0, 0}, outside[3] = {12, 0, 0}, far[3] = {13.5, 0, 0};
     auto s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, inBox);
-    assert(s.inside == 1 && s.influence == 1 && near(s.force[1], 3) && near(s.force[0], 0) && s.distance == 0);
+    LIBERAFX_CHECK(s.inside == 1 && s.influence == 1 && near(s.force[1], 3) && near(s.force[0], 0) && s.distance == 0);
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, outside);
-    assert(near(s.influence, 0.5) && near(s.force[1], 1.5) && near(s.distance, 1) && near(s.nearest[0], 11));
-    assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, far).inside == 0);
+    LIBERAFX_CHECK(near(s.influence, 0.5) && near(s.force[1], 1.5) && near(s.distance, 1) && near(s.nearest[0], 11));
+    LIBERAFX_CHECK(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, far).inside == 0);
 
     // Vortex around +z through the center: at +x the push points to +y.
     auto vortex = publish();
@@ -92,13 +89,13 @@ void pushes()
     frame.addAttractor(1, vortex, wf::kLbIdentity, 0);
     const double east[3] = {1, 0, 0};
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, east);
-    assert(near(s.force[0], 0) && near(s.force[1], 1.5) && near(s.force[2], 0));
+    LIBERAFX_CHECK(near(s.force[0], 0) && near(s.force[1], 1.5) && near(s.force[2], 0));
 
     // Attract (the default) keeps the old pull: toward the point, Strength * (1 - d / Radius).
     frame.clear();
     frame.addAttractor(1, publish(), wf::kLbIdentity, 0);
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, east);
-    assert(near(s.force[0], -1.5) && near(s.influence, 0.5));
+    LIBERAFX_CHECK(near(s.force[0], -1.5) && near(s.influence, 0.5));
 }
 
 void combine()
@@ -115,17 +112,17 @@ void combine()
     frame.addAttractor(2, weak, wf::kLbIdentity, 0);
     const double p[3] = {0, 0, 0};
     auto s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, p);
-    assert(near(s.force[0], 3) && near(s.force[1], 1) && s.count == 2);
+    LIBERAFX_CHECK(near(s.force[0], 3) && near(s.force[1], 1) && s.count == 2);
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Max, p);
-    assert(near(s.force[0], 3) && near(s.force[1], 0));
+    LIBERAFX_CHECK(near(s.force[0], 3) && near(s.force[1], 0));
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Min, p);
-    assert(near(s.force[0], 0) && near(s.force[1], 1));
+    LIBERAFX_CHECK(near(s.force[0], 0) && near(s.force[1], 1));
     // The same through a consumer's binding.
     auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectFields, kWind)};
     definitions[0].combine = wf::Combine::Max;
     definitions[0].excludeSelf = false;
     const auto *view = frame.bind(&frame, 1, definitions, wf::kLbIdentity);
-    assert(near(wf::sample(*view, 0, p).force[0], 3) && near(wf::sample(*view, 0, p).force[1], 0));
+    LIBERAFX_CHECK(near(wf::sample(*view, 0, p).force[0], 3) && near(wf::sample(*view, 0, p).force[1], 0));
 }
 
 void physics()
@@ -137,22 +134,22 @@ void physics()
     blast.strength = -5;
     auto frame = wf::Frame{};
     frame.addAttractor(1, blast, wf::kLbIdentity, 0, true);
-    assert(frame.physicsEvents().size() == 1 && frame.physicsEvents()[0].impulse && frame.physicsEvents()[0].strength == -5 &&
+    LIBERAFX_CHECK(frame.physicsEvents().size() == 1 && frame.physicsEvents()[0].impulse && frame.physicsEvents()[0].strength == -5 &&
            frame.physicsEvents()[0].radius == 2);
     frame.clear();
     frame.addAttractor(1, blast, wf::kLbIdentity, 0.1, false); // still bursting, impulse already sent
-    assert(frame.physicsEvents().empty() && frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, blast.offset.data()).count == 1);
+    LIBERAFX_CHECK(frame.physicsEvents().empty() && frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, blast.offset.data()).count == 1);
     auto steady = publish();
     steady.physics = true;
     steady.publishShape = wf::PublishShape::Box;
     steady.extent = {0, 3, 4};
     frame.clear();
     frame.addAttractor(1, steady, wf::kLbIdentity, 7);
-    assert(frame.physicsEvents().size() == 1 && !frame.physicsEvents()[0].impulse && near(frame.physicsEvents()[0].radius, 7));
+    LIBERAFX_CHECK(frame.physicsEvents().size() == 1 && !frame.physicsEvents()[0].impulse && near(frame.physicsEvents()[0].radius, 7));
     // Without physics nothing is sent.
     frame.clear();
     frame.addAttractor(1, publish(), wf::kLbIdentity, 0, true);
-    assert(frame.physicsEvents().empty());
+    LIBERAFX_CHECK(frame.physicsEvents().empty());
 }
 
 void externals()
@@ -161,19 +158,19 @@ void externals()
     auto sphere = wf::External{};
     sphere.extent = {1, 0, 0};
     const double p[3] = {3, 0, 0};
-    assert(near(wf::signedDistance(sphere, p, n, q), 2) && near(n[0], 1) && near(q[0], 1));
+    LIBERAFX_CHECK(near(wf::signedDistance(sphere, p, n, q), 2) && near(n[0], 1) && near(q[0], 1));
     auto capsule = wf::External{};
     capsule.type = wf::ExternalType::Capsule;
     capsule.extent = {0.5, 0, 2};
     const double side[3] = {0, 1, 1.5}, top[3] = {0, 0, 3};
-    assert(near(wf::signedDistance(capsule, side, n, q), 0.5) && near(n[1], 1));
-    assert(near(wf::signedDistance(capsule, top, n, q), 0.5) && near(n[2], 1));
+    LIBERAFX_CHECK(near(wf::signedDistance(capsule, side, n, q), 0.5) && near(n[1], 1));
+    LIBERAFX_CHECK(near(wf::signedDistance(capsule, top, n, q), 0.5) && near(n[2], 1));
     auto box = wf::External{};
     box.type = wf::ExternalType::Box;
     box.extent = {1, 2, 3};
     const double inside[3] = {0.8, 0, 0}, corner[3] = {2, 3, 0};
-    assert(near(wf::signedDistance(box, inside, n, q), -0.2) && near(n[0], 1) && near(q[0], 1));
-    assert(near(wf::signedDistance(box, corner, n, q), std::sqrt(2.0)) && near(n[0], std::sqrt(0.5)) && near(q[1], 2));
+    LIBERAFX_CHECK(near(wf::signedDistance(box, inside, n, q), -0.2) && near(n[0], 1) && near(q[0], 1));
+    LIBERAFX_CHECK(near(wf::signedDistance(box, corner, n, q), std::sqrt(2.0)) && near(n[0], std::sqrt(0.5)) && near(q[1], 2));
 
     // A Collect External Shapes Field: signed distance, inside, normal, velocity and push.
     auto frame = wf::Frame{};
@@ -190,22 +187,22 @@ void externals()
     auto world = wf::kLbIdentity;
     world[3] = 4; // effect origin at x = 4: effect (1.5, 0, 0) is world (5.5, 0, 0)
     const auto *view = frame.bind(&frame, 1, definitions, world);
-    assert((*view->bindings)[0].externals.size() == 1);
+    LIBERAFX_CHECK((*view->bindings)[0].externals.size() == 1);
     const double in[3] = {1.5, 0, 0}, out[3] = {2.5, 0, 0}, gone[3] = {-3, 0, 0};
     auto s = wf::sample(*view, 0, in);
-    assert(s.inside == 1 && near(s.distance, -0.5) && s.influence == 1 && near(s.direction[0], 1) && near(s.force[0], 2) &&
+    LIBERAFX_CHECK(s.inside == 1 && near(s.distance, -0.5) && s.influence == 1 && near(s.direction[0], 1) && near(s.force[0], 2) &&
            near(s.velocity[2], 4) && near(s.nearest[0], 2));
     s = wf::sample(*view, 0, out);
-    assert(s.inside == 0 && near(s.distance, 0.5) && near(s.influence, 0.5) && near(s.force[0], 1) && s.count == 1);
+    LIBERAFX_CHECK(s.inside == 0 && near(s.distance, 0.5) && near(s.influence, 0.5) && near(s.force[0], 1) && s.count == 1);
     s = wf::sample(*view, 0, gone);
-    assert(s.count == 0 && s.inside == 0 && s.velocity[2] == 0);
+    LIBERAFX_CHECK(s.count == 0 && s.inside == 0 && s.velocity[2] == 0);
 
     // Packed for the GPU: kind 4, combine and strength in the header, 24 floats per shape.
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
     const auto *e = &words[wf::kLbPackHeaderWords];
-    assert(e[0] == 4 && e[4] == 1 && e[18] == 0 && asFloat(e[19]) == 2);
-    assert(asFloat(words[e[5]]) == 5 && asFloat(words[e[5] + 3]) == 0 && asFloat(words[e[5] + 7]) == 1 &&
+    LIBERAFX_CHECK(e[0] == 4 && e[4] == 1 && e[18] == 0 && asFloat(e[19]) == 2);
+    LIBERAFX_CHECK(asFloat(words[e[5]]) == 5 && asFloat(words[e[5] + 3]) == 0 && asFloat(words[e[5] + 7]) == 1 &&
            asFloat(words[e[5] + 18]) == 4 && asFloat(words[e[5] + 19]) == 1 && e[21] == 0);
 }
 
@@ -233,33 +230,33 @@ void actorShapes()
     // Out: node strength 2 x shape strength 0.5 x weight 0.75 along +x; Channels of the nearest shape.
     auto *view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity);
     auto s = wf::sample(*view, 0, at);
-    assert(s.count == 1 && near(s.force[0], 0.75) && near(s.influence, 0.75) && s.channels[0] == 0.25 && s.channels[3] == 3);
+    LIBERAFX_CHECK(s.count == 1 && near(s.force[0], 0.75) && near(s.influence, 0.75) && s.channels[0] == 0.25 && s.channels[3] == 3);
     // Around: axis z x normal +x = +y, same size; Direction stays the normal.
     definitions[0].forceMode = wf::ForceMode::Vortex;
     view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity);
     s = wf::sample(*view, 0, at);
-    assert(near(s.force[0], 0) && near(s.force[1], 0.75) && near(s.direction[0], 1));
+    LIBERAFX_CHECK(near(s.force[0], 0) && near(s.force[1], 0.75) && near(s.direction[0], 1));
     // On the axis (the sphere's pole) Around does not push.
     const double pole[3] = {5, 0, 1.5};
     s = wf::sample(*view, 0, pole);
-    assert(s.count == 1 && near(s.force[0], 0) && near(s.force[1], 0) && near(s.force[2], 0));
+    LIBERAFX_CHECK(s.count == 1 && near(s.force[0], 0) && near(s.force[1], 0) && near(s.force[2], 0));
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
     const auto *e = &words[wf::kLbPackHeaderWords];
-    assert(e[4] == 2 && e[21] == 2 && asFloat(words[e[5] + 19]) == 0.5f && asFloat(words[e[5] + 20]) == 0.25f &&
+    LIBERAFX_CHECK(e[4] == 2 && e[21] == 2 && asFloat(words[e[5] + 19]) == 0.5f && asFloat(words[e[5] + 20]) == 0.25f &&
            asFloat(words[e[5] + 23]) == 3 && asFloat(words[e[5] + 24 + 19]) == 4);
     // Instance 7 is ignored by the hand: it collects only the other shape.
     view = frame.bind(&frame, 7, definitions, wf::kLbIdentity);
-    assert((*view->bindings)[0].externals.size() == 1 && (*view->bindings)[0].externals[0].strength == 4);
+    LIBERAFX_CHECK((*view->bindings)[0].externals.size() == 1 && (*view->bindings)[0].externals[0].strength == 4);
     s = wf::sample(*view, 0, at);
-    assert(s.count == 0 && s.channels[0] == 0);
+    LIBERAFX_CHECK(s.count == 0 && s.channels[0] == 0);
     // Strongest: the measure is weight x |node x shape strength|.
     definitions[0].forceMode = wf::ForceMode::Attract;
     definitions[0].combine = wf::Combine::Max;
     definitions[0].radius = 4;
     view = frame.bind(&definitions, 1, definitions, wf::kLbIdentity);
     s = wf::sample(*view, 0, at); // hand: weight 0.875, |1|; weak: 2.35 out, weight 0.41, |8| -> weak wins
-    assert(s.count == 2 && near(s.influence, 1 - (std::sqrt(11.25) - 1) / 4) && s.channels[0] == 0.25);
+    LIBERAFX_CHECK(s.count == 2 && near(s.influence, 1 - (std::sqrt(11.25) - 1) / 4) && s.channels[0] == 0.25);
 }
 void linger()
 {
@@ -283,37 +280,37 @@ void linger()
         frame.settle(&grid, 1.0 / 60);
     }
     auto s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, at);
-    assert(grid.size() > 0 && s.count == 1 && s.force[0] > 3.5 && s.force[0] < 4.05); // the Field (2) plus the lingering push (~2)
+    LIBERAFX_CHECK(grid.size() > 0 && s.count == 1 && s.force[0] > 3.5 && s.force[0] < 4.05); // the Field (2) plus the lingering push (~2)
     // The writer is gone: the push stays and fades with Linger (0.5 s).
     frame.clear();
     frame.settle(&grid, 1.0 / 60);
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, at);
     const auto first = s.force[0];
-    assert(s.count == 0 && first > 1.5 && first < 2.05 && std::abs(s.force[1]) < 0.1);
+    LIBERAFX_CHECK(s.count == 0 && first > 1.5 && first < 2.05 && std::abs(s.force[1]) < 0.1);
     for (auto step = 0; step < 30; ++step)
     {
         frame.clear();
         frame.settle(&grid, 1.0 / 60);
     }
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, at);
-    assert(s.force[0] > 0.3 && s.force[0] < first * 0.5); // half a second later: faded (e^-1) and spread out
+    LIBERAFX_CHECK(s.force[0] > 0.3 && s.force[0] < first * 0.5); // half a second later: faded (e^-1) and spread out
     // Other tags do not feel it; readers see it in their binding (and the GPU block).
-    assert(frame.query(wf::QueryMode::Any, std::vector<std::string>{"Libera.Fire"}, wf::Combine::Add, at).force[0] == 0);
+    LIBERAFX_CHECK(frame.query(wf::QueryMode::Any, std::vector<std::string>{"Libera.Fire"}, wf::Combine::Add, at).force[0] == 0);
     auto definitions = std::vector<wf::Definition>{reader(wf::Kind::CollectFields, kWind)};
     const auto *view = frame.bind(&frame, 1, definitions, wf::kLbIdentity);
     const auto read = wf::sample(*view, 0, at);
-    assert(std::abs(read.force[0] - s.force[0]) < 1e-5 && read.count == 0);
+    LIBERAFX_CHECK(std::abs(read.force[0] - s.force[0]) < 1e-5 && read.count == 0);
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
     const auto *f = &words[wf::kLbPackHeaderWords];
-    assert(f[20] != 0 && asFloat(words[f[20] + 3]) == 1 && words[f[20] + 4] >= 3);
+    LIBERAFX_CHECK(f[20] != 0 && asFloat(words[f[20] + 3]) == 1 && words[f[20] + 4] >= 3);
     // Long after, it is gone.
     for (auto step = 0; step < 600; ++step)
     {
         frame.clear();
         frame.settle(&grid, 1.0 / 60);
     }
-    assert(grid.size() == 0);
+    LIBERAFX_CHECK(grid.size() == 0);
 }
 void primitives()
 {
@@ -327,10 +324,10 @@ void primitives()
     frame.addAttractor(1, capsule, wf::kLbIdentity, 0);
     const double side[3] = {1, 2.5, 0}, above[3] = {0, 4.5, 0}, beyond[3] = {0, 5.5, 0};
     auto s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, side);
-    assert(near(s.influence, 0.5) && near(s.force[0], -1.5) && near(s.force[1], 0) && near(s.nearest[1], 2.5));
+    LIBERAFX_CHECK(near(s.influence, 0.5) && near(s.force[0], -1.5) && near(s.force[1], 0) && near(s.nearest[1], 2.5));
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, above);
-    assert(near(s.influence, 0.25) && near(s.force[1], -0.75)); // 1.5 above the segment's end
-    assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, beyond).inside == 0);
+    LIBERAFX_CHECK(near(s.influence, 0.25) && near(s.force[1], -0.75)); // 1.5 above the segment's end
+    LIBERAFX_CHECK(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, beyond).inside == 0);
 
     // Shell 1 inside reach 4: only distances 3..4 push, strongest at 3.5.
     auto shell = publish();
@@ -339,29 +336,29 @@ void primitives()
     frame.clear();
     frame.addAttractor(1, shell, wf::kLbIdentity, 0);
     const double inner[3] = {2, 0, 0}, band[3] = {3.5, 0, 0}, edge[3] = {3.25, 0, 0};
-    assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, inner).count == 0);
+    LIBERAFX_CHECK(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, inner).count == 0);
     s = frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, band);
-    assert(near(s.influence, 1) && near(s.force[0], -3));
-    assert(near(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, edge).influence, 0.5));
+    LIBERAFX_CHECK(near(s.influence, 1) && near(s.force[0], -3));
+    LIBERAFX_CHECK(near(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, edge).influence, 0.5));
 
     // Growth and delay: nothing before 0.5 s; then the reach grows from 2 at 4 m/s.
     auto blast = publish();
     blast.growth = 4;
     blast.delay = 0.5;
-    assert(wf::timeScale(blast, 0.4) == 0 && wf::timeScale(blast, 0.5) == 1);
-    assert(near(wf::reachAt(blast, 0.2), 2) && near(wf::reachAt(blast, 1.0), 4));
+    LIBERAFX_CHECK(wf::timeScale(blast, 0.4) == 0 && wf::timeScale(blast, 0.5) == 1);
+    LIBERAFX_CHECK(near(wf::reachAt(blast, 0.2), 2) && near(wf::reachAt(blast, 1.0), 4));
     frame.clear();
     frame.addAttractor(1, blast, wf::kLbIdentity, 0.4);
-    assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, origin).count == 0);
+    LIBERAFX_CHECK(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, origin).count == 0);
     frame.addAttractor(1, blast, wf::kLbIdentity, 1.0);
     const double three[3] = {3, 0, 0};
-    assert(near(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, three).influence, 0.25));
+    LIBERAFX_CHECK(near(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, three).influence, 0.25));
     // Shrinking to nothing: not published.
     auto implode = publish();
     implode.growth = -4;
     frame.clear();
     frame.addAttractor(1, implode, wf::kLbIdentity, 0.6);
-    assert(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, origin).count == 0);
+    LIBERAFX_CHECK(frame.query(wf::QueryMode::Any, kWind, wf::Combine::Add, origin).count == 0);
 
     // GPU pack: the shell is word 19 of the attractor, the radius already grown.
     frame.clear();
@@ -375,7 +372,7 @@ void primitives()
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
     const auto data = words[wf::kLbPackHeaderWords + 5];
-    assert(near(asFloat(words[data + 3]), 5) && near(asFloat(words[data + 19]), 1));
+    LIBERAFX_CHECK(near(asFloat(words[data + 3]), 5) && near(asFloat(words[data + 19]), 1));
 }
 
 } // namespace

@@ -2,12 +2,9 @@
 #include <algorithm>
 #include "ProgramFixture.h"
 #include "liberafx/LbEffectLifecycle.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
 #include <algorithm>
 #include <array>
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <cstring>
 #include <cstdlib>
@@ -65,43 +62,43 @@ void compiledFixture(const char* directory)
     auto root = std::string(directory) + "\\";
     auto binary = std::ifstream(root + "Fireworks.lfxp", std::ios::binary);
     auto identity = std::ifstream(root + "Fireworks.native-fixture", std::ios::binary);
-    assert(binary && identity);
+    LIBERAFX_CHECK(binary && identity);
     auto packageBytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(binary), {});
     auto ids = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(identity), {});
-    assert(ids.size() == 8 + 11 * 16);
+    LIBERAFX_CHECK(ids.size() == 8 + 11 * 16);
     auto package = liberafx::SpawnablePackage{};
-    assert(liberafx::loadSpawnablePackage(packageBytes.data(), packageBytes.size(), package) == liberafx::Result::Ok);
+    LIBERAFX_CHECK(liberafx::loadSpawnablePackage(packageBytes.data(), packageBytes.size(), package) == liberafx::Result::Ok);
     auto child = std::find_if(package.templates.begin(), package.templates.end(), [&](const auto& item) {
         return std::memcmp(item.containerId.data(), ids.data() + 8 + 16, 16) == 0;
     });
-    assert(child != package.templates.end());
+    LIBERAFX_CHECK(child != package.templates.end());
     const auto& bytes = child->bytecode;
-    assert(bytes.size() >= 16);
+    LIBERAFX_CHECK(bytes.size() >= 16);
     auto count = std::uint32_t{};
     for (auto i = 0u; i < 4; ++i) count |= std::uint32_t{bytes[8 + i]} << (i * 8);
     auto bindings = std::vector<liberafx::CustomNodeBinding>(count);
     auto program = liberafx::Program{};
     using liberafx::Result;
-    assert(liberafx::Program::load(bytes.data(), bytes.size(), nullptr, 0,
+    LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), nullptr, 0,
         bindings.data(), bindings.size(), program) == Result::Ok);
     auto words = (program.workBytes() + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t);
     auto work = std::vector<std::max_align_t>(words);
     auto instance = liberafx::Instance{};
-    assert(instance.initialize(program, reinterpret_cast<double*>(work.data()),
+    LIBERAFX_CHECK(instance.initialize(program, reinterpret_cast<double*>(work.data()),
         work.size() * sizeof(std::max_align_t) / sizeof(double)) == Result::Ok);
     auto lifecycle = liberafx::EffectLifecycle(instance);
     auto duration = liberafx::Lifetime::infinite();
-    assert(liberafx::Lifetime::finite(2, duration) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::Lifetime::finite(2, duration) == Result::Ok);
     auto sample = liberafx::LifetimeSample{};
-    assert(lifecycle.start(duration, nullptr, 0, sample) == Result::Ok);
+    LIBERAFX_CHECK(lifecycle.start(duration, nullptr, 0, sample) == Result::Ok);
     auto first = std::array<double, 4>{};
     auto last = std::array<double, 4>{};
     auto width = std::uint8_t{};
     auto nodeId = ids.data() + 8 + 5 * 16;
-    assert(instance.valueComponents(nodeId, first.data(), width) == Result::Ok);
-    assert(lifecycle.advance(3, sample) == Result::Ok && sample.age == 2 && sample.expired);
-    assert(instance.valueComponents(nodeId, last.data(), width) == Result::Ok);
-    assert(width == 3 && first[2] != last[2]);
+    LIBERAFX_CHECK(instance.valueComponents(nodeId, first.data(), width) == Result::Ok);
+    LIBERAFX_CHECK(lifecycle.advance(3, sample) == Result::Ok && sample.age == 2 && sample.expired);
+    LIBERAFX_CHECK(instance.valueComponents(nodeId, last.data(), width) == Result::Ok);
+    LIBERAFX_CHECK(width == 3 && first[2] != last[2]);
 }
 }
 
@@ -139,67 +136,67 @@ int main(int argc, char** argv)
         std::vector<std::uint8_t>(bytes.begin(), bytes.end()), &descriptor, 1);
     auto bindings = std::array<liberafx::CustomNodeBinding, 2>{};
     auto program = liberafx::Program{};
-    assert(liberafx::Program::load(programBytes.data(), programBytes.size(), &descriptor, 1,
+    LIBERAFX_CHECK(liberafx::Program::load(programBytes.data(), programBytes.size(), &descriptor, 1,
                                   bindings.data(), bindings.size(), program) == Result::Ok);
     alignas(16) auto work = std::array<double, 128>{};
     alignas(16) auto defaults = std::array<double, 32>{};
     auto instance = liberafx::Instance{};
-    assert(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
+    LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
     auto lifecycle = liberafx::EffectLifecycle(instance);
     context.lifecycle = &lifecycle;
     auto duration = liberafx::Lifetime::infinite();
-    assert(liberafx::Lifetime::finite(2, duration) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::Lifetime::finite(2, duration) == Result::Ok);
     auto sample = liberafx::LifetimeSample{};
     auto signalId = std::array<std::uint8_t, 16>{}; signalId[15] = 2;
-    assert(lifecycle.start(duration, signalId.data(), 3, sample) == Result::Ok);
-    assert(context.calls == 1 && context.reentrant == Result::Busy && sample.age == 0 && !sample.expired);
-    assert(lifecycle.advance(0, sample) == Result::Ok && context.calls == 1);
-    assert(lifecycle.advance(1, sample) == Result::Ok && sample.age == 1 && sample.remaining == 1);
-    assert(lifecycle.advance(0.5, sample) == Result::InvalidArgument);
-    assert(lifecycle.advance(std::numeric_limits<double>::quiet_NaN(), sample) == Result::InvalidArgument);
-    assert(lifecycle.advance(3, sample) == Result::Ok && sample.age == 2 && sample.expired);
+    LIBERAFX_CHECK(lifecycle.start(duration, signalId.data(), 3, sample) == Result::Ok);
+    LIBERAFX_CHECK(context.calls == 1 && context.reentrant == Result::Busy && sample.age == 0 && !sample.expired);
+    LIBERAFX_CHECK(lifecycle.advance(0, sample) == Result::Ok && context.calls == 1);
+    LIBERAFX_CHECK(lifecycle.advance(1, sample) == Result::Ok && sample.age == 1 && sample.remaining == 1);
+    LIBERAFX_CHECK(lifecycle.advance(0.5, sample) == Result::InvalidArgument);
+    LIBERAFX_CHECK(lifecycle.advance(std::numeric_limits<double>::quiet_NaN(), sample) == Result::InvalidArgument);
+    LIBERAFX_CHECK(lifecycle.advance(3, sample) == Result::Ok && sample.age == 2 && sample.expired);
     auto timeId = std::array<std::uint8_t, 16>{}; timeId[15] = 1;
     auto time = std::array<double, 4>{};
     auto width = std::uint8_t{};
-    assert(instance.valueComponents(timeId.data(), time.data(), width) == Result::Ok && time[0] == 2);
-    assert(lifecycle.advance(3, sample) == Result::NotReady && context.calls == 1);
-    assert(lifecycle.drain(2) == Result::Ok);
-    assert(lifecycle.drain(4) == Result::Ok);
-    assert(instance.valueComponents(timeId.data(), time.data(), width) == Result::Ok && time[0] == 4);
-    assert(lifecycle.drain(3) == Result::InvalidArgument);
-    assert(lifecycle.finish() == Result::Ok);
-    assert(lifecycle.drain(5) == Result::NotReady && lifecycle.finish() == Result::NotReady);
+    LIBERAFX_CHECK(instance.valueComponents(timeId.data(), time.data(), width) == Result::Ok && time[0] == 2);
+    LIBERAFX_CHECK(lifecycle.advance(3, sample) == Result::NotReady && context.calls == 1);
+    LIBERAFX_CHECK(lifecycle.drain(2) == Result::Ok);
+    LIBERAFX_CHECK(lifecycle.drain(4) == Result::Ok);
+    LIBERAFX_CHECK(instance.valueComponents(timeId.data(), time.data(), width) == Result::Ok && time[0] == 4);
+    LIBERAFX_CHECK(lifecycle.drain(3) == Result::InvalidArgument);
+    LIBERAFX_CHECK(lifecycle.finish() == Result::Ok);
+    LIBERAFX_CHECK(lifecycle.drain(5) == Result::NotReady && lifecycle.finish() == Result::NotReady);
 
     alignas(16) auto zeroWork = std::array<double, 128>{};
     alignas(16) auto zeroDefaults = std::array<double, 32>{};
     auto zeroInstance = liberafx::Instance{};
-    assert(zeroInstance.initialize(program, zeroWork.data(), zeroWork.size(), zeroDefaults.data(), zeroDefaults.size()) == Result::Ok);
+    LIBERAFX_CHECK(zeroInstance.initialize(program, zeroWork.data(), zeroWork.size(), zeroDefaults.data(), zeroDefaults.size()) == Result::Ok);
     auto zero = liberafx::EffectLifecycle(zeroInstance);
     context.lifecycle = &zero;
-    assert(liberafx::Lifetime::finite(0, duration) == Result::Ok);
-    assert(zero.start(duration, signalId.data(), 3, sample) == Result::Ok && sample.expired && context.calls == 2);
-    assert(zero.advance(0, sample) == Result::NotReady);
-    assert(zero.stop() == Result::Ok);
-    assert(zero.finish() == Result::NotReady && zero.drain(0) == Result::NotReady);
+    LIBERAFX_CHECK(liberafx::Lifetime::finite(0, duration) == Result::Ok);
+    LIBERAFX_CHECK(zero.start(duration, signalId.data(), 3, sample) == Result::Ok && sample.expired && context.calls == 2);
+    LIBERAFX_CHECK(zero.advance(0, sample) == Result::NotReady);
+    LIBERAFX_CHECK(zero.stop() == Result::Ok);
+    LIBERAFX_CHECK(zero.finish() == Result::NotReady && zero.drain(0) == Result::NotReady);
 
     alignas(16) auto stopWork = std::array<double, 128>{};
     alignas(16) auto stopDefaults = std::array<double, 32>{};
     auto stopInstance = liberafx::Instance{};
-    assert(stopInstance.initialize(program, stopWork.data(), stopWork.size(), stopDefaults.data(), stopDefaults.size()) == Result::Ok);
+    LIBERAFX_CHECK(stopInstance.initialize(program, stopWork.data(), stopWork.size(), stopDefaults.data(), stopDefaults.size()) == Result::Ok);
     auto stopped = liberafx::EffectLifecycle(stopInstance);
-    assert(stopped.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::Ok);
-    assert(stopped.advance(10, sample) == Result::Ok && sample.age == 10 &&
+    LIBERAFX_CHECK(stopped.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::Ok);
+    LIBERAFX_CHECK(stopped.advance(10, sample) == Result::Ok && sample.age == 10 &&
            std::isinf(sample.remaining) && sample.normalizedAge == 0 && !sample.expired);
-    assert(stopped.stop() == Result::Ok && stopped.advance(10, sample) == Result::NotReady);
+    LIBERAFX_CHECK(stopped.stop() == Result::Ok && stopped.advance(10, sample) == Result::NotReady);
 
     alignas(16) auto naturalEndWork = std::array<double, 128>{};
     auto naturalEndInstance = liberafx::Instance{};
-    assert(naturalEndInstance.initialize(program, naturalEndWork.data(), naturalEndWork.size()) == Result::Ok);
+    LIBERAFX_CHECK(naturalEndInstance.initialize(program, naturalEndWork.data(), naturalEndWork.size()) == Result::Ok);
     auto naturalEnd = liberafx::EffectLifecycle(naturalEndInstance);
-    assert(naturalEnd.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::Ok);
-    assert(naturalEnd.advance(2, sample) == Result::Ok && sample.age == 2 && !sample.expired);
-    assert(naturalEnd.schedule(3, 1) == Result::Ok);
-    assert(naturalEnd.requestNaturalEnd() == Result::Ok &&
+    LIBERAFX_CHECK(naturalEnd.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::Ok);
+    LIBERAFX_CHECK(naturalEnd.advance(2, sample) == Result::Ok && sample.age == 2 && !sample.expired);
+    LIBERAFX_CHECK(naturalEnd.schedule(3, 1) == Result::Ok);
+    LIBERAFX_CHECK(naturalEnd.requestNaturalEnd() == Result::Ok &&
            naturalEnd.requestNaturalEnd() == Result::Ok &&
            naturalEnd.advance(3, sample) == Result::NotReady &&
            naturalEnd.destroy(signalId.data(), 3) == Result::NotReady &&
@@ -207,46 +204,46 @@ int main(int argc, char** argv)
            naturalEnd.validateSignalTime(3) == Result::Ok);
     auto naturalEndEvent = liberafx::ScheduledEvent{};
     auto hasNaturalEndEvent = false;
-    assert(naturalEnd.takeScheduled(naturalEndEvent, hasNaturalEndEvent) == Result::Ok &&
+    LIBERAFX_CHECK(naturalEnd.takeScheduled(naturalEndEvent, hasNaturalEndEvent) == Result::Ok &&
            hasNaturalEndEvent && naturalEndEvent.token == 1 && naturalEndEvent.time == 3);
     context.lifecycle = &naturalEnd;
     auto destroyCalls = context.calls;
-    assert(naturalEnd.destroy(signalId.data(), 3) == Result::Ok && context.calls == destroyCalls + 1);
-    assert(naturalEnd.finish() == Result::Ok);
+    LIBERAFX_CHECK(naturalEnd.destroy(signalId.data(), 3) == Result::Ok && context.calls == destroyCalls + 1);
+    LIBERAFX_CHECK(naturalEnd.finish() == Result::Ok);
 
     alignas(16) auto scheduledWork = std::array<double, 128>{};
     auto scheduledInstance = liberafx::Instance{};
-    assert(scheduledInstance.initialize(program, scheduledWork.data(), scheduledWork.size()) == Result::Ok);
+    LIBERAFX_CHECK(scheduledInstance.initialize(program, scheduledWork.data(), scheduledWork.size()) == Result::Ok);
     auto scheduled = liberafx::EffectLifecycle(scheduledInstance);
-    assert(liberafx::Lifetime::finite(1, duration) == Result::Ok);
-    assert(scheduled.start(duration, nullptr, 0, sample) == Result::Ok);
-    assert(scheduled.schedule(2, 1) == Result::Ok);
-    assert(scheduled.schedule(1.5, 2) == Result::Ok);
-    assert(scheduled.schedule(1.5, 3) == Result::Ok);
-    assert(scheduled.schedule(1, 0) == Result::InvalidArgument);
-    assert(scheduled.advance(10, sample) == Result::Ok && sample.expired && sample.age == 1);
-    assert(scheduled.finish() == Result::NotReady);
-    assert(scheduled.destroy(signalId.data(), 3) == Result::NotReady);
-    assert(scheduled.drain(2) == Result::NotReady);
-    assert(scheduled.drain(1.5) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::Lifetime::finite(1, duration) == Result::Ok);
+    LIBERAFX_CHECK(scheduled.start(duration, nullptr, 0, sample) == Result::Ok);
+    LIBERAFX_CHECK(scheduled.schedule(2, 1) == Result::Ok);
+    LIBERAFX_CHECK(scheduled.schedule(1.5, 2) == Result::Ok);
+    LIBERAFX_CHECK(scheduled.schedule(1.5, 3) == Result::Ok);
+    LIBERAFX_CHECK(scheduled.schedule(1, 0) == Result::InvalidArgument);
+    LIBERAFX_CHECK(scheduled.advance(10, sample) == Result::Ok && sample.expired && sample.age == 1);
+    LIBERAFX_CHECK(scheduled.finish() == Result::NotReady);
+    LIBERAFX_CHECK(scheduled.destroy(signalId.data(), 3) == Result::NotReady);
+    LIBERAFX_CHECK(scheduled.drain(2) == Result::NotReady);
+    LIBERAFX_CHECK(scheduled.drain(1.5) == Result::Ok);
     auto scheduledEvent = liberafx::ScheduledEvent{};
     auto hasScheduled = false;
-    assert(scheduled.takeScheduled(scheduledEvent, hasScheduled) == Result::Ok &&
+    LIBERAFX_CHECK(scheduled.takeScheduled(scheduledEvent, hasScheduled) == Result::Ok &&
            hasScheduled && scheduledEvent.token == 2 && scheduledEvent.time == 1.5);
-    assert(scheduled.takeScheduled(scheduledEvent, hasScheduled) == Result::Ok &&
+    LIBERAFX_CHECK(scheduled.takeScheduled(scheduledEvent, hasScheduled) == Result::Ok &&
            hasScheduled && scheduledEvent.token == 3);
-    assert(scheduled.takeScheduled(scheduledEvent, hasScheduled) == Result::Ok && !hasScheduled);
-    assert(scheduled.schedule(1.4, 4) == Result::InvalidArgument);
-    assert(scheduled.drain(2) == Result::Ok);
-    assert(scheduled.takeScheduled(scheduledEvent, hasScheduled) == Result::Ok &&
+    LIBERAFX_CHECK(scheduled.takeScheduled(scheduledEvent, hasScheduled) == Result::Ok && !hasScheduled);
+    LIBERAFX_CHECK(scheduled.schedule(1.4, 4) == Result::InvalidArgument);
+    LIBERAFX_CHECK(scheduled.drain(2) == Result::Ok);
+    LIBERAFX_CHECK(scheduled.takeScheduled(scheduledEvent, hasScheduled) == Result::Ok &&
            hasScheduled && scheduledEvent.token == 1);
     context.lifecycle = &scheduled;
     auto scheduledDestroyCalls = context.calls;
-    assert(scheduled.destroy(signalId.data(), 3) == Result::Ok &&
+    LIBERAFX_CHECK(scheduled.destroy(signalId.data(), 3) == Result::Ok &&
            context.calls == scheduledDestroyCalls + 1 && context.reentrant == Result::Busy);
-    assert(scheduled.destroy(signalId.data(), 3) == Result::Ok &&
+    LIBERAFX_CHECK(scheduled.destroy(signalId.data(), 3) == Result::Ok &&
            context.calls == scheduledDestroyCalls + 1);
-    assert(scheduled.finish() == Result::Ok);
+    LIBERAFX_CHECK(scheduled.finish() == Result::Ok);
 
     alignas(16) auto deferredWork = std::array<double, 128>{};
     auto deferredContext = StartContext{};
@@ -254,64 +251,64 @@ int main(int argc, char** argv)
     deferredDescriptor.context = &deferredContext;
     auto deferredBindings = std::array<liberafx::CustomNodeBinding, 2>{};
     auto deferredProgram = liberafx::Program{};
-    assert(liberafx::Program::load(programBytes.data(), programBytes.size(), &deferredDescriptor, 1,
+    LIBERAFX_CHECK(liberafx::Program::load(programBytes.data(), programBytes.size(), &deferredDescriptor, 1,
         deferredBindings.data(), deferredBindings.size(), deferredProgram) == Result::Ok);
     auto deferredInstance = liberafx::Instance{};
-    assert(deferredInstance.initialize(deferredProgram, deferredWork.data(), deferredWork.size()) == Result::Ok);
+    LIBERAFX_CHECK(deferredInstance.initialize(deferredProgram, deferredWork.data(), deferredWork.size()) == Result::Ok);
     auto deferred = liberafx::EffectLifecycle(deferredInstance);
     deferredContext.lifecycle = &deferred;
     deferredContext.defer = true;
     deferredContext.delay = 2;
-    assert(liberafx::Lifetime::finite(1, duration) == Result::Ok);
-    assert(deferred.start(duration, signalId.data(), 3, sample) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::Lifetime::finite(1, duration) == Result::Ok);
+    LIBERAFX_CHECK(deferred.start(duration, signalId.data(), 3, sample) == Result::Ok);
     auto deferredTime = double{};
     auto hasDeferred = false;
-    assert(deferred.nextDeferredSignal(deferredTime, hasDeferred) == Result::Ok && hasDeferred && deferredTime == 2);
-    assert(deferred.advance(3, sample) == Result::Ok && sample.expired && sample.age == 1);
-    assert(deferred.finish() == Result::NotReady);
-    assert(deferred.destroy(signalId.data(), 3) == Result::NotReady);
-    assert(deferred.drain(3) == Result::NotReady);
-    assert(deferred.drain(2) == Result::Ok);
-    assert(deferred.dispatchDeferredSignal(2, 3) == Result::Ok);
-    assert(deferred.nextDeferredSignal(deferredTime, hasDeferred) == Result::Ok && !hasDeferred);
-    assert(deferred.finish() == Result::Ok);
+    LIBERAFX_CHECK(deferred.nextDeferredSignal(deferredTime, hasDeferred) == Result::Ok && hasDeferred && deferredTime == 2);
+    LIBERAFX_CHECK(deferred.advance(3, sample) == Result::Ok && sample.expired && sample.age == 1);
+    LIBERAFX_CHECK(deferred.finish() == Result::NotReady);
+    LIBERAFX_CHECK(deferred.destroy(signalId.data(), 3) == Result::NotReady);
+    LIBERAFX_CHECK(deferred.drain(3) == Result::NotReady);
+    LIBERAFX_CHECK(deferred.drain(2) == Result::Ok);
+    LIBERAFX_CHECK(deferred.dispatchDeferredSignal(2, 3) == Result::Ok);
+    LIBERAFX_CHECK(deferred.nextDeferredSignal(deferredTime, hasDeferred) == Result::Ok && !hasDeferred);
+    LIBERAFX_CHECK(deferred.finish() == Result::Ok);
 
     alignas(16) auto queueWork = std::array<double, 128>{};
     auto queueInstance = liberafx::Instance{};
-    assert(queueInstance.initialize(program, queueWork.data(), queueWork.size()) == Result::Ok);
+    LIBERAFX_CHECK(queueInstance.initialize(program, queueWork.data(), queueWork.size()) == Result::Ok);
     auto queue = liberafx::EffectLifecycle(queueInstance);
-    assert(queue.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::Ok);
-    for (auto i = 0u; i < 128; ++i) assert(queue.schedule(1, i + 1) == Result::Ok);
-    assert(queue.schedule(1, 129) == Result::QueueRejected);
-    assert(queue.stop() == Result::Ok && queue.nextScheduled(scheduledEvent, hasScheduled) == Result::NotReady);
+    LIBERAFX_CHECK(queue.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::Ok);
+    for (auto i = 0u; i < 128; ++i) LIBERAFX_CHECK(queue.schedule(1, i + 1) == Result::Ok);
+    LIBERAFX_CHECK(queue.schedule(1, 129) == Result::QueueRejected);
+    LIBERAFX_CHECK(queue.stop() == Result::Ok && queue.nextScheduled(scheduledEvent, hasScheduled) == Result::NotReady);
 
     alignas(16) auto failedWork = std::array<double, 128>{};
     alignas(16) auto failedDefaults = std::array<double, 32>{};
     auto failedInstance = liberafx::Instance{};
-    assert(failedInstance.initialize(program, failedWork.data(), failedWork.size(), failedDefaults.data(), failedDefaults.size()) == Result::Ok);
+    LIBERAFX_CHECK(failedInstance.initialize(program, failedWork.data(), failedWork.size(), failedDefaults.data(), failedDefaults.size()) == Result::Ok);
     auto failed = liberafx::EffectLifecycle(failedInstance);
     context.lifecycle = &failed;
     context.fail = true;
     auto callsBeforeFailedStart = context.calls;
-    assert(failed.start(duration, signalId.data(), 3, sample) == Result::QueueRejected &&
+    LIBERAFX_CHECK(failed.start(duration, signalId.data(), 3, sample) == Result::QueueRejected &&
            context.calls == callsBeforeFailedStart + 1);
-    assert(failed.start(duration, signalId.data(), 3, sample) == Result::QueueRejected &&
+    LIBERAFX_CHECK(failed.start(duration, signalId.data(), 3, sample) == Result::QueueRejected &&
            context.calls == callsBeforeFailedStart + 1);
-    assert(failed.stop() == Result::Ok);
+    LIBERAFX_CHECK(failed.stop() == Result::Ok);
 
     alignas(16) auto destroyFailureWork = std::array<double, 128>{};
     auto destroyFailureInstance = liberafx::Instance{};
-    assert(destroyFailureInstance.initialize(program, destroyFailureWork.data(), destroyFailureWork.size()) == Result::Ok);
+    LIBERAFX_CHECK(destroyFailureInstance.initialize(program, destroyFailureWork.data(), destroyFailureWork.size()) == Result::Ok);
     auto destroyFailure = liberafx::EffectLifecycle(destroyFailureInstance);
     context.lifecycle = &destroyFailure;
-    assert(liberafx::Lifetime::finite(0, duration) == Result::Ok);
-    assert(destroyFailure.start(duration, nullptr, 0, sample) == Result::Ok && sample.expired);
+    LIBERAFX_CHECK(liberafx::Lifetime::finite(0, duration) == Result::Ok);
+    LIBERAFX_CHECK(destroyFailure.start(duration, nullptr, 0, sample) == Result::Ok && sample.expired);
     auto callsBeforeFailedDestroy = context.calls;
-    assert(destroyFailure.destroy(signalId.data(), 3) == Result::QueueRejected &&
+    LIBERAFX_CHECK(destroyFailure.destroy(signalId.data(), 3) == Result::QueueRejected &&
            context.calls == callsBeforeFailedDestroy + 1);
-    assert(destroyFailure.destroy(signalId.data(), 3) == Result::QueueRejected &&
+    LIBERAFX_CHECK(destroyFailure.destroy(signalId.data(), 3) == Result::QueueRejected &&
            context.calls == callsBeforeFailedDestroy + 1);
-    assert(destroyFailure.stop() == Result::Ok);
+    LIBERAFX_CHECK(destroyFailure.stop() == Result::Ok);
 
     auto failureBytes = bytes;
     std::fill(failureBytes.begin() + 16, failureBytes.begin() + 16 + 256, 0);
@@ -335,37 +332,37 @@ int main(int argc, char** argv)
         std::vector<std::uint8_t>(failureBytes.begin(), failureBytes.end()), descriptors.data(), descriptors.size());
     auto failureBindings = std::array<liberafx::CustomNodeBinding, 2>{};
     auto failureProgram = liberafx::Program{};
-    assert(liberafx::Program::load(currentFailure.data(), currentFailure.size(), descriptors.data(),
+    LIBERAFX_CHECK(liberafx::Program::load(currentFailure.data(), currentFailure.size(), descriptors.data(),
         descriptors.size(), failureBindings.data(), failureBindings.size(), failureProgram) == Result::Ok);
     alignas(16) auto evaluationWork = std::array<double, 128>{};
     auto evaluationInstance = liberafx::Instance{};
-    assert(evaluationInstance.initialize(failureProgram, evaluationWork.data(), evaluationWork.size()) == Result::Ok);
+    LIBERAFX_CHECK(evaluationInstance.initialize(failureProgram, evaluationWork.data(), evaluationWork.size()) == Result::Ok);
     auto evaluation = liberafx::EffectLifecycle(evaluationInstance);
-    assert(evaluation.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::QueueRejected);
-    assert(evaluation.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::QueueRejected &&
+    LIBERAFX_CHECK(evaluation.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::QueueRejected);
+    LIBERAFX_CHECK(evaluation.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::QueueRejected &&
            evaluationContext.calls == 1);
-    assert(evaluation.stop() == Result::Ok);
+    LIBERAFX_CHECK(evaluation.stop() == Result::Ok);
 
     alignas(16) auto laterWork = std::array<double, 128>{};
     auto laterInstance = liberafx::Instance{};
-    assert(laterInstance.initialize(failureProgram, laterWork.data(), laterWork.size()) == Result::Ok);
+    LIBERAFX_CHECK(laterInstance.initialize(failureProgram, laterWork.data(), laterWork.size()) == Result::Ok);
     auto later = liberafx::EffectLifecycle(laterInstance);
     evaluationContext = {0, 2};
-    assert(later.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::Ok);
-    assert(later.advance(1, sample) == Result::QueueRejected);
-    assert(later.advance(1, sample) == Result::NotReady && evaluationContext.calls == 2);
-    assert(later.stop() == Result::Ok);
+    LIBERAFX_CHECK(later.start(liberafx::Lifetime::infinite(), nullptr, 0, sample) == Result::Ok);
+    LIBERAFX_CHECK(later.advance(1, sample) == Result::QueueRejected);
+    LIBERAFX_CHECK(later.advance(1, sample) == Result::NotReady && evaluationContext.calls == 2);
+    LIBERAFX_CHECK(later.stop() == Result::Ok);
 
     alignas(16) auto capturedWork = std::array<double, 128>{};
     auto capturedInstance = liberafx::Instance{};
-    assert(capturedInstance.initialize(failureProgram, capturedWork.data(), capturedWork.size()) == Result::Ok);
+    LIBERAFX_CHECK(capturedInstance.initialize(failureProgram, capturedWork.data(), capturedWork.size()) == Result::Ok);
     auto captured = liberafx::EffectLifecycle(capturedInstance);
     context.lifecycle = &captured;
     context.fail = false;
     evaluationContext = {0, 0};
-    assert(captured.startCaptured(timeId.data(), signalId.data(), 3, sample) == Result::Ok);
-    assert(evaluationContext.calls == 1 && sample.remaining == 3 && !sample.expired);
-    assert(captured.advance(5, sample) == Result::Ok && sample.age == 3 && sample.expired);
-    assert(evaluationContext.calls == 2);
+    LIBERAFX_CHECK(captured.startCaptured(timeId.data(), signalId.data(), 3, sample) == Result::Ok);
+    LIBERAFX_CHECK(evaluationContext.calls == 1 && sample.remaining == 3 && !sample.expired);
+    LIBERAFX_CHECK(captured.advance(5, sample) == Result::Ok && sample.age == 3 && sample.expired);
+    LIBERAFX_CHECK(evaluationContext.calls == 2);
     if (argc == 2) compiledFixture(argv[1]);
 }

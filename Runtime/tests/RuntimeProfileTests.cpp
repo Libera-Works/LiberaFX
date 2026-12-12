@@ -2,10 +2,7 @@
 #include "liberafx/LbRuntimeProfile.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbVfxRuntime.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <cassert>
+#include "TestCheck.h"
 #include <cstring>
 #include <string>
 
@@ -20,27 +17,27 @@ int main()
                              "maxCpuParticles = 20000\r\nfutureKey = 3\r\n[tier.Low]\r\nmaxCpuParticles = 8000\r\n[future]\r\nx = y\r\n";
     RuntimeProfile profile;
     std::string error;
-    assert(parse(text, profile, error) == Result::Ok && error.empty());
-    assert(profile.name == "Handheld" && profile.defaultTier == HostQualityTier::Medium);
-    assert(profile.limit(Limit::MaxCpuParticles, HostQualityTier::Low) == 8000u);
-    assert(profile.limit(Limit::MaxCpuParticles, HostQualityTier::High) == 20000u);
-    assert(!profile.limit(Limit::FluidMemoryMiB, HostQualityTier::High));
-    assert(profile.warnings.size() == 2); // futureKey and [future]
+    LIBERAFX_CHECK(parse(text, profile, error) == Result::Ok && error.empty());
+    LIBERAFX_CHECK(profile.name == "Handheld" && profile.defaultTier == HostQualityTier::Medium);
+    LIBERAFX_CHECK(profile.limit(Limit::MaxCpuParticles, HostQualityTier::Low) == 8000u);
+    LIBERAFX_CHECK(profile.limit(Limit::MaxCpuParticles, HostQualityTier::High) == 20000u);
+    LIBERAFX_CHECK(!profile.limit(Limit::FluidMemoryMiB, HostQualityTier::High));
+    LIBERAFX_CHECK(profile.warnings.size() == 2); // futureKey and [future]
 
     SpawnableHostOptions host;
     const auto defaultEvents = host.eventCapacity;
     apply(profile, HostQualityTier::High, host);
-    assert(host.maxActivePerTemplate == 16 && host.memoryBudgetBytesPerTemplate == 2048u * 1024u && host.eventCapacity == defaultEvents);
+    LIBERAFX_CHECK(host.maxActivePerTemplate == 16 && host.memoryBudgetBytesPerTemplate == 2048u * 1024u && host.eventCapacity == defaultEvents);
     EffectWorldOptions world;
     apply(profile, HostQualityTier::High, world);
-    assert(world.maximumEffects == 256);
+    LIBERAFX_CHECK(world.maximumEffects == 256);
 
     // No profile text = today's behaviour.
     RuntimeProfile empty;
-    assert(parse("", empty, error) == Result::Ok && !empty.defaultTier && !empty.limit(Limit::MaxEffects, HostQualityTier::Low));
+    LIBERAFX_CHECK(parse("", empty, error) == Result::Ok && !empty.defaultTier && !empty.limit(Limit::MaxEffects, HostQualityTier::Low));
     SpawnableHostOptions untouched;
     apply(empty, HostQualityTier::Low, untouched);
-    assert(untouched.maxActivePerTemplate == SpawnableHostOptions{}.maxActivePerTemplate);
+    LIBERAFX_CHECK(untouched.maxActivePerTemplate == SpawnableHostOptions{}.maxActivePerTemplate);
 
     // Errors name the line.
     const char* bad[] = {
@@ -55,10 +52,10 @@ int main()
     for (const auto* item : bad)
     {
         RuntimeProfile failed;
-        assert(parse(item, failed, error) == Result::InvalidArgument && error.rfind("line ", 0) == 0 && failed.name.empty());
+        LIBERAFX_CHECK(parse(item, failed, error) == Result::InvalidArgument && error.rfind("line ", 0) == 0 && failed.name.empty());
     }
-    assert(parse("[limits]\nmaxEffects = many\n", profile, error) == Result::InvalidArgument && error.rfind("line 2:", 0) == 0);
-    assert(limitKey(Limit::MaxGpuParticles) == "maxGpuParticles" && tierName(HostQualityTier::Cinematic) == "Cinematic");
+    LIBERAFX_CHECK(parse("[limits]\nmaxEffects = many\n", profile, error) == Result::InvalidArgument && error.rfind("line 2:", 0) == 0);
+    LIBERAFX_CHECK(limitKey(Limit::MaxGpuParticles) == "maxGpuParticles" && tierName(HostQualityTier::Cinematic) == "Cinematic");
 
     // #109 Scalability (…0x50) picks the value for the live tier; Quality Tier (…0x51) reports it. High when not provided.
     std::size_t count = 0;
@@ -72,7 +69,7 @@ int main()
             if (nodes[i].typeId[15] == 0x50) scalability = &nodes[i];
             if (nodes[i].typeId[15] == 0x51) tierNode = &nodes[i];
         }
-    assert(scalability && tierNode && scalability->inputCount == 2 && scalability->inputTypes[0] == 4 && scalability->inputTypes[1] == 1);
+    LIBERAFX_CHECK(scalability && tierNode && scalability->inputCount == 2 && scalability->inputTypes[0] == 4 && scalability->inputTypes[1] == 1);
     alignas(16) float inputs[8] = {10, 20, 30, 40, 50, 0, 0, 0};
     alignas(16) float output[4] = {};
     auto evaluate = [&](const CustomNodeDescriptor& node, const HostQualitySnapshot* quality) {
@@ -80,18 +77,18 @@ int main()
         call.inputs = inputs;
         call.outputs = output;
         call.quality = quality;
-        assert(node.function(call) == Result::Ok);
+        LIBERAFX_CHECK(node.function(call) == Result::Ok);
         return output[0];
     };
-    assert(evaluate(*scalability, nullptr) == 30 && evaluate(*tierNode, nullptr) == 2);
+    LIBERAFX_CHECK(evaluate(*scalability, nullptr) == 30 && evaluate(*tierNode, nullptr) == 2);
     HostQualitySnapshot quality{};
-    assert(evaluate(*scalability, &quality) == 30); // Unprovided
+    LIBERAFX_CHECK(evaluate(*scalability, &quality) == 30); // Unprovided
     quality.availability = HostQualityAvailability::Known;
     const double expected[5] = {10, 20, 30, 40, 50};
     for (unsigned tier = 0; tier < 5; ++tier)
     {
         quality.tier = static_cast<HostQualityTier>(tier);
-        assert(evaluate(*scalability, &quality) == expected[tier] && evaluate(*tierNode, &quality) == tier);
+        LIBERAFX_CHECK(evaluate(*scalability, &quality) == expected[tier] && evaluate(*tierNode, &quality) == tier);
     }
     return 0;
 }

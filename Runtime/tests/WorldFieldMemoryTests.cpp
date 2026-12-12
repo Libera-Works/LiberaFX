@@ -1,8 +1,5 @@
 #include "../Core/LbWorldField.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -55,33 +52,33 @@ void capture()
     // t=0: id 1 inside (world 109), id 2 outside.
     frame(f, {{1, 109}, {2, 120}});
     const auto *view = f.bind(&consumer, 1, definitions, world, 0, &memory);
-    assert(memory[0].capturedOrder.size() == 1);
-    assert(std::abs(memory[0].capturedPoints[0] - 9) < 1e-12); // effect space
+    LIBERAFX_CHECK(memory[0].capturedOrder.size() == 1);
+    LIBERAFX_CHECK(std::abs(memory[0].capturedPoints[0] - 9) < 1e-12); // effect space
     // Sampling at the captured particle reports it.
     const double at1[3] = {9, 0, 0};
     auto s = wf::sample(*view, 0, at1);
-    assert(s.captured == 1 && s.captureOrder == 0 && s.sinceCaptured == 0);
+    LIBERAFX_CHECK(s.captured == 1 && s.captureOrder == 0 && s.sinceCaptured == 0);
 
     // t=0.25: id 2 comes in; id 1 is still first.
     frame(f, {{1, 110}, {2, 111}});
     view = f.bind(&consumer, 1, definitions, world, 0.25, &memory);
-    assert(memory[0].capturedOrder.size() == 2 && memory[0].capturedOrder[0] < memory[0].capturedOrder[1]);
-    assert(memory[0].capturedAt[0] == 0 && memory[0].capturedAt[1] == 0.25);
+    LIBERAFX_CHECK(memory[0].capturedOrder.size() == 2 && memory[0].capturedOrder[0] < memory[0].capturedOrder[1]);
+    LIBERAFX_CHECK(memory[0].capturedAt[0] == 0 && memory[0].capturedAt[1] == 0.25);
     const double at2[3] = {11, 0, 0};
     s = wf::sample(*view, 0, at2);
-    assert(s.captured == 1 && s.captureOrder == 1 && s.sinceCaptured == 0);
+    LIBERAFX_CHECK(s.captured == 1 && s.captureOrder == 1 && s.sinceCaptured == 0);
     s = wf::sample(*view, 0, at1);
-    assert(s.captured == 1 && s.captureOrder == 0 && s.sinceCaptured == 0.25);
+    LIBERAFX_CHECK(s.captured == 1 && s.captureOrder == 0 && s.sinceCaptured == 0.25);
 
     // t=0.4: id 1 steps out briefly; it is not drawn but still remembered.
     frame(f, {{1, 115}, {2, 111}});
     f.bind(&consumer, 1, definitions, world, 0.4, &memory);
-    assert(memory[0].capturedOrder.size() == 1 && memory[0].entries.size() == 2);
+    LIBERAFX_CHECK(memory[0].capturedOrder.size() == 1 && memory[0].entries.size() == 2);
 
     // t=0.6: back within forget: keeps its first capture time and order.
     frame(f, {{1, 110}, {2, 111}});
     f.bind(&consumer, 1, definitions, world, 0.6, &memory);
-    assert(memory[0].capturedOrder.size() == 2 && memory[0].capturedAt[0] == 0);
+    LIBERAFX_CHECK(memory[0].capturedOrder.size() == 2 && memory[0].capturedAt[0] == 0);
 
     // id 1 leaves at 0.8 and is away for 0.7 s (> forget) while id 2 stays: forgotten; a return is a new capture.
     for (const auto time : {0.8, 1.0, 1.2})
@@ -89,23 +86,23 @@ void capture()
         frame(f, {{1, 130}, {2, 111}});
         f.bind(&consumer, 1, definitions, world, time, &memory);
     }
-    assert(memory[0].entries.size() == 1);
+    LIBERAFX_CHECK(memory[0].entries.size() == 1);
     frame(f, {{1, 110}, {2, 111}});
     f.bind(&consumer, 1, definitions, world, 1.3, &memory);
-    assert(memory[0].capturedOrder.size() == 2);
-    assert(memory[0].capturedAt[0] == 0.25 && memory[0].capturedAt[1] == 1.3); // id 2 first now
+    LIBERAFX_CHECK(memory[0].capturedOrder.size() == 2);
+    LIBERAFX_CHECK(memory[0].capturedAt[0] == 0.25 && memory[0].capturedAt[1] == 1.3); // id 2 first now
 
     // Going back in time forgets everything.
     frame(f, {{2, 111}});
     f.bind(&consumer, 1, definitions, world, 0.1, &memory);
-    assert(memory[0].capturedOrder.size() == 1 && memory[0].capturedAt[0] == 0.1);
+    LIBERAFX_CHECK(memory[0].capturedOrder.size() == 1 && memory[0].capturedAt[0] == 0.1);
 
     // A Field without memory does not touch it.
     auto plain = field();
     plain.memory = false;
     auto none = std::vector<wf::Memory>(1);
     f.bind(&consumer, 1, {plain}, world, 3, &none);
-    assert(!none[0].started && none[0].capturedOrder.empty());
+    LIBERAFX_CHECK(!none[0].started && none[0].capturedOrder.empty());
 }
 
 void limits()
@@ -118,11 +115,11 @@ void limits()
     int consumer = 0;
     frame(f, {{1, 0}, {2, 0.5}, {3, 1}});
     const auto *view = f.bind(&consumer, 9, {definition}, wf::kLbIdentity, 0, &memory);
-    assert(memory[0].capturedOrder.size() == 2 && (*view->bindings)[0].truncated);
+    LIBERAFX_CHECK(memory[0].capturedOrder.size() == 2 && (*view->bindings)[0].truncated);
     // Exclude this effect: the consumer's own particles are not captured.
     frame(f, {{1, 0}});
     f.bind(&consumer, 2, {field()}, wf::kLbIdentity, 1, &memory);
-    assert(memory[0].capturedOrder.empty());
+    LIBERAFX_CHECK(memory[0].capturedOrder.empty());
 }
 
 float asFloat(std::uint32_t word)
@@ -161,25 +158,25 @@ void packed()
     const auto *view = f.bind(&consumer, 1, definitions, world, 2, &memory);
     auto words = std::vector<std::uint32_t>{};
     wf::pack(*view, words);
-    assert(words[0] == wf::kLbPackMagic && words[1] == 3);
-    assert(asFloat(words[2 + 7]) == 4 && asFloat(words[14 + 7]) == -4); // world and inverse
+    LIBERAFX_CHECK(words[0] == wf::kLbPackMagic && words[1] == 3);
+    LIBERAFX_CHECK(asFloat(words[2 + 7]) == 4 && asFloat(words[14 + 7]) == -4); // world and inverse
     // Points: 3 points, a grid and capture data (all three are within 2 of the center).
     const auto *p = &words[wf::kLbPackHeaderWords];
-    assert(p[0] == 1 && p[1] == 0 && (p[2] & 1) && asFloat(p[3]) == 2 && p[4] == 3);
-    assert(asFloat(words[p[5] + 4]) == 1 && words[p[5] + 7] == 0xFFFFFFFFu /* carried colour: white */); // second point x, pad
+    LIBERAFX_CHECK(p[0] == 1 && p[1] == 0 && (p[2] & 1) && asFloat(p[3]) == 2 && p[4] == 3);
+    LIBERAFX_CHECK(asFloat(words[p[5] + 4]) == 1 && words[p[5] + 7] == 0xFFFFFFFFu /* carried colour: white */); // second point x, pad
     const auto &binding = (*view->bindings)[0];
-    assert(p[12] == binding.dims[0] && asFloat(p[11]) == static_cast<float>(binding.cell));
-    for (std::size_t c = 0; c < binding.cellStart.size(); ++c) assert(words[p[6] + c] == binding.cellStart[c]);
-    for (std::size_t i = 0; i < binding.cellItems.size(); ++i) assert(words[p[7] + i] == binding.cellItems[i]);
-    assert(words[p[16]] == 0 && words[p[16] + 2] == 1 && asFloat(words[p[16] + 1]) == 2 && asFloat(p[17]) == 2);
+    LIBERAFX_CHECK(p[12] == binding.dims[0] && asFloat(p[11]) == static_cast<float>(binding.cell));
+    for (std::size_t c = 0; c < binding.cellStart.size(); ++c) LIBERAFX_CHECK(words[p[6] + c] == binding.cellStart[c]);
+    for (std::size_t i = 0; i < binding.cellItems.size(); ++i) LIBERAFX_CHECK(words[p[7] + i] == binding.cellItems[i]);
+    LIBERAFX_CHECK(words[p[16]] == 0 && words[p[16] + 2] == 1 && asFloat(words[p[16] + 1]) == 2 && asFloat(p[17]) == 2);
     // Ribbon: ids 1..3 form one strip of 2 segments, total length 1.
     const auto *r = &words[wf::kLbPackHeaderWords + wf::kLbPackFieldWords];
-    assert(r[1] == 1 && r[4] == 2 && asFloat(r[15]) == 1);
-    assert(asFloat(words[r[5] + 8 + 3]) == 0.5f); // second segment starts 0.5 along
+    LIBERAFX_CHECK(r[1] == 1 && r[4] == 2 && asFloat(r[15]) == 1);
+    LIBERAFX_CHECK(asFloat(words[r[5] + 8 + 3]) == 0.5f); // second segment starts 0.5 along
     // Attractors: the published one, in world space.
     const auto *a = &words[wf::kLbPackHeaderWords + 2 * wf::kLbPackFieldWords];
-    assert(a[0] == 3 && a[4] == 1);
-    assert(asFloat(words[a[5]]) == 1 && asFloat(words[a[5] + 1]) == 6 && asFloat(words[a[5] + 3]) == 3 && asFloat(words[a[5] + 7]) == 2);
+    LIBERAFX_CHECK(a[0] == 3 && a[4] == 1);
+    LIBERAFX_CHECK(asFloat(words[a[5]]) == 1 && asFloat(words[a[5] + 1]) == 6 && asFloat(words[a[5] + 3]) == 3 && asFloat(words[a[5] + 7]) == 2);
 }
 
 // W6-3: a GPU source is marked collected only when a Collect Libera Particles
@@ -196,18 +193,18 @@ void collected()
     definition.memory = false;
     int consumer = 0;
     const auto *view = f.bind(&consumer, 1, {definition}, wf::kLbIdentity);
-    assert(gpu && !other);
-    assert((*view->bindings)[0].points.size() == 3);
+    LIBERAFX_CHECK(gpu && !other);
+    LIBERAFX_CHECK((*view->bindings)[0].points.size() == 3);
     gpu = false;
     f.bind(&consumer, 2, {definition}, wf::kLbIdentity); // the source's own instance excludes itself
-    assert(!gpu);
+    LIBERAFX_CHECK(!gpu);
     definition.excludeSelf = false;
     f.bind(&consumer, 2, {definition}, wf::kLbIdentity);
-    assert(gpu);
+    LIBERAFX_CHECK(gpu);
     gpu = false;
     definition.kind = wf::Kind::CollectFields; // collecting Fields does not take particles
     f.bind(&consumer, 1, {definition}, wf::kLbIdentity);
-    assert(!gpu);
+    LIBERAFX_CHECK(!gpu);
 }
 
 } // namespace
@@ -226,18 +223,18 @@ void carried()
     const auto *view = f.bind(&consumer, 1, {definition}, wf::kLbIdentity, 0, nullptr);
     const double nearBlue[3] = {2.6, 0, 0}, nearRed[3] = {.4, 0, 0};
     auto s = wf::sample(*view, 0, nearBlue);
-    assert(s.color[0] == 0 && std::abs(s.color[1] - 128.0 / 255) < 1e-12 && s.color[2] == 1 && std::abs(s.color[3] - 64.0 / 255) < 1e-12);
+    LIBERAFX_CHECK(s.color[0] == 0 && std::abs(s.color[1] - 128.0 / 255) < 1e-12 && s.color[2] == 1 && std::abs(s.color[3] - 64.0 / 255) < 1e-12);
     s = wf::sample(*view, 0, nearRed);
-    assert(s.color[0] == 1 && s.color[1] == 0 && s.color[3] == 1);
+    LIBERAFX_CHECK(s.color[0] == 1 && s.color[1] == 0 && s.color[3] == 1);
     const double far[3] = {20, 0, 0};
     s = wf::sample(*view, 0, far);
-    assert(s.color[0] == 0 && s.color[3] == 0);
+    LIBERAFX_CHECK(s.color[0] == 0 && s.color[3] == 0);
     // A source without colours carries white.
     f.clear();
     f.addSource(2, 7, kTags, {0, 0, 0}, {1});
     view = f.bind(&consumer, 1, {definition}, wf::kLbIdentity, 0, nullptr);
     s = wf::sample(*view, 0, nearRed);
-    assert(s.color[0] == 1 && s.color[1] == 1 && s.color[2] == 1 && s.color[3] == 1);
+    LIBERAFX_CHECK(s.color[0] == 1 && s.color[1] == 1 && s.color[2] == 1 && s.color[3] == 1);
 }
 
 int main()

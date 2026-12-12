@@ -1,9 +1,6 @@
 #include "../Core/LbWorldField.h"
 #include "../Core/LbWorldFieldSdf.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -72,49 +69,49 @@ int main()
     {
         Bound b({sdf({shape(P::Sphere, 0, 0, 0, 1)})});
         auto s = b.at(2, 0, 0);
-        assert(near(s.distance, 1) && s.inside == 0 && near(s.direction[0], 1) && near(s.nearest[0], 1));
-        assert(near(s.influence, 0.5) && s.count == 1 && near(s.force[0], 3 * 0.5));
+        LIBERAFX_CHECK(near(s.distance, 1) && s.inside == 0 && near(s.direction[0], 1) && near(s.nearest[0], 1));
+        LIBERAFX_CHECK(near(s.influence, 0.5) && s.count == 1 && near(s.force[0], 3 * 0.5));
         s = b.at(0, 0.5, 0);
-        assert(near(s.distance, -0.5) && s.inside == 1 && near(s.direction[1], 1) && near(s.influence, 1) && near(s.nearest[1], 1));
+        LIBERAFX_CHECK(near(s.distance, -0.5) && s.inside == 1 && near(s.direction[1], 1) && near(s.influence, 1) && near(s.nearest[1], 1));
         s = b.at(10, 0, 0);
-        assert(near(s.distance, 9) && s.influence == 0 && s.count == 0 && s.force[0] == 0);
+        LIBERAFX_CHECK(near(s.distance, 9) && s.influence == 0 && s.count == 0 && s.force[0] == 0);
     }
     // Box, capsule, torus, plane.
     {
-        assert(near(Bound({sdf({shape(P::Box, 0, 0, 0, 1, 2, 3)})}).at(0, 0, 5).distance, 2));
-        assert(near(Bound({sdf({shape(P::Box, 0, 0, 0, 1, 1, 1)})}).at(2, 2, 1).distance, std::sqrt(2.0)));
-        assert(near(Bound({sdf({shape(P::Box, 0, 0, 0, 1, 1, 1)})}).at(0.5, 0, 0).distance, -0.5));
-        assert(near(Bound({sdf({shape(P::Capsule, 0, 0, 0, 0.5, 2)})}).at(0, 4, 0).distance, 1.5));
-        assert(near(Bound({sdf({shape(P::Capsule, 0, 0, 0, 0.5, 2)})}).at(2, 1, 0).distance, 1.5));
-        assert(near(Bound({sdf({shape(P::Torus, 0, 0, 0, 2, 0.5)})}).at(2, 1, 0).distance, 0.5));
-        assert(near(Bound({sdf({shape(P::Torus, 0, 0, 0, 2, 0.5)})}).at(0, 0, 0).distance, 1.5));
+        LIBERAFX_CHECK(near(Bound({sdf({shape(P::Box, 0, 0, 0, 1, 2, 3)})}).at(0, 0, 5).distance, 2));
+        LIBERAFX_CHECK(near(Bound({sdf({shape(P::Box, 0, 0, 0, 1, 1, 1)})}).at(2, 2, 1).distance, std::sqrt(2.0)));
+        LIBERAFX_CHECK(near(Bound({sdf({shape(P::Box, 0, 0, 0, 1, 1, 1)})}).at(0.5, 0, 0).distance, -0.5));
+        LIBERAFX_CHECK(near(Bound({sdf({shape(P::Capsule, 0, 0, 0, 0.5, 2)})}).at(0, 4, 0).distance, 1.5));
+        LIBERAFX_CHECK(near(Bound({sdf({shape(P::Capsule, 0, 0, 0, 0.5, 2)})}).at(2, 1, 0).distance, 1.5));
+        LIBERAFX_CHECK(near(Bound({sdf({shape(P::Torus, 0, 0, 0, 2, 0.5)})}).at(2, 1, 0).distance, 0.5));
+        LIBERAFX_CHECK(near(Bound({sdf({shape(P::Torus, 0, 0, 0, 2, 0.5)})}).at(0, 0, 0).distance, 1.5));
         const auto plane = Bound({sdf({shape(P::Plane, 0, 1, 0, 0)})}).at(3, 4, 5);
-        assert(near(plane.distance, 3) && near(plane.direction[1], 1));
+        LIBERAFX_CHECK(near(plane.distance, 3) && near(plane.direction[1], 1));
     }
     // A rotated box: 90 degrees about Z turns its long X axis to Y.
     {
         auto box = shape(P::Box, 0, 0, 0, 3, 1, 1);
         box.rotation = {0, 0, std::sqrt(0.5), std::sqrt(0.5)};
         Bound b({sdf({box})});
-        assert(near(b.at(0, 4, 0).distance, 1) && near(b.at(4, 0, 0).distance, 3));
+        LIBERAFX_CHECK(near(b.at(0, 4, 0).distance, 1) && near(b.at(4, 0, 0).distance, 3));
     }
     // Operations: union, subtract, intersect, smooth union.
     {
         auto a = shape(P::Sphere, -1, 0, 0, 1), c = shape(P::Sphere, 1, 0, 0, 1);
-        assert(near(Bound({sdf({a, c})}).at(3, 0, 0).distance, 1));
+        LIBERAFX_CHECK(near(Bound({sdf({a, c})}).at(3, 0, 0).distance, 1));
         auto cut = c;
         cut.op = wf::SdfOp::Subtract;
-        assert(near(Bound({sdf({a, cut})}).at(-0.5, 0, 0).distance, -0.5) && Bound({sdf({a, cut})}).at(0.2, 0, 0).distance > 0);
+        LIBERAFX_CHECK(near(Bound({sdf({a, cut})}).at(-0.5, 0, 0).distance, -0.5) && Bound({sdf({a, cut})}).at(0.2, 0, 0).distance > 0);
         auto both = c;
         both.op = wf::SdfOp::Intersect;
-        assert(near(Bound({sdf({a, both})}).at(0, 0, 0).distance, 0));
+        LIBERAFX_CHECK(near(Bound({sdf({a, both})}).at(0, 0, 0).distance, 0));
         auto smooth = c;
         smooth.op = wf::SdfOp::SmoothUnion;
         smooth.smooth = 0.5;
         // At the midpoint both are 0: smooth union digs in by k/4.
-        assert(near(Bound({sdf({a, smooth})}).at(0, 0, 0).distance, -0.125));
+        LIBERAFX_CHECK(near(Bound({sdf({a, smooth})}).at(0, 0, 0).distance, -0.125));
         smooth.smooth = 0; // no blend radius: a hard union
-        assert(near(Bound({sdf({a, smooth})}).at(0, 0, 0).distance, 0));
+        LIBERAFX_CHECK(near(Bound({sdf({a, smooth})}).at(0, 0, 0).distance, 0));
     }
     // Force modes: Attract holds at hover, Flow runs along the surface, None reads only.
     {
@@ -122,25 +119,25 @@ int main()
         attract.hover = 0.5;
         Bound b({attract});
         auto s = b.at(3, 0, 0); // d = 2: pulled in by (2 - 0.5) / 4 × influence 0.5 × strength 3
-        assert(near(s.force[0], -1.5 / 4 * 0.5 * 3));
-        assert(near(b.at(1.5, 0, 0).force[0], 0)); // at hover: still
+        LIBERAFX_CHECK(near(s.force[0], -1.5 / 4 * 0.5 * 3));
+        LIBERAFX_CHECK(near(b.at(1.5, 0, 0).force[0], 0)); // at hover: still
         auto flow = sdf({shape(P::Plane, 0, 0, 0, 0)}, wf::SdfForce::Flow);
         flow.direction = {1, 1, 0};
         s = Bound({flow}).at(0, 1, 0);
-        assert(near(s.force[0], 3 * 0.5) && near(s.force[1], 0));
+        LIBERAFX_CHECK(near(s.force[0], 3 * 0.5) && near(s.force[1], 0));
         s = Bound({sdf({shape(P::Sphere, 0, 0, 0, 1)}, wf::SdfForce::None)}).at(1.5, 0, 0);
-        assert(s.force[0] == 0 && near(s.distance, 0.5));
+        LIBERAFX_CHECK(s.force[0] == 0 && near(s.distance, 0.5));
     }
     // Offset and the effect's matrix: the Field moves and scales with the effect.
     {
         auto moved = sdf({shape(P::Sphere, 0, 0, 0, 1)});
         moved.offset = {5, 0, 0};
-        assert(near(Bound({moved}).at(7, 0, 0).distance, 1));
+        LIBERAFX_CHECK(near(Bound({moved}).at(7, 0, 0).distance, 1));
         wf::Matrix world = {2, 0, 0, 10, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1}; // scale 2, then +10 on X
         Bound scaled({sdf({shape(P::Sphere, 0, 0, 0, 1)})}, world);
         // Samples take effect-space positions: effect (2, 0, 0) is world (14, 0, 0); the sphere is radius 2 in world.
         auto s = scaled.at(2, 0, 0);
-        assert(near(s.distance, 2) && near(s.direction[0], 1) && near(s.nearest[0], 1));
+        LIBERAFX_CHECK(near(s.distance, 2) && near(s.direction[0], 1) && near(s.nearest[0], 1));
     }
     // Baked grid: a sphere baked into 32³ cells over a 4 m box, read inside and outside the box.
     {
@@ -165,17 +162,17 @@ int main()
         baked.baked = data;
         Bound b({baked});
         auto s = b.at(1.5, 0, 0);
-        assert(near(s.distance, 0.5, 0.02) && near(s.direction[0], 1, 0.01));
+        LIBERAFX_CHECK(near(s.distance, 0.5, 0.02) && near(s.direction[0], 1, 0.01));
         s = b.at(5, 0, 0); // outside the box: the edge value plus the gap
-        assert(near(s.distance, 4, 0.05));
+        LIBERAFX_CHECK(near(s.distance, 4, 0.05));
         // GPU pack: words 1 source, 4 shape count 0, 5 data offset; data = 12 matrix floats, origin, cell, dims, cells.
         std::vector<std::uint32_t> words;
         wf::pack(*b.view, words);
         const auto base = wf::kLbPackHeaderWords;
-        assert(words[base] == 9 && words[base + 1] == 1 && words[base + 4] == 0);
+        LIBERAFX_CHECK(words[base] == 9 && words[base + 1] == 1 && words[base + 4] == 0);
         const auto data0 = words[base + 5];
-        assert(asFloat(words[data0]) == 1 && asFloat(words[data0 + 12]) == -2 && asFloat(words[data0 + 15]) == 0.125f);
-        assert(asFloat(words[data0 + 16]) == 32 && words.size() == data0 + 20 + 32 * 32 * 32);
+        LIBERAFX_CHECK(asFloat(words[data0]) == 1 && asFloat(words[data0 + 12]) == -2 && asFloat(words[data0 + 15]) == 0.125f);
+        LIBERAFX_CHECK(asFloat(words[data0 + 16]) == 32 && words.size() == data0 + 20 + 32 * 32 * 32);
     }
     // GPU pack of shapes: 16 floats each after the matrix.
     {
@@ -186,13 +183,13 @@ int main()
         std::vector<std::uint32_t> words;
         wf::pack(*b.view, words);
         const auto base = wf::kLbPackHeaderWords;
-        assert(words[base + 1] == 0 && words[base + 4] == 2 && words[base + 6] == 2 && asFloat(words[base + 7]) == 0.75f &&
+        LIBERAFX_CHECK(words[base + 1] == 0 && words[base + 4] == 2 && words[base + 6] == 2 && asFloat(words[base + 7]) == 0.75f &&
                asFloat(words[base + 11]) == 1);
         const auto shapes = words[base + 5] + 12;
-        assert(asFloat(words[shapes + 1]) == 1 && asFloat(words[shapes + 4]) == 1 && asFloat(words[shapes + 14]) == 0.7f);
-        assert(asFloat(words[shapes + 16]) == 4 && asFloat(words[shapes + 17]) == 3 && asFloat(words[shapes + 18]) == 0.25f &&
+        LIBERAFX_CHECK(asFloat(words[shapes + 1]) == 1 && asFloat(words[shapes + 4]) == 1 && asFloat(words[shapes + 14]) == 0.7f);
+        LIBERAFX_CHECK(asFloat(words[shapes + 16]) == 4 && asFloat(words[shapes + 17]) == 3 && asFloat(words[shapes + 18]) == 0.25f &&
                asFloat(words[shapes + 27]) == 1);
-        assert(words.size() == shapes + 32);
+        LIBERAFX_CHECK(words.size() == shapes + 32);
     }
     std::puts("World Field SDF: shapes, operations, rotation, force modes, matrix, baked grid and GPU pack passed.");
     return 0;

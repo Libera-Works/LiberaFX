@@ -1,12 +1,9 @@
 // Particle Goal (#99, docs/design/particle-goal.md): CPU runtime checks on compiler fixtures written by
 // `CommentImageSmokeTests --particle-goal-fixtures <root>/goal`. Without the fixture folder the test skips (77).
 #include "liberafx/LbInterop.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
 #include <algorithm>
 #include <array>
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -24,28 +21,28 @@ struct Fixture {
 Fixture open(const std::filesystem::path& directory, const char* name)
 {
     auto file = std::ifstream(directory / (std::string(name) + ".lfxp"), std::ios::binary);
-    assert(file.good());
+    LIBERAFX_CHECK(file.good());
     const auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(file), {});
     auto idFile = std::ifstream(directory / (std::string(name) + ".id"), std::ios::binary);
     auto fixture = Fixture{};
     idFile.read(reinterpret_cast<char*>(fixture.id.data()), fixture.id.size());
-    assert(idFile.gcount() == 16);
-    assert(libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 4 * 1024 * 1024, 128, 10000, &fixture.host) == LIBERA_OK);
-    assert(libera_spawnable_host_advance(fixture.host, 0, 0) == LIBERA_OK);
+    LIBERAFX_CHECK(idFile.gcount() == 16);
+    LIBERAFX_CHECK(libera_spawnable_host_create(bytes.data(), bytes.size(), 8, 4 * 1024 * 1024, 128, 10000, &fixture.host) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_spawnable_host_advance(fixture.host, 0, 0) == LIBERA_OK);
     return fixture;
 }
 
 // Steps one frame and returns the single particle's snapshot and age.
 LiberaCpuParticleSnapshot step(Fixture& fixture, double time, double delta, double& age)
 {
-    assert(libera_spawnable_host_advance(fixture.host, time, delta) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_spawnable_host_advance(fixture.host, time, delta) == LIBERA_OK);
     auto count = std::uint32_t{};
-    assert(libera_spawnable_host_cpu_particle_count(fixture.host, fixture.id.data(), &count) == LIBERA_OK && count == 1);
+    LIBERAFX_CHECK(libera_spawnable_host_cpu_particle_count(fixture.host, fixture.id.data(), &count) == LIBERA_OK && count == 1);
     auto particle = LiberaCpuParticleSnapshot{};
-    assert(libera_spawnable_host_cpu_particle_at(fixture.host, fixture.id.data(), 0, &particle) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_spawnable_host_cpu_particle_at(fixture.host, fixture.id.data(), 0, &particle) == LIBERA_OK);
     const auto scope = std::array<std::uint8_t, 16>{};
     auto life = 0.0;
-    assert(libera_spawnable_host_scoped_cpu_particle_timing(fixture.host, scope.data(), 0, fixture.id.data(), 0, &age, &life) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_spawnable_host_scoped_cpu_particle_timing(fixture.host, scope.data(), 0, fixture.id.data(), 0, &age, &life) == LIBERA_OK);
     return particle;
 }
 
@@ -62,16 +59,16 @@ void verifyArrive(const std::filesystem::path& directory)
         const auto particle = step(fixture, frame / 60.0, 1 / 60.0, age);
         const auto progress = particle.position[0];
         for (auto axis = 0; axis < 3; ++axis)
-            assert(std::abs(particle.position[axis] - target[axis] * progress) < 1e-6);
-        assert(progress >= previous - 1e-9 && progress <= 1 + 1e-9);
+            LIBERAFX_CHECK(std::abs(particle.position[axis] - target[axis] * progress) < 1e-6);
+        LIBERAFX_CHECK(progress >= previous - 1e-9 && progress <= 1 + 1e-9);
         previous = progress;
         if (age >= 0.5 + 1 / 60.0) {
-            assert(std::abs(progress - 1) < 1e-9);
+            LIBERAFX_CHECK(std::abs(progress - 1) < 1e-9);
             arrived = true;
         }
     }
-    assert(arrived);
-    assert(libera_spawnable_host_release(fixture.host) == LIBERA_OK);
+    LIBERAFX_CHECK(arrived);
+    LIBERAFX_CHECK(libera_spawnable_host_release(fixture.host) == LIBERA_OK);
 }
 
 // A critically damped Spring pulls a particle that leaves home upward (Spawn velocity 2.5 m/s) back home
@@ -87,10 +84,10 @@ void verifySpring(const std::filesystem::path& directory)
         lowest = std::min(lowest, double{particle.position[1]});
         highest = std::max(highest, double{particle.position[1]});
     }
-    assert(highest > 0.05);
-    assert(lowest > -1e-4);
-    for (auto axis = 0; axis < 3; ++axis) assert(std::abs(particle.position[axis]) < 1e-3);
-    assert(libera_spawnable_host_release(fixture.host) == LIBERA_OK);
+    LIBERAFX_CHECK(highest > 0.05);
+    LIBERAFX_CHECK(lowest > -1e-4);
+    for (auto axis = 0; axis < 3; ++axis) LIBERAFX_CHECK(std::abs(particle.position[axis]) < 1e-3);
+    LIBERAFX_CHECK(libera_spawnable_host_release(fixture.host) == LIBERA_OK);
 }
 } // namespace
 

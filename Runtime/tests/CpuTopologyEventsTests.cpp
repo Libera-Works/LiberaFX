@@ -3,10 +3,7 @@
 #include <array>
 #include <limits>
 #include <utility>
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <cassert>
+#include "TestCheck.h"
 
 namespace {
 using namespace liberafx;
@@ -71,29 +68,29 @@ void conversionBoundaries()
     event.position[2] = (std::numeric_limits<double>::quiet_NaN)();
     auto output = SequentialEvent{};
     auto written = std::size_t{99};
-    assert(convertCpuTopologyEvents(domain, &event, 1, &output, 1, written) == Result::Ok &&
+    LIBERAFX_CHECK(convertCpuTopologyEvents(domain, &event, 1, &output, 1, written) == Result::Ok &&
         written == 1 && output.kind == SequentialEventKind::Death);
     auto expected = domain;
     expected.particle = 7;
-    assert(compare(output.node.ref, expected) == 0 &&
+    LIBERAFX_CHECK(compare(output.node.ref, expected) == 0 &&
         output.node.position[0] == 0 && output.node.position[1] == 0 && output.node.position[2] == 0);
 
     auto before = output;
     auto invalidDomain = domain;
     invalidDomain.scope = 0;
     written = 99;
-    assert(convertCpuTopologyEvents(invalidDomain, &event, 1, &output, 1, written) ==
+    LIBERAFX_CHECK(convertCpuTopologyEvents(invalidDomain, &event, 1, &output, 1, written) ==
         Result::InvalidArgument && written == 0 && sameEvent(output, before));
     invalidDomain = domain;
     invalidDomain.generation = 0;
     written = 99;
-    assert(convertCpuTopologyEvents(invalidDomain, &event, 1, &output, 1, written) ==
+    LIBERAFX_CHECK(convertCpuTopologyEvents(invalidDomain, &event, 1, &output, 1, written) ==
         Result::InvalidArgument && written == 0 && sameEvent(output, before));
     written = 99;
-    assert(convertCpuTopologyEvents(domain, nullptr, 1, &output, 1, written) ==
+    LIBERAFX_CHECK(convertCpuTopologyEvents(domain, nullptr, 1, &output, 1, written) ==
         Result::InvalidArgument && written == 0 && sameEvent(output, before));
     written = 99;
-    assert(convertCpuTopologyEvents(domain, nullptr, 0, nullptr, 0, written) ==
+    LIBERAFX_CHECK(convertCpuTopologyEvents(domain, nullptr, 0, nullptr, 0, written) ==
         Result::Ok && written == 0);
 }
 
@@ -109,26 +106,26 @@ void failures()
     output[1].node.ref.particle = 88;
     auto before = output;
     auto written = std::size_t{99};
-    assert(convertCpuTopologyEvents(domain, events.data(), events.size(), output.data(), 1, written)
+    LIBERAFX_CHECK(convertCpuTopologyEvents(domain, events.data(), events.size(), output.data(), 1, written)
         == Result::InsufficientWork && written == 0);
-    assert(sameEvent(output[0], before[0]) && sameEvent(output[1], before[1]));
+    LIBERAFX_CHECK(sameEvent(output[0], before[0]) && sameEvent(output[1], before[1]));
     events[1].position[0] = (std::numeric_limits<double>::quiet_NaN)();
-    assert(convertCpuTopologyEvents(domain, events.data(), events.size(), output.data(), output.size(), written)
+    LIBERAFX_CHECK(convertCpuTopologyEvents(domain, events.data(), events.size(), output.data(), output.size(), written)
         == Result::NonFinite && written == 0);
-    assert(sameEvent(output[0], before[0]) && sameEvent(output[1], before[1]));
+    LIBERAFX_CHECK(sameEvent(output[0], before[0]) && sameEvent(output[1], before[1]));
     events[1] = birth(0, 0);
-    assert(convertCpuTopologyEvents(domain, events.data(), events.size(), output.data(), output.size(), written)
+    LIBERAFX_CHECK(convertCpuTopologyEvents(domain, events.data(), events.size(), output.data(), output.size(), written)
         == Result::InvalidHandle && written == 0);
     events[1] = birth((std::numeric_limits<std::uint64_t>::max)(), 0);
-    assert(convertCpuTopologyEvents(domain, events.data(), events.size(), output.data(), output.size(), written)
+    LIBERAFX_CHECK(convertCpuTopologyEvents(domain, events.data(), events.size(), output.data(), output.size(), written)
         == Result::InvalidHandle && written == 0);
     events[1] = birth(2, 0);
     events[1].kind = static_cast<CpuParticleLifecycleKind>(99);
-    assert(convertCpuTopologyEvents(domain, events.data(), events.size(), output.data(), output.size(), written)
+    LIBERAFX_CHECK(convertCpuTopologyEvents(domain, events.data(), events.size(), output.data(), output.size(), written)
         == Result::InvalidArgument && written == 0);
-    assert(sameEvent(output[0], before[0]) && sameEvent(output[1], before[1]));
+    LIBERAFX_CHECK(sameEvent(output[0], before[0]) && sameEvent(output[1], before[1]));
     domain.particle = 1;
-    assert(convertCpuTopologyEvents(domain, nullptr, 0, nullptr, 0, written)
+    LIBERAFX_CHECK(convertCpuTopologyEvents(domain, nullptr, 0, nullptr, 0, written)
         == Result::InvalidArgument && written == 0);
 }
 }

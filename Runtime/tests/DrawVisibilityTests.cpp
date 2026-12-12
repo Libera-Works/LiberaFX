@@ -1,9 +1,6 @@
 // #135 visibility skip bookkeeping (docs/design/sort-order.md §4).
 #include "liberafx/LbDrawVisibility.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <cassert>
+#include "TestCheck.h"
 
 using liberafx::visibility::DrawState;
 using liberafx::visibility::DrawVisibilityTracker;
@@ -18,55 +15,55 @@ int main()
     constexpr auto other = liberafx::visibility::drawKey("draw/Model");
 
     // Unknown draws read zeros; a first unseen report builds (grace frame 1).
-    assert(tracker.counters(draw).built == 0 && tracker.counters(draw).skipped == 0);
-    assert(tracker.update(draw, true));
-    assert(tracker.counters(draw).state == DrawState::Drawn);
-    assert(tracker.update(draw, false));
-    assert(tracker.counters(draw).state == DrawState::Unseen && tracker.counters(draw).unseenFrames == 1);
+    LIBERAFX_CHECK(tracker.counters(draw).built == 0 && tracker.counters(draw).skipped == 0);
+    LIBERAFX_CHECK(tracker.update(draw, true));
+    LIBERAFX_CHECK(tracker.counters(draw).state == DrawState::Drawn);
+    LIBERAFX_CHECK(tracker.update(draw, false));
+    LIBERAFX_CHECK(tracker.counters(draw).state == DrawState::Unseen && tracker.counters(draw).unseenFrames == 1);
 
     // Second consecutive unseen frame and later ones skip and are counted.
-    for (auto frame = 0; frame < 5; ++frame) assert(!tracker.update(draw, false));
+    for (auto frame = 0; frame < 5; ++frame) LIBERAFX_CHECK(!tracker.update(draw, false));
     auto counters = tracker.counters(draw);
-    assert(counters.built == 2 && counters.skipped == 5 && counters.unseenFrames == 6);
-    assert(counters.state == DrawState::Skipped);
-    assert(tracker.skippingDraws() == 1);
+    LIBERAFX_CHECK(counters.built == 2 && counters.skipped == 5 && counters.unseenFrames == 6);
+    LIBERAFX_CHECK(counters.state == DrawState::Skipped);
+    LIBERAFX_CHECK(tracker.skippingDraws() == 1);
 
     // Other draws are independent.
-    assert(tracker.update(other, true) && tracker.update(other, true));
-    assert(tracker.counters(other).skipped == 0);
+    LIBERAFX_CHECK(tracker.update(other, true) && tracker.update(other, true));
+    LIBERAFX_CHECK(tracker.counters(other).skipped == 0);
 
     // Seen again: builds in the same frame (immediate resume) and the unseen count resets.
-    assert(tracker.update(draw, true));
+    LIBERAFX_CHECK(tracker.update(draw, true));
     counters = tracker.counters(draw);
-    assert(counters.built == 3 && counters.skipped == 5 && counters.unseenFrames == 0 && counters.state == DrawState::Drawn);
-    assert(tracker.skippingDraws() == 0);
+    LIBERAFX_CHECK(counters.built == 3 && counters.skipped == 5 && counters.unseenFrames == 0 && counters.state == DrawState::Drawn);
+    LIBERAFX_CHECK(tracker.skippingDraws() == 0);
 
     // A single unseen frame between seen frames never skips.
-    for (auto frame = 0; frame < 10; ++frame) assert(tracker.update(draw, frame % 2 == 0));
-    assert(tracker.counters(draw).skipped == 5);
+    for (auto frame = 0; frame < 10; ++frame) LIBERAFX_CHECK(tracker.update(draw, frame % 2 == 0));
+    LIBERAFX_CHECK(tracker.counters(draw).skipped == 5);
 
     // Debug switch off: always build, nothing counted as skipped; back on: skips at once (frames stayed unseen).
     tracker.setEnabled(false);
-    for (auto frame = 0; frame < 4; ++frame) assert(tracker.update(draw, false));
-    assert(tracker.counters(draw).skipped == 5 && tracker.counters(draw).state == DrawState::Unseen);
+    for (auto frame = 0; frame < 4; ++frame) LIBERAFX_CHECK(tracker.update(draw, false));
+    LIBERAFX_CHECK(tracker.counters(draw).skipped == 5 && tracker.counters(draw).state == DrawState::Unseen);
     tracker.setEnabled(true);
-    assert(!tracker.update(draw, false));
-    assert(tracker.counters(draw).skipped == 6);
+    LIBERAFX_CHECK(!tracker.update(draw, false));
+    LIBERAFX_CHECK(tracker.counters(draw).skipped == 6);
 
     const auto totals = tracker.totals();
-    assert(totals.skipped == 6 && totals.built == tracker.counters(draw).built + tracker.counters(other).built);
+    LIBERAFX_CHECK(totals.skipped == 6 && totals.built == tracker.counters(draw).built + tracker.counters(other).built);
 
     // Forget drops a draw (a removed renderer card); clear drops everything.
     tracker.forget(draw);
-    assert(tracker.counters(draw).built == 0);
-    assert(tracker.update(draw, false));
+    LIBERAFX_CHECK(tracker.counters(draw).built == 0);
+    LIBERAFX_CHECK(tracker.update(draw, false));
 
     // Thinning: while skipping, one refresh build every kLbRefreshSkippedFrames frames (unseen frames 9, 17, ...).
     tracker.forget(draw);
     for (auto frame = 1; frame <= 20; ++frame)
-        assert(tracker.update(draw, false) == (frame == 1 || frame == 9 || frame == 17));
-    assert(tracker.counters(draw).built == 3 && tracker.counters(draw).skipped == 17);
+        LIBERAFX_CHECK(tracker.update(draw, false) == (frame == 1 || frame == 9 || frame == 17));
+    LIBERAFX_CHECK(tracker.counters(draw).built == 3 && tracker.counters(draw).skipped == 17);
     tracker.clear();
-    assert(tracker.totals().built == 0 && tracker.skippingDraws() == 0);
+    LIBERAFX_CHECK(tracker.totals().built == 0 && tracker.skippingDraws() == 0);
     return 0;
 }

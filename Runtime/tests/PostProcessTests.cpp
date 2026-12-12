@@ -1,8 +1,5 @@
 #include "liberafx/LbPostProcess.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -30,25 +27,25 @@ int main()
 {
     std::uint32_t active = 99;
     auto block = pp::merge(nullptr, 0, active);
-    assert(active == 0 && block[pp::Exposure] == 0 && block[pp::BlurCentreU] == 0.5f);
+    LIBERAFX_CHECK(active == 0 && block[pp::Exposure] == 0 && block[pp::BlurCentreU] == 0.5f);
 
     // Sum and max by parameter, weights scale, order does not matter.
     std::vector<pp::Entry> list{entry(pp::Exposure, 1, 0.5f), entry(pp::Exposure, 2), entry(pp::Vignette, 0.3f), entry(pp::Vignette, 0.6f, 0.5f)};
     block = pp::merge(list.data(), list.size(), active);
-    assert(active == 4 && near(block[pp::Exposure], 2.5f) && near(block[pp::Vignette], 0.3f));
+    LIBERAFX_CHECK(active == 4 && near(block[pp::Exposure], 2.5f) && near(block[pp::Vignette], 0.3f));
     std::vector<pp::Entry> reversed(list.rbegin(), list.rend());
-    assert(pp::merge(reversed.data(), reversed.size(), active) == block);
+    LIBERAFX_CHECK(pp::merge(reversed.data(), reversed.size(), active) == block);
 
     // Clamped to range.
     std::vector<pp::Entry> hot{entry(pp::Exposure, 6), entry(pp::Exposure, 6), entry(pp::Aberration, 1)};
     block = pp::merge(hot.data(), hot.size(), active);
-    assert(near(block[pp::Exposure], 8) && near(block[pp::Aberration], 0.05f));
+    LIBERAFX_CHECK(near(block[pp::Exposure], 8) && near(block[pp::Aberration], 0.05f));
 
     // Override at the highest priority replaces lower cards; Blend cards at or above it still add.
     std::vector<pp::Entry> stack{entry(pp::Exposure, 3, 1, 0), entry(pp::Saturation, -1, 1, 5, pp::Mode::Override),
         entry(pp::Saturation, -0.5f, 1, 5, pp::Mode::Override), entry(pp::Exposure, 1, 1, 7)};
     block = pp::merge(stack.data(), stack.size(), active);
-    assert(active == 3 && near(block[pp::Exposure], 1) && near(block[pp::Saturation], -0.75f));
+    LIBERAFX_CHECK(active == 3 && near(block[pp::Exposure], 1) && near(block[pp::Saturation], -0.75f));
 
     // The radial blur centre is averaged by blur strength.
     auto left = entry(pp::RadialBlur, 0.2f);
@@ -57,12 +54,12 @@ int main()
     right.values[pp::BlurCentreU] = 0.9f;
     std::vector<pp::Entry> blur{left, right};
     block = pp::merge(blur.data(), blur.size(), active);
-    assert(near(block[pp::RadialBlur], 0.6f) && near(block[pp::BlurCentreU], 0.7f) && near(block[pp::BlurCentreV], 0.5f));
+    LIBERAFX_CHECK(near(block[pp::RadialBlur], 0.6f) && near(block[pp::BlurCentreU], 0.7f) && near(block[pp::BlurCentreV], 0.5f));
 
     // Non-finite values and zero weights are ignored.
     std::vector<pp::Entry> junk{entry(pp::Exposure, NAN), entry(pp::Exposure, 5, 0)};
     block = pp::merge(junk.data(), junk.size(), active);
-    assert(active == 1 && block[pp::Exposure] == 0);
+    LIBERAFX_CHECK(active == 1 && block[pp::Exposure] == 0);
     std::puts("Post Process merge: sum, max, clamp, override priority, blur centre and junk passed.");
     return 0;
 }

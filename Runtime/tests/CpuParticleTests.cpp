@@ -7,12 +7,9 @@
 #include "liberafx/LbTopologySequential.h"
 #include "../Core/LbCpuTopologyContinuationInternal.h"
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
 #include <algorithm>
 #include <array>
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <fstream>
 #include <iterator>
@@ -27,7 +24,7 @@ void topologyContinuationStorageTests()
     using Continuation = topology::detail::CpuTopologyContinuation;
     auto continuation = Continuation{};
     const auto clock = Continuation::Clock{3, 3, 1.5, 1.5, 0.5};
-    assert(continuation.begin(1, 7, clock) == Result::Ok);
+    LIBERAFX_CHECK(continuation.begin(1, 7, clock) == Result::Ok);
     auto advance = Continuation::Frame{};
     advance.phase = Continuation::Phase::Advance;
     advance.stage = 4;
@@ -38,65 +35,65 @@ void topologyContinuationStorageTests()
     finish.instanceIndex = 4;
     finish.instanceId = 99;
     finish.finalizedEarlier = true;
-    assert(continuation.push(advance) == Result::Ok &&
+    LIBERAFX_CHECK(continuation.push(advance) == Result::Ok &&
         continuation.push(finish) == Result::Ok);
     auto ticket = std::uint64_t{};
-    assert(continuation.suspend(ticket) == Result::Ok && ticket != 0 &&
+    LIBERAFX_CHECK(continuation.suspend(ticket) == Result::Ok && ticket != 0 &&
         continuation.state() == Continuation::State::Paused);
     auto frame = Continuation::Frame{};
-    assert(continuation.pop(frame) == Result::NotReady &&
+    LIBERAFX_CHECK(continuation.pop(frame) == Result::NotReady &&
         continuation.resume(2, 7, ticket, true, true) == Result::InvalidHandle &&
         continuation.resume(1, 8, ticket, true, true) == Result::InvalidHandle &&
         continuation.resume(1, 7, ticket, false, true) == Result::Busy &&
         continuation.resume(1, 7, ticket, true, false) == Result::NotReady &&
         continuation.frameCount() == 2);
-    assert(continuation.resume(1, 7, ticket, true, true) == Result::Ok &&
+    LIBERAFX_CHECK(continuation.resume(1, 7, ticket, true, true) == Result::Ok &&
         continuation.resume(1, 7, ticket, true, true) == Result::NotReady);
-    assert(continuation.clock().requestedRealTime == 3 &&
+    LIBERAFX_CHECK(continuation.clock().requestedRealTime == 3 &&
         continuation.clock().requestedRealDelta == 3 &&
         continuation.clock().targetEffectTime == 1.5 &&
         continuation.clock().effectDelta == 1.5 &&
         continuation.clock().timeScale == 0.5);
-    assert(continuation.pop(frame) == Result::Ok &&
+    LIBERAFX_CHECK(continuation.pop(frame) == Result::Ok &&
         frame.phase == Continuation::Phase::FinishChildren &&
         frame.round == 2 && frame.templateIndex == 3 && frame.instanceIndex == 4 &&
         frame.instanceId == 99 && frame.finalizedEarlier);
-    assert(continuation.complete() == Result::NotReady &&
+    LIBERAFX_CHECK(continuation.complete() == Result::NotReady &&
         continuation.pop(frame) == Result::Ok && frame.phase == Continuation::Phase::Advance &&
         frame.stage == 4 && continuation.complete() == Result::Ok);
 
-    assert(continuation.begin(1, 7, clock) == Result::Ok &&
+    LIBERAFX_CHECK(continuation.begin(1, 7, clock) == Result::Ok &&
         continuation.push(finish) == Result::Ok);
     auto nextTicket = std::uint64_t{};
-    assert(continuation.suspend(nextTicket) == Result::Ok && nextTicket != ticket);
+    LIBERAFX_CHECK(continuation.suspend(nextTicket) == Result::Ok && nextTicket != ticket);
     continuation.cancel();
-    assert(continuation.begin(1, 7, clock) == Result::Ok &&
+    LIBERAFX_CHECK(continuation.begin(1, 7, clock) == Result::Ok &&
         continuation.push(finish) == Result::Ok);
     auto replacementTicket = std::uint64_t{};
-    assert(continuation.suspend(replacementTicket) == Result::Ok && replacementTicket != nextTicket &&
+    LIBERAFX_CHECK(continuation.suspend(replacementTicket) == Result::Ok && replacementTicket != nextTicket &&
         continuation.resume(1, 7, nextTicket, true, true) == Result::InvalidHandle);
     continuation.cancel();
 
-    assert(continuation.begin(1, 7, clock) == Result::Ok);
+    LIBERAFX_CHECK(continuation.begin(1, 7, clock) == Result::Ok);
     for (auto index = std::size_t{}; index < Continuation::maxFrames; ++index)
     {
-        assert(continuation.push(finish) == Result::Ok);
+        LIBERAFX_CHECK(continuation.push(finish) == Result::Ok);
     }
-    assert(continuation.push(finish) == Result::InsufficientWork &&
+    LIBERAFX_CHECK(continuation.push(finish) == Result::InsufficientWork &&
         continuation.frameCount() == Continuation::maxFrames &&
         continuation.state() == Continuation::State::Failed &&
         continuation.failure() == Result::InsufficientWork &&
         continuation.fail(Result::QueueRejected) == Result::InsufficientWork &&
         continuation.suspend(ticket) == Result::NotReady && ticket == 0);
     continuation.cancel();
-    assert(continuation.begin(1, 7, clock) == Result::Ok &&
+    LIBERAFX_CHECK(continuation.begin(1, 7, clock) == Result::Ok &&
         continuation.fail(Result::QueueRejected) == Result::QueueRejected &&
         continuation.state() == Continuation::State::Failed &&
         continuation.resume(1, 7, replacementTicket, true, true) == Result::NotReady);
     continuation.cancel();
     auto invalidClock = clock;
     invalidClock.requestedRealTime = (std::numeric_limits<double>::quiet_NaN)();
-    assert(continuation.begin(1, 7, invalidClock) == Result::InvalidArgument &&
+    LIBERAFX_CHECK(continuation.begin(1, 7, invalidClock) == Result::InvalidArgument &&
         continuation.state() == Continuation::State::Idle);
 }
 
@@ -166,64 +163,64 @@ void poolTests()
 {
     auto bytes = payload(8, 3, 0);
     auto world = std::unique_ptr<CpuParticleWorld>{};
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
     auto programBytes = emptyProgram();
     auto program = Program{};
-    assert(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
+    LIBERAFX_CHECK(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
     auto root = Instance{};
     alignas(16) auto work = std::array<double, 128>{};
-    assert(root.initialize(program, work.data(), work.size()) == Result::Ok);
-    assert(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(root.initialize(program, work.data(), work.size()) == Result::Ok);
+    LIBERAFX_CHECK(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
     auto id = std::array<std::uint8_t, 16>{1};
     auto count = std::size_t{};
-    assert(world->count(id.data(), count) == Result::Ok && count == 3);
+    LIBERAFX_CHECK(world->count(id.data(), count) == Result::Ok && count == 3);
     auto snapshot = CpuParticleSnapshot{};
     auto timing = CpuParticleTiming{};
     for (auto index = 0u; index < 3; ++index)
     {
-        assert(world->at(id.data(), index, snapshot) == Result::Ok && snapshot.id == index + 1);
-        assert(snapshot.color[3] == 1 && snapshot.size[0] == 1 && snapshot.position[0] == 0);
+        LIBERAFX_CHECK(world->at(id.data(), index, snapshot) == Result::Ok && snapshot.id == index + 1);
+        LIBERAFX_CHECK(snapshot.color[3] == 1 && snapshot.size[0] == 1 && snapshot.position[0] == 0);
     }
-    assert(world->advance(root, 0, true, {}) == Result::Ok && world->activeCount() == 3);
-    assert(world->advance(root, 1, false, {}) == Result::Ok && world->activeCount() == 3);
-    assert(world->timing(id.data(), 0, timing) == Result::Ok && timing.age == 1 && timing.life == 2);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok && world->activeCount() == 3);
+    LIBERAFX_CHECK(world->advance(root, 1, false, {}) == Result::Ok && world->activeCount() == 3);
+    LIBERAFX_CHECK(world->timing(id.data(), 0, timing) == Result::Ok && timing.age == 1 && timing.life == 2);
     auto materialValues = std::array<LiberaParticleMaterialValues, 3>{};
     auto materialWritten = std::size_t{};
-    assert(world->readMaterial(id.data(), 0, materialValues.data(), materialValues.size(), materialWritten) == Result::Ok);
-    assert(materialWritten == 3 && materialValues[0].standard[0] == .5f && materialValues[0].standard[1] == 1 && materialValues[0].standard[2] == 2);
-    assert(materialValues[0].standard[3] != materialValues[1].standard[3] && materialValues[0].standard[3] >= 0 && materialValues[0].standard[3] <= 1);
-    assert(materialValues[0].color[3] == 1 && materialValues[0].custom[15] == 0);
+    LIBERAFX_CHECK(world->readMaterial(id.data(), 0, materialValues.data(), materialValues.size(), materialWritten) == Result::Ok);
+    LIBERAFX_CHECK(materialWritten == 3 && materialValues[0].standard[0] == .5f && materialValues[0].standard[1] == 1 && materialValues[0].standard[2] == 2);
+    LIBERAFX_CHECK(materialValues[0].standard[3] != materialValues[1].standard[3] && materialValues[0].standard[3] >= 0 && materialValues[0].standard[3] <= 1);
+    LIBERAFX_CHECK(materialValues[0].color[3] == 1 && materialValues[0].custom[15] == 0);
     auto repeatedMaterial = LiberaParticleMaterialValues{};
-    assert(world->readMaterial(id.data(), 0, &repeatedMaterial, 1, materialWritten) == Result::Ok && materialWritten == 1);
-    assert(std::memcmp(&repeatedMaterial, &materialValues[0], sizeof(repeatedMaterial)) == 0);
-    assert(world->readMaterial(id.data(), 4, &repeatedMaterial, 1, materialWritten) == Result::InvalidArgument && materialWritten == 0);
-    assert(world->timing(id.data(), 3, timing) != Result::Ok);
-    assert(world->advance(root, 2, false, {}) == Result::Ok && world->activeCount() == 0);
-    assert(world->advance(root, 1, true, {}) == Result::InvalidArgument);
+    LIBERAFX_CHECK(world->readMaterial(id.data(), 0, &repeatedMaterial, 1, materialWritten) == Result::Ok && materialWritten == 1);
+    LIBERAFX_CHECK(std::memcmp(&repeatedMaterial, &materialValues[0], sizeof(repeatedMaterial)) == 0);
+    LIBERAFX_CHECK(world->readMaterial(id.data(), 4, &repeatedMaterial, 1, materialWritten) == Result::InvalidArgument && materialWritten == 0);
+    LIBERAFX_CHECK(world->timing(id.data(), 3, timing) != Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 2, false, {}) == Result::Ok && world->activeCount() == 0);
+    LIBERAFX_CHECK(world->advance(root, 1, true, {}) == Result::InvalidArgument);
     bytes = payload(2, 0, 3);
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->advance(root, 1, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 1, true, {}) == Result::Ok);
     // #109: emission beyond the capacity (3 requested, 2 fit) is dropped and counted; the effect keeps running.
-    assert(world->activeCount() == 2 && world->drops().spawns == 1);
+    LIBERAFX_CHECK(world->activeCount() == 2 && world->drops().spawns == 1);
     {
         // #128: the same numbers per system (merged by id), with the storage of the two slots.
         auto systems = std::vector<SystemStatistics>{};
         world->collectStatistics(systems);
-        assert(systems.size() == 1 && systems[0].scopes == 1 && systems[0].particles == 2 && systems[0].capacity == 2);
-        assert(systems[0].droppedSpawns == 1 && systems[0].bytes >= 2 * 14 * sizeof(double));
+        LIBERAFX_CHECK(systems.size() == 1 && systems[0].scopes == 1 && systems[0].particles == 2 && systems[0].capacity == 2);
+        LIBERAFX_CHECK(systems[0].droppedSpawns == 1 && systems[0].bytes >= 2 * 14 * sizeof(double));
         world->collectStatistics(systems, false);
-        assert(systems.size() == 1 && systems[0].scopes == 1 && systems[0].droppedSpawns == 2);
-        assert(world->fieldTruncations().fields == 0 && world->fieldTruncations().particleFields == 0);
+        LIBERAFX_CHECK(systems.size() == 1 && systems[0].scopes == 1 && systems[0].droppedSpawns == 2);
+        LIBERAFX_CHECK(world->fieldTruncations().fields == 0 && world->fieldTruncations().particleFields == 0);
     }
     bytes[0] = 2;
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
     bytes[0] = 0;
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
     bytes = payload(2, 0, 3);
     bytes.pop_back();
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::InvalidBinary);
 }
 
 void lifecycleJournalTests()
@@ -231,90 +228,90 @@ void lifecycleJournalTests()
     const auto id = std::array<std::uint8_t, 16>{1};
     auto programBytes = emptyProgram();
     auto program = Program{};
-    assert(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
+    LIBERAFX_CHECK(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
     auto root = Instance{};
     alignas(16) auto work = std::array<double, 128>{};
-    assert(root.initialize(program, work.data(), work.size()) == Result::Ok);
-    assert(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
+    LIBERAFX_CHECK(root.initialize(program, work.data(), work.size()) == Result::Ok);
+    LIBERAFX_CHECK(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
     auto bytes = payload(8, 3, 0);
     auto world = std::unique_ptr<CpuParticleWorld>{};
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
     auto control = std::unique_ptr<CpuParticleWorld>{};
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, control, false) == Result::Ok);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, control, false) == Result::Ok);
     auto events = std::array<CpuParticleLifecycleEvent, 16>{};
     auto written = std::size_t{99};
     auto anyPending = true;
-    assert(world->lifecycleJournalsPending(anyPending) == Result::NotReady && !anyPending);
-    assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::NotReady && written == 0);
-    assert(world->enableLifecycleJournal(id.data(), 16) == Result::Ok);
-    assert(world->enableLifecycleJournal(id.data(), 16) == Result::InvalidArgument);
-    assert(world->drainLifecycleJournal(id.data(), nullptr, 0, written) == Result::Ok && written == 0);
-    assert(world->lifecycleJournalsPending(anyPending) == Result::Ok && !anyPending);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->lifecycleJournalsPending(anyPending) == Result::Ok && anyPending);
-    assert(control->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->activeCount() == control->activeCount());
+    LIBERAFX_CHECK(world->lifecycleJournalsPending(anyPending) == Result::NotReady && !anyPending);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::NotReady && written == 0);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 16) == Result::Ok);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 16) == Result::InvalidArgument);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), nullptr, 0, written) == Result::Ok && written == 0);
+    LIBERAFX_CHECK(world->lifecycleJournalsPending(anyPending) == Result::Ok && !anyPending);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->lifecycleJournalsPending(anyPending) == Result::Ok && anyPending);
+    LIBERAFX_CHECK(control->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->activeCount() == control->activeCount());
     for (auto index = std::size_t{}; index < world->activeCount(); ++index)
     {
         auto actual = CpuParticleSnapshot{};
         auto expected = CpuParticleSnapshot{};
-        assert(world->at(id.data(), index, actual) == Result::Ok);
-        assert(control->at(id.data(), index, expected) == Result::Ok);
-        assert(std::memcmp(&actual, &expected, sizeof(actual)) == 0);
+        LIBERAFX_CHECK(world->at(id.data(), index, actual) == Result::Ok);
+        LIBERAFX_CHECK(control->at(id.data(), index, expected) == Result::Ok);
+        LIBERAFX_CHECK(std::memcmp(&actual, &expected, sizeof(actual)) == 0);
     }
     auto actualEvent = CpuParticleEvent{};
     auto expectedEvent = CpuParticleEvent{};
-    assert(world->popEvent(actualEvent) == control->popEvent(expectedEvent));
+    LIBERAFX_CHECK(world->popEvent(actualEvent) == control->popEvent(expectedEvent));
     events[0].particleId = 999;
-    assert(world->drainLifecycleJournal(id.data(), events.data(), 2, written) == Result::InsufficientWork &&
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), 2, written) == Result::InsufficientWork &&
         written == 0 && events[0].particleId == 999);
     auto pending = std::size_t{};
-    assert(world->lifecycleJournalStatus(id.data(), pending) == Result::Ok && pending == 3);
-    assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::Ok && written == 3);
-    assert(world->lifecycleJournalsPending(anyPending) == Result::Ok && !anyPending);
+    LIBERAFX_CHECK(world->lifecycleJournalStatus(id.data(), pending) == Result::Ok && pending == 3);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::Ok && written == 3);
+    LIBERAFX_CHECK(world->lifecycleJournalsPending(anyPending) == Result::Ok && !anyPending);
     for (auto index = 0u; index < 3; ++index)
     {
-        assert(events[index].kind == CpuParticleLifecycleKind::Birth && events[index].particleId == index + 1);
-        assert(events[index].position[0] == 0 && events[index].position[1] == 0 && events[index].position[2] == 0);
+        LIBERAFX_CHECK(events[index].kind == CpuParticleLifecycleKind::Birth && events[index].particleId == index + 1);
+        LIBERAFX_CHECK(events[index].position[0] == 0 && events[index].position[1] == 0 && events[index].position[2] == 0);
     }
-    assert(world->drainLifecycleJournal(id.data(), nullptr, 0, written) == Result::Ok && written == 0);
-    assert(world->advance(root, 2, false, {}) == Result::Ok);
-    assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::Ok && written == 3);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), nullptr, 0, written) == Result::Ok && written == 0);
+    LIBERAFX_CHECK(world->advance(root, 2, false, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::Ok && written == 3);
     for (auto index = 0u; index < 3; ++index)
     {
-        assert(events[index].kind == CpuParticleLifecycleKind::Death && events[index].particleId == index + 1);
+        LIBERAFX_CHECK(events[index].kind == CpuParticleLifecycleKind::Death && events[index].particleId == index + 1);
     }
-    assert(world->enableLifecycleJournal(id.data(), 4) == Result::NotReady);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 4) == Result::NotReady);
     world->clear();
-    assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::NotReady && written == 0);
-    assert(world->advance(root, 3, true, {}) == Result::NotReady && world->activeCount() == 0);
-    assert(world->resetForPoolReuse() == Result::Ok);
-    assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::NotReady);
-    assert(world->enableLifecycleJournal(id.data(), 2) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::InsufficientWork);
-    assert(world->activeCount() == 3); // Simulation is not rolled back.
-    assert(world->lifecycleJournalStatus(id.data(), pending) == Result::InsufficientWork && pending == 0);
-    assert(world->lifecycleJournalsPending(anyPending) == Result::InsufficientWork && !anyPending);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::NotReady && written == 0);
+    LIBERAFX_CHECK(world->advance(root, 3, true, {}) == Result::NotReady && world->activeCount() == 0);
+    LIBERAFX_CHECK(world->resetForPoolReuse() == Result::Ok);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::NotReady);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 2) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::InsufficientWork);
+    LIBERAFX_CHECK(world->activeCount() == 3); // Simulation is not rolled back.
+    LIBERAFX_CHECK(world->lifecycleJournalStatus(id.data(), pending) == Result::InsufficientWork && pending == 0);
+    LIBERAFX_CHECK(world->lifecycleJournalsPending(anyPending) == Result::InsufficientWork && !anyPending);
     events[0].particleId = 999;
-    assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::InsufficientWork &&
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::InsufficientWork &&
         written == 0 && events[0].particleId == 999);
-    assert(world->advance(root, 1, false, {}) == Result::InsufficientWork && world->activeCount() == 3);
-    assert(world->resetForPoolReuse() == Result::Ok);
-    assert(world->enableLifecycleJournal(id.data(), 16) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::Ok &&
+    LIBERAFX_CHECK(world->advance(root, 1, false, {}) == Result::InsufficientWork && world->activeCount() == 3);
+    LIBERAFX_CHECK(world->resetForPoolReuse() == Result::Ok);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 16) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::Ok &&
         written == 3 && events[0].particleId == 1);
 
     // A later failure after an earlier death invalidates even the previously
     // committed but undrained history rather than presenting a partial step.
     // (#109: capacity overflow is now a counted drop, so a full journal provides the failure.)
     bytes = payload(2, 1, 2);
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
-    assert(world->enableLifecycleJournal(id.data(), 2) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->advance(root, 2, true, {}) == Result::InsufficientWork);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 2) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 2, true, {}) == Result::InsufficientWork);
     events[0].particleId = 999;
-    assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::InsufficientWork &&
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::InsufficientWork &&
         written == 0 && events[0].particleId == 999);
 
     // A failure in a different system invalidates all enabled journals,
@@ -326,20 +323,20 @@ void lifecycleJournalTests()
     first.resize(first.size() - 12); // The scope tables (Fields, Point Sets, Local Fields) follow the last system.
     first.insert(first.end(), second.begin() + 8, second.end());
     const auto secondId = std::array<std::uint8_t, 16>{2};
-    assert(CpuParticleWorld::create(first.data(), first.size(), nullptr, 0, world, false) == Result::Ok);
-    assert(world->enableLifecycleJournal(id.data(), 16) == Result::Ok);
-    assert(world->enableLifecycleJournal(secondId.data(), 2) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->advance(root, 2, true, {}) == Result::InsufficientWork);
-    assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::InsufficientWork && written == 0);
-    assert(world->drainLifecycleJournal(secondId.data(), events.data(), events.size(), written) == Result::InsufficientWork && written == 0);
+    LIBERAFX_CHECK(CpuParticleWorld::create(first.data(), first.size(), nullptr, 0, world, false) == Result::Ok);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 16) == Result::Ok);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(secondId.data(), 2) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 2, true, {}) == Result::InsufficientWork);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::InsufficientWork && written == 0);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(secondId.data(), events.data(), events.size(), written) == Result::InsufficientWork && written == 0);
 
     bytes = payload(2, 1, 0);
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
-    assert(world->enableLifecycleJournal(id.data(), 0) == Result::Ok);
-    assert(world->drainLifecycleJournal(id.data(), nullptr, 0, written) == Result::Ok && written == 0);
-    assert(world->advance(root, 0, true, {}) == Result::InsufficientWork);
-    assert(world->drainLifecycleJournal(id.data(), nullptr, 0, written) == Result::InsufficientWork && written == 0);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 0) == Result::Ok);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), nullptr, 0, written) == Result::Ok && written == 0);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::InsufficientWork);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), nullptr, 0, written) == Result::InsufficientWork && written == 0);
 
     // Warmup contains multiple substeps, including births that die before
     // the first externally visible snapshot.
@@ -348,25 +345,25 @@ void lifecycleJournalTests()
     number(encodedWarmup, 4.0);
     std::copy(encodedWarmup.begin(), encodedWarmup.end(), bytes.begin() + 48);
     auto overflowWorld = std::unique_ptr<CpuParticleWorld>{};
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, overflowWorld, false) == Result::Ok);
-    assert(overflowWorld->enableLifecycleJournal(id.data(), 1) == Result::Ok);
-    assert(overflowWorld->advance(root, 0, true, {}) == Result::InsufficientWork);
-    assert(overflowWorld->lifecycleJournalStatus(id.data(), pending) == Result::InsufficientWork && pending == 0);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, overflowWorld, false) == Result::Ok);
+    LIBERAFX_CHECK(overflowWorld->enableLifecycleJournal(id.data(), 1) == Result::Ok);
+    LIBERAFX_CHECK(overflowWorld->advance(root, 0, true, {}) == Result::InsufficientWork);
+    LIBERAFX_CHECK(overflowWorld->lifecycleJournalStatus(id.data(), pending) == Result::InsufficientWork && pending == 0);
     events[0].particleId = 999;
-    assert(overflowWorld->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::InsufficientWork &&
+    LIBERAFX_CHECK(overflowWorld->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::InsufficientWork &&
         written == 0 && events[0].particleId == 999);
     const auto overflowLive = overflowWorld->activeCount();
-    assert(overflowLive > 0);
-    assert(overflowWorld->advance(root, 1, true, {}) == Result::InsufficientWork &&
+    LIBERAFX_CHECK(overflowLive > 0);
+    LIBERAFX_CHECK(overflowWorld->advance(root, 1, true, {}) == Result::InsufficientWork &&
         overflowWorld->activeCount() == overflowLive);
     overflowWorld->clear();
-    assert(overflowWorld->lifecycleJournalStatus(id.data(), pending) == Result::NotReady && pending == 0);
-    assert(overflowWorld->advance(root, 1, true, {}) == Result::NotReady);
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
-    assert(world->enableLifecycleJournal(id.data(), 64) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(overflowWorld->lifecycleJournalStatus(id.data(), pending) == Result::NotReady && pending == 0);
+    LIBERAFX_CHECK(overflowWorld->advance(root, 1, true, {}) == Result::NotReady);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 64) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
     auto warmEvents = std::array<CpuParticleLifecycleEvent, 64>{};
-    assert(world->drainLifecycleJournal(id.data(), warmEvents.data(), warmEvents.size(), written) == Result::Ok);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), warmEvents.data(), warmEvents.size(), written) == Result::Ok);
     auto live = std::array<bool, 64>{};
     auto birthPredecessor = std::array<std::uint64_t, 64>{};
     auto lastBirth = std::uint64_t{};
@@ -374,10 +371,10 @@ void lifecycleJournalTests()
     for (auto index = std::size_t{}; index < written; ++index)
     {
         const auto& event = warmEvents[index];
-        assert(event.particleId > 0 && event.particleId < live.size());
+        LIBERAFX_CHECK(event.particleId > 0 && event.particleId < live.size());
         if (event.kind == CpuParticleLifecycleKind::Birth)
         {
-            assert(event.particleId > lastBirth && !live[event.particleId]);
+            LIBERAFX_CHECK(event.particleId > lastBirth && !live[event.particleId]);
             // A dead tail starts a new segment, never an older live tail.
             birthPredecessor[event.particleId] = live[lastBirth] ? lastBirth : 0;
             lastBirth = event.particleId;
@@ -385,41 +382,41 @@ void lifecycleJournalTests()
         }
         else
         {
-            assert(live[event.particleId]);
+            LIBERAFX_CHECK(live[event.particleId]);
             live[event.particleId] = false;
             ++deaths;
         }
     }
-    assert(deaths > 0 && std::count(live.begin(), live.end(), true) == world->activeCount());
+    LIBERAFX_CHECK(deaths > 0 && std::count(live.begin(), live.end(), true) == world->activeCount());
     auto domain = topology::NodeRef{};
     domain.scope = 1;
     domain.generation = 1;
     std::copy(id.begin(), id.end(), domain.system);
     auto sequentialEvents = std::array<topology::SequentialEvent, 64>{};
     auto convertedCount = std::size_t{};
-    assert(topology::convertCpuTopologyEvents(domain, warmEvents.data(), written,
+    LIBERAFX_CHECK(topology::convertCpuTopologyEvents(domain, warmEvents.data(), written,
         sequentialEvents.data(), sequentialEvents.size(), convertedCount) == Result::Ok);
-    assert(convertedCount == written);
+    LIBERAFX_CHECK(convertedCount == written);
     auto finalNodes = std::array<topology::Node, 8>{};
     auto finalCount = std::size_t{};
-    assert(world->topologySnapshot(id.data(), domain, finalNodes.data(), finalNodes.size(), finalCount) == Result::Ok);
+    LIBERAFX_CHECK(world->topologySnapshot(id.data(), domain, finalNodes.data(), finalNodes.size(), finalCount) == Result::Ok);
     auto prior = topology::SequentialState{};
-    assert(topology::resetSequential(domain, 1, prior) == Result::Ok);
+    LIBERAFX_CHECK(topology::resetSequential(domain, 1, prior) == Result::Ok);
     auto nextNodes = std::array<topology::Node, 8>{};
     auto nextEdges = std::array<topology::Edge, 8>{};
     auto tails = std::array<topology::SequentialTail, 1>{};
     auto next = topology::SequentialState{};
     const auto storage = topology::SequentialStorage{nextNodes.data(), nextNodes.size(), nextEdges.data(),
         nextEdges.size(), tails.data(), tails.size()};
-    assert(topology::updateSequential(prior, sequentialEvents.data(), convertedCount, finalNodes.data(), finalCount,
+    LIBERAFX_CHECK(topology::updateSequential(prior, sequentialEvents.data(), convertedCount, finalNodes.data(), finalCount,
         storage, next) == Result::Ok);
-    assert(next.view.nodeCount == finalCount && next.view.nodeCount == world->activeCount());
+    LIBERAFX_CHECK(next.view.nodeCount == finalCount && next.view.nodeCount == world->activeCount());
     auto expectedEdges = std::size_t{};
     for (auto index = std::size_t{}; index < next.view.nodeCount; ++index)
     {
         const auto particle = next.view.nodes[index].ref.particle;
-        assert(particle < live.size() && live[particle]);
-        assert(topology::compare(next.view.nodes[index].ref, finalNodes[index].ref) == 0);
+        LIBERAFX_CHECK(particle < live.size() && live[particle]);
+        LIBERAFX_CHECK(topology::compare(next.view.nodes[index].ref, finalNodes[index].ref) == 0);
         const auto predecessor = birthPredecessor[particle];
         if (predecessor && live[predecessor])
         {
@@ -433,54 +430,54 @@ void lifecycleJournalTests()
                     ++matches;
                 }
             }
-            assert(matches == 1);
+            LIBERAFX_CHECK(matches == 1);
         }
     }
-    assert(next.view.edgeCount == expectedEdges);
+    LIBERAFX_CHECK(next.view.edgeCount == expectedEdges);
     for (auto index = std::size_t{}; index < next.view.edgeCount; ++index)
     {
         const auto& edge = next.view.edges[index];
-        assert(edge.source < next.view.nodeCount && edge.target < next.view.nodeCount);
+        LIBERAFX_CHECK(edge.source < next.view.nodeCount && edge.target < next.view.nodeCount);
         const auto& source = next.view.nodes[edge.source].ref;
         const auto& target = next.view.nodes[edge.target].ref;
-        assert(topology::compare(source, edge.sourceRef) == 0 && topology::compare(target, edge.targetRef) == 0);
-        assert(live[source.particle] && live[target.particle]);
-        assert(birthPredecessor[target.particle] == source.particle);
+        LIBERAFX_CHECK(topology::compare(source, edge.sourceRef) == 0 && topology::compare(target, edge.targetRef) == 0);
+        LIBERAFX_CHECK(live[source.particle] && live[target.particle]);
+        LIBERAFX_CHECK(birthPredecessor[target.particle] == source.particle);
     }
 
     // Test-only malformed batch command injects a non-finite spawn position
     // after a previous committed event. Normal compiled plans validate inputs.
     bytes = payload(4, 1, 1);
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
-    assert(world->enableLifecycleJournal(id.data(), 8) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 8) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
     auto descriptorCount = std::size_t{};
     const auto descriptors = world->signalDescriptors(descriptorCount);
-    assert(descriptorCount == 1 && descriptors && descriptors[0].context);
+    LIBERAFX_CHECK(descriptorCount == 1 && descriptors && descriptors[0].context);
     auto callback = static_cast<cpu_particle_detail::Callback*>(descriptors[0].context);
     auto system = callback->system;
-    assert(system && system->id == id);
+    LIBERAFX_CHECK(system && system->id == id);
     const float infinitePosition[3] = {std::numeric_limits<float>::infinity(), 0, 0};
     auto positionColumn = std::uint32_t{};
-    assert(system->spawnBatch.constant(infinitePosition, 3, positionColumn));
+    LIBERAFX_CHECK(system->spawnBatch.constant(infinitePosition, 3, positionColumn));
     system->spawnBatch.addCommand(0x20, 0, positionColumn, static_cast<std::uint8_t>(vm::LbVmType::Float3));
     system->spawnBatch.enabled = true;
     system->updateBatch.enabled = true;
-    assert(world->advance(root, 1, true, {}) == Result::NonFinite);
-    assert(world->lifecycleJournalStatus(id.data(), pending) == Result::NonFinite && pending == 0);
+    LIBERAFX_CHECK(world->advance(root, 1, true, {}) == Result::NonFinite);
+    LIBERAFX_CHECK(world->lifecycleJournalStatus(id.data(), pending) == Result::NonFinite && pending == 0);
     events[0].particleId = 999;
-    assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::NonFinite &&
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::NonFinite &&
         written == 0 && events[0].particleId == 999);
     const auto nonFiniteLive = world->activeCount();
-    assert(nonFiniteLive == 2);
-    assert(world->advance(root, 2, true, {}) == Result::NonFinite && world->activeCount() == nonFiniteLive);
+    LIBERAFX_CHECK(nonFiniteLive == 2);
+    LIBERAFX_CHECK(world->advance(root, 2, true, {}) == Result::NonFinite && world->activeCount() == nonFiniteLive);
     world->clear();
-    assert(world->lifecycleJournalStatus(id.data(), pending) == Result::NotReady);
-    assert(world->advance(root, 2, true, {}) == Result::NotReady);
-    assert(world->resetForPoolReuse() == Result::Ok);
-    assert(world->enableLifecycleJournal(id.data(), 8) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::Ok &&
+    LIBERAFX_CHECK(world->lifecycleJournalStatus(id.data(), pending) == Result::NotReady);
+    LIBERAFX_CHECK(world->advance(root, 2, true, {}) == Result::NotReady);
+    LIBERAFX_CHECK(world->resetForPoolReuse() == Result::Ok);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 8) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->drainLifecycleJournal(id.data(), events.data(), events.size(), written) == Result::Ok &&
         written == 1 && events[0].particleId == 1);
 }
 
@@ -489,17 +486,17 @@ void lifecycleJournalBatchTests()
     using namespace cpu_particle_detail;
     auto programBytes = emptyProgram();
     auto program = Program{};
-    assert(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
+    LIBERAFX_CHECK(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
     auto root = Instance{};
     alignas(16) auto work = std::array<double, 128>{};
-    assert(root.initialize(program, work.data(), work.size()) == Result::Ok);
-    assert(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
+    LIBERAFX_CHECK(root.initialize(program, work.data(), work.size()) == Result::Ok);
+    LIBERAFX_CHECK(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
     const auto makeSystem = [] {
         auto bytes = payload(4, 3, 0);
         auto systems = std::vector<std::unique_ptr<System>>{};
-        assert(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
+        LIBERAFX_CHECK(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
         auto system = std::move(systems[0]);
-        assert(system->initialize(nullptr, 0, false) == Result::Ok);
+        LIBERAFX_CHECK(system->initialize(nullptr, 0, false) == Result::Ok);
         system->lifecycleJournal.events.resize(16);
         system->lifecycleJournal.enabled = true;
         // Empty VMs let the deliberately malformed test-only batch plan
@@ -508,9 +505,9 @@ void lifecycleJournalBatchTests()
         system->sharedUpdate = std::make_unique<Instance>();
         system->sharedSpawnWork.allocate(system->stages[0].workStride, system->stages[0].program.workAlignment());
         system->sharedUpdateWork.allocate(system->stages[1].workStride, system->stages[1].program.workAlignment());
-        assert(system->sharedSpawn->initialize(system->stages[0].program,
+        LIBERAFX_CHECK(system->sharedSpawn->initialize(system->stages[0].program,
             static_cast<double*>(system->sharedSpawnWork.data), system->stages[0].workStride / sizeof(double)) == Result::Ok);
-        assert(system->sharedUpdate->initialize(system->stages[1].program,
+        LIBERAFX_CHECK(system->sharedUpdate->initialize(system->stages[1].program,
             static_cast<double*>(system->sharedUpdateWork.data), system->stages[1].workStride / sizeof(double)) == Result::Ok);
         system->spawnBatch.enabled = true;
         system->updateBatch.enabled = true;
@@ -519,65 +516,65 @@ void lifecycleJournalBatchTests()
     auto system = makeSystem();
     auto invalidValue = BatchStep{}; // Table operation 0 is not an operation: the block replays in the interpreter.
     system->spawnBatch.values.push_back(invalidValue);
-    assert(system->tick(root, 0, true, {}) == Result::Ok);
-    assert(!system->spawnBatch.enabled && system->lifecycleJournal.used == 3);
+    LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(!system->spawnBatch.enabled && system->lifecycleJournal.used == 3);
     for (auto index = 0u; index < 3; ++index)
     {
         const auto& event = system->lifecycleJournal.events[index];
-        assert(event.kind == CpuParticleLifecycleKind::Birth && event.particleId == index + 1);
+        LIBERAFX_CHECK(event.kind == CpuParticleLifecycleKind::Birth && event.particleId == index + 1);
     }
 
     const auto addCommand = [](ParticleBatchPlan& plan, std::uint8_t operation, float value) {
         auto column = std::uint32_t{};
-        assert(plan.constant(&value, 1, column));
+        LIBERAFX_CHECK(plan.constant(&value, 1, column));
         plan.addCommand(operation, 0, column, static_cast<std::uint8_t>(vm::LbVmType::Float));
     };
     system = makeSystem();
     addCommand(system->spawnBatch, 0x24, 0); // Set Lifetime 0
-    assert(system->tick(root, 0, true, {}) == Result::Ok && system->live == 0);
-    assert(system->lifecycleJournal.used == 6);
+    LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok && system->live == 0);
+    LIBERAFX_CHECK(system->lifecycleJournal.used == 6);
     for (auto index = 0u; index < 3; ++index)
     {
         const auto& birth = system->lifecycleJournal.events[index * 2];
         const auto& death = system->lifecycleJournal.events[index * 2 + 1];
-        assert(birth.kind == CpuParticleLifecycleKind::Birth && birth.particleId == index + 1);
-        assert(death.kind == CpuParticleLifecycleKind::Death && death.particleId == birth.particleId);
+        LIBERAFX_CHECK(birth.kind == CpuParticleLifecycleKind::Birth && birth.particleId == index + 1);
+        LIBERAFX_CHECK(death.kind == CpuParticleLifecycleKind::Death && death.particleId == birth.particleId);
     }
 
     system = makeSystem();
     addCommand(system->updateBatch, 0x24, 0);
-    assert(system->tick(root, 0, true, {}) == Result::Ok && system->live == 0);
-    assert(system->lifecycleJournal.used == 6);
+    LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok && system->live == 0);
+    LIBERAFX_CHECK(system->lifecycleJournal.used == 6);
     for (auto index = 0u; index < 3; ++index)
     {
-        assert(system->lifecycleJournal.events[index * 2].kind == CpuParticleLifecycleKind::Birth);
-        assert(system->lifecycleJournal.events[index * 2 + 1].kind == CpuParticleLifecycleKind::Death);
-        assert(system->lifecycleJournal.events[index * 2].particleId ==
+        LIBERAFX_CHECK(system->lifecycleJournal.events[index * 2].kind == CpuParticleLifecycleKind::Birth);
+        LIBERAFX_CHECK(system->lifecycleJournal.events[index * 2 + 1].kind == CpuParticleLifecycleKind::Death);
+        LIBERAFX_CHECK(system->lifecycleJournal.events[index * 2].particleId ==
             system->lifecycleJournal.events[index * 2 + 1].particleId);
     }
 
     system = makeSystem();
     system->spawnBatch.enabled = false;
-    assert(system->tick(root, 0, true, {}) == Result::Ok && system->live == 3);
+    LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok && system->live == 3);
     addCommand(system->updateBatch, 0x26, 2); // Set Age 2
-    assert(system->tick(root, 1, false, {}) == Result::Ok && system->live == 0);
-    assert(system->lifecycleJournal.used == 6);
+    LIBERAFX_CHECK(system->tick(root, 1, false, {}) == Result::Ok && system->live == 0);
+    LIBERAFX_CHECK(system->lifecycleJournal.used == 6);
     for (auto index = 0u; index < 3; ++index)
     {
         const auto& death = system->lifecycleJournal.events[index + 3];
-        assert(death.kind == CpuParticleLifecycleKind::Death && death.particleId == index + 1);
+        LIBERAFX_CHECK(death.kind == CpuParticleLifecycleKind::Death && death.particleId == index + 1);
     }
 
     system = makeSystem();
-    assert(system->tick(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(system->tick(root, 0, true, {}) == Result::Ok);
     system->particleData.life[0] = 0.5;
     system->updateBatch.values.push_back(invalidValue);
-    assert(system->tick(root, 1, false, {}) == Result::Ok && !system->updateBatch.enabled);
-    assert(system->lifecycleJournal.used == 4 &&
+    LIBERAFX_CHECK(system->tick(root, 1, false, {}) == Result::Ok && !system->updateBatch.enabled);
+    LIBERAFX_CHECK(system->lifecycleJournal.used == 4 &&
         system->lifecycleJournal.events[3].kind == CpuParticleLifecycleKind::Death &&
         system->lifecycleJournal.events[3].particleId == 1);
-    assert(system->tick(root, 2, false, {}) == Result::Ok && system->live == 0);
-    assert(system->lifecycleJournal.used == 6 &&
+    LIBERAFX_CHECK(system->tick(root, 2, false, {}) == Result::Ok && system->live == 0);
+    LIBERAFX_CHECK(system->lifecycleJournal.used == 6 &&
         system->lifecycleJournal.events[4].particleId == 2 &&
         system->lifecycleJournal.events[5].particleId == 3);
 }
@@ -634,50 +631,50 @@ void lifecycleJournalMixedDeathTests()
     const auto makeSystem = [&](bool batching) {
         const auto bytes = payload(4, 3, 1);
         auto systems = std::vector<std::unique_ptr<System>>{};
-        assert(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
+        LIBERAFX_CHECK(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
         auto system = std::move(systems[0]);
         system->stages[1].bytes = updateBytes;
         system->stages[1].entry[0] = 2;
-        assert(system->initialize(nullptr, 0, batching) == Result::Ok);
-        assert(system->updateBatch.enabled == batching);
+        LIBERAFX_CHECK(system->initialize(nullptr, 0, batching) == Result::Ok);
+        LIBERAFX_CHECK(system->updateBatch.enabled == batching);
         system->lifecycleJournal.events.resize(16);
         system->lifecycleJournal.enabled = true;
         return system;
     };
     auto programBytes = emptyProgram();
     auto program = Program{};
-    assert(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
+    LIBERAFX_CHECK(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
     auto root = Instance{};
     alignas(16) auto work = std::array<double, 128>{};
-    assert(root.initialize(program, work.data(), work.size()) == Result::Ok);
-    assert(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
+    LIBERAFX_CHECK(root.initialize(program, work.data(), work.size()) == Result::Ok);
+    LIBERAFX_CHECK(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
     auto scalar = makeSystem(false);
     auto batch = makeSystem(true);
     const auto advance = [&](System& system) {
-        assert(system.tick(root, 0, true, {}) == Result::Ok && system.live == 3);
+        LIBERAFX_CHECK(system.tick(root, 0, true, {}) == Result::Ok && system.live == 3);
         system.particleData.life[0] = 3;   // Dies in the Update command.
         system.particleData.life[1] = 0.5; // Dies during the age gather.
         system.particleData.life[2] = 3;   // Dies in the Update command.
-        assert(system.tick(root, 1, true, {}) == Result::Ok && system.live == 1);
-        assert(system.lifecycleJournal.used == 7);
+        LIBERAFX_CHECK(system.tick(root, 1, true, {}) == Result::Ok && system.live == 1);
+        LIBERAFX_CHECK(system.lifecycleJournal.used == 7);
         auto deathSet = std::array<bool, 4>{};
         for (auto index = 0u; index < 3; ++index)
         {
             const auto& birth = system.lifecycleJournal.events[index];
-            assert(birth.kind == CpuParticleLifecycleKind::Birth && birth.particleId == index + 1);
+            LIBERAFX_CHECK(birth.kind == CpuParticleLifecycleKind::Birth && birth.particleId == index + 1);
             const auto& death = system.lifecycleJournal.events[index + 3];
-            assert(death.kind == CpuParticleLifecycleKind::Death && death.particleId >= 1 && death.particleId <= 3);
-            assert(!deathSet[death.particleId]);
+            LIBERAFX_CHECK(death.kind == CpuParticleLifecycleKind::Death && death.particleId >= 1 && death.particleId <= 3);
+            LIBERAFX_CHECK(!deathSet[death.particleId]);
             deathSet[death.particleId] = true;
         }
         const auto& nextBirth = system.lifecycleJournal.events[6];
-        assert(nextBirth.kind == CpuParticleLifecycleKind::Birth && nextBirth.particleId == 4);
+        LIBERAFX_CHECK(nextBirth.kind == CpuParticleLifecycleKind::Birth && nextBirth.particleId == 4);
         return deathSet;
     };
     const auto scalarDeaths = advance(*scalar);
     const auto batchDeaths = advance(*batch);
-    assert(batch->updateBatch.enabled); // Do not pass by scalar fallback alone.
-    assert(scalarDeaths == batchDeaths && scalarDeaths[1] && scalarDeaths[2] && scalarDeaths[3]);
+    LIBERAFX_CHECK(batch->updateBatch.enabled); // Do not pass by scalar fallback alone.
+    LIBERAFX_CHECK(scalarDeaths == batchDeaths && scalarDeaths[1] && scalarDeaths[2] && scalarDeaths[3]);
 }
 
 void lifecycleJournalEnableAllTests()
@@ -691,76 +688,76 @@ void lifecycleJournalEnableAllTests()
     bytes.resize(bytes.size() - 12); // The scope tables (Fields, Point Sets, Local Fields) follow the last system.
     bytes.insert(bytes.end(), second.begin() + 8, second.end());
     auto world = std::unique_ptr<CpuParticleWorld>{};
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
-    assert(world->lifecycleJournalsStatus() == Result::NotReady);
-    assert(world->enableAllLifecycleJournals((std::numeric_limits<std::size_t>::max)()) == Result::InsufficientWork);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
+    LIBERAFX_CHECK(world->lifecycleJournalsStatus() == Result::NotReady);
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals((std::numeric_limits<std::size_t>::max)()) == Result::InsufficientWork);
     auto pending = std::size_t{99};
-    assert(world->lifecycleJournalStatus(id.data(), pending) == Result::NotReady && pending == 0);
-    assert(world->lifecycleJournalStatus(secondId.data(), pending) == Result::NotReady);
-    assert(world->enableAllLifecycleJournals(8) == Result::Ok);
-    assert(world->lifecycleJournalsStatus() == Result::Ok);
-    assert(world->enableAllLifecycleJournals(8) == Result::InvalidArgument);
+    LIBERAFX_CHECK(world->lifecycleJournalStatus(id.data(), pending) == Result::NotReady && pending == 0);
+    LIBERAFX_CHECK(world->lifecycleJournalStatus(secondId.data(), pending) == Result::NotReady);
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals(8) == Result::Ok);
+    LIBERAFX_CHECK(world->lifecycleJournalsStatus() == Result::Ok);
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals(8) == Result::InvalidArgument);
     auto count = std::size_t{};
     const auto descriptors = world->signalDescriptors(count);
-    assert(count == 2);
+    LIBERAFX_CHECK(count == 2);
     auto firstSystem = static_cast<cpu_particle_detail::Callback*>(descriptors[0].context)->system;
     auto secondSystem = static_cast<cpu_particle_detail::Callback*>(descriptors[1].context)->system;
     const auto firstStorage = firstSystem->lifecycleJournal.events.data();
     const auto secondStorage = secondSystem->lifecycleJournal.events.data();
     auto programBytes = emptyProgram();
     auto program = Program{};
-    assert(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
+    LIBERAFX_CHECK(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
     auto root = Instance{};
     alignas(16) auto work = std::array<double, 128>{};
-    assert(root.initialize(program, work.data(), work.size()) == Result::Ok);
-    assert(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->enableAllLifecycleJournals(8) == Result::NotReady);
-    assert(world->resetForPoolReuse() == Result::Ok);
-    assert(world->lifecycleJournalsStatus() == Result::NotReady);
-    assert(firstSystem->lifecycleJournal.events.capacity() >= 8 && secondSystem->lifecycleJournal.events.capacity() >= 8);
+    LIBERAFX_CHECK(root.initialize(program, work.data(), work.size()) == Result::Ok);
+    LIBERAFX_CHECK(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals(8) == Result::NotReady);
+    LIBERAFX_CHECK(world->resetForPoolReuse() == Result::Ok);
+    LIBERAFX_CHECK(world->lifecycleJournalsStatus() == Result::NotReady);
+    LIBERAFX_CHECK(firstSystem->lifecycleJournal.events.capacity() >= 8 && secondSystem->lifecycleJournal.events.capacity() >= 8);
     const auto firstCapacity = firstSystem->lifecycleJournal.events.capacity();
     const auto secondCapacity = secondSystem->lifecycleJournal.events.capacity();
-    assert(world->enableAllLifecycleJournals((std::numeric_limits<std::size_t>::max)()) == Result::InsufficientWork);
-    assert(firstSystem->lifecycleJournal.events.data() == firstStorage &&
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals((std::numeric_limits<std::size_t>::max)()) == Result::InsufficientWork);
+    LIBERAFX_CHECK(firstSystem->lifecycleJournal.events.data() == firstStorage &&
         secondSystem->lifecycleJournal.events.data() == secondStorage);
-    assert(firstSystem->lifecycleJournal.events.capacity() == firstCapacity &&
+    LIBERAFX_CHECK(firstSystem->lifecycleJournal.events.capacity() == firstCapacity &&
         secondSystem->lifecycleJournal.events.capacity() == secondCapacity);
-    assert(firstSystem->lifecycleJournal.events.empty() && secondSystem->lifecycleJournal.events.empty());
-    assert(world->lifecycleJournalsStatus() == Result::NotReady);
-    assert(world->lifecycleJournalStatus(id.data(), pending) == Result::NotReady && pending == 0);
-    assert(world->lifecycleJournalStatus(secondId.data(), pending) == Result::NotReady && pending == 0);
-    assert(world->enableAllLifecycleJournals(8) == Result::Ok);
-    assert(firstSystem->lifecycleJournal.events.data() == firstStorage &&
+    LIBERAFX_CHECK(firstSystem->lifecycleJournal.events.empty() && secondSystem->lifecycleJournal.events.empty());
+    LIBERAFX_CHECK(world->lifecycleJournalsStatus() == Result::NotReady);
+    LIBERAFX_CHECK(world->lifecycleJournalStatus(id.data(), pending) == Result::NotReady && pending == 0);
+    LIBERAFX_CHECK(world->lifecycleJournalStatus(secondId.data(), pending) == Result::NotReady && pending == 0);
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals(8) == Result::Ok);
+    LIBERAFX_CHECK(firstSystem->lifecycleJournal.events.data() == firstStorage &&
         secondSystem->lifecycleJournal.events.data() == secondStorage);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->lifecycleJournalStatus(id.data(), pending) == Result::Ok && pending == 1);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->lifecycleJournalStatus(id.data(), pending) == Result::Ok && pending == 1);
     world->clear();
-    assert(world->lifecycleJournalsStatus() == Result::NotReady);
-    assert(world->enableAllLifecycleJournals(8) == Result::NotReady);
-    assert(world->enableLifecycleJournal(id.data(), 8) == Result::NotReady);
-    assert(world->advance(root, 1, true, {}) == Result::NotReady);
-    assert(world->resetForPoolReuse() == Result::Ok);
-    assert(world->enableLifecycleJournal(id.data(), 8) == Result::Ok);
-    assert(world->lifecycleJournalsStatus() == Result::NotReady);
-    assert(world->lifecycleJournalStatus(id.data(), pending) == Result::Ok && pending == 0);
-    assert(firstSystem->lifecycleJournal.events.data() == firstStorage);
-    assert(world->enableAllLifecycleJournals(4) == Result::InvalidArgument);
-    assert(world->lifecycleJournalStatus(secondId.data(), pending) == Result::NotReady);
-    assert(world->enableLifecycleJournal(secondId.data(), 0) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::InsufficientWork);
-    assert(world->lifecycleJournalsStatus() == Result::InsufficientWork);
-    assert(world->enableAllLifecycleJournals(8) == Result::NotReady);
-    assert(world->resetForPoolReuse() == Result::Ok);
-    assert(world->lifecycleJournalsStatus() == Result::NotReady);
-    assert(world->enableAllLifecycleJournals(8) == Result::Ok);
-    assert(world->lifecycleJournalsStatus() == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->lifecycleJournalsStatus() == Result::NotReady);
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals(8) == Result::NotReady);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 8) == Result::NotReady);
+    LIBERAFX_CHECK(world->advance(root, 1, true, {}) == Result::NotReady);
+    LIBERAFX_CHECK(world->resetForPoolReuse() == Result::Ok);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(id.data(), 8) == Result::Ok);
+    LIBERAFX_CHECK(world->lifecycleJournalsStatus() == Result::NotReady);
+    LIBERAFX_CHECK(world->lifecycleJournalStatus(id.data(), pending) == Result::Ok && pending == 0);
+    LIBERAFX_CHECK(firstSystem->lifecycleJournal.events.data() == firstStorage);
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals(4) == Result::InvalidArgument);
+    LIBERAFX_CHECK(world->lifecycleJournalStatus(secondId.data(), pending) == Result::NotReady);
+    LIBERAFX_CHECK(world->enableLifecycleJournal(secondId.data(), 0) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::InsufficientWork);
+    LIBERAFX_CHECK(world->lifecycleJournalsStatus() == Result::InsufficientWork);
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals(8) == Result::NotReady);
+    LIBERAFX_CHECK(world->resetForPoolReuse() == Result::Ok);
+    LIBERAFX_CHECK(world->lifecycleJournalsStatus() == Result::NotReady);
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals(8) == Result::Ok);
+    LIBERAFX_CHECK(world->lifecycleJournalsStatus() == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
     auto events = std::array<CpuParticleLifecycleEvent, 8>{};
     auto written = std::size_t{};
     for (const auto& systemId : {id, secondId})
     {
-        assert(world->drainLifecycleJournal(systemId.data(), events.data(), events.size(), written) == Result::Ok &&
+        LIBERAFX_CHECK(world->drainLifecycleJournal(systemId.data(), events.data(), events.size(), written) == Result::Ok &&
             written == 1 && events[0].kind == CpuParticleLifecycleKind::Birth && events[0].particleId == 1);
     }
 
@@ -776,17 +773,17 @@ void lifecycleJournalEnableAllTests()
     bytes[4] = 2;
     bytes.resize(bytes.size() - 12); // The scope tables (Fields, Point Sets, Local Fields) follow the last system.
     bytes.insert(bytes.end(), second.begin() + 8, second.end());
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
-    assert(world->enableAllLifecycleJournals(64) == Result::Ok);
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->lifecycleJournalsStatus() == Result::Ok);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) == Result::Ok);
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals(64) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->lifecycleJournalsStatus() == Result::Ok);
     auto warmEvents = std::array<CpuParticleLifecycleEvent, 64>{};
     auto firstEventCount = std::size_t{};
     auto totalLive = std::size_t{};
     for (const auto& systemId : {id, secondId})
     {
-        assert(world->lifecycleJournalStatus(systemId.data(), pending) == Result::Ok && pending > 0);
-        assert(world->drainLifecycleJournal(systemId.data(), warmEvents.data(), warmEvents.size(), written) == Result::Ok &&
+        LIBERAFX_CHECK(world->lifecycleJournalStatus(systemId.data(), pending) == Result::Ok && pending > 0);
+        LIBERAFX_CHECK(world->drainLifecycleJournal(systemId.data(), warmEvents.data(), warmEvents.size(), written) == Result::Ok &&
             written == pending);
         auto alive = std::array<bool, 64>{};
         auto births = std::uint64_t{};
@@ -794,40 +791,40 @@ void lifecycleJournalEnableAllTests()
         for (auto index = std::size_t{}; index < written; ++index)
         {
             const auto& event = warmEvents[index];
-            assert(event.particleId > 0 && event.particleId < alive.size());
+            LIBERAFX_CHECK(event.particleId > 0 && event.particleId < alive.size());
             if (event.kind == CpuParticleLifecycleKind::Birth)
             {
-                assert(event.particleId == births + 1 && !alive[event.particleId]);
+                LIBERAFX_CHECK(event.particleId == births + 1 && !alive[event.particleId]);
                 ++births;
                 alive[event.particleId] = true;
             }
             else
             {
-                assert(event.kind == CpuParticleLifecycleKind::Death && alive[event.particleId]);
+                LIBERAFX_CHECK(event.kind == CpuParticleLifecycleKind::Death && alive[event.particleId]);
                 alive[event.particleId] = false;
                 ++deaths;
             }
         }
         auto liveCount = std::size_t{};
-        assert(world->count(systemId.data(), liveCount) == Result::Ok);
-        assert(deaths > 0 && std::count(alive.begin(), alive.end(), true) == liveCount);
+        LIBERAFX_CHECK(world->count(systemId.data(), liveCount) == Result::Ok);
+        LIBERAFX_CHECK(deaths > 0 && std::count(alive.begin(), alive.end(), true) == liveCount);
         totalLive += liveCount;
         if (systemId == id)
         {
             firstEventCount = written;
-            assert(world->lifecycleJournalStatus(secondId.data(), pending) == Result::Ok && pending > 0);
+            LIBERAFX_CHECK(world->lifecycleJournalStatus(secondId.data(), pending) == Result::Ok && pending > 0);
         }
         else
         {
-            assert(written == firstEventCount + 2); // One extra birth and death.
+            LIBERAFX_CHECK(written == firstEventCount + 2); // One extra birth and death.
         }
-        assert(world->lifecycleJournalStatus(systemId.data(), pending) == Result::Ok && pending == 0);
+        LIBERAFX_CHECK(world->lifecycleJournalStatus(systemId.data(), pending) == Result::Ok && pending == 0);
     }
-    assert(totalLive == world->activeCount());
+    LIBERAFX_CHECK(totalLive == world->activeCount());
 
-    assert(CpuParticleWorld::create(nullptr, 0, nullptr, 0, world) == Result::Ok);
-    assert(world->lifecycleJournalsStatus() == Result::Ok);
-    assert(world->enableAllLifecycleJournals(8) == Result::Ok);
+    LIBERAFX_CHECK(CpuParticleWorld::create(nullptr, 0, nullptr, 0, world) == Result::Ok);
+    LIBERAFX_CHECK(world->lifecycleJournalsStatus() == Result::Ok);
+    LIBERAFX_CHECK(world->enableAllLifecycleJournals(8) == Result::Ok);
 }
 
 void topologyWorldAndHostTests()
@@ -839,55 +836,55 @@ void topologyWorldAndHostTests()
     std::copy(systemId.begin(), systemId.end(), identity.system);
     auto bytes = payload(3, 1, 1);
     auto world = std::unique_ptr<CpuParticleWorld>{};
-    assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
+    LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world) == Result::Ok);
     auto programBytes = emptyProgram();
     auto program = Program{};
-    assert(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
+    LIBERAFX_CHECK(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
     auto root = Instance{};
     alignas(16) auto work = std::array<double, 128>{};
-    assert(root.initialize(program, work.data(), work.size()) == Result::Ok);
-    assert(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
+    LIBERAFX_CHECK(root.initialize(program, work.data(), work.size()) == Result::Ok);
+    LIBERAFX_CHECK(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
     auto nodes = std::array<topology::Node, 3>{};
     auto oldNodes = std::array<topology::Node, 3>{};
     auto edges = std::array<topology::Edge, 2>{};
     auto scratch = std::array<std::size_t, 3>{};
     auto written = std::size_t{};
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->topologySnapshot(systemId.data(), identity, nodes.data(), 0, written) == Result::InsufficientWork && written == 0);
-    assert(world->advance(root, 1, true, {}) == Result::Ok);
-    assert(world->topologySnapshot(systemId.data(), identity, oldNodes.data(), oldNodes.size(), written) == Result::Ok && written == 2);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->topologySnapshot(systemId.data(), identity, nodes.data(), 0, written) == Result::InsufficientWork && written == 0);
+    LIBERAFX_CHECK(world->advance(root, 1, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->topologySnapshot(systemId.data(), identity, oldNodes.data(), oldNodes.size(), written) == Result::Ok && written == 2);
     for (auto index = std::size_t{}; index < written; ++index)
     {
         auto particle = CpuParticleSnapshot{};
-        assert(world->at(systemId.data(), index, particle) == Result::Ok &&
+        LIBERAFX_CHECK(world->at(systemId.data(), index, particle) == Result::Ok &&
             oldNodes[index].ref.particle == particle.id);
         for (auto axis = 0u; axis < 3; ++axis)
         {
-            assert(oldNodes[index].position[axis] == particle.position[axis]);
+            LIBERAFX_CHECK(oldNodes[index].position[axis] == particle.position[axis]);
         }
     }
     auto edgeCount = std::size_t{};
-    assert(topology::buildSequential(oldNodes.data(), written, scratch.data(), scratch.size(),
+    LIBERAFX_CHECK(topology::buildSequential(oldNodes.data(), written, scratch.data(), scratch.size(),
         edges.data(), edges.size(), edgeCount, 1, true) == Result::Ok && edgeCount == 1);
-    assert(world->advance(root, 2, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->advance(root, 2, true, {}) == Result::Ok);
     auto slotFirst = CpuParticleSnapshot{};
-    assert(world->at(systemId.data(), 0, slotFirst) == Result::Ok && slotFirst.id == 3);
-    assert(world->topologySnapshot(systemId.data(), identity, nodes.data(), nodes.size(), written) == Result::Ok && written == 2);
-    assert(nodes[0].ref.particle == 2 && nodes[1].ref.particle == 3);
-    assert(nodes[1].ref.particle == slotFirst.id);
+    LIBERAFX_CHECK(world->at(systemId.data(), 0, slotFirst) == Result::Ok && slotFirst.id == 3);
+    LIBERAFX_CHECK(world->topologySnapshot(systemId.data(), identity, nodes.data(), nodes.size(), written) == Result::Ok && written == 2);
+    LIBERAFX_CHECK(nodes[0].ref.particle == 2 && nodes[1].ref.particle == 3);
+    LIBERAFX_CHECK(nodes[1].ref.particle == slotFirst.id);
     for (auto axis = 0u; axis < 3; ++axis)
     {
-        assert(nodes[1].position[axis] == slotFirst.position[axis]);
+        LIBERAFX_CHECK(nodes[1].position[axis] == slotFirst.position[axis]);
     }
-    assert(topology::validate({nodes.data(), written, edges.data(), edgeCount}) == Result::InvalidHandle);
-    assert(world->resetForPoolReuse() == Result::Ok);
+    LIBERAFX_CHECK(topology::validate({nodes.data(), written, edges.data(), edgeCount}) == Result::InvalidHandle);
+    LIBERAFX_CHECK(world->resetForPoolReuse() == Result::Ok);
     ++identity.generation;
-    assert(world->advance(root, 0, true, {}) == Result::Ok);
-    assert(world->topologySnapshot(systemId.data(), identity, nodes.data(), nodes.size(), written) == Result::Ok && written == 1);
-    assert(nodes[0].ref.particle == 1 && topology::compare(nodes[0].ref, oldNodes[0].ref) != 0);
+    LIBERAFX_CHECK(world->advance(root, 0, true, {}) == Result::Ok);
+    LIBERAFX_CHECK(world->topologySnapshot(systemId.data(), identity, nodes.data(), nodes.size(), written) == Result::Ok && written == 1);
+    LIBERAFX_CHECK(nodes[0].ref.particle == 1 && topology::compare(nodes[0].ref, oldNodes[0].ref) != 0);
     auto invalidIdentity = identity;
     invalidIdentity.particle = 1;
-    assert(world->topologySnapshot(systemId.data(), invalidIdentity, nodes.data(), nodes.size(), written) == Result::InvalidArgument && written == 0);
+    LIBERAFX_CHECK(world->topologySnapshot(systemId.data(), invalidIdentity, nodes.data(), nodes.size(), written) == Result::InvalidArgument && written == 0);
 
     auto package = SpawnablePackage{};
     package.parentBytecode = emptyProgram();
@@ -896,41 +893,41 @@ void topologyWorldAndHostTests()
     auto options = SpawnableHostPoolOptions{};
     options.capacity = 1;
     auto pool = std::unique_ptr<SpawnableHostPool>{};
-    assert(SpawnableHostPool::create(package, options, pool) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHostPool::create(package, options, pool) == Result::Ok);
     auto lease = SpawnableHostLease{};
     auto host = static_cast<SpawnableHost*>(nullptr);
-    assert(pool->acquire(lease, host) == Result::Ok);
+    LIBERAFX_CHECK(pool->acquire(lease, host) == Result::Ok);
     auto target = SpawnableDebugTarget{};
-    assert(host->debugTarget({}, target) == Result::Ok);
-    assert(host->cpuTopologySnapshot(target, systemId.data(), nodes.data(), nodes.size(), written) == Result::Ok && written == 0);
-    assert(host->advance(0, 0) == Result::Ok);
-    assert(host->cpuTopologySnapshot(target, systemId.data(), nodes.data(), nodes.size(), written) == Result::Ok && written == 1);
+    LIBERAFX_CHECK(host->debugTarget({}, target) == Result::Ok);
+    LIBERAFX_CHECK(host->cpuTopologySnapshot(target, systemId.data(), nodes.data(), nodes.size(), written) == Result::Ok && written == 0);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(host->cpuTopologySnapshot(target, systemId.data(), nodes.data(), nodes.size(), written) == Result::Ok && written == 1);
     auto beforeReuse = nodes[0].ref;
-    assert(beforeReuse.scope == target.hostGeneration && beforeReuse.generation == 1 &&
+    LIBERAFX_CHECK(beforeReuse.scope == target.hostGeneration && beforeReuse.generation == 1 &&
         beforeReuse.instance == 0 && beforeReuse.particle == 1);
     auto missingId = std::array<std::uint8_t, 16>{2};
-    assert(host->cpuTopologySnapshot(target, missingId.data(), nodes.data(), nodes.size(), written) == Result::InvalidHandle && written == 0);
-    assert(pool->release(lease) == Result::Ok);
-    assert(pool->acquire(lease, host) == Result::Ok);
-    assert(host->cpuTopologySnapshot(target, systemId.data(), nodes.data(), nodes.size(), written) == Result::InvalidHandle);
-    assert(host->debugTarget({}, target) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok);
-    assert(host->cpuTopologySnapshot(target, systemId.data(), nodes.data(), nodes.size(), written) == Result::Ok && written == 1);
-    assert(nodes[0].ref.particle == beforeReuse.particle && topology::compare(nodes[0].ref, beforeReuse) != 0);
-    assert(host->stop() == Result::Ok);
-    assert(host->cpuTopologySnapshot(target, systemId.data(), nodes.data(), nodes.size(), written) == Result::Ok && written == 0);
-    assert(pool->release(lease) == Result::Ok);
+    LIBERAFX_CHECK(host->cpuTopologySnapshot(target, missingId.data(), nodes.data(), nodes.size(), written) == Result::InvalidHandle && written == 0);
+    LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
+    LIBERAFX_CHECK(pool->acquire(lease, host) == Result::Ok);
+    LIBERAFX_CHECK(host->cpuTopologySnapshot(target, systemId.data(), nodes.data(), nodes.size(), written) == Result::InvalidHandle);
+    LIBERAFX_CHECK(host->debugTarget({}, target) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(host->cpuTopologySnapshot(target, systemId.data(), nodes.data(), nodes.size(), written) == Result::Ok && written == 1);
+    LIBERAFX_CHECK(nodes[0].ref.particle == beforeReuse.particle && topology::compare(nodes[0].ref, beforeReuse) != 0);
+    LIBERAFX_CHECK(host->stop() == Result::Ok);
+    LIBERAFX_CHECK(host->cpuTopologySnapshot(target, systemId.data(), nodes.data(), nodes.size(), written) == Result::Ok && written == 0);
+    LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
 
     package.cpuPrograms = payload(2, 1, 0);
     package.autoDestroyWhenIdle = true;
     auto finished = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(package, {}, finished) == Result::Ok);
-    assert(finished->advance(0, 0) == Result::Ok);
-    assert(finished->advance(2, 2) == Result::Ok && finished->rootFinished());
+    LIBERAFX_CHECK(SpawnableHost::create(package, {}, finished) == Result::Ok);
+    LIBERAFX_CHECK(finished->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(finished->advance(2, 2) == Result::Ok && finished->rootFinished());
     auto finishedTarget = SpawnableDebugTarget{finished->debugGeneration(), {}};
     auto count = std::size_t{};
-    assert(finished->cpuParticleCount({}, systemId.data(), count) == Result::Ok && count == 0);
-    assert(finished->cpuTopologySnapshot(finishedTarget, systemId.data(), nullptr, 0, written) == Result::Ok && written == 0);
+    LIBERAFX_CHECK(finished->cpuParticleCount({}, systemId.data(), count) == Result::Ok && count == 0);
+    LIBERAFX_CHECK(finished->cpuTopologySnapshot(finishedTarget, systemId.data(), nullptr, 0, written) == Result::Ok && written == 0);
 }
 void scopedNodeTests()
 {
@@ -946,90 +943,90 @@ void scopedNodeTests()
     auto invocation = CustomNodeInvocation{};
     invocation.inputs = inputs.data();
     invocation.context = &context;
-    assert(System::invoke(invocation) == Result::Ok);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok);
     context.operation = 0x25;
     inputs = {};
-    assert(System::invoke(invocation) == Result::Ok);
-    assert(system.particleData.position[0][0] == 2 && system.particleData.position[1][0] == 1);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok);
+    LIBERAFX_CHECK(system.particleData.position[0][0] == 2 && system.particleData.position[1][0] == 1);
     alignas(16) auto output = std::array<float, 4>{};
     invocation.outputs = output.data();
     context.operation = 0x16;
-    assert(System::invoke(invocation) == Result::Ok && output[0] == 23);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output[0] == 23);
     context.operation = 0x43;
     inputs[4] = 3;
-    assert(System::invoke(invocation) == Result::Ok);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok);
     auto first = output;
-    assert(System::invoke(invocation) == Result::Ok && output == first);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output == first);
     system.particleData.id[0] = 24;
-    assert(System::invoke(invocation) == Result::Ok && output != first);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output != first);
     system.pending.resize(2);
     system.events.resize(2);
     auto io = Io{};
     io.kind = 1;
     io.width = 1;
     io.node[0] = 5;
-    assert(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok);
-    assert(system.events[0].particleId == 24 && system.events[0].nodeId[0] == 5);
-    assert(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok);
+    LIBERAFX_CHECK(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok);
+    LIBERAFX_CHECK(system.events[0].particleId == 24 && system.events[0].nodeId[0] == 5);
+    LIBERAFX_CHECK(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok);
     // #109: full queues drop and count instead of failing the step.
-    assert(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok && system.droppedEvents == 1);
+    LIBERAFX_CHECK(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok && system.droppedEvents == 1);
     system.incoming.resize(1);
     context.operation = 0x36;
-    assert(System::invoke(invocation) == Result::Ok);
-    assert(System::invoke(invocation) == Result::Ok && system.droppedSignals == 1 && system.incomingCount == 1);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && system.droppedSignals == 1 && system.incomingCount == 1);
 }
 void materialFixture(const char* path, unsigned slot = 0, bool high = false, bool dynamic = false)
 {
     auto stream = std::ifstream(path, std::ios::binary);
     auto bytes = Bytes(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>{});
     auto package = SpawnablePackage{};
-    assert(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+    LIBERAFX_CHECK(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
     auto id = std::array<std::uint8_t, 16>{}; std::copy_n(package.cpuPrograms.data() + 8, 16, id.data());
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
     auto values = std::array<LiberaParticleMaterialValues, 2>{}; auto written = std::size_t{};
     auto slots = std::array<std::uint32_t, 16>{};
     for (auto c = 0u; c < slots.size(); ++c) slots[c] = c;
     if (high) slots[0] = 63;
-    assert(host->cpuParticleReadMaterial({}, id.data(), 0, values.data(), values.size(), written, high ? slots.data() : nullptr) == Result::Ok && written == 2);
+    LIBERAFX_CHECK(host->cpuParticleReadMaterial({}, id.data(), 0, values.data(), values.size(), written, high ? slots.data() : nullptr) == Result::Ok && written == 2);
     for (auto i = 0u; i < 2; ++i)
     {
-        auto particle = CpuParticleSnapshot{}; assert(host->cpuParticleAt(id.data(), i, particle) == Result::Ok);
+        auto particle = CpuParticleSnapshot{}; LIBERAFX_CHECK(host->cpuParticleAt(id.data(), i, particle) == Result::Ok);
         std::cout << "material particle " << i << " x=" << particle.position[0] << " size=" << particle.size[0]
             << " custom=" << values[i].custom[0] << "," << values[i].custom[1] << "," << values[i].custom[2] << "," << values[i].custom[3] << std::endl;
-        assert(std::abs(particle.position[0] - (i == 0 ? -.6 : .6)) < 1e-6);
-        if (!dynamic) assert(values[i].custom[slot] == (i == 0 ? .25f : .75f));
+        LIBERAFX_CHECK(std::abs(particle.position[0] - (i == 0 ? -.6 : .6)) < 1e-6);
+        if (!dynamic) LIBERAFX_CHECK(values[i].custom[slot] == (i == 0 ? .25f : .75f));
     }
     if (high)
     {
         slots[0] = 62;
-        assert(host->cpuParticleReadMaterial({}, id.data(), 0, values.data(), values.size(), written, slots.data()) == Result::Ok && values[0].custom[0] == 0);
+        LIBERAFX_CHECK(host->cpuParticleReadMaterial({}, id.data(), 0, values.data(), values.size(), written, slots.data()) == Result::Ok && values[0].custom[0] == 0);
         slots[0] = 63;
-        assert(host->cpuParticleReadMaterial({}, id.data(), 0, values.data(), values.size(), written, slots.data()) == Result::Ok && values[0].custom[0] == .25f);
+        LIBERAFX_CHECK(host->cpuParticleReadMaterial({}, id.data(), 0, values.data(), values.size(), written, slots.data()) == Result::Ok && values[0].custom[0] == .25f);
     }
     if (dynamic)
     {
         const auto extraSlots = std::array<std::uint32_t, 4>{16, 17, 18, 63};
         auto extra = std::array<float, 8>{};
-        assert(host->cpuParticleReadMaterialCustom({}, id.data(), 0, extraSlots.data(), extraSlots.size(), extra.data(), 2, written) == Result::Ok && written == 2);
-        assert(extra[3] == .25f && extra[7] == .75f);
-        assert(host->cpuParticleReadMaterialCustom({}, id.data(), 1, extraSlots.data(), extraSlots.size(), extra.data(), 2, written) == Result::Ok && written == 1 && extra[3] == .75f);
-        assert(host->cpuParticleReadMaterialCustom({}, id.data(), 2, extraSlots.data(), extraSlots.size(), extra.data(), 2, written) == Result::Ok && written == 0);
+        LIBERAFX_CHECK(host->cpuParticleReadMaterialCustom({}, id.data(), 0, extraSlots.data(), extraSlots.size(), extra.data(), 2, written) == Result::Ok && written == 2);
+        LIBERAFX_CHECK(extra[3] == .25f && extra[7] == .75f);
+        LIBERAFX_CHECK(host->cpuParticleReadMaterialCustom({}, id.data(), 1, extraSlots.data(), extraSlots.size(), extra.data(), 2, written) == Result::Ok && written == 1 && extra[3] == .75f);
+        LIBERAFX_CHECK(host->cpuParticleReadMaterialCustom({}, id.data(), 2, extraSlots.data(), extraSlots.size(), extra.data(), 2, written) == Result::Ok && written == 0);
     }
 }
 void compiledFixture(const char* path)
 {
     auto stream = std::ifstream(path, std::ios::binary);
-    assert(stream.good());
+    LIBERAFX_CHECK(stream.good());
     auto bytes = Bytes(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>{});
     auto package = SpawnablePackage{};
-    assert(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
-    assert(package.packageVersion == liberafx::formatVersions::kLbSpawnablePackage && package.cpuPrograms.size() > 24);
+    LIBERAFX_CHECK(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+    LIBERAFX_CHECK(package.packageVersion == liberafx::formatVersions::kLbSpawnablePackage && package.cpuPrograms.size() > 24);
     auto id = std::array<std::uint8_t, 16>{};
     std::copy_n(package.cpuPrograms.data() + 8, 16, id.data());
     auto systemMetadata = std::vector<std::unique_ptr<cpu_particle_detail::System>>{};
-    assert(cpu_particle_detail::parse(package.cpuPrograms.data(), package.cpuPrograms.size(), systemMetadata) == Result::Ok);
+    LIBERAFX_CHECK(cpu_particle_detail::parse(package.cpuPrograms.data(), package.cpuPrograms.size(), systemMetadata) == Result::Ok);
     auto inputSignal = std::array<std::uint8_t, 16>{};
     for (const auto& io : systemMetadata[0]->stages[1].io)
     {
@@ -1039,35 +1036,35 @@ void compiledFixture(const char* path)
         }
     }
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
     auto count = std::size_t{};
-    assert(host->cpuParticleCount(id.data(), count) == Result::Ok && count == 3);
+    LIBERAFX_CHECK(host->cpuParticleCount(id.data(), count) == Result::Ok && count == 3);
     auto event = CpuParticleEvent{};
     auto outputs = std::size_t{};
     while (host->popCpuParticleEvent(event))
     {
-        assert(event.kind == 1 && event.width == 1 && event.values[0] == event.particleId);
-        assert(std::memcmp(event.systemId, id.data(), 16) == 0);
+        LIBERAFX_CHECK(event.kind == 1 && event.width == 1 && event.values[0] == event.particleId);
+        LIBERAFX_CHECK(std::memcmp(event.systemId, id.data(), 16) == 0);
         ++outputs;
     }
-    assert(outputs == 3);
-    assert(host->dispatchSignal(inputSignal.data()) == Result::Ok);
-    assert(host->advance(1, 1) == Result::Ok);
+    LIBERAFX_CHECK(outputs == 3);
+    LIBERAFX_CHECK(host->dispatchSignal(inputSignal.data()) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok);
     auto snapshot = CpuParticleSnapshot{};
-    assert(host->cpuParticleAt(id.data(), 0, snapshot) == Result::Ok);
-    assert(snapshot.position[0] == 10); // Root Property -> per-particle Update VM -> Move -> native snapshot.
+    LIBERAFX_CHECK(host->cpuParticleAt(id.data(), 0, snapshot) == Result::Ok);
+    LIBERAFX_CHECK(snapshot.position[0] == 10); // Root Property -> per-particle Update VM -> Move -> native snapshot.
     auto signals = std::size_t{};
     while (host->popCpuParticleEvent(event))
     {
         if (event.kind == 2)
         {
-            assert(event.particleId >= 1 && event.particleId <= 3 && event.width == 0);
+            LIBERAFX_CHECK(event.particleId >= 1 && event.particleId <= 3 && event.width == 0);
             ++signals;
         }
     }
-    assert(signals == 3); // Ordinary root Signal -> queued broadcast -> per-particle output Signal events.
-    assert(host->stop() == Result::Ok && host->activeCount() == 0);
+    LIBERAFX_CHECK(signals == 3); // Ordinary root Signal -> queued broadcast -> per-particle output Signal events.
+    LIBERAFX_CHECK(host->stop() == Result::Ok && host->activeCount() == 0);
 }
 // Nearby Particles: grid query versus brute force over the same snapshot.
 // Read Particle By ID runtime ops. Custom-node inputs are 4-lane records, so
@@ -1081,7 +1078,7 @@ void pathPositionTests()
     // A path that was never reserved ignores births and reports no particle.
     auto unused = PathIndex{};
     unused.noteBirth(0, 1);
-    assert(unused.lastBorn == 0 && !unused.query(0, 1).found && unused.query(0, 1).count == 0.0);
+    LIBERAFX_CHECK(unused.lastBorn == 0 && !unused.query(0, 1).found && unused.query(0, 1).count == 0.0);
 
     auto storage = ParticleStorage{};
     storage.initialize(capacity);
@@ -1095,7 +1092,7 @@ void pathPositionTests()
     // spawnBatches): record Birth, note the path birth, then Death if needed.
     const auto birth = [&](std::uint32_t slot, double x)
     {
-        assert(!storage.active[slot]);
+        LIBERAFX_CHECK(!storage.active[slot]);
         const auto id = nextId++;
         storage.reset(slot, id, 0);
         storage.position[0][slot] = x;
@@ -1106,7 +1103,7 @@ void pathPositionTests()
     };
     const auto death = [&](std::uint32_t slot)
     {
-        assert(storage.active[slot]);
+        LIBERAFX_CHECK(storage.active[slot]);
         journal.record(CpuParticleLifecycleKind::Death, storage, slot);
         storage.active[slot] = 0;
     };
@@ -1134,7 +1131,7 @@ void pathPositionTests()
     domain.generation = 1;
     domain.system[0] = 0x6B;
     auto owner = topology::SequentialState{};
-    assert(topology::resetSequential(domain, 1, owner) == Result::Ok);
+    LIBERAFX_CHECK(topology::resetSequential(domain, 1, owner) == Result::Ok);
     auto nodeBuffers = std::array<std::array<topology::Node, capacity>, 2>{};
     auto edgeBuffers = std::array<std::array<topology::Edge, capacity>, 2>{};
     auto tailBuffers = std::array<std::array<topology::SequentialTail, 1>, 2>{};
@@ -1144,9 +1141,9 @@ void pathPositionTests()
     auto finalCount = std::size_t{};
     const auto applyOwner = [&](const topology::NodeRef& eventDomain, bool reverseFinal)
     {
-        assert(journal.failure == Result::Ok);
+        LIBERAFX_CHECK(journal.failure == Result::Ok);
         auto convertedCount = std::size_t{};
-        assert(topology::convertCpuTopologyEvents(eventDomain, journal.events.data() + journal.committed,
+        LIBERAFX_CHECK(topology::convertCpuTopologyEvents(eventDomain, journal.events.data() + journal.committed,
             journal.used - journal.committed, converted.data(), converted.size(), convertedCount) == Result::Ok);
         finalCount = 0;
         for (auto slot = std::size_t{}; slot < capacity; ++slot)
@@ -1178,7 +1175,7 @@ void pathPositionTests()
             finalNodes.data(), finalCount, storageOut, next);
         if (result != Result::Ok)
         {
-            assert(next.view.nodeCount == 0 && next.view.edgeCount == 0);
+            LIBERAFX_CHECK(next.view.nodeCount == 0 && next.view.edgeCount == 0);
             return result;
         }
         owner = next;
@@ -1190,15 +1187,15 @@ void pathPositionTests()
     // segment-local index, count, distance and identity must follow them.
     const auto synchronize = [&]()
     {
-        assert(applyOwner(domain, false) == Result::Ok);
-        assert(path.capture(storage, capacity) == Result::Ok);
-        assert(owner.view.nodeCount == finalCount);
+        LIBERAFX_CHECK(applyOwner(domain, false) == Result::Ok);
+        LIBERAFX_CHECK(path.capture(storage, capacity) == Result::Ok);
+        LIBERAFX_CHECK(owner.view.nodeCount == finalCount);
         auto incomingEdges = std::size_t{};
         for (auto index = std::size_t{}; index < finalCount; ++index)
         {
             const auto particle = finalNodes[index].ref.particle;
             const auto result = queryId(particle);
-            assert(result.found);
+            LIBERAFX_CHECK(result.found);
             auto incoming = std::uint64_t{};
             auto outgoing = std::uint64_t{};
             for (auto edgeIndex = std::size_t{}; edgeIndex < owner.view.edgeCount; ++edgeIndex)
@@ -1206,21 +1203,21 @@ void pathPositionTests()
                 const auto& edge = owner.view.edges[edgeIndex];
                 if (edge.targetRef.particle == particle)
                 {
-                    assert(incoming == 0);
+                    LIBERAFX_CHECK(incoming == 0);
                     incoming = edge.sourceRef.particle;
                 }
                 if (edge.sourceRef.particle == particle)
                 {
-                    assert(outgoing == 0);
+                    LIBERAFX_CHECK(outgoing == 0);
                     outgoing = edge.targetRef.particle;
                 }
             }
-            assert(result.previousId == static_cast<double>(incoming));
-            assert(result.nextId == static_cast<double>(outgoing));
+            LIBERAFX_CHECK(result.previousId == static_cast<double>(incoming));
+            LIBERAFX_CHECK(result.nextId == static_cast<double>(outgoing));
             if (incoming == 0)
             {
-                assert(result.index == 0.0 && result.distance == 0.0);
-                assert(result.segmentId == static_cast<double>(particle));
+                LIBERAFX_CHECK(result.index == 0.0 && result.distance == 0.0);
+                LIBERAFX_CHECK(result.segmentId == static_cast<double>(particle));
             }
             else
             {
@@ -1228,18 +1225,18 @@ void pathPositionTests()
                 const auto previous = queryId(incoming);
                 const auto step = std::abs(storage.position[0][slotOf(particle)] -
                     storage.position[0][slotOf(incoming)]);
-                assert(result.index == previous.index + 1.0 && result.count == previous.count);
-                assert(result.segmentId == previous.segmentId && result.length == previous.length);
-                assert(result.distance == previous.distance + step);
+                LIBERAFX_CHECK(result.index == previous.index + 1.0 && result.count == previous.count);
+                LIBERAFX_CHECK(result.segmentId == previous.segmentId && result.length == previous.length);
+                LIBERAFX_CHECK(result.distance == previous.distance + step);
             }
             if (outgoing == 0)
             {
-                assert(result.index == result.count - 1.0 && result.distance == result.length);
+                LIBERAFX_CHECK(result.index == result.count - 1.0 && result.distance == result.length);
             }
             const auto normalized = result.count > 1.0 ? result.index / (result.count - 1.0) : 0.0;
-            assert(result.normalized == normalized);
+            LIBERAFX_CHECK(result.normalized == normalized);
         }
-        assert(incomingEdges == owner.view.edgeCount);
+        LIBERAFX_CHECK(incomingEdges == owner.view.edgeCount);
     };
 
     // One segment 1 -> 5; slot order differs from birth order.
@@ -1250,17 +1247,17 @@ void pathPositionTests()
     birth(2, 10);
     synchronize();
     auto result = queryId(5);
-    assert(result.index == 4.0 && result.count == 5.0 && result.length == 10.0 && result.segmentId == 1.0);
+    LIBERAFX_CHECK(result.index == 4.0 && result.count == 5.0 && result.length == 10.0 && result.segmentId == 1.0);
 
     // Middle death breaks the path; 2 and 4 are never reconnected.
     death(4);
     synchronize();
     result = queryId(2);
-    assert(result.nextId == 0.0 && result.count == 2.0 && result.length == 1.0);
+    LIBERAFX_CHECK(result.nextId == 0.0 && result.count == 2.0 && result.length == 1.0);
     result = queryId(4);
-    assert(result.previousId == 0.0 && result.index == 0.0 && result.segmentId == 4.0);
+    LIBERAFX_CHECK(result.previousId == 0.0 && result.index == 0.0 && result.segmentId == 4.0);
     result = queryId(5);
-    assert(result.distance == 4.0 && result.length == 4.0 && result.normalized == 1.0);
+    LIBERAFX_CHECK(result.distance == 4.0 && result.length == 4.0 && result.normalized == 1.0);
 
     // Tail tombstone: the tail 5 dies, so 6 (reusing its slot) starts a new
     // segment instead of linking to the older survivor 4; 7 then links to 6.
@@ -1269,9 +1266,9 @@ void pathPositionTests()
     birth(4, 21);
     synchronize();
     result = queryId(6);
-    assert(result.previousId == 0.0 && result.nextId == 7.0 && result.segmentId == 6.0);
+    LIBERAFX_CHECK(result.previousId == 0.0 && result.nextId == 7.0 && result.segmentId == 6.0);
     result = queryId(4);
-    assert(result.count == 1.0 && result.nextId == 0.0 && result.normalized == 0.0 && result.length == 0.0);
+    LIBERAFX_CHECK(result.count == 1.0 && result.nextId == 0.0 && result.normalized == 0.0 && result.length == 0.0);
 
     // Same-step transient 8 is born and dies before 9 reuses its slot; the
     // dead tail 8 makes 9 a segment head.
@@ -1280,8 +1277,8 @@ void pathPositionTests()
     birth(5, 31);
     synchronize();
     result = queryId(9);
-    assert(result.previousId == 0.0 && result.segmentId == 9.0 && result.count == 1.0);
-    assert(queryId(7).nextId == 0.0);
+    LIBERAFX_CHECK(result.previousId == 0.0 && result.segmentId == 9.0 && result.count == 1.0);
+    LIBERAFX_CHECK(queryId(7).nextId == 0.0);
 
     // Two consecutive deaths in one step, then 10 links to the living tail 9.
     death(0);
@@ -1289,16 +1286,16 @@ void pathPositionTests()
     birth(0, 40);
     synchronize();
     result = queryId(10);
-    assert(result.previousId == 9.0 && result.index == 1.0 && result.distance == 9.0 && result.segmentId == 9.0);
+    LIBERAFX_CHECK(result.previousId == 9.0 && result.index == 1.0 && result.distance == 9.0 && result.segmentId == 9.0);
 
     // A particle born after the capture (e.g. evaluated in its birth step) is
     // absent until the next capture, as is the reused slot's previous ID.
     const auto late = birth(3, 50);
     result = path.query(3, late);
-    assert(!result.found && result.index == -1.0 && result.normalized == -1.0 && result.distance == -1.0);
-    assert(result.count == 0.0 && result.length == 0.0 && result.previousId == 0.0 && result.nextId == 0.0);
-    assert(result.segmentId == 0.0);
-    assert(!path.query(3, 1).found && !path.query(capacity, late).found);
+    LIBERAFX_CHECK(!result.found && result.index == -1.0 && result.normalized == -1.0 && result.distance == -1.0);
+    LIBERAFX_CHECK(result.count == 0.0 && result.length == 0.0 && result.previousId == 0.0 && result.nextId == 0.0);
+    LIBERAFX_CHECK(result.segmentId == 0.0);
+    LIBERAFX_CHECK(!path.query(3, 1).found && !path.query(capacity, late).found);
 
     // Owner input validation: invalid scope/generation, a foreign domain,
     // non-ascending snapshot arrays and non-ascending spawn IDs are rejected
@@ -1306,14 +1303,14 @@ void pathPositionTests()
     auto invalid = topology::SequentialState{};
     auto badDomain = domain;
     badDomain.scope = 0;
-    assert(topology::resetSequential(badDomain, 1, invalid) == Result::InvalidArgument);
+    LIBERAFX_CHECK(topology::resetSequential(badDomain, 1, invalid) == Result::InvalidArgument);
     badDomain = domain;
     badDomain.generation = 0;
-    assert(topology::resetSequential(badDomain, 1, invalid) == Result::InvalidArgument);
+    LIBERAFX_CHECK(topology::resetSequential(badDomain, 1, invalid) == Result::InvalidArgument);
     badDomain = domain;
     badDomain.generation = 2;
-    assert(applyOwner(badDomain, false) == Result::InvalidHandle);
-    assert(applyOwner(domain, true) != Result::Ok);
+    LIBERAFX_CHECK(applyOwner(badDomain, false) == Result::InvalidHandle);
+    LIBERAFX_CHECK(applyOwner(domain, true) != Result::Ok);
     auto stale = topology::SequentialEvent{};
     stale.node.ref = domain;
     stale.node.ref.particle = owner.lastParticle;
@@ -1321,10 +1318,10 @@ void pathPositionTests()
     auto staleNext = topology::SequentialState{};
     const auto staleStorage = topology::SequentialStorage{nodeBuffers[buffer ^ 1].data(), capacity,
         edgeBuffers[buffer ^ 1].data(), capacity, tailBuffers[buffer ^ 1].data(), 1};
-    assert(topology::updateSequential(owner, &stale, 1, finalNodes.data(), 0, staleStorage, staleNext) ==
+    LIBERAFX_CHECK(topology::updateSequential(owner, &stale, 1, finalNodes.data(), 0, staleStorage, staleNext) ==
         Result::InvalidHandle);
     synchronize();
-    assert(queryId(late).previousId == 10.0 && queryId(late).segmentId == 9.0);
+    LIBERAFX_CHECK(queryId(late).previousId == 10.0 && queryId(late).segmentId == 9.0);
 
     // Journal overflow and a non-finite birth fail the journal; the world then
     // rejects advance, so the owner and the path never diverge silently.
@@ -1333,22 +1330,22 @@ void pathPositionTests()
     small.enabled = true;
     small.record(CpuParticleLifecycleKind::Birth, storage, 0);
     small.record(CpuParticleLifecycleKind::Birth, storage, 1);
-    assert(small.failure == Result::InsufficientWork && small.used == 1);
+    LIBERAFX_CHECK(small.failure == Result::InsufficientWork && small.used == 1);
     auto nonFinite = LifecycleJournal{};
     nonFinite.events.resize(1);
     nonFinite.enabled = true;
     const auto savedX = storage.position[0][0];
     storage.position[0][0] = std::numeric_limits<double>::quiet_NaN();
     nonFinite.record(CpuParticleLifecycleKind::Birth, storage, 0);
-    assert(nonFinite.failure == Result::NonFinite && nonFinite.used == 0);
+    LIBERAFX_CHECK(nonFinite.failure == Result::NonFinite && nonFinite.used == 0);
 
     // Non-finite positions fail the capture and leave every slot off the path.
-    assert(path.capture(storage, capacity) == Result::NonFinite);
-    assert(!queryId(9).found && !queryId(10).found);
+    LIBERAFX_CHECK(path.capture(storage, capacity) == Result::NonFinite);
+    LIBERAFX_CHECK(!queryId(9).found && !queryId(10).found);
     storage.position[0][0] = 1e308;
     storage.position[0][5] = -1e308;
-    assert(path.capture(storage, capacity) == Result::NonFinite);
-    assert(!queryId(9).found);
+    LIBERAFX_CHECK(path.capture(storage, capacity) == Result::NonFinite);
+    LIBERAFX_CHECK(!queryId(9).found);
     storage.position[0][0] = savedX;
     storage.position[0][5] = 31;
 
@@ -1358,21 +1355,21 @@ void pathPositionTests()
         storage.active[slot] = 0;
     }
     path.resetLineage();
-    assert(path.lastBorn == 0 && std::all_of(path.predecessor.begin(), path.predecessor.end(),
+    LIBERAFX_CHECK(path.lastBorn == 0 && std::all_of(path.predecessor.begin(), path.predecessor.end(),
         [](std::uint64_t value)
         {
             return value == 0;
         }));
-    assert(!path.query(0, 10).found);
+    LIBERAFX_CHECK(!path.query(0, 10).found);
     nextId = 1;
     journal.committed = journal.used = 0;
     domain.generation = 2;
-    assert(topology::resetSequential(domain, 1, owner) == Result::Ok);
+    LIBERAFX_CHECK(topology::resetSequential(domain, 1, owner) == Result::Ok);
     birth(2, 0);
     birth(5, 2);
     synchronize();
     result = queryId(2);
-    assert(result.previousId == 1.0 && result.index == 1.0 && result.length == 2.0 && result.segmentId == 1.0);
+    LIBERAFX_CHECK(result.previousId == 1.0 && result.index == 1.0 && result.length == 2.0 && result.segmentId == 1.0);
 
     // Runtime reads: 0x6C Bool kind 0, 0x6B Float kinds 1-8; others rejected.
     auto system = System{};
@@ -1386,29 +1383,29 @@ void pathPositionTests()
     invocation.inputs = inputs.data();
     invocation.outputs = output.data();
     invocation.context = &context;
-    assert(System::invoke(invocation) == Result::Ok && output[0] == 1.0);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output[0] == 1.0);
     context.operation = 0x6B;
     const double expected[] = {1.0, 1.0, 2.0, 1.0, 2.0, 2.0, 1.0, 0.0, 1.0};
     for (auto kind = 1; kind <= 8; ++kind)
     {
         inputs[0] = kind;
         output[0] = 9;
-        assert(System::invoke(invocation) == Result::Ok && output[0] == expected[kind]);
+        LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output[0] == expected[kind]);
     }
     const double rejectedScalarKinds[] = {0.0, 9.0, -1.0, 1.5, std::nan("")};
     for (const auto kind : rejectedScalarKinds)
     {
         inputs[0] = kind;
         output[0] = 9;
-        assert(System::invoke(invocation) == Result::InvalidArgument && output[0] == 0.0);
+        LIBERAFX_CHECK(System::invoke(invocation) == Result::InvalidArgument && output[0] == 0.0);
     }
     context.operation = 0x6C;
     inputs[0] = 1.0;
     output[0] = 9;
-    assert(System::invoke(invocation) == Result::InvalidArgument && output[0] == 0.0);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::InvalidArgument && output[0] == 0.0);
     system.current = UINT32_MAX;
     inputs[0] = 0.0;
-    assert(System::invoke(invocation) == Result::NotReady);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::NotReady);
 }
 // Particle Path Position through a real CpuParticleWorld. Hand-built stage
 // programs use the same typed instruction encoding as the other fixtures:
@@ -1589,33 +1586,33 @@ void pathPositionWorldTests()
     const auto queryProgram = pathQueryProgram();
     auto programBytes = emptyProgram();
     auto program = Program{};
-    assert(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
+    LIBERAFX_CHECK(Program::load(programBytes.data(), programBytes.size(), program) == Result::Ok);
     auto root = Instance{};
     alignas(16) auto work = std::array<double, 128>{};
-    assert(root.initialize(program, work.data(), work.size()) == Result::Ok);
-    assert(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
+    LIBERAFX_CHECK(root.initialize(program, work.data(), work.size()) == Result::Ok);
+    LIBERAFX_CHECK(root.updateAsync(0, inlineJob, nullptr) == Result::Ok);
 
     // A system without Path nodes neither reserves nor captures the path.
     {
         const auto bytes = payload(4, 1, 0);
         auto systems = std::vector<std::unique_ptr<System>>{};
-        assert(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
-        assert(systems[0]->initialize(nullptr, 0, false) == Result::Ok);
-        assert(!systems[0]->usesPath && systems[0]->pathIndex.order.empty());
+        LIBERAFX_CHECK(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
+        LIBERAFX_CHECK(systems[0]->initialize(nullptr, 0, false) == Result::Ok);
+        LIBERAFX_CHECK(!systems[0]->usesPath && systems[0]->pathIndex.order.empty());
     }
     {
         const auto bytes = pathWorldPayload(4, 1, 0, pathKindCount, pathSpawnLifeProgram(6, 0), queryProgram);
         auto systems = std::vector<std::unique_ptr<System>>{};
-        assert(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
-        assert(systems[0]->initialize(nullptr, 0, false) == Result::Ok);
-        assert(systems[0]->usesPath && systems[0]->pathIndex.order.size() == 4);
+        LIBERAFX_CHECK(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
+        LIBERAFX_CHECK(systems[0]->initialize(nullptr, 0, false) == Result::Ok);
+        LIBERAFX_CHECK(systems[0]->usesPath && systems[0]->pathIndex.order.size() == 4);
     }
     // Spawn placement is rejected at load: a spawning particle is never on
     // the start-of-step path, so it could only read absence.
     {
         const auto bytes = pathWorldPayload(4, 1, 0, pathKindCount, queryProgram, queryProgram);
         auto world = std::unique_ptr<CpuParticleWorld>{};
-        assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) ==
+        LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, false) ==
             Result::UnsupportedBinary && !world);
     }
 
@@ -1634,7 +1631,7 @@ void pathPositionWorldTests()
         {
             if (owner.view.edges[index].targetRef.particle == particle)
             {
-                assert(source == 0);
+                LIBERAFX_CHECK(source == 0);
                 source = owner.view.edges[index].sourceRef.particle;
             }
         }
@@ -1647,7 +1644,7 @@ void pathPositionWorldTests()
         {
             if (owner.view.edges[index].sourceRef.particle == particle)
             {
-                assert(target == 0);
+                LIBERAFX_CHECK(target == 0);
                 target = owner.view.edges[index].targetRef.particle;
             }
         }
@@ -1721,24 +1718,24 @@ void pathPositionWorldTests()
         const auto bytes = pathWorldPayload(static_cast<std::uint32_t>(capacity), 3, 2, pathKindCount,
             pathSpawnLifeProgram(6, lifeOffset), queryProgram);
         auto world = std::unique_ptr<CpuParticleWorld>{};
-        assert(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, batching) == Result::Ok);
+        LIBERAFX_CHECK(CpuParticleWorld::create(bytes.data(), bytes.size(), nullptr, 0, world, batching) == Result::Ok);
         // The second lifetime after a pool reset restarts IDs in a new
         // generation and must reproduce the first one exactly.
         for (auto generation = std::uint64_t{1}; generation <= 2; ++generation)
         {
             if (generation == 2)
             {
-                assert(world->resetForPoolReuse() == Result::Ok);
+                LIBERAFX_CHECK(world->resetForPoolReuse() == Result::Ok);
             }
-            assert(world->enableLifecycleJournal(systemId.data(), 32) == Result::Ok);
+            LIBERAFX_CHECK(world->enableLifecycleJournal(systemId.data(), 32) == Result::Ok);
             domain.generation = generation;
-            assert(topology::resetSequential(domain, 1, owner) == Result::Ok);
+            LIBERAFX_CHECK(topology::resetSequential(domain, 1, owner) == Result::Ok);
             for (auto step = 0u; step < 7; ++step)
             {
-                assert(world->advance(root, step, true, {}) == Result::Ok);
+                LIBERAFX_CHECK(world->advance(root, step, true, {}) == Result::Ok);
                 auto snapshots = std::vector<CpuParticleSnapshot>(capacity);
                 auto written = std::size_t{};
-                assert(world->read(systemId.data(), 0, snapshots.data(), nullptr, snapshots.size(), written) ==
+                LIBERAFX_CHECK(world->read(systemId.data(), 0, snapshots.data(), nullptr, snapshots.size(), written) ==
                     Result::Ok && written == world->activeCount());
                 auto slots = std::array<std::uint32_t, pathKindCount>{};
                 for (auto kind = 0u; kind < pathKindCount; ++kind)
@@ -1747,7 +1744,7 @@ void pathPositionWorldTests()
                 }
                 auto values = std::vector<float>(capacity * pathKindCount);
                 auto valueCount = std::size_t{};
-                assert(world->readMaterialCustom(systemId.data(), 0, slots.data(), slots.size(), values.data(),
+                LIBERAFX_CHECK(world->readMaterialCustom(systemId.data(), 0, slots.data(), slots.size(), values.data(),
                     capacity, valueCount) == Result::Ok && valueCount == written);
                 auto newborns = std::size_t{};
                 for (auto index = std::size_t{}; index < written; ++index)
@@ -1756,10 +1753,10 @@ void pathPositionWorldTests()
                     newborns += expected[0] == 0 ? 1 : 0;
                     for (auto kind = 0u; kind < pathKindCount; ++kind)
                     {
-                        assert(values[index * pathKindCount + kind] == static_cast<float>(expected[kind]));
+                        LIBERAFX_CHECK(values[index * pathKindCount + kind] == static_cast<float>(expected[kind]));
                     }
                 }
-                assert(newborns == (step == 0 ? 3u : 2u) - (lifeOffset == 0 && step == 2 ? 1u : 0u));
+                LIBERAFX_CHECK(newborns == (step == 0 ? 3u : 2u) - (lifeOffset == 0 && step == 2 ? 1u : 0u));
                 const auto lookup = [&](std::uint64_t particle) -> const float*
                 {
                     for (auto index = std::size_t{}; index < written; ++index)
@@ -1776,21 +1773,21 @@ void pathPositionWorldTests()
                 // Commit this step to the owner at the same boundary.
                 auto events = std::array<CpuParticleLifecycleEvent, 32>{};
                 auto eventCount = std::size_t{};
-                assert(world->drainLifecycleJournal(systemId.data(), events.data(), events.size(), eventCount) ==
+                LIBERAFX_CHECK(world->drainLifecycleJournal(systemId.data(), events.data(), events.size(), eventCount) ==
                     Result::Ok);
                 auto converted = std::array<topology::SequentialEvent, 32>{};
                 auto convertedCount = std::size_t{};
-                assert(topology::convertCpuTopologyEvents(domain, events.data(), eventCount, converted.data(),
+                LIBERAFX_CHECK(topology::convertCpuTopologyEvents(domain, events.data(), eventCount, converted.data(),
                     converted.size(), convertedCount) == Result::Ok && convertedCount == eventCount);
                 auto finalNodes = std::vector<topology::Node>(capacity);
                 auto finalCount = std::size_t{};
-                assert(world->topologySnapshot(systemId.data(), domain, finalNodes.data(), finalNodes.size(),
+                LIBERAFX_CHECK(world->topologySnapshot(systemId.data(), domain, finalNodes.data(), finalNodes.size(),
                     finalCount) == Result::Ok && finalCount == written);
                 const auto output = buffer ^ 1;
                 const auto storage = topology::SequentialStorage{nodeBuffers[output].data(), capacity,
                     edgeBuffers[output].data(), capacity, tailBuffers[output].data(), 1};
                 auto next = topology::SequentialState{};
-                assert(topology::updateSequential(owner, converted.data(), convertedCount, finalNodes.data(),
+                LIBERAFX_CHECK(topology::updateSequential(owner, converted.data(), convertedCount, finalNodes.data(),
                     finalCount, storage, next) == Result::Ok);
                 owner = next;
                 buffer = output;
@@ -1800,14 +1797,14 @@ void pathPositionWorldTests()
     const auto expectValues = [](const float* values, double index, double count, double previous, double next,
         double segment)
     {
-        assert(values && values[0] == 1.0f && values[1] == static_cast<float>(index));
-        assert(values[2] == static_cast<float>(count) && values[6] == static_cast<float>(previous));
-        assert(values[7] == static_cast<float>(next) && values[8] == static_cast<float>(segment));
+        LIBERAFX_CHECK(values && values[0] == 1.0f && values[1] == static_cast<float>(index));
+        LIBERAFX_CHECK(values[2] == static_cast<float>(count) && values[6] == static_cast<float>(previous));
+        LIBERAFX_CHECK(values[7] == static_cast<float>(next) && values[8] == static_cast<float>(segment));
     };
     const auto expectAbsent = [](const float* values)
     {
-        assert(values && values[0] == 0.0f && values[1] == -1.0f && values[2] == 0.0f && values[3] == -1.0f);
-        assert(values[4] == -1.0f && values[5] == 0.0f && values[6] == 0.0f && values[7] == 0.0f &&
+        LIBERAFX_CHECK(values && values[0] == 0.0f && values[1] == -1.0f && values[2] == 0.0f && values[3] == -1.0f);
+        LIBERAFX_CHECK(values[4] == -1.0f && values[5] == 0.0f && values[6] == 0.0f && values[7] == 0.0f &&
             values[8] == 0.0f);
     };
     for (const auto batching : {false, true})
@@ -1821,7 +1818,7 @@ void pathPositionWorldTests()
             if (step == 2)
             {
                 expectValues(lookup(4), 3, 5, 3, 5, 1);
-                assert(!lookup(5) && !lookup(6));
+                LIBERAFX_CHECK(!lookup(5) && !lookup(6));
                 expectAbsent(lookup(7));
             }
             if (step == 4)
@@ -1840,12 +1837,12 @@ void pathPositionWorldTests()
             {
                 expectValues(lookup(4), 3, 7, 3, 5, 1);
                 expectValues(lookup(7), 6, 7, 6, 0, 1);
-                assert(!lookup(5) && !lookup(6));
+                LIBERAFX_CHECK(!lookup(5) && !lookup(6));
             }
             if (step == 4)
             {
                 expectValues(lookup(4), 3, 4, 3, 0, 1);
-                assert(!lookup(7));
+                LIBERAFX_CHECK(!lookup(7));
                 expectValues(lookup(8), 1, 3, 7, 9, 7);
                 expectValues(lookup(9), 2, 3, 8, 0, 7);
             }
@@ -1876,7 +1873,7 @@ void readByIdOperationTests()
     system.particleData.life[1] = 1.5;
     system.readSnapshot.capture(system.particleData, capacity);
     system.neighborIndex.reserve(capacity);
-    assert(system.neighborIndex.capture(system.particleData, capacity) == Result::Ok);
+    LIBERAFX_CHECK(system.neighborIndex.capture(system.particleData, capacity) == Result::Ok);
     system.current = 0;
     auto context = Callback{&system, {}, 0x67, 0};
     alignas(16) auto inputs = std::array<float, 16>{};
@@ -1890,7 +1887,7 @@ void readByIdOperationTests()
     inputs[0] = 2.0;
     inputs[4] = 256.0;
     inputs[8] = 2.0;
-    assert(System::invoke(invocation) == Result::Ok && output[0] == 11.0);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output[0] == 11.0);
     const auto nearestId = output[0];
 
     // 0x6A: typed Bool Found.
@@ -1900,13 +1897,13 @@ void readByIdOperationTests()
     inputs[1] = 6.0;
     inputs[2] = 3.0;
     output = {9, 9, 9, 9};
-    assert(System::invoke(invocation) == Result::Ok && output[0] == 1.0);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output[0] == 1.0);
     const double absentIds[] = {12.0, 99.0, 0.0, -1.0, std::nan("")};
     for (const auto id : absentIds)
     {
         inputs[0] = id;
         output[0] = 9;
-        assert(System::invoke(invocation) == Result::Ok && output[0] == 0.0);
+        LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output[0] == 0.0);
     }
     inputs[0] = nearestId;
     const double rejectedAttributes[] = {1.0, 5.0, 7.0, std::nan("")};
@@ -1914,7 +1911,7 @@ void readByIdOperationTests()
     {
         inputs[4] = attr;
         output[0] = 9;
-        assert(System::invoke(invocation) == Result::InvalidArgument && output[0] == 0.0);
+        LIBERAFX_CHECK(System::invoke(invocation) == Result::InvalidArgument && output[0] == 0.0);
     }
 
     // 0x1A..0x1D: attr/slot come from inputs[4]/inputs[8], not lanes 1/2.
@@ -1924,23 +1921,23 @@ void readByIdOperationTests()
     inputs[2] = 3.0;
     context.operation = 0x1A;
     inputs[4] = 0.0;
-    assert(System::invoke(invocation) == Result::Ok && output[0] == 1.0);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output[0] == 1.0);
     inputs[4] = 5.0;
-    assert(System::invoke(invocation) == Result::Ok && output[0] == 1.5);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output[0] == 1.5);
     inputs[4] = 7.0;
     inputs[8] = 0.0;
-    assert(System::invoke(invocation) == Result::Ok && output[0] == 0.0);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output[0] == 0.0);
     context.operation = 0x1C;
     inputs[4] = 1.0;
     inputs[8] = 0.0;
-    assert(System::invoke(invocation) == Result::Ok);
-    assert(output[0] == 1.0 && output[1] == 0.5 && output[2] == 0.25);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok);
+    LIBERAFX_CHECK(output[0] == 1.0 && output[1] == 0.5 && output[2] == 0.25);
     inputs[0] = 12.0;
-    assert(System::invoke(invocation) == Result::Ok);
-    assert(output[0] == 0.0 && output[1] == 0.0 && output[2] == 0.0);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok);
+    LIBERAFX_CHECK(output[0] == 0.0 && output[1] == 0.0 && output[2] == 0.0);
     inputs[0] = nearestId;
     inputs[8] = std::nan("");
-    assert(System::invoke(invocation) == Result::Ok && output[0] == 0.0);
+    LIBERAFX_CHECK(System::invoke(invocation) == Result::Ok && output[0] == 0.0);
 }
 void neighborIndexTests()
 {
@@ -1967,7 +1964,7 @@ void neighborIndexTests()
     }
     auto index = NeighborIndex{};
     index.reserve(capacity);
-    assert(index.capture(storage, capacity) == Result::Ok);
+    LIBERAFX_CHECK(index.capture(storage, capacity) == Result::Ok);
     const double radii[] = {0.25, 0.75, 1.0, 1.5, 3.0, 6.0};
     for (const auto radius : radii)
     {
@@ -2009,18 +2006,18 @@ void neighborIndexTests()
                 sum[2] += storage.position[2][other];
             }
             auto result = NeighborResult{};
-            assert(index.query(position, radius, 65536, storage.id[slot], result) == Result::Ok);
-            assert(result.complete && result.count == expectedCount && result.found == (expectedCount != 0));
-            assert(result.nearestDistance == expectedBest && result.nearestId == static_cast<double>(expectedId));
+            LIBERAFX_CHECK(index.query(position, radius, 65536, storage.id[slot], result) == Result::Ok);
+            LIBERAFX_CHECK(result.complete && result.count == expectedCount && result.found == (expectedCount != 0));
+            LIBERAFX_CHECK(result.nearestDistance == expectedBest && result.nearestId == static_cast<double>(expectedId));
             for (auto axis = 0u; axis < 3; ++axis)
             {
                 const auto center = expectedCount != 0 ? sum[axis] / expectedCount : position[axis];
-                assert(std::abs(result.center[axis] - center) <= 1e-12);
+                LIBERAFX_CHECK(std::abs(result.center[axis] - center) <= 1e-12);
             }
         }
     }
     // Six radii exceed the four lazily built levels; reused levels stay exact.
-    assert(index.levelCount == NeighborIndex::maximumLevels);
+    LIBERAFX_CHECK(index.levelCount == NeighborIndex::maximumLevels);
 
     // Strict boundary, self exclusion, ID tie-break and empty fallbacks.
     auto small = ParticleStorage{};
@@ -2035,35 +2032,35 @@ void neighborIndexTests()
     }
     auto exact = NeighborIndex{};
     exact.reserve(4);
-    assert(exact.capture(small, 4) == Result::Ok);
+    LIBERAFX_CHECK(exact.capture(small, 4) == Result::Ok);
     const double origin[3] = {0, 0, 0};
     auto result = NeighborResult{};
-    assert(exact.query(origin, 1.0, 256, 7, result) == Result::Ok);
-    assert(result.count == 0 && !result.found && result.nearestId == 0 && result.nearestDistance == 1.0);
-    assert(result.center[0] == 0 && result.complete);
-    assert(exact.query(origin, 1.5, 256, 7, result) == Result::Ok);
-    assert(result.count == 2 && result.nearestId == 8 && result.nearestDistance == 1.0 && result.center[0] == 0);
-    assert(exact.query(origin, 1.5, 256, 99, result) == Result::Ok);
-    assert(result.count == 3 && result.nearestId == 7 && result.nearestDistance == 0);
+    LIBERAFX_CHECK(exact.query(origin, 1.0, 256, 7, result) == Result::Ok);
+    LIBERAFX_CHECK(result.count == 0 && !result.found && result.nearestId == 0 && result.nearestDistance == 1.0);
+    LIBERAFX_CHECK(result.center[0] == 0 && result.complete);
+    LIBERAFX_CHECK(exact.query(origin, 1.5, 256, 7, result) == Result::Ok);
+    LIBERAFX_CHECK(result.count == 2 && result.nearestId == 8 && result.nearestDistance == 1.0 && result.center[0] == 0);
+    LIBERAFX_CHECK(exact.query(origin, 1.5, 256, 99, result) == Result::Ok);
+    LIBERAFX_CHECK(result.count == 3 && result.nearestId == 7 && result.nearestDistance == 0);
     // Exhausting the search limit is reported, not hidden.
-    assert(exact.query(origin, 1.5, 1, 7, result) == Result::Ok);
-    assert(!result.complete && result.count == 0);
+    LIBERAFX_CHECK(exact.query(origin, 1.5, 1, 7, result) == Result::Ok);
+    LIBERAFX_CHECK(!result.complete && result.count == 0);
     // Invalid inputs fail visibly.
     const double invalid[3] = {std::numeric_limits<double>::quiet_NaN(), 0, 0};
-    assert(exact.query(origin, 0.0, 256, 7, result) == Result::InvalidArgument);
-    assert(exact.query(origin, -1.0, 256, 7, result) == Result::InvalidArgument);
-    assert(exact.query(origin, std::numeric_limits<double>::infinity(), 256, 7, result) == Result::InvalidArgument);
-    assert(exact.query(origin, 1.0, 0, 7, result) == Result::InvalidArgument);
-    assert(exact.query(origin, 1.0, 1.5, 7, result) == Result::InvalidArgument);
-    assert(exact.query(origin, 1.0, 65537, 7, result) == Result::InvalidArgument);
-    assert(exact.query(invalid, 1.0, 256, 7, result) == Result::NonFinite);
+    LIBERAFX_CHECK(exact.query(origin, 0.0, 256, 7, result) == Result::InvalidArgument);
+    LIBERAFX_CHECK(exact.query(origin, -1.0, 256, 7, result) == Result::InvalidArgument);
+    LIBERAFX_CHECK(exact.query(origin, std::numeric_limits<double>::infinity(), 256, 7, result) == Result::InvalidArgument);
+    LIBERAFX_CHECK(exact.query(origin, 1.0, 0, 7, result) == Result::InvalidArgument);
+    LIBERAFX_CHECK(exact.query(origin, 1.0, 1.5, 7, result) == Result::InvalidArgument);
+    LIBERAFX_CHECK(exact.query(origin, 1.0, 65537, 7, result) == Result::InvalidArgument);
+    LIBERAFX_CHECK(exact.query(invalid, 1.0, 256, 7, result) == Result::NonFinite);
     // A new capture invalidates the cached result.
-    assert(exact.query(origin, 1.5, 256, 7, result) == Result::Ok && result.count == 2);
+    LIBERAFX_CHECK(exact.query(origin, 1.5, 256, 7, result) == Result::Ok && result.count == 2);
     small.active[1] = 0;
-    assert(exact.capture(small, 4) == Result::Ok);
-    assert(exact.query(origin, 1.5, 256, 7, result) == Result::Ok && result.count == 1 && result.nearestId == 8);
+    LIBERAFX_CHECK(exact.capture(small, 4) == Result::Ok);
+    LIBERAFX_CHECK(exact.query(origin, 1.5, 256, 7, result) == Result::Ok && result.count == 1 && result.nearestId == 8);
     small.position[1][2] = std::numeric_limits<double>::infinity();
-    assert(exact.capture(small, 4) == Result::NonFinite && exact.count == 0);
+    LIBERAFX_CHECK(exact.capture(small, 4) == Result::NonFinite && exact.count == 0);
 }}
 auto main(int argc, char** argv) -> int
 {

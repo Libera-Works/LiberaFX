@@ -1,10 +1,7 @@
 #include "liberafx/host/LbProceduralAdapter.h"
 #include "liberafx/host/LbProceduralCache.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <cassert>
+#include "TestCheck.h"
 #include <atomic>
 #include <cstdlib>
 #include <new>
@@ -42,28 +39,28 @@ struct Model
     auto view() const -> LiberaProceduralModelView
     {
         auto v = LiberaProceduralModelView{};
-        assert(libera_procedural_model_view(instance, &v) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_procedural_model_view(instance, &v) == LIBERA_OK);
         return v;
     }
 };
 static void validGeometry(const LiberaProceduralModelView& view)
 {
-    assert(view.vertexCount > 0 && view.indexCount > 0 && view.indexCount % 3 == 0);
+    LIBERAFX_CHECK(view.vertexCount > 0 && view.indexCount > 0 && view.indexCount % 3 == 0);
     for (auto i = 0u; i < view.vertexCount; ++i)
     {
         const auto& vertex = view.vertices[i];
         auto length = 0.0f, tangent = 0.0f, dot = 0.0f;
         for (auto c = 0u; c < 3; ++c)
         {
-            assert(std::isfinite(vertex.position[c]) && vertex.position[c] >= view.boundsMin[c] - 1e-4 && vertex.position[c] <= view.boundsMax[c] + 1e-4);
+            LIBERAFX_CHECK(std::isfinite(vertex.position[c]) && vertex.position[c] >= view.boundsMin[c] - 1e-4 && vertex.position[c] <= view.boundsMax[c] + 1e-4);
             length += vertex.normal[c] * vertex.normal[c]; tangent += vertex.tangent[c] * vertex.tangent[c];
             dot += vertex.normal[c] * vertex.tangent[c];
         }
-        assert(std::abs(length - 1) < 1e-3 && std::abs(tangent - 1) < 1e-3 && std::abs(dot) < 1e-3);
+        LIBERAFX_CHECK(std::abs(length - 1) < 1e-3 && std::abs(tangent - 1) < 1e-3 && std::abs(dot) < 1e-3);
     }
     for (auto i = 0u; i < view.indexCount; ++i)
     {
-        assert(view.indices[i] < view.vertexCount);
+        LIBERAFX_CHECK(view.indices[i] < view.vertexCount);
     }
 }
 static void shapesAndModifiers()
@@ -71,10 +68,10 @@ static void shapesAndModifiers()
     for (auto shape = 0u; shape < LIBERA_SHAPE_COUNT; ++shape)
     {
         auto d = descriptor(shape); auto model = Model{}; auto counts = LiberaProceduralModelCounts{};
-        assert(libera_procedural_model_predict(&d, nullptr, 0, &counts) == LIBERA_OK);
-        assert(libera_procedural_model_create(&d, nullptr, 0, &model.instance) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_procedural_model_predict(&d, nullptr, 0, &counts) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_procedural_model_create(&d, nullptr, 0, &model.instance) == LIBERA_OK);
         validGeometry(model.view());
-        assert(model.view().vertexCount <= counts.vertices && model.view().indexCount <= counts.indices);
+        LIBERAFX_CHECK(model.view().vertexCount <= counts.vertices && model.view().indexCount <= counts.indices);
         for (auto kind = 0u; kind < LIBERA_MOD_COUNT; ++kind)
         {
             auto modifier = LiberaProceduralModelModifier{}; modifier.kind = kind; modifier.axis = 1;
@@ -83,10 +80,10 @@ static void shapesAndModifiers()
             if (kind == LIBERA_MOD_NOISE) { modifier.values[1] = 2; modifier.values[4] = .5f; }
             if (kind == LIBERA_MOD_TRANSFORM || kind == LIBERA_MOD_ARRAY) { modifier.values[6] = modifier.values[7] = modifier.values[8] = 1; }
             auto modified = Model{};
-            assert(libera_procedural_model_predict(&d, &modifier, 1, &counts) == LIBERA_OK);
-            assert(libera_procedural_model_create(&d, &modifier, 1, &modified.instance) == LIBERA_OK);
+            LIBERAFX_CHECK(libera_procedural_model_predict(&d, &modifier, 1, &counts) == LIBERA_OK);
+            LIBERAFX_CHECK(libera_procedural_model_create(&d, &modifier, 1, &modified.instance) == LIBERA_OK);
             validGeometry(modified.view());
-            assert(modified.view().vertexCount <= counts.vertices && modified.view().indexCount <= counts.indices);
+            LIBERAFX_CHECK(modified.view().vertexCount <= counts.vertices && modified.view().indexCount <= counts.indices);
         }
     }
 }
@@ -97,48 +94,48 @@ static void animationAndIsolation()
     modifier.kind = LIBERA_MOD_WAVE; modifier.axis = 2; modifier.flags = LIBERA_MOD_ENABLED | LIBERA_MOD_ANIMATED;
     modifier.count = 1; modifier.values[0] = .2f; modifier.values[1] = 2; modifier.values[3] = 1;
     auto model = Model{}, clone = Model{};
-    assert(libera_procedural_model_create(&d, &modifier, 1, &model.instance) == LIBERA_OK);
-    assert(libera_procedural_model_clone(model.instance, &clone.instance) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_procedural_model_create(&d, &modifier, 1, &model.instance) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_procedural_model_clone(model.instance, &clone.instance) == LIBERA_OK);
     auto initial = clone.view(); const auto first = initial.vertices[0];
     auto changed = std::uint32_t{};
-    assert(libera_procedural_model_evaluate(model.instance, &d, &modifier, 1, .1, &changed) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_procedural_model_evaluate(model.instance, &d, &modifier, 1, .1, &changed) == LIBERA_OK);
     const auto indexRevision = model.view().indexRevision;
     const auto before = allocations.load();
     for (auto frame = 1; frame < 61; ++frame)
     {
-        assert(libera_procedural_model_evaluate(model.instance, &d, &modifier, 1, frame / 60.0, &changed) == LIBERA_OK);
-        assert(model.view().indexRevision == indexRevision);
+        LIBERAFX_CHECK(libera_procedural_model_evaluate(model.instance, &d, &modifier, 1, frame / 60.0, &changed) == LIBERA_OK);
+        LIBERAFX_CHECK(model.view().indexRevision == indexRevision);
     }
-    assert(allocations.load() == before);
-    assert(std::memcmp(&clone.view().vertices[0], &first, sizeof(first)) == 0);
+    LIBERAFX_CHECK(allocations.load() == before);
+    LIBERAFX_CHECK(std::memcmp(&clone.view().vertices[0], &first, sizeof(first)) == 0);
     auto stats = LiberaProceduralModelStats{};
-    assert(libera_procedural_model_stats(model.instance, &stats) == LIBERA_OK && stats.capacityGrowths == 0);
-    assert(libera_procedural_model_evaluate(model.instance, &d, &modifier, 1, 1, &changed) == LIBERA_OK && changed == 0);
+    LIBERAFX_CHECK(libera_procedural_model_stats(model.instance, &stats) == LIBERA_OK && stats.capacityGrowths == 0);
+    LIBERAFX_CHECK(libera_procedural_model_evaluate(model.instance, &d, &modifier, 1, 1, &changed) == LIBERA_OK && changed == 0);
     const auto revision = model.view().vertexRevision;
     auto bad = d; bad.segmentsU *= 2;
-    assert(libera_procedural_model_evaluate(model.instance, &bad, &modifier, 1, 2, &changed) != LIBERA_OK);
-    assert(model.view().vertexRevision == revision);
+    LIBERAFX_CHECK(libera_procedural_model_evaluate(model.instance, &bad, &modifier, 1, 2, &changed) != LIBERA_OK);
+    LIBERAFX_CHECK(model.view().vertexRevision == revision);
     std::cout << "animated plane max us=" << stats.maximumEvaluationMicroseconds << " retained=" << stats.retainedBytes << '\n';
 }
 static void pivotsAndBounds()
 {
     auto d = descriptor(LIBERA_SHAPE_CYLINDER); d.pivotMode = LIBERA_PIVOT_BASE;
     auto model = Model{};
-    assert(libera_procedural_model_create(&d, nullptr, 0, &model.instance) == LIBERA_OK);
-    const auto initial = model.view(); assert(std::abs(initial.pivot[1] - initial.boundsMin[1]) < 1e-6);
+    LIBERAFX_CHECK(libera_procedural_model_create(&d, nullptr, 0, &model.instance) == LIBERA_OK);
+    const auto initial = model.view(); LIBERAFX_CHECK(std::abs(initial.pivot[1] - initial.boundsMin[1]) < 1e-6);
     d.pivotMode = LIBERA_PIVOT_CUSTOM; d.pivot[0] = 3; d.pivot[1] = -2; d.pivot[2] = 1;
     auto changed = std::uint32_t{};
-    assert(libera_procedural_model_evaluate(model.instance, &d, nullptr, 0, 0, &changed) == LIBERA_OK);
-    assert(changed == LIBERA_PROCEDURAL_CHANGED_PIVOT && model.view().vertexRevision == initial.vertexRevision);
-    assert(model.view().pivot[0] == 3 && model.view().vertices[0].position[0] == initial.vertices[0].position[0]);
+    LIBERAFX_CHECK(libera_procedural_model_evaluate(model.instance, &d, nullptr, 0, 0, &changed) == LIBERA_OK);
+    LIBERAFX_CHECK(changed == LIBERA_PROCEDURAL_CHANGED_PIVOT && model.view().vertexRevision == initial.vertexRevision);
+    LIBERAFX_CHECK(model.view().pivot[0] == 3 && model.view().vertices[0].position[0] == initial.vertices[0].position[0]);
     auto copy = Model{};
-    assert(libera_procedural_model_clone(model.instance, &copy.instance) == LIBERA_OK);
-    assert(copy.view().definitionId == initial.definitionId && copy.view().pivot[0] != 3);
+    LIBERAFX_CHECK(libera_procedural_model_clone(model.instance, &copy.instance) == LIBERA_OK);
+    LIBERAFX_CHECK(copy.view().definitionId == initial.definitionId && copy.view().pivot[0] != 3);
     d.segmentsU = 256; d.segmentsV = 128;
     auto mod = LiberaProceduralModelModifier{}; mod.kind = LIBERA_MOD_ARRAY; mod.count = 64; mod.flags = LIBERA_MOD_ENABLED;
     mod.values[6] = mod.values[7] = mod.values[8] = 1;
     auto counts = LiberaProceduralModelCounts{};
-    assert(libera_procedural_model_predict(&d, &mod, 1, &counts) != LIBERA_OK);
+    LIBERAFX_CHECK(libera_procedural_model_predict(&d, &mod, 1, &counts) != LIBERA_OK);
 }
 static void pixels()
 {
@@ -147,30 +144,30 @@ static void pixels()
     ops[0].kind = LIBERA_PIXEL_CONSTANT; ops[0].values[0] = .25f; ops[0].values[1] = .5f; ops[0].values[2] = .75f; ops[0].values[3] = 1;
     ops[1].kind = LIBERA_PIXEL_INVERT; ops[1].inputA = 1;
     float rgba[4]{}; auto usesTime = std::uint32_t{};
-    assert(libera_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBERA_OK && usesTime == 0);
-    assert(libera_procedural_pixel_sample(&program, ops.data(), 2, .1f, .2f, 0, nullptr, nullptr, rgba) == LIBERA_OK);
-    assert(rgba[0] == .75f && rgba[1] == .5f && rgba[2] == .25f && rgba[3] == 0);
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBERA_OK && usesTime == 0);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 2, .1f, .2f, 0, nullptr, nullptr, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(rgba[0] == .75f && rgba[1] == .5f && rgba[2] == .25f && rgba[3] == 0);
     ops[0].kind = LIBERA_PIXEL_VALUE_NOISE; ops[0].values[0] = ops[0].values[1] = 1; ops[0].values[2] = ops[0].values[3] = 0;
     float repeated[4]{};
-    assert(libera_procedural_pixel_sample(&program, ops.data(), 2, .25f, .5f, 0, nullptr, nullptr, rgba) == LIBERA_OK);
-    assert(libera_procedural_pixel_sample(&program, ops.data(), 2, 4096.25f, 4096.5f, 0, nullptr, nullptr, repeated) == LIBERA_OK);
-    assert(std::memcmp(rgba, repeated, sizeof(rgba)) == 0);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 2, .25f, .5f, 0, nullptr, nullptr, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 2, 4096.25f, 4096.5f, 0, nullptr, nullptr, repeated) == LIBERA_OK);
+    LIBERAFX_CHECK(std::memcmp(rgba, repeated, sizeof(rgba)) == 0);
     ops[1].inputA = 2;
-    assert(libera_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBERA_INVALID_ARGUMENT);
 }
 static void particlePixels()
 {
     const auto layout = liberafx::procedural::particleCustomTextureLayout(3, 5, 2);
-    assert(layout && layout.width == 2 && layout.height == 2 && layout.floats == 15);
-    assert(!liberafx::procedural::particleCustomTextureLayout(4, 5, 2));
-    assert(!liberafx::procedural::particleCustomTextureLayout(SIZE_MAX, 2, 4096));
+    LIBERAFX_CHECK(layout && layout.width == 2 && layout.height == 2 && layout.floats == 15);
+    LIBERAFX_CHECK(!liberafx::procedural::particleCustomTextureLayout(4, 5, 2));
+    LIBERAFX_CHECK(!liberafx::procedural::particleCustomTextureLayout(SIZE_MAX, 2, 4096));
     auto packedOp = LiberaProceduralPixelOperation{};
     packedOp.kind = LIBERA_PIXEL_PARTICLE_PARAM; packedOp.seed = 0xffffffffu;
     const auto texels = liberafx::procedural::materialProgramTexels(&packedOp, 1);
     const auto packed = static_cast<uint32_t>(texels[0]);
-    assert((packed & 63u) == LIBERA_PIXEL_PARTICLE_PARAM);
-    assert(((packed >> 6) | (static_cast<uint32_t>(texels[3]) << 16)) == 0xffffffffu);
-    for (const auto value : texels) { assert(std::isfinite(value)); }
+    LIBERAFX_CHECK((packed & 63u) == LIBERA_PIXEL_PARTICLE_PARAM);
+    LIBERAFX_CHECK(((packed >> 6) | (static_cast<uint32_t>(texels[3]) << 16)) == 0xffffffffu);
+    for (const auto value : texels) { LIBERAFX_CHECK(std::isfinite(value)); }
     auto program = LiberaProceduralPixelProgram{1, 1, 1, LIBERA_PIXEL_DOMAIN_MATERIAL};
     auto op = LiberaProceduralPixelOperation{};
     auto particle = LiberaParticleMaterialValues{};
@@ -179,72 +176,72 @@ static void particlePixels()
     for (auto kind = static_cast<unsigned>(LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE); kind <= LIBERA_PIXEL_PARTICLE_SEED; ++kind)
     {
         op.kind = kind;
-        assert(libera_procedural_pixel_sample_particle(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-        assert(rgba[0] == particle.standard[kind - LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE]);
-        assert(libera_procedural_pixel_sample(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, rgba) == LIBERA_OK && rgba[0] == 0);
+        LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
+        LIBERAFX_CHECK(rgba[0] == particle.standard[kind - LIBERA_PIXEL_PARTICLE_NORMALIZED_AGE]);
+        LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, rgba) == LIBERA_OK && rgba[0] == 0);
     }
     particle.custom[5] = .1f; particle.custom[6] = .2f; particle.custom[7] = .3f;
     op.kind = LIBERA_PIXEL_PARTICLE_PARAM; op.values[0] = 1; op.values[1] = 1; op.values[2] = 3;
-    assert(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    assert(rgba[0] == .1f && rgba[1] == .2f && rgba[2] == .3f && rgba[3] == 0);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(rgba[0] == .1f && rgba[1] == .2f && rgba[2] == .3f && rgba[3] == 0);
     op.values[2] = 1;
-    assert(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    assert(rgba[0] == .1f && rgba[3] == .1f);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(rgba[0] == .1f && rgba[3] == .1f);
     op.values[2] = 4;
     auto usesTime = uint32_t{};
-    assert(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
     auto ops = std::array<LiberaProceduralPixelOperation, 2>{};
     program.operationCount = program.outputRegister = 2;
     ops[0].kind = LIBERA_PIXEL_PARTICLE_AGE;
     ops[1].kind = LIBERA_PIXEL_FLIPBOOK_UV; ops[1].inputB = 1;
     ops[1].values[0] = ops[1].values[1] = 2; ops[1].values[2] = 1;
     particle.standard[1] = 1;
-    assert(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    assert(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .2f) < 1e-6);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .2f) < 1e-6);
     particle.standard[1] = 2;
-    assert(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    assert(std::abs(rgba[0] - .1f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(std::abs(rgba[0] - .1f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
     particle.standard[1] = -1;
-    assert(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    assert(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
     ops[1].values[2] = 0;
     particle.standard[1] = 100;
-    assert(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    assert(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, ops.data(), 2, .2f, .4f, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(std::abs(rgba[0] - .6f) < 1e-6 && std::abs(rgba[1] - .7f) < 1e-6);
     program.domain = LIBERA_PIXEL_DOMAIN_TEXTURE;
-    assert(libera_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 2, &usesTime) == LIBERA_INVALID_ARGUMENT);
 
     program = {1, 1, 1, LIBERA_PIXEL_DOMAIN_MATERIAL};
     op = {}; op.kind = LIBERA_PIXEL_PARTICLE_PARAM;
     op.values[2] = 2; op.values[3] = 1; op.values[4] = 15; op.values[5] = 13;
     // Arbitrary swizzles (Custom 4..7: W,Y) are renderer-local reads.
-    assert(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    assert(rgba[0] == particle.custom[7] && rgba[1] == particle.custom[5] && rgba[2] == 0);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(rgba[0] == particle.custom[7] && rgba[1] == particle.custom[5] && rgba[2] == 0);
     op.values[2] = 1; op.values[4] = 1;
-    assert(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    assert(rgba[0] == particle.standard[1] && rgba[3] == particle.standard[1]);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(rgba[0] == particle.standard[1] && rgba[3] == particle.standard[1]);
     op.values[4] = 1000000;
-    assert(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
     op.values[4] = 27;
     const auto extra = std::array<float, 4>{.1f, .2f, .3f, .75f};
-    assert(libera_procedural_pixel_sample_particle_custom(&program, &op, 1, 0, 0, 0, nullptr, nullptr,
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle_custom(&program, &op, 1, 0, 0, 0, nullptr, nullptr,
         &particle, extra.data(), extra.size(), rgba) == LIBERA_OK && rgba[0] == .75f && rgba[3] == .75f);
-    assert(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK && rgba[0] == 0);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK && rgba[0] == 0);
     auto typed = std::array<float, 1>{};
     const auto signedValue = std::int32_t{-7};
     std::memcpy(typed.data(), &signedValue, sizeof(signedValue));
     op.values[4] = 24; op.values[8] = 1;
-    assert(libera_procedural_pixel_sample_particle_custom(&program, &op, 1, 0, 0, 0, nullptr, nullptr,
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle_custom(&program, &op, 1, 0, 0, 0, nullptr, nullptr,
         &particle, typed.data(), typed.size(), rgba) == LIBERA_OK && rgba[0] == -7);
     op.values[8] = 0;
     op.values[4] = 0; op.values[3] = 2;
-    assert(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK && rgba[0] == 0);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, &op, 1, 0, 0, 0, nullptr, nullptr, &particle, rgba) == LIBERA_OK && rgba[0] == 0);
     auto compose = std::array<LiberaProceduralPixelOperation, 3>{};
     compose[0].kind = LIBERA_PIXEL_PARTICLE_AGE; compose[1].kind = LIBERA_PIXEL_TIME;
     compose[2].kind = LIBERA_PIXEL_COMPOSE_VECTOR2; compose[2].inputA = 1; compose[2].inputB = 2;
     program.operationCount = program.outputRegister = 3;
-    assert(libera_procedural_pixel_sample_particle(&program, compose.data(), 3, 0, 0, 3.5, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
-    assert(rgba[0] == particle.standard[1] && rgba[1] == 3.5f && rgba[2] == 0);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, compose.data(), 3, 0, 0, 3.5, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(rgba[0] == particle.standard[1] && rgba[1] == 3.5f && rgba[2] == 0);
 }
 static void vectorComposition()
 {
@@ -262,17 +259,17 @@ static void vectorComposition()
     for (const auto kind : {LIBERA_PIXEL_COMPOSE_VECTOR2, LIBERA_PIXEL_COMPOSE_VECTOR3, LIBERA_PIXEL_COMPOSE_VECTOR4})
     {
         compose.kind = kind;
-        assert(libera_procedural_pixel_sample(&program, ops.data(), 5, 0, 0, 0, nullptr, nullptr, rgba) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 5, 0, 0, 0, nullptr, nullptr, rgba) == LIBERA_OK);
         const auto width = kind - LIBERA_PIXEL_COMPOSE_VECTOR2 + 2;
-        for (auto c = 0; c < 4; ++c) assert(rgba[c] == (c < width ? (c + 1) * .125f : 0));
+        for (auto c = 0; c < 4; ++c) LIBERAFX_CHECK(rgba[c] == (c < width ? (c + 1) * .125f : 0));
     }
     ops[5].kind = LIBERA_PIXEL_CHANNEL; ops[5].inputA = 5;
     program.operationCount = program.outputRegister = 6;
     for (auto channel = 0; channel < 4; ++channel)
     {
         ops[5].values[0] = static_cast<float>(channel);
-        assert(libera_procedural_pixel_sample(&program, ops.data(), 6, 0, 0, 0, nullptr, nullptr, rgba) == LIBERA_OK);
-        for (const auto value : rgba) assert(value == (channel + 1) * .125f);
+        LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 6, 0, 0, 0, nullptr, nullptr, rgba) == LIBERA_OK);
+        for (const auto value : rgba) LIBERAFX_CHECK(value == (channel + 1) * .125f);
     }
     for (auto component = 0; component < 2; ++component)
     {
@@ -280,7 +277,7 @@ static void vectorComposition()
         for (const auto invalid : {-1.0f, .5f, 5.0f})
         {
             compose.values[component] = invalid;
-            assert(libera_procedural_pixel_validate(&program, ops.data(), 6, &usesTime) == LIBERA_INVALID_ARGUMENT);
+            LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 6, &usesTime) == LIBERA_INVALID_ARGUMENT);
         }
         compose.values[component] = original;
     }
@@ -295,27 +292,27 @@ static void spriteFlipbook()
     ops[2].kind = LIBERA_PIXEL_SPRITE_FLIPBOOK; ops[2].inputA = 1; ops[2].values[0] = 3;
     auto program = LiberaProceduralPixelProgram{1, 3, 3, LIBERA_PIXEL_DOMAIN_MATERIAL};
     uint32_t usesTime{};
-    assert(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_OK && usesTime == 0);
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_OK && usesTime == 0);
     program.domain = LIBERA_PIXEL_DOMAIN_TEXTURE;
     for (auto count = 1u; count <= 3; ++count)
     {
         auto one = LiberaProceduralPixelProgram{1, 1, 1, LIBERA_PIXEL_DOMAIN_TEXTURE};
-        assert(libera_procedural_pixel_validate(&one, &ops[count - 1], 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
+        LIBERAFX_CHECK(libera_procedural_pixel_validate(&one, &ops[count - 1], 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
     }
     program.domain = LIBERA_PIXEL_DOMAIN_MATERIAL;
-    for (const auto invalid : {2.0f, .5f}) { ops[0].values[0] = invalid; assert(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT); }
+    for (const auto invalid : {2.0f, .5f}) { ops[0].values[0] = invalid; LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT); }
     ops[0].values[0] = 1;
-    for (const auto invalid : {4.0f, -1.0f, 1.5f}) { ops[1].values[0] = invalid; assert(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT); }
+    for (const auto invalid : {4.0f, -1.0f, 1.5f}) { ops[1].values[0] = invalid; LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT); }
     ops[1].values[0] = 2;
-    ops[2].values[0] = 4; assert(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    ops[2].values[0] = 4; LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, ops.data(), 3, &usesTime) == LIBERA_INVALID_ARGUMENT);
     ops[2].values[0] = 3;
     float rgba[4]{};
     // The UV of the next cell is the (clamped) quad uv; a time value is zero (no sampler: the first two only).
     program.operationCount = 2; program.outputRegister = 1;
-    assert(libera_procedural_pixel_sample(&program, ops.data(), 2, 1.25f, .25f, 0, nullptr, nullptr, rgba) == LIBERA_OK);
-    assert(rgba[0] == 1 && rgba[1] == .25f);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 2, 1.25f, .25f, 0, nullptr, nullptr, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(rgba[0] == 1 && rgba[1] == .25f);
     program.outputRegister = 2;
-    assert(libera_procedural_pixel_sample(&program, ops.data(), 2, .5f, .5f, 0, nullptr, nullptr, rgba) == LIBERA_OK && rgba[0] == 0);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 2, .5f, .5f, 0, nullptr, nullptr, rgba) == LIBERA_OK && rgba[0] == 0);
     program.operationCount = 3;
     // The flipbook samples its texture slot at the cell uv.
     struct Seen { unsigned slot = 99; float u = -1, v = -1; } seen;
@@ -326,8 +323,8 @@ static void spriteFlipbook()
         return LIBERA_OK;
     };
     program.outputRegister = 3;
-    assert(libera_procedural_pixel_sample(&program, ops.data(), 3, .75f, .5f, 0, sampler, &seen, rgba) == LIBERA_OK);
-    assert(seen.slot == 3 && seen.u == .75f && seen.v == .5f && rgba[3] == .5f);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, ops.data(), 3, .75f, .5f, 0, sampler, &seen, rgba) == LIBERA_OK);
+    LIBERAFX_CHECK(seen.slot == 3 && seen.u == .75f && seen.v == .5f && rgba[3] == .5f);
 }
 static void contentSharing()
 {
@@ -338,20 +335,20 @@ static void contentSharing()
     definition.inputs.resize(3);
     for (auto& input : definition.inputs) input.width = 4;
     definition.inputs[0].defaults = {1, .5, .25, 1};
-    const auto key = staticIdentity(definition); assert(!key.empty());
+    const auto key = staticIdentity(definition); LIBERAFX_CHECK(!key.empty());
     auto renamed = definition; renamed.inputs[0].id = "different-node-identity";
-    assert(staticIdentity(renamed) == key);
+    LIBERAFX_CHECK(staticIdentity(renamed) == key);
     auto changed = definition; changed.inputs[0].defaults[0] = .75;
-    assert(staticIdentity(changed) != key);
+    LIBERAFX_CHECK(staticIdentity(changed) != key);
     changed = definition; changed.inputs[0].connected = true;
-    assert(staticIdentity(changed).empty());
+    LIBERAFX_CHECK(staticIdentity(changed).empty());
     changed = definition; changed.operations[0].kind = 2;
-    assert(staticIdentity(changed).empty());
+    LIBERAFX_CHECK(staticIdentity(changed).empty());
     auto cache = StaticResourceCache<int>{};
     auto first = std::make_shared<int>(7); cache.insert(key, first);
-    auto second = cache.find(key); assert(second == first);
-    first.reset(); assert(*second == 7);
-    second.reset(); assert(!cache.find(key));
+    auto second = cache.find(key); LIBERAFX_CHECK(second == first);
+    first.reset(); LIBERAFX_CHECK(*second == 7);
+    second.reset(); LIBERAFX_CHECK(!cache.find(key));
 }
 static void solidifyClosesSeams()
 {
@@ -361,7 +358,7 @@ static void solidifyClosesSeams()
         auto modifier = LiberaProceduralModelModifier{}; modifier.kind = LIBERA_MOD_SOLIDIFY;
         modifier.count = 1; modifier.flags = LIBERA_MOD_ENABLED; modifier.values[0] = .05f;
         auto model = Model{};
-        assert(libera_procedural_model_create(&d, &modifier, 1, &model.instance) == LIBERA_OK);
+        LIBERAFX_CHECK(libera_procedural_model_create(&d, &modifier, 1, &model.instance) == LIBERA_OK);
         const auto view = model.view();
         auto positions = std::map<std::array<int, 3>, uint32_t>{};
         auto ids = std::vector<uint32_t>(view.vertexCount);
@@ -395,7 +392,7 @@ static void solidifyClosesSeams()
             if (counts[0] != 2 || counts[1] != 0)
             {
                 std::cerr << "open solidify seam shape=" << shape << " edge count=" << counts[0] << " winding=" << counts[1] << '\n';
-                assert(false);
+                LIBERAFX_CHECK(false);
             }
         }
     }

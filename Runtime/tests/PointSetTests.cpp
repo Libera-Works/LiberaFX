@@ -1,10 +1,7 @@
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbProceduralModel.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
 #include <array>
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -34,50 +31,50 @@ int main() {
     vertices[0].color[0] = 1; vertices[1].color[1] = 1; vertices[2].color[2] = 1;
     auto indices = std::vector<std::uint32_t>{0, 0, 0, 0, 1, 2, 3, 4, 5};
     auto set = PointSet{};
-    assert(set.configure(view(vertices, indices)) == Result::Ok);
-    assert(set.count(Domain::Point) == 6 && set.count(Domain::Primitive) == 3 && set.area() == 2.5);
-    assert(set.attributeCount() == 6 && set.width(0) == 3 && set.width(5) == 4 && set.revision() == 1);
+    LIBERAFX_CHECK(set.configure(view(vertices, indices)) == Result::Ok);
+    LIBERAFX_CHECK(set.count(Domain::Point) == 6 && set.count(Domain::Primitive) == 3 && set.area() == 2.5);
+    LIBERAFX_CHECK(set.attributeCount() == 6 && set.width(0) == 3 && set.width(5) == 4 && set.revision() == 1);
 
     // Surface sampling: area-weighted, never the degenerate face, uniform barycentrics.
     auto location = Location{};
-    assert(set.sample(7, Domain::Primitive, -1, 0, .25, .5, location) == Result::Ok);
-    assert(location.set == 7 && location.domain == Domain::Primitive && location.index == 1);
+    LIBERAFX_CHECK(set.sample(7, Domain::Primitive, -1, 0, .25, .5, location) == Result::Ok);
+    LIBERAFX_CHECK(location.set == 7 && location.domain == Domain::Primitive && location.index == 1);
     double value[4] = {};
-    assert(set.read(location, static_cast<std::uint32_t>(Attribute::Position), value) == Result::Ok);
-    assert(std::abs(value[0] - .25) < 1e-7 && std::abs(value[2] - .25) < 1e-7);
-    assert(set.read(location, static_cast<std::uint32_t>(Attribute::UV0), value) == Result::Ok);
-    assert(std::abs(value[0] - .25) < 1e-7 && std::abs(value[1] - .25) < 1e-7);
-    assert(set.read(location, static_cast<std::uint32_t>(Attribute::Color), value) == Result::Ok);
-    assert(std::abs(value[0] - .5) < 1e-7 && std::abs(value[1] - .25) < 1e-7 && value[3] == 1);
-    assert(set.read(location, static_cast<std::uint32_t>(Attribute::Normal), value) == Result::Ok);
-    assert(value[1] == -1); // Zero vertex normals: geometric normal, keeping the winding.
+    LIBERAFX_CHECK(set.read(location, static_cast<std::uint32_t>(Attribute::Position), value) == Result::Ok);
+    LIBERAFX_CHECK(std::abs(value[0] - .25) < 1e-7 && std::abs(value[2] - .25) < 1e-7);
+    LIBERAFX_CHECK(set.read(location, static_cast<std::uint32_t>(Attribute::UV0), value) == Result::Ok);
+    LIBERAFX_CHECK(std::abs(value[0] - .25) < 1e-7 && std::abs(value[1] - .25) < 1e-7);
+    LIBERAFX_CHECK(set.read(location, static_cast<std::uint32_t>(Attribute::Color), value) == Result::Ok);
+    LIBERAFX_CHECK(std::abs(value[0] - .5) < 1e-7 && std::abs(value[1] - .25) < 1e-7 && value[3] == 1);
+    LIBERAFX_CHECK(set.read(location, static_cast<std::uint32_t>(Attribute::Normal), value) == Result::Ok);
+    LIBERAFX_CHECK(value[1] == -1); // Zero vertex normals: geometric normal, keeping the winding.
     auto counts = std::array<int, 3>{};
     for (auto i = 0; i < 10000; ++i) {
-        assert(set.sample(0, Domain::Primitive, -1, (i + .5) / 10000, .5, .5, location) == Result::Ok);
+        LIBERAFX_CHECK(set.sample(0, Domain::Primitive, -1, (i + .5) / 10000, .5, .5, location) == Result::Ok);
         ++counts[location.index];
     }
-    assert(counts[0] == 0 && counts[1] == 2000 && counts[2] == 8000);
+    LIBERAFX_CHECK(counts[0] == 0 && counts[1] == 2000 && counts[2] == 8000);
 
     // Picking by index wraps; points are uniform.
-    assert(set.sample(0, Domain::Primitive, 5, .9, 0, 0, location) == Result::Ok && location.index == 2);
-    assert(set.sample(0, Domain::Point, -1, .99, 0, 0, location) == Result::Ok && location.index == 5);
-    assert(set.sample(0, Domain::Point, 8, 0, 0, 0, location) == Result::Ok && location.index == 2);
-    assert(set.read(location, static_cast<std::uint32_t>(Attribute::UV0), value) == Result::Ok && value[1] == 1);
-    assert(set.sample(0, Domain::Point, -1, 1, 0, 0, location) == Result::InvalidArgument);
+    LIBERAFX_CHECK(set.sample(0, Domain::Primitive, 5, .9, 0, 0, location) == Result::Ok && location.index == 2);
+    LIBERAFX_CHECK(set.sample(0, Domain::Point, -1, .99, 0, 0, location) == Result::Ok && location.index == 5);
+    LIBERAFX_CHECK(set.sample(0, Domain::Point, 8, 0, 0, 0, location) == Result::Ok && location.index == 2);
+    LIBERAFX_CHECK(set.read(location, static_cast<std::uint32_t>(Attribute::UV0), value) == Result::Ok && value[1] == 1);
+    LIBERAFX_CHECK(set.sample(0, Domain::Point, -1, 1, 0, 0, location) == Result::InvalidArgument);
 
     // Lanes round trip; bad lanes are rejected.
     auto lanes = std::array<double, 4>{};
     encode({3, Domain::Primitive, 41, .25f, .5f}, lanes.data());
-    assert(lanes[0] == 13 && lanes[1] == 41);
-    assert(decode(lanes.data(), location) == Result::Ok && location.set == 3 && location.domain == Domain::Primitive &&
+    LIBERAFX_CHECK(lanes[0] == 13 && lanes[1] == 41);
+    LIBERAFX_CHECK(decode(lanes.data(), location) == Result::Ok && location.set == 3 && location.domain == Domain::Primitive &&
         location.index == 41 && location.u == .25f && location.v == .5f);
     lanes[0] = 14;
-    assert(decode(lanes.data(), location) == Result::InvalidArgument);
+    LIBERAFX_CHECK(decode(lanes.data(), location) == Result::InvalidArgument);
     lanes[0] = std::numeric_limits<double>::quiet_NaN();
-    assert(decode(lanes.data(), location) == Result::NonFinite);
+    LIBERAFX_CHECK(decode(lanes.data(), location) == Result::NonFinite);
     // Past the end reads zeros: a dynamic set may have shrunk since the location was sampled.
     value[0] = value[1] = value[2] = 9;
-    assert(set.read({0, Domain::Point, 6, 0, 0}, 0, value) == Result::Ok && value[0] == 0 && value[1] == 0 && value[2] == 0);
+    LIBERAFX_CHECK(set.read({0, Domain::Point, 6, 0, 0}, 0, value) == Result::Ok && value[0] == 0 && value[1] == 0 && value[2] == 0);
 
     // A point cloud (no triangles) and an empty set are valid; sampling an empty domain gives the empty location.
     {
@@ -85,24 +82,24 @@ int main() {
         auto cloudView = LiberaProceduralModelView{};
         cloudView.vertices = vertices.data();
         cloudView.vertexCount = 2;
-        assert(cloud.configure(cloudView) == Result::Ok && cloud.count(Domain::Point) == 2 && cloud.count(Domain::Primitive) == 0);
-        assert(cloud.sample(0, Domain::Primitive, -1, .5, .5, .5, location) == Result::Ok && location.index == 0);
-        assert(cloud.read(location, 0, value) == Result::Ok && value[0] == 0);
+        LIBERAFX_CHECK(cloud.configure(cloudView) == Result::Ok && cloud.count(Domain::Point) == 2 && cloud.count(Domain::Primitive) == 0);
+        LIBERAFX_CHECK(cloud.sample(0, Domain::Primitive, -1, .5, .5, .5, location) == Result::Ok && location.index == 0);
+        LIBERAFX_CHECK(cloud.read(location, 0, value) == Result::Ok && value[0] == 0);
         auto empty = PointSet{};
-        assert(empty.configure(LiberaProceduralModelView{}) == Result::Ok && empty.count(Domain::Point) == 0);
-        assert(empty.sample(0, Domain::Point, -1, .5, 0, 0, location) == Result::Ok && empty.read(location, 3, value) == Result::Ok);
+        LIBERAFX_CHECK(empty.configure(LiberaProceduralModelView{}) == Result::Ok && empty.count(Domain::Point) == 0);
+        LIBERAFX_CHECK(empty.sample(0, Domain::Point, -1, .5, 0, 0, location) == Result::Ok && empty.read(location, 3, value) == Result::Ok);
     }
 
     auto attribute = Attribute{};
-    assert(findBuiltIn("UV0", attribute) && attribute == Attribute::UV0 && !findBuiltIn("uv", attribute));
+    LIBERAFX_CHECK(findBuiltIn("UV0", attribute) && attribute == Attribute::UV0 && !findBuiltIn("uv", attribute));
 
     // A failed replacement leaves the set as it was.
     indices[4] = 100;
-    assert(set.configure(view(vertices, indices)) == Result::InvalidArgument);
-    assert(set.count(Domain::Primitive) == 3 && set.revision() == 1);
+    LIBERAFX_CHECK(set.configure(view(vertices, indices)) == Result::InvalidArgument);
+    LIBERAFX_CHECK(set.count(Domain::Primitive) == 3 && set.revision() == 1);
     indices[4] = 1;
     vertices[0].position[0] = std::numeric_limits<float>::quiet_NaN();
-    assert(set.configure(view(vertices, indices)) == Result::NonFinite);
+    LIBERAFX_CHECK(set.configure(view(vertices, indices)) == Result::NonFinite);
 
     // A procedural sphere: unit normals that point outwards.
     auto descriptor = LiberaProceduralModelDescriptor{};
@@ -111,38 +108,38 @@ int main() {
     descriptor.size[0] = descriptor.size[1] = descriptor.size[2] = 2;
     descriptor.sweepDegrees = 360; descriptor.turns = 1;
     auto model = static_cast<LiberaProceduralModelInstance*>(nullptr);
-    assert(libera_procedural_model_create(&descriptor, nullptr, 0, &model) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_procedural_model_create(&descriptor, nullptr, 0, &model) == LIBERA_OK);
     auto sphere = LiberaProceduralModelView{};
-    assert(libera_procedural_model_view(model, &sphere) == LIBERA_OK);
-    assert(set.configure(sphere) == Result::Ok && set.revision() == 2);
+    LIBERAFX_CHECK(libera_procedural_model_view(model, &sphere) == LIBERA_OK);
+    LIBERAFX_CHECK(set.configure(sphere) == Result::Ok && set.revision() == 2);
     libera_procedural_model_release(model); // The set owns its data.
-    assert(set.sample(0, Domain::Primitive, -1, .42, .37, .61, location) == Result::Ok);
+    LIBERAFX_CHECK(set.sample(0, Domain::Primitive, -1, .42, .37, .61, location) == Result::Ok);
     double position[3], normal[3];
-    assert(set.read(location, 0, position) == Result::Ok && set.read(location, 1, normal) == Result::Ok);
-    assert(std::abs(std::hypot(normal[0], normal[1], normal[2]) - 1) < 1e-12);
-    assert(position[0] * normal[0] + position[1] * normal[1] + position[2] * normal[2] > .8);
+    LIBERAFX_CHECK(set.read(location, 0, position) == Result::Ok && set.read(location, 1, normal) == Result::Ok);
+    LIBERAFX_CHECK(std::abs(std::hypot(normal[0], normal[1], normal[2]) - 1) < 1e-12);
+    LIBERAFX_CHECK(position[0] * normal[0] + position[1] * normal[1] + position[2] * normal[2] > .8);
 
     // GPU block: count, a header per set (offsets from the block), the columns, triangles and running area.
     auto words = std::vector<std::uint32_t>(5, 7u);
     const PointSet* sets[] = {nullptr, &set};
     const auto block = packGpu(sets, 2, words);
-    assert(block == 5 && words[block] == 2);
+    LIBERAFX_CHECK(block == 5 && words[block] == 2);
     const auto* empty = &words[block + 1];
-    for (auto word = 0u; word < kLbGpuSetWords; ++word) assert(empty[word] == 0);
+    for (auto word = 0u; word < kLbGpuSetWords; ++word) LIBERAFX_CHECK(empty[word] == 0);
     const auto* header = &words[block + 1 + kLbGpuSetWords];
-    assert(header[0] == set.count(Domain::Point) && header[1] == set.count(Domain::Primitive));
+    LIBERAFX_CHECK(header[0] == set.count(Domain::Point) && header[1] == set.count(Domain::Primitive));
     auto asFloat = [&](std::uint32_t word) { float value; std::memcpy(&value, &words[word], 4); return value; };
     for (auto lane = 0u; lane < 3; ++lane) {
         double expected[3];
         const auto first = Location{0, Domain::Point, 0, 0, 0};
-        assert(set.read(first, 0, expected) == Result::Ok);
-        assert(asFloat(block + header[2] + lane) == static_cast<float>(expected[lane]));
+        LIBERAFX_CHECK(set.read(first, 0, expected) == Result::Ok);
+        LIBERAFX_CHECK(asFloat(block + header[2] + lane) == static_cast<float>(expected[lane]));
     }
     const auto triangles = header[1];
-    assert(header[9] - header[8] == triangles * 3 && words.size() == block + header[9] + triangles);
+    LIBERAFX_CHECK(header[9] - header[8] == triangles * 3 && words.size() == block + header[9] + triangles);
     float total;
     std::memcpy(&total, &header[10], 4);
-    assert(std::abs(total - set.area()) < 1e-4 && std::abs(asFloat(block + header[9] + triangles - 1) - total) < 1e-4);
+    LIBERAFX_CHECK(std::abs(total - set.area()) < 1e-4 && std::abs(asFloat(block + header[9] + triangles - 1) - total) < 1e-4);
     {
         // Lines (Topology Points): segments (a, b, b) weighted by length, sampled at u along them.
         auto line = std::vector<LiberaProceduralModelVertex>(3);
@@ -151,25 +148,25 @@ int main() {
         for (auto& vertex : line) vertex.normal[1] = 1;
         line[2].color[0] = 1;
         auto lines = PointSet{};
-        assert(lines.configure(view(line, {0, 1, 1, 1, 2, 2}), true) == Result::Ok && lines.lines() && lines.area() == 4);
-        assert(lines.configure(view(line, {0, 1, 2}), true) == Result::InvalidArgument); // a triangle is not a segment
+        LIBERAFX_CHECK(lines.configure(view(line, {0, 1, 1, 1, 2, 2}), true) == Result::Ok && lines.lines() && lines.area() == 4);
+        LIBERAFX_CHECK(lines.configure(view(line, {0, 1, 2}), true) == Result::InvalidArgument); // a triangle is not a segment
         auto onLine = Location{};
         auto second = 0;
         for (auto i = 0; i < 400; ++i) {
-            assert(lines.sample(0, Domain::Primitive, -1, (i + .5) / 400, .25, .75, onLine) == Result::Ok);
-            assert(onLine.u == .25f && onLine.v == 0);
+            LIBERAFX_CHECK(lines.sample(0, Domain::Primitive, -1, (i + .5) / 400, .25, .75, onLine) == Result::Ok);
+            LIBERAFX_CHECK(onLine.u == .25f && onLine.v == 0);
             second += onLine.index == 1;
         }
-        assert(second == 300); // 3 of the 4 units of length
+        LIBERAFX_CHECK(second == 300); // 3 of the 4 units of length
         double position[3], color[4], normal[3];
-        assert(lines.sample(0, Domain::Primitive, 1, .1, .5, .9, onLine) == Result::Ok);
-        assert(lines.read(onLine, 0, position) == Result::Ok && position[0] == 1 && position[1] == 1.5);
-        assert(lines.read(onLine, 5, color) == Result::Ok && color[0] == .5);
-        assert(lines.read(onLine, 1, normal) == Result::Ok && normal[1] == 1);
+        LIBERAFX_CHECK(lines.sample(0, Domain::Primitive, 1, .1, .5, .9, onLine) == Result::Ok);
+        LIBERAFX_CHECK(lines.read(onLine, 0, position) == Result::Ok && position[0] == 1 && position[1] == 1.5);
+        LIBERAFX_CHECK(lines.read(onLine, 5, color) == Result::Ok && color[0] == .5);
+        LIBERAFX_CHECK(lines.read(onLine, 1, normal) == Result::Ok && normal[1] == 1);
         auto lineWords = std::vector<std::uint32_t>{};
         const PointSet* lineSets[] = {&lines};
         const auto lineBlock = packGpu(lineSets, 1, lineWords);
-        assert(lineWords[lineBlock + 1 + 11] == 1); // the lines flag
+        LIBERAFX_CHECK(lineWords[lineBlock + 1 + 11] == 1); // the lines flag
     }
     {
         // Skinned (#103 phase 5): a unit quad, left edge on bone 0, right edge on bone 1. Bone 1 lifts by 2 and
@@ -183,111 +180,111 @@ int main() {
             quad[i].tangent[0] = 1;
         }
         auto rest = PointSet{};
-        assert(rest.configure(view(quad, {0, 1, 2, 0, 2, 3})) == Result::Ok && !rest.skinned());
+        LIBERAFX_CHECK(rest.configure(view(quad, {0, 1, 2, 0, 2, 3})) == Result::Ok && !rest.skinned());
         const std::uint16_t bones[16] = {0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0};
         const float weights[16] = {1, 0, 0, 0, 2, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0}; // point 2 is half and half
         auto skinned = rest;
-        assert(skinned.setSkin(bones, weights, 0) == Result::InvalidArgument);
+        LIBERAFX_CHECK(skinned.setSkin(bones, weights, 0) == Result::InvalidArgument);
         const std::uint16_t outOfRange[16] = {2};
-        assert(skinned.setSkin(outOfRange, weights, 2) == Result::InvalidArgument);
-        assert(skinned.setSkin(bones, weights, 2) == Result::Ok && skinned.skinned() && skinned.boneCount() == 2);
-        assert(rest.geometry() != skinned.geometry() && !rest.skinned()); // copies share nothing they change
+        LIBERAFX_CHECK(skinned.setSkin(outOfRange, weights, 2) == Result::InvalidArgument);
+        LIBERAFX_CHECK(skinned.setSkin(bones, weights, 2) == Result::Ok && skinned.skinned() && skinned.boneCount() == 2);
+        LIBERAFX_CHECK(rest.geometry() != skinned.geometry() && !rest.skinned()); // copies share nothing they change
         // Bone groups: "Hand*" weighs each point by its skin weight on Hand_L (points 1: 1, 2: .5, 0 and 3: 0).
         auto named = rest;
-        assert(named.setSkin(bones, weights, 2, {"Root"}) == Result::InvalidArgument); // one name per bone
-        assert(named.setSkin(bones, weights, 2, {"Root", "Hand_L"}) == Result::Ok);
+        LIBERAFX_CHECK(named.setSkin(bones, weights, 2, {"Root"}) == Result::InvalidArgument); // one name per bone
+        LIBERAFX_CHECK(named.setSkin(bones, weights, 2, {"Root", "Hand_L"}) == Result::Ok);
         auto group = Weighting{kLbBoneWeight, 0, 0, 1, {"Hand*"}};
-        assert(skinned.weight(group) == Result::Ok && !skinned.weighted()); // no names yet: unweighted
-        assert(named.weight(Weighting{kLbBoneWeight, 0, 0, 1, {}}) == Result::InvalidArgument);
-        assert(named.weight(group) == Result::Ok && named.weighted());
+        LIBERAFX_CHECK(skinned.weight(group) == Result::Ok && !skinned.weighted()); // no names yet: unweighted
+        LIBERAFX_CHECK(named.weight(Weighting{kLbBoneWeight, 0, 0, 1, {}}) == Result::InvalidArgument);
+        LIBERAFX_CHECK(named.weight(group) == Result::Ok && named.weighted());
         auto onHand = 0;
         for (auto i = 0; i < 300; ++i) {
             auto at = Location{};
-            assert(named.sample(0, Domain::Point, -1, (i + .5) / 300, .3, .3, at) == Result::Ok && (at.index == 1 || at.index == 2));
+            LIBERAFX_CHECK(named.sample(0, Domain::Point, -1, (i + .5) / 300, .3, .3, at) == Result::Ok && (at.index == 1 || at.index == 2));
             onHand += at.index == 1;
         }
-        assert(onHand == 200);
-        assert(named.weight(Weighting{kLbBoneWeight, 0, 0, 1, {"Hand"}}) == Result::Ok); // exact names only: nobody, unweighted picks
+        LIBERAFX_CHECK(onHand == 200);
+        LIBERAFX_CHECK(named.weight(Weighting{kLbBoneWeight, 0, 0, 1, {"Hand"}}) == Result::Ok); // exact names only: nobody, unweighted picks
         // #101 material sections: triangle 0 (points 0 1 2) is "Body", triangle 1 (points 0 2 3) "Visor".
         {
             auto parts = rest;
-            assert(parts.sectionCount() == 1);
+            LIBERAFX_CHECK(parts.sectionCount() == 1);
             const std::uint32_t badFirst[2] = {1, 1};
-            assert(parts.setSections(badFirst, 2) == Result::InvalidArgument); // must start at 0
+            LIBERAFX_CHECK(parts.setSections(badFirst, 2) == Result::InvalidArgument); // must start at 0
             const std::uint32_t first[2] = {0, 1};
-            assert(parts.setSections(first, 2, {"Body", "Visor"}) == Result::Ok && parts.sectionCount() == 2);
-            assert(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {}}) == Result::InvalidArgument);
-            assert(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"Vis*"}}) == Result::Ok && parts.weighted());
-            assert(parts.pickCount(Domain::Primitive) == 1 && parts.pickCount(Domain::Point) == 3 && parts.count(Domain::Point) == 4);
+            LIBERAFX_CHECK(parts.setSections(first, 2, {"Body", "Visor"}) == Result::Ok && parts.sectionCount() == 2);
+            LIBERAFX_CHECK(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {}}) == Result::InvalidArgument);
+            LIBERAFX_CHECK(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"Vis*"}}) == Result::Ok && parts.weighted());
+            LIBERAFX_CHECK(parts.pickCount(Domain::Primitive) == 1 && parts.pickCount(Domain::Point) == 3 && parts.count(Domain::Point) == 4);
             for (auto i = 0; i < 50; ++i) {
                 auto at = Location{};
-                assert(parts.sample(0, Domain::Primitive, -1, (i + .5) / 50, .3, .3, at) == Result::Ok && at.index == 1);
-                assert(parts.sample(0, Domain::Point, -1, (i + .5) / 50, .3, .3, at) == Result::Ok && at.index != 1);
+                LIBERAFX_CHECK(parts.sample(0, Domain::Primitive, -1, (i + .5) / 50, .3, .3, at) == Result::Ok && at.index == 1);
+                LIBERAFX_CHECK(parts.sample(0, Domain::Point, -1, (i + .5) / 50, .3, .3, at) == Result::Ok && at.index != 1);
             }
             // Index picks count through the selected part: points 0, 2, 3 in order, wrapped.
             auto at = Location{};
             const std::uint32_t expected[4] = {0, 2, 3, 0};
             for (auto i = 0u; i < 4; ++i)
-                assert(parts.sample(0, Domain::Point, i, 0, 0, 0, at) == Result::Ok && at.index == expected[i]);
-            assert(parts.sample(0, Domain::Primitive, 5, 0, 0, 0, at) == Result::Ok && at.index == 1);
+                LIBERAFX_CHECK(parts.sample(0, Domain::Point, i, 0, 0, 0, at) == Result::Ok && at.index == expected[i]);
+            LIBERAFX_CHECK(parts.sample(0, Domain::Primitive, 5, 0, 0, 0, at) == Result::Ok && at.index == 1);
             // "#0" picks by number; an unsectioned set is one section 0.
-            assert(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"#0"}}) == Result::Ok && parts.pickCount(Domain::Primitive) == 1);
-            assert(parts.sample(0, Domain::Primitive, 0, 0, 0, 0, at) == Result::Ok && at.index == 0);
+            LIBERAFX_CHECK(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"#0"}}) == Result::Ok && parts.pickCount(Domain::Primitive) == 1);
+            LIBERAFX_CHECK(parts.sample(0, Domain::Primitive, 0, 0, 0, 0, at) == Result::Ok && at.index == 0);
             auto whole = rest;
-            assert(whole.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"#0"}}) == Result::Ok && whole.pickCount(Domain::Primitive) == 2);
+            LIBERAFX_CHECK(whole.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"#0"}}) == Result::Ok && whole.pickCount(Domain::Primitive) == 2);
             // The GPU block carries the pick lists (word 25): [point list, primitive list], each a count then indices.
-            assert(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"Visor"}}) == Result::Ok);
+            LIBERAFX_CHECK(parts.weight(Weighting{kLbSectionWeight, 0, 0, 1, {"Visor"}}) == Result::Ok);
             auto words = std::vector<std::uint32_t>{};
             const PointSet* packed[] = {&parts};
             const auto block = packGpu(packed, 1, words);
             const auto* header = &words[block + 1];
-            assert(header[25] != 0);
+            LIBERAFX_CHECK(header[25] != 0);
             const auto points = block + words[block + header[25]];
             const auto primitives = block + words[block + header[25] + 1];
-            assert(words[points] == 3 && words[points + 1] == 0 && words[points + 2] == 2 && words[points + 3] == 3);
-            assert(words[primitives] == 1 && words[primitives + 1] == 1);
+            LIBERAFX_CHECK(words[points] == 3 && words[points + 1] == 0 && words[points + 2] == 2 && words[points + 3] == 3);
+            LIBERAFX_CHECK(words[primitives] == 1 && words[primitives + 1] == 1);
             auto plain = std::vector<std::uint32_t>{};
             const PointSet* unweighted[] = {&rest};
-            assert(plain[packGpu(unweighted, 1, plain) + 1 + 25] == 0);
+            LIBERAFX_CHECK(plain[packGpu(unweighted, 1, plain) + 1 + 25] == 0);
         }
         double p[3];
-        assert(skinned.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && p[0] == 1 && p[1] == 0); // identity pose
+        LIBERAFX_CHECK(skinned.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && p[0] == 1 && p[1] == 0); // identity pose
         // Bone 1: rotate +90 about Z (x -> y, y -> -x), then translate by (0, 2, 0).
         const float pose[24] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0,
                                 0, -1, 0, 0, 1, 0, 0, 2, 0, 0, 1, 0};
-        assert(skinned.setPose(pose, 1) == Result::InvalidArgument);
+        LIBERAFX_CHECK(skinned.setPose(pose, 1) == Result::InvalidArgument);
         auto posed = skinned;
-        assert(posed.setPose(pose, 2) == Result::Ok && posed.geometry() == skinned.geometry());
-        assert(posed.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && std::abs(p[0]) < 1e-6 && p[1] == 3); // (1,0) -> (0,1) + 2
-        assert(posed.read({0, Domain::Point, 0, 0, 0}, 0, p) == Result::Ok && p[0] == 0 && p[1] == 0);            // bone 0 stays
-        assert(posed.read({0, Domain::Point, 2, 0, 0}, 0, p) == Result::Ok && std::abs(p[0] - .0) < 1e-6 && std::abs(p[1] - 2) < 1e-6);
+        LIBERAFX_CHECK(posed.setPose(pose, 2) == Result::Ok && posed.geometry() == skinned.geometry());
+        LIBERAFX_CHECK(posed.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && std::abs(p[0]) < 1e-6 && p[1] == 3); // (1,0) -> (0,1) + 2
+        LIBERAFX_CHECK(posed.read({0, Domain::Point, 0, 0, 0}, 0, p) == Result::Ok && p[0] == 0 && p[1] == 0);            // bone 0 stays
+        LIBERAFX_CHECK(posed.read({0, Domain::Point, 2, 0, 0}, 0, p) == Result::Ok && std::abs(p[0] - .0) < 1e-6 && std::abs(p[1] - 2) < 1e-6);
         // ^ point 2 (1,1): bone 0 keeps (1,1), bone 1 gives (-1,3); half each = (0,2).
         double t[4];
-        assert(posed.read({0, Domain::Point, 1, 0, 0}, 2, t) == Result::Ok && std::abs(t[0]) < 1e-6 && t[1] == 1 && t[3] == 0);
+        LIBERAFX_CHECK(posed.read({0, Domain::Point, 1, 0, 0}, 2, t) == Result::Ok && std::abs(t[0]) < 1e-6 && t[1] == 1 && t[3] == 0);
         // A triangle blends skinned corners: the middle of edge 0-1 is halfway between (0,0) and (0,3).
-        assert(posed.read({0, Domain::Primitive, 0, .5f, 0}, 0, p) == Result::Ok && std::abs(p[1] - 1.5) < 1e-6);
+        LIBERAFX_CHECK(posed.read({0, Domain::Primitive, 0, .5f, 0}, 0, p) == Result::Ok && std::abs(p[1] - 1.5) < 1e-6);
         auto skinWords = std::vector<std::uint32_t>{};
         const PointSet* sets[] = {&posed};
         const auto block = packGpu(sets, 1, skinWords);
         const auto* header = &skinWords[block + 1];
-        assert(header[11] == 2 && header[15] == 2);
-        assert(skinWords[block + header[12] + 2] == 1u && skinWords[block + header[12] + 4] == (1u | 0u << 16)); // point 1 on bone 1
+        LIBERAFX_CHECK(header[11] == 2 && header[15] == 2);
+        LIBERAFX_CHECK(skinWords[block + header[12] + 2] == 1u && skinWords[block + header[12] + 4] == (1u | 0u << 16)); // point 1 on bone 1
         float half;
         std::memcpy(&half, &skinWords[block + header[13] + 8], 4);
-        assert(half == .5f); // point 2 normalised
+        LIBERAFX_CHECK(half == .5f); // point 2 normalised
         float translateY;
         std::memcpy(&translateY, &skinWords[block + header[14] + 12 + 7], 4);
-        assert(translateY == 2);
+        LIBERAFX_CHECK(translateY == 2);
         // A new pose rewrites only the pose words.
         auto moved = posed;
         float lifted[24];
         std::memcpy(lifted, pose, sizeof(pose));
         lifted[12 + 7] = 5;
-        assert(moved.setPose(lifted, 2) == Result::Ok);
+        LIBERAFX_CHECK(moved.setPose(lifted, 2) == Result::Ok);
         moved.writeGpuPose(skinWords.data() + block + header[14]);
         std::memcpy(&translateY, &skinWords[block + header[14] + 12 + 7], 4);
-        assert(translateY == 5);
-        assert(posed.configure(view(quad, {0, 1, 2})) == Result::Ok && !posed.skinned()); // a new mesh clears the skin
+        LIBERAFX_CHECK(translateY == 5);
+        LIBERAFX_CHECK(posed.configure(view(quad, {0, 1, 2})) == Result::Ok && !posed.skinned()); // a new mesh clears the skin
     }
     {
         // Point Set Weight: a unit quad (0,1,2)+(0,2,3) whose points 0..3 are red 1, 1, 0, 0. Triangle 0 weighs
@@ -296,21 +293,21 @@ int main() {
         quad[1].position[0] = 1; quad[2].position[0] = 1; quad[2].position[2] = 1; quad[3].position[2] = 1;
         quad[0].color[0] = 1; quad[1].color[0] = 1;
         auto weighted = PointSet{};
-        assert(weighted.configure(view(quad, {0, 1, 2, 0, 2, 3})) == Result::Ok && !weighted.weighted());
-        assert(weighted.weight({5, 4, 0, 1}) == Result::InvalidArgument); // Color has 4 lanes
-        assert(weighted.weight({5, 0, 1, 0}) == Result::InvalidArgument); // high below low
-        assert(weighted.weight({5, 0, 0, 1}) == Result::Ok && weighted.weighted());
+        LIBERAFX_CHECK(weighted.configure(view(quad, {0, 1, 2, 0, 2, 3})) == Result::Ok && !weighted.weighted());
+        LIBERAFX_CHECK(weighted.weight({5, 4, 0, 1}) == Result::InvalidArgument); // Color has 4 lanes
+        LIBERAFX_CHECK(weighted.weight({5, 0, 1, 0}) == Result::InvalidArgument); // high below low
+        LIBERAFX_CHECK(weighted.weight({5, 0, 0, 1}) == Result::Ok && weighted.weighted());
         auto first = 0, total = 2000;
         for (auto i = 0; i < total; ++i) {
             auto at = Location{};
-            assert(weighted.sample(0, Domain::Point, -1, (i + .5) / total, .3, .3, at) == Result::Ok && at.index < 2);
-            assert(weighted.sample(0, Domain::Primitive, -1, (i + .5) / total, .3, .3, at) == Result::Ok);
+            LIBERAFX_CHECK(weighted.sample(0, Domain::Point, -1, (i + .5) / total, .3, .3, at) == Result::Ok && at.index < 2);
+            LIBERAFX_CHECK(weighted.sample(0, Domain::Primitive, -1, (i + .5) / total, .3, .3, at) == Result::Ok);
             first += at.index == 0;
         }
-        assert(std::abs(first - total * 2 / 3) <= 2);
+        LIBERAFX_CHECK(std::abs(first - total * 2 / 3) <= 2);
         auto at = Location{};
         // #101: an index counts only the points above weight 0 (0 and 1), wrapped: 3 -> the second one.
-        assert(weighted.sample(0, Domain::Point, 3, .5, .5, .5, at) == Result::Ok && at.index == 1);
+        LIBERAFX_CHECK(weighted.sample(0, Domain::Point, 3, .5, .5, .5, at) == Result::Ok && at.index == 1);
         // The GPU block carries the weighted area table and the point table.
         auto weightWords = std::vector<std::uint32_t>{};
         const PointSet* sets[] = {&weighted};
@@ -321,20 +318,20 @@ int main() {
         std::memcpy(&points, &header[17], 4);
         std::memcpy(&secondPoint, &weightWords[block + header[16] + 1], 4);
         std::memcpy(&thirdPoint, &weightWords[block + header[16] + 2], 4);
-        assert(std::abs(area - .5f) < 1e-6f && points == 2 && secondPoint == 2 && thirdPoint == 2);
+        LIBERAFX_CHECK(std::abs(area - .5f) < 1e-6f && points == 2 && secondPoint == 2 && thirdPoint == 2);
         // A mask: green >= .5 is nobody, so every pick falls back to unweighted.
-        assert(weighted.weight({5, 1, .5f, .5f}) == Result::Ok);
-        assert(weighted.sample(0, Domain::Point, -1, .99, .3, .3, at) == Result::Ok && at.index == 3);
+        LIBERAFX_CHECK(weighted.weight({5, 1, .5f, .5f}) == Result::Ok);
+        LIBERAFX_CHECK(weighted.sample(0, Domain::Point, -1, .99, .3, .3, at) == Result::Ok && at.index == 3);
         auto unweightedWords = std::vector<std::uint32_t>{};
         packGpu(sets, 1, unweightedWords);
-        assert(unweightedWords[block + 1 + 16] == 0);
+        LIBERAFX_CHECK(unweightedWords[block + 1 + 16] == 0);
         // A copy shares weights only over the same geometry; a new mesh drops them.
-        assert(weighted.weight({5, 0, .5f, .5f}) == Result::Ok);
+        LIBERAFX_CHECK(weighted.weight({5, 0, .5f, .5f}) == Result::Ok);
         auto copy = PointSet{weighted};
         auto other = PointSet{};
-        assert(other.configure(view(quad, {0, 1, 2})) == Result::Ok && !other.shareWeights(weighted));
-        assert(copy.shareWeights(weighted) && copy.weighted());
-        assert(copy.configure(view(quad, {0, 1, 2})) == Result::Ok && !copy.weighted());
+        LIBERAFX_CHECK(other.configure(view(quad, {0, 1, 2})) == Result::Ok && !other.shareWeights(weighted));
+        LIBERAFX_CHECK(copy.shareWeights(weighted) && copy.weighted());
+        LIBERAFX_CHECK(copy.configure(view(quad, {0, 1, 2})) == Result::Ok && !copy.weighted());
     }
     {
         // Morphs: one morph lifts point 1 by (0, 2, 0) and tilts its normal by (1, 0, 0). Weight 0 reads the rest,
@@ -343,19 +340,19 @@ int main() {
         quad[1].position[0] = 1; quad[2].position[2] = 1;
         for (auto& vertex : quad) vertex.normal[1] = 1;
         auto morphed = PointSet{};
-        assert(morphed.configure(view(quad, {0, 1, 2})) == Result::Ok && !morphed.animated());
+        LIBERAFX_CHECK(morphed.configure(view(quad, {0, 1, 2})) == Result::Ok && !morphed.animated());
         std::vector<float> deltas(3 * 6, 0.0f);
         deltas[1 * 6 + 1] = 2; deltas[1 * 6 + 3] = 1;
         const float half = .5f, two[2] = {1, 1};
-        assert(morphed.setMorphWeights(&half, 1) == Result::InvalidArgument); // no morphs yet
-        assert(morphed.setMorphs(deltas.data(), 0) == Result::InvalidArgument);
-        assert(morphed.setMorphs(deltas.data(), 1) == Result::Ok && morphed.morphCount() == 1 && morphed.animated());
+        LIBERAFX_CHECK(morphed.setMorphWeights(&half, 1) == Result::InvalidArgument); // no morphs yet
+        LIBERAFX_CHECK(morphed.setMorphs(deltas.data(), 0) == Result::InvalidArgument);
+        LIBERAFX_CHECK(morphed.setMorphs(deltas.data(), 1) == Result::Ok && morphed.morphCount() == 1 && morphed.animated());
         double p[3];
-        assert(morphed.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && p[1] == 0); // weights start at 0
-        assert(morphed.setMorphWeights(two, 2) == Result::InvalidArgument);
-        assert(morphed.setMorphWeights(&half, 1) == Result::Ok);
-        assert(morphed.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && p[0] == 1 && p[1] == 1);
-        assert(morphed.read({0, Domain::Point, 1, 0, 0}, 1, p) == Result::Ok && std::abs(p[0] - 1 / std::sqrt(5.0)) < 1e-6 && std::abs(p[1] - 2 / std::sqrt(5.0)) < 1e-6); // (.5, 1, 0) renormalised
+        LIBERAFX_CHECK(morphed.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && p[1] == 0); // weights start at 0
+        LIBERAFX_CHECK(morphed.setMorphWeights(two, 2) == Result::InvalidArgument);
+        LIBERAFX_CHECK(morphed.setMorphWeights(&half, 1) == Result::Ok);
+        LIBERAFX_CHECK(morphed.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && p[0] == 1 && p[1] == 1);
+        LIBERAFX_CHECK(morphed.read({0, Domain::Point, 1, 0, 0}, 1, p) == Result::Ok && std::abs(p[0] - 1 / std::sqrt(5.0)) < 1e-6 && std::abs(p[1] - 2 / std::sqrt(5.0)) < 1e-6); // (.5, 1, 0) renormalised
         // GPU: deltas, count and weights; a new weight rewrites only the weight words.
         auto morphWords = std::vector<std::uint32_t>{};
         const PointSet* sets[] = {&morphed};
@@ -364,20 +361,20 @@ int main() {
         float lift = 0, weight = 0;
         std::memcpy(&lift, &morphWords[block + header[18] + 1 * 6 + 1], 4);
         std::memcpy(&weight, &morphWords[block + header[20]], 4);
-        assert(header[19] == 1 && lift == 2 && weight == .5f);
+        LIBERAFX_CHECK(header[19] == 1 && lift == 2 && weight == .5f);
         const float full = 1;
         auto later = morphed;
-        assert(later.setMorphWeights(&full, 1) == Result::Ok && later.geometry() == morphed.geometry());
+        LIBERAFX_CHECK(later.setMorphWeights(&full, 1) == Result::Ok && later.geometry() == morphed.geometry());
         later.writeGpuMorphWeights(morphWords.data() + block + header[20]);
         std::memcpy(&weight, &morphWords[block + header[20]], 4);
-        assert(weight == 1);
+        LIBERAFX_CHECK(weight == 1);
         // Morph, then skin.
         const std::uint16_t bones[12] = {};
         const float weights[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0};
         const float shift[12] = {1, 0, 0, 10, 0, 1, 0, 0, 0, 0, 1, 0};
-        assert(later.setSkin(bones, weights, 1) == Result::Ok && later.morphCount() == 1 && later.setPose(shift, 1) == Result::Ok);
-        assert(later.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && p[0] == 11 && p[1] == 2);
-        assert(later.configure(view(quad, {0, 1, 2})) == Result::Ok && later.morphCount() == 0); // a new mesh clears the morphs
+        LIBERAFX_CHECK(later.setSkin(bones, weights, 1) == Result::Ok && later.morphCount() == 1 && later.setPose(shift, 1) == Result::Ok);
+        LIBERAFX_CHECK(later.read({0, Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && p[0] == 11 && p[1] == 2);
+        LIBERAFX_CHECK(later.configure(view(quad, {0, 1, 2})) == Result::Ok && later.morphCount() == 0); // a new mesh clears the morphs
     }
     {
         // #107 user columns: 4 floats a point; points read their value, triangles blend corners, a missing column
@@ -386,31 +383,31 @@ int main() {
         tri[1].position[0] = 1;
         tri[2].position[1] = 1;
         PointSet user;
-        assert(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(0));
-        assert(user.width(kLbUserColumnBase) == 4 && isUserColumn(kLbUserColumnBase + 15) && !isUserColumn(kLbUserColumnBase + 16));
+        LIBERAFX_CHECK(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(0));
+        LIBERAFX_CHECK(user.width(kLbUserColumnBase) == 4 && isUserColumn(kLbUserColumnBase + 15) && !isUserColumn(kLbUserColumnBase + 16));
         std::vector<std::vector<float>> columns(3);
         columns[2] = {1, 0, 0, 0, 3, 0, 0, 0, 5, 0, 0, 0};
-        assert(user.setUserColumns(std::vector<std::vector<float>>{{1, 2}}) == Result::InvalidArgument); // wrong length
-        assert(user.setUserColumns(columns) == Result::Ok && user.hasUserColumn(2) && !user.hasUserColumn(0));
+        LIBERAFX_CHECK(user.setUserColumns(std::vector<std::vector<float>>{{1, 2}}) == Result::InvalidArgument); // wrong length
+        LIBERAFX_CHECK(user.setUserColumns(columns) == Result::Ok && user.hasUserColumn(2) && !user.hasUserColumn(0));
         double lanes[4] = {9, 9, 9, 9};
-        assert(user.read({0, Domain::Point, 1, 0, 0}, kLbUserColumnBase + 2, lanes) == Result::Ok && lanes[0] == 3 && lanes[3] == 0);
-        assert(user.read({0, Domain::Primitive, 0, .5f, .25f}, kLbUserColumnBase + 2, lanes) == Result::Ok &&
+        LIBERAFX_CHECK(user.read({0, Domain::Point, 1, 0, 0}, kLbUserColumnBase + 2, lanes) == Result::Ok && lanes[0] == 3 && lanes[3] == 0);
+        LIBERAFX_CHECK(user.read({0, Domain::Primitive, 0, .5f, .25f}, kLbUserColumnBase + 2, lanes) == Result::Ok &&
             std::abs(lanes[0] - (1 * .25 + 3 * .5 + 5 * .25)) < 1e-6);
-        assert(user.read({0, Domain::Point, 1, 0, 0}, kLbUserColumnBase + 0, lanes) == Result::Ok && lanes[0] == 0); // missing
+        LIBERAFX_CHECK(user.read({0, Domain::Point, 1, 0, 0}, kLbUserColumnBase + 0, lanes) == Result::Ok && lanes[0] == 0); // missing
         const float rgba[12] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
-        assert(user.setColors(rgba, 3) == Result::Ok);
+        LIBERAFX_CHECK(user.setColors(rgba, 3) == Result::Ok);
         auto copy = PointSet{};
         copy = user;
         PointSet shared = copy;
-        assert(shared.shareColors(user) && shared.hasUserColumn(2));
+        LIBERAFX_CHECK(shared.shareColors(user) && shared.hasUserColumn(2));
         auto words = std::vector<std::uint32_t>{};
         const PointSet* sets[] = {&user};
         const auto block = packGpu(sets, 1, words);
         const auto* header = &words[block + 1];
-        assert(header[24] != 0 && words[block + header[24]] == 0 && words[block + header[24] + 2] != 0 && header[25] == 0);
+        LIBERAFX_CHECK(header[24] != 0 && words[block + header[24]] == 0 && words[block + header[24] + 2] != 0 && header[25] == 0);
         float third = 0;
         std::memcpy(&third, &words[block + words[block + header[24] + 2] + 2 * 4], 4);
-        assert(third == 5);
-        assert(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(2)); // a new mesh clears them
+        LIBERAFX_CHECK(third == 5);
+        LIBERAFX_CHECK(user.configure(view(tri, {0, 1, 2})) == Result::Ok && !user.hasUserColumn(2)); // a new mesh clears them
     }
 }

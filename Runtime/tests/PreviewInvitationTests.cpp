@@ -1,6 +1,6 @@
 #include "liberafx/host/LbPreviewConnectionInvitation.h"
 
-#include <cassert>
+#include "TestCheck.h"
 #include <string>
 
 int main()
@@ -12,25 +12,25 @@ int main()
 
     liberafx::host::PreviewConnectionInvitation invitation;
     std::string error;
-    assert(liberafx::host::parsePreviewConnectionInvitation(valid.data(), valid.size(), invitation, error));
-    assert(invitation.host == "127.0.0.1");
-    assert(invitation.port == 8766);
-    assert(error.empty());
+    LIBERAFX_CHECK(liberafx::host::parsePreviewConnectionInvitation(valid.data(), valid.size(), invitation, error));
+    LIBERAFX_CHECK(invitation.host == "127.0.0.1");
+    LIBERAFX_CHECK(invitation.port == 8766);
+    LIBERAFX_CHECK(error.empty());
 
     auto replaceFirst = [](std::string text, const std::string& from, const std::string& to) {
         const auto pos = text.find(from);
-        assert(pos != std::string::npos);
+        LIBERAFX_CHECK(pos != std::string::npos);
         text.replace(pos, from.size(), to);
         return text;
     };
 
     const std::string dns = replaceFirst(valid, "127.0.0.1", "preview.local");
-    assert(liberafx::host::parsePreviewConnectionInvitation(dns.data(), dns.size(), invitation, error));
-    assert(invitation.host == "preview.local");
+    LIBERAFX_CHECK(liberafx::host::parsePreviewConnectionInvitation(dns.data(), dns.size(), invitation, error));
+    LIBERAFX_CHECK(invitation.host == "preview.local");
 
     const std::string ipv6 = replaceFirst(valid, "127.0.0.1", "::1");
-    assert(liberafx::host::parsePreviewConnectionInvitation(ipv6.data(), ipv6.size(), invitation, error));
-    assert(invitation.host == "::1");
+    LIBERAFX_CHECK(liberafx::host::parsePreviewConnectionInvitation(ipv6.data(), ipv6.size(), invitation, error));
+    LIBERAFX_CHECK(invitation.host == "::1");
 
     const std::string invalidCases[] = {
         replaceFirst(valid, "\"version\":1", "\"version\":2"),
@@ -53,9 +53,9 @@ int main()
 
     for (const auto& invalid : invalidCases)
     {
-        assert(!liberafx::host::parsePreviewConnectionInvitation(invalid.data(), invalid.size(), invitation, error));
-        assert(invitation.host == "::1");
-        assert(!error.empty());
+        LIBERAFX_CHECK(!liberafx::host::parsePreviewConnectionInvitation(invalid.data(), invalid.size(), invitation, error));
+        LIBERAFX_CHECK(invitation.host == "::1");
+        LIBERAFX_CHECK(!error.empty());
     }
 
     return 0;

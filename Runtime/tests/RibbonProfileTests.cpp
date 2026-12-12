@@ -4,10 +4,7 @@
 #include <cfloat>
 #include <limits>
 #include <vector>
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <cassert>
+#include "TestCheck.h"
 
 namespace {
 using namespace liberafx;
@@ -29,25 +26,25 @@ void linearDistanceAndBranches()
     auto written = std::size_t{};
     auto diagnostic = RibbonProfileDiagnostic{};
     auto options = RibbonProfileSampling{1, .25, 0};
-    assert(prepareRibbonProfile(points.data(), points.size(), {keys.data(), keys.size()},
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), {keys.data(), keys.size()},
         options, output.data(), output.size(), written, diagnostic) == Result::Ok);
     // Distances, not node indices: first edge contributes 1/4 of the path.
-    assert(written == 5 && output[1].x == 1 && output[4].x == 4);
-    assert(close(output[0].width, 2) && close(output[1].width, 6));
-    assert(close(output[2].x, 2) && close(output[2].width, (4.0 + 4.0 / 3.0) * 2));
-    assert(close(output[2].r, 2.0 / 3.0) && close(output[4].width, 24));
+    LIBERAFX_CHECK(written == 5 && output[1].x == 1 && output[4].x == 4);
+    LIBERAFX_CHECK(close(output[0].width, 2) && close(output[1].width, 6));
+    LIBERAFX_CHECK(close(output[2].x, 2) && close(output[2].width, (4.0 + 4.0 / 3.0) * 2));
+    LIBERAFX_CHECK(close(output[2].r, 2.0 / 3.0) && close(output[4].width, 24));
 
     // Two branch paths are prepared independently, including shared junction.
     auto branch = std::array<LiberaRibbonPoint, 2>{points[1], point(7, 2)};
-    assert(prepareRibbonProfile(branch.data(), branch.size(), {keys.data(), keys.size()},
+    LIBERAFX_CHECK(prepareRibbonProfile(branch.data(), branch.size(), {keys.data(), keys.size()},
         options, output.data(), output.size(), written, diagnostic) == Result::Ok);
-    assert(written == 5 && close(output[0].width, 4) && close(output[4].width, 6));
+    LIBERAFX_CHECK(written == 5 && close(output[0].width, 4) && close(output[4].width, 6));
     auto earlier = output;
     options.effectTime = 27.5;
-    assert(prepareRibbonProfile(branch.data(), branch.size(), {keys.data(), keys.size()},
+    LIBERAFX_CHECK(prepareRibbonProfile(branch.data(), branch.size(), {keys.data(), keys.size()},
         options, output.data(), output.size(), written, diagnostic) == Result::Ok);
     for (auto i = std::size_t{}; i < written; ++i)
-        assert(output[i].width == earlier[i].width); // static, not propagation
+        LIBERAFX_CHECK(output[i].width == earlier[i].width); // static, not propagation
 }
 
 void explicitWidthWave()
@@ -62,59 +59,59 @@ void explicitWidthWave()
     auto frozen = output;
     auto written = std::size_t{};
     auto diagnostic = RibbonProfileDiagnostic{};
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
         output.data(), output.size(), written, diagnostic) == Result::Ok && written == 17);
-    assert(close(output[0].width, 4) && close(output[4].width, 8) &&
+    LIBERAFX_CHECK(close(output[0].width, 4) && close(output[4].width, 8) &&
         close(output[12].width, 0));
     frozen = output;
     sampling.effectTime = .25;
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
         output.data(), output.size(), written, diagnostic) == Result::Ok);
-    assert(close(output[0].width, 0) && close(output[4].width, 4));
+    LIBERAFX_CHECK(close(output[0].width, 0) && close(output[4].width, 4));
     for (auto index = std::size_t{}; index < written; ++index)
     {
-        assert(output[index].x == frozen[index].x && output[index].y == frozen[index].y &&
+        LIBERAFX_CHECK(output[index].x == frozen[index].x && output[index].y == frozen[index].y &&
             output[index].z == frozen[index].z && output[index].r == frozen[index].r &&
             output[index].a == frozen[index].a);
     }
     sampling.effectTime = 0;
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
         output.data(), output.size(), written, diagnostic) == Result::Ok &&
         output[4].width == frozen[4].width); // Same scope time, not accumulated tick phase.
     sampling.effectTime = (std::numeric_limits<double>::max)();
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
         output.data(), output.size(), written, diagnostic) == Result::Ok);
     for (auto index = std::size_t{}; index < written; ++index)
     {
-        assert(std::isfinite(output[index].width) && output[index].width >= 0);
+        LIBERAFX_CHECK(std::isfinite(output[index].width) && output[index].width >= 0);
     }
     auto staticOutput = output;
     sampling.effectTime = 0;
     wave.amplitude = 0;
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, sampling,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, sampling,
         staticOutput.data(), staticOutput.size(), written, diagnostic) == Result::Ok);
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
         output.data(), output.size(), written, diagnostic) == Result::Ok);
     for (auto index = std::size_t{}; index < written; ++index)
     {
-        assert(output[index].width == staticOutput[index].width);
+        LIBERAFX_CHECK(output[index].width == staticOutput[index].width);
     }
     wave.amplitude = 1.01;
     output[0].x = 99;
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
         output.data(), output.size(), written, diagnostic) == Result::InvalidArgument &&
         written == 0 && output[0].x == 99);
     wave.amplitude = std::numeric_limits<double>::quiet_NaN();
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
         output.data(), output.size(), written, diagnostic) == Result::NonFinite && written == 0);
     for (auto invalid : {RibbonWidthWave{1, 2.01, 0, 0}, RibbonWidthWave{1, -0.01, 0, 0},
             RibbonWidthWave{1, 1, 10.01, 0}, RibbonWidthWave{1, 1, -10.01, 0},
             RibbonWidthWave{1, 1, 0, 1.01}, RibbonWidthWave{1, 1, 0, -.01}})
     {
-        assert(validateRibbonWidthWave(invalid) == Result::InvalidArgument);
+        LIBERAFX_CHECK(validateRibbonWidthWave(invalid) == Result::InvalidArgument);
     }
     wave = {1, 1, 1, 0};
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, sampling, wave,
         output.data(), 16, written, diagnostic) == Result::InsufficientWork &&
         written == 17 && output[0].x == 99);
 }
@@ -135,11 +132,11 @@ void curveInterpolation()
         return prepareRibbonProfile(points.data(), points.size(), {keys.data(), keys.size()},
             options, output.data(), output.size(), written, diagnostic);
     };
-    assert(run() == Result::Ok && written == 5);
-    assert(output[1].width == 1 && output[2].width == 3 && output[3].width == 4);
+    LIBERAFX_CHECK(run() == Result::Ok && written == 5);
+    LIBERAFX_CHECK(output[1].width == 1 && output[2].width == 3 && output[3].width == 4);
     keys[0].distance = .25;
     keys[2].distance = .75;
-    assert(run() == Result::Ok && output[0].width == 1 && output[4].width == 5);
+    LIBERAFX_CHECK(run() == Result::Ok && output[0].width == 1 && output[4].width == 5);
 
     // Editor's default-weight Hermite and weighted Bezier values at t=.5.
     keys[0] = {}; keys[1] = {};
@@ -147,29 +144,29 @@ void curveInterpolation()
     keys[0].interpolation = RibbonProfileInterpolation::Cubic;
     keys[1].distance = 1; keys[1].value = 2; keys[1].inSlope = -1;
     auto profile = RibbonProfile{keys.data(), 2};
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, options,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, options,
         output.data(), output.size(), written, diagnostic) == Result::Ok);
-    assert(close(output[2].width, 2));
+    LIBERAFX_CHECK(close(output[2].width, 2));
     keys[0].outWeight = .2; keys[1].inWeight = .2;
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, options,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, options,
         output.data(), output.size(), written, diagnostic) == Result::Ok);
-    assert(close(output[2].width, 1.8));
+    LIBERAFX_CHECK(close(output[2].width, 1.8));
     // At u=.25, weighted Bezier x=.184375 and y=1.465625; this
     // asymmetrical case also exercises inversion instead of the midpoint.
     keys[1].inWeight = .4;
     auto asymmetric = std::array<LiberaRibbonPoint, 3>{
         point(0, 1), point(.184375f, 1), point(1, 1)};
     auto coarse = RibbonProfileSampling{1, 1, 0};
-    assert(prepareRibbonProfile(asymmetric.data(), asymmetric.size(), profile, coarse,
+    LIBERAFX_CHECK(prepareRibbonProfile(asymmetric.data(), asymmetric.size(), profile, coarse,
         output.data(), output.size(), written, diagnostic) == Result::Ok);
-    assert(written == 3 && close(output[1].width, 1.465625));
+    LIBERAFX_CHECK(written == 3 && close(output[1].width, 1.465625));
     // Nonnegative endpoints may overshoot below zero: clamp only the multiplier.
     keys[0].value = keys[1].value = 1;
     keys[0].outWeight = keys[1].inWeight = 1.0 / 3.0;
     keys[0].outSlope = -10; keys[1].inSlope = 10;
-    assert(prepareRibbonProfile(points.data(), points.size(), profile, options,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), profile, options,
         output.data(), output.size(), written, diagnostic) == Result::Ok);
-    assert(output[2].width == 0 && output[0].width == 1 && output[4].width == 1);
+    LIBERAFX_CHECK(output[2].width == 0 && output[0].width == 1 && output[4].width == 1);
 }
 
 void constantInternalKeyBoundary()
@@ -189,10 +186,10 @@ void constantInternalKeyBoundary()
     {
         auto points = std::array<LiberaRibbonPoint, 3>{
             point(0, 1), point(sample, 1), point(1, 1)};
-        assert(prepareRibbonProfile(points.data(), points.size(), {keys.data(), keys.size()},
+        LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), {keys.data(), keys.size()},
             {1, 1, 0}, output.data(), output.size(), written, diagnostic) == Result::Ok);
-        assert(written == 3 && output[0].width == 1 && output[2].width == 5);
-        assert(output[1].width == (sample < .5f ? 1 : 3));
+        LIBERAFX_CHECK(written == 3 && output[0].width == 1 && output[2].width == 5);
+        LIBERAFX_CHECK(output[1].width == (sample < .5f ? 1 : 3));
     }
 }
 
@@ -214,16 +211,16 @@ void invalidInputsAndThresholds()
     auto invalid = [&](RibbonProfile p, RibbonProfileSampling s, Result expected,
         RibbonProfileDiagnostic expectedDiagnostic = RibbonProfileDiagnostic::None) {
         output[0].x = 123;
-        assert(run(points.data(), points.size(), p, s, output.data(), output.size()) == expected);
-        assert(written == 0 && diagnostic == expectedDiagnostic && output[0].x == 123);
+        LIBERAFX_CHECK(run(points.data(), points.size(), p, s, output.data(), output.size()) == expected);
+        LIBERAFX_CHECK(written == 0 && diagnostic == expectedDiagnostic && output[0].x == 123);
     };
 
-    assert(run(nullptr, 2, profile, sampling, output.data(), output.size()) == Result::InvalidArgument && written == 0);
-    assert(run(points.data(), 1, profile, sampling, output.data(), output.size()) == Result::InvalidArgument && written == 0);
-    assert(run(points.data(), LIBERA_RIBBON_MAX_POINTS + 1, profile, sampling,
+    LIBERAFX_CHECK(run(nullptr, 2, profile, sampling, output.data(), output.size()) == Result::InvalidArgument && written == 0);
+    LIBERAFX_CHECK(run(points.data(), 1, profile, sampling, output.data(), output.size()) == Result::InvalidArgument && written == 0);
+    LIBERAFX_CHECK(run(points.data(), LIBERA_RIBBON_MAX_POINTS + 1, profile, sampling,
         output.data(), output.size()) == Result::InvalidArgument &&
         diagnostic == RibbonProfileDiagnostic::TooManyPoints && written == 0);
-    assert(run(points.data(), points.size(), profile, sampling, nullptr, 1) == Result::InvalidArgument && written == 0);
+    LIBERAFX_CHECK(run(points.data(), points.size(), profile, sampling, nullptr, 1) == Result::InvalidArgument && written == 0);
     invalid({}, sampling, Result::InvalidArgument, RibbonProfileDiagnostic::Curve);
     invalid({&key, 10001}, sampling, Result::InvalidArgument, RibbonProfileDiagnostic::Curve);
 
@@ -259,7 +256,7 @@ void invalidInputsAndThresholds()
     invalid(profile, sampling, Result::InvalidArgument, RibbonProfileDiagnostic::Curve);
     key.interpolation = RibbonProfileInterpolation::Cubic;
     key.value = 1000000;
-    assert(run(points.data(), points.size(), profile, sampling, output.data(), output.size()) ==
+    LIBERAFX_CHECK(run(points.data(), points.size(), profile, sampling, output.data(), output.size()) ==
         Result::Ok && written == 2 && output[0].width == 1000000);
 
     key.value = 1;
@@ -269,8 +266,8 @@ void invalidInputsAndThresholds()
     points[1].x = std::nextafter(1e-6f, 0.0f);
     invalid(profile, sampling, Result::InvalidArgument, RibbonProfileDiagnostic::CollapsedPosition);
     points[1].x = std::nextafter(1e-6f, std::numeric_limits<float>::infinity());
-    assert(static_cast<double>(points[1].x) > 1e-6);
-    assert(run(points.data(), points.size(), profile, sampling, output.data(), output.size()) ==
+    LIBERAFX_CHECK(static_cast<double>(points[1].x) > 1e-6);
+    LIBERAFX_CHECK(run(points.data(), points.size(), profile, sampling, output.data(), output.size()) ==
         Result::Ok && written == 2);
 }
 
@@ -290,38 +287,38 @@ void narrowProfileAndBoundaries()
         return prepareRibbonProfile(points.data(), points.size(), {keys.data(), keys.size()},
             options, out, capacity, written, diagnostic);
     };
-    assert(run(output.data(), output.size()) == Result::Ok && written == 101);
-    assert(output[10].width == 0 && close(output[11].width, 2) && output[12].width == 0);
+    LIBERAFX_CHECK(run(output.data(), output.size()) == Result::Ok && written == 101);
+    LIBERAFX_CHECK(output[10].width == 0 && close(output[11].width, 2) && output[12].width == 0);
     output[0].x = 123;
-    assert(run(output.data(), 100) == Result::InsufficientWork && written == 101 && output[0].x == 123);
-    assert(run(nullptr, 0) == Result::InsufficientWork && written == 101);
+    LIBERAFX_CHECK(run(output.data(), 100) == Result::InsufficientWork && written == 101 && output[0].x == 123);
+    LIBERAFX_CHECK(run(nullptr, 0) == Result::InsufficientWork && written == 101);
     options.maxNormalizedStep = 1;
-    assert(run(points.data(), points.size()) == Result::InvalidArgument && written == 0);
-    assert(run(reinterpret_cast<LiberaRibbonPoint*>(keys.data()), 1) == Result::InvalidArgument &&
+    LIBERAFX_CHECK(run(points.data(), points.size()) == Result::InvalidArgument && written == 0);
+    LIBERAFX_CHECK(run(reinterpret_cast<LiberaRibbonPoint*>(keys.data()), 1) == Result::InvalidArgument &&
         written == 0);
     options.minimumSegmentsPerEdge = 4096;
-    assert(run(output.data(), output.size()) == Result::InvalidArgument &&
+    LIBERAFX_CHECK(run(output.data(), output.size()) == Result::InvalidArgument &&
         diagnostic == RibbonProfileDiagnostic::TooManyPoints && written == 0);
     options.minimumSegmentsPerEdge = 1;
     keys[2].distance = keys[1].distance;
-    assert(run(output.data(), output.size()) == Result::InvalidArgument && diagnostic == RibbonProfileDiagnostic::Curve);
+    LIBERAFX_CHECK(run(output.data(), output.size()) == Result::InvalidArgument && diagnostic == RibbonProfileDiagnostic::Curve);
     keys[2].distance = .11; keys[2].value = -1;
-    assert(run(output.data(), output.size()) == Result::InvalidArgument && diagnostic == RibbonProfileDiagnostic::Curve);
+    LIBERAFX_CHECK(run(output.data(), output.size()) == Result::InvalidArgument && diagnostic == RibbonProfileDiagnostic::Curve);
     keys[2].value = std::numeric_limits<double>::quiet_NaN();
-    assert(run(output.data(), output.size()) == Result::NonFinite && diagnostic == RibbonProfileDiagnostic::Curve);
+    LIBERAFX_CHECK(run(output.data(), output.size()) == Result::NonFinite && diagnostic == RibbonProfileDiagnostic::Curve);
     keys[2].value = 1;
     points[0].width = -1;
-    assert(run(output.data(), output.size()) == Result::InvalidArgument && diagnostic == RibbonProfileDiagnostic::Point);
+    LIBERAFX_CHECK(run(output.data(), output.size()) == Result::InvalidArgument && diagnostic == RibbonProfileDiagnostic::Point);
     points[0].width = 2; points[1].x = 0;
-    assert(run(output.data(), output.size()) == Result::InvalidArgument &&
+    LIBERAFX_CHECK(run(output.data(), output.size()) == Result::InvalidArgument &&
         diagnostic == RibbonProfileDiagnostic::CollapsedPosition);
     points[1].x = 1;
     options.effectTime = std::numeric_limits<double>::infinity();
-    assert(run(output.data(), output.size()) == Result::NonFinite);
+    LIBERAFX_CHECK(run(output.data(), output.size()) == Result::NonFinite);
     options.effectTime = 0;
     options.minimumSegmentsPerEdge = 2;
     points[0].x = 16777216; points[1].x = 16777218;
-    assert(run(output.data(), output.size()) == Result::InvalidArgument &&
+    LIBERAFX_CHECK(run(output.data(), output.size()) == Result::InvalidArgument &&
         diagnostic == RibbonProfileDiagnostic::CollapsedPosition);
 }
 
@@ -333,18 +330,18 @@ void limitsAndOverflow()
     auto output = std::vector<LiberaRibbonPoint>(4096);
     auto written = std::size_t{};
     auto diagnostic = RibbonProfileDiagnostic{};
-    assert(prepareRibbonProfile(points.data(), points.size(), {&key, 1}, options,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), {&key, 1}, options,
         output.data(), output.size(), written, diagnostic) == Result::Ok && written == 4096);
     points[0].width = points[1].width = FLT_MAX;
     key.value = 2;
     output[0].x = 123;
-    assert(prepareRibbonProfile(points.data(), points.size(), {&key, 1}, options,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), {&key, 1}, options,
         output.data(), output.size(), written, diagnostic) == Result::ArithmeticOverflow &&
         diagnostic == RibbonProfileDiagnostic::Sample && written == 0 && output[0].x == 123);
     key.value = 1;
     points[0].width = 0;
     options.minimumSegmentsPerEdge = 1;
-    assert(prepareRibbonProfile(points.data(), points.size(), {&key, 1}, options,
+    LIBERAFX_CHECK(prepareRibbonProfile(points.data(), points.size(), {&key, 1}, options,
         output.data(), output.size(), written, diagnostic) == Result::Ok && output[0].width == 0);
 }
 }

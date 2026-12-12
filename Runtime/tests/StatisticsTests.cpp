@@ -4,12 +4,9 @@
 #include "ProgramFixture.h"
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbStatistics.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
 #include <algorithm>
 #include <array>
-#include <cassert>
+#include "TestCheck.h"
 #include <cstring>
 #include <memory>
 #include <set>
@@ -25,24 +22,24 @@ void registry()
     auto classes = std::array<int, 3>{};
     for (const auto& entry : limits::kLbLimits)
     {
-        assert(entry.id && *entry.id && ids.insert(entry.id).second);
-        assert(entry.title && *entry.title && entry.value && *entry.value);
+        LIBERAFX_CHECK(entry.id && *entry.id && ids.insert(entry.id).second);
+        LIBERAFX_CHECK(entry.title && *entry.title && entry.value && *entry.value);
         ++classes[static_cast<int>(entry.limitClass)];
-        assert(findLimit(entry.id) == &entry);
+        LIBERAFX_CHECK(findLimit(entry.id) == &entry);
     }
     // Every class has entries: temporary limits, guards for missing features and real constraints.
-    assert(classes[0] > 0 && classes[1] > 0 && classes[2] > 0);
-    assert(findLimit("no-such-limit") == nullptr && findLimit(nullptr) == nullptr);
-    assert(std::strcmp(limitClassName(limits::LimitClass::Constraint), "real constraint") == 0);
+    LIBERAFX_CHECK(classes[0] > 0 && classes[1] > 0 && classes[2] > 0);
+    LIBERAFX_CHECK(findLimit("no-such-limit") == nullptr && findLimit(nullptr) == nullptr);
+    LIBERAFX_CHECK(std::strcmp(limitClassName(limits::LimitClass::Constraint), "real constraint") == 0);
     for (const auto& counter : limits::kLbCounters)
     {
-        assert(counter.id && *counter.id && counter.kind && counter.limit);
-        assert(!*counter.limit || findLimit(counter.limit));
+        LIBERAFX_CHECK(counter.id && *counter.id && counter.kind && counter.limit);
+        LIBERAFX_CHECK(!*counter.limit || findLimit(counter.limit));
     }
-    assert(std::strcmp(counterEntry(StatisticsCounter::CpuSpawns).limit, "cpu-particle-capacity") == 0);
-    assert(std::strcmp(counterEntry(StatisticsCounter::ParticleFieldTruncations).limit, "particle-field-points") == 0);
-    assert(counterEntry(StatisticsCounter::FluidDrops).engine && counterEntry(StatisticsCounter::VisibilitySkips).engine);
-    assert(!counterEntry(StatisticsCounter::CpuSpawns).engine);
+    LIBERAFX_CHECK(std::strcmp(counterEntry(StatisticsCounter::CpuSpawns).limit, "cpu-particle-capacity") == 0);
+    LIBERAFX_CHECK(std::strcmp(counterEntry(StatisticsCounter::ParticleFieldTruncations).limit, "particle-field-points") == 0);
+    LIBERAFX_CHECK(counterEntry(StatisticsCounter::FluidDrops).engine && counterEntry(StatisticsCounter::VisibilitySkips).engine);
+    LIBERAFX_CHECK(!counterEntry(StatisticsCounter::CpuSpawns).engine);
 }
 
 // A Time node and the host clock nodes: a host without CPU particles (the CoordinateTimeTests package).
@@ -71,34 +68,34 @@ auto timeOnly() -> SpawnablePackage
 void hostStatistics()
 {
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(timeOnly(), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHost::create(timeOnly(), {}, host) == Result::Ok);
     auto stats = EffectStatistics{};
     auto systems = std::vector<SystemStatistics>{{}};
-    assert(host->statistics(stats, &systems) == Result::Ok);
-    assert(stats.advanceCount == 0 && stats.cpuParticles == 0 && systems.empty());
-    for (auto frame = 0; frame < 3; ++frame) assert(host->advance(frame / 60.0, 1 / 60.0) == Result::Ok);
-    assert(host->statistics(stats) == Result::Ok);
-    assert(stats.advanceCount == 3 && stats.advanceMaxNs >= stats.advanceLastNs && stats.advanceTotalNs >= stats.advanceMaxNs);
+    LIBERAFX_CHECK(host->statistics(stats, &systems) == Result::Ok);
+    LIBERAFX_CHECK(stats.advanceCount == 0 && stats.cpuParticles == 0 && systems.empty());
+    for (auto frame = 0; frame < 3; ++frame) LIBERAFX_CHECK(host->advance(frame / 60.0, 1 / 60.0) == Result::Ok);
+    LIBERAFX_CHECK(host->statistics(stats) == Result::Ok);
+    LIBERAFX_CHECK(stats.advanceCount == 3 && stats.advanceMaxNs >= stats.advanceLastNs && stats.advanceTotalNs >= stats.advanceMaxNs);
 
     // The engine's report replaces the previous one; engine counters add up; runtime counters cannot be faked.
     auto report = EngineStatistics{};
     report.gpuCapacity = 4096; report.gpuBytes = 1 << 20; report.vertices = 400; report.gpuTimeNs = 12000; report.instances = 9;
     report.gpuTimeValid = true;
     host->reportEngineStatistics(report);
-    assert(host->addEngineCount(StatisticsCounter::FluidDrops, 2) == Result::Ok);
-    assert(host->addEngineCount(StatisticsCounter::VisibilitySkips, 5) == Result::Ok);
-    assert(host->addEngineCount(StatisticsCounter::VisibilitySkips, 1) == Result::Ok);
-    assert(host->addEngineCount(StatisticsCounter::CpuSpawns, 1) == Result::InvalidArgument);
-    assert(host->addEngineCount(StatisticsCounter::Count, 1) == Result::InvalidArgument);
-    assert(host->statistics(stats) == Result::Ok);
-    assert(stats.engine.gpuCapacity == 4096 && stats.engine.vertices == 400 && stats.engine.instances == 9 && stats.engine.gpuTimeValid);
-    assert(stats.counters[static_cast<std::size_t>(StatisticsCounter::FluidDrops)] == 2);
-    assert(stats.counters[static_cast<std::size_t>(StatisticsCounter::VisibilitySkips)] == 6);
-    assert(stats.counters[static_cast<std::size_t>(StatisticsCounter::CpuSpawns)] == 0);
+    LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::FluidDrops, 2) == Result::Ok);
+    LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::VisibilitySkips, 5) == Result::Ok);
+    LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::VisibilitySkips, 1) == Result::Ok);
+    LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::CpuSpawns, 1) == Result::InvalidArgument);
+    LIBERAFX_CHECK(host->addEngineCount(StatisticsCounter::Count, 1) == Result::InvalidArgument);
+    LIBERAFX_CHECK(host->statistics(stats) == Result::Ok);
+    LIBERAFX_CHECK(stats.engine.gpuCapacity == 4096 && stats.engine.vertices == 400 && stats.engine.instances == 9 && stats.engine.gpuTimeValid);
+    LIBERAFX_CHECK(stats.counters[static_cast<std::size_t>(StatisticsCounter::FluidDrops)] == 2);
+    LIBERAFX_CHECK(stats.counters[static_cast<std::size_t>(StatisticsCounter::VisibilitySkips)] == 6);
+    LIBERAFX_CHECK(stats.counters[static_cast<std::size_t>(StatisticsCounter::CpuSpawns)] == 0);
     report = {};
     report.vertices = 8;
     host->reportEngineStatistics(report);
-    assert(host->statistics(stats) == Result::Ok && stats.engine.vertices == 8 && stats.engine.gpuCapacity == 0);
+    LIBERAFX_CHECK(host->statistics(stats) == Result::Ok && stats.engine.vertices == 8 && stats.engine.gpuCapacity == 0);
 }
 } // namespace
 

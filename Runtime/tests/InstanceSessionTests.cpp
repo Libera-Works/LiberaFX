@@ -1,11 +1,8 @@
 #include "ProgramFixture.h"
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbInstanceSession.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
 #include <array>
-#include <cassert>
+#include "TestCheck.h"
 #include <chrono>
 #include <cstring>
 #include <thread>
@@ -16,20 +13,20 @@ using namespace liberafx;
 using Clock = std::chrono::steady_clock;
 void waitUntil(Clock::time_point deadline)
 {
-    assert(Clock::now() < deadline); // A regression must fail, not hang indefinitely.
+    LIBERAFX_CHECK(Clock::now() < deadline); // A regression must fail, not hang indefinitely.
     std::this_thread::yield();
 }
 
 auto perform(InstanceSession& session, InstanceRequest request) -> InstanceCompletion
 {
     auto ticket = RequestId{};
-    assert(session.submit(request, ticket) == Result::Ok);
+    LIBERAFX_CHECK(session.submit(request, ticket) == Result::Ok);
     auto completion = InstanceCompletion{};
-    assert(session.takeCompletion(ticket, completion) == Result::NotReady);
+    LIBERAFX_CHECK(session.takeCompletion(ticket, completion) == Result::NotReady);
     auto processed = std::size_t{};
-    assert(session.process(1, processed) == Result::Ok && processed == 1);
-    assert(session.takeCompletion(ticket, completion) == Result::Ok);
-    assert(session.takeCompletion(ticket, completion) == Result::InvalidHandle);
+    LIBERAFX_CHECK(session.process(1, processed) == Result::Ok && processed == 1);
+    LIBERAFX_CHECK(session.takeCompletion(ticket, completion) == Result::Ok);
+    LIBERAFX_CHECK(session.takeCompletion(ticket, completion) == Result::InvalidHandle);
     return completion;
 }
 
@@ -57,14 +54,14 @@ void nativeTransactions()
     secondBytes = runtime_test_fixture::promoteSimpleProgram(secondBytes);
     failureBytes = runtime_test_fixture::promoteSimpleProgram(failureBytes);
     auto firstProgram = Program{}, secondProgram = Program{}, failureProgram = Program{};
-    assert(Program::load(firstBytes.data(), firstBytes.size(), firstProgram) == Result::Ok);
-    assert(Program::load(secondBytes.data(), secondBytes.size(), secondProgram) == Result::Ok);
-    assert(Program::load(failureBytes.data(), failureBytes.size(), failureProgram) == Result::Ok);
+    LIBERAFX_CHECK(Program::load(firstBytes.data(), firstBytes.size(), firstProgram) == Result::Ok);
+    LIBERAFX_CHECK(Program::load(secondBytes.data(), secondBytes.size(), secondProgram) == Result::Ok);
+    LIBERAFX_CHECK(Program::load(failureBytes.data(), failureBytes.size(), failureProgram) == Result::Ok);
     alignas(16) auto firstWork = std::array<double, 128>{}, secondWork = std::array<double, 128>{};
     alignas(16) auto firstDefaults = std::array<double, 128>{}, secondDefaults = std::array<double, 128>{};
     alignas(16) auto failureWork = std::array<double, 128>{}, failureDefaults = std::array<double, 128>{};
     auto duration = Lifetime{};
-    assert(Lifetime::finite(2, duration) == Result::Ok);
+    LIBERAFX_CHECK(Lifetime::finite(2, duration) == Result::Ok);
     auto first = LifecycleSessionEffect(firstProgram, firstWork.data(), firstWork.size(),
         firstDefaults.data(), firstDefaults.size(), duration);
     auto second = LifecycleSessionEffect(secondProgram, secondWork.data(), secondWork.size(),
@@ -78,50 +75,50 @@ void nativeTransactions()
     auto queue = std::array<InstanceRequestStorage, 4>{};
     auto session = InstanceSession({123, 456}, slots.data(), slots.size(), queue.data(), queue.size());
     auto created = perform(session, {InstanceRequestKind::Create, {}, &first});
-    assert(created.result == Result::Ok && !created.returnedEffect);
+    LIBERAFX_CHECK(created.result == Result::Ok && !created.returnedEffect);
     auto id = created.instance;
     auto value = std::array<double, 4>{};
     auto width = std::uint8_t{};
     auto read = [&]() {
-        assert(session.read(id, runtime_test_fixture::nodeIdAt(firstBytes, 0), value.data(), width) == Result::Ok);
-        assert(width == 1);
+        LIBERAFX_CHECK(session.read(id, runtime_test_fixture::nodeIdAt(firstBytes, 0), value.data(), width) == Result::Ok);
+        LIBERAFX_CHECK(width == 1);
         return value[0];
     };
-    assert(read() == 3);
+    LIBERAFX_CHECK(read() == 3);
     auto replacement = perform(session, {InstanceRequestKind::Replace, id, &second,
         ReplacementPolicy::PreserveState});
-    assert(replacement.result == Result::UnsupportedBinary && replacement.returnedEffect == &second);
-    assert(read() == 3);
+    LIBERAFX_CHECK(replacement.result == Result::UnsupportedBinary && replacement.returnedEffect == &second);
+    LIBERAFX_CHECK(read() == 3);
     replacement = perform(session, {InstanceRequestKind::Replace, id, &invalid, ReplacementPolicy::Restart});
-    assert(replacement.result != Result::Ok && replacement.returnedEffect == &invalid);
-    assert(read() == 3);
+    LIBERAFX_CHECK(replacement.result != Result::Ok && replacement.returnedEffect == &invalid);
+    LIBERAFX_CHECK(read() == 3);
     replacement = perform(session, {InstanceRequestKind::Replace, id, &alias, ReplacementPolicy::Restart});
-    assert(replacement.result == Result::InvalidArgument && replacement.returnedEffect == &alias);
-    assert(read() == 3);
+    LIBERAFX_CHECK(replacement.result == Result::InvalidArgument && replacement.returnedEffect == &alias);
+    LIBERAFX_CHECK(read() == 3);
     auto finished = false;
-    assert(session.advance(id, 1, 1, finished) == Result::Ok && !finished);
+    LIBERAFX_CHECK(session.advance(id, 1, 1, finished) == Result::Ok && !finished);
     replacement = perform(session, {InstanceRequestKind::Replace, id, &failing, ReplacementPolicy::Restart});
-    assert(replacement.result == Result::DivideByZero && replacement.returnedEffect == &failing);
-    assert(read() == 3 && runtime_test_fixture::workFloat(firstDefaults, 0) == 3);
-    assert(session.advance(id, 0.5, 0.5, finished) == Result::InvalidArgument); // Old age was preserved too.
+    LIBERAFX_CHECK(replacement.result == Result::DivideByZero && replacement.returnedEffect == &failing);
+    LIBERAFX_CHECK(read() == 3 && runtime_test_fixture::workFloat(firstDefaults, 0) == 3);
+    LIBERAFX_CHECK(session.advance(id, 0.5, 0.5, finished) == Result::InvalidArgument); // Old age was preserved too.
     replacement = perform(session, {InstanceRequestKind::Replace, id, &second, ReplacementPolicy::Restart});
-    assert(replacement.result == Result::Ok && replacement.returnedEffect == &first);
-    assert(read() == 9); // Same opaque ID; new graph, fresh lifetime starting at zero.
-    assert(session.advance(id, 1, 1, finished) == Result::Ok && !finished);
-    assert(session.advance(id, 2, 1, finished) == Result::Ok && finished);
-    assert(read() == 9); // Natural expiry did NOT release the slot or its memory.
+    LIBERAFX_CHECK(replacement.result == Result::Ok && replacement.returnedEffect == &first);
+    LIBERAFX_CHECK(read() == 9); // Same opaque ID; new graph, fresh lifetime starting at zero.
+    LIBERAFX_CHECK(session.advance(id, 1, 1, finished) == Result::Ok && !finished);
+    LIBERAFX_CHECK(session.advance(id, 2, 1, finished) == Result::Ok && finished);
+    LIBERAFX_CHECK(read() == 9); // Natural expiry did NOT release the slot or its memory.
     auto foreign = id;
     ++foreign.session.high;
-    assert(session.read(foreign, runtime_test_fixture::nodeIdAt(firstBytes, 0), value.data(), width) == Result::InvalidHandle);
+    LIBERAFX_CHECK(session.read(foreign, runtime_test_fixture::nodeIdAt(firstBytes, 0), value.data(), width) == Result::InvalidHandle);
     auto destroyed = perform(session, {InstanceRequestKind::Destroy, id});
-    assert(destroyed.result == Result::Ok && destroyed.returnedEffect == &second);
-    assert(session.read(id, runtime_test_fixture::nodeIdAt(firstBytes, 0), value.data(), width) == Result::InvalidHandle);
+    LIBERAFX_CHECK(destroyed.result == Result::Ok && destroyed.returnedEffect == &second);
+    LIBERAFX_CHECK(session.read(id, runtime_test_fixture::nodeIdAt(firstBytes, 0), value.data(), width) == Result::InvalidHandle);
     auto recreated = perform(session, {InstanceRequestKind::Create, {}, &first});
-    assert(recreated.result == Result::Ok && recreated.instance.slot == id.slot &&
+    LIBERAFX_CHECK(recreated.result == Result::Ok && recreated.instance.slot == id.slot &&
         recreated.instance.generation != id.generation);
-    assert(perform(session, {InstanceRequestKind::Destroy, id}).result == Result::InvalidHandle);
-    assert(perform(session, {InstanceRequestKind::Destroy, recreated.instance}).result == Result::Ok);
-    assert(session.close() == Result::Ok);
+    LIBERAFX_CHECK(perform(session, {InstanceRequestKind::Destroy, id}).result == Result::InvalidHandle);
+    LIBERAFX_CHECK(perform(session, {InstanceRequestKind::Destroy, recreated.instance}).result == Result::Ok);
+    LIBERAFX_CHECK(session.close() == Result::Ok);
 }
 
 struct Probe final : SessionEffect {
@@ -157,29 +154,29 @@ void boundedAndForeign()
     auto session = InstanceSession({1, 2}, slots.data(), slots.size(), queue.data(), queue.size());
     auto other = InstanceSession({1, 2}, otherSlots.data(), otherSlots.size(), otherQueue.data(), otherQueue.size());
     auto ticket = RequestId{}, second = RequestId{}, rejected = RequestId{};
-    assert(session.submit({InstanceRequestKind::Create, {}, &a}, ticket) == Result::Ok);
-    assert(other.submit({InstanceRequestKind::Create, {}, &a}, rejected) == Result::Busy);
-    assert(session.submit({InstanceRequestKind::Create, {}, &b}, second) == Result::Ok);
+    LIBERAFX_CHECK(session.submit({InstanceRequestKind::Create, {}, &a}, ticket) == Result::Ok);
+    LIBERAFX_CHECK(other.submit({InstanceRequestKind::Create, {}, &a}, rejected) == Result::Busy);
+    LIBERAFX_CHECK(session.submit({InstanceRequestKind::Create, {}, &b}, second) == Result::Ok);
     auto processed = std::size_t{};
-    assert(session.process(2, processed) == Result::Ok && processed == 2);
+    LIBERAFX_CHECK(session.process(2, processed) == Result::Ok && processed == 2);
     // Unconsumed completion cells also count against the bound.
-    assert(session.submit({InstanceRequestKind::Create, {}, &b}, rejected) == Result::QueueRejected);
+    LIBERAFX_CHECK(session.submit({InstanceRequestKind::Create, {}, &b}, rejected) == Result::QueueRejected);
     auto completion = InstanceCompletion{};
-    assert(other.takeCompletion(ticket, completion) == Result::InvalidHandle);
-    assert(session.takeCompletion(ticket, completion) == Result::Ok && completion.result == Result::Ok);
+    LIBERAFX_CHECK(other.takeCompletion(ticket, completion) == Result::InvalidHandle);
+    LIBERAFX_CHECK(session.takeCompletion(ticket, completion) == Result::Ok && completion.result == Result::Ok);
     auto id = completion.instance;
-    assert(other.submit({InstanceRequestKind::Destroy, id}, rejected) == Result::InvalidHandle);
-    assert(session.takeCompletion(second, completion) == Result::Ok &&
+    LIBERAFX_CHECK(other.submit({InstanceRequestKind::Destroy, id}, rejected) == Result::InvalidHandle);
+    LIBERAFX_CHECK(session.takeCompletion(second, completion) == Result::Ok &&
         completion.result == Result::InsufficientWork && completion.returnedEffect == &b);
-    assert(b.starts == 0); // Full instance table did not initialize a resource.
-    assert(perform(session, {InstanceRequestKind::NaturalEnd, id}).result == Result::Ok);
+    LIBERAFX_CHECK(b.starts == 0); // Full instance table did not initialize a resource.
+    LIBERAFX_CHECK(perform(session, {InstanceRequestKind::NaturalEnd, id}).result == Result::Ok);
     auto finished = false;
-    assert(session.advance(id, 1, 1, finished) == Result::Ok && !finished && a.stops == 0);
-    assert(session.close() == Result::NotReady); // Never force-stop on shutdown.
-    assert(session.advance(id, 2, 1, finished) == Result::Ok && finished && a.stops == 0);
-    assert(perform(session, {InstanceRequestKind::Destroy, id}).result == Result::Ok);
-    assert(a.stops == 1 && a.releases == 1);
-    assert(session.close() == Result::Ok && other.close() == Result::Ok);
+    LIBERAFX_CHECK(session.advance(id, 1, 1, finished) == Result::Ok && !finished && a.stops == 0);
+    LIBERAFX_CHECK(session.close() == Result::NotReady); // Never force-stop on shutdown.
+    LIBERAFX_CHECK(session.advance(id, 2, 1, finished) == Result::Ok && finished && a.stops == 0);
+    LIBERAFX_CHECK(perform(session, {InstanceRequestKind::Destroy, id}).result == Result::Ok);
+    LIBERAFX_CHECK(a.stops == 1 && a.releases == 1);
+    LIBERAFX_CHECK(session.close() == Result::Ok && other.close() == Result::Ok);
 }
 
 void jobBoundary()
@@ -197,26 +194,26 @@ void jobBoundary()
         auto deadline = Clock::now() + std::chrono::seconds(30);
         while (!entered.load()) waitUntil(deadline);
         // Submission does not wait on a long-running evaluation.
-        assert(session.submit({InstanceRequestKind::Destroy, id}, destroy) == Result::Ok);
+        LIBERAFX_CHECK(session.submit({InstanceRequestKind::Destroy, id}, destroy) == Result::Ok);
         auto processed = std::size_t{};
-        assert(session.process(1, processed) == Result::Busy);
-        assert(session.close() == Result::Busy);
-        assert(effect.stops == 0 && effect.releases == 0);
+        LIBERAFX_CHECK(session.process(1, processed) == Result::Busy);
+        LIBERAFX_CHECK(session.close() == Result::Busy);
+        LIBERAFX_CHECK(effect.stops == 0 && effect.releases == 0);
         resume.store(true);
     });
     auto finished = false;
-    assert(session.advance(id, 1, 1, finished) == Result::Ok);
+    LIBERAFX_CHECK(session.advance(id, 1, 1, finished) == Result::Ok);
     producer.join();
-    assert(effect.stops == 0);
+    LIBERAFX_CHECK(effect.stops == 0);
     auto processed = std::size_t{};
-    assert(session.process(1, processed) == Result::Ok && processed == 1);
+    LIBERAFX_CHECK(session.process(1, processed) == Result::Ok && processed == 1);
     auto prematureReuse = RequestId{};
-    assert(session.submit({InstanceRequestKind::Create, {}, &effect}, prematureReuse) == Result::Busy);
+    LIBERAFX_CHECK(session.submit({InstanceRequestKind::Create, {}, &effect}, prematureReuse) == Result::Busy);
     auto completion = InstanceCompletion{};
-    assert(session.takeCompletion(destroy, completion) == Result::Ok &&
+    LIBERAFX_CHECK(session.takeCompletion(destroy, completion) == Result::Ok &&
         completion.result == Result::Ok && completion.returnedEffect == &effect);
-    assert(effect.stops == 1 && effect.releases == 1);
-    assert(session.close() == Result::Ok);
+    LIBERAFX_CHECK(effect.stops == 1 && effect.releases == 1);
+    LIBERAFX_CHECK(session.close() == Result::Ok);
 }
 
 void exhaustedGenerationAndOrder()
@@ -228,20 +225,20 @@ void exhaustedGenerationAndOrder()
     // Controlled source-test injection, before any producer/owner operations.
     slots[0].generation = UINT64_MAX;
     auto id = perform(session, {InstanceRequestKind::Create, {}, &effect}).instance;
-    assert(id.generation == UINT64_MAX);
+    LIBERAFX_CHECK(id.generation == UINT64_MAX);
     auto first = RequestId{}, second = RequestId{};
-    assert(session.submit({InstanceRequestKind::Destroy, id}, first) == Result::Ok);
-    assert(session.submit({InstanceRequestKind::Destroy, id}, second) == Result::Ok);
+    LIBERAFX_CHECK(session.submit({InstanceRequestKind::Destroy, id}, first) == Result::Ok);
+    LIBERAFX_CHECK(session.submit({InstanceRequestKind::Destroy, id}, second) == Result::Ok);
     auto processed = std::size_t{};
-    assert(session.process(3, processed) == Result::Ok && processed == 2);
+    LIBERAFX_CHECK(session.process(3, processed) == Result::Ok && processed == 2);
     auto completion = InstanceCompletion{};
-    assert(session.takeCompletion(first, completion) == Result::Ok &&
+    LIBERAFX_CHECK(session.takeCompletion(first, completion) == Result::Ok &&
         completion.result == Result::Ok && completion.returnedEffect == &effect);
-    assert(session.takeCompletion(second, completion) == Result::Ok && completion.result == Result::InvalidHandle);
-    assert(effect.stops == 1 && effect.releases == 1);
-    assert(perform(session, {InstanceRequestKind::Create, {}, &effect}).result == Result::InsufficientWork);
-    assert(effect.starts == 1); // Exhausted slot never wraps.
-    assert(session.close() == Result::Ok);
+    LIBERAFX_CHECK(session.takeCompletion(second, completion) == Result::Ok && completion.result == Result::InvalidHandle);
+    LIBERAFX_CHECK(effect.stops == 1 && effect.releases == 1);
+    LIBERAFX_CHECK(perform(session, {InstanceRequestKind::Create, {}, &effect}).result == Result::InsufficientWork);
+    LIBERAFX_CHECK(effect.starts == 1); // Exhausted slot never wraps.
+    LIBERAFX_CHECK(session.close() == Result::Ok);
 }
 
 void concurrentChurn()
@@ -261,11 +258,11 @@ void concurrentChurn()
                 auto result = Result::QueueRejected;
                 while ((result = session.submit(request, ticket)) == Result::QueueRejected)
                     waitUntil(deadline);
-                assert(result == Result::Ok);
+                LIBERAFX_CHECK(result == Result::Ok);
                 auto completion = InstanceCompletion{};
                 while ((result = session.takeCompletion(ticket, completion)) == Result::NotReady)
                     waitUntil(deadline);
-                assert(result == Result::Ok && completion.result == Result::Ok);
+                LIBERAFX_CHECK(result == Result::Ok && completion.result == Result::Ok);
                 return completion;
             };
             for (auto iteration = 0u; iteration < 64; ++iteration) {
@@ -278,13 +275,13 @@ void concurrentChurn()
     auto deadline = Clock::now() + std::chrono::seconds(30);
     while (completed.load() != workerCount) {
         auto processed = std::size_t{};
-        assert(session.process(2, processed) == Result::Ok);
+        LIBERAFX_CHECK(session.process(2, processed) == Result::Ok);
         waitUntil(deadline);
     }
     for (auto& worker : workers) worker.join();
     for (auto& effect : effects)
-        assert(effect.starts == 64 && effect.stops == 64 && effect.releases == 64);
-    assert(session.close() == Result::Ok);
+        LIBERAFX_CHECK(effect.starts == 64 && effect.stops == 64 && effect.releases == 64);
+    LIBERAFX_CHECK(session.close() == Result::Ok);
 }
 
 void existingPackageHost()
@@ -303,7 +300,7 @@ void existingPackageHost()
         package.parentBytecode = runtime_test_fixture::promoteSimpleProgram(
             std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
         auto host = std::unique_ptr<SpawnableHost>{};
-        assert(SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
+        LIBERAFX_CHECK(SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
         return host;
     };
     auto host = makeHost(), candidateHost = makeHost();
@@ -312,32 +309,32 @@ void existingPackageHost()
     auto queue = std::array<InstanceRequestStorage, 2>{};
     auto session = InstanceSession({9, 10}, slots.data(), slots.size(), queue.data(), queue.size());
     auto created = perform(session, {InstanceRequestKind::Create, {}, &effect});
-    assert(created.result == Result::Ok);
+    LIBERAFX_CHECK(created.result == Result::Ok);
     auto replacement = perform(session, {InstanceRequestKind::Replace, created.instance,
         &candidate, ReplacementPolicy::Restart});
-    assert(replacement.result == Result::UnsupportedBinary && replacement.returnedEffect == &candidate);
-    assert(candidateHost->requestNaturalEnd() == Result::NotReady); // Never started on rejected replacement.
+    LIBERAFX_CHECK(replacement.result == Result::UnsupportedBinary && replacement.returnedEffect == &candidate);
+    LIBERAFX_CHECK(candidateHost->requestNaturalEnd() == Result::NotReady); // Never started on rejected replacement.
     auto value = std::array<double, 4>{};
     auto width = std::uint8_t{};
-    assert(session.read(created.instance, bytes.data() + 16, value.data(), width) == Result::Ok &&
+    LIBERAFX_CHECK(session.read(created.instance, bytes.data() + 16, value.data(), width) == Result::Ok &&
         width == 1 && value[0] == 3);
     struct Context final {
         SessionEffect* expected;
         SpawnableHost* host;
     };
     auto context = Context{&effect, host.get()};
-    assert(session.access(created.instance, [](void* data, SessionEffect& actual) noexcept {
+    LIBERAFX_CHECK(session.access(created.instance, [](void* data, SessionEffect& actual) noexcept {
         auto& context = *static_cast<Context*>(data);
-        assert(context.expected == &actual);
+        LIBERAFX_CHECK(context.expected == &actual);
         auto event = SpawnableHostEvent{};
-        assert(!context.host->popEvent(event));
+        LIBERAFX_CHECK(!context.host->popEvent(event));
         return Result::Ok;
     }, &context) == Result::Ok);
-    assert(perform(session, {InstanceRequestKind::NaturalEnd, created.instance}).result == Result::Ok);
+    LIBERAFX_CHECK(perform(session, {InstanceRequestKind::NaturalEnd, created.instance}).result == Result::Ok);
     auto finished = false;
-    assert(session.advance(created.instance, 1, 1, finished) == Result::Ok && finished);
-    assert(perform(session, {InstanceRequestKind::Destroy, created.instance}).result == Result::Ok);
-    assert(session.close() == Result::Ok);
+    LIBERAFX_CHECK(session.advance(created.instance, 1, 1, finished) == Result::Ok && finished);
+    LIBERAFX_CHECK(perform(session, {InstanceRequestKind::Destroy, created.instance}).result == Result::Ok);
+    LIBERAFX_CHECK(session.close() == Result::Ok);
 }
 }
 

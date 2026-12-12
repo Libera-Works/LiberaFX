@@ -7,10 +7,7 @@
 #include <initializer_list>
 #include <limits>
 #include <utility>
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <cassert>
+#include "TestCheck.h"
 
 namespace liberafx::topology_tests {
 using namespace topology;
@@ -35,57 +32,57 @@ void identityAndBuilders()
     auto scratch = std::array<std::size_t, 4>{};
     auto edges = std::array<Edge, 4>{};
     auto written = std::size_t{};
-    assert(buildSequential(nodes.data(), nodes.size(), scratch.data(), scratch.size(),
+    LIBERAFX_CHECK(buildSequential(nodes.data(), nodes.size(), scratch.data(), scratch.size(),
         edges.data(), edges.size(), written, 12, true) == Result::Ok);
-    assert(written == 2 && edges[0].source == 1 && edges[0].target == 0 &&
+    LIBERAFX_CHECK(written == 2 && edges[0].source == 1 && edges[0].target == 0 &&
         edges[1].source == 0 && edges[1].target == 2);
     auto view = View{nodes.data(), nodes.size(), edges.data(), written};
-    assert(validate(view) == Result::Ok);
+    LIBERAFX_CHECK(validate(view) == Result::Ok);
     auto index = std::size_t{};
-    assert(findNode(view, nodes[0].ref, index) == Result::Ok && index == 0);
+    LIBERAFX_CHECK(findNode(view, nodes[0].ref, index) == Result::Ok && index == 0);
     auto oldRef = nodes[0].ref;
     nodes[0].ref.generation = 2; // pool reuse, same system and particle number
-    assert(findNode(view, oldRef, index) == Result::InvalidHandle);
-    assert(validate(view) == Result::InvalidHandle);
+    LIBERAFX_CHECK(findNode(view, oldRef, index) == Result::InvalidHandle);
+    LIBERAFX_CHECK(validate(view) == Result::InvalidHandle);
     nodes[0].ref.generation = 1;
     nodes[0].ref.scope = 8; // another host scope cannot match either
-    assert(validate(view) == Result::InvalidHandle);
+    LIBERAFX_CHECK(validate(view) == Result::InvalidHandle);
     nodes[0].ref.scope = 7;
     auto next = std::array<Node, 3>{nodes[0], nodes[2], nodes[3]};
     auto survivors = std::array<Edge, 4>{};
-    assert(rebindSurvivors(view, next.data(), next.size(), survivors.data(), survivors.size(),
+    LIBERAFX_CHECK(rebindSurvivors(view, next.data(), next.size(), survivors.data(), survivors.size(),
         written) == Result::Ok && written == 1);
-    assert(survivors[0].source == 0 && survivors[0].target == 1);
+    LIBERAFX_CHECK(survivors[0].source == 0 && survivors[0].target == 1);
     auto recycled = std::array<Node, 1>{nodes[0]};
     recycled[0].ref.generation = 2;
-    assert(findNode(View{recycled.data(), 1, nullptr, 0}, oldRef, index) == Result::InvalidHandle);
+    LIBERAFX_CHECK(findNode(View{recycled.data(), 1, nullptr, 0}, oldRef, index) == Result::InvalidHandle);
     recycled[0] = nodes[0];
     recycled[0].ref.owner[0] = 9;
     recycled[0].ref.instance = 2;
-    assert(findNode(View{recycled.data(), 1, nullptr, 0}, oldRef, index) == Result::InvalidHandle);
-    assert(buildSequential(nodes.data(), nodes.size(), scratch.data(), scratch.size(),
+    LIBERAFX_CHECK(findNode(View{recycled.data(), 1, nullptr, 0}, oldRef, index) == Result::InvalidHandle);
+    LIBERAFX_CHECK(buildSequential(nodes.data(), nodes.size(), scratch.data(), scratch.size(),
         edges.data(), 1, written, 12, true) == Result::InsufficientWork && written == 0);
-    assert(buildSequential(nodes.data(), nodes.size(), scratch.data(), scratch.size(),
+    LIBERAFX_CHECK(buildSequential(nodes.data(), nodes.size(), scratch.data(), scratch.size(),
         edges.data(), edges.size(), written, 12, true) == Result::Ok);
     auto input = std::array<Edge, 2>{edges[0], edges[0]};
-    assert(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
+    LIBERAFX_CHECK(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
         scratch.data(), scratch.size(), edges.data(), edges.size(), written) == Result::InvalidArgument && written == 0);
     input[0].directed = false;
     input[1] = input[0];
     std::swap(input[1].source, input[1].target);
     std::swap(input[1].sourceRef, input[1].targetRef);
-    assert(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
+    LIBERAFX_CHECK(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
         scratch.data(), scratch.size(), edges.data(), edges.size(), written) == Result::InvalidArgument);
     input[0].weight = -1;
-    assert(buildExplicit(nodes.data(), nodes.size(), input.data(), 1,
+    LIBERAFX_CHECK(buildExplicit(nodes.data(), nodes.size(), input.data(), 1,
         scratch.data(), scratch.size(), edges.data(), edges.size(), written) == Result::InvalidArgument);
     input[0].weight = 1;
-    assert(buildExplicit(nodes.data(), nodes.size(), input.data(), 1,
+    LIBERAFX_CHECK(buildExplicit(nodes.data(), nodes.size(), input.data(), 1,
         scratch.data(), 0, edges.data(), edges.size(), written) == Result::InsufficientWork && written == 0);
-    assert(buildExplicit(nodes.data(), nodes.size(), input.data(), 1,
+    LIBERAFX_CHECK(buildExplicit(nodes.data(), nodes.size(), input.data(), 1,
         scratch.data(), scratch.size(), edges.data(), 0, written) == Result::InsufficientWork && written == 0);
     input[1] = edges[1];
-    assert(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
+    LIBERAFX_CHECK(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
         scratch.data(), scratch.size(), edges.data(), edges.size(), written) == Result::Ok &&
         written == 2 && edges[0].source == input[0].source && edges[1].source == input[1].source);
 }
@@ -98,36 +95,36 @@ void spatialAndQueries()
     auto candidates = std::array<Candidate, 4>{};
     auto edges = std::array<Edge, 8>{};
     auto written = std::size_t{};
-    assert(buildSpatial(nodes.data(), nodes.size(), 1, 1, 100,
+    LIBERAFX_CHECK(buildSpatial(nodes.data(), nodes.size(), 1, 1, 100,
         cells.data(), cells.size(), candidates.data(), candidates.size(),
         edges.data(), edges.size(), written, 42) == Result::Ok);
-    assert(written == 3 && edges[0].source == 0 && edges[0].target == 1);
+    LIBERAFX_CHECK(written == 3 && edges[0].source == 0 && edges[0].target == 1);
     auto view = View{nodes.data(), nodes.size(), edges.data(), written};
     auto found = std::array<std::size_t, 4>{};
     auto scratch = std::array<std::size_t, 8>{};
     auto count = std::size_t{};
-    assert(neighbors(view, 0, Direction::Outgoing, true, 42,
+    LIBERAFX_CHECK(neighbors(view, 0, Direction::Outgoing, true, 42,
         scratch.data(), scratch.size(), found.data(), found.size(), count) == Result::Ok && count == 1 && found[0] == 1);
-    assert(neighbors(view, 0, Direction::Incoming, false, 0,
+    LIBERAFX_CHECK(neighbors(view, 0, Direction::Incoming, false, 0,
         scratch.data(), scratch.size(), found.data(), found.size(), count) == Result::Ok && count == 2 && found[0] == 1 && found[1] == 2);
-    assert(neighbors(view, 0, Direction::Incoming, false, 0,
+    LIBERAFX_CHECK(neighbors(view, 0, Direction::Incoming, false, 0,
         scratch.data(), scratch.size(), found.data(), 1, count) == Result::InsufficientWork && count == 0);
-    assert(neighbors(view, 0, Direction::Incoming, false, 0,
+    LIBERAFX_CHECK(neighbors(view, 0, Direction::Incoming, false, 0,
         scratch.data(), 1, found.data(), found.size(), count) == Result::InsufficientWork && count == 0);
-    assert(groupMembers(view, 2, found.data(), found.size(), count) == Result::Ok &&
+    LIBERAFX_CHECK(groupMembers(view, 2, found.data(), found.size(), count) == Result::Ok &&
         count == 2 && found[0] == 2 && found[1] == 3);
     auto distance = double{};
-    assert(euclidean(view, 1, 2, distance) == Result::Ok && distance == 2);
-    assert(buildSpatial(nodes.data(), nodes.size(), 1, 2, 1,
+    LIBERAFX_CHECK(euclidean(view, 1, 2, distance) == Result::Ok && distance == 2);
+    LIBERAFX_CHECK(buildSpatial(nodes.data(), nodes.size(), 1, 2, 1,
         cells.data(), cells.size(), candidates.data(), candidates.size(),
         edges.data(), edges.size(), written, 42) == Result::InstructionBudgetExceeded && written == 0);
-    assert(buildSpatial(nodes.data(), nodes.size(), 1, 2, 100,
+    LIBERAFX_CHECK(buildSpatial(nodes.data(), nodes.size(), 1, 2, 100,
         cells.data(), cells.size(), candidates.data(), candidates.size(),
         edges.data(), 1, written, 42) == Result::InsufficientWork && written == 0);
     nodes[0].position[0] = std::numeric_limits<double>::quiet_NaN();
-    assert(validateNodes(nodes.data(), nodes.size()) == Result::NonFinite);
+    LIBERAFX_CHECK(validateNodes(nodes.data(), nodes.size()) == Result::NonFinite);
     nodes[0].position[0] = 1e100;
-    assert(buildSpatial(nodes.data(), nodes.size(), 1, 2, 100,
+    LIBERAFX_CHECK(buildSpatial(nodes.data(), nodes.size(), 1, 2, 100,
         cells.data(), cells.size(), candidates.data(), candidates.size(),
         edges.data(), edges.size(), written, 42) == Result::ArithmeticOverflow);
 }
@@ -145,47 +142,47 @@ void distanceAndOperations()
     auto distancesOut = std::array<Distance, 5>{};
     auto visited = std::array<std::uint8_t, 5>{};
     auto sources = std::array<std::size_t, 2>{3, 0};
-    assert(distances(view, sources.data(), sources.size(), Metric::Weighted, Direction::Outgoing,
+    LIBERAFX_CHECK(distances(view, sources.data(), sources.size(), Metric::Weighted, Direction::Outgoing,
         false, 0, 10, 100, distancesOut.data(), visited.data(), distancesOut.size()) == Result::Ok);
-    assert(distancesOut[2].reachable && distancesOut[2].value == 3 && distancesOut[2].source == 0);
-    assert(distancesOut[0].reachable && distancesOut[0].value == 0 && !distancesOut[4].reachable);
-    assert(distances(view, sources.data(), 1, Metric::Hops, Direction::Incoming,
+    LIBERAFX_CHECK(distancesOut[2].reachable && distancesOut[2].value == 3 && distancesOut[2].source == 0);
+    LIBERAFX_CHECK(distancesOut[0].reachable && distancesOut[0].value == 0 && !distancesOut[4].reachable);
+    LIBERAFX_CHECK(distances(view, sources.data(), 1, Metric::Hops, Direction::Incoming,
         false, 0, 10, 100, distancesOut.data(), visited.data(), distancesOut.size()) == Result::Ok);
-    assert(!distancesOut[2].reachable);
-    assert(distances(view, sources.data(), sources.size(), Metric::Hops, Direction::Outgoing,
+    LIBERAFX_CHECK(!distancesOut[2].reachable);
+    LIBERAFX_CHECK(distances(view, sources.data(), sources.size(), Metric::Hops, Direction::Outgoing,
         false, 0, 10, 1, distancesOut.data(), visited.data(), distancesOut.size()) ==
         Result::InstructionBudgetExceeded);
     auto influenceOut = double{};
-    assert(influence(0.5, 1, Falloff::Smoothstep, influenceOut) == Result::Ok && influenceOut == 0.5);
-    assert(influence(2, 1, Falloff::Constant, influenceOut) == Result::Ok && influenceOut == 0);
-    assert(influence(0, 0, Falloff::Linear, influenceOut) == Result::InvalidArgument);
+    LIBERAFX_CHECK(influence(0.5, 1, Falloff::Smoothstep, influenceOut) == Result::Ok && influenceOut == 0.5);
+    LIBERAFX_CHECK(influence(2, 1, Falloff::Constant, influenceOut) == Result::Ok && influenceOut == 0);
+    LIBERAFX_CHECK(influence(0, 0, Falloff::Linear, influenceOut) == Result::InvalidArgument);
     auto values = std::array<double, 5>{1, 3, 5, 7, 9};
     auto weights = std::array<double, 2>{1, 3};
     auto blended = double{};
-    assert(blend(values.data(), weights.data(), weights.size(), true, blended) == Result::Ok && blended == 2.5);
+    LIBERAFX_CHECK(blend(values.data(), weights.data(), weights.size(), true, blended) == Result::Ok && blended == 2.5);
     weights = {};
-    assert(blend(values.data(), weights.data(), weights.size(), true, blended) == Result::InvalidArgument);
+    LIBERAFX_CHECK(blend(values.data(), weights.data(), weights.size(), true, blended) == Result::InvalidArgument);
     auto aggregate = double{};
     auto scratch = std::array<std::size_t, 8>{};
-    assert(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
+    LIBERAFX_CHECK(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
         Aggregate::Average, false, scratch.data(), scratch.size(), aggregate) == Result::Ok && aggregate == 4);
-    assert(aggregateNeighbors(view, values.data(), values.size(), 4, Direction::Outgoing,
+    LIBERAFX_CHECK(aggregateNeighbors(view, values.data(), values.size(), 4, Direction::Outgoing,
         Aggregate::Average, false, scratch.data(), scratch.size(), aggregate) == Result::InvalidArgument);
-    assert(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
+    LIBERAFX_CHECK(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
         Aggregate::Average, false, scratch.data(), 1, aggregate) == Result::InsufficientWork);
     values[1] = std::numeric_limits<double>::infinity();
-    assert(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
+    LIBERAFX_CHECK(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
         Aggregate::Sum, false, scratch.data(), scratch.size(), aggregate) == Result::NonFinite);
 }
 
 void boundaryAndTieCases()
 {
     auto written = std::size_t{99};
-    assert(buildSequential(nullptr, 0, nullptr, 0, nullptr, 0, written, 0, true) == Result::Ok && written == 0);
-    assert(buildExplicit(nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0, written) == Result::Ok && written == 0);
-    assert(buildSpatial(nullptr, 0, 1, 1, 0, nullptr, 0, nullptr, 0, nullptr, 0, written, 0) == Result::Ok && written == 0);
-    assert(groupMembers({}, 0, nullptr, 0, written) == Result::Ok && written == 0);
-    assert(neighbors({}, 0, Direction::Either, false, 0, nullptr, 0, nullptr, 0, written) == Result::InvalidHandle);
+    LIBERAFX_CHECK(buildSequential(nullptr, 0, nullptr, 0, nullptr, 0, written, 0, true) == Result::Ok && written == 0);
+    LIBERAFX_CHECK(buildExplicit(nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0, written) == Result::Ok && written == 0);
+    LIBERAFX_CHECK(buildSpatial(nullptr, 0, 1, 1, 0, nullptr, 0, nullptr, 0, nullptr, 0, written, 0) == Result::Ok && written == 0);
+    LIBERAFX_CHECK(groupMembers({}, 0, nullptr, 0, written) == Result::Ok && written == 0);
+    LIBERAFX_CHECK(neighbors({}, 0, Direction::Either, false, 0, nullptr, 0, nullptr, 0, written) == Result::InvalidHandle);
     auto nodes = std::array<Node, 4>{makeNode(1, 0, 0, 0), makeNode(2, 1, 0, 1),
         makeNode(3, 2, 0, 2), makeNode(4, 3, 0, 3)};
     auto edges = std::array<Edge, 4>{
@@ -196,41 +193,41 @@ void boundaryAndTieCases()
     auto view = View{nodes.data(), nodes.size(), edges.data(), edges.size()};
     auto scratch = std::array<std::size_t, 5>{};
     auto found = std::array<std::size_t, 4>{};
-    assert(neighbors(view, 0, Direction::Outgoing, false, 0, scratch.data(), scratch.size(),
+    LIBERAFX_CHECK(neighbors(view, 0, Direction::Outgoing, false, 0, scratch.data(), scratch.size(),
         found.data(), found.size(), written) == Result::Ok && written == 1 && found[0] == 1);
     auto values = std::array<double, 4>{1, 3, 5, 7};
     auto aggregate = double{};
-    assert(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
+    LIBERAFX_CHECK(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
         Aggregate::Average, true, scratch.data(), scratch.size(), aggregate) == Result::Ok && aggregate == 2);
-    assert(neighbors(view, 0, static_cast<Direction>(255), false, 0, scratch.data(), scratch.size(),
+    LIBERAFX_CHECK(neighbors(view, 0, static_cast<Direction>(255), false, 0, scratch.data(), scratch.size(),
         found.data(), found.size(), written) == Result::InvalidArgument);
-    assert(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Either,
+    LIBERAFX_CHECK(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Either,
         static_cast<Aggregate>(255), false, scratch.data(), scratch.size(), aggregate) == Result::InvalidArgument);
     auto output = std::array<Distance, 4>{};
     auto visited = std::array<std::uint8_t, 4>{};
     auto sources = std::array<std::size_t, 2>{3, 0};
-    assert(distances(view, sources.data(), sources.size(), Metric::Weighted, Direction::Outgoing,
+    LIBERAFX_CHECK(distances(view, sources.data(), sources.size(), Metric::Weighted, Direction::Outgoing,
         false, 0, 1, 100, output.data(), visited.data(), output.size()) == Result::Ok);
-    assert(output[2].reachable && output[2].value == 0 && output[2].source == 0);
-    assert(distances(view, sources.data(), sources.size(), static_cast<Metric>(255), Direction::Outgoing,
+    LIBERAFX_CHECK(output[2].reachable && output[2].value == 0 && output[2].source == 0);
+    LIBERAFX_CHECK(distances(view, sources.data(), sources.size(), static_cast<Metric>(255), Direction::Outgoing,
         false, 0, 1, 100, output.data(), visited.data(), output.size()) == Result::InvalidArgument);
-    assert(distances(view, sources.data(), sources.size(), Metric::Weighted, static_cast<Direction>(255),
+    LIBERAFX_CHECK(distances(view, sources.data(), sources.size(), Metric::Weighted, static_cast<Direction>(255),
         false, 0, 1, 100, output.data(), visited.data(), output.size()) == Result::InvalidArgument);
-    assert(distances(view, sources.data(), sources.size(), Metric::Weighted, Direction::Outgoing,
+    LIBERAFX_CHECK(distances(view, sources.data(), sources.size(), Metric::Weighted, Direction::Outgoing,
         false, 0, 1, 100, output.data(), visited.data(), 1) == Result::InsufficientWork);
-    assert(neighbors(view, 0, Direction::Incoming, false, 0, nullptr, 0, nullptr, 0,
+    LIBERAFX_CHECK(neighbors(view, 0, Direction::Incoming, false, 0, nullptr, 0, nullptr, 0,
         written) == Result::Ok && written == 0);
-    assert(influence(0, 1, static_cast<Falloff>(255), aggregate) == Result::InvalidArgument);
+    LIBERAFX_CHECK(influence(0, 1, static_cast<Falloff>(255), aggregate) == Result::InvalidArgument);
     auto cells = std::array<Cell, 4>{};
     auto candidates = std::array<Candidate, 4>{};
     auto built = std::array<Edge, 4>{};
-    assert(buildSequential(nodes.data(), nodes.size(), scratch.data(), 0, built.data(), built.size(),
+    LIBERAFX_CHECK(buildSequential(nodes.data(), nodes.size(), scratch.data(), 0, built.data(), built.size(),
         written, 0, true) == Result::InsufficientWork && written == 0);
-    assert(buildSpatial(nodes.data(), nodes.size(), 1, 1, 100, cells.data(), 0, candidates.data(),
+    LIBERAFX_CHECK(buildSpatial(nodes.data(), nodes.size(), 1, 1, 100, cells.data(), 0, candidates.data(),
         candidates.size(), built.data(), built.size(), written, 0) == Result::InsufficientWork && written == 0);
-    assert(buildSpatial(nodes.data(), nodes.size(), 1, 1, 100, cells.data(), cells.size(), candidates.data(),
+    LIBERAFX_CHECK(buildSpatial(nodes.data(), nodes.size(), 1, 1, 100, cells.data(), cells.size(), candidates.data(),
         0, built.data(), built.size(), written, 0) == Result::InsufficientWork && written == 0);
-    assert(buildSpatial(nodes.data(), nodes.size(), 1, 1, 100, cells.data(), cells.size(), candidates.data(),
+    LIBERAFX_CHECK(buildSpatial(nodes.data(), nodes.size(), 1, 1, 100, cells.data(), cells.size(), candidates.data(),
         candidates.size(), nullptr, 0, written, 0) == Result::InsufficientWork && written == 0);
 }
 
@@ -254,83 +251,83 @@ void scratchBoundaryCases()
     };
     auto written = std::size_t{99};
     reset();
-    assert(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
+    LIBERAFX_CHECK(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
         scratch.data() + 1, 3, edges.data() + 1, 3, written) == Result::Ok && written == 3);
-    assert(scratch[0] == guard && scratch[4] == guard && scratch[5] == guard);
-    assert(edges.front().relation == 99 && edges.back().relation == 99);
+    LIBERAFX_CHECK(scratch[0] == guard && scratch[4] == guard && scratch[5] == guard);
+    LIBERAFX_CHECK(edges.front().relation == 99 && edges.back().relation == 99);
     for (auto i = std::size_t{}; i < input.size(); ++i)
     {
-        assert(edges[i + 1].source == input[i].source &&
+        LIBERAFX_CHECK(edges[i + 1].source == input[i].source &&
             edges[i + 1].target == input[i].target && edges[i + 1].relation == input[i].relation);
     }
     reset();
     written = 99;
-    assert(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
+    LIBERAFX_CHECK(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
         scratch.data() + 1, 2, edges.data() + 1, 3, written) == Result::InsufficientWork && written == 0);
-    assert(scratch[0] == guard && scratch[3] == guard);
-    assert(edges.front().relation == 99 && edges.back().relation == 99);
+    LIBERAFX_CHECK(scratch[0] == guard && scratch[3] == guard);
+    LIBERAFX_CHECK(edges.front().relation == 99 && edges.back().relation == 99);
     reset();
     edges[3].relation = 99;
     written = 99;
-    assert(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
+    LIBERAFX_CHECK(buildExplicit(nodes.data(), nodes.size(), input.data(), input.size(),
         scratch.data() + 1, 3, edges.data() + 1, 2, written) == Result::InsufficientWork && written == 0);
-    assert(scratch[0] == guard && scratch[4] == guard &&
+    LIBERAFX_CHECK(scratch[0] == guard && scratch[4] == guard &&
         edges.front().relation == 99 && edges[3].relation == 99 && edges.back().relation == 99);
     reset();
     auto duplicate = input;
     duplicate[2] = duplicate[0];
     written = 99;
-    assert(buildExplicit(nodes.data(), nodes.size(), duplicate.data(), duplicate.size(),
+    LIBERAFX_CHECK(buildExplicit(nodes.data(), nodes.size(), duplicate.data(), duplicate.size(),
         scratch.data() + 1, 3, edges.data() + 1, 3, written) == Result::InvalidArgument && written == 0);
-    assert(scratch[0] == guard && scratch[4] == guard &&
+    LIBERAFX_CHECK(scratch[0] == guard && scratch[4] == guard &&
         edges.front().relation == 99 && edges.back().relation == 99);
 
     auto view = View{nodes.data(), nodes.size(), input.data(), input.size()};
     reset();
-    assert(neighbors(view, 0, Direction::Outgoing, false, 0, scratch.data() + 1, 3,
+    LIBERAFX_CHECK(neighbors(view, 0, Direction::Outgoing, false, 0, scratch.data() + 1, 3,
         output.data() + 1, 2, written) == Result::Ok && written == 2);
-    assert(output[1] == 1 && output[2] == 2 && output[0] == guard && output[3] == guard);
-    assert(scratch[0] == guard && scratch[4] == guard);
+    LIBERAFX_CHECK(output[1] == 1 && output[2] == 2 && output[0] == guard && output[3] == guard);
+    LIBERAFX_CHECK(scratch[0] == guard && scratch[4] == guard);
     reset();
     written = 99;
-    assert(neighbors(view, 0, Direction::Outgoing, false, 0, scratch.data() + 1, 2,
+    LIBERAFX_CHECK(neighbors(view, 0, Direction::Outgoing, false, 0, scratch.data() + 1, 2,
         output.data() + 1, 2, written) == Result::InsufficientWork && written == 0);
-    assert(scratch[0] == guard && scratch[3] == guard &&
+    LIBERAFX_CHECK(scratch[0] == guard && scratch[3] == guard &&
         output[0] == guard && output[3] == guard);
     reset();
     written = 99;
-    assert(neighbors(view, 0, Direction::Outgoing, false, 0, scratch.data() + 1, 3,
+    LIBERAFX_CHECK(neighbors(view, 0, Direction::Outgoing, false, 0, scratch.data() + 1, 3,
         output.data() + 1, 1, written) == Result::InsufficientWork && written == 0);
-    assert(scratch[0] == guard && scratch[4] == guard &&
+    LIBERAFX_CHECK(scratch[0] == guard && scratch[4] == guard &&
         output[0] == guard && output[2] == guard && output[3] == guard);
 
     auto values = std::array<double, 3>{2, 4, 9};
     auto aggregate = std::array<double, 3>{-123, 99, -456};
     reset();
-    assert(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
+    LIBERAFX_CHECK(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
         Aggregate::Sum, true, scratch.data() + 1, 4, aggregate[1]) == Result::Ok &&
         aggregate[1] == 15);
-    assert(scratch[0] == guard && scratch[5] == guard &&
+    LIBERAFX_CHECK(scratch[0] == guard && scratch[5] == guard &&
         aggregate[0] == -123 && aggregate[2] == -456);
     reset();
     aggregate[1] = 99;
-    assert(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
+    LIBERAFX_CHECK(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
         Aggregate::Average, false, scratch.data() + 1, 3, aggregate[1]) == Result::Ok &&
         aggregate[1] == 6.5);
-    assert(scratch[0] == guard && scratch[4] == guard);
+    LIBERAFX_CHECK(scratch[0] == guard && scratch[4] == guard);
     reset();
     aggregate[1] = 99;
-    assert(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
+    LIBERAFX_CHECK(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
         Aggregate::Sum, true, scratch.data() + 1, 3, aggregate[1]) == Result::InsufficientWork &&
         aggregate[1] == 0);
-    assert(scratch[0] == guard && scratch[4] == guard &&
+    LIBERAFX_CHECK(scratch[0] == guard && scratch[4] == guard &&
         aggregate[0] == -123 && aggregate[2] == -456);
     reset();
     aggregate[1] = 99;
-    assert(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
+    LIBERAFX_CHECK(aggregateNeighbors(view, values.data(), values.size(), 0, Direction::Outgoing,
         Aggregate::Sum, false, scratch.data() + 1, 2, aggregate[1]) == Result::InsufficientWork &&
         aggregate[1] == 0);
-    assert(scratch[0] == guard && scratch[3] == guard &&
+    LIBERAFX_CHECK(scratch[0] == guard && scratch[3] == guard &&
         aggregate[0] == -123 && aggregate[2] == -456);
 }
 
@@ -349,20 +346,20 @@ void snapshotPropagationCases()
     auto second = std::array<double, 3>{};
     auto scratch = std::array<std::size_t, 8>{};
     auto written = std::size_t{99};
-    assert(propagateNeighbors(chainView, input.data(), input.size(), Direction::Incoming, false, 0,
+    LIBERAFX_CHECK(propagateNeighbors(chainView, input.data(), input.size(), Direction::Incoming, false, 0,
         Aggregate::Average, false, EmptyNeighbors::KeepInput, 9, scratch.data(), scratch.size(),
         first.data(), first.size(), written) == Result::Ok && written == 3);
-    assert((first == std::array<double, 3>{2, 2, 5}) && input == original);
-    assert(propagateNeighbors(chainView, first.data(), first.size(), Direction::Incoming, false, 0,
+    LIBERAFX_CHECK((first == std::array<double, 3>{2, 2, 5}) && input == original);
+    LIBERAFX_CHECK(propagateNeighbors(chainView, first.data(), first.size(), Direction::Incoming, false, 0,
         Aggregate::Average, false, EmptyNeighbors::KeepInput, 9, scratch.data(), scratch.size(),
         second.data(), second.size(), written) == Result::Ok && written == 3);
-    assert((second == std::array<double, 3>{2, 2, 2}));
+    LIBERAFX_CHECK((second == std::array<double, 3>{2, 2, 2}));
     // Adjacent, nonoverlapping active slices of one allocation are allowed.
     auto storage = std::array<double, 6>{2, 5, 11, -1, -1, -1};
-    assert(propagateNeighbors(chainView, storage.data(), storage.size(), Direction::Incoming, false, 0,
+    LIBERAFX_CHECK(propagateNeighbors(chainView, storage.data(), storage.size(), Direction::Incoming, false, 0,
         Aggregate::Sum, false, EmptyNeighbors::KeepInput, 9, scratch.data(), scratch.size(),
         storage.data() + 3, 3, written) == Result::Ok && written == 3);
-    assert((storage == std::array<double, 6>{2, 5, 11, 2, 2, 5}));
+    LIBERAFX_CHECK((storage == std::array<double, 6>{2, 5, 11, 2, 2, 5}));
 
     auto nodes = std::array<Node, 5>{makeNode(1, 0, 0, 0), makeNode(2, 1, 0, 0),
         makeNode(3, 2, 0, 0), makeNode(4, 3, 0, 0), makeNode(5, 4, 0, 0)};
@@ -383,9 +380,9 @@ void snapshotPropagationCases()
         written = 99;
         auto result = propagateNeighbors(view, values.data(), values.size(), direction, filter, 7,
             operation, self, empty, 30, scratch.data() + 1, 6, output.data() + 1, 5, written);
-        assert(result == Result::Ok && written == 5);
-        assert(output.front() == -123 && output.back() == -123);
-        assert(scratch.front() == guard && scratch.back() == guard);
+        LIBERAFX_CHECK(result == Result::Ok && written == 5);
+        LIBERAFX_CHECK(output.front() == -123 && output.back() == -123);
+        LIBERAFX_CHECK(scratch.front() == guard && scratch.back() == guard);
     };
     auto operations = std::array<Aggregate, 4>{Aggregate::Sum, Aggregate::Average,
         Aggregate::Minimum, Aggregate::Maximum};
@@ -393,71 +390,71 @@ void snapshotPropagationCases()
     for (auto i = std::size_t{}; i < operations.size(); ++i)
     {
         run(Direction::Outgoing, true, operations[i], false, EmptyNeighbors::KeepInput);
-        assert(output[1] == expected[i] && output[2] == 2 && output[3] == 2 &&
+        LIBERAFX_CHECK(output[1] == expected[i] && output[2] == 2 && output[3] == 2 &&
             output[4] == 2 && output[5] == 32);
     }
     run(Direction::Outgoing, true, Aggregate::Average, true, EmptyNeighbors::Error);
-    assert(output[1] == 22.0 / 3 && output[2] == 3 && output[3] == 5 &&
+    LIBERAFX_CHECK(output[1] == 22.0 / 3 && output[2] == 3 && output[3] == 5 &&
         output[4] == 9 && output[5] == 32);
     run(Direction::Incoming, true, Aggregate::Sum, false, EmptyNeighbors::KeepInput);
-    assert(output[1] == 28 && output[2] == 2 && output[3] == 8 &&
+    LIBERAFX_CHECK(output[1] == 28 && output[2] == 2 && output[3] == 8 &&
         output[4] == 2 && output[5] == 32);
     run(Direction::Either, true, Aggregate::Sum, false, EmptyNeighbors::KeepInput);
-    assert(output[1] == 28 && output[2] == 2 && output[3] == 2 &&
+    LIBERAFX_CHECK(output[1] == 28 && output[2] == 2 && output[3] == 2 &&
         output[4] == 2 && output[5] == 32);
     run(Direction::Outgoing, false, Aggregate::Sum, false, EmptyNeighbors::KeepInput);
-    assert(output[1] == 20); // parallel relations and nonunit weights do not multiply values
+    LIBERAFX_CHECK(output[1] == 20); // parallel relations and nonunit weights do not multiply values
     // Unique output degree is two, but three raw candidates need three entries.
     output.fill(-123);
-    assert(propagateNeighbors(view, values.data(), values.size(), Direction::Outgoing, false, 0,
+    LIBERAFX_CHECK(propagateNeighbors(view, values.data(), values.size(), Direction::Outgoing, false, 0,
         Aggregate::Sum, false, EmptyNeighbors::KeepInput, 30, scratch.data() + 1, 2,
         output.data() + 1, 5, written) == Result::InsufficientWork && written == 0 &&
         output[1] == -123 && output.front() == -123 && output.back() == -123);
     // Same-relation parallel edges are valid in a View too (not buildExplicit).
     edges[1].relation = 7;
     run(Direction::Either, true, Aggregate::Sum, true, EmptyNeighbors::Error);
-    assert(output[1] == 30 && output[2] == 6 && output[3] == 10 &&
+    LIBERAFX_CHECK(output[1] == 30 && output[2] == 6 && output[3] == 10 &&
         output[4] == 18 && output[5] == 32);
     // Cancellation-sensitive sum: input index order, not edge order.
     values[1] = 1e16;
     values[2] = -1e16;
     values[3] = 1;
     run(Direction::Either, false, Aggregate::Sum, false, EmptyNeighbors::Zero);
-    assert(output[1] == 1);
+    LIBERAFX_CHECK(output[1] == 1);
     auto orderedOutput = output;
     std::swap(edges[0], edges[4]);
     std::swap(edges[1], edges[3]);
     run(Direction::Either, false, Aggregate::Sum, false, EmptyNeighbors::Zero);
-    assert(output == orderedOutput);
+    LIBERAFX_CHECK(output == orderedOutput);
     // A filter matching no edge uses the selected empty policy for ALL operations.
     for (auto operation : operations)
     {
-        assert(propagateNeighbors(view, values.data(), values.size(), Direction::Either, true, 99,
+        LIBERAFX_CHECK(propagateNeighbors(view, values.data(), values.size(), Direction::Either, true, 99,
             operation, false, EmptyNeighbors::Zero, 30, nullptr, 0,
             output.data() + 1, 5, written) == Result::Ok && written == 5);
         for (auto i = std::size_t{1}; i <= nodes.size(); ++i)
         {
-            assert(output[i] == 0);
+            LIBERAFX_CHECK(output[i] == 0);
         }
-        assert(propagateNeighbors(view, values.data(), values.size(), Direction::Either, true, 99,
+        LIBERAFX_CHECK(propagateNeighbors(view, values.data(), values.size(), Direction::Either, true, 99,
             operation, false, EmptyNeighbors::KeepInput, 30, nullptr, 0,
             output.data() + 1, 5, written) == Result::Ok);
         for (auto i = std::size_t{}; i < nodes.size(); ++i)
         {
-            assert(output[i + 1] == values[i]);
+            LIBERAFX_CHECK(output[i + 1] == values[i]);
         }
         output.fill(-123);
-        assert(propagateNeighbors(view, values.data(), values.size(), Direction::Either, true, 99,
+        LIBERAFX_CHECK(propagateNeighbors(view, values.data(), values.size(), Direction::Either, true, 99,
             operation, false, EmptyNeighbors::Error, 30, nullptr, 0,
             output.data() + 1, 5, written) == Result::InvalidArgument && written == 0 &&
             output[1] == -123);
     }
     // Filtering all edges out does NOT remove their inspection cost.
-    assert(propagateNeighbors(view, values.data(), values.size(), Direction::Either, true, 99,
+    LIBERAFX_CHECK(propagateNeighbors(view, values.data(), values.size(), Direction::Either, true, 99,
         Aggregate::Sum, false, EmptyNeighbors::Zero, 29, nullptr, 0,
         output.data() + 1, 5, written) == Result::InstructionBudgetExceeded && written == 0);
     edges[0].targetRef.generation++;
-    assert(propagateNeighbors(view, values.data(), values.size(), Direction::Either, true, 99,
+    LIBERAFX_CHECK(propagateNeighbors(view, values.data(), values.size(), Direction::Either, true, 99,
         Aggregate::Sum, false, EmptyNeighbors::Zero, 30, nullptr, 0,
         output.data() + 1, 5, written) == Result::InvalidHandle && written == 0);
 }
@@ -563,9 +560,9 @@ void orderedPropagationCases()
         auto result = propagateNeighbors(view, values.data(), values.size(), direction, filter, 7,
             op, self, empty, budget, scratch.data() + 1, scratchCount,
             actual.data() + 1, nodes.size(), actualWritten);
-        assert(result == reference && actualWritten == expectedWritten);
-        assert(std::memcmp(actual.data(), expected.data(), actual.size() * sizeof(double)) == 0);
-        assert(scratch.front() == guard && scratch[scratchCount + 1] == guard);
+        LIBERAFX_CHECK(result == reference && actualWritten == expectedWritten);
+        LIBERAFX_CHECK(std::memcmp(actual.data(), expected.data(), actual.size() * sizeof(double)) == 0);
+        LIBERAFX_CHECK(scratch.front() == guard && scratch[scratchCount + 1] == guard);
     };
     auto fullBudget = nodes.size() * (edges.size() + 1);
     for (auto direction : {Direction::Outgoing, Direction::Incoming, Direction::Either})
@@ -633,111 +630,111 @@ void propagationFailureCases()
         auto result = propagateNeighbors(view, inputPointer, valueCount, direction, false, 0,
             operation, self, empty, budget, scratchPointer, scratchCount,
             outputPointer, capacity, written);
-        assert(written == (result == Result::Ok ? nodes.size() : 0));
-        assert(output.front() == -123 && output.back() == -123);
-        assert(scratch.front() == guard && scratch.back() == guard);
+        LIBERAFX_CHECK(written == (result == Result::Ok ? nodes.size() : 0));
+        LIBERAFX_CHECK(output.front() == -123 && output.back() == -123);
+        LIBERAFX_CHECK(scratch.front() == guard && scratch.back() == guard);
         return result;
     };
-    assert(run() == Result::Ok && output[1] == 2 && output[2] == 2 && output[3] == 5);
+    LIBERAFX_CHECK(run() == Result::Ok && output[1] == 2 && output[2] == 2 && output[3] == 5);
     budget = 8; // one less than V*(E+1), including nonincident edges
-    assert(run() == Result::InstructionBudgetExceeded && output[1] == 2 && output[2] == 2 &&
+    LIBERAFX_CHECK(run() == Result::InstructionBudgetExceeded && output[1] == 2 && output[2] == 2 &&
         output[3] == -123); // partial output must be discarded despite written=0
     budget = 4;
-    assert(run() == Result::InstructionBudgetExceeded && output[1] == 2 && output[2] == -123);
+    LIBERAFX_CHECK(run() == Result::InstructionBudgetExceeded && output[1] == 2 && output[2] == -123);
     budget = 0;
-    assert(run() == Result::InstructionBudgetExceeded && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::InstructionBudgetExceeded && output[1] == -123);
     budget = 9;
     scratchCount = 0;
-    assert(run() == Result::InsufficientWork && output[1] == 2 && output[2] == -123);
+    LIBERAFX_CHECK(run() == Result::InsufficientWork && output[1] == 2 && output[2] == -123);
     scratchCount = 1;
     self = true;
-    assert(run() == Result::InsufficientWork && output[1] == 2 && output[2] == -123);
+    LIBERAFX_CHECK(run() == Result::InsufficientWork && output[1] == 2 && output[2] == -123);
     self = false;
     empty = EmptyNeighbors::Error;
-    assert(run() == Result::InvalidArgument && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && output[1] == -123);
     direction = Direction::Outgoing;
-    assert(run() == Result::InvalidArgument && output[1] == 5 && output[2] == 11 &&
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && output[1] == 5 && output[2] == 11 &&
         output[3] == -123); // late empty-set error also leaves an unusable prefix
     direction = Direction::Incoming;
     empty = EmptyNeighbors::KeepInput;
     valueCount = 2;
-    assert(run() == Result::InsufficientWork && output[1] == -123 && scratch[1] == guard);
+    LIBERAFX_CHECK(run() == Result::InsufficientWork && output[1] == -123 && scratch[1] == guard);
     valueCount = 3;
     capacity = 2;
-    assert(run() == Result::InsufficientWork && output[1] == -123 && scratch[1] == guard);
+    LIBERAFX_CHECK(run() == Result::InsufficientWork && output[1] == -123 && scratch[1] == guard);
     capacity = 3;
     inputPointer = nullptr;
-    assert(run() == Result::InvalidArgument && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && output[1] == -123);
     inputPointer = values.data();
     outputPointer = nullptr;
-    assert(run() == Result::InvalidArgument && scratch[1] == guard);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && scratch[1] == guard);
     outputPointer = output.data() + 1;
     scratchPointer = nullptr;
-    assert(run() == Result::InvalidArgument && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && output[1] == -123);
     scratchPointer = scratch.data() + 1;
     direction = static_cast<Direction>(255);
-    assert(run() == Result::InvalidArgument && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && output[1] == -123);
     direction = Direction::Incoming;
     operation = static_cast<Aggregate>(255);
-    assert(run() == Result::InvalidArgument && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && output[1] == -123);
     operation = Aggregate::Sum;
     empty = static_cast<EmptyNeighbors>(255);
-    assert(run() == Result::InvalidArgument && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && output[1] == -123);
     empty = EmptyNeighbors::KeepInput;
     for (auto invalid : {std::numeric_limits<double>::infinity(),
         -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()})
     {
         values[2] = invalid; // node 2 is never read as an Incoming neighbor
-        assert(run() == Result::NonFinite && output[1] == -123 && scratch[1] == guard);
+        LIBERAFX_CHECK(run() == Result::NonFinite && output[1] == -123 && scratch[1] == guard);
     }
     values[2] = 11;
     edges[1].targetRef.generation++;
-    assert(run() == Result::InvalidHandle && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::InvalidHandle && output[1] == -123);
     edges[1].targetRef = nodes[2].ref;
     edges[1].target = 1; // self edge, even if includeSelf is true
     edges[1].targetRef = nodes[1].ref;
     self = true;
-    assert(run() == Result::InvalidHandle && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::InvalidHandle && output[1] == -123);
     self = false;
     edges[1].target = 2;
     edges[1].targetRef = nodes[2].ref;
     edges[1].weight = -1;
-    assert(run() == Result::InvalidArgument && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && output[1] == -123);
     edges[1].weight = std::numeric_limits<double>::quiet_NaN();
-    assert(run() == Result::NonFinite && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::NonFinite && output[1] == -123);
     edges[1].weight = 1;
     // All overlap cases fail before modifying the aliased storage.
     auto originalValues = values;
     outputPointer = values.data();
-    assert(run() == Result::InvalidArgument && values == originalValues);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && values == originalValues);
     outputPointer = values.data() + 1;
-    assert(run() == Result::InvalidArgument && values == originalValues);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && values == originalValues);
     inputPointer = values.data() + 1;
     outputPointer = values.data();
-    assert(run() == Result::InvalidArgument && values == originalValues);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && values == originalValues);
     inputPointer = values.data();
     outputPointer = nodes[0].position;
-    assert(run() == Result::InvalidArgument && nodes[0].position[0] == 0);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && nodes[0].position[0] == 0);
     outputPointer = &edges[0].weight;
-    assert(run() == Result::InvalidArgument && edges[0].weight == 1);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && edges[0].weight == 1);
     outputPointer = output.data() + 1;
     scratchPointer = reinterpret_cast<std::size_t*>(values.data());
-    assert(run() == Result::InvalidArgument && values == originalValues);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && values == originalValues);
     scratchPointer = reinterpret_cast<std::size_t*>(outputPointer);
-    assert(run() == Result::InvalidArgument && output[1] == -123);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && output[1] == -123);
     scratchPointer = scratch.data() + 1;
     scratchCount = (std::numeric_limits<std::size_t>::max)();
-    assert(run() == Result::InvalidArgument && output[1] == -123 && scratch[1] == guard);
+    LIBERAFX_CHECK(run() == Result::InvalidArgument && output[1] == -123 && scratch[1] == guard);
     // Impossible View ranges must be rejected before attempting to validate
     // their nonexistent elements (no pointer arithmetic/dereference at SIZE_MAX).
     auto oversized = view;
     oversized.nodeCount = (std::numeric_limits<std::size_t>::max)();
-    assert(propagateNeighbors(oversized, values.data(), oversized.nodeCount, direction, false, 0,
+    LIBERAFX_CHECK(propagateNeighbors(oversized, values.data(), oversized.nodeCount, direction, false, 0,
         operation, false, empty, budget, nullptr, 0, output.data() + 1, oversized.nodeCount,
         written) == Result::InvalidArgument && written == 0 && output[1] == -123);
     oversized = view;
     oversized.edgeCount = (std::numeric_limits<std::size_t>::max)();
-    assert(propagateNeighbors(oversized, values.data(), 3, direction, false, 0, operation,
+    LIBERAFX_CHECK(propagateNeighbors(oversized, values.data(), 3, direction, false, 0, operation,
         false, empty, budget, nullptr, 0, output.data() + 1, 3, written) ==
         Result::InvalidArgument && written == 0 && output[1] == -123);
     // Finite inputs can still overflow in Sum AND Average; no stable-sum promise.
@@ -751,30 +748,30 @@ void propagationFailureCases()
     for (auto op : {Aggregate::Sum, Aggregate::Average})
     {
         output.fill(-123);
-        assert(propagateNeighbors(view, values.data(), 3, direction, false, 0, op, false,
+        LIBERAFX_CHECK(propagateNeighbors(view, values.data(), 3, direction, false, 0, op, false,
             empty, 9, scratchPointer, scratchCount, output.data() + 1, 3, written) ==
             Result::ArithmeticOverflow && written == 0 && output[1] == -123);
-        assert(output.front() == -123 && output.back() == -123);
-        assert(scratch.back() == guard);
+        LIBERAFX_CHECK(output.front() == -123 && output.back() == -123);
+        LIBERAFX_CHECK(scratch.back() == guard);
     }
     // Late arithmetic failure must also report written=0, not a valid prefix.
     edges[0] = Edge{0, 2, 7, 1, true, nodes[0].ref, nodes[2].ref};
     edges[1] = Edge{1, 2, 7, 1, true, nodes[1].ref, nodes[2].ref};
     output.fill(-123);
-    assert(propagateNeighbors(view, values.data(), 3, Direction::Incoming, false, 0,
+    LIBERAFX_CHECK(propagateNeighbors(view, values.data(), 3, Direction::Incoming, false, 0,
         Aggregate::Sum, false, empty, 9, scratch.data(), 2, output.data() + 1, 3, written) ==
         Result::ArithmeticOverflow && written == 0 && output[1] == values[0] &&
         output[2] == values[1] && output[3] == -123);
     // Null pointers, no edges, no nodes, no work required.
-    assert(propagateNeighbors({}, nullptr, 0, Direction::Either, true, 7, Aggregate::Average,
+    LIBERAFX_CHECK(propagateNeighbors({}, nullptr, 0, Direction::Either, true, 7, Aggregate::Average,
         true, EmptyNeighbors::Error, 0, nullptr, 0, nullptr, 0, written) == Result::Ok && written == 0);
     // Isolated singleton still consumes one node unit; includeSelf needs one scratch entry.
     auto singleton = View{nodes.data(), 1, nullptr, 0};
     values[0] = -3;
-    assert(propagateNeighbors(singleton, values.data(), 1, Direction::Outgoing, false, 0,
+    LIBERAFX_CHECK(propagateNeighbors(singleton, values.data(), 1, Direction::Outgoing, false, 0,
         Aggregate::Minimum, false, EmptyNeighbors::KeepInput, 1, nullptr, 0,
         output.data() + 1, 1, written) == Result::Ok && written == 1 && output[1] == -3);
-    assert(propagateNeighbors(singleton, values.data(), 1, Direction::Outgoing, false, 0,
+    LIBERAFX_CHECK(propagateNeighbors(singleton, values.data(), 1, Direction::Outgoing, false, 0,
         Aggregate::Maximum, true, EmptyNeighbors::Error, 1, scratch.data(), 1,
         output.data() + 1, 1, written) == Result::Ok && written == 1 && output[1] == -3);
 }
@@ -801,49 +798,49 @@ void connectedComponentCases()
     work.back().parent = guard;
     labels.front() = labels.back() = guard;
     auto count = std::size_t{99};
-    assert(weakComponents(view, false, 0, 4, work.data() + 1, 6,
+    LIBERAFX_CHECK(weakComponents(view, false, 0, 4, work.data() + 1, 6,
         labels.data() + 1, 6, count) == Result::Ok && count == 2);
-    assert(labels[1] == 0 && labels[2] == 0 && labels[3] == 0 &&
+    LIBERAFX_CHECK(labels[1] == 0 && labels[2] == 0 && labels[3] == 0 &&
         labels[4] == 0 && labels[5] == 0 && labels[6] == 5);
-    assert(work.front().parent == guard && work.back().parent == guard &&
+    LIBERAFX_CHECK(work.front().parent == guard && work.back().parent == guard &&
         labels.front() == guard && labels.back() == guard);
-    assert(weakComponents(view, true, 7, 4, work.data() + 1, 6,
+    LIBERAFX_CHECK(weakComponents(view, true, 7, 4, work.data() + 1, 6,
         labels.data() + 1, 6, count) == Result::Ok && count == 4);
-    assert(labels[1] == 0 && labels[2] == 0 && labels[3] == 0 &&
+    LIBERAFX_CHECK(labels[1] == 0 && labels[2] == 0 && labels[3] == 0 &&
         labels[4] == 3 && labels[5] == 4 && labels[6] == 5);
     auto reordered = std::array<Edge, 4>{edges[3], edges[2], edges[1], edges[0]};
     std::swap(reordered[0].source, reordered[0].target);
     std::swap(reordered[0].sourceRef, reordered[0].targetRef);
     auto reorderedView = View{nodes.data(), nodes.size(), reordered.data(), reordered.size()};
-    assert(weakComponents(reorderedView, false, 0, 4, work.data() + 1, 6,
+    LIBERAFX_CHECK(weakComponents(reorderedView, false, 0, 4, work.data() + 1, 6,
         labels.data() + 1, 6, count) == Result::Ok && count == 2);
-    assert(labels[1] == 0 && labels[2] == 0 && labels[3] == 0 &&
+    LIBERAFX_CHECK(labels[1] == 0 && labels[2] == 0 && labels[3] == 0 &&
         labels[4] == 0 && labels[5] == 0 && labels[6] == 5);
     reordered[3] = reordered[2];
-    assert(weakComponents(reorderedView, false, 0, 4, work.data() + 1, 6,
+    LIBERAFX_CHECK(weakComponents(reorderedView, false, 0, 4, work.data() + 1, 6,
         labels.data() + 1, 6, count) == Result::Ok && count == 3);
-    assert(weakComponents(view, true, 99, 4, work.data() + 1, 6,
+    LIBERAFX_CHECK(weakComponents(view, true, 99, 4, work.data() + 1, 6,
         labels.data() + 1, 6, count) == Result::Ok && count == 6);
     for (auto i = std::size_t{}; i < nodes.size(); ++i)
     {
-        assert(labels[i + 1] == i);
+        LIBERAFX_CHECK(labels[i + 1] == i);
     }
     count = 99;
-    assert(weakComponents(view, false, 0, 3, work.data() + 1, 6,
+    LIBERAFX_CHECK(weakComponents(view, false, 0, 3, work.data() + 1, 6,
         labels.data() + 1, 6, count) == Result::InstructionBudgetExceeded && count == 0);
     count = 99;
-    assert(weakComponents(view, false, 0, 4, work.data() + 1, 5,
+    LIBERAFX_CHECK(weakComponents(view, false, 0, 4, work.data() + 1, 5,
         labels.data() + 1, 6, count) == Result::InsufficientWork && count == 0);
     count = 99;
-    assert(weakComponents(view, false, 0, 4, work.data() + 1, 6,
+    LIBERAFX_CHECK(weakComponents(view, false, 0, 4, work.data() + 1, 6,
         labels.data() + 1, 5, count) == Result::InsufficientWork && count == 0);
     edges[0].targetRef.generation++;
     count = 99;
-    assert(weakComponents(view, true, 99, 4, work.data() + 1, 6,
+    LIBERAFX_CHECK(weakComponents(view, true, 99, 4, work.data() + 1, 6,
         labels.data() + 1, 6, count) == Result::InvalidHandle && count == 0);
-    assert(work.front().parent == guard && work.back().parent == guard &&
+    LIBERAFX_CHECK(work.front().parent == guard && work.back().parent == guard &&
         labels.front() == guard && labels.back() == guard);
-    assert(weakComponents(View{}, false, 0, 0, nullptr, 0, nullptr, 0,
+    LIBERAFX_CHECK(weakComponents(View{}, false, 0, 0, nullptr, 0, nullptr, 0,
         count) == Result::Ok && count == 0);
 }
 }

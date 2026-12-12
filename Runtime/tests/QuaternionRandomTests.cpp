@@ -4,10 +4,7 @@
 #include "../Core/QuaternionRandom/LbQuaternionRandomNodes.h"
 #include "liberafx/math/LbQuaternionMath.h"
 #include "liberafx/math/LbRandomMath.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
-#include <cassert>
+#include "TestCheck.h"
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
@@ -58,7 +55,7 @@ void checkVector(const math::LbVector& actual, const math::LbVector& expected, d
             std::fprintf(stderr, "lane %u: actual=%.17g expected=%.17g tolerance=%.17g\n",
                 lane, actual[lane], expected[lane], tolerance);
         }
-        assert(close(actual[lane], expected[lane], tolerance));
+        LIBERAFX_CHECK(close(actual[lane], expected[lane], tolerance));
     }
 }
 
@@ -66,31 +63,31 @@ void runQuaternionTests()
 {
     auto inputs = Inputs{};
     auto outputs = Outputs{};
-    assert(evaluate(1, inputs, outputs) == Result::Ok && outputs == Outputs({0, 0, 0, 1}));
+    LIBERAFX_CHECK(evaluate(1, inputs, outputs) == Result::Ok && outputs == Outputs({0, 0, 0, 1}));
     inputs[0] = 1; inputs[4] = 2; inputs[8] = 3; inputs[12] = 4;
-    assert(evaluate(2, inputs, outputs) == Result::Ok && outputs == Outputs({1, 2, 3, 4}));
+    LIBERAFX_CHECK(evaluate(2, inputs, outputs) == Result::Ok && outputs == Outputs({1, 2, 3, 4}));
     inputs = {1, 2, 3, 4};
-    assert(evaluate(4, inputs, outputs) == Result::Ok && outputs == Outputs({-1, -2, -3, 4}));
-    assert(evaluate(5, inputs, outputs) == Result::Ok);
+    LIBERAFX_CHECK(evaluate(4, inputs, outputs) == Result::Ok && outputs == Outputs({-1, -2, -3, 4}));
+    LIBERAFX_CHECK(evaluate(5, inputs, outputs) == Result::Ok);
     auto product = math::multiplyQuaternion({1, 2, 3, 4}, outputs);
-    assert(close(product[0], 0) && close(product[1], 0) && close(product[2], 0) && close(product[3], 1));
+    LIBERAFX_CHECK(close(product[0], 0) && close(product[1], 0) && close(product[2], 0) && close(product[3], 1));
     inputs = {};
     for (auto id : {3u, 5u, 8u, 9u, 10u, 11u})
     {
         outputs.fill(123);
-        assert(evaluate(id, inputs, outputs) == Result::InvalidArgument);
+        LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::InvalidArgument);
         for (auto lane = 0u; lane < descriptor(id).outputTypes[0]; ++lane)
         {
-            assert(outputs[lane] == 0);
+            LIBERAFX_CHECK(outputs[lane] == 0);
         }
     }
     inputs = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), 0, 0}; // Inputs are binary32.
-    assert(evaluate(3, inputs, outputs) == Result::Ok && close(outputs[0], std::sqrt(0.5)));
+    LIBERAFX_CHECK(evaluate(3, inputs, outputs) == Result::Ok && close(outputs[0], std::sqrt(0.5)));
     inputs = {std::numeric_limits<float>::denorm_min(), 0, 0, 0};
-    assert(evaluate(3, inputs, outputs) == Result::Ok && outputs[0] == 1);
-    assert(evaluate(5, inputs, outputs) == Result::NonFinite);
+    LIBERAFX_CHECK(evaluate(3, inputs, outputs) == Result::Ok && outputs[0] == 1);
+    LIBERAFX_CHECK(evaluate(5, inputs, outputs) == Result::NonFinite);
     inputs = {std::numeric_limits<double>::infinity(), 0, 0, 1};
-    assert(evaluate(3, inputs, outputs) == Result::NonFinite);
+    LIBERAFX_CHECK(evaluate(3, inputs, outputs) == Result::NonFinite);
 
     // Exact convention checks against the existing matrix implementation, including gimbal lock.
     const auto angles = std::array<math::LbVector, 9>{{
@@ -105,33 +102,33 @@ void runQuaternionTests()
             auto vector = math::LbVector{};
             vector[column] = 1;
             auto rotated = math::LbVector{};
-            assert(math::rotateByQuaternion(quaternion, vector, rotated));
+            LIBERAFX_CHECK(math::rotateByQuaternion(quaternion, vector, rotated));
             checkVector(rotated, {matrix[column], matrix[4 + column], matrix[8 + column]});
         }
         auto restored = math::LbVector{};
-        assert(math::quaternionToEuler(quaternion, restored));
+        LIBERAFX_CHECK(math::quaternionToEuler(quaternion, restored));
         auto roundtrip = math::makeTransform({}, restored, {1, 1, 1});
         for (auto lane = 0u; lane < 16; ++lane)
         {
-            assert(close(matrix[lane], roundtrip[lane], 2e-8));
+            LIBERAFX_CHECK(close(matrix[lane], roundtrip[lane], 2e-8));
         }
     }
     auto rotated = math::LbVector{};
-    assert(math::rotateByQuaternion(math::quaternionFromEuler({90, 0, 0}), {0, 1, 0}, rotated));
+    LIBERAFX_CHECK(math::rotateByQuaternion(math::quaternionFromEuler({90, 0, 0}), {0, 1, 0}, rotated));
     checkVector(rotated, {0, 0, -1});
-    assert(math::rotateByQuaternion(math::quaternionFromEuler({0, 90, 0}), {1, 0, 0}, rotated));
+    LIBERAFX_CHECK(math::rotateByQuaternion(math::quaternionFromEuler({0, 90, 0}), {1, 0, 0}, rotated));
     checkVector(rotated, {0, 0, 1});
     auto axis = math::LbQuaternion{};
-    assert(math::quaternionFromAxisAngle({0, 0, 7}, 90, axis));
-    assert(math::rotateByQuaternion(axis, {1, 0, 0}, rotated));
+    LIBERAFX_CHECK(math::quaternionFromAxisAngle({0, 0, 7}, 90, axis));
+    LIBERAFX_CHECK(math::rotateByQuaternion(axis, {1, 0, 0}, rotated));
     checkVector(rotated, {0, 1, 0});
 
     auto a = math::quaternionFromEuler({23, 45, -10});
     auto b = math::quaternionFromEuler({-70, 5, 120});
     auto once = math::LbVector{}, twice = math::LbVector{}, combined = math::LbVector{};
-    assert(math::rotateByQuaternion(b, {1, 2, 3}, once));
-    assert(math::rotateByQuaternion(a, once, twice));
-    assert(math::rotateByQuaternion(math::multiplyQuaternion(a, b), {1, 2, 3}, combined));
+    LIBERAFX_CHECK(math::rotateByQuaternion(b, {1, 2, 3}, once));
+    LIBERAFX_CHECK(math::rotateByQuaternion(a, once, twice));
+    LIBERAFX_CHECK(math::rotateByQuaternion(math::multiplyQuaternion(a, b), {1, 2, 3}, combined));
     checkVector(combined, twice);
     auto antipode = a;
     for (auto& component : antipode)
@@ -141,21 +138,21 @@ void runQuaternionTests()
     for (auto t : {0.0, 0.1, 0.5, 0.9, 1.0})
     {
         auto interpolated = math::LbQuaternion{};
-        assert(math::slerpQuaternion(a, antipode, t, interpolated));
-        assert(math::rotateByQuaternion(interpolated, {1, 2, 3}, once));
-        assert(math::rotateByQuaternion(a, {1, 2, 3}, twice));
+        LIBERAFX_CHECK(math::slerpQuaternion(a, antipode, t, interpolated));
+        LIBERAFX_CHECK(math::rotateByQuaternion(interpolated, {1, 2, 3}, once));
+        LIBERAFX_CHECK(math::rotateByQuaternion(a, {1, 2, 3}, twice));
         checkVector(once, twice);
     }
     auto halfway = math::LbQuaternion{};
-    assert(math::slerpQuaternion({0, 0, 0, 1}, math::quaternionFromEuler({0, 0, 270}), 0.5, halfway));
-    assert(math::rotateByQuaternion(halfway, {1, 0, 0}, rotated));
+    LIBERAFX_CHECK(math::slerpQuaternion({0, 0, 0, 1}, math::quaternionFromEuler({0, 0, 270}), 0.5, halfway));
+    LIBERAFX_CHECK(math::rotateByQuaternion(halfway, {1, 0, 0}, rotated));
     checkVector(rotated, {std::sqrt(0.5), -std::sqrt(0.5), 0});
     auto near = math::quaternionFromEuler({0, 0, 0.000001});
-    assert(math::slerpQuaternion({0, 0, 0, 1}, near, 0.5, halfway));
-    assert(close(halfway[3], 1));
-    assert(math::slerpQuaternion(a, b, -5, halfway));
-    assert(math::rotateByQuaternion(halfway, {1, 2, 3}, once));
-    assert(math::rotateByQuaternion(a, {1, 2, 3}, twice));
+    LIBERAFX_CHECK(math::slerpQuaternion({0, 0, 0, 1}, near, 0.5, halfway));
+    LIBERAFX_CHECK(close(halfway[3], 1));
+    LIBERAFX_CHECK(math::slerpQuaternion(a, b, -5, halfway));
+    LIBERAFX_CHECK(math::rotateByQuaternion(halfway, {1, 2, 3}, once));
+    LIBERAFX_CHECK(math::rotateByQuaternion(a, {1, 2, 3}, twice));
     checkVector(once, twice);
 }
 
@@ -164,38 +161,38 @@ void runRandomTests()
     auto inputs = Inputs{};
     inputs[0] = 12345; inputs[4] = 17; inputs[8] = -7; inputs[12] = 11;
     auto outputs = Outputs{};
-    assert(evaluate(0x21, inputs, outputs) == Result::Ok);
+    LIBERAFX_CHECK(evaluate(0x21, inputs, outputs) == Result::Ok);
     auto first = outputs[0];
-    assert(close(first, -7 * (1 - math::randomUnit(12345, 17)) + 11 * math::randomUnit(12345, 17)));
+    LIBERAFX_CHECK(close(first, -7 * (1 - math::randomUnit(12345, 17)) + 11 * math::randomUnit(12345, 17)));
     inputs[4] = 999;
-    assert(evaluate(0x21, inputs, outputs) == Result::Ok && outputs[0] != first);
+    LIBERAFX_CHECK(evaluate(0x21, inputs, outputs) == Result::Ok && outputs[0] != first);
     inputs[4] = 17;
-    assert(evaluate(0x21, inputs, outputs) == Result::Ok && outputs[0] == first);
+    LIBERAFX_CHECK(evaluate(0x21, inputs, outputs) == Result::Ok && outputs[0] == first);
     inputs[8] = 11; inputs[12] = -7;
-    assert(evaluate(0x21, inputs, outputs) == Result::Ok && outputs[0] == first);
+    LIBERAFX_CHECK(evaluate(0x21, inputs, outputs) == Result::Ok && outputs[0] == first);
     for (auto id : {0x21u, 0x22u, 0x23u, 0x24u, 0x25u})
     {
         inputs[0] = 0.5;
-        assert(evaluate(id, inputs, outputs) == Result::InvalidArgument);
+        LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::InvalidArgument);
         inputs[0] = 12345; inputs[4] = 4294967296.0;
-        assert(evaluate(id, inputs, outputs) == Result::InvalidArgument);
+        LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::InvalidArgument);
         inputs[4] = -1;
-        assert(evaluate(id, inputs, outputs) == Result::InvalidArgument);
+        LIBERAFX_CHECK(evaluate(id, inputs, outputs) == Result::InvalidArgument);
         inputs[4] = 17;
     }
     // #144: node inputs and outputs are binary32, so the node sees integers up to 2^24 exactly;
     // the full int32 range is covered by math::randomInteger below.
     inputs[8] = -16777216.0; inputs[12] = 16777216.0;
-    assert(evaluate(0x22, inputs, outputs) == Result::Ok);
-    assert(outputs[0] == static_cast<double>(static_cast<float>(math::randomInteger(12345, 17, -16777216, 16777216))));
+    LIBERAFX_CHECK(evaluate(0x22, inputs, outputs) == Result::Ok);
+    LIBERAFX_CHECK(outputs[0] == static_cast<double>(static_cast<float>(math::randomInteger(12345, 17, -16777216, 16777216))));
     inputs[8] = 0.5;
-    assert(evaluate(0x22, inputs, outputs) == Result::InvalidArgument);
+    LIBERAFX_CHECK(evaluate(0x22, inputs, outputs) == Result::InvalidArgument);
     inputs[8] = 2147483648.0;
-    assert(evaluate(0x22, inputs, outputs) == Result::InvalidArgument);
+    LIBERAFX_CHECK(evaluate(0x22, inputs, outputs) == Result::InvalidArgument);
     inputs[8] = -9; inputs[12] = -9;
-    assert(evaluate(0x22, inputs, outputs) == Result::Ok && outputs[0] == -9);
+    LIBERAFX_CHECK(evaluate(0x22, inputs, outputs) == Result::Ok && outputs[0] == -9);
     inputs[8] = 10; inputs[12] = -10;
-    assert(evaluate(0x22, inputs, outputs) == Result::Ok && outputs[0] >= -10 && outputs[0] <= 10);
+    LIBERAFX_CHECK(evaluate(0x22, inputs, outputs) == Result::Ok && outputs[0] >= -10 && outputs[0] <= 10);
     auto exercisedRejection = false;
     for (auto index = 0u; index < 256; ++index)
     {
@@ -210,11 +207,11 @@ void runRandomTests()
             word = math::randomWord(42, index, ++stream);
         }
         auto expected = std::int64_t{-2147483648LL} + static_cast<std::int64_t>(word % count);
-        assert(math::randomInteger(42, index, std::numeric_limits<std::int32_t>::min(), 0) == expected);
+        LIBERAFX_CHECK(math::randomInteger(42, index, std::numeric_limits<std::int32_t>::min(), 0) == expected);
     }
-    assert(exercisedRejection);
+    LIBERAFX_CHECK(exercisedRejection);
     inputs = {12345, 0, 0, 0, 17, 0, 0, 0, -2, 10, 0.25, 0, 3, -10, 0.25, 0};
-    assert(evaluate(0x23, inputs, outputs) == Result::Ok && outputs[0] >= -2 && outputs[0] <= 3 &&
+    LIBERAFX_CHECK(evaluate(0x23, inputs, outputs) == Result::Ok && outputs[0] >= -2 && outputs[0] <= 3 &&
            outputs[1] >= -10 && outputs[1] <= 10 && outputs[2] == 0.25);
     auto mean = math::LbVector{};
     auto meanRadiusCubed = 0.0;
@@ -230,21 +227,21 @@ void runRandomTests()
             radiusSquared += point[lane] * point[lane];
             mean[lane] += direction[lane];
         }
-        assert(close(lengthSquared, 1) && radiusSquared <= 1 + 1e-14);
+        LIBERAFX_CHECK(close(lengthSquared, 1) && radiusSquared <= 1 + 1e-14);
         meanRadiusCubed += std::pow(radiusSquared, 1.5);
         auto integer = math::randomInteger(42, index, 0, 6);
-        assert(integer >= 0 && integer <= 6);
+        LIBERAFX_CHECK(integer >= 0 && integer <= 6);
         ++buckets[static_cast<std::size_t>(integer)];
-        assert(math::randomInteger(42, index, 6, 0) == integer);
+        LIBERAFX_CHECK(math::randomInteger(42, index, 6, 0) == integer);
     }
     for (auto component : mean)
     {
-        assert(std::abs(component / 4096) < 0.06);
+        LIBERAFX_CHECK(std::abs(component / 4096) < 0.06);
     }
-    assert(std::abs(meanRadiusCubed / 4096 - 0.5) < 0.06);
+    LIBERAFX_CHECK(std::abs(meanRadiusCubed / 4096 - 0.5) < 0.06);
     for (auto count : buckets)
     {
-        assert(count > 450 && count < 750);
+        LIBERAFX_CHECK(count > 450 && count < 750);
     }
 }
 
@@ -285,15 +282,15 @@ void runRegistryTests()
             std::vector<std::uint8_t>(bytes.begin(), bytes.end()), &entry, 1);
         auto binding = CustomNodeBinding{};
         auto program = Program{};
-        assert(Program::load(current.data(), current.size(), nullptr, 0, &binding, 1, program) == Result::Ok);
-        assert(std::memcmp(binding.descriptor->typeId, entry.typeId, 16) == 0);
+        LIBERAFX_CHECK(Program::load(current.data(), current.size(), nullptr, 0, &binding, 1, program) == Result::Ok);
+        LIBERAFX_CHECK(std::memcmp(binding.descriptor->typeId, entry.typeId, 16) == 0);
         alignas(16) auto work = std::array<double, 128>{};
         auto instance = Instance{};
-        assert(instance.initialize(program, work.data(), work.size()) == Result::Ok);
-        assert(instance.updateAsync(0, enqueue, nullptr) == Result::Ok && instance.result() == Result::Ok);
+        LIBERAFX_CHECK(instance.initialize(program, work.data(), work.size()) == Result::Ok);
+        LIBERAFX_CHECK(instance.updateAsync(0, enqueue, nullptr) == Result::Ok && instance.result() == Result::Ok);
         for (auto lane = 0u; lane < entry.outputTypes[0]; ++lane)
         {
-            assert(std::isfinite(work[lane]));
+            LIBERAFX_CHECK(std::isfinite(work[lane]));
         }
     }
 }
@@ -303,20 +300,20 @@ void runRegistryTests()
 void runCompiledFixture(const char* path, bool random)
 {
     auto file = std::ifstream(path, std::ios::binary);
-    assert(file.good());
+    LIBERAFX_CHECK(file.good());
     auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>{});
     auto package = SpawnablePackage{};
-    assert(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+    LIBERAFX_CHECK(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
     const auto& programBytes = package.parentBytecode;
     auto program = Program{};
     auto bindings = std::array<CustomNodeBinding, 2>{};
-    assert(Program::load(programBytes.data(), programBytes.size(), nullptr, 0, bindings.data(), bindings.size(), program) == Result::Ok);
+    LIBERAFX_CHECK(Program::load(programBytes.data(), programBytes.size(), nullptr, 0, bindings.data(), bindings.size(), program) == Result::Ok);
     auto wordCount = (program.workBytes() + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t);
     auto work = std::vector<std::max_align_t>(wordCount);
     auto instance = Instance{};
-    assert(instance.initialize(program, reinterpret_cast<double*>(work.data()),
+    LIBERAFX_CHECK(instance.initialize(program, reinterpret_cast<double*>(work.data()),
         work.size() * sizeof(std::max_align_t) / sizeof(double)) == Result::Ok);
-    assert(instance.updateAsync(7, enqueue, nullptr) == Result::Ok && instance.result() == Result::Ok);
+    LIBERAFX_CHECK(instance.updateAsync(7, enqueue, nullptr) == Result::Ok && instance.result() == Result::Ok);
     auto expected = math::LbVector{};
     if (random)
     {
@@ -354,6 +351,6 @@ int main(int argc, char** argv)
     }
     else
     {
-        assert(argc == 1);
+        LIBERAFX_CHECK(argc == 1);
     }
 }

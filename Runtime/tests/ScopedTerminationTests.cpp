@@ -8,12 +8,9 @@
 #include "liberafx/LbEffectLifecycle.h"
 #include "liberafx/LbEffectWorld.h"
 #include "liberafx/LbPhasePrimitives.h"
-#ifdef NDEBUG
-#undef NDEBUG
-#endif
 #include <algorithm>
 #include <array>
-#include <cassert>
+#include "TestCheck.h"
 #include <cstring>
 #include <utility>
 #include <vector>
@@ -175,22 +172,22 @@ void shortLivedChildJournal()
     options.cpuTopologyRequireCoordinator = true;
     options.cpuTopologyJournalCapacityPerSystem = 16;
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(std::move(data), options, host) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHost::create(std::move(data), options, host) == Result::Ok);
     // Both child and particle are born and finish inside this single call.
-    assert(host->advance(3, 3) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(3, 3) == Result::Ok);
     auto streams = std::array<SpawnableCpuTopologyStream, 4>{};
     auto written = std::size_t{};
     auto required = std::size_t{};
-    assert(host->cpuTopologyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
+    LIBERAFX_CHECK(host->cpuTopologyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
         written == 1 && required == 1);
     const auto stream = streams[0];
-    assert(stream.target.scope.kind == SpawnableScopeKind::Instance &&
+    LIBERAFX_CHECK(stream.target.scope.kind == SpawnableScopeKind::Instance &&
         std::memcmp(stream.target.scope.containerId, id(42).data(), 16) == 0 &&
         stream.target.scope.instanceId != 0 && stream.systemId[0] == 1);
     auto coordinator = CpuTopologyCoordinator{};
-    assert(host->claimCpuTopologyCoordinator(stream.target, stream.systemId, coordinator) == Result::Ok);
+    LIBERAFX_CHECK(host->claimCpuTopologyCoordinator(stream.target, stream.systemId, coordinator) == Result::Ok);
     auto inspection = CpuTopologyJournalInspection{};
-    assert(host->inspectCpuTopologyJournal(stream.target, stream.systemId, coordinator, inspection) == Result::Ok &&
+    LIBERAFX_CHECK(host->inspectCpuTopologyJournal(stream.target, stream.systemId, coordinator, inspection) == Result::Ok &&
         inspection.pendingEvents == 2 && inspection.liveNodes == 0);
     auto events = std::array<CpuParticleLifecycleEvent, 4>{};
     auto nodes = std::array<topology::Node, 4>{};
@@ -198,18 +195,18 @@ void shortLivedChildJournal()
     auto nodeCount = std::size_t{};
     auto epoch = std::uint64_t{};
     auto token = std::uint64_t{};
-    assert(host->captureCpuTopologyJournal(stream.target, stream.systemId, coordinator, events.data(), 1,
+    LIBERAFX_CHECK(host->captureCpuTopologyJournal(stream.target, stream.systemId, coordinator, events.data(), 1,
         eventCount, nodes.data(), nodes.size(), nodeCount, epoch, token) == Result::InsufficientWork &&
         eventCount == 0 && nodeCount == 0 && epoch == 0 && token == 0);
-    assert(host->inspectCpuTopologyJournal(stream.target, stream.systemId, coordinator, inspection) == Result::Ok &&
+    LIBERAFX_CHECK(host->inspectCpuTopologyJournal(stream.target, stream.systemId, coordinator, inspection) == Result::Ok &&
         inspection.pendingEvents == 2);
-    assert(host->captureCpuTopologyJournal(stream.target, stream.systemId, coordinator, events.data(), events.size(),
+    LIBERAFX_CHECK(host->captureCpuTopologyJournal(stream.target, stream.systemId, coordinator, events.data(), events.size(),
         eventCount, nodes.data(), nodes.size(), nodeCount, epoch, token) == Result::Ok &&
         eventCount == 2 && nodeCount == 0 && epoch != 0 && token != 0);
-    assert(events[0].kind == CpuParticleLifecycleKind::Birth &&
+    LIBERAFX_CHECK(events[0].kind == CpuParticleLifecycleKind::Birth &&
         events[1].kind == CpuParticleLifecycleKind::Death &&
         events[0].particleId != 0 && events[0].particleId == events[1].particleId);
-    assert(host->advance(4, 1) == Result::Busy &&
+    LIBERAFX_CHECK(host->advance(4, 1) == Result::Busy &&
         host->validateCpuTopologyJournal(stream.target, stream.systemId, coordinator, epoch) == Result::Busy);
 
     auto domain = topology::NodeRef{};
@@ -225,23 +222,23 @@ void shortLivedChildJournal()
     auto topologyNodes = std::array<topology::Node, 4>{};
     auto topologyEdges = std::array<topology::Edge, 4>{};
     auto tails = std::array<topology::SequentialTail, 4>{};
-    assert(topology::convertCpuTopologyEvents(domain, events.data(), eventCount, converted.data(),
+    LIBERAFX_CHECK(topology::convertCpuTopologyEvents(domain, events.data(), eventCount, converted.data(),
         converted.size(), convertedCount) == Result::Ok && convertedCount == 2);
-    assert(topology::resetSequential(domain, 7, previous) == Result::Ok &&
+    LIBERAFX_CHECK(topology::resetSequential(domain, 7, previous) == Result::Ok &&
         topology::updateSequential(previous, converted.data(), convertedCount, nodes.data(), nodeCount,
             {topologyNodes.data(), topologyNodes.size(), topologyEdges.data(), topologyEdges.size(),
              tails.data(), tails.size()}, nextState) == Result::Ok &&
         nextState.lastParticle == events[0].particleId &&
         nextState.view.nodeCount == 0 && nextState.view.edgeCount == 0);
-    assert(host->commitCpuTopologyJournal(stream.target, stream.systemId, coordinator, token) == Result::Ok &&
+    LIBERAFX_CHECK(host->commitCpuTopologyJournal(stream.target, stream.systemId, coordinator, token) == Result::Ok &&
         host->commitCpuTopologyJournal(stream.target, stream.systemId, coordinator, token) == Result::InvalidHandle &&
         host->validateCpuTopologyJournal(stream.target, stream.systemId, coordinator, epoch) == Result::Ok);
-    assert(host->advance(4, 1) == Result::Ok &&
+    LIBERAFX_CHECK(host->advance(4, 1) == Result::Ok &&
         host->validateCpuTopologyJournal(stream.target, stream.systemId, coordinator, epoch) == Result::InvalidHandle);
-    assert(host->cpuTopologyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
+    LIBERAFX_CHECK(host->cpuTopologyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
         written == 0 && required == 0);
-    assert(host->abandonCpuTopologyCoordinator(stream.target, stream.systemId, coordinator) == Result::InvalidHandle);
-    assert(host->stop() == Result::Ok);
+    LIBERAFX_CHECK(host->abandonCpuTopologyCoordinator(stream.target, stream.systemId, coordinator) == Result::InvalidHandle);
+    LIBERAFX_CHECK(host->stop() == Result::Ok);
 }
 
 struct LiveChildCapture final {
@@ -256,19 +253,19 @@ struct LiveChildCapture final {
 auto captureLiveChild(liberafx::SpawnableHost& host) -> LiveChildCapture
 {
     using namespace liberafx;
-    assert(host.advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(host.advance(0, 0) == Result::Ok);
     auto streams = std::array<SpawnableCpuTopologyStream, 4>{};
     auto written = std::size_t{};
     auto required = std::size_t{};
-    assert(host.cpuTopologyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
+    LIBERAFX_CHECK(host.cpuTopologyStreams(streams.data(), streams.size(), written, required) == Result::Ok &&
         written == 1 && required == 1);
     auto result = LiveChildCapture{};
     result.stream = streams[0];
-    assert(result.stream.target.scope.kind == SpawnableScopeKind::Instance &&
+    LIBERAFX_CHECK(result.stream.target.scope.kind == SpawnableScopeKind::Instance &&
         result.stream.target.scope.instanceId != 0 && result.stream.systemId[0] == 1);
-    assert(host.claimCpuTopologyCoordinator(result.stream.target, result.stream.systemId, result.coordinator) ==
+    LIBERAFX_CHECK(host.claimCpuTopologyCoordinator(result.stream.target, result.stream.systemId, result.coordinator) ==
         Result::Ok);
-    assert(host.captureCpuTopologyJournal(result.stream.target, result.stream.systemId, result.coordinator,
+    LIBERAFX_CHECK(host.captureCpuTopologyJournal(result.stream.target, result.stream.systemId, result.coordinator,
         result.events.data(), result.events.size(), result.eventCount, result.nodes.data(), result.nodes.size(),
         result.nodeCount, result.epoch, result.token) == Result::Ok &&
         result.eventCount == 1 && result.nodeCount == 1 && result.token != 0 &&
@@ -286,10 +283,10 @@ void strictCaptureInputExclusionAndEpochs()
     options.cpuTopologyRequireCoordinator = true;
     options.cpuTopologyJournalCapacityPerSystem = 16;
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
     auto first = captureLiveChild(*host);
     const auto clock = host->timeSnapshot();
-    assert(host->setTimeScale(2) == Result::Busy &&
+    LIBERAFX_CHECK(host->setTimeScale(2) == Result::Busy &&
         host->timeSnapshot().timeScale == clock.timeScale &&
         host->setHostQuality({}) == Result::Busy &&
         host->setNodeParameters(nullptr, 0) == Result::Busy &&
@@ -301,12 +298,12 @@ void strictCaptureInputExclusionAndEpochs()
         host->setDebugHooks(first.stream.target, {}) == Result::Busy &&
         host->advance(1, 1) == Result::Busy);
     // A wrong token must not unlock inputs or consume the real token.
-    assert(host->commitCpuTopologyJournal(first.stream.target, first.stream.systemId,
+    LIBERAFX_CHECK(host->commitCpuTopologyJournal(first.stream.target, first.stream.systemId,
         first.coordinator, first.token + 1) == Result::InvalidHandle &&
         host->setTimeScale(2) == Result::Busy);
-    assert(host->commitCpuTopologyJournal(first.stream.target, first.stream.systemId,
+    LIBERAFX_CHECK(host->commitCpuTopologyJournal(first.stream.target, first.stream.systemId,
         first.coordinator, first.token) == Result::Ok);
-    assert(host->setNodeParameters(nullptr, 0) == Result::Ok);
+    LIBERAFX_CHECK(host->setNodeParameters(nullptr, 0) == Result::Ok);
 
     auto events = std::array<CpuParticleLifecycleEvent, 4>{};
     auto nodes = std::array<topology::Node, 4>{};
@@ -315,27 +312,27 @@ void strictCaptureInputExclusionAndEpochs()
     auto epoch = std::uint64_t{};
     auto token = std::uint64_t{};
     // Same stream and epoch cannot be captured twice, even after commit.
-    assert(host->captureCpuTopologyJournal(first.stream.target, first.stream.systemId, first.coordinator,
+    LIBERAFX_CHECK(host->captureCpuTopologyJournal(first.stream.target, first.stream.systemId, first.coordinator,
         events.data(), events.size(), eventCount, nodes.data(), nodes.size(), nodeCount, epoch, token) ==
         Result::InvalidArgument && eventCount == 0 && nodeCount == 0 && epoch == 0 && token == 0);
-    assert(host->advance(1, 1) == Result::Ok &&
+    LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok &&
         host->validateCpuTopologyJournal(first.stream.target, first.stream.systemId,
             first.coordinator, first.epoch) == Result::NotReady);
-    assert(host->captureCpuTopologyJournal(first.stream.target, first.stream.systemId, first.coordinator,
+    LIBERAFX_CHECK(host->captureCpuTopologyJournal(first.stream.target, first.stream.systemId, first.coordinator,
         events.data(), events.size(), eventCount, nodes.data(), nodes.size(), nodeCount, epoch, token) ==
         Result::Ok && epoch != first.epoch && token != 0 && token != first.token);
-    assert(host->commitCpuTopologyJournal(first.stream.target, first.stream.systemId,
+    LIBERAFX_CHECK(host->commitCpuTopologyJournal(first.stream.target, first.stream.systemId,
         first.coordinator, first.token) == Result::InvalidHandle &&
         host->setTimeScale(2) == Result::Busy);
     // Stop explicitly cancels the outstanding capture and its claim.
-    assert(host->stop() == Result::Ok &&
+    LIBERAFX_CHECK(host->stop() == Result::Ok &&
         host->commitCpuTopologyJournal(first.stream.target, first.stream.systemId,
             first.coordinator, token) == Result::InvalidHandle);
 
     host.reset();
-    assert(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
     auto forced = captureLiveChild(*host);
-    assert(host->forceTerminate({}) == Result::Ok &&
+    LIBERAFX_CHECK(host->forceTerminate({}) == Result::Ok &&
         host->commitCpuTopologyJournal(forced.stream.target, forced.stream.systemId,
             forced.coordinator, forced.token) == Result::InvalidHandle);
 }
@@ -348,9 +345,9 @@ void strictWorkerInputExclusion()
     options.cpuTopologyRequireCoordinator = true;
     options.cpuTopologyJournalCapacityPerSystem = 16;
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
     auto root = SpawnableDebugTarget{};
-    assert(host->debugTarget({}, root) == Result::Ok);
+    LIBERAFX_CHECK(host->debugTarget({}, root) == Result::Ok);
     struct Probe final {
         SpawnableHost* host = nullptr;
         std::size_t calls = 0;
@@ -371,10 +368,10 @@ void strictWorkerInputExclusion()
             value.host->cpuTopologyStreams(nullptr, 0, written, required) == Result::Busy;
         return Result::Ok;
     };
-    assert(host->setDebugHooks(root, {&probe, hook}) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok && probe.calls != 0 && probe.blocked &&
+    LIBERAFX_CHECK(host->setDebugHooks(root, {&probe, hook}) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && probe.calls != 0 && probe.blocked &&
         host->timeSnapshot().timeScale == 1);
-    assert(host->setDebugHooks(root, {}) == Result::Ok && host->stop() == Result::Ok);
+    LIBERAFX_CHECK(host->setDebugHooks(root, {}) == Result::Ok && host->stop() == Result::Ok);
 }
 
 void strictWorkerEventExclusion()
@@ -385,9 +382,9 @@ void strictWorkerEventExclusion()
     options.cpuTopologyRequireCoordinator = true;
     options.cpuTopologyJournalCapacityPerSystem = 16;
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok);
     auto root = SpawnableDebugTarget{};
-    assert(host->debugTarget({}, root) == Result::Ok);
+    LIBERAFX_CHECK(host->debugTarget({}, root) == Result::Ok);
     struct Probe final {
         SpawnableHost* host = nullptr;
         std::size_t calls = 0;
@@ -403,12 +400,12 @@ void strictWorkerEventExclusion()
             !value.host->popEvent(event) && !value.host->popGameIoEvent(gameEvent);
         return Result::Ok;
     };
-    assert(host->setDebugHooks(root, {&probe, hook}) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok && probe.calls != 0 && probe.blocked);
+    LIBERAFX_CHECK(host->setDebugHooks(root, {&probe, hook}) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && probe.calls != 0 && probe.blocked);
     auto event = SpawnableHostEvent{};
-    assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
         event.time == 0);
-    assert(host->setDebugHooks(root, {}) == Result::Ok && host->stop() == Result::Ok);
+    LIBERAFX_CHECK(host->setDebugHooks(root, {}) == Result::Ok && host->stop() == Result::Ok);
 }
 
 void nonStrictWorkerEventBehavior()
@@ -418,10 +415,10 @@ void nonStrictWorkerEventBehavior()
     options.cpuTopologyJournal = true;
     options.cpuTopologyJournalCapacityPerSystem = 16;
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(topologyChildPackage(true), options, host) == Result::Ok &&
+    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(true), options, host) == Result::Ok &&
         host->advance(0, 0) == Result::Ok);
     auto root = SpawnableDebugTarget{};
-    assert(host->debugTarget({}, root) == Result::Ok);
+    LIBERAFX_CHECK(host->debugTarget({}, root) == Result::Ok);
     struct Probe final {
         SpawnableHost* host = nullptr;
         bool consumedSpawn = false;
@@ -437,9 +434,9 @@ void nonStrictWorkerEventBehavior()
         }
         return Result::Ok;
     };
-    assert(host->setDebugHooks(root, {&probe, hook}) == Result::Ok);
-    assert(host->advance(1, 1) == Result::Ok && probe.consumedSpawn);
-    assert(host->setDebugHooks(root, {}) == Result::Ok && host->stop() == Result::Ok);
+    LIBERAFX_CHECK(host->setDebugHooks(root, {&probe, hook}) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok && probe.consumedSpawn);
+    LIBERAFX_CHECK(host->setDebugHooks(root, {}) == Result::Ok && host->stop() == Result::Ok);
 }
 
 void nonStrictCaptureKeepsInputBehavior()
@@ -449,16 +446,16 @@ void nonStrictCaptureKeepsInputBehavior()
     options.cpuTopologyJournal = true;
     options.cpuTopologyJournalCapacityPerSystem = 16;
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok &&
+    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), options, host) == Result::Ok &&
         host->advance(0, 0) == Result::Ok);
     auto spawn = SpawnableHostEvent{};
-    assert(host->popEvent(spawn) && spawn.kind == SpawnableHostEventKind::Spawn);
+    LIBERAFX_CHECK(host->popEvent(spawn) && spawn.kind == SpawnableHostEventKind::Spawn);
     auto scope = SpawnableScope{};
     scope.kind = SpawnableScopeKind::Instance;
     std::memcpy(scope.containerId, id(42).data(), 16);
     scope.instanceId = spawn.instanceId;
     auto target = SpawnableDebugTarget{};
-    assert(host->debugTarget(scope, target) == Result::Ok);
+    LIBERAFX_CHECK(host->debugTarget(scope, target) == Result::Ok);
     auto system = std::array<std::uint8_t, 16>{};
     system[0] = 1;
     auto events = std::array<CpuParticleLifecycleEvent, 4>{};
@@ -467,7 +464,7 @@ void nonStrictCaptureKeepsInputBehavior()
     auto nodeCount = std::size_t{};
     auto epoch = std::uint64_t{};
     auto token = std::uint64_t{};
-    assert(host->captureCpuTopologyJournal(target, system.data(), events.data(), events.size(),
+    LIBERAFX_CHECK(host->captureCpuTopologyJournal(target, system.data(), events.data(), events.size(),
         eventCount, nodes.data(), nodes.size(), nodeCount, epoch, token) == Result::Ok &&
         host->setTimeScale(2) == Result::Ok && host->timeSnapshot().timeScale == 2 &&
         host->commitCpuTopologyJournal(target, system.data(), token) == Result::Ok &&
@@ -483,50 +480,50 @@ void childForceAndPoolResetJournal()
     options.cpuTopologyRequireCoordinator = true;
     options.cpuTopologyJournalCapacityPerSystem = 16;
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(data, options, host) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHost::create(data, options, host) == Result::Ok);
     auto interrupted = captureLiveChild(*host);
-    assert(host->forceTerminate(interrupted.stream.target.scope) == Result::Ok &&
+    LIBERAFX_CHECK(host->forceTerminate(interrupted.stream.target.scope) == Result::Ok &&
         host->commitCpuTopologyJournal(interrupted.stream.target, interrupted.stream.systemId,
             interrupted.coordinator, interrupted.token) == Result::NotReady &&
         host->validateCpuTopologyJournal(interrupted.stream.target, interrupted.stream.systemId,
             interrupted.coordinator, interrupted.epoch) == Result::NotReady &&
         host->advance(1, 1) == Result::NotReady);
-    assert(host->stop() == Result::Ok);
+    LIBERAFX_CHECK(host->stop() == Result::Ok);
 
     host.reset();
-    assert(SpawnableHost::create(data, options, host) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHost::create(data, options, host) == Result::Ok);
     auto committed = captureLiveChild(*host);
-    assert(host->commitCpuTopologyJournal(committed.stream.target, committed.stream.systemId,
+    LIBERAFX_CHECK(host->commitCpuTopologyJournal(committed.stream.target, committed.stream.systemId,
         committed.coordinator, committed.token) == Result::Ok);
-    assert(host->forceTerminate(committed.stream.target.scope) == Result::Ok &&
+    LIBERAFX_CHECK(host->forceTerminate(committed.stream.target.scope) == Result::Ok &&
         host->validateCpuTopologyJournal(committed.stream.target, committed.stream.systemId,
             committed.coordinator, committed.epoch) == Result::InvalidHandle);
     auto notice = SpawnableHostEvent{};
-    assert(host->popEvent(notice) && notice.kind == SpawnableHostEventKind::ForceTerminated &&
+    LIBERAFX_CHECK(host->popEvent(notice) && notice.kind == SpawnableHostEventKind::ForceTerminated &&
         notice.instanceId == committed.stream.target.scope.instanceId);
-    assert(host->stop() == Result::Ok);
+    LIBERAFX_CHECK(host->stop() == Result::Ok);
 
     auto poolOptions = SpawnableHostPoolOptions{};
     poolOptions.capacity = 1;
     poolOptions.host = options;
     auto pool = std::unique_ptr<SpawnableHostPool>{};
-    assert(SpawnableHostPool::create(data, poolOptions, pool) == Result::Ok);
+    LIBERAFX_CHECK(SpawnableHostPool::create(data, poolOptions, pool) == Result::Ok);
     auto lease = SpawnableHostLease{};
     auto pooled = static_cast<SpawnableHost*>(nullptr);
-    assert(pool->acquire(lease, pooled) == Result::Ok);
+    LIBERAFX_CHECK(pool->acquire(lease, pooled) == Result::Ok);
     auto stale = captureLiveChild(*pooled);
     // Reset cancels even an outstanding token and invalidates the old lease.
-    assert(pool->release(lease) == Result::Ok &&
+    LIBERAFX_CHECK(pool->release(lease) == Result::Ok &&
         pool->lookup(lease, pooled) == Result::InvalidHandle && pooled == nullptr);
     auto replacement = SpawnableHostLease{};
-    assert(pool->acquire(replacement, pooled) == Result::Ok &&
+    LIBERAFX_CHECK(pool->acquire(replacement, pooled) == Result::Ok &&
         replacement.generation != lease.generation &&
         pooled->validateCpuTopologyJournal(stale.stream.target, stale.stream.systemId,
             stale.coordinator, stale.epoch) == Result::InvalidHandle &&
         pooled->commitCpuTopologyJournal(stale.stream.target, stale.stream.systemId,
             stale.coordinator, stale.token) == Result::InvalidHandle);
     auto fresh = captureLiveChild(*pooled);
-    assert(fresh.stream.target.hostGeneration != stale.stream.target.hostGeneration &&
+    LIBERAFX_CHECK(fresh.stream.target.hostGeneration != stale.stream.target.hostGeneration &&
         fresh.events[0].particleId == stale.events[0].particleId &&
         pooled->commitCpuTopologyJournal(fresh.stream.target, fresh.stream.systemId,
             fresh.coordinator, fresh.token) == Result::Ok &&
@@ -537,21 +534,21 @@ void ordinaryBoundaryKeepsEventOrder()
 {
     using namespace liberafx;
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(topologyChildPackage(true), {}, host) == Result::Ok &&
+    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(true), {}, host) == Result::Ok &&
         host->advance(0, 0) == Result::Ok);
     auto event = SpawnableHostEvent{};
-    assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn && event.time == 0);
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn && event.time == 0);
     const auto child = event.instanceId;
-    assert(host->advance(2, 2) == Result::Ok &&
+    LIBERAFX_CHECK(host->advance(2, 2) == Result::Ok &&
         host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
         event.instanceId == child && event.time == 2 &&
         host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
         event.instanceId == child && event.time == 2);
-    assert(host->advance(2, 0) == Result::Ok && !host->popEvent(event));
-    assert(host->advance(12, 10) == Result::Ok &&
+    LIBERAFX_CHECK(host->advance(2, 0) == Result::Ok && !host->popEvent(event));
+    LIBERAFX_CHECK(host->advance(12, 10) == Result::Ok &&
         host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
         event.instanceId != child && event.time == 12);
-    assert(host->stop() == Result::Ok);
+    LIBERAFX_CHECK(host->stop() == Result::Ok);
 }
 
 void schedulerCursorClockAndOrderWithoutJournals()
@@ -566,29 +563,29 @@ void schedulerCursorClockAndOrderWithoutJournals()
         options.cpuTopologyRequireCoordinator = strict;
         options.cpuTopologyJournalCapacityPerSystem = 16;
         auto host = std::unique_ptr<SpawnableHost>{};
-        assert(SpawnableHost::create(package(true), options, host) == Result::Ok &&
+        LIBERAFX_CHECK(SpawnableHost::create(package(true), options, host) == Result::Ok &&
             host->setTimeScale(2) == Result::Ok && host->advance(0, 0) == Result::Ok);
         auto event = SpawnableHostEvent{};
-        assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
+        LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
             event.time == 0);
         const auto first = event.instanceId;
-        assert(host->advance(1, 1) == Result::Ok &&
+        LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok &&
             host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
             event.instanceId == first && event.time == 2 &&
             host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
             event.instanceId == first && event.time == 2);
         auto clock = host->timeSnapshot();
-        assert(clock.realTime == 1 && clock.effectTime == 2 &&
+        LIBERAFX_CHECK(clock.realTime == 1 && clock.effectTime == 2 &&
             clock.realDelta == 1 && clock.effectDelta == 2 && clock.timeScale == 2);
-        assert(host->advance(1, 0) == Result::Ok && !host->popEvent(event));
+        LIBERAFX_CHECK(host->advance(1, 0) == Result::Ok && !host->popEvent(event));
         clock = host->timeSnapshot();
-        assert(clock.realTime == 1 && clock.effectTime == 2 &&
+        LIBERAFX_CHECK(clock.realTime == 1 && clock.effectTime == 2 &&
             clock.realDelta == 0 && clock.effectDelta == 0);
-        assert(host->advance(6, 5) == Result::Ok &&
+        LIBERAFX_CHECK(host->advance(6, 5) == Result::Ok &&
             host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
             event.instanceId != first && event.time == 12 && !host->popEvent(event));
         clock = host->timeSnapshot();
-        assert(clock.realTime == 6 && clock.effectTime == 12 &&
+        LIBERAFX_CHECK(clock.realTime == 6 && clock.effectTime == 12 &&
             clock.realDelta == 5 && clock.effectDelta == 10 && host->stop() == Result::Ok);
     }
 }
@@ -610,7 +607,7 @@ void strictPendingPumpMatchesOrdinary()
         options.cpuTopologyRequireCoordinator = strict;
         options.cpuTopologyJournalCapacityPerSystem = 16;
         auto host = std::unique_ptr<SpawnableHost>{};
-        assert(SpawnableHost::create(package(true), options, host) == Result::Ok &&
+        LIBERAFX_CHECK(SpawnableHost::create(package(true), options, host) == Result::Ok &&
             host->advance(0, 0) == Result::Ok);
         auto samples = std::array<Sample, 8>{};
         for (auto index = std::size_t{}; index < samples.size(); ++index)
@@ -623,14 +620,14 @@ void strictPendingPumpMatchesOrdinary()
             sample.time = event.time;
             sample.active = host->activeCount();
         }
-        assert(samples[0].result == Result::QueueRejected);
+        LIBERAFX_CHECK(samples[0].result == Result::QueueRejected);
         return samples;
     };
     const auto ordinary = run(false);
     const auto strict = run(true);
     for (auto index = std::size_t{}; index < ordinary.size(); ++index)
     {
-        assert(ordinary[index].result == strict[index].result &&
+        LIBERAFX_CHECK(ordinary[index].result == strict[index].result &&
             ordinary[index].available == strict[index].available &&
             ordinary[index].kind == strict[index].kind &&
             ordinary[index].time == strict[index].time &&
@@ -642,24 +639,24 @@ void ordinarySiblingRetirementOrder()
 {
     using namespace liberafx;
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(topologyChildPackage(), {}, host) == Result::Ok &&
+    LIBERAFX_CHECK(SpawnableHost::create(topologyChildPackage(), {}, host) == Result::Ok &&
         host->advance(0, 0) == Result::Ok);
     auto event = SpawnableHostEvent{};
-    assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
     const auto first = event.instanceId;
-    assert(host->dispatchSignal(id(42).data()) == Result::Ok &&
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok &&
         host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
     const auto second = event.instanceId;
-    assert(first != second && host->advance(2, 2) == Result::Ok);
-    assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
+    LIBERAFX_CHECK(first != second && host->advance(2, 2) == Result::Ok);
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
         event.instanceId == first && event.time == 2);
-    assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
         event.instanceId == second && event.time == 2);
-    assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
         event.instanceId == first && event.time == 2);
-    assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
         event.instanceId == second && event.time == 2);
-    assert(host->advance(2, 0) == Result::Ok && !host->popEvent(event) &&
+    LIBERAFX_CHECK(host->advance(2, 0) == Result::Ok && !host->popEvent(event) &&
         host->stop() == Result::Ok);
 }
 
@@ -669,21 +666,21 @@ void immediateDestroyRouteKeepsRetirementOrder()
     auto data = topologyChildPackage(true);
     data.destroyRoutes[0].delayNodeId.reset();
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(std::move(data), {}, host) == Result::Ok &&
+    LIBERAFX_CHECK(SpawnableHost::create(std::move(data), {}, host) == Result::Ok &&
         host->advance(0, 0) == Result::Ok);
     auto event = SpawnableHostEvent{};
-    assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
     const auto first = event.instanceId;
-    assert(host->advance(2, 2) == Result::Ok &&
+    LIBERAFX_CHECK(host->advance(2, 2) == Result::Ok &&
         host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
         event.instanceId == first && event.time == 2 &&
         host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
         event.instanceId != first && event.time == 2);
     const auto second = event.instanceId;
-    assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
         event.instanceId == first && event.time == 2 &&
         host->advance(2, 0) == Result::Ok && !host->popEvent(event));
-    assert(host->advance(4, 2) == Result::Ok &&
+    LIBERAFX_CHECK(host->advance(4, 2) == Result::Ok &&
         host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
         event.instanceId == second && event.time == 4 &&
         host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
@@ -698,12 +695,12 @@ void zeroDelayDestroyRouteUsesSameBoundary()
     using namespace liberafx;
     auto data = topologyChildPackage(true, 0);
     auto host = std::unique_ptr<SpawnableHost>{};
-    assert(SpawnableHost::create(std::move(data), {}, host) == Result::Ok &&
+    LIBERAFX_CHECK(SpawnableHost::create(std::move(data), {}, host) == Result::Ok &&
         host->advance(0, 0) == Result::Ok);
     auto event = SpawnableHostEvent{};
-    assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
+    LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
     const auto first = event.instanceId;
-    assert(host->advance(2, 2) == Result::Ok &&
+    LIBERAFX_CHECK(host->advance(2, 2) == Result::Ok &&
         host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
         event.instanceId == first && event.time == 2 &&
         host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
@@ -724,16 +721,16 @@ void rootDestroySpawnsOnceBeforeFinish()
         // The parent signal spawns another child when natural root Destroy runs.
         data.onDestroyNodeId = id(42);
         auto host = std::unique_ptr<SpawnableHost>{};
-        assert(SpawnableHost::create(std::move(data), {}, host) == Result::Ok &&
+        LIBERAFX_CHECK(SpawnableHost::create(std::move(data), {}, host) == Result::Ok &&
             host->advance(0, 0) == Result::Ok);
         auto event = SpawnableHostEvent{};
-        assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
+        LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
         const auto first = event.instanceId;
         if (!automatic)
         {
-            assert(host->requestNaturalEnd() == Result::Ok);
+            LIBERAFX_CHECK(host->requestNaturalEnd() == Result::Ok);
         }
-        assert(!host->rootFinished() && host->advance(2, 2) == Result::Ok &&
+        LIBERAFX_CHECK(!host->rootFinished() && host->advance(2, 2) == Result::Ok &&
             host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
             event.instanceId == first && event.time == 2 &&
             host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
@@ -741,7 +738,7 @@ void rootDestroySpawnsOnceBeforeFinish()
             host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
             event.instanceId != first && event.time == 2 && !host->rootFinished());
         const auto second = event.instanceId;
-        assert(host->advance(2, 0) == Result::Ok && !host->popEvent(event) &&
+        LIBERAFX_CHECK(host->advance(2, 0) == Result::Ok && !host->popEvent(event) &&
             host->advance(4, 2) == Result::Ok &&
             host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
             event.instanceId == second && event.time == 4 &&
@@ -764,12 +761,12 @@ void strictAutoEndMatchesOrdinaryWithoutJournals()
         options.cpuTopologyRequireCoordinator = strict;
         options.cpuTopologyJournalCapacityPerSystem = 16;
         auto host = std::unique_ptr<SpawnableHost>{};
-        assert(SpawnableHost::create(std::move(data), options, host) == Result::Ok &&
+        LIBERAFX_CHECK(SpawnableHost::create(std::move(data), options, host) == Result::Ok &&
             host->advance(0, 0) == Result::Ok);
         auto event = SpawnableHostEvent{};
-        assert(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
+        LIBERAFX_CHECK(host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn);
         const auto first = event.instanceId;
-        assert(host->advance(2, 2) == Result::Ok &&
+        LIBERAFX_CHECK(host->advance(2, 2) == Result::Ok &&
             host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
             event.instanceId == first && event.time == 2 &&
             host->popEvent(event) && event.kind == SpawnableHostEventKind::Stop &&
@@ -777,7 +774,7 @@ void strictAutoEndMatchesOrdinaryWithoutJournals()
             host->popEvent(event) && event.kind == SpawnableHostEventKind::Spawn &&
             event.instanceId != first && event.time == 2);
         const auto second = event.instanceId;
-        assert(host->advance(2, 0) == Result::Ok && !host->popEvent(event) &&
+        LIBERAFX_CHECK(host->advance(2, 0) == Result::Ok && !host->popEvent(event) &&
             host->advance(4, 2) == Result::Ok &&
             host->popEvent(event) && event.kind == SpawnableHostEventKind::Destroy &&
             event.instanceId == second && event.time == 4 &&
@@ -798,16 +795,16 @@ auto target(liberafx::GeneratorInstanceId instance) -> liberafx::SpawnableScope
 auto next(liberafx::SpawnableHost& host) -> liberafx::SpawnableHostEvent
 {
     auto event = liberafx::SpawnableHostEvent{};
-    assert(host.popEvent(event));
+    LIBERAFX_CHECK(host.popEvent(event));
     return event;
 }
 void atomicChildParameterUpdates()
 {
     auto host = std::unique_ptr<liberafx::SpawnableHost>{};
-    assert(liberafx::SpawnableHost::create(package(), {}, host) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::SpawnableHost::create(package(), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
     auto first = next(*host).instanceId;
-    assert(host->dispatchSignal(id(42).data()) == Result::Ok);
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok);
     auto second = next(*host).instanceId;
     auto updates = std::array<liberafx::host::ParameterDeltaUpdate, 2>{};
     updates[0].containerId = id(42);
@@ -815,40 +812,40 @@ void atomicChildParameterUpdates()
     updates[0].floatValue = 7;
     updates[1] = updates[0];
     updates[1].nodeId = id(99);
-    assert(host->setNodeParameters(updates.data(), updates.size()) == Result::NodeNotFound);
-    assert(host->advance(.25, .25) == Result::Ok);
+    LIBERAFX_CHECK(host->setNodeParameters(updates.data(), updates.size()) == Result::NodeNotFound);
+    LIBERAFX_CHECK(host->advance(.25, .25) == Result::Ok);
     auto value = std::array<double, 4>{};
     auto width = std::uint8_t{};
     for (auto instance : {first, second})
     {
-        assert(host->childValue(id(42).data(), instance, id(1).data(), value.data(), width) == Result::Ok);
-        assert(value[0] == 2);
+        LIBERAFX_CHECK(host->childValue(id(42).data(), instance, id(1).data(), value.data(), width) == Result::Ok);
+        LIBERAFX_CHECK(value[0] == 2);
     }
-    assert(host->dispatchSignal(id(42).data()) == Result::Ok);
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok);
     auto third = next(*host).instanceId;
-    assert(host->advance(.5, .25) == Result::Ok);
-    assert(host->childValue(id(42).data(), third, id(1).data(), value.data(), width) == Result::Ok && value[0] == 2);
-    assert(host->setNodeParameters(updates.data(), 1) == Result::Ok);
-    assert(host->advance(.75, .25) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(.5, .25) == Result::Ok);
+    LIBERAFX_CHECK(host->childValue(id(42).data(), third, id(1).data(), value.data(), width) == Result::Ok && value[0] == 2);
+    LIBERAFX_CHECK(host->setNodeParameters(updates.data(), 1) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(.75, .25) == Result::Ok);
     for (auto instance : {first, second, third})
     {
-        assert(host->childValue(id(42).data(), instance, id(1).data(), value.data(), width) == Result::Ok && value[0] == 7);
+        LIBERAFX_CHECK(host->childValue(id(42).data(), instance, id(1).data(), value.data(), width) == Result::Ok && value[0] == 7);
     }
-    assert(host->dispatchSignal(id(42).data()) == Result::Ok);
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok);
     auto fourth = next(*host).instanceId;
-    assert(host->advance(1, .25) == Result::Ok);
-    assert(host->childValue(id(42).data(), fourth, id(1).data(), value.data(), width) == Result::Ok && value[0] == 7);
+    LIBERAFX_CHECK(host->advance(1, .25) == Result::Ok);
+    LIBERAFX_CHECK(host->childValue(id(42).data(), fourth, id(1).data(), value.data(), width) == Result::Ok && value[0] == 7);
     updates[0].reset = true;
-    assert(host->setNodeParameters(updates.data(), 1) == Result::Ok);
-    assert(host->advance(1.25, .25) == Result::Ok);
+    LIBERAFX_CHECK(host->setNodeParameters(updates.data(), 1) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(1.25, .25) == Result::Ok);
     for (auto instance : {first, second, third, fourth})
     {
-        assert(host->childValue(id(42).data(), instance, id(1).data(), value.data(), width) == Result::Ok && value[0] == 2);
+        LIBERAFX_CHECK(host->childValue(id(42).data(), instance, id(1).data(), value.data(), width) == Result::Ok && value[0] == 2);
     }
-    assert(host->dispatchSignal(id(42).data()) == Result::Ok);
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok);
     auto fifth = next(*host).instanceId;
-    assert(host->advance(1.5, .25) == Result::Ok);
-    assert(host->childValue(id(42).data(), fifth, id(1).data(), value.data(), width) == Result::Ok && value[0] == 2);
+    LIBERAFX_CHECK(host->advance(1.5, .25) == Result::Ok);
+    LIBERAFX_CHECK(host->childValue(id(42).data(), fifth, id(1).data(), value.data(), width) == Result::Ok && value[0] == 2);
 }
 
 void atomicChildCurveUpdates()
@@ -873,10 +870,10 @@ void atomicChildCurveUpdates()
     std::memcpy(bytes.data() + firstKey + 48, &one, sizeof(one));
     input.templates[0].bytecode = runtime_test_fixture::promoteSimpleProgram(bytes);
     auto host = std::unique_ptr<liberafx::SpawnableHost>{};
-    assert(liberafx::SpawnableHost::create(std::move(input), {}, host) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::SpawnableHost::create(std::move(input), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
     auto first = next(*host).instanceId;
-    assert(host->dispatchSignal(id(42).data()) == Result::Ok);
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok);
     auto second = next(*host).instanceId;
     auto updates = std::array<liberafx::host::ParameterDeltaUpdate, 2>{};
     updates[0].containerId = id(42);
@@ -885,125 +882,125 @@ void atomicChildCurveUpdates()
     updates[0].curveKeys = {{0, 5, 0, 0, 1}, {1, 5, 0, 0, 1}};
     updates[1].containerId = id(42);
     updates[1].nodeId = id(99);
-    assert(host->setNodeParameters(updates.data(), updates.size()) == Result::NodeNotFound);
-    assert(host->advance(.25, .25) == Result::Ok);
+    LIBERAFX_CHECK(host->setNodeParameters(updates.data(), updates.size()) == Result::NodeNotFound);
+    LIBERAFX_CHECK(host->advance(.25, .25) == Result::Ok);
     auto value = std::array<double, 4>{};
     auto width = std::uint8_t{};
     for (auto instance : {first, second})
     {
-        assert(host->childValue(id(42).data(), instance, id(3).data(), value.data(), width) == Result::Ok && value[0] == .25);
+        LIBERAFX_CHECK(host->childValue(id(42).data(), instance, id(3).data(), value.data(), width) == Result::Ok && value[0] == .25);
     }
-    assert(host->setNodeParameters(updates.data(), 1) == Result::Ok);
-    assert(host->advance(.5, .25) == Result::Ok);
+    LIBERAFX_CHECK(host->setNodeParameters(updates.data(), 1) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(.5, .25) == Result::Ok);
     for (auto instance : {first, second})
     {
-        assert(host->childValue(id(42).data(), instance, id(3).data(), value.data(), width) == Result::Ok && value[0] == 5);
+        LIBERAFX_CHECK(host->childValue(id(42).data(), instance, id(3).data(), value.data(), width) == Result::Ok && value[0] == 5);
     }
-    assert(host->dispatchSignal(id(42).data()) == Result::Ok);
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok);
     auto third = next(*host).instanceId;
-    assert(host->advance(.75, .25) == Result::Ok);
-    assert(host->childValue(id(42).data(), third, id(3).data(), value.data(), width) == Result::Ok && value[0] == 5);
+    LIBERAFX_CHECK(host->advance(.75, .25) == Result::Ok);
+    LIBERAFX_CHECK(host->childValue(id(42).data(), third, id(3).data(), value.data(), width) == Result::Ok && value[0] == 5);
     updates[0].reset = true;
     updates[0].curveKeys.clear();
-    assert(host->setNodeParameters(updates.data(), 1) == Result::Ok);
-    assert(host->advance(1, .25) == Result::Ok);
-    assert(host->childValue(id(42).data(), third, id(3).data(), value.data(), width) == Result::Ok && value[0] == .5);
+    LIBERAFX_CHECK(host->setNodeParameters(updates.data(), 1) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(1, .25) == Result::Ok);
+    LIBERAFX_CHECK(host->childValue(id(42).data(), third, id(3).data(), value.data(), width) == Result::Ok && value[0] == .5);
 }
 
 void scopedHost()
 {
     auto host = std::unique_ptr<liberafx::SpawnableHost>{};
-    assert(liberafx::SpawnableHost::create(package(), {}, host) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::SpawnableHost::create(package(), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
     auto first = next(*host).instanceId;
     auto effect = liberafx::SpawnableScope{};
     // EndRequest is actual user signal dispatch, not natural end: here the user
     // wires it to spawn another instance. Repeated arrivals must remain distinct.
-    assert(host->notifyEndRequest(effect, id(42).data()) == Result::Ok);
+    LIBERAFX_CHECK(host->notifyEndRequest(effect, id(42).data()) == Result::Ok);
     auto second = next(*host).instanceId;
-    assert(host->notifyEndRequest(effect, id(42).data()) == Result::Ok);
+    LIBERAFX_CHECK(host->notifyEndRequest(effect, id(42).data()) == Result::Ok);
     auto third = next(*host).instanceId;
-    assert(host->activeCount() == 3 && !host->rootFinished());
-    assert(host->notifyEndRequest(target(first), id(2).data()) == Result::Ok);
-    assert(host->notifyEndRequest(target(first), id(2).data()) == Result::Ok);
-    assert(host->activeCount() == 3); // no hidden Lifetime/Destroy policy
-    assert(host->forceTerminate(target(first)) == Result::Ok);
+    LIBERAFX_CHECK(host->activeCount() == 3 && !host->rootFinished());
+    LIBERAFX_CHECK(host->notifyEndRequest(target(first), id(2).data()) == Result::Ok);
+    LIBERAFX_CHECK(host->notifyEndRequest(target(first), id(2).data()) == Result::Ok);
+    LIBERAFX_CHECK(host->activeCount() == 3); // no hidden Lifetime/Destroy policy
+    LIBERAFX_CHECK(host->forceTerminate(target(first)) == Result::Ok);
     auto forced = next(*host); // prior queued Signal arrivals were purged
-    assert(forced.kind == liberafx::SpawnableHostEventKind::ForceTerminated &&
+    LIBERAFX_CHECK(forced.kind == liberafx::SpawnableHostEventKind::ForceTerminated &&
         forced.instanceId == first);
-    assert(host->forceTerminate(target(first)) == Result::Ok && host->activeCount() == 2);
+    LIBERAFX_CHECK(host->forceTerminate(target(first)) == Result::Ok && host->activeCount() == 2);
     auto unexpected = liberafx::SpawnableHostEvent{};
-    assert(!host->popEvent(unexpected));
-    assert(host->notifyEndRequest(target(first), id(2).data()) == Result::InvalidHandle);
-    assert(host->advance(2, 2) == Result::Ok && host->activeCount() == 0);
+    LIBERAFX_CHECK(!host->popEvent(unexpected));
+    LIBERAFX_CHECK(host->notifyEndRequest(target(first), id(2).data()) == Result::InvalidHandle);
+    LIBERAFX_CHECK(host->advance(2, 2) == Result::Ok && host->activeCount() == 0);
     auto destroyed = 0u;
     while (host->popEvent(unexpected)) {
-        assert(unexpected.instanceId == second || unexpected.instanceId == third);
+        LIBERAFX_CHECK(unexpected.instanceId == second || unexpected.instanceId == third);
         if (unexpected.kind == liberafx::SpawnableHostEventKind::Destroy) ++destroyed;
     }
-    assert(destroyed == 2); // siblings retain natural lifetime
-    assert(host->forceTerminate(effect) == Result::Ok);
-    assert(next(*host).kind == liberafx::SpawnableHostEventKind::ForceTerminated);
-    assert(host->forceTerminate(effect) == Result::Ok && !host->popEvent(unexpected));
-    assert(host->advance(3, 1) == Result::NotReady);
+    LIBERAFX_CHECK(destroyed == 2); // siblings retain natural lifetime
+    LIBERAFX_CHECK(host->forceTerminate(effect) == Result::Ok);
+    LIBERAFX_CHECK(next(*host).kind == liberafx::SpawnableHostEventKind::ForceTerminated);
+    LIBERAFX_CHECK(host->forceTerminate(effect) == Result::Ok && !host->popEvent(unexpected));
+    LIBERAFX_CHECK(host->advance(3, 1) == Result::NotReady);
 }
 
 void pendingContinuationAndSameTick()
 {
     auto host = std::unique_ptr<liberafx::SpawnableHost>{};
-    assert(liberafx::SpawnableHost::create(package(true), {}, host) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::SpawnableHost::create(package(true), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
     auto first = next(*host).instanceId;
-    assert(host->advance(2, 2) == Result::Ok && host->activeCount() == 0);
+    LIBERAFX_CHECK(host->advance(2, 2) == Result::Ok && host->activeCount() == 0);
     // A natural Destroy was captured but not delivered to the adapter; cancel
     // both queued notice and its future Spawn without touching other siblings.
-    assert(host->forceTerminate(target(first)) == Result::Ok);
-    assert(next(*host).kind == liberafx::SpawnableHostEventKind::ForceTerminated);
-    assert(host->advance(20, 18) == Result::Ok && host->activeCount() == 0);
+    LIBERAFX_CHECK(host->forceTerminate(target(first)) == Result::Ok);
+    LIBERAFX_CHECK(next(*host).kind == liberafx::SpawnableHostEventKind::ForceTerminated);
+    LIBERAFX_CHECK(host->advance(20, 18) == Result::Ok && host->activeCount() == 0);
     auto event = liberafx::SpawnableHostEvent{};
-    assert(!host->popEvent(event));
+    LIBERAFX_CHECK(!host->popEvent(event));
 
-    assert(liberafx::SpawnableHost::create(package(true), {}, host) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::SpawnableHost::create(package(true), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
     first = next(*host).instanceId;
     // Same-tick precedence is owner operation order: force before advancing to
     // the expiry means no natural Destroy or Destroy-route spawn ever executes.
-    assert(host->forceTerminate(target(first)) == Result::Ok);
-    assert(host->advance(2, 2) == Result::Ok && host->activeCount() == 0);
-    assert(next(*host).kind == liberafx::SpawnableHostEventKind::ForceTerminated);
-    assert(!host->popEvent(event));
+    LIBERAFX_CHECK(host->forceTerminate(target(first)) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(2, 2) == Result::Ok && host->activeCount() == 0);
+    LIBERAFX_CHECK(next(*host).kind == liberafx::SpawnableHostEventKind::ForceTerminated);
+    LIBERAFX_CHECK(!host->popEvent(event));
 
     // Cancel one retired source's future route, not its same-template sibling.
-    assert(liberafx::SpawnableHost::create(package(true), {}, host) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::SpawnableHost::create(package(true), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
     first = next(*host).instanceId;
-    assert(host->dispatchSignal(id(42).data()) == Result::Ok);
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok);
     auto sibling = next(*host).instanceId;
-    assert(host->advance(2, 2) == Result::Ok);
-    assert(host->forceTerminate(target(first)) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(2, 2) == Result::Ok);
+    LIBERAFX_CHECK(host->forceTerminate(target(first)) == Result::Ok);
     auto siblingDestroys = 0u;
     while (host->popEvent(event)) {
         if (event.kind == liberafx::SpawnableHostEventKind::Destroy) {
-            assert(event.instanceId == sibling);
+            LIBERAFX_CHECK(event.instanceId == sibling);
             ++siblingDestroys;
         }
     }
-    assert(siblingDestroys == 1);
-    assert(host->advance(12, 10) == Result::Ok && host->activeCount() == 1);
-    assert(next(*host).kind == liberafx::SpawnableHostEventKind::Spawn);
-    assert(!host->popEvent(event));
-    assert(host->forceTerminate({}) == Result::Ok);
+    LIBERAFX_CHECK(siblingDestroys == 1);
+    LIBERAFX_CHECK(host->advance(12, 10) == Result::Ok && host->activeCount() == 1);
+    LIBERAFX_CHECK(next(*host).kind == liberafx::SpawnableHostEventKind::Spawn);
+    LIBERAFX_CHECK(!host->popEvent(event));
+    LIBERAFX_CHECK(host->forceTerminate({}) == Result::Ok);
 
     // A natural-end request already in progress is still overridden by force.
     auto naturalEndPackage = package();
     naturalEndPackage.onDestroyNodeId = id(42); // would spawn on natural Destroy
-    assert(liberafx::SpawnableHost::create(std::move(naturalEndPackage), {}, host) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::SpawnableHost::create(std::move(naturalEndPackage), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
     (void)next(*host);
-    assert(host->requestNaturalEnd() == Result::Ok && !host->rootFinished());
-    assert(host->forceTerminate({}) == Result::Ok && host->activeCount() == 0);
-    assert(next(*host).kind == liberafx::SpawnableHostEventKind::ForceTerminated);
-    assert(!host->popEvent(event)); // no root Destroy spawn/End processing
+    LIBERAFX_CHECK(host->requestNaturalEnd() == Result::Ok && !host->rootFinished());
+    LIBERAFX_CHECK(host->forceTerminate({}) == Result::Ok && host->activeCount() == 0);
+    LIBERAFX_CHECK(next(*host).kind == liberafx::SpawnableHostEventKind::ForceTerminated);
+    LIBERAFX_CHECK(!host->popEvent(event)); // no root Destroy spawn/End processing
 }
 
 void backpressureAndEffect()
@@ -1011,23 +1008,23 @@ void backpressureAndEffect()
     auto host = std::unique_ptr<liberafx::SpawnableHost>{};
     auto options = liberafx::SpawnableHostOptions{};
     options.eventCapacity = 1;
-    assert(liberafx::SpawnableHost::create(package(), options, host) == Result::Ok);
-    assert(host->advance(0, 0) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::SpawnableHost::create(package(), options, host) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
     auto first = next(*host).instanceId;
-    assert(host->dispatchSignal(id(42).data()) == Result::Ok); // fills queue with sibling Spawn
-    assert(host->forceTerminate(target(first)) == Result::Ok && host->activeCount() == 1);
+    LIBERAFX_CHECK(host->dispatchSignal(id(42).data()) == Result::Ok); // fills queue with sibling Spawn
+    LIBERAFX_CHECK(host->forceTerminate(target(first)) == Result::Ok && host->activeCount() == 1);
     auto sibling = next(*host).instanceId;
-    assert(sibling != first);
+    LIBERAFX_CHECK(sibling != first);
     auto scopedForce = next(*host);
-    assert(scopedForce.kind == liberafx::SpawnableHostEventKind::ForceTerminated &&
+    LIBERAFX_CHECK(scopedForce.kind == liberafx::SpawnableHostEventKind::ForceTerminated &&
         scopedForce.instanceId == first);
-    assert(host->forceTerminate(target(first)) == Result::Ok && host->activeCount() == 1);
+    LIBERAFX_CHECK(host->forceTerminate(target(first)) == Result::Ok && host->activeCount() == 1);
     // Effect force replaces pending notices with one whole-scope invalidation.
-    assert(host->forceTerminate({}) == Result::Ok && host->activeCount() == 0);
+    LIBERAFX_CHECK(host->forceTerminate({}) == Result::Ok && host->activeCount() == 0);
     auto forced = next(*host);
-    assert(forced.kind == liberafx::SpawnableHostEventKind::ForceTerminated && forced.instanceId == 0);
+    LIBERAFX_CHECK(forced.kind == liberafx::SpawnableHostEventKind::ForceTerminated && forced.instanceId == 0);
     auto event = liberafx::SpawnableHostEvent{};
-    assert(!host->popEvent(event));
+    LIBERAFX_CHECK(!host->popEvent(event));
 }
 
 struct JobProbe final {
@@ -1042,7 +1039,7 @@ auto probe(liberafx::CustomNodeInvocation& call) noexcept -> Result
     auto& context = *static_cast<JobProbe*>(call.context);
     context.attemptedForce = context.pool->forceTerminate(context.instance);
     context.attemptedAll = context.pool->forceTerminateAll();
-    assert(!context.cleanups); // job work must remain alive
+    LIBERAFX_CHECK(!context.cleanups); // job work must remain alive
     call.outputs[0] = 1;
     return Result::Ok;
 }
@@ -1055,27 +1052,27 @@ void poolBoundaryAndExpiry()
     auto bytes = runtime_test_fixture::promoteSimpleProgram(childBinary());
     auto bindings = std::array<liberafx::CustomNodeBinding, 2>{};
     auto program = liberafx::Program{};
-    assert(liberafx::Program::load(bytes.data(), bytes.size(), nullptr, 0,
+    LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), nullptr, 0,
         bindings.data(), bindings.size(), program) == Result::Ok);
     auto pool = std::unique_ptr<liberafx::GeneratorPool>{};
-    assert(liberafx::GeneratorPool::create(program, id(42).data(), 4, 1024 * 1024, 8, pool) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::GeneratorPool::create(program, id(42).data(), 4, 1024 * 1024, 8, pool) == Result::Ok);
     auto config = liberafx::GeneratorLifecycle{};
     config.hasLife = true;
     std::memcpy(config.lifeNodeId, id(1).data(), 16);
-    assert(pool->configureLifecycle(config) == Result::Ok);
+    LIBERAFX_CHECK(pool->configureLifecycle(config) == Result::Ok);
     auto first = liberafx::GeneratorInstanceId{};
-    assert(pool->spawn(0, nullptr, 0, first) == Result::Ok);
-    assert(pool->start(first) == Result::Ok);
-    assert(pool->evaluate(first, 2) == Result::Ok); // expiring, Destroy still queued
-    assert(pool->forceTerminate(first) == Result::Ok && pool->activeCount() == 0);
+    LIBERAFX_CHECK(pool->spawn(0, nullptr, 0, first) == Result::Ok);
+    LIBERAFX_CHECK(pool->start(first) == Result::Ok);
+    LIBERAFX_CHECK(pool->evaluate(first, 2) == Result::Ok); // expiring, Destroy still queued
+    LIBERAFX_CHECK(pool->forceTerminate(first) == Result::Ok && pool->activeCount() == 0);
     auto event = liberafx::GeneratorEvent{};
-    assert(!pool->popEvent(event)); // purge even Spawn + unpublished Destroy
-    assert(pool->forceTerminate(first) == Result::Ok);
-    assert(pool->forceTerminate(first + 1) == Result::InvalidHandle);
-    assert(pool->enqueueSpawn(10, nullptr, 0) == Result::Ok);
-    assert(pool->forceTerminateAll() == Result::Ok);
+    LIBERAFX_CHECK(!pool->popEvent(event)); // purge even Spawn + unpublished Destroy
+    LIBERAFX_CHECK(pool->forceTerminate(first) == Result::Ok);
+    LIBERAFX_CHECK(pool->forceTerminate(first + 1) == Result::InvalidHandle);
+    LIBERAFX_CHECK(pool->enqueueSpawn(10, nullptr, 0) == Result::Ok);
+    LIBERAFX_CHECK(pool->forceTerminateAll() == Result::Ok);
     auto processed = std::size_t{99};
-    assert(pool->processSpawns(8, processed) == Result::Ok && processed == 0);
+    LIBERAFX_CHECK(pool->processSpawns(8, processed) == Result::Ok && processed == 0);
 
     // Reentrant force during a parameter job is Busy, never premature cleanup.
     auto context = JobProbe{};
@@ -1093,14 +1090,14 @@ void poolBoundaryAndExpiry()
     descriptor.cleanup = cleanup;
     descriptor.context = &context;
     bytes = runtime_test_fixture::promoteSimpleProgram(bytes, &descriptor, 1);
-    assert(liberafx::Program::load(bytes.data(), bytes.size(), &descriptor, 1,
+    LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), &descriptor, 1,
         bindings.data(), bindings.size(), program) == Result::Ok);
-    assert(liberafx::GeneratorPool::create(program, id(42).data(), 2, 1024 * 1024, 8, pool) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::GeneratorPool::create(program, id(42).data(), 2, 1024 * 1024, 8, pool) == Result::Ok);
     context.pool = pool.get();
-    assert(pool->spawn(0, nullptr, 0, context.instance) == Result::Ok);
-    assert(pool->evaluate(context.instance, 0) == Result::Ok);
-    assert(context.attemptedForce == Result::Busy && context.attemptedAll == Result::Busy);
-    assert(pool->forceTerminate(context.instance) == Result::Ok && context.cleanups == 1);
+    LIBERAFX_CHECK(pool->spawn(0, nullptr, 0, context.instance) == Result::Ok);
+    LIBERAFX_CHECK(pool->evaluate(context.instance, 0) == Result::Ok);
+    LIBERAFX_CHECK(context.attemptedForce == Result::Busy && context.attemptedAll == Result::Busy);
+    LIBERAFX_CHECK(pool->forceTerminate(context.instance) == Result::Ok && context.cleanups == 1);
 }
 
 void poolDeferredAndSiblingSignals()
@@ -1121,37 +1118,37 @@ void poolDeferredAndSiblingSignals()
     bytes = runtime_test_fixture::promoteSimpleProgram(bytes);
     auto bindings = std::array<liberafx::CustomNodeBinding, 4>{};
     auto program = liberafx::Program{};
-    assert(liberafx::Program::load(bytes.data(), bytes.size(), nullptr, 0,
+    LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), nullptr, 0,
         bindings.data(), bindings.size(), program) == Result::Ok);
     auto pool = std::unique_ptr<liberafx::GeneratorPool>{};
-    assert(liberafx::GeneratorPool::create(program, id(42).data(), 4, 1024 * 1024, 8, pool) == Result::Ok);
-    assert(pool->setSignalOutputs(id(2).data(), 1) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::GeneratorPool::create(program, id(42).data(), 4, 1024 * 1024, 8, pool) == Result::Ok);
+    LIBERAFX_CHECK(pool->setSignalOutputs(id(2).data(), 1) == Result::Ok);
     auto config = liberafx::GeneratorLifecycle{};
     config.hasLife = config.hasOnStart = config.enableDeferredSignals = true;
     config.instructionBudget = 100;
     std::memcpy(config.lifeNodeId, id(1).data(), 16);
     std::memcpy(config.onStartNodeId, id(4).data(), 16);
-    assert(pool->configureLifecycle(config) == Result::Ok);
+    LIBERAFX_CHECK(pool->configureLifecycle(config) == Result::Ok);
     auto first = liberafx::GeneratorInstanceId{};
     auto second = liberafx::GeneratorInstanceId{};
-    assert(pool->spawn(0, nullptr, 0, first) == Result::Ok && pool->start(first) == Result::Ok);
-    assert(pool->spawn(0, nullptr, 0, second) == Result::Ok && pool->start(second) == Result::Ok);
+    LIBERAFX_CHECK(pool->spawn(0, nullptr, 0, first) == Result::Ok && pool->start(first) == Result::Ok);
+    LIBERAFX_CHECK(pool->spawn(0, nullptr, 0, second) == Result::Ok && pool->start(second) == Result::Ok);
     // Queue output arrivals for both instances, preserving multiplicity.
-    assert(pool->dispatchSignal(first, id(2).data(), 0, 100) == Result::Ok);
-    assert(pool->dispatchSignal(second, id(2).data(), 0, 100) == Result::Ok);
-    assert(pool->dispatchSignal(second, id(2).data(), 0, 100) == Result::Ok);
-    assert(pool->forceTerminate(first) == Result::Ok);
+    LIBERAFX_CHECK(pool->dispatchSignal(first, id(2).data(), 0, 100) == Result::Ok);
+    LIBERAFX_CHECK(pool->dispatchSignal(second, id(2).data(), 0, 100) == Result::Ok);
+    LIBERAFX_CHECK(pool->dispatchSignal(second, id(2).data(), 0, 100) == Result::Ok);
+    LIBERAFX_CHECK(pool->forceTerminate(first) == Result::Ok);
     auto output = liberafx::GeneratorSignalEvent{};
-    assert(pool->popSignalEvent(output) && output.instanceId == second);
-    assert(pool->popSignalEvent(output) && output.instanceId == second);
-    assert(!pool->popSignalEvent(output));
+    LIBERAFX_CHECK(pool->popSignalEvent(output) && output.instanceId == second);
+    LIBERAFX_CHECK(pool->popSignalEvent(output) && output.instanceId == second);
+    LIBERAFX_CHECK(!pool->popSignalEvent(output));
     auto due = double{};
     auto pending = false;
-    assert(pool->nextDeferredSignal(first, due, pending) == Result::InvalidHandle);
-    assert(pool->nextDeferredSignal(second, due, pending) == Result::Ok && pending && due == 10);
-    assert(pool->forceTerminateAll() == Result::Ok && pool->activeCount() == 0);
+    LIBERAFX_CHECK(pool->nextDeferredSignal(first, due, pending) == Result::InvalidHandle);
+    LIBERAFX_CHECK(pool->nextDeferredSignal(second, due, pending) == Result::Ok && pending && due == 10);
+    LIBERAFX_CHECK(pool->forceTerminateAll() == Result::Ok && pool->activeCount() == 0);
     auto event = liberafx::GeneratorEvent{};
-    assert(!pool->popEvent(event));
+    LIBERAFX_CHECK(!pool->popEvent(event));
 }
 
 void singleInstancePhaseDispatch()
@@ -1166,45 +1163,45 @@ void singleInstancePhaseDispatch()
     bytes = runtime_test_fixture::promoteSimpleProgram(bytes);
     auto bindings = std::array<liberafx::CustomNodeBinding, 4>{};
     auto program = liberafx::Program{};
-    assert(liberafx::Program::load(bytes.data(), bytes.size(), nullptr, 0,
+    LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), nullptr, 0,
         bindings.data(), bindings.size(), program) == Result::Ok);
     auto pool = std::unique_ptr<liberafx::GeneratorPool>{};
-    assert(liberafx::GeneratorPool::create(program, id(42).data(), 1, 1024 * 1024, 16, pool) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::GeneratorPool::create(program, id(42).data(), 1, 1024 * 1024, 16, pool) == Result::Ok);
     auto outputs = std::array<Id, 3>{id(10), id(20), id(30)};
-    assert(pool->setSignalOutputs(reinterpret_cast<const std::uint8_t*>(outputs.data()), 3) == Result::Ok);
-    assert(pool->configureLifecycle({}) == Result::Ok); // explicitly no lifetime
+    LIBERAFX_CHECK(pool->setSignalOutputs(reinterpret_cast<const std::uint8_t*>(outputs.data()), 3) == Result::Ok);
+    LIBERAFX_CHECK(pool->configureLifecycle({}) == Result::Ok); // explicitly no lifetime
     auto instance = liberafx::GeneratorInstanceId{};
-    assert(pool->spawn(0, nullptr, 0, instance) == Result::Ok && pool->start(instance) == Result::Ok);
+    LIBERAFX_CHECK(pool->spawn(0, nullptr, 0, instance) == Result::Ok && pool->start(instance) == Result::Ok);
     auto spawn = liberafx::GeneratorEvent{};
-    assert(pool->popEvent(spawn) && spawn.kind == liberafx::GeneratorEventKind::Spawn);
+    LIBERAFX_CHECK(pool->popEvent(spawn) && spawn.kind == liberafx::GeneratorEventKind::Spawn);
     auto phase = liberafx::PhaseClock{};
     auto loop = liberafx::LoopClock{};
     auto arm = liberafx::FutureBoundaryArm{};
     auto sample = liberafx::LoopSample{};
-    assert(phase.reset(0, 10) == Result::Ok);
-    assert(pool->dispatchSignal(instance, id(10).data(), 0, 100) == Result::Ok);
-    assert(pool->evaluate(instance, 1) == Result::Ok);
-    assert(phase.enter(1, 20) == Result::Ok && loop.reset(1, 2, true, 3) == Result::Ok);
-    assert(pool->dispatchSignal(instance, id(20).data(), 1, 100) == Result::Ok);
-    assert(pool->evaluate(instance, 5) == Result::Ok && loop.advance(5, sample) == Result::Ok);
-    assert(sample.boundariesCrossed == 2);
+    LIBERAFX_CHECK(phase.reset(0, 10) == Result::Ok);
+    LIBERAFX_CHECK(pool->dispatchSignal(instance, id(10).data(), 0, 100) == Result::Ok);
+    LIBERAFX_CHECK(pool->evaluate(instance, 1) == Result::Ok);
+    LIBERAFX_CHECK(phase.enter(1, 20) == Result::Ok && loop.reset(1, 2, true, 3) == Result::Ok);
+    LIBERAFX_CHECK(pool->dispatchSignal(instance, id(20).data(), 1, 100) == Result::Ok);
+    LIBERAFX_CHECK(pool->evaluate(instance, 5) == Result::Ok && loop.advance(5, sample) == Result::Ok);
+    LIBERAFX_CHECK(sample.boundariesCrossed == 2);
     for (auto index = std::uint64_t{}; index < sample.boundariesCrossed; ++index)
-        assert(pool->dispatchSignal(instance, id(20).data(), 5, 100) == Result::Ok);
+        LIBERAFX_CHECK(pool->dispatchSignal(instance, id(20).data(), 5, 100) == Result::Ok);
     arm.arm(sample); // request after the current boundary, not a stored AND
-    assert(!arm.consume(sample) && phase.sample().phase == 20);
-    assert(pool->evaluate(instance, 7) == Result::Ok && loop.advance(7, sample) == Result::Ok);
-    assert(arm.consume(sample) && phase.enter(7, 30) == Result::Ok);
-    assert(pool->dispatchSignal(instance, id(30).data(), 7, 100) == Result::Ok);
+    LIBERAFX_CHECK(!arm.consume(sample) && phase.sample().phase == 20);
+    LIBERAFX_CHECK(pool->evaluate(instance, 7) == Result::Ok && loop.advance(7, sample) == Result::Ok);
+    LIBERAFX_CHECK(arm.consume(sample) && phase.enter(7, 30) == Result::Ok);
+    LIBERAFX_CHECK(pool->dispatchSignal(instance, id(30).data(), 7, 100) == Result::Ok);
     auto output = liberafx::GeneratorSignalEvent{};
     for (auto expected : {10, 20, 20, 20, 30}) {
-        assert(pool->popSignalEvent(output) && output.instanceId == instance &&
+        LIBERAFX_CHECK(pool->popSignalEvent(output) && output.instanceId == instance &&
             output.nodeId[15] == expected);
     }
-    assert(!pool->popSignalEvent(output)); // no inactive phase signal executed
-    assert(pool->evaluate(instance, 100) == Result::Ok && pool->activeCount() == 1);
-    assert(!pool->popEvent(spawn)); // End phase/length did not cause Destroy
-    assert(pool->forceTerminate(instance) == Result::Ok && pool->activeCount() == 0);
-    assert(!pool->popEvent(spawn)); // explicit force still is not Destroy
+    LIBERAFX_CHECK(!pool->popSignalEvent(output)); // no inactive phase signal executed
+    LIBERAFX_CHECK(pool->evaluate(instance, 100) == Result::Ok && pool->activeCount() == 1);
+    LIBERAFX_CHECK(!pool->popEvent(spawn)); // End phase/length did not cause Destroy
+    LIBERAFX_CHECK(pool->forceTerminate(instance) == Result::Ok && pool->activeCount() == 0);
+    LIBERAFX_CHECK(!pool->popEvent(spawn)); // explicit force still is not Destroy
 }
 
 void authoredPhases()
@@ -1212,82 +1209,82 @@ void authoredPhases()
     auto directory = std::getenv("LIBERAFX_LIFECYCLE_FIXTURE_DIR");
     if (!directory) return;
     auto file = std::ifstream(std::filesystem::path(directory) / "AuthoredPhases.lfxp", std::ios::binary);
-    assert(file.good());
+    LIBERAFX_CHECK(file.good());
     auto packageBytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
     auto package = liberafx::SpawnablePackage{};
-    assert(liberafx::loadSpawnablePackage(packageBytes.data(), packageBytes.size(), package) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::loadSpawnablePackage(packageBytes.data(), packageBytes.size(), package) == Result::Ok);
     const auto& bytes = package.parentBytecode;
     auto identities = std::ifstream(std::filesystem::path(directory) / "AuthoredPhases.ids", std::ios::binary);
     auto ids = std::array<Id, 10>{};
     for (auto& value : ids) identities.read(reinterpret_cast<char*>(value.data()), value.size());
-    assert(identities.good());
+    LIBERAFX_CHECK(identities.good());
     auto bindings = std::array<liberafx::CustomNodeBinding, 128>{};
     auto program = liberafx::Program{};
-    assert(liberafx::Program::load(bytes.data(), bytes.size(), nullptr, 0,
+    LIBERAFX_CHECK(liberafx::Program::load(bytes.data(), bytes.size(), nullptr, 0,
         bindings.data(), bindings.size(), program) == Result::Ok);
     alignas(64) double work[32768]{}, defaults[32768]{};
     auto instance = liberafx::Instance{};
-    assert(instance.initialize(program, work, 32768, defaults, 32768) == Result::Ok);
+    LIBERAFX_CHECK(instance.initialize(program, work, 32768, defaults, 32768) == Result::Ok);
     struct Observed final {
         Id end{};
         unsigned arrivals = 0;
     } observed{ids[5]};
-    assert(instance.setSignalObserver([](void* context, const std::uint8_t node[16]) noexcept {
+    LIBERAFX_CHECK(instance.setSignalObserver([](void* context, const std::uint8_t node[16]) noexcept {
         auto state = static_cast<Observed*>(context);
         if (std::memcmp(state->end.data(), node, 16) == 0) ++state->arrivals;
         return Result::Ok;
     }, &observed) == Result::Ok);
     auto evaluate = [&](double time) {
-        assert(instance.updateAsync(time, [](void*, liberafx::Job job, void* context) noexcept {
+        LIBERAFX_CHECK(instance.updateAsync(time, [](void*, liberafx::Job job, void* context) noexcept {
             job(context); return true;
         }, nullptr) == Result::Ok);
-        assert(instance.result() == Result::Ok);
-        assert(instance.dispatchGeneratedSignals(10000) == Result::Ok);
+        LIBERAFX_CHECK(instance.result() == Result::Ok);
+        LIBERAFX_CHECK(instance.dispatchGeneratedSignals(10000) == Result::Ok);
     };
     auto value = [&](std::size_t node) {
         auto result = std::array<double, 4>{};
         auto width = std::uint8_t{};
-        assert(instance.valueComponents(ids[node].data(), result.data(), width) == Result::Ok);
+        LIBERAFX_CHECK(instance.valueComponents(ids[node].data(), result.data(), width) == Result::Ok);
         return result;
     };
     auto dispatch = [&](std::size_t node, double time) {
-        assert(instance.dispatchSignal(ids[node].data(), time, 10000) == Result::Ok);
+        LIBERAFX_CHECK(instance.dispatchSignal(ids[node].data(), time, 10000) == Result::Ok);
     };
     evaluate(0);
     evaluate(.5);
-    assert(value(0)[0] == 0 && value(1)[0] == .5 && observed.arrivals == 0);
+    LIBERAFX_CHECK(value(0)[0] == 0 && value(1)[0] == .5 && observed.arrivals == 0);
     dispatch(4, .5);
-    assert(value(0)[0] == 0); // immutable phase selection during the current evaluation
+    LIBERAFX_CHECK(value(0)[0] == 0); // immutable phase selection during the current evaluation
     evaluate(.5);
-    assert(value(0)[0] == 1 && value(1)[0] == 0);
+    LIBERAFX_CHECK(value(0)[0] == 1 && value(1)[0] == 0);
     evaluate(2.75);
-    assert(value(2)[0] == .25 && value(2)[1] == 2 && value(2)[2] == 2);
+    LIBERAFX_CHECK(value(2)[0] == .25 && value(2)[1] == 2 && value(2)[2] == 2);
     dispatch(7, 2.75); // the two earlier boundaries do not satisfy this request
     evaluate(2.75);
-    assert(observed.arrivals == 0);
+    LIBERAFX_CHECK(observed.arrivals == 0);
     evaluate(3.5);
-    assert(observed.arrivals == 1 && value(0)[0] == 1 && value(1)[0] == 3);
+    LIBERAFX_CHECK(observed.arrivals == 1 && value(0)[0] == 1 && value(1)[0] == 3);
     evaluate(3.5);
-    assert(value(0)[0] == 2 && value(1)[0] == 0);
+    LIBERAFX_CHECK(value(0)[0] == 2 && value(1)[0] == 0);
     evaluate(100);
-    assert(value(0)[0] == 2 && value(1)[0] == 96.5 && observed.arrivals == 1);
-    assert(value(3)[2] == 3); // inactive Loop clock did not execute again
+    LIBERAFX_CHECK(value(0)[0] == 2 && value(1)[0] == 96.5 && observed.arrivals == 1);
+    LIBERAFX_CHECK(value(3)[2] == 3); // inactive Loop clock did not execute again
     dispatch(9, 100);
     evaluate(100);
-    assert(value(0)[0] == 2 && value(1)[0] == 0); // same-phase reentry restarts only its clock
+    LIBERAFX_CHECK(value(0)[0] == 2 && value(1)[0] == 0); // same-phase reentry restarts only its clock
     dispatch(6, 100);
     evaluate(100);
-    assert(value(0)[0] == 0 && value(1)[0] == 0);
+    LIBERAFX_CHECK(value(0)[0] == 0 && value(1)[0] == 0);
     dispatch(4, 100);
     evaluate(100);
-    assert(value(0)[0] == 1 && value(2)[2] == 0); // phase-local rewind disarms and resets Loop
+    LIBERAFX_CHECK(value(0)[0] == 1 && value(2)[2] == 0); // phase-local rewind disarms and resets Loop
     dispatch(7, 100);
     dispatch(8, 100);
     evaluate(101);
-    assert(observed.arrivals == 1); // explicit reset also invalidates the previously armed request
+    LIBERAFX_CHECK(observed.arrivals == 1); // explicit reset also invalidates the previously armed request
     dispatch(7, 101);
     evaluate(102);
-    assert(observed.arrivals == 2);
+    LIBERAFX_CHECK(observed.arrivals == 2);
 }
 
 void authoredPreset()
@@ -1295,11 +1292,11 @@ void authoredPreset()
     auto directory = std::getenv("LIBERAFX_LIFECYCLE_FIXTURE_DIR");
     if (!directory) return;
     auto file = std::ifstream(std::filesystem::path(directory) / "PhasePreset.lfxp", std::ios::binary);
-    assert(file.good());
+    LIBERAFX_CHECK(file.good());
     auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
     auto package = liberafx::SpawnablePackage{};
-    assert(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
-    assert(package.templates.empty());
+    LIBERAFX_CHECK(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok);
+    LIBERAFX_CHECK(package.templates.empty());
     auto phase = Id{}, time = Id{};
     auto found = 0u;
     const auto& parent = package.parentBytecode;
@@ -1313,25 +1310,25 @@ void authoredPreset()
         if (kind == 9) { std::memcpy(phase.data(), current, 16); ++found; }
         if (kind == 10) { std::memcpy(time.data(), current, 16); ++found; }
     }
-    assert(found == 2);
+    LIBERAFX_CHECK(found == 2);
     auto host = std::unique_ptr<liberafx::SpawnableHost>{};
-    assert(liberafx::SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(liberafx::SpawnableHost::create(std::move(package), {}, host) == Result::Ok);
     auto currentPhase = [&] {
         auto value = std::array<double, 4>{};
         auto width = std::uint8_t{};
-        assert(host->rootValue(phase.data(), value.data(), width) == Result::Ok && width == 1);
+        LIBERAFX_CHECK(host->rootValue(phase.data(), value.data(), width) == Result::Ok && width == 1);
         return value[0];
     };
-    assert(host->advance(0, 0) == Result::Ok && currentPhase() == 0);
-    assert(host->advance(1, 1) == Result::Ok);
-    assert(host->advance(1.5, .5) == Result::Ok && currentPhase() == 1);
-    assert(host->advance(4, 3) == Result::Ok);
-    assert(host->advance(4.5, .5) == Result::Ok && currentPhase() == 2);
-    assert(host->advance(5, .5) == Result::Ok);
-    assert(host->advance(100, 95) == Result::Ok && currentPhase() == 2 && !host->rootFinished());
+    LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && currentPhase() == 0);
+    LIBERAFX_CHECK(host->advance(1, 1) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(1.5, .5) == Result::Ok && currentPhase() == 1);
+    LIBERAFX_CHECK(host->advance(4, 3) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(4.5, .5) == Result::Ok && currentPhase() == 2);
+    LIBERAFX_CHECK(host->advance(5, .5) == Result::Ok);
+    LIBERAFX_CHECK(host->advance(100, 95) == Result::Ok && currentPhase() == 2 && !host->rootFinished());
     auto value = std::array<double, 4>{};
     auto width = std::uint8_t{};
-    assert(host->rootValue(time.data(), value.data(), width) == Result::Ok && value[0] == 96);
+    LIBERAFX_CHECK(host->rootValue(time.data(), value.data(), width) == Result::Ok && value[0] == 96);
 }
 
 void authoredForce()
@@ -1342,7 +1339,7 @@ void authoredForce()
     {
         auto base = std::filesystem::path(directory) / name;
         auto packageFile = std::ifstream(base.string() + ".lfxp", std::ios::binary);
-        assert(packageFile.good());
+        LIBERAFX_CHECK(packageFile.good());
         auto bytes = std::vector<std::uint8_t>(
             std::istreambuf_iterator<char>(packageFile), std::istreambuf_iterator<char>());
         auto identities = std::ifstream(base.string() + ".ids", std::ios::binary);
@@ -1350,35 +1347,35 @@ void authoredForce()
         identities.read(reinterpret_cast<char*>(spawn.data()), 16);
         identities.read(reinterpret_cast<char*>(childForce.data()), 16);
         identities.read(reinterpret_cast<char*>(rootForce.data()), 16);
-        assert(identities.good());
+        LIBERAFX_CHECK(identities.good());
         auto data = liberafx::SpawnablePackage{};
-        assert(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), data) == Result::Ok);
+        LIBERAFX_CHECK(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), data) == Result::Ok);
         auto host = std::unique_ptr<liberafx::SpawnableHost>{};
-        assert(liberafx::SpawnableHost::create(std::move(data), {}, host) == Result::Ok);
-        assert(host->advance(0, 0) == Result::Ok);
+        LIBERAFX_CHECK(liberafx::SpawnableHost::create(std::move(data), {}, host) == Result::Ok);
+        LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok);
         auto first = next(*host).instanceId;
-        assert(host->dispatchSignal(spawn.data()) == Result::Ok);
+        LIBERAFX_CHECK(host->dispatchSignal(spawn.data()) == Result::Ok);
         auto sibling = next(*host).instanceId;
         auto scope = liberafx::SpawnableScope{};
         scope.kind = liberafx::SpawnableScopeKind::Instance;
         std::memcpy(scope.containerId, spawn.data(), 16);
         scope.instanceId = first;
-        assert(host->notifyEndRequest(scope, childForce.data()) == Result::Ok);
+        LIBERAFX_CHECK(host->notifyEndRequest(scope, childForce.data()) == Result::Ok);
         auto event = next(*host);
-        assert(event.kind == liberafx::SpawnableHostEventKind::ForceTerminated);
+        LIBERAFX_CHECK(event.kind == liberafx::SpawnableHostEventKind::ForceTerminated);
         if (std::strcmp(name, "ForceCurrent") == 0)
         {
-            assert(event.instanceId == first && host->activeCount() == 1 && !host->rootFinished());
+            LIBERAFX_CHECK(event.instanceId == first && host->activeCount() == 1 && !host->rootFinished());
             auto values = std::array<double, 4>{};
             auto width = std::uint8_t{};
-            assert(host->childValue(spawn.data(), first, childForce.data(), values.data(), width) == Result::InvalidHandle);
-            assert(host->dispatchSignal(rootForce.data()) == Result::Ok && host->rootFinished());
-            assert(next(*host).instanceId == 0);
+            LIBERAFX_CHECK(host->childValue(spawn.data(), first, childForce.data(), values.data(), width) == Result::InvalidHandle);
+            LIBERAFX_CHECK(host->dispatchSignal(rootForce.data()) == Result::Ok && host->rootFinished());
+            LIBERAFX_CHECK(next(*host).instanceId == 0);
         }
-        else assert(event.instanceId == 0 && host->rootFinished());
-        assert(first != sibling && host->activeCount() == 0);
-        assert(!host->popEvent(event));
-        assert(host->advance(100, 100) == Result::NotReady);
+        else LIBERAFX_CHECK(event.instanceId == 0 && host->rootFinished());
+        LIBERAFX_CHECK(first != sibling && host->activeCount() == 0);
+        LIBERAFX_CHECK(!host->popEvent(event));
+        LIBERAFX_CHECK(host->advance(100, 100) == Result::NotReady);
     }
 }
 }
