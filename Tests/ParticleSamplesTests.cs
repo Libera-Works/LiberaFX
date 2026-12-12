@@ -162,7 +162,32 @@ internal static class ParticleSamplesTests
             var graph = GameEffectTemplates.Create(name, duration: GameEffectTemplates.DefaultDuration(name));
             GraphValidator.ValidateDocument(graph);
             _ = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+            if (name is "Rain" or "Snow") WeatherSpawnFollowsEmitter(name, graph);
         }
+    }
+
+    // #148: the weather box is in the emitter's local space. Spawn position = Transform Point(Emitter Input matrix,
+    // box sample), and the default "start at the emitter" nodes are gone, not left unconnected.
+    private static void WeatherSpawnFollowsEmitter(string name, GraphSnapshot graph)
+    {
+        static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot scope) =>
+            scope.Nodes.SelectMany(node => node.ChildGraph is { } child ? All(child).Prepend(node) : [node]);
+        var spawn = All(graph).Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn").ChildGraph!;
+        GraphNodeSnapshot[] Of(string kind) => spawn.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) == kind).ToArray();
+        var output = Of("CpuParticleAttributesOutput").Single();
+        var emitter = Of("CpuParticleEmitterInput");
+        var place = Of("TransformPoint");
+        var box = Of("CpuParticleEmitterBox");
+        if (Of("DecomposeTransform").Length != 0 || emitter.Length != 1 || place.Length != 1 || box.Length != 1)
+            throw new InvalidOperationException(name + ": the Spawn graph must place the box with one Transform Point and no Decompose Transform.");
+        bool Wired(Guid source, Guid target, string port) =>
+            spawn.Connections.Any(edge => edge.SourceNodeId == source && edge.TargetNodeId == target && edge.TargetPortId == port);
+        if (!Wired(place[0].Id, output.Id, "position") || !Wired(box[0].Id, place[0].Id, "point") || !Wired(emitter[0].Id, place[0].Id, "matrix") ||
+            spawn.Connections.Count(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "position") != 1)
+            throw new InvalidOperationException(name + ": Spawn position must be Transform Point(Emitter Input matrix, box sample).");
+        var orphan = spawn.Nodes.FirstOrDefault(node => node.Id != output.Id &&
+            !spawn.Connections.Any(edge => edge.SourceNodeId == node.Id || edge.TargetNodeId == node.Id));
+        if (orphan is not null) throw new InvalidOperationException(name + ": '" + orphan.Name + "' is not connected in the Spawn graph.");
     }
 
     // #132 render target samples: every renderer draws into the Distortion slot with a Procedural Material (the ring,
