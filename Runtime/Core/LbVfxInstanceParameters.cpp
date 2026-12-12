@@ -184,7 +184,11 @@ auto Instance::setParameter(const ParameterHandle& handle, double value) noexcep
         *target = intToWord(static_cast<std::int32_t>(value));
         return Result::Ok;
     }
-    if (((parameter.flags & kLbParameterFlagColor) != 0 && (value < 0 || (handle.component == 3 && value > 1))) ||
+    // Only custom node colour inputs are range checked (as before #144): a Color node, such as a Render Graph's
+    // particle colour input, takes any finite (HDR) value.
+    const auto customColor = (parameter.flags & kLbParameterFlagColor) != 0 &&
+        isCustomNode(readNode(program_->bytes_, program_->nodeMapOffset_, handle.nodeIndex).kind);
+    if ((customColor && (value < 0 || (handle.component == 3 && value > 1))) ||
         ((parameter.flags & kLbParameterFlagChannel) != 0 &&
          (value < 0 || value >= 4 || std::floor(value) != value)))
         return Result::InvalidValueType;

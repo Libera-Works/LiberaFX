@@ -259,12 +259,14 @@ auto Program::load(const void* bytes, std::size_t size, const CustomNodeDescript
             if (previous.node > parameter.node || (previous.node == parameter.node && previous.slot >= parameter.slot))
                 return Result::InvalidBinary;
         }
+        // Only custom node colour inputs are range checked; a Color node holds any finite (HDR) value.
+        const auto customColor = (parameter.flags & kLbParameterFlagColor) != 0 &&
+            isCustomNode(readNode(data, map.offset, parameter.node).kind);
         for (auto word = 0u; word < words; ++word)
         {
             auto value = loadFloat(data + constants.offset + std::size_t{parameter.offset + word} * 4);
             if (parameter.type == kLbTypeInt32) continue;
-            if (!std::isfinite(value) ||
-                ((parameter.flags & kLbParameterFlagColor) != 0 && (value < 0 || (word == 3 && value > 1))) ||
+            if (!std::isfinite(value) || (customColor && (value < 0 || (word == 3 && value > 1))) ||
                 ((parameter.flags & kLbParameterFlagChannel) != 0 &&
                  !(value == 0.0f || value == 1.0f || value == 2.0f || value == 3.0f)))
                 return Result::InvalidBinary;

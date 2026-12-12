@@ -40,6 +40,9 @@ enum class NodeKind : std::uint8_t {
   EnumValue = 6, EnumSelect = 7, BranchTime = 8, CurrentPhase = 9, PhaseTime = 10, Time = 11
 };
 constexpr auto kLbNodeKindCount = std::uint8_t{12};
+constexpr auto isCustomNode(NodeKind kind) noexcept -> bool {
+  return kind == NodeKind::CustomParameter || kind == NodeKind::CustomSignal;
+}
 constexpr auto kLbValueFlagColor = std::uint8_t{1};
 constexpr auto kLbValueFlagEnum = std::uint8_t{2};
 constexpr auto kLbParameterFlagColor = std::uint8_t{1};

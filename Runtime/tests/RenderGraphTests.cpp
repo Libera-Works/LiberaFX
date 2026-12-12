@@ -122,6 +122,13 @@ void verifyBillboard(const std::filesystem::path& folder)
     requireVector(out.data() + 3, {-1, 0, 0}, "Host right direction has no units");
     requireVector(out.data() + 9, {100, 50}, "Host size is in host units");
     requireVector(out.data() + 11, {0.1, 0.2, 0.3, 0.4}, "Colour is never converted");
+
+    // #144: the particle colour input is a Color node, not a custom node input: HDR and out-of-range colours
+    // (Field channels can push them past [0, 1]) pass through instead of failing with InvalidValueType.
+    auto hdr = particle();
+    hdr.color[0] = 4; hdr.color[1] = -0.5; hdr.color[2] = 0.3; hdr.color[3] = 1.5;
+    require(evaluator->evaluate(&hdr, 1, nullptr, 0, out.data()) == Result::Ok, "HDR colour evaluate failed.");
+    requireVector(out.data() + 11, {4, -0.5, 0.3, 1.5}, "HDR colour passes through");
 }
 
 void verifyRotated(const std::filesystem::path& folder)
