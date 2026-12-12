@@ -9,6 +9,7 @@ Each release keeps its own page. Update the editor, converter and engine SDKs to
 
 | Version | Released | Changes |
 | --- | --- | --- |
+| [2026.12.469 Preview](releases/2026.12.469.md) | 2026-12-12 | Bit-identical CPU results on every platform, a typed VM (faster, smaller CPU particles), large worlds and exact time, growing prepared pools, render targets and Post Process, Draw Order, camera and orientation, constraints, goals, SDF and baking, custom engines, UE 5.8 / 5.9. |
 | [2026.12.376 Preview](releases/2026.12.376.md) | 2026-12-09 | Point Sets with Point Attributes and the Attribute card flow, curves (Procedural / Engine Spline, Sample / Follow Curve, Curve Field), Field kinds and Fluid Field, engine resources per engine with target engines and per-engine export, Engine Texture node, and a documentation audit. |
 | [2026.12.369 Preview](releases/2026.12.369.md) | 2026-12-09 | Sprites through materials on every engine, Direct Draw and model renderers, world placement (Owner Matrix), World Field components, lingering wind and Scene Depth, Fluid 3D in Unity and Godot, and retaken editor screenshots. |
 | [2026.12.333 Preview](releases/2026.12.333.md) | 2026-12-08 | LIBERA FX rename, World Field / Local Field across effects (Flow Map Field), Fluid 3D (UE), per-particle Topology Graphs with Custom Topology and Ribbon renderers, one Libera Shader SDK for Unreal / Unity / Godot, and root overview cards in the editor. |

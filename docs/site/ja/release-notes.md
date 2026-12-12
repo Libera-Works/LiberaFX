@@ -9,6 +9,7 @@ title: リリースノート
 
 | バージョン | 公開日 | 主な変更 |
 | --- | --- | --- |
+| [2026.12.469 Preview](releases/2026.12.469.md) | 2026-12-12 | どのプラットフォームでもビット単位で同じ CPU の結果、型どおりの幅の VM（CPU パーティクルが速く小さく）、広いワールドと正確な時間、増えていく事前準備のプール、描画先と Post Process、描画順、カメラと向き、拘束・目標・SDF・焼き込み、独自エンジン、UE 5.8 / 5.9。 |
 | [2026.12.376 Preview](releases/2026.12.376.md) | 2026-12-09 | Point Set と Point Attributes・Attribute のカードの流れ、カーブ（Procedural / Engine Spline、Sample / Follow Curve、Curve Field）、Field の種類と Fluid Field、ターゲットエンジンとエンジンごとの書き出しを含むエンジンごとのリソース、Engine Texture ノード、ドキュメントの総点検。 |
 | [2026.12.369 Preview](releases/2026.12.369.md) | 2026-12-09 | 全エンジンでマテリアル経由のスプライト、Direct Draw とモデルレンダラー、ワールドへの配置（Owner Matrix）、World Field のコンポーネント・残る風・Scene Depth、Unity / Godot の Fluid 3D、エディターのスクリーンショットの撮り直し。 |
 | [2026.12.333 Preview](releases/2026.12.333.md) | 2026-12-08 | LIBERA FX への名称変更、エフェクトをまたぐ World Field / Local Field（Flow Map Field）、3D 流体（UE）、Custom Topology を含むパーティクルごとの Topology Graph と Ribbon レンダラー、Unreal / Unity / Godot 共通の Libera Shader SDK、エディターのルート概要カード。 |
