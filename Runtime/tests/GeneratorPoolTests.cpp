@@ -133,7 +133,7 @@ void lifecycleTests()
     descriptor.abiVersion = 1;
     descriptor.execution = liberafx::CustomExecution::Signal;
     descriptor.inputCount = 1;
-    descriptor.inputWidths[0] = 1;
+    descriptor.inputTypes[0] = 1;
     descriptor.branchCount = 1;
     descriptor.function = onStart;
     descriptor.cleanup = cleanupLife;
@@ -376,7 +376,8 @@ void lifecycleTests()
     failureDescriptors[1].typeId[15] = 78;
     failureDescriptors[1].abiVersion = 1;
     failureDescriptors[1].execution = liberafx::CustomExecution::Parameter;
-    failureDescriptors[1].outputWidth = 1;
+    failureDescriptors[1].outputCount = (1) != 0 ? 1 : 0;
+    failureDescriptors[1].outputTypes[0] = static_cast<std::uint8_t>(1);
     failureDescriptors[1].function = failStartEvaluation;
     failureDescriptors[1].context = &failedEvaluations;
     auto currentFailure = runtime_test_fixture::promoteSimpleProgram(failureBytes, failureDescriptors.data(), failureDescriptors.size());
@@ -491,7 +492,7 @@ int main()
     descriptor.abiVersion = 1;
     descriptor.execution = liberafx::CustomExecution::Signal;
     descriptor.inputCount = 1;
-    descriptor.inputWidths[0] = 1;
+    descriptor.inputTypes[0] = 1;
     descriptor.branchCount = 1;
     descriptor.function = signal;
     descriptor.context = &context;
@@ -602,7 +603,8 @@ int main()
     auto stateDescriptor = liberafx::CustomNodeDescriptor{};
     stateDescriptor.typeId[15] = 99;
     stateDescriptor.abiVersion = 1;
-    stateDescriptor.outputWidth = 1;
+    stateDescriptor.outputCount = (1) != 0 ? 1 : 0;
+    stateDescriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
     stateDescriptor.stateBytes = sizeof(double);
     stateDescriptor.stateAlignment = 64;
     stateDescriptor.initialize = stateInitialize;

@@ -364,7 +364,7 @@ auto update(Instance& instance, double time) -> Result
 auto stateCallback(CustomNodeInvocation& call) noexcept -> Result
 {
     if (call.state == nullptr || call.stateBytes < sizeof(std::uint32_t) ||
-        call.outputs == nullptr || call.outputWidth != 1)
+        call.outputs == nullptr || call.outputCount != 1 || call.outputSlots[0].words != 1)
         return Result::InvalidArgument;
     auto count = std::uint32_t{};
     std::memcpy(&count, call.state, sizeof(count));
@@ -505,7 +505,8 @@ void verifyCallerOwnedStateIsPreserved()
     std::memcpy(descriptor.typeId, stateNodeType.data(), stateNodeType.size());
     descriptor.abiVersion = 1;
     descriptor.execution = CustomExecution::Parameter;
-    descriptor.outputWidth = 1;
+    descriptor.outputCount = (1) != 0 ? 1 : 0;
+    descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
     descriptor.stateBytes = sizeof(std::uint32_t);
     descriptor.stateAlignment = 16;
     descriptor.function = stateCallback;

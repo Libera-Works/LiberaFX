@@ -72,9 +72,9 @@ int main()
             if (nodes[i].typeId[15] == 0x50) scalability = &nodes[i];
             if (nodes[i].typeId[15] == 0x51) tierNode = &nodes[i];
         }
-    assert(scalability && tierNode && scalability->inputCount == 2 && scalability->inputWidths[0] == 4 && scalability->inputWidths[1] == 1);
-    double inputs[8] = {10, 20, 30, 40, 50, 0, 0, 0};
-    double output[4] = {};
+    assert(scalability && tierNode && scalability->inputCount == 2 && scalability->inputTypes[0] == 4 && scalability->inputTypes[1] == 1);
+    alignas(16) float inputs[8] = {10, 20, 30, 40, 50, 0, 0, 0};
+    alignas(16) float output[4] = {};
     auto evaluate = [&](const CustomNodeDescriptor& node, const HostQualitySnapshot* quality) {
         CustomNodeInvocation call{};
         call.inputs = inputs;

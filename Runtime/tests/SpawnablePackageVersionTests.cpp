@@ -100,7 +100,9 @@ int main()
     oldIo[8 + 17] = 1;
     oldIo[8 + 20] = 1;
     oldIo[8 + 24] = 'a';
-    current.insert(current.begin() + 16 + 256 + 16, oldIo.begin(), oldIo.end());
+    auto events = current.size() - 4; // LFLE ends the program; an old-layout LFIO goes right before it.
+    while (std::memcmp(current.data() + events, "LFLE", 4) != 0) --events;
+    current.insert(current.begin() + static_cast<std::ptrdiff_t>(events), oldIo.begin(), oldIo.end());
     require(liberafx::Program::load(current.data(), current.size(), program) ==
         liberafx::Result::InvalidBinary);
     return 0;

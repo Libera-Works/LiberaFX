@@ -83,7 +83,7 @@ void nativeTransactions()
     auto value = std::array<double, 4>{};
     auto width = std::uint8_t{};
     auto read = [&]() {
-        assert(session.read(id, firstBytes.data() + 16, value.data(), width) == Result::Ok);
+        assert(session.read(id, runtime_test_fixture::nodeIdAt(firstBytes, 0), value.data(), width) == Result::Ok);
         assert(width == 1);
         return value[0];
     };
@@ -102,7 +102,7 @@ void nativeTransactions()
     assert(session.advance(id, 1, 1, finished) == Result::Ok && !finished);
     replacement = perform(session, {InstanceRequestKind::Replace, id, &failing, ReplacementPolicy::Restart});
     assert(replacement.result == Result::DivideByZero && replacement.returnedEffect == &failing);
-    assert(read() == 3 && firstDefaults[0] == 3);
+    assert(read() == 3 && runtime_test_fixture::workFloat(firstDefaults, 0) == 3);
     assert(session.advance(id, 0.5, 0.5, finished) == Result::InvalidArgument); // Old age was preserved too.
     replacement = perform(session, {InstanceRequestKind::Replace, id, &second, ReplacementPolicy::Restart});
     assert(replacement.result == Result::Ok && replacement.returnedEffect == &first);
@@ -112,10 +112,10 @@ void nativeTransactions()
     assert(read() == 9); // Natural expiry did NOT release the slot or its memory.
     auto foreign = id;
     ++foreign.session.high;
-    assert(session.read(foreign, firstBytes.data() + 16, value.data(), width) == Result::InvalidHandle);
+    assert(session.read(foreign, runtime_test_fixture::nodeIdAt(firstBytes, 0), value.data(), width) == Result::InvalidHandle);
     auto destroyed = perform(session, {InstanceRequestKind::Destroy, id});
     assert(destroyed.result == Result::Ok && destroyed.returnedEffect == &second);
-    assert(session.read(id, firstBytes.data() + 16, value.data(), width) == Result::InvalidHandle);
+    assert(session.read(id, runtime_test_fixture::nodeIdAt(firstBytes, 0), value.data(), width) == Result::InvalidHandle);
     auto recreated = perform(session, {InstanceRequestKind::Create, {}, &first});
     assert(recreated.result == Result::Ok && recreated.instance.slot == id.slot &&
         recreated.instance.generation != id.generation);

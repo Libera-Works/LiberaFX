@@ -2,14 +2,23 @@
 
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbVfxRuntime.h"
+#include "LegacyProgramTranslator.h"
 
 #include <array>
 #include <cstdint>
 #include <cstring>
 #include <stdexcept>
 #include <vector>
+#ifdef _MSC_VER
+#include <stdlib.h>
+#endif
 
 namespace runtime_test_fixture {
+#ifdef _MSC_VER
+// Failed asserts print their message to stderr instead of a hidden dialog.
+inline const int kLbAssertToStderr = (_set_error_mode(_OUT_TO_STDERR), 0);
+#endif
+
 inline void put32(std::vector<std::uint8_t>& bytes, std::size_t offset, std::uint32_t value)
 {
     for (auto index = 0u; index < 4; ++index)
@@ -20,7 +29,7 @@ inline void put32(std::vector<std::uint8_t>& bytes, std::size_t offset, std::uin
 // Expands a compact synthetic test program into the runtime bytecode layout. Byte 4 of the input is a
 // test-only shape tag (1 = scalar 44-byte records, 2 = typed 96-byte records, 3 = 256-byte records,
 // 4 = with curve keys, 5 = with extra Signal routes); it is not a bytecode version. The output carries
-// liberafx::formatVersions::kLbVfxProgram.
+// liberafx::formatVersions::kLbVfxProgram, in the typed layout (LegacyProgramTranslator.h).
 inline auto promoteSimpleProgram(const std::vector<std::uint8_t>& input,
                                  const liberafx::CustomNodeDescriptor* registry = nullptr,
                                  std::size_t registryCount = 0) -> std::vector<std::uint8_t>
@@ -125,7 +134,7 @@ inline auto promoteSimpleProgram(const std::vector<std::uint8_t>& input,
             }
             for (auto slot = 0u; slot < bytes[offset + 18]; ++slot)
             {
-                types[index * 8 + 2 + slot] = shapeType(descriptor->inputWidths[slot], descriptor->inputIsColor[slot]);
+                types[index * 8 + 2 + slot] = shapeType(descriptor->inputTypes[slot], descriptor->inputIsColor[slot]);
             }
             if (opcode == 41)
             {
@@ -205,6 +214,33 @@ inline auto promoteSimpleProgram(const std::vector<std::uint8_t>& input,
     bytes[typeOffset + 4] = 1;
     bytes[typeOffset + 6] = 8;
     bytes.insert(bytes.end(), types.begin(), types.end());
-    return bytes;
+    return translateLegacyProgram(bytes, registry, registryCount);
+}
+// The payload offset of a typed-layout block ("NODE" ... "CURV"), for tests that patch a translated program.
+inline auto blockPayloadOffset(const std::vector<std::uint8_t>& bytes, const char* tag) -> std::size_t
+{
+    auto cursor = std::size_t{32};
+    while (cursor + 8 <= bytes.size())
+    {
+        auto size = static_cast<std::size_t>(bytes[cursor + 4]) | (static_cast<std::size_t>(bytes[cursor + 5]) << 8) |
+                    (static_cast<std::size_t>(bytes[cursor + 6]) << 16) | (static_cast<std::size_t>(bytes[cursor + 7]) << 24);
+        if (std::memcmp(bytes.data() + cursor, tag, 4) == 0) return cursor + 8;
+        cursor += 8 + size;
+    }
+    throw std::runtime_error("Block not found.");
+}
+
+// Reads value word `index` of a work buffer (values are floats from the start of the work area).
+template <typename Work>
+inline auto workFloat(const Work& work, std::size_t index) -> float
+{
+    auto value = 0.0f;
+    std::memcpy(&value, reinterpret_cast<const std::uint8_t*>(work.data()) + index * 4, 4);
+    return value;
+}
+// The id of node `index` in a typed-layout program (its NODE record).
+inline auto nodeIdAt(const std::vector<std::uint8_t>& bytes, std::size_t index) -> const std::uint8_t*
+{
+    return bytes.data() + blockPayloadOffset(bytes, "NODE") + index * 16;
 }
 }

@@ -1,6 +1,7 @@
 #include "liberafx/gpu/LbGpuVerificationInterop.h"
 #include "liberafx/gpu/LbGpuVerificationHost.h"
 #include "liberafx/LbRuntimeResult.h"
+#include "ProgramFixture.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -261,7 +262,7 @@ auto main() -> int
     // Supplied noncanonical root UUID: real Host/VM, not clockFixture fallback.
     // ONLY the ABI packets are synthetic; no GPU acceptance is asserted.
     auto authored = liberafx::gpu::VerificationHostFrame::clockFixture().parentBytecode;
-    authored[31] = 127;
+    authored[32 + 8 + 15] = 127; // NODE block: the node id's last byte.
     auto isolated = liberafx::gpu::VerificationHostFrame::Frame{};
     if (liberafx::gpu::VerificationHostFrame::createRootControl(authored.data(),authored.size(),isolated,1) !=
             Result::Ok || !isolated->rootControl())
@@ -310,7 +311,7 @@ auto main() -> int
         return 23; // Pull once; ACK replay is idempotent, event delivery is not.
     }
     auto rejectedBytes = authored;
-    rejectedBytes[16+24] ^= 1u; // No user callback descriptor or unknown node enters replay.
+    rejectedBytes[runtime_test_fixture::blockPayloadOffset(rejectedBytes,"TYPE")] ^= 1u; // No user callback descriptor or unknown node enters replay.
     if (libera_gpu_control_root_create(rejectedBytes.data(),std::uint32_t(rejectedBytes.size()),1,
             &unchanged,&sourceState) != std::int32_t(Result::NotReady) || unchanged != 123)
     {

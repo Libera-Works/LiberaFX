@@ -298,7 +298,7 @@ int main()
             R"({"type":"parameter_delta","sequence":2,"updates":[{"kind":"fcurve","containerId":"00000000-0000-0000-0000-000000000000","nodeId":"00000000-0000-0000-0000-000000000001","reset":true}]})"};
         require(host::applyParameterDeltaJson(*host, reset.data(), reset.size()) == Result::Ok);
         require(host->advance(0.6, 0.1) == Result::Ok);
-        require(host->rootValue(id.data(), result.data(), width) == Result::Ok && result[0] == 0.6);
+        require(host->rootValue(id.data(), result.data(), width) == Result::Ok && std::abs(result[0] - 0.6) < 1e-6);
     }
     {
         using namespace liberafx;
@@ -323,7 +323,7 @@ int main()
         validId[15] = 1;
         auto updates = std::array<host::ParameterDeltaUpdate, 2>{};
         updates[0].nodeId = validId;
-        updates[0].floatValue = 1.0000000000000002;
+        updates[0].floatValue = 1.25; // #144: values are binary32, so pick an exact one.
         updates[1].nodeId[15] = 2;
         updates[1].floatValue = 3.0;
         auto delta = std::string{
@@ -337,7 +337,7 @@ int main()
         require(host->setNodeParameters(updates.data(), 1) == Result::Ok);
         require(host->advance(2, 1) == Result::Ok);
         require(host->rootValue(validId.data(), result.data(), width) == Result::Ok &&
-            result[0] == 1.0000000000000002);
+            result[0] == 1.25);
         auto reset = std::string{
             R"({"type":"parameter_delta","sequence":2,"updates":[{"containerId":"00000000-0000-0000-0000-000000000000","nodeId":"00000000-0000-0000-0000-000000000001","inputSlot":0,"component":0,"reset":true}]})"};
         require(host::applyParameterDeltaJson(*host, reset.data(), reset.size()) == Result::Ok);

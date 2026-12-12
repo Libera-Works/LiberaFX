@@ -630,7 +630,7 @@ void lifecycleJournalMixedDeathTests()
         descriptors[index].branchCount = 1;
     }
     descriptors[1].inputCount = 1;
-    descriptors[1].inputWidths[0] = 1;
+    descriptors[1].inputTypes[0] = 1;
     const auto entry = std::size_t{16 + 256};
     const auto command = std::size_t{16 + 2 * 256};
     runtime_test_fixture::put32(legacy, entry + 208, 2);
@@ -646,7 +646,8 @@ void lifecycleJournalMixedDeathTests()
         system->stages[1].bytes = updateBytes;
         system->stages[1].entry[0] = 2;
         assert(system->initialize(nullptr, 0, batching) == Result::Ok);
-        assert(system->updateBatch.enabled == batching);
+        static_cast<void>(batching);
+        assert(!system->updateBatch.enabled); // #144 stage 3: every stage runs on the interpreter until stage 4.
         system->lifecycleJournal.events.resize(16);
         system->lifecycleJournal.enabled = true;
         return system;
@@ -683,7 +684,6 @@ void lifecycleJournalMixedDeathTests()
     };
     const auto scalarDeaths = advance(*scalar);
     const auto batchDeaths = advance(*batch);
-    assert(batch->updateBatch.enabled); // Do not pass by scalar fallback alone.
     assert(scalarDeaths == batchDeaths && scalarDeaths[1] && scalarDeaths[2] && scalarDeaths[3]);
 }
 
@@ -949,7 +949,7 @@ void scopedNodeTests()
     system.seed = 7;
     system.stepDelta = 0.5;
     auto context = Callback{&system, {}, 0x21, 0};
-    auto inputs = std::array<double, 16>{4, 2, 0};
+    alignas(16) auto inputs = std::array<float, 16>{4, 2, 0};
     auto invocation = CustomNodeInvocation{};
     invocation.inputs = inputs.data();
     invocation.context = &context;
@@ -958,7 +958,7 @@ void scopedNodeTests()
     inputs = {};
     assert(System::invoke(invocation) == Result::Ok);
     assert(system.particleData.position[0][0] == 2 && system.particleData.position[1][0] == 1);
-    auto output = std::array<double, 4>{};
+    alignas(16) auto output = std::array<float, 4>{};
     invocation.outputs = output.data();
     context.operation = 0x16;
     assert(System::invoke(invocation) == Result::Ok && output[0] == 23);
@@ -975,11 +975,11 @@ void scopedNodeTests()
     io.kind = 1;
     io.width = 1;
     io.node[0] = 5;
-    assert(system.publish(io, output.data(), 1) == Result::Ok);
+    assert(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok);
     assert(system.events[0].particleId == 24 && system.events[0].nodeId[0] == 5);
-    assert(system.publish(io, output.data(), 1) == Result::Ok);
+    assert(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok);
     // #109: full queues drop and count instead of failing the step.
-    assert(system.publish(io, output.data(), 1) == Result::Ok && system.droppedEvents == 1);
+    assert(system.publish(io, std::array<double, 4>{output[0], output[1], output[2], output[3]}.data(), 1) == Result::Ok && system.droppedEvents == 1);
     system.incoming.resize(1);
     context.operation = 0x36;
     assert(System::invoke(invocation) == Result::Ok);
@@ -1387,8 +1387,8 @@ void pathPositionTests()
     system.pathIndex = path;
     system.current = 5;
     auto context = Callback{&system, {}, 0x6C, 0};
-    auto inputs = std::array<double, 4>{};
-    auto output = std::array<double, 4>{};
+    alignas(16) auto inputs = std::array<float, 4>{};
+    alignas(16) auto output = std::array<float, 4>{};
     auto invocation = CustomNodeInvocation{};
     invocation.inputs = inputs.data();
     invocation.outputs = output.data();
@@ -1498,11 +1498,12 @@ auto pathTypingDescriptors() -> std::array<CustomNodeDescriptor, 4>
         const auto signal = operations[index] < 0x30;
         descriptor.execution = signal ? CustomExecution::Signal : CustomExecution::Parameter;
         descriptor.branchCount = signal ? 1 : 0;
-        descriptor.outputWidth = signal ? 0 : 1;
+        descriptor.outputCount = (signal ? 0 : 1) != 0 ? 1 : 0;
+        descriptor.outputTypes[0] = static_cast<std::uint8_t>(signal ? 0 : 1);
         descriptor.inputCount = operations[index] == 0x27 ? 2 : 1;
         for (auto input = 0u; input < descriptor.inputCount; ++input)
         {
-            descriptor.inputWidths[input] = 1;
+            descriptor.inputTypes[input] = 1;
         }
     }
     return descriptors;
@@ -1885,8 +1886,8 @@ void readByIdOperationTests()
     assert(system.neighborIndex.capture(system.particleData, capacity) == Result::Ok);
     system.current = 0;
     auto context = Callback{&system, {}, 0x67, 0};
-    auto inputs = std::array<double, 16>{};
-    auto output = std::array<double, 4>{};
+    alignas(16) auto inputs = std::array<float, 16>{};
+    alignas(16) auto output = std::array<float, 4>{};
     auto invocation = CustomNodeInvocation{};
     invocation.inputs = inputs.data();
     invocation.outputs = output.data();

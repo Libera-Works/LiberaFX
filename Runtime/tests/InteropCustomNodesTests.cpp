@@ -15,7 +15,7 @@ namespace {
 
 int32_t LIBERA_INTEROP_CALL twice(LiberaCustomNodeInvocation* call)
 {
-    for (auto lane = 0u; lane < call->outputWidth; ++lane) call->outputs[lane] = call->inputs[lane] * 2;
+    for (auto lane = 0u; lane < call->outputSlots[0].words; ++lane) call->outputs[lane] = call->inputs[lane] * 2;
     return LIBERA_OK;
 }
 
@@ -28,8 +28,9 @@ auto node(uint8_t id) -> LiberaCustomNodeDescriptor
     descriptor.typeId[15] = id;
     descriptor.execution = LIBERA_CUSTOM_EXECUTION_PARAMETER;
     descriptor.inputCount = 1;
-    descriptor.inputWidths[0] = 1;
-    descriptor.outputWidth = 1;
+    descriptor.inputTypes[0] = LIBERA_VM_FLOAT;
+    descriptor.outputCount = 1;
+    descriptor.outputTypes[0] = LIBERA_VM_FLOAT;
     descriptor.function = twice;
     descriptor.workerSafe = 1;
     return descriptor;
@@ -42,7 +43,7 @@ int main(int argc, char** argv)
     auto before = uint32_t{};
     require(libera_custom_nodes_count(&before) == LIBERA_OK);
     auto bad = node(1);
-    bad.inputWidths[0] = 5;
+    bad.inputTypes[0] = 9; // not a LiberaVmType
     require(libera_custom_nodes_register(&bad, 1) == LIBERA_INVALID_ARGUMENT);
     bad = node(1);
     bad.stateAlignment = 24;

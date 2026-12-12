@@ -76,7 +76,7 @@ SpawnablePackage basic() {
 void instanceCleanup() {
     struct Counts { unsigned initialized=0,cleaned=0; Instance* instance=nullptr; bool busy=false; } counts;
     auto descriptor=CustomNodeDescriptor{};
-    descriptor.typeId[15]=0xf1; descriptor.abiVersion=1; descriptor.outputWidth=1;
+    descriptor.typeId[15]=0xf1; descriptor.abiVersion=1; descriptor.outputCount=1; descriptor.outputTypes[0]=1;
     descriptor.stateBytes=8; descriptor.context=&counts;
     descriptor.initialize=[](void* state,std::size_t,void* context) noexcept -> Result {
         ++static_cast<Counts*>(context)->initialized; *static_cast<double*>(state)=7; return Result::Ok;
@@ -93,7 +93,7 @@ void instanceCleanup() {
     std::copy_n(descriptor.typeId,16,record+24); record[40]=1;
     for (auto slot=0u;slot<4;++slot) { std::fill_n(record+48+slot*8,4,0xff); std::fill_n(record+208+slot*4,4,0xff); }
     bytes = runtime_test_fixture::promoteSimpleProgram(bytes);
-    record = bytes.data() + 16;
+    record = bytes.data() + runtime_test_fixture::blockPayloadOffset(bytes, "NODE");
     auto binding=CustomNodeBinding{}; auto program=Program{};
     check(Program::load(bytes.data(),bytes.size(),&descriptor,1,&binding,1,program));
     alignas(16) std::array<double,128> work{}; auto instance=Instance{}; counts.instance=&instance;

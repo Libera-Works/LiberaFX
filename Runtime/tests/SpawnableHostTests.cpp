@@ -215,9 +215,10 @@ void verifyCustomNodes(const std::vector<std::uint8_t>& bytes, const Id& contain
         descriptor.abiVersion = 1;
         descriptor.execution = liberafx::CustomExecution::Parameter;
         descriptor.inputCount = 2;
-        descriptor.inputWidths[0] = 1;
-        descriptor.inputWidths[1] = 1;
-        descriptor.outputWidth = 1;
+        descriptor.inputTypes[0] = 1;
+        descriptor.inputTypes[1] = 1;
+        descriptor.outputCount = (1) != 0 ? 1 : 0;
+        descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
         descriptor.function = [](liberafx::CustomNodeInvocation& invocation) noexcept {
             invocation.outputs[0] = invocation.inputs[0] * invocation.inputs[4] + 41;
             return Result::Ok;

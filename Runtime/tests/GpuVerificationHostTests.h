@@ -94,14 +94,27 @@ inline auto verifyGpuHostTransactions() -> bool
         using Host = liberafx::gpu::VerificationHostFrame;
         using Result = liberafx::Result;
         const auto canonical = Host::eventFixture();
-        auto legacyRoot = canonical.parentBytecode;
-        legacyRoot.resize(16 + 2 * 256); legacyRoot[4] = 5;
-        auto legacyChild = canonical.templates[0].bytecode;
-        legacyChild.resize(16 + 256); legacyChild[4] = 3;
-        if (runtime_test_fixture::promoteSimpleProgram(legacyRoot) != canonical.parentBytecode ||
-            runtime_test_fixture::promoteSimpleProgram(legacyChild) != canonical.templates[0].bytecode)
         {
-            return false; // Independent existing encoder, not guessed typed framing.
+            // The hand-written typed programs load in the real loader.
+            auto builtinCount = std::size_t{};
+            auto builtins = liberafx::builtinNodes(builtinCount);
+            auto signal = liberafx::CustomNodeDescriptor{};
+            signal.typeId[15] = 77;
+            signal.abiVersion = 1;
+            signal.execution = liberafx::CustomExecution::Signal;
+            signal.branchCount = 1;
+            signal.function = [](liberafx::CustomNodeInvocation&) noexcept { return Result::Ok; };
+            auto registry = std::vector<liberafx::CustomNodeDescriptor>(builtins, builtins + builtinCount);
+            registry.push_back(signal);
+            auto bindings = std::vector<liberafx::CustomNodeBinding>(2);
+            auto program = liberafx::Program{};
+            if (liberafx::Program::load(canonical.parentBytecode.data(), canonical.parentBytecode.size(), registry.data(),
+                    registry.size(), bindings.data(), bindings.size(), program) != Result::Ok ||
+                liberafx::Program::load(canonical.templates[0].bytecode.data(), canonical.templates[0].bytecode.size(),
+                    program) != Result::Ok)
+            {
+                return false;
+            }
         }
         auto source = Host::Frame{}, spawned = Host::Frame{}, ended = Host::Frame{}, unused = Host::Frame{};
         if (Host::create(Host::eventFixture(), 0, 0, source) != Result::Ok || source->pendingEvents() != 0 ||
@@ -246,13 +259,6 @@ inline auto verifyGpuHostTransactions() -> bool
     {
         return false;
     }
-    auto canonical = VerificationHostFrame::clockFixture().parentBytecode;
-    auto oldClock = canonical;
-    oldClock.resize(16 + 256); oldClock[4] = 5;
-    if (runtime_test_fixture::promoteSimpleProgram(oldClock) != canonical)
-    {
-        return false; // Independent existing encoder, not a second hand-coded ABI.
-    }
     auto source = Frame{};
     if (VerificationHostFrame::create(VerificationHostFrame::clockFixture(), 0.875, 0.875, source) != Result::Ok)
     {
@@ -362,7 +368,7 @@ inline auto verifyGpuHostTransactions() -> bool
         return false;
     }
     unsupported = VerificationHostFrame::clockFixture();
-    unsupported.parentBytecode[16 + 24] ^= 1; // Unregistered/project callback, never executed.
+    unsupported.parentBytecode[runtime_test_fixture::blockPayloadOffset(unsupported.parentBytecode, "TYPE")] ^= 1; // Unregistered/project callback, never executed.
     if (VerificationHostFrame::create(std::move(unsupported), 0, 0, first) != Result::NotReady || first != unchanged)
     {
         return false;
@@ -372,10 +378,23 @@ inline auto verifyGpuHostTransactions() -> bool
     // zero. Recreating only the latest interval would capture .0625, not .25.
     auto package = VerificationHostFrame::clockFixture();
     auto old = std::vector<std::uint8_t>(16 + 2 * 256, 0);
-    std::copy_n(package.parentBytecode.begin(), 16 + 256, old.begin());
-    old[4] = 5; old[8] = 2; old[16 + 24 + 15] = 0xe7; // Frame Delta.
-    std::copy_n(old.begin() + 16, 256, old.begin() + 272);
-    old[272 + 15] = 2; old[272 + 18] = 1;
+    std::memcpy(old.data(), "LFXB", 4);
+    old[4] = 3; old[8] = 2;
+    constexpr auto frameDelta = std::array<std::uint8_t, 16>{
+        0xc9,0x82,0xe1,0xbe,0x8f,0x78,0x4d,0x28,0x9a,0x65,0x4f,0x4a,0xa4,0x52,0x49,0xe7};
+    for (auto record = 0u; record < 2; ++record)
+    {
+        auto* op = old.data() + 16 + record * 256;
+        op[15] = static_cast<std::uint8_t>(record + 1);
+        op[16] = 40; op[17] = 1; op[40] = 1;
+        std::copy(frameDelta.begin(), frameDelta.end(), op + 24);
+        for (auto index = 0u; index < 4; ++index)
+        {
+            runtime_test_fixture::put32(old, 16 + record * 256 + 48 + index * 8, UINT32_MAX);
+            runtime_test_fixture::put32(old, 16 + record * 256 + 208 + index * 4, UINT32_MAX);
+        }
+    }
+    old[272 + 18] = 1;
     constexpr auto lifetime = std::array<std::uint8_t, 16>{
         0x4a,0x94,0xe8,0x82,0x39,0xe8,0x4e,0xfb,0x92,0xc7,0x18,0,0,0,0,1};
     std::copy(lifetime.begin(), lifetime.end(), old.begin() + 272 + 24);

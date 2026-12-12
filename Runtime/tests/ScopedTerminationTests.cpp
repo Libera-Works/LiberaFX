@@ -73,14 +73,14 @@ auto childBinary() -> std::vector<std::uint8_t>
     signal(bytes, 1, id(2), liberafx::kLbSignalPassthroughTypeId);
     return bytes;
 }
-auto package(bool delayedRoute = false) -> liberafx::SpawnablePackage
+auto package(bool delayedRoute = false, double delaySeconds = 10) -> liberafx::SpawnablePackage
 {
     auto result = liberafx::SpawnablePackage{};
     result.packageVersion = liberafx::formatVersions::kLbSpawnablePackage;
     result.autoDestroyWhenIdle = false;
     result.parentBytecode = binary(delayedRoute ? 2 : 1);
     signal(result.parentBytecode, 0, id(42), id(77));
-    if (delayedRoute) constant(result.parentBytecode, 1, id(5), 10);
+    if (delayedRoute) constant(result.parentBytecode, 1, id(5), delaySeconds);
     result.onStartNodeId = id(42);
     auto child = liberafx::SpawnablePackageTemplate{};
     child.containerId = id(42);
@@ -156,11 +156,11 @@ auto cpuParticlePayload() -> std::vector<std::uint8_t>
     return bytes;
 }
 
-auto topologyChildPackage(bool delayedRoute = false) -> liberafx::SpawnablePackage
+auto topologyChildPackage(bool delayedRoute = false, double delaySeconds = 10) -> liberafx::SpawnablePackage
 {
     // Construct the current package model directly; this is a synthetic
     // fixture and does not exercise the compiler or binary package reader.
-    auto result = package(delayedRoute);
+    auto result = package(delayedRoute, delaySeconds);
     result.packageVersion = liberafx::formatVersions::kLbSpawnablePackage;
     result.templates[0].cpuPrograms = cpuParticlePayload();
     return result;
@@ -696,10 +696,7 @@ void immediateDestroyRouteKeepsRetirementOrder()
 void zeroDelayDestroyRouteUsesSameBoundary()
 {
     using namespace liberafx;
-    auto data = topologyChildPackage(true);
-    // The second synthetic parent instruction is the delay constant.
-    const auto zero = 0.0;
-    std::memcpy(data.parentBytecode.data() + 16 + 256 + 32, &zero, sizeof(zero));
+    auto data = topologyChildPackage(true, 0);
     auto host = std::unique_ptr<SpawnableHost>{};
     assert(SpawnableHost::create(std::move(data), {}, host) == Result::Ok &&
         host->advance(0, 0) == Result::Ok);
@@ -1090,7 +1087,8 @@ void poolBoundaryAndExpiry()
     auto descriptor = liberafx::CustomNodeDescriptor{};
     std::memcpy(descriptor.typeId, id(99).data(), 16);
     descriptor.abiVersion = 1;
-    descriptor.outputWidth = 1;
+    descriptor.outputCount = (1) != 0 ? 1 : 0;
+    descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
     descriptor.function = probe;
     descriptor.cleanup = cleanup;
     descriptor.context = &context;
@@ -1304,13 +1302,16 @@ void authoredPreset()
     assert(package.templates.empty());
     auto phase = Id{}, time = Id{};
     auto found = 0u;
-    auto count = package.parentBytecode.size() >= 16
-        ? std::uint32_t{package.parentBytecode[8]} | (std::uint32_t{package.parentBytecode[9]} << 8) : 0;
+    const auto& parent = package.parentBytecode;
+    auto count = parent.size() >= 32
+        ? std::uint32_t{parent[8]} | (std::uint32_t{parent[9]} << 8) : 0;
+    const auto map = runtime_test_fixture::blockPayloadOffset(parent, "SMAP");
     for (auto index = 0u; index < count; ++index)
     {
-        auto current = package.parentBytecode.data() + 16 + index * 256;
-        if (current[16] == 55) { std::memcpy(phase.data(), current, 16); ++found; }
-        if (current[16] == 56) { std::memcpy(time.data(), current, 16); ++found; }
+        auto kind = parent[map + index * 16 + 9]; // 9 Current Phase, 10 Phase Time.
+        auto current = runtime_test_fixture::nodeIdAt(parent, index);
+        if (kind == 9) { std::memcpy(phase.data(), current, 16); ++found; }
+        if (kind == 10) { std::memcpy(time.data(), current, 16); ++found; }
     }
     assert(found == 2);
     auto host = std::unique_ptr<liberafx::SpawnableHost>{};

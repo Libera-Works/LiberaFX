@@ -758,49 +758,7 @@ void verifyMatrixLateRefreshFixture(const std::filesystem::path& directory)
     assert(positionWidth == 3 && position[0] == 2);
 }
 
-auto overrideBuiltinMatrixCallback(CustomNodeInvocation& call) noexcept -> Result
-{
-    auto calls = static_cast<unsigned*>(call.context);
-    ++*calls;
-    for (auto lane = std::uint8_t{}; lane < call.outputWidth; ++lane)
-        call.outputs[lane] = 0;
-    return Result::Ok;
-}
-
-void verifyLateRefreshRejectsShadowedBuiltin(const std::filesystem::path& directory)
-{
-    auto bytes = loadProgramFile(directory / "logical-matrix.lfxp");
-    constexpr auto matrixTransformRow0 = std::array<std::uint8_t, 16>{
-        0xb0, 0xaf, 0x61, 0xd2, 0x29, 0xf6, 0x4c, 0xc9,
-        0xa7, 0x1e, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
-    auto builtinCount = std::size_t{};
-    auto builtins = builtinNodes(builtinCount);
-    auto original = static_cast<const CustomNodeDescriptor*>(nullptr);
-    for (auto index = std::size_t{}; index < builtinCount; ++index)
-        if (std::equal(matrixTransformRow0.begin(), matrixTransformRow0.end(), builtins[index].typeId))
-            original = &builtins[index];
-    assert(original != nullptr);
-
-    auto calls = 0u;
-    auto shadow = *original;
-    shadow.function = overrideBuiltinMatrixCallback;
-    shadow.context = &calls;
-    auto bindings = std::vector<CustomNodeBinding>(maxFixtureInstructions);
-    auto program = Program{};
-    assert(Program::load(bytes.data(), bytes.size(), &shadow, 1,
-        bindings.data(), bindings.size(), program) == Result::Ok);
-    auto workWords = (program.workBytes() + sizeof(double) - 1) / sizeof(double);
-    auto work = std::vector<std::max_align_t>(
-        (workWords * sizeof(double) + sizeof(std::max_align_t) - 1) / sizeof(std::max_align_t));
-    auto defaults = makeDefaults(program);
-    auto instance = Instance{};
-    assert(instance.initialize(program, reinterpret_cast<double*>(work.data()), workWords,
-        reinterpret_cast<double*>(defaults.data()), program.parameterValueCount()) == Result::Ok);
-    assert(instance.updateAsync(0, runInline, nullptr) == Result::Ok);
-    assert(calls == 1);
-    assert(instance.dispatchGeneratedSignals(128) == Result::UnsupportedBinary);
-    assert(calls == 1); // The external override was not called during late refresh.
-}
+// #144: matrix nodes are VM instructions now, so there is no builtin matrix descriptor a registry could shadow.
 
 void verifyHostIntegrationFixture(const std::filesystem::path& directory)
 {
@@ -1168,7 +1126,6 @@ int main(int argc, char** argv)
         verifyGroupIsolationFixture(directory);
         verifyGuardedLogicalFixture(directory);
         verifyMatrixLateRefreshFixture(directory);
-        verifyLateRefreshRejectsShadowedBuiltin(directory);
         verifyHostIntegrationFixture(directory);
     }
     if (argc > 2) verifyLogicalPackage(argv[2]);

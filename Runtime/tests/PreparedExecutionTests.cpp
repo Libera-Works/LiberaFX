@@ -81,7 +81,8 @@ CustomNodeDescriptor descriptor(Callbacks &context)
     auto result = CustomNodeDescriptor{};
     result.typeId[15] = 0xf2;
     result.abiVersion = 1;
-    result.outputWidth = 1;
+    result.outputCount = (1) != 0 ? 1 : 0;
+    result.outputTypes[0] = static_cast<std::uint8_t>(1);
     result.stateBytes = sizeof(double);
     result.context = &context;
     result.initialize = [](void *state, std::size_t, void *data) noexcept -> Result

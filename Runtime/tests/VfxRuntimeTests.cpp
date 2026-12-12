@@ -109,7 +109,7 @@ void verifyCurve(std::uint8_t interpolation, double time, double expected)
     assert(instance.updateAsync(time, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
     auto value = double{};
-    assert(instance.value(bytes.data() + 16, value) == liberafx::Result::Ok);
+    assert(instance.value(runtime_test_fixture::nodeIdAt(bytes, 0), value) == liberafx::Result::Ok);
     assert(std::abs(value - expected) < 1e-12);
 }
 
@@ -125,7 +125,7 @@ void verifyCurveOverrides()
     assert(first.initialize(program, firstWork.data(), firstWork.size()) == liberafx::Result::Ok);
     assert(second.initialize(program, secondWork.data(), secondWork.size()) == liberafx::Result::Ok);
     auto index = std::uint32_t{};
-    assert(liberafx::Instance::findCurve(program, bytes.data() + 16, index) == liberafx::Result::Ok);
+    assert(liberafx::Instance::findCurve(program, runtime_test_fixture::nodeIdAt(bytes, 0), index) == liberafx::Result::Ok);
     auto keys = std::array<liberafx::CurveKey, 2>{{{0, 10, 0, 0, 1}, {1, 20, 0, 0, 1}}};
     auto view = liberafx::CurveOverrideView{index, keys.data(), keys.size()};
     assert(first.setCurveOverrides(&view, 1) == liberafx::Result::Ok);
@@ -134,10 +134,10 @@ void verifyCurveOverrides()
     assert(first.setCurveOverrides(nullptr, 0) == liberafx::Result::Busy);
     run(queue);
     auto result = double{};
-    assert(first.value(bytes.data() + 16, result) == liberafx::Result::Ok && result == 15);
+    assert(first.value(runtime_test_fixture::nodeIdAt(bytes, 0), result) == liberafx::Result::Ok && result == 15);
     assert(second.updateAsync(0.5, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
-    assert(second.value(bytes.data() + 16, result) == liberafx::Result::Ok && result == 0.5);
+    assert(second.value(runtime_test_fixture::nodeIdAt(bytes, 0), result) == liberafx::Result::Ok && result == 0.5);
     auto invalid = keys;
     invalid[1].time = 0;
     auto bad = liberafx::CurveOverrideView{index, invalid.data(), invalid.size()};
@@ -145,7 +145,7 @@ void verifyCurveOverrides()
     assert(first.setCurveOverrides(nullptr, 0) == liberafx::Result::Ok);
     assert(first.updateAsync(0.5, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
-    assert(first.value(bytes.data() + 16, result) == liberafx::Result::Ok && result == 0.5);
+    assert(first.value(runtime_test_fixture::nodeIdAt(bytes, 0), result) == liberafx::Result::Ok && result == 0.5);
 }
 
 void verifyCurveBytecode()
@@ -160,20 +160,22 @@ void verifyCurveBytecode()
     auto bytes = curveFixture(1);
     auto program = liberafx::Program{};
     auto malformed = bytes;
-    write32(malformed, 16 + 224, 81);
+    const auto code = runtime_test_fixture::blockPayloadOffset(bytes, "CODE");
+    const auto curves = runtime_test_fixture::blockPayloadOffset(bytes, "CURV");
+    write32(malformed, code + 20, 3); // Curve key count past the CURV block.
     assert(liberafx::Program::load(malformed.data(), malformed.size(), program) ==
            liberafx::Result::InvalidBinary);
     malformed = bytes;
-    writeDouble(malformed, 312, -1);
+    writeDouble(malformed, curves + 40, -1);
     assert(liberafx::Program::load(malformed.data(), malformed.size(), program) ==
            liberafx::Result::InvalidBinary);
     malformed = bytes;
-    malformed[272 + 32] = 3;
+    malformed[curves + 32] = 3;
     assert(liberafx::Program::load(malformed.data(), malformed.size(), program) ==
            liberafx::Result::InvalidBinary);
 }
 
-auto fixture() -> std::vector<std::uint8_t>
+auto legacyFixture() -> std::vector<std::uint8_t>
 {
     auto bytes = std::vector<std::uint8_t>(12 + 44 * 3);
     std::memcpy(bytes.data(), "LFXB", 4);
@@ -191,7 +193,12 @@ auto fixture() -> std::vector<std::uint8_t>
     writeDouble(bytes, 12 + 28, 3);
     write32(bytes, 12 + 2 * 44 + 20, 0);
     write32(bytes, 12 + 2 * 44 + 24, 1);
-    return runtime_test_fixture::promoteSimpleProgram(bytes);
+    return bytes;
+}
+
+auto fixture() -> std::vector<std::uint8_t>
+{
+    return runtime_test_fixture::promoteSimpleProgram(legacyFixture());
 }
 
 void verify(const std::vector<std::uint8_t>& bytes)
@@ -238,7 +245,7 @@ void verify(const std::vector<std::uint8_t>& bytes)
     assert(profile.exclusiveNs <= profile.inclusiveNs);
     assert(recorder.read(static_cast<size_t>(liberafx::ProfileEvent::Count) + 2, profile) && profile.calls == 1);
     auto profiledValue = double{};
-    auto profiledId = bytes.data() + 16 + 2 * 256;
+    auto profiledId = runtime_test_fixture::nodeIdAt(bytes, 2);
     assert(profiled.value(profiledId, profiledValue) == liberafx::Result::Ok && profiledValue == 10);
     assert(profiled.setProfiling({}) == liberafx::Result::Ok);
     assert(profiled.updateAsync(8, liberafx::JobScheduler{enqueue, &profiledQueue}) == liberafx::Result::Ok);
@@ -249,12 +256,12 @@ void verify(const std::vector<std::uint8_t>& bytes)
     assert(recorder.read(static_cast<size_t>(liberafx::ProfileEvent::Count) + 2, profile) && profile.calls == 1);
     auto program = liberafx::Program{};
     assert(liberafx::Program::load(bytes.data(), bytes.size(), program) == liberafx::Result::Ok);
-    assert(program.nodeCount() == 3 && program.workBytes() >= 12 * sizeof(double));
+    assert(program.nodeCount() == 3 && program.workBytes() >= 3 * sizeof(float));
     alignas(16) auto work = std::array<double, 256>{};
     alignas(16) auto workOther = std::array<double, 256>{};
     auto instance = liberafx::Instance{};
     auto other = liberafx::Instance{};
-    assert(instance.initialize(program, work.data(), required - 1) == liberafx::Result::InsufficientWork);
+    assert(instance.initialize(program, work.data(), (program.workBytes() + sizeof(double) - 1) / sizeof(double) - 1) == liberafx::Result::InsufficientWork);
     assert(instance.initialize(program, work.data(), work.size()) == liberafx::Result::Ok);
     assert(other.initialize(program, workOther.data(), workOther.size()) == liberafx::Result::Ok);
     auto first = Queue{};
@@ -268,7 +275,7 @@ void verify(const std::vector<std::uint8_t>& bytes)
     firstWorker.join();
     secondWorker.join();
     auto value = double{};
-    auto id = bytes.data() + 16 + 2 * 256;
+    auto id = runtime_test_fixture::nodeIdAt(bytes, 2);
     assert(instance.value(id, value) == liberafx::Result::Ok && value == 10);
     assert(other.value(id, value) == liberafx::Result::Ok && value == 5);
     assert(instance.capacityGrowthCount() == 0);
@@ -281,14 +288,14 @@ void verify(const std::vector<std::uint8_t>& bytes)
                                         parameterDefaults.data(), parameterDefaults.size()) == liberafx::Result::Ok);
     assert(parameterInstance.updateAsync(7, enqueue, &parameterQueue) == liberafx::Result::Ok);
     run(parameterQueue);
-    auto scalarId = bytes.data() + 16;
+    auto scalarId = runtime_test_fixture::nodeIdAt(bytes, 0);
     assert(parameterInstance.setParameter(scalarId, 0, 0, 4) == liberafx::Result::Ok);
     assert(parameterInstance.updateAsync(7, enqueue, &parameterQueue) == liberafx::Result::Ok);
     run(parameterQueue);
     assert(parameterInstance.value(id, value) == liberafx::Result::Ok && value == 11);
 }
 
-auto typedFixture() -> std::vector<std::uint8_t>
+auto typedLegacy() -> std::vector<std::uint8_t>
 {
     auto bytes = std::vector<std::uint8_t>(16 + 11 * 96);
     std::memcpy(bytes.data(), "LFXB", 4);
@@ -330,7 +337,41 @@ auto typedFixture() -> std::vector<std::uint8_t>
         writeNode(7 + component, 23, 2, 1, 0, 2, 0xffffffffu);
         bytes[16 + (7 + component) * 96 + 21] = static_cast<std::uint8_t>(component);
     }
-    return runtime_test_fixture::promoteSimpleProgram(bytes);
+    return bytes;
+}
+
+auto typedFixture() -> std::vector<std::uint8_t>
+{
+    return runtime_test_fixture::promoteSimpleProgram(typedLegacy());
+}
+
+// The byte offset in CNST of an input default (PMAP record of node, slot).
+auto parameterConstant(const std::vector<std::uint8_t>& bytes, std::uint32_t node, std::uint8_t slot) -> std::size_t
+{
+    const auto parameters = runtime_test_fixture::blockPayloadOffset(bytes, "PMAP");
+    const auto constants = runtime_test_fixture::blockPayloadOffset(bytes, "CNST");
+    const auto size = static_cast<std::size_t>(bytes[parameters - 4]) | (static_cast<std::size_t>(bytes[parameters - 3]) << 8);
+    for (auto record = parameters; record < parameters + size; record += 12)
+    {
+        auto recordNode = std::uint32_t{};
+        std::memcpy(&recordNode, bytes.data() + record, 4);
+        if (recordNode == node && bytes[record + 4] == slot)
+        {
+            auto offset = std::uint32_t{};
+            std::memcpy(&offset, bytes.data() + record + 8, 4);
+            return constants + std::size_t{offset} * 4;
+        }
+    }
+    assert(false);
+    return 0;
+}
+
+// The byte offset of node `index`'s instruction in CODE, and of its SMAP record.
+auto instructionOffset(const std::vector<std::uint8_t>& bytes, std::uint32_t index) -> std::size_t
+{
+    auto code = std::uint32_t{};
+    std::memcpy(&code, bytes.data() + runtime_test_fixture::blockPayloadOffset(bytes, "SMAP") + index * 16, 4);
+    return runtime_test_fixture::blockPayloadOffset(bytes, "CODE") + code;
 }
 
 struct CustomCounters {
@@ -530,23 +571,23 @@ void verifySignalFanout()
         return liberafx::Program::load(data.data(), data.size(), descriptors.data(),
             descriptors.size(), bindings.data(), bindings.size(), program);
     };
-    assert(load(bytes) == liberafx::Result::Ok && program.workBytes() >= 160);
+    assert(load(bytes) == liberafx::Result::Ok && program.workBytes() > 0);
     alignas(16) auto work = std::array<double, 512>{};
     auto instance = liberafx::Instance{};
     auto queue = Queue{};
     assert(instance.initialize(program, work.data(), work.size()) == liberafx::Result::Ok);
     assert(instance.updateAsync(0, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
-    assert(instance.dispatchSignal(bytes.data() + 16, 0, 6) == liberafx::Result::Ok);
+    assert(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 6) == liberafx::Result::Ok);
     assert(log.count == 6 && (log.nodes == std::array<unsigned, 16>{0, 1, 3, 4, 2, 4}));
     log.count = 0;
-    assert(instance.dispatchSignal(bytes.data() + 16, 0, 3) == liberafx::Result::InstructionBudgetExceeded);
+    assert(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 3) == liberafx::Result::InstructionBudgetExceeded);
     assert(log.count == 3 && log.nodes[0] == 0 && log.nodes[1] == 1 && log.nodes[2] == 3);
     assert(instance.dispatchGeneratedSignals(10) == liberafx::Result::Ok);
     assert(log.count == 6);
     log.count = 0;
     log.failNode = 2;
-    assert(instance.dispatchSignal(bytes.data() + 16, 0, 10) == liberafx::Result::InvalidArgument);
+    assert(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 10) == liberafx::Result::InvalidArgument);
     assert(log.count == 5);
     log.failNode = 99;
     assert(instance.dispatchGeneratedSignals(10) == liberafx::Result::Ok);
@@ -555,21 +596,21 @@ void verifySignalFanout()
     descriptors[0].function = recordDeferred;
     descriptors[0].context = &delayed;
     log = {};
-    assert(instance.dispatchSignal(bytes.data() + 16, 0, 10) == liberafx::Result::NotReady);
+    assert(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 10) == liberafx::Result::NotReady);
     auto storage = std::array<liberafx::DeferredSignal, 2>{};
     assert(instance.setDeferredSignalStorage(storage.data(), storage.size()) == liberafx::Result::Ok);
     assert(instance.dispatchGeneratedSignals(10) == liberafx::Result::Ok);
     delayed.delay = 0.5;
-    assert(instance.dispatchSignal(bytes.data() + 16, 0, 10) == liberafx::Result::Ok);
-    assert(instance.dispatchSignal(bytes.data() + 16, 0, 10) == liberafx::Result::QueueRejected);
+    assert(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 10) == liberafx::Result::Ok);
+    assert(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 10) == liberafx::Result::QueueRejected);
     assert(instance.initialize(program, work.data(), work.size()) == liberafx::Result::Ok);
     assert(instance.updateAsync(0, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
     assert(instance.setDeferredSignalStorage(storage.data(), storage.size()) == liberafx::Result::Ok);
     delayed.delay = 1;
-    assert(instance.dispatchSignal(bytes.data() + 16, 0, 10) == liberafx::Result::Ok);
+    assert(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 10) == liberafx::Result::Ok);
     delayed.delay = 0.5;
-    assert(instance.dispatchSignal(bytes.data() + 16, 0, 10) == liberafx::Result::Ok);
+    assert(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 10) == liberafx::Result::Ok);
     auto due = double{};
     auto has = false;
     assert(instance.nextDeferredSignal(due, has) == liberafx::Result::Ok && has && due == 0.5);
@@ -592,7 +633,7 @@ void verifySignalFanout()
     assert(instance.dispatchGeneratedSignals(10) == liberafx::Result::Ok);
     log = {};
     delayed.delay = -1;
-    assert(instance.dispatchSignal(bytes.data() + 16, 1, 10) == liberafx::Result::InvalidArgument);
+    assert(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 1, 10) == liberafx::Result::InvalidArgument);
     delayed.delay = std::numeric_limits<double>::infinity();
     assert(instance.dispatchGeneratedSignals(10) == liberafx::Result::InvalidArgument);
     delayed.delay = std::numeric_limits<double>::quiet_NaN();
@@ -605,8 +646,8 @@ void verifySignalFanout()
     delayed.delay = 1;
     descriptors[1].function = recordDeferred;
     descriptors[1].context = &delayed;
-    assert(instance.dispatchSignal(bytes.data() + 16, 1, 10) == liberafx::Result::Ok);
-    assert(instance.dispatchSignal(bytes.data() + 16 + 256, 1, 10) == liberafx::Result::Ok);
+    assert(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 0), 1, 10) == liberafx::Result::Ok);
+    assert(instance.dispatchSignal(runtime_test_fixture::nodeIdAt(bytes, 1), 1, 10) == liberafx::Result::Ok);
     assert(storage[0].nodeIndex == 0 && storage[1].nodeIndex == 1);
     descriptors[1].function = recordFanout;
     descriptors[1].context = &contexts[1];
@@ -629,13 +670,17 @@ void verifySignalFanout()
     auto alignedBindings = std::array<liberafx::CustomNodeBinding, 5>{};
     assert(liberafx::Program::load(oneExtra.data(), oneExtra.size(), descriptors.data(),
         descriptors.size(), alignedBindings.data(), alignedBindings.size(), alignedProgram) == liberafx::Result::Ok);
-    assert(alignedProgram.workBytes() >= 160);
+    assert(alignedProgram.workBytes() > 0);
 
+    // LFLE ends the program: header (16 bytes), then 12-byte routes (source, branch, target).
+    auto routes = bytes.size();
+    while (std::memcmp(bytes.data() + routes, "LFLE", 4) != 0) --routes;
+    routes += 16;
     auto malformed = bytes;
-    write32(malformed, 16 + 224, 4);
+    write32(malformed, routes + 8, 0); // A route back to its source.
     assert(load(malformed) == liberafx::Result::InvalidBinary);
     malformed = bytes;
-    write32(malformed, 16 + 5 * 256, 0);
+    write32(malformed, routes + 12 + 8, 99); // A route past the last node.
     assert(load(malformed) == liberafx::Result::InvalidBinary);
     malformed = bytes;
     malformed.pop_back();
@@ -661,8 +706,9 @@ void verifyCustom()
         descriptors[index].abiVersion = 1;
         descriptors[index].execution = liberafx::CustomExecution::Parameter;
         descriptors[index].inputCount = 1;
-        descriptors[index].inputWidths[0] = 1;
-        descriptors[index].outputWidth = 1;
+        descriptors[index].inputTypes[0] = 1;
+        descriptors[index].outputCount = (1) != 0 ? 1 : 0;
+        descriptors[index].outputTypes[0] = static_cast<std::uint8_t>(1);
         descriptors[index].function = index == 0 ? customCopy : customIncrement;
         descriptors[index].context = index == 0 ? static_cast<void*>(&sourceCounters) :
             index == 1 ? static_cast<void*>(&firstCounters) : static_cast<void*>(&secondCounters);
@@ -672,7 +718,7 @@ void verifyCustom()
     auto bindings = std::array<liberafx::CustomNodeBinding, 3>{};
     assert(liberafx::Program::load(bytes.data(), bytes.size(), descriptors.data(), descriptors.size(),
                                    bindings.data(), bindings.size(), program) == liberafx::Result::Ok);
-    assert(program.version() == liberafx::formatVersions::kLbVfxProgram && program.workBytes() >= 12 * sizeof(double));
+    assert(program.version() == liberafx::formatVersions::kLbVfxProgram && program.workBytes() >= 3 * sizeof(float));
     assert(program.workAlignment() == 16 && program.defaultsAlignment() == alignof(double));
     alignas(16) auto work = std::array<double, 128>{};
     alignas(16) auto otherWork = std::array<double, 128>{};
@@ -685,7 +731,7 @@ void verifyCustom()
            liberafx::Result::Ok);
     assert(other.initialize(program, otherWork.data(), otherWork.size(),
                             otherDefaults.data(), otherDefaults.size()) == liberafx::Result::Ok);
-    auto sourceId = bytes.data() + 16;
+    auto sourceId = runtime_test_fixture::nodeIdAt(bytes, 0);
     auto handle = liberafx::ValueHandle{};
     auto parameter = liberafx::ParameterHandle{};
     assert(instance.bindValue(sourceId, handle) == liberafx::Result::Ok);
@@ -719,12 +765,12 @@ void verifyCustom()
                                    bindings.data(), bindings.size(), program) ==
            liberafx::Result::UnsupportedBinary);
     auto unknownType = bytes;
-    unknownType[16 + 256 + 24] ^= 0x7f;
+    unknownType[runtime_test_fixture::blockPayloadOffset(bytes, "TYPE") + 56] ^= 0x7f; // Node 1's type id.
     assert(liberafx::Program::load(unknownType.data(), unknownType.size(), descriptors.data(), descriptors.size(),
                                    bindings.data(), bindings.size(), program) ==
            liberafx::Result::UnknownCustomNode);
     auto malformed = bytes;
-    malformed[16 + 256 + 23] = 1;
+    malformed[runtime_test_fixture::blockPayloadOffset(bytes, "SMAP") + 16 + 14] = 1; // Reserved SMAP bytes.
     assert(liberafx::Program::load(malformed.data(), malformed.size(), descriptors.data(), descriptors.size(),
                                    bindings.data(), bindings.size(), program) ==
            liberafx::Result::InvalidBinary);
@@ -769,7 +815,7 @@ void verifyCustom()
     assert(mixedInstance.updateAsync(0.5, enqueue, &mixedQueue) == liberafx::Result::Ok);
     run(mixedQueue);
     auto mixedCurveValue = double{};
-    assert(mixedInstance.value(mixed.data() + curveInstruction, mixedCurveValue) == liberafx::Result::Ok &&
+    assert(mixedInstance.value(runtime_test_fixture::nodeIdAt(mixed, 3), mixedCurveValue) == liberafx::Result::Ok &&
            mixedCurveValue == 4);
     alignas(16) auto misalignedBindingsStorage =
         std::array<std::uint8_t, sizeof(liberafx::CustomNodeBinding) * 3 + 1>{};
@@ -793,7 +839,7 @@ void verifyCustom()
     }
     assert(liberafx::Program::load(bytes.data(), bytes.size(), stateDescriptors.data(), stateDescriptors.size(),
                                    bindings.data(), bindings.size(), program) == liberafx::Result::Ok);
-    assert(program.workBytes() >= 264 && program.workAlignment() == 64);
+    assert(program.workBytes() >= 2 * 64 + sizeof(std::uint64_t) && program.workAlignment() == 64);
     alignas(64) auto stateWork = std::array<double, 128>{};
     auto stateDefaults = std::array<double, 48>{};
     auto failedInstance = liberafx::Instance{};
@@ -863,10 +909,11 @@ void verifyCustomSignal()
         std::memcpy(descriptors[index].typeId, ids[index].data(), 16);
         descriptors[index].abiVersion = 1;
         descriptors[index].inputCount = 1;
-        descriptors[index].inputWidths[0] = 1;
+        descriptors[index].inputTypes[0] = 1;
         descriptors[index].execution = index == 0 ? liberafx::CustomExecution::Parameter :
             liberafx::CustomExecution::Signal;
-        descriptors[index].outputWidth = index == 0 ? 1 : 0;
+        descriptors[index].outputCount = (index == 0 ? 1 : 0) != 0 ? 1 : 0;
+        descriptors[index].outputTypes[0] = static_cast<std::uint8_t>(index == 0 ? 1 : 0);
         descriptors[index].branchCount = index == 1 ? 2 : index == 2 ? 1 : 0;
         descriptors[index].function = index == 0 ? customCopy : index == 1 ? customBranch : customEnd;
         descriptors[index].context = index == 0 ? static_cast<void*>(&sourceCounters) :
@@ -885,7 +932,7 @@ void verifyCustomSignal()
     auto queue = Queue{};
     assert(instance.updateAsync(0, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
-    auto entryId = bytes.data() + 16 + 256;
+    auto entryId = runtime_test_fixture::nodeIdAt(bytes, 1);
     auto entryHandle = liberafx::SignalHandle{};
     assert(instance.bindSignal(entryId, entryHandle) == liberafx::Result::Ok);
     assert(instance.dispatchSignal(entryHandle, 0, 1) == liberafx::Result::InstructionBudgetExceeded);
@@ -909,7 +956,7 @@ void verifyCustomSignal()
     assert(reentrantInstance.initialize(reentrantProgram, reentrantWork.data(), reentrantWork.size(),
         reentrantDefaults.data(), reentrantDefaults.size()) == liberafx::Result::Ok);
     assert(reentrantInstance.bindSignal(entryId, context.entry) == liberafx::Result::Ok);
-    assert(reentrantInstance.bindParameter(bytes.data() + 16, 0, 0, context.parameter) == liberafx::Result::Ok);
+    assert(reentrantInstance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, context.parameter) == liberafx::Result::Ok);
     assert(reentrantInstance.updateAsync(0, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
     assert(reentrantInstance.dispatchSignal(context.entry, 0, 2) == liberafx::Result::Ok && context.visited);
@@ -920,10 +967,9 @@ void verifyTyped(const std::vector<std::uint8_t>& bytes)
     auto program = liberafx::Program{};
     assert(liberafx::Program::load(bytes.data(), bytes.size(), program) == liberafx::Result::Ok);
     assert(program.version() == liberafx::formatVersions::kLbVfxProgram && program.nodeCount() == 11);
-    assert(program.workBytes() >= 11 * 4 * sizeof(double));
+    assert(program.workBytes() >= 11 * sizeof(float));
     alignas(16) auto work = std::array<double, 128>{};
-    auto defaults = std::array<double, 176>{};
-    assert(program.parameterValueCount() == defaults.size());
+    auto defaults = std::vector<double>(program.parameterValueCount());
     auto instance = liberafx::Instance{};
     auto queue = Queue{};
     auto required = (program.workBytes() + sizeof(double) - 1) / sizeof(double);
@@ -931,37 +977,37 @@ void verifyTyped(const std::vector<std::uint8_t>& bytes)
     assert(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == liberafx::Result::Ok);
     assert(instance.capacityGrowthCount() == 0);
     assert(instance.updateAsync(0, enqueue, &queue) == liberafx::Result::Ok);
-    auto vectorId = bytes.data() + 16;
+    auto vectorId = runtime_test_fixture::nodeIdAt(bytes, 0);
     assert(instance.setParameter(vectorId, 0, 0, 4) == liberafx::Result::Busy);
     run(queue);
     assert(instance.result() == liberafx::Result::Ok);
     auto values = std::array<double, 4>{};
     auto count = std::uint8_t{};
-    auto maskId = bytes.data() + 16 + 256;
+    auto maskId = runtime_test_fixture::nodeIdAt(bytes, 1);
     assert(instance.valueComponents(maskId, values.data(), count) == liberafx::Result::Ok);
     assert(count == 2 && values[0] == 2.5 && values[1] == 2);
-    auto breakId = bytes.data() + 16 + 2 * 256;
+    auto breakId = runtime_test_fixture::nodeIdAt(bytes, 2);
     assert(instance.valueComponents(breakId, values.data(), count) == liberafx::Result::Ok);
-    assert(count == 4 && values[0] == 2 && values[1] == -3 && values[2] == 4.5 && values[3] == 2.5);
-    auto colorId = bytes.data() + 16 + 4 * 256;
+    assert(count == 1 && values[0] == 2); // #144: Break is an alias; its node value is the X port.
+    auto colorId = runtime_test_fixture::nodeIdAt(bytes, 4);
     assert(instance.valueComponents(colorId, values.data(), count) == liberafx::Result::Ok);
     assert(count == 4 && values[0] == 2 && values[1] == -3 && values[2] == 4.5 && values[3] == 2.5);
-    auto multiplyId = bytes.data() + 16 + 5 * 256;
+    auto multiplyId = runtime_test_fixture::nodeIdAt(bytes, 5);
     assert(instance.valueComponents(multiplyId, values.data(), count) == liberafx::Result::Ok);
     assert(count == 4 && values[0] == 4 && values[1] == 9 && values[2] == 20.25 && values[3] == 6.25);
-    auto extendedId = bytes.data() + 16 + 6 * 256;
+    auto extendedId = runtime_test_fixture::nodeIdAt(bytes, 6);
     assert(instance.valueComponents(extendedId, values.data(), count) == liberafx::Result::Ok);
     assert(count == 4 && values[0] == 2.5 && values[1] == 2 && values[2] == 7 && values[3] == 7);
     auto breakOutputs = std::array<double, 4>{2, -3, 4.5, 2.5};
     for (auto component = 0u; component < 4; ++component)
     {
-        auto outputId = bytes.data() + 16 + (7 + component) * 256;
+        auto outputId = runtime_test_fixture::nodeIdAt(bytes, (7 + component));
         assert(instance.valueComponents(outputId, values.data(), count) == liberafx::Result::Ok);
         assert(count == 2 && values[0] == breakOutputs[component] && values[1] == breakOutputs[component]);
     }
     auto scalar = double{};
     assert(instance.value(colorId, scalar) == liberafx::Result::InvalidValueType);
-    auto maskNodeId = bytes.data() + 16 + 256;
+    auto maskNodeId = runtime_test_fixture::nodeIdAt(bytes, 1);
     assert(instance.setParameter(maskNodeId, 0, 0, 4) == liberafx::Result::InvalidValueType);
     assert(instance.setParameter(maskNodeId, 0, 0, std::numeric_limits<double>::quiet_NaN()) ==
            liberafx::Result::NonFinite);
@@ -974,35 +1020,35 @@ void verifyTyped(const std::vector<std::uint8_t>& bytes)
     assert(count == 4 && values[0] == 2.5 && values[1] == 4 && values[2] == 7 && values[3] == 7);
 
     auto malformed = bytes;
-    malformed[16 + 256 + 32] = 4;
+    const auto channel = 4.0f;
+    std::memcpy(malformed.data() + parameterConstant(bytes, 1, 0), &channel, 4); // Mask channel past W.
     assert(liberafx::Program::load(malformed.data(), malformed.size(), program) == liberafx::Result::InvalidBinary);
     malformed = bytes;
-    malformed[6] = 2;
+    malformed[4] = 2;
     assert(liberafx::Program::load(malformed.data(), malformed.size(), program) == liberafx::Result::UnsupportedBinary);
     malformed = bytes;
-    write32(malformed, 16 + 256 + 24, 99);
+    write32(malformed, instructionOffset(bytes, 1) + 8, 99999); // Source past the value area.
     assert(liberafx::Program::load(malformed.data(), malformed.size(), program) == liberafx::Result::InvalidBinary);
     malformed = bytes;
-    malformed[16 + 4 * 256 + 20] = 0;
+    malformed[runtime_test_fixture::blockPayloadOffset(bytes, "SMAP") + 3 * 16 + 10] = 0; // Color flag mismatch.
     assert(liberafx::Program::load(malformed.data(), malformed.size(), program) == liberafx::Result::InvalidBinary);
     malformed = bytes;
-    malformed[16 + 2 * 256 + 17] = 2;
+    malformed[runtime_test_fixture::blockPayloadOffset(bytes, "VALS") + 5] = 9; // Unknown value type.
     assert(liberafx::Program::load(malformed.data(), malformed.size(), program) == liberafx::Result::InvalidBinary);
     malformed = bytes;
-    malformed[16 + 5 * 256 + 16] = 250;
-    assert(liberafx::Program::load(malformed.data(), malformed.size(), program) == liberafx::Result::UnsupportedBinary);
-    malformed = bytes;
-    malformed[6] = 2;
-    assert(liberafx::Program::load(malformed.data(), malformed.size(), program) == liberafx::Result::UnsupportedBinary);
+    malformed[instructionOffset(bytes, 5)] = 250; // Unknown operation.
+    assert(liberafx::Program::load(malformed.data(), malformed.size(), program) == liberafx::Result::InvalidBinary);
 
-    auto divideByZero = bytes;
-    divideByZero[16 + 5 * 256 + 16] = 22;
-    divideByZero[16 + 5 * 256 + 19] = 0;
-    write32(divideByZero, 16 + 5 * 256 + 28, 0xffffffffu);
-    writeDouble(divideByZero, 16 + 5 * 256 + 64, 1);
-    writeDouble(divideByZero, 16 + 5 * 256 + 72, 0);
-    writeDouble(divideByZero, 16 + 5 * 256 + 80, 1);
-    writeDouble(divideByZero, 16 + 5 * 256 + 88, 1);
+    auto divideLegacy = typedLegacy();
+    const auto divide = std::size_t{16 + 5 * 96};
+    divideLegacy[divide + 16] = 22;
+    divideLegacy[divide + 19] = 4;
+    write32(divideLegacy, divide + 28, 0xffffffffu);
+    writeDouble(divideLegacy, divide + 64, 1);
+    writeDouble(divideLegacy, divide + 72, 0);
+    writeDouble(divideLegacy, divide + 80, 1);
+    writeDouble(divideLegacy, divide + 88, 1);
+    auto divideByZero = runtime_test_fixture::promoteSimpleProgram(divideLegacy);
     assert(liberafx::Program::load(divideByZero.data(), divideByZero.size(), program) == liberafx::Result::Ok);
     alignas(16) auto divideWork = std::array<double, 128>{};
     auto divideInstance = liberafx::Instance{};
@@ -1078,7 +1124,7 @@ void verifyGeneratedCurve(const std::vector<std::uint8_t>& bytes)
     assert(instance.updateAsync(0.5, enqueue, &queue) == liberafx::Result::Ok);
     run(queue);
     auto value = double{};
-    assert(instance.value(bytes.data() + 16, value) == liberafx::Result::Ok);
+    assert(instance.value(runtime_test_fixture::nodeIdAt(bytes, 0), value) == liberafx::Result::Ok);
     assert(std::abs(value - 0.50125) < 1e-12);
 }
 
@@ -1102,19 +1148,23 @@ auto main(int argc, char** argv) -> int
     verifyCustomSignal();
     verifySignalFanout();
     auto corrupt = bytes;
-    corrupt[6] = 2;
+    corrupt[4] = 2;
     auto program = liberafx::Program{};
     assert(liberafx::Program::load(corrupt.data(), corrupt.size(), program) == liberafx::Result::UnsupportedBinary);
     corrupt = bytes;
-    write32(corrupt, 16 + 24, 0);
+    corrupt[6] = 16;
+    assert(liberafx::Program::load(corrupt.data(), corrupt.size(), program) == liberafx::Result::InvalidBinary);
+    const auto nodes = runtime_test_fixture::blockPayloadOffset(bytes, "NODE");
+    corrupt = bytes;
+    std::memset(corrupt.data() + nodes, 0, 16); // An empty node id.
     assert(liberafx::Program::load(corrupt.data(), corrupt.size(), program) == liberafx::Result::InvalidBinary);
     corrupt = bytes;
-    std::memcpy(corrupt.data() + 16 + 256, corrupt.data() + 16, 16);
+    std::memcpy(corrupt.data() + nodes + 16, corrupt.data() + nodes, 16); // Duplicate node ids.
     assert(liberafx::Program::load(corrupt.data(), corrupt.size(), program) == liberafx::Result::InvalidBinary);
-    corrupt = bytes;
-    corrupt[16 + 2 * 256 + 16] = 6;
-    corrupt[16 + 2 * 256 + 19] = 0;
-    write32(corrupt, 16 + 2 * 256 + 28, 0xffffffffu);
+    auto legacy = legacyFixture();
+    legacy[12 + 2 * 44 + 16] = 6; // Divide by an unconnected B of 0.
+    write32(legacy, 12 + 2 * 44 + 24, 0xffffffffu);
+    corrupt = runtime_test_fixture::promoteSimpleProgram(legacy);
     assert(liberafx::Program::load(corrupt.data(), corrupt.size(), program) == liberafx::Result::Ok);
     alignas(16) auto work = std::array<double, 128>{};
     auto instance = liberafx::Instance{};

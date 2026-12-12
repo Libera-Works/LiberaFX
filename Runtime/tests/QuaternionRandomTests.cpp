@@ -1,5 +1,6 @@
 #include "liberafx/LbSpawnablePackage.h"
 #include "ProgramFixture.h"
+#include "CustomInvocationFixture.h"
 #include "../Core/QuaternionRandom/LbQuaternionRandomNodes.h"
 #include "liberafx/math/LbQuaternionMath.h"
 #include "liberafx/math/LbRandomMath.h"
@@ -24,7 +25,8 @@ namespace liberafx::quaternion_random_tests
 using Inputs = std::array<double, 16>;
 using Outputs = std::array<double, 4>;
 
-auto close(double a, double b, double tolerance = 2e-12) noexcept -> bool
+// #144: custom node outputs are binary32, so results match to float precision.
+auto close(double a, double b, double tolerance = 2e-6) noexcept -> bool
 {
     return std::abs(a - b) <= tolerance;
 }
@@ -44,8 +46,7 @@ auto descriptor(unsigned id) -> const CustomNodeDescriptor&
 auto evaluate(unsigned id, const Inputs& inputs, Outputs& outputs) -> Result
 {
     const auto& entry = descriptor(id);
-    auto invocation = CustomNodeInvocation{inputs.data(), entry.inputCount, entry.inputWidths, outputs.data(), entry.outputWidth};
-    return entry.function(invocation);
+    return runtime_test_fixture::invokeCustom(entry, inputs, outputs);
 }
 
 void checkVector(const math::LbVector& actual, const math::LbVector& expected, double tolerance = 2e-12)
@@ -78,14 +79,14 @@ void runQuaternionTests()
     {
         outputs.fill(123);
         assert(evaluate(id, inputs, outputs) == Result::InvalidArgument);
-        for (auto lane = 0u; lane < descriptor(id).outputWidth; ++lane)
+        for (auto lane = 0u; lane < descriptor(id).outputTypes[0]; ++lane)
         {
             assert(outputs[lane] == 0);
         }
     }
-    inputs = {std::numeric_limits<double>::max(), std::numeric_limits<double>::max(), 0, 0};
+    inputs = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), 0, 0}; // Inputs are binary32.
     assert(evaluate(3, inputs, outputs) == Result::Ok && close(outputs[0], std::sqrt(0.5)));
-    inputs = {std::numeric_limits<double>::denorm_min(), 0, 0, 0};
+    inputs = {std::numeric_limits<float>::denorm_min(), 0, 0, 0};
     assert(evaluate(3, inputs, outputs) == Result::Ok && outputs[0] == 1);
     assert(evaluate(5, inputs, outputs) == Result::NonFinite);
     inputs = {std::numeric_limits<double>::infinity(), 0, 0, 1};
@@ -182,9 +183,11 @@ void runRandomTests()
         assert(evaluate(id, inputs, outputs) == Result::InvalidArgument);
         inputs[4] = 17;
     }
-    inputs[8] = -2147483648.0; inputs[12] = 2147483647.0;
+    // #144: node inputs and outputs are binary32, so the node sees integers up to 2^24 exactly;
+    // the full int32 range is covered by math::randomInteger below.
+    inputs[8] = -16777216.0; inputs[12] = 16777216.0;
     assert(evaluate(0x22, inputs, outputs) == Result::Ok);
-    assert(outputs[0] == static_cast<double>(static_cast<std::int64_t>(-2147483648LL) + math::randomWord(12345, 17)));
+    assert(outputs[0] == static_cast<double>(static_cast<float>(math::randomInteger(12345, 17, -16777216, 16777216))));
     inputs[8] = 0.5;
     assert(evaluate(0x22, inputs, outputs) == Result::InvalidArgument);
     inputs[8] = 2147483648.0;
@@ -261,7 +264,7 @@ void runRegistryTests()
         std::memcpy(bytes.data(), "LFXB", 4);
         bytes[4] = 3; bytes[6] = 1; bytes[8] = 1; bytes[13] = 1;
         bytes[16] = 1;
-        bytes[32] = 40; bytes[33] = entry.outputWidth; bytes[34] = entry.inputCount;
+        bytes[32] = 40; bytes[33] = entry.outputTypes[0]; bytes[34] = entry.inputCount;
         std::memcpy(bytes.data() + 40, entry.typeId, 16);
         bytes[56] = 1;
         for (auto input = 0u; input < 4; ++input)
@@ -288,7 +291,7 @@ void runRegistryTests()
         auto instance = Instance{};
         assert(instance.initialize(program, work.data(), work.size()) == Result::Ok);
         assert(instance.updateAsync(0, enqueue, nullptr) == Result::Ok && instance.result() == Result::Ok);
-        for (auto lane = 0u; lane < entry.outputWidth; ++lane)
+        for (auto lane = 0u; lane < entry.outputTypes[0]; ++lane)
         {
             assert(std::isfinite(work[lane]));
         }
