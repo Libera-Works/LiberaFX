@@ -135,3 +135,7 @@ The full pass takes tens of minutes. During development, run only the suites a c
 - **Results.** Report pass and fail counts per engine. Name every failure that remains, with its cause or "not investigated".
 - **Order of runs.** Rerun a fixed test alone first, then run the full suite again.
 - **Temporary diagnostics.** Mark them (for example `// LIBERA-TEMP`) and grep for the marker before committing.
+
+## Engine lock (one heavy engine job at a time)
+
+`run-ue-tests.ps1`, `run-unity-verifications.ps1`, `run-godot-smokes.ps1`, `Tools/Build-UnrealBinaryPlugin.ps1` and `Tools/Package-UnrealBinaryReleases.ps1` take the machine-wide engine lock (`Tools/EngineLock.psm1`) and wait while another process holds it. Wrap any other engine build or launch (Build.bat, UnrealEditor-Cmd, Unity -batchmode, Godot, engine CMake builds) with `pwsh -File Tools/Invoke-WithEngineLock.ps1 -Purpose '<what>' -Run '<command>'`. `-Status` shows the holder. The lock file lives in `$env:LIBERAFX_LOCK_DIR`, else `G:\libera_agent_test_work_space\.locks`; a lock whose process has ended is removed automatically.

@@ -16,6 +16,8 @@ param(
     [string] $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
 )
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
+Enter-EngineLock -Purpose 'Godot smoke run'  # one heavy engine job at a time; freed when this process ends
 $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Godot/Tests/smokes.json') -Raw | ConvertFrom-Json
 $all = @($manifest.smokes.PSObject.Properties.Name)
 # pwsh -File passes "a,b" as one string, so split on commas too.

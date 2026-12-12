@@ -11,6 +11,8 @@ param(
     [string]$Log = "",
     [ValidateSet("engine", "text")] [string]$DebugPreview = "engine",
     [string]$Extra = "")
+Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
+Enter-EngineLock -Purpose 'Unreal automation run'  # one heavy engine job at a time; freed when this process ends
 $S = $Fixtures; $O = $Output
 if (-not $Log) { $Log = Join-Path $O "ue.log" }
 New-Item -ItemType Directory -Force $O, "$O\live", "$O\rr", "$O\proc", "$O\pm", "$O\metaball" | Out-Null

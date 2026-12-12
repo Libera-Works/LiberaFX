@@ -19,7 +19,7 @@ The worker never commits to `main` and never pushes `main`.
   - `.github/workflows/**` (CI) and `docs/site/releases/**`, `docs/site/ja/releases/**` (release notes)
   - anything an open main-session issue is changing right now (for example a #144 stage, #153)
 - Good worker tasks: editor UI (`Views/`, `ViewModels/`, `Assets/Translations/`), editor-only models and services, documentation wording, small cleanups from a review, editor-contained issues.
-- Heavy jobs: while the reviewer is packaging Unreal binaries or running engine suites, the worker does **not** build or launch Unreal, Unity or Godot. All scratch goes under `G:\libera_agent_test_work_space\<task>`, never drive C.
+- Heavy jobs share one machine-wide **engine lock** (`Tools/EngineLock.psm1`), so only one Unreal/Unity/Godot build, packaging or engine test run happens at a time. The packaging scripts and the engine test runners (`run-ue-tests.ps1`, `run-unity-verifications.ps1`, `run-godot-smokes.ps1`) take it themselves and wait while someone else holds it. Run any other engine command through `pwsh -File Tools/Invoke-WithEngineLock.ps1 -Purpose '<what>' -Run '<command>'`; check the holder with `-Status`. Run lock-taking scripts with `pwsh -File` (a new process), because the lock is freed when that process ends. All scratch goes under `G:\libera_agent_test_work_space\<task>`, never drive C.
 
 ## 2. Worker rules
 
