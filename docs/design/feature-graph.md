@@ -1325,7 +1325,7 @@ Headless editor captures that render the screenshots used by the documentation, 
 
 - Depends on: `graph-editor`, `editor-shell`
 - Used by: nothing
-- Files: `Tests/*DocumentationCapture.cs`, `Tests/DocumentationCaptureTests.cs`, `Tools/Stage-Documentation.py`, `Tools/Generate-NodeReference.py`, `Tools/Stage-ReleaseNotes.py`, `Tools/Test-RenderedDocumentation.py`, `Tools/Test-DocumentationLinks.ps1`, `Tools/Capture-PrivateDocumentation.ps1`
+- Files: `Tests/*DocumentationCapture.cs`, `Tests/DocumentationCaptureTests.cs`, `Tools/Stage-Documentation.py`, `Tools/Generate-NodeReference.py`, `Tools/Stage-ReleaseNotes.py`, `Tools/Test-RenderedDocumentation.py`, `Tools/Test-DocumentationLinks.ps1`, `Tools/Update-DocumentationScreenshots.ps1`, `Tools/Capture-PrivateDocumentation.ps1`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

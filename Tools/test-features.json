@@ -3615,6 +3615,7 @@
         "Tools/Stage-ReleaseNotes.py",
         "Tools/Test-RenderedDocumentation.py",
         "Tools/Test-DocumentationLinks.ps1",
+        "Tools/Update-DocumentationScreenshots.ps1",
         "Tools/Capture-PrivateDocumentation.ps1"
       ],
       "dependsOn": ["graph-editor", "editor-shell"],
