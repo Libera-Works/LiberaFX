@@ -30,14 +30,16 @@ title: 広いワールドと長時間プレイ
 エフェクトとビット単位で同じパーティクル** になります。
 
 **つないでいない配置の行列は、O がどこでも常にワールド原点です。** 対象は、
-Fluid 2D・Fluid 3D・Direct Draw・Ribbon Draw のつないでいない Draw Matrix、
+Fluid 2D・Fluid 3D・Direct Draw・リスト／履歴の Ribbon Draw のつないでいない Draw Matrix、
 Emitter Matrix と Draw Matrix の両方をつないでいないパーティクルシステム、つない
 でいない Spawn Input (Matrix) のピンです。エフェクト内ではこのワールドの単位行列
 は −O の平行移動で、単精度で正確に表せるため、エンジンが O を足し戻すとビット単位
 でワールド原点になります。パーティクルシステムで片方の行列だけをつないだ場合、もう
 片方はシステム自身の空間どうしをつなぐ行列で、そこでの単位行列のままです。Owner
 Matrix → Emitter Matrix で Draw Matrix をつながなければ、パーティクルは放出された
-場所に描かれます。オーナーについて行かせるには、
+場所に描かれます。トポロジーを描く Ribbon Draw は、生成元がすでに配置した点を
+描くため、自身のつないでいない Draw Matrix は生成元の配置に重ねる単位行列のままです。
+オーナーについて行かせるには、
 [エフェクトをワールドに置く](authoring.md#world-placement) のとおり
 **Owner Matrix** をつなぎます。
 

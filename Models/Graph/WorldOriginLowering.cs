@@ -12,7 +12,8 @@ namespace LiberaFx.Models.Graph;
 /// Groups and Spawnable Groups the way Owner Matrix is. Only effects that read Owner Matrix have an O other than zero,
 /// so only they are rewritten.
 /// <list type="bullet">
-/// <item>Fluid 2D, Fluid 3D, Direct Draw and Ribbon Draw: an unconnected Draw Matrix.</item>
+/// <item>Fluid 2D, Fluid 3D, Direct Draw and a list or history Ribbon Draw: an unconnected Draw Matrix. A topology
+/// Ribbon Draw draws points already placed in effect world and keeps the identity.</item>
 /// <item>CPU and GPU particles: the Draw Matrix when the Emitter Matrix is unconnected too. With one of them connected,
 /// the other maps between the system's own spaces and stays the identity there (the simulation space is the world when
 /// the Emitter places the system, the system's local space when the Draw Matrix does).</item>
@@ -35,8 +36,11 @@ public static class WorldOriginLowering
 
     private static bool IsScope(GraphNodeKind kind) => kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup;
 
+    // A placement bound by an earlier compile pass (its edge moved onto Matrix rows) counts as connected.
     private static bool Connected(GraphSnapshot graph, Guid node, string port) =>
-        graph.Connections.Any(edge => edge.TargetNodeId == node && edge.TargetPortId == port);
+        graph.Connections.Any(edge => edge.TargetNodeId == node && edge.TargetPortId == port) ||
+        port is "drawMatrix" or "emitterMatrix" &&
+        graph.Nodes.Any(item => item.Id == LiberaFx.Services.Compilation.CpuEmitterMatrixLowering.RowIds(node, port[..^"Matrix".Length])[0]);
 
     // The ports of this scope's nodes that take the world identity.
     private static IEnumerable<(Guid Node, string Port)> Targets(GraphSnapshot graph)
@@ -45,8 +49,13 @@ public static class WorldOriginLowering
         {
             switch (node.Kind.Value)
             {
-                case "Fluid2D" or "Fluid3D" or "DirectDraw" or "RibbonDraw":
+                case "Fluid2D" or "Fluid3D" or "DirectDraw":
                     if (!Connected(graph, node.Id, "drawMatrix")) yield return (node.Id, "drawMatrix");
+                    break;
+                // A Ribbon Draw of a topology draws points its producer already placed in effect world; its own Draw
+                // Matrix applies on top (#92), so unconnected it stays the identity. List and history ribbons are local.
+                case "RibbonDraw":
+                    if (!Connected(graph, node.Id, "drawMatrix") && !DrawsTopology(node)) yield return (node.Id, "drawMatrix");
                     break;
                 case "CpuParticle" or "GpuParticle":
                     if (!Connected(graph, node.Id, "drawMatrix") && !Connected(graph, node.Id, "emitterMatrix"))
@@ -68,6 +77,11 @@ public static class WorldOriginLowering
     // its world-identity provider was lowered (with its child scopes) and is left alone.
     private static bool Lowered(GraphSnapshot graph) => graph.Nodes.Any(node =>
         node.Name == ProviderName && (node.Kind.Value is "ToMatrix3x4" or "GroupInputMatrix" || SpawnInputMatrixLowering.IsNode(node.Kind)));
+
+    // Named in the authored graph, a route once the topology is lowered.
+    private static bool DrawsTopology(GraphNodeSnapshot node) =>
+        node.Parameters?.Any(parameter => parameter.Id is TopologyLayer.DrawParameter or TopologyLayer.ParticleParameter &&
+            parameter.Value.ValueKind == JsonValueKind.String && parameter.Value.GetString() is { Length: > 0 }) == true;
 
     private static bool Needs(GraphSnapshot graph) => !Lowered(graph) && (Targets(graph).Any() ||
         graph.Nodes.Any(node => IsScope(node.Kind) && node.ChildGraph is { } child && Needs(child)));

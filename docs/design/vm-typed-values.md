@@ -925,7 +925,9 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - Unconnected placements (user decision, #92): always the world identity. `WorldOriginLowering` (run inside
     `OwnerMatrixLowering.Lower`, effects that read Owner Matrix only) wires the reserved World matrix property
     `__LFX_WORLD_ORIGIN` (Core writes the identity, the World shift stores `T(-O)`) into: unconnected Draw Matrices of
-    Fluid 2D/3D, Direct Draw and Ribbon Draw; a CPU/GPU particle system's Draw Matrix when its Emitter Matrix is
+    Fluid 2D/3D, Direct Draw and list/history Ribbon Draw (a topology Ribbon Draw draws points its producer placed
+    and keeps identity on top; a placement already bound by an earlier compile pass counts as connected, so the
+    pass is idempotent); a CPU/GPU particle system's Draw Matrix when its Emitter Matrix is
     unconnected too (with one of the two wired the other maps between the system's own spaces and stays identity);
     unconnected Spawn Input (Matrix) pins. Routed into Graph/Spawnable Groups like Owner Matrix.
   - Game-side origin: Unreal `SetEffectOrigin` / `ClearEffectOrigin` (Blueprint), Unity `SetEffectOrigin`, Godot

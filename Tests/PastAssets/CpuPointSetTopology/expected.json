@@ -11,7 +11,7 @@
     "templates": 0,
     "cpuSystems": 1,
     "gpuContainers": 0,
-    "gameIoPorts": 2,
+    "gameIoPorts": 1,
     "warmupTime": 0,
     "render": {
       "cpuParticles": 1,
@@ -21,8 +21,8 @@
     }
   },
   "info": {
-    "packageBytes": 20148,
-    "packageSha256": "fe46f0ead20a695e196e6f3ff64b299a5c37fe78147e5ab77ad2596296898fdc"
+    "packageBytes": 18692,
+    "packageSha256": "10c76a293e18a21bd0b0f3f912a7fff6cd47a0c3ce14c11e82ddb426daece936"
   },
   "play": {
     "step": "1/60",

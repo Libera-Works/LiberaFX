@@ -34,6 +34,7 @@
     <Compile Include="..\..\Services\Gpu\GpuRenderGraph.cs" Link="Services\GpuRenderGraph.cs" />
     <Compile Include="..\..\Services\Compilation\CpuEmitterMatrixLowering.cs" Link="Services\CpuEmitterMatrixLowering.cs" />
     <Compile Include="..\..\Models\Graph\OwnerMatrixLowering.cs" Link="Models\OwnerMatrixLowering.cs" />
+    <Compile Include="..\..\Models\Graph\WorldOriginLowering.cs" Link="Models\WorldOriginLowering.cs" />
     <Compile Include="..\..\Models\Graph\SpawnInputMatrixLowering.cs" Link="Models\SpawnInputMatrixLowering.cs" />
     <Compile Include="..\..\Services\Compilation\TimeOutputLowering.cs" Link="Services\TimeOutputLowering.cs" />
     <Compile Include="..\..\Services\Compilation\PostProcessLowering.cs" Link="Services\PostProcessLowering.cs" />

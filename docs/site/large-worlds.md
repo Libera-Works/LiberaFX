@@ -32,14 +32,16 @@ relative to O is the same wherever the owner is, **an effect at a far position
 gives the same particles, bit for bit, as the same effect at the world origin**.
 
 **An unconnected placement matrix is always the world origin**, wherever O is:
-an unconnected Draw Matrix of a Fluid 2D, Fluid 3D, Direct Draw or Ribbon Draw,
+an unconnected Draw Matrix of a Fluid 2D, Fluid 3D, Direct Draw or list/history Ribbon Draw,
 a particle system whose Emitter and Draw Matrices are both unconnected, and an
 unconnected Spawn Input (Matrix) pin. Inside the effect this world identity is the
 translation by −O, exact in single precision, so the engine adding O back lands
 on the world origin bit for bit. When a particle system has one of its two
 matrices wired, the other one maps between the system's own spaces and stays
 the identity there: Owner Matrix → Emitter Matrix with the Draw Matrix unconnected
-draws the particles where they were emitted. Wire **Owner Matrix** to follow the
+draws the particles where they were emitted. A Ribbon Draw of a topology draws
+points its producer already placed, so its own unconnected Draw Matrix stays the
+identity on top of the producer's placement. Wire **Owner Matrix** to follow the
 owner, as in [Place the effect in the world](authoring.md#world-placement).
 
 ## World Position properties {#world-position-properties}
