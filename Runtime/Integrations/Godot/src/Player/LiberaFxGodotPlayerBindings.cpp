@@ -167,6 +167,9 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("set_node_parameter", "container_id", "node_id", "input_slot", "component", "is_int32", "int_value", "float_value"), &LiberaEffectPlayer::set_node_parameter);
     godot::ClassDB::bind_method(godot::D_METHOD("apply_parameter_delta", "json_utf8"), &LiberaEffectPlayer::apply_parameter_delta);
     godot::ClassDB::bind_method(godot::D_METHOD("set_owner_matrix", "values"), &LiberaEffectPlayer::set_owner_matrix);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_effect_origin"), &LiberaEffectPlayer::get_effect_origin);
+    godot::ClassDB::bind_static_method("LiberaEffectPlayer", godot::D_METHOD("math_determinism_check"),
+        &LiberaEffectPlayer::math_determinism_check);
     godot::ClassDB::bind_method(godot::D_METHOD("set_preview_offset", "values"), &LiberaEffectPlayer::set_preview_offset);
     godot::ClassDB::bind_method(godot::D_METHOD("set_time_scale", "ratio"), &LiberaEffectPlayer::set_time_scale);
     godot::ClassDB::bind_method(godot::D_METHOD("get_time_scale"), &LiberaEffectPlayer::get_time_scale);

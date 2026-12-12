@@ -137,6 +137,15 @@ Named Game I/O is available for packages:
   return Core result codes. The player feeds a package's Owner Matrix every
   frame from the nearest Node3D ancestor's global transform (plus the preview
   offset); set_owner_matrix(PackedFloat64Array) can still override it.
+* Large worlds (#144 stage 5): the first Owner Matrix fixes the effect's
+  origin O, and everything the effect computes is relative to it, so an
+  effect a million metres out behaves as one at the world origin. The
+  player places its output there itself. get_effect_origin() returns
+  [x, y, z, fixed] in Godot coordinates; _test_read_cpu_particles values
+  and World Position properties' insides are relative to it (World Position
+  Game I/O values themselves are absolute).
+* LiberaEffectPlayer.math_determinism_check() (static) reports whether this
+  build reproduces Core's golden math bits (matches, contraction_off).
 * dispatch_signal(node_uuid) dispatches an authored root Signal node by UUID;
   it is separate from the named Game I/O signal input.
 * Connect to game_io_event(event). The event dictionary contains name,

@@ -149,6 +149,18 @@ auto PackageRenderRenderer::advance(SpawnableHost& host, double effectTime, Pack
     return updateValues(host, effectTime);
 }
 
+auto PackageRenderRenderer::placeEffectDraw(const CoordinateBasis& coordinates, const godot::Transform3D& effectDraw,
+    godot::Transform3D& world, draw_order::Placement& placement) const -> Result
+{
+    auto result = effectToHost(coordinates, effectDraw, world, effectOrigin_.data());
+    if (result != Result::Ok) return result;
+    auto relative = godot::Transform3D{};
+    result = effectToHost(coordinates, effectDraw, relative, effectOrigin_.data(), &sortAnchor_);
+    if (result != Result::Ok) return result;
+    placement = draw_order::placeRelative(relative, sortAnchor_);
+    return Result::Ok;
+}
+
 auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime) -> Result
 {
     if (!std::isfinite(effectTime) || effectTime < 0) {
@@ -157,6 +169,13 @@ auto PackageRenderRenderer::updateValues(SpawnableHost& host, double effectTime)
     // Draw order (sort-order.md): every draw of this update sorts from the owner's position.
     if (root_) sortAnchor_ = draw_order::anchorOf(root_->get_parent());
     owner_ = bounds::ownerOf(root_ ? root_->get_parent() : nullptr, coordinates_); // bounds.md: the box's space
+    // #144 stage 5: effect values are relative to the instance origin O; the root scope (and its child scopes) sit there.
+    effectOrigin_ = effectOriginOf(host);
+    if (auto frame = godot::Transform3D{}; effectToHost(coordinates_, {}, frame, effectOrigin_.data()) == Result::Ok)
+    {
+        coordinateFrame_ = frame;
+        if (root_ && root_->is_inside_tree() && root_->get_global_transform() != frame) root_->set_global_transform(frame);
+    }
     if (root_) visibility_.beginFrame(*root_, skipUnseen_); // #135: this frame's camera frustum
     auto result = procedural_->update(host, effectTime);
     if (result != Result::Ok)

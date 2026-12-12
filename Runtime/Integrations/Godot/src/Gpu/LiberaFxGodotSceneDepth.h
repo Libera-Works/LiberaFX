@@ -29,7 +29,10 @@ SceneDepthState& kLbSceneDepth();
 
 // The four mapping rows of a SceneDepth slot: simulation space to view rows, then (P00, P11,
 // depth scale, 1 / width). All zero (nothing collides) without depth.
-bool sceneDepthMapping(const godot::Transform3D& simulationToWorld, std::array<godot::Vector4, 4>& rows);
+// #144 stage 5: simulationToWorld is relative to the instance origin; originHost (host coordinates, double) is added
+// in double where the view's own translation cancels it, so the rows stay precise far from the world origin.
+bool sceneDepthMapping(const godot::Transform3D& simulationToWorld, const std::array<double, 3>& originHost,
+    std::array<godot::Vector4, 4>& rows);
 // Tests: a linear depth image (row 0 at the top) seen by a view.
 bool setSceneDepthForTest(const godot::PackedFloat32Array& depth, int width, int height, const godot::Transform3D& worldToView,
                           float p00, float p11);

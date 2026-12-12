@@ -276,6 +276,16 @@ public:
 
     int set_owner_matrix(const PackedFloat64Array& values);
 
+    // #144 stage 5 (large worlds): the instance origin O in Godot coordinates, [x, y, z, fixed] (fixed 1 once the first
+    // Owner Matrix or the start fixed it). Particle and draw values the effect outputs are relative to it. Empty
+    // without a playing package.
+    PackedFloat64Array get_effect_origin() const;
+
+    // #144 cross-platform determinism (docs/design/vm-typed-values.md, "Determinism rules"): Core's deterministic math
+    // and VM table operations hashed over fixed inputs against the golden bits, in this GDExtension build. Keys:
+    // matches, contraction_off (bools), functions, operations, expected_functions, expected_operations (hex strings).
+    static Dictionary math_determinism_check();
+
     int set_preview_offset(const PackedFloat64Array& values);
 
     int set_mesh_binding(const String& identity, const Ref<Mesh>& mesh);

@@ -346,7 +346,8 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
         world.is_valid() ? world->get_scenario() : godot::RID{});
     const auto scopeTransform = scope.get_global_transform();
     // Draw order (sort-order.md): the instance sits at the sort anchor; the strip's vertices shift into it.
-    const auto placement = draw_order::place(scopeTransform, sortAnchor_);
+    const auto placement = hasScopeRelative_ ? draw_order::placeRelative(scopeRelative_, sortAnchor_)
+                                             : draw_order::place(scopeTransform, sortAnchor_);
     server->instance_set_transform(instance_.get(), placement.instance);
     placed_ = placement.instance;
     sortShift_ = placement.shift;
@@ -368,8 +369,10 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
             error = "Ribbon camera transform is singular.";
             return false;
         }
-        const auto inverse = scopeTransform.affine_inverse();
-        const auto cameraTransform = camera->get_global_transform();
+        // #144 stage 5: the scope's frame relative to the anchor; the camera is taken relative to the anchor too.
+        const auto inverse = hasScopeRelative_ ? scopeRelative_.affine_inverse() : scopeTransform.affine_inverse();
+        auto cameraTransform = camera->get_global_transform();
+        if (hasScopeRelative_) cameraTransform.origin -= sortAnchor_;
         const auto localCamera = inverse.xform(cameraTransform.origin);
         // Godot cameras look down -z: the camera's +z points toward the viewer.
         const auto back = inverse.basis.xform(cameraTransform.basis.get_column(2)).normalized();

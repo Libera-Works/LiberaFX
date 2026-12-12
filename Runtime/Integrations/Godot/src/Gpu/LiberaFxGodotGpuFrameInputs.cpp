@@ -105,7 +105,9 @@ auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D* root,
     }
     lanes[15] = 1;
     auto view = std::array<double, 16>{};
-    const auto converted = renderViewFromHost(host.coordinateBasis(), lanes.data(), view.data());
+    // #144 stage 5: the camera relative to the instance origin O, like the draw rows (Position - O in double).
+    const auto origin = effectOriginOf(host);
+    const auto converted = renderViewFromHost(host.coordinateBasis(), lanes.data(), view.data(), origin.data());
     if (converted != Result::Ok) return fail(error, "GPU Render Graph camera conversion failed", converted);
     for (auto index = 0u; index < 16; ++index) emitter.renderRows[index] = static_cast<float>(view[index]);
     // #124: the camera's projection in effect space.

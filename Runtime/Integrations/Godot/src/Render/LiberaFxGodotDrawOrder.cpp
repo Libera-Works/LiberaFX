@@ -68,6 +68,14 @@ auto place(const godot::Transform3D& draw, const godot::Vector3& anchor) -> Plac
     return {godot::Transform3D(draw.basis, anchor), draw.basis.inverse().xform(draw.origin - anchor)};
 }
 
+auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anchor) -> Placement
+{
+    const auto determinant = relative.basis.determinant();
+    if (!std::isfinite(determinant) || determinant == 0)
+        return {godot::Transform3D(relative.basis, relative.origin + anchor), {}};
+    return {godot::Transform3D(relative.basis, anchor), relative.basis.inverse().xform(relative.origin)};
+}
+
 void applyInstance(const godot::RID& instance, const Key& key)
 {
     auto* server = godot::RenderingServer::get_singleton();

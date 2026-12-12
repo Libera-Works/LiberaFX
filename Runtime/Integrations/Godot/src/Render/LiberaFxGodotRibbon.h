@@ -50,6 +50,9 @@ public:
     // Its RenderingServer instance (a Render Texture target puts it on the slot's layer, #132).
     auto renderingInstance() const -> godot::RID { return instance_.get(); }
     void setSortAnchor(const godot::Vector3& anchor) { sortAnchor_ = anchor; }
+    // #144 stage 5: the scope's frame (EffectToHost x Translate(O)) relative to the sort anchor, computed in double; the
+    // next update places the strip and takes the camera through it instead of the scope's real_t world transform.
+    void setScopeRelative(const godot::Transform3D& relative) { scopeRelative_ = relative; hasScopeRelative_ = true; }
     // Bounds (bounds.md): the package box (once) and the scope owner's frame its next update resolves it in.
     void setBounds(const bounds::Box& box) { box_ = box; }
     void setBoundsOwner(const bounds::Owner& owner) { owner_ = owner; }
@@ -106,6 +109,8 @@ private:
     bool hasGeometry_ = false;
     std::uint64_t surfaceUpdates_ = 0;
     godot::Vector3 sortAnchor_;
+    godot::Transform3D scopeRelative_;
+    bool hasScopeRelative_ = false;
     godot::Vector3 sortShift_;
     bounds::Box box_;
     bounds::Owner owner_;

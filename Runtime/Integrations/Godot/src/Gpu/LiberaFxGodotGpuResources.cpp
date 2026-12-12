@@ -696,7 +696,7 @@ auto updateFieldMappings(Emitter& emitter, PackageFluid2DRenderer* fluids, Packa
     {
         ensureSceneDepthCapture(root ? root->get_viewport() : nullptr);
         auto rows = std::array<Vector4, 4>{};
-        const auto valid = sceneDepthMapping(consumer, rows);
+        const auto valid = sceneDepthMapping(consumer, emitter.originHost, rows);
         const auto& depth = kLbSceneDepth();
         for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
         {
@@ -773,6 +773,8 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
     auto effectBasis = Transform3D{};
     const auto basisConverted = effectToHost(host.coordinateBasis(), Transform3D{}, effectBasis);
     if (basisConverted != Result::Ok) return fail(error, "GPU coordinate conversion failed", basisConverted);
+    // #144 stage 5: GPU values are relative to the instance origin O; the writers add it through anchoredRows.
+    if (host.hostOrigin(emitter.originHost.data()) != Result::Ok) emitter.originHost = {};
     for (auto row = 0; row < 3; ++row)
     {
         for (auto column = 0; column < 3; ++column) emitter.effectToHost[row * 4 + column] = static_cast<float>(effectBasis.basis.rows[row][column]);
@@ -780,8 +782,12 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
     }
     if (resourceOwner.material.is_valid() && resourceOwner.selectedPresentation) // The diagnostics billboard only.
     {
-        resourceOwner.material->set_shader_parameter("effect_to_host", effectBasis);
-        resourceOwner.material->set_shader_parameter("draw_matrix", applied);
+        const auto origin = effectOriginOf(host);
+        auto placedBasis = Transform3D{}, placedDraw = Transform3D{};
+        effectToHost(host.coordinateBasis(), Transform3D{}, placedBasis, origin.data());
+        effectToHost(host.coordinateBasis(), Transform3D(basis, Vector3(matrix[3], matrix[7], matrix[11])), placedDraw, origin.data());
+        resourceOwner.material->set_shader_parameter("effect_to_host", placedBasis);
+        resourceOwner.material->set_shader_parameter("draw_matrix", placedDraw);
         resourceOwner.material->set_shader_parameter("draw_is_world", true);
     }
     // #92: topologies are built in effect world (each Ribbon Draw's own Draw Matrix x this system's)
@@ -814,7 +820,11 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
                 rows[row * 4 + column] = static_cast<float>(value);
             }
     }
-    setTopologyTransform(resourceOwner.topologies, Transform3D(effectBasis.basis, effectBasis.origin - emitter.sortAnchor));
+    {
+        // Relative to the sort anchor, O - anchor in double (#144 stage 5).
+        const auto rows = anchoredRows(emitter);
+        setTopologyTransform(resourceOwner.topologies, Transform3D(effectBasis.basis, Vector3(rows[3], rows[7], rows[11])));
+    }
     if (resourceOwner.multiMesh.is_valid())
         resourceOwner.multiMesh->set_visible_instance_count(static_cast<std::int32_t>(emitter.capacity * spriteParts(emitter)));
     return Result::Ok;

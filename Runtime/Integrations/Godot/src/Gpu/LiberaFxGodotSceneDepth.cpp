@@ -70,14 +70,22 @@ SceneDepthState& kLbSceneDepth()
     return state;
 }
 
-bool sceneDepthMapping(const Transform3D& simulationToWorld, std::array<Vector4, 4>& rows)
+bool sceneDepthMapping(const Transform3D& simulationToWorld, const std::array<double, 3>& originHost,
+    std::array<Vector4, 4>& rows)
 {
     rows = {};
     const auto& state = kLbSceneDepth();
     if (!state.valid()) return false;
     const auto toView = state.worldToView * simulationToWorld;
     for (auto row = 0; row < 3; ++row)
-        rows[row] = Vector4(toView.basis.rows[row].x, toView.basis.rows[row].y, toView.basis.rows[row].z, toView.origin[row]);
+    {
+        // World to view (R, t) after the simulation: the translation gains R x O, summed in double with t.
+        const auto& r = state.worldToView.basis.rows[row];
+        const auto shifted = static_cast<double>(toView.origin[row]) + static_cast<double>(r.x) * originHost[0] +
+            static_cast<double>(r.y) * originHost[1] + static_cast<double>(r.z) * originHost[2];
+        rows[row] = Vector4(toView.basis.rows[row].x, toView.basis.rows[row].y, toView.basis.rows[row].z,
+            static_cast<real_t>(shifted));
+    }
     rows[3] = Vector4(state.p00, state.p11, 1.0f, 1.0f / float(state.width));
     return true;
 }

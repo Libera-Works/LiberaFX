@@ -367,6 +367,9 @@ struct EmitterFrame {
     // Effect space to the GPU root's space (the coordinate basis), affine rows: a GPU model's
     // instances are EffectToHost * M * EffectToHost^-1 in the MultiMesh node's own space.
     std::array<float, 12> effectToHost{1,0,0,0, 0,1,0,0, 0,0,1,0};
+    // #144 stage 5: the host's instance origin O in host coordinates (double). Effect-space values are relative to it;
+    // anchoredRows adds it to effectToHost's translation in double, relative to the sort anchor.
+    std::array<double, 3> originHost{};
     // The sort anchor of this frame (sort-order.md): the draw nodes sit there and their geometry is relative to it.
     godot::Vector3 sortAnchor;
     // With graph-driven Material pin inputs: this scope's copy of the model mesh and its driven
@@ -399,7 +402,8 @@ struct Emitter : EmitterConfig, EmitterResources, EmitterFrame {
 // sort anchor (the owner's position), its nodes moved there with their sort offsets, and Global Order on materials.
 // Each draw node's custom AABB is its package box (bounds.md) in the scope owner's space, converted with coordinates.
 void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const CoordinateBasis& coordinates);
-// effectToHost relative to the sort anchor: the rows the instance, metaball and topology writers place geometry with.
+// effectToHost x Translate(O) relative to the sort anchor (O - anchor taken in double, #144 stage 5): the rows the
+// instance, metaball and topology writers place geometry with.
 auto anchoredRows(const Emitter& emitter) -> std::array<float, 12>;
 // The GPU writes the instance buffer, so the AABB Godot derives from the (all-zero) CPU buffer is empty
 // and Godot skips the draw even with culling ignored: MultiMesh bounds that cover any scene, until the package

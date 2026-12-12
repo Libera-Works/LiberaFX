@@ -5,6 +5,7 @@
 #include "LiberaFxGodotRenderTarget.h"
 #include "LiberaFxGodotFluidPool.h"
 #include "LiberaFxGodotAssetOverride.h"
+#include "liberafx/math/LbMathDeterminism.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -428,6 +429,32 @@ int LiberaEffectPlayer::set_owner_matrix(const PackedFloat64Array& values)
         lanes.push_back(values[index]);
     }
     return code(playback_->packageHost->setOwnerMatrix(lanes.data(), lanes.size()));
+}
+
+Dictionary LiberaEffectPlayer::math_determinism_check()
+{
+    const auto report = liberafx::math::checkMathDeterminism();
+    const auto hex = [](std::uint64_t value) { return godot::String::num_uint64(value, 16); };
+    auto out = Dictionary{};
+    out["matches"] = report.matches;
+    out["contraction_off"] = report.contractionOff;
+    out["functions"] = hex(report.functions);
+    out["operations"] = hex(report.operations);
+    out["expected_functions"] = hex(report.expectedFunctions);
+    out["expected_operations"] = hex(report.expectedOperations);
+    return out;
+}
+
+PackedFloat64Array LiberaEffectPlayer::get_effect_origin() const
+{
+    auto out = PackedFloat64Array{};
+    if (!playback_ || !playback_->packageHost) return out;
+    double origin[3]{};
+    if (playback_->packageHost->hostOrigin(origin) != Result::Ok) return out;
+    out.resize(4);
+    for (auto axis = 0; axis < 3; ++axis) out.set(axis, origin[axis]);
+    out.set(3, playback_->packageHost->originFixed() ? 1.0 : 0.0);
+    return out;
 }
 
 // Editor preview motion moves the owner, as Unity and Unreal move the preview actor. It reaches the effect

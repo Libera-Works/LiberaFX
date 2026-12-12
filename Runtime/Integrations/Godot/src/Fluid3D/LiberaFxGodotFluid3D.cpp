@@ -41,6 +41,8 @@ struct VolumeState final {
     liberafx::gpu::Fluid3DPlan plan{};
     Resources resources;
     Transform3D domainToWorld;
+    // #144 stage 5: the domain without the instance origin O (relative, like the GPU consumers' Draw Matrices).
+    Transform3D domainRelative;
     bool started = false;
     std::shared_ptr<fluid3d::VolumeDraw> draw;
 };
@@ -130,18 +132,21 @@ struct PackageFluid3DRenderer::Impl {
     }
 
     // domain -> world: the Draw Matrix (identity when unconnected) under the effect basis. The owner's transform never applies.
+    // #144 stage 5: domainToWorld is placed at the instance origin O (EffectToHost x Translate(O)); effectToWorld (the
+    // basis only) and domainRelative (the domain without O) stay relative to O for the World Field mapping.
     auto placement(SpawnableHost& host, const VolumeState& state, Transform3D& domainToWorld, Transform3D& effectToWorld,
-        bool& visible, String& detail) -> Result
+        Transform3D& domainRelative, bool& visible, String& detail) -> Result
     {
         visible = ownerVisible(owner);
+        const auto origin = effectOriginOf(host);
         auto basis = Transform3D{};
         if (effectToHost(host.coordinateBasis(), Transform3D{}, basis) != Result::Ok)
             return fail(detail, "Invalid effect coordinate basis", Result::InvalidArgument);
         effectToWorld = basis;
         if (!state.program.hasMatrix)
         {
-            domainToWorld = effectToWorld;
-            return Result::Ok;
+            domainRelative = effectToWorld;
+            return effectToHost(host.coordinateBasis(), Transform3D{}, domainToWorld, origin.data());
         }
         auto rows = std::array<std::array<double, 4>, 4>{};
         for (auto row = 0u; row < 4; ++row)
@@ -154,7 +159,8 @@ struct PackageFluid3DRenderer::Impl {
         }
         auto matrix = Transform3D{};
         if (!rowsToTransform(rows, matrix)) return fail(detail, "The Fluid 3D Draw Matrix must be finite and affine", Result::InvalidArgument);
-        return effectToHost(host.coordinateBasis(), matrix, domainToWorld);
+        const auto relative = effectToHost(host.coordinateBasis(), matrix, domainRelative);
+        return relative != Result::Ok ? relative : effectToHost(host.coordinateBasis(), matrix, domainToWorld, origin.data());
     }
 
     ~Impl()
@@ -264,13 +270,14 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
     if (impl_->bridge->hasError(detail)) return Result::NotReady;
     for (auto& state : impl_->active)
     {
-        auto domainToWorld = Transform3D{}, effectToWorld = Transform3D{};
+        auto domainToWorld = Transform3D{}, effectToWorld = Transform3D{}, domainRelative = Transform3D{};
         auto visible = false;
-        auto result = impl_->placement(host, *state, domainToWorld, effectToWorld, visible, detail);
+        auto result = impl_->placement(host, *state, domainToWorld, effectToWorld, domainRelative, visible, detail);
         if (result != Result::Ok) return result;
         if (std::abs(domainToWorld.basis.determinant()) < 1e-12 || std::abs(effectToWorld.basis.determinant()) < 1e-12)
             return fail(detail, "Fluid 3D placement must be invertible", Result::InvalidArgument);
         state->domainToWorld = domainToWorld;
+        state->domainRelative = domainRelative;
         state->draw->update(domainToWorld, visible);
         const auto localTime = std::max(0.0, elapsed - state->program.startTime);
         auto frame = liberafx::gpu::Fluid3DFrame{};
@@ -299,7 +306,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             else if (fields != Result::Ok && fields != Result::InvalidHandle)
                 return fail(detail, "Cannot read the World Fields of a Fluid 3D", fields);
         }
-        const auto domainToEffect = effectToWorld.affine_inverse() * domainToWorld;
+        const auto domainToEffect = effectToWorld.affine_inverse() * domainRelative;
         auto columns = std::array<float, 16>{};
         for (auto row = 0; row < 3; ++row)
         {
@@ -365,10 +372,10 @@ auto PackageFluid3DRenderer::fieldMapping(const Fluid3DNodeId& node, const Fluid
     for (const auto& state : impl_->active)
     {
         if (state->program.nodeId != node || state->program.containerId != container || state->program.instanceId != instance) continue;
-        if (std::abs(state->domainToWorld.basis.determinant()) < 1e-12)
+        if (std::abs(state->domainRelative.basis.determinant()) < 1e-12)
             return fail(detail, "The Fluid 3D producer has no placement yet", Result::NotReady);
-        // Consumer simulation positions to the normalized domain (UE LiberaFluid3DFieldMapping).
-        const auto mapped = state->domainToWorld.affine_inverse() * consumerToWorld;
+        // Consumer simulation positions to the normalized domain (UE LiberaFluid3DFieldMapping); both relative to O.
+        const auto mapped = state->domainRelative.affine_inverse() * consumerToWorld;
         const auto& s = state->program.settings;
         const double extent[3] = {s.domainWidth, s.domainHeight, s.domainDepth};
         for (auto row = 0; row < 3; ++row)

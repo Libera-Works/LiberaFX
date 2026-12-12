@@ -127,7 +127,8 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         !draw.renderGraph)
         return Result::InvalidBinary;
     // The draw transform, as the sprite batches: the Draw Matrix under the coordinate basis, else the scope.
-    auto drawTransform = node.get_global_transform();
+    // #144 stage 5: the draw in effect space (relative to O; the scope's identity without a Draw Matrix).
+    auto effectDraw = godot::Transform3D{};
     if (!draw.drawRows.empty())
     {
         auto rows = std::array<std::array<double, 4>, 4>{};
@@ -142,14 +143,15 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         }
         const auto basis = godot::Basis(godot::Vector3(rows[0][0], rows[1][0], rows[2][0]),
             godot::Vector3(rows[0][1], rows[1][1], rows[2][1]), godot::Vector3(rows[0][2], rows[1][2], rows[2][2]));
-        drawTransform = godot::Transform3D(basis, godot::Vector3(rows[0][3], rows[1][3], rows[2][3]));
-        const auto converted = effectToHost(host.coordinateBasis(), drawTransform, drawTransform);
-        if (converted != Result::Ok) return converted;
+        effectDraw = godot::Transform3D(basis, godot::Vector3(rows[0][3], rows[1][3], rows[2][3]));
     }
+    auto drawTransform = godot::Transform3D{};
+    auto placement = draw_order::Placement{};
+    if (const auto placed = placeEffectDraw(host.coordinateBasis(), effectDraw, drawTransform, placement); placed != Result::Ok)
+        return placed;
     const auto determinant = drawTransform.basis.determinant();
     if (!std::isfinite(determinant) || determinant == 0) return Result::InvalidArgument;
     // Draw order (sort-order.md): the instance sits at the sort anchor; the surface's vertices shift into it.
-    const auto placement = draw_order::place(drawTransform, sortAnchor_);
     server->instance_set_transform(renderable.instance.get(), placement.instance);
     draw_order::applyInstance(renderable.instance.get(), draw.sort);
     renderable.drawWorld = drawTransform;
@@ -200,7 +202,9 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
         auto* viewport = node.get_viewport();
         if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr)) // #128
         {
-            const auto local = drawTransform.affine_inverse() * camera->get_global_transform();
+            // #144 stage 5: through the placement (instance at the sort anchor), not world coordinates far out.
+            const auto local = godot::Transform3D(godot::Basis(), -placement.shift) *
+                (placement.instance.affine_inverse() * camera->get_global_transform());
             // #124: its projection with lengths in the draw space (units per Godot unit along the view's up).
             hostProjection(camera, projection);
             projection = scaledProjection(projection, local.basis.get_column(1).length());

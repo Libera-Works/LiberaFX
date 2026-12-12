@@ -372,6 +372,13 @@ private:
     bool ownerVisible_ = true;
     // The sort point of every draw (sort-order.md): the owner's position, refreshed before each update.
     godot::Vector3 sortAnchor_;
+    // #144 stage 5: the host's instance origin O (effect coordinates), refreshed before each update; every effect-space
+    // value is relative to it. The root scope's frame is EffectToHost x Translate(O).
+    std::array<double, 3> effectOrigin_{};
+    // An effect-space draw transform (relative to O) as the host-world transform (bounds, visibility) and its placement
+    // at the sort anchor, both computed in double through effectOrigin_.
+    auto placeEffectDraw(const CoordinateBasis& coordinates, const godot::Transform3D& effectDraw,
+        godot::Transform3D& world, draw_order::Placement& placement) const -> Result;
     godot::String rootRenderView_ = "Game";
     // The scope owner's frame for package bounds (bounds.md), refreshed with the sort anchor.
     CoordinateBasis coordinates_ = CoordinateBasis::godot();

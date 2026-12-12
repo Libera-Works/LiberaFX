@@ -54,6 +54,8 @@ struct FluidState final {
     Ref<Mesh> mesh;
     Ref<ShaderMaterial> material;
     Transform3D drawTransform; // Host world: the Draw Matrix (identity when unconnected) under the coordinate basis.
+    // #144 stage 5: the same without the instance origin O (relative, like the GPU consumers' Draw Matrices).
+    Transform3D drawRelative;
     RID drawItem;
 };
 
@@ -82,8 +84,10 @@ auto transformFromRows(const std::array<std::array<double, 4>, 4>& matrix,
     return Result::Ok;
 }
 
+// #144 stage 5: effectOrigin (the instance origin O, null = none) places the surface in the host world; without it the
+// transform stays relative to O (the effect-space placement the World Field mapping needs).
 auto transformFor(SpawnableHost& host, const Fluid2DProgram& program,
-    Transform3D& output, String& detail) -> Result
+    Transform3D& output, String& detail, const double* effectOrigin = nullptr) -> Result
 {
     auto matrix = std::array<std::array<double, 4>, 4>{};
     if (program.hasMatrix) {
@@ -107,7 +111,7 @@ auto transformFor(SpawnableHost& host, const Fluid2DProgram& program,
         }};
     }
     const auto result = transformFromRows(matrix, output, detail);
-    return result == Result::Ok ? effectToHost(host.coordinateBasis(), output, output) : result;
+    return result == Result::Ok ? effectToHost(host.coordinateBasis(), output, output, effectOrigin) : result;
 }
 
 }
@@ -541,11 +545,16 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
     }
     for (const auto& state : impl_->active) {
         auto transform = Transform3D{};
-        auto result = transformFor(host, state->program, transform, detail);
+        const auto origin = effectOriginOf(host);
+        auto result = transformFor(host, state->program, transform, detail, origin.data());
         if (result != Result::Ok) {
             return result;
         }
         state->drawTransform = transform;
+        result = transformFor(host, state->program, state->drawRelative, detail);
+        if (result != Result::Ok) {
+            return result;
+        }
         const auto localTime = std::max(0.0, elapsed - state->program.startTime);
         const auto localDelta = std::min(delta, localTime);
         Fluid2DFrame frame{};
@@ -583,7 +592,8 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         }
         auto effectToWorld = Transform3D{};
         effectToHost(host.coordinateBasis(), Transform3D{}, effectToWorld);
-        const auto surfaceToWorld = state->drawTransform;
+        // Relative to O on both sides (effect basis and surface), so nothing far from the origin is rounded.
+        const auto surfaceToWorld = state->drawRelative;
         const auto s = static_cast<real_t>(state->program.sizeScale);
         const auto shallow = state->program.settings.model == 2;
         const auto domain = Transform3D(Basis(Vector3(s, 0, 0), shallow ? Vector3(0, 0, s) : Vector3(0, s, 0),
@@ -686,7 +696,8 @@ auto PackageFluid2DRenderer::fieldMapping(const FluidNodeId& node, const FluidNo
     {
         if (state->program.nodeId != node || state->program.containerId != container || state->program.instanceId != instance) continue;
         if (!scope) return error(detail, "No spatial field scope", Result::NotReady);
-        const auto& source = state->drawTransform;
+        // Both relative to the instance origin O (the consumer is a GPU Draw Matrix of the same host, #144 stage 5).
+        const auto& source = state->drawRelative;
         if (std::abs(source.basis.determinant()) < 1.e-8 || std::abs(consumerToWorld.basis.determinant()) < 1.e-8)
             return error(detail, "Field coordinates require invertible producer and consumer transforms", Result::InvalidArgument);
         const auto inverse = source.affine_inverse() * consumerToWorld;
@@ -835,6 +846,7 @@ auto PackageFluid2DRenderer::testSetDrawMatrix(const PackedFloat64Array& values,
         return result;
     }
     impl_->active.front()->drawTransform = transform;
+    impl_->active.front()->drawRelative = transform;
     synchronizePresentation();
     return Result::Ok;
 }

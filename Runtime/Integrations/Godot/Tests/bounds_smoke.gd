@@ -132,8 +132,11 @@ func auto_padding() -> void:
 	var values: PackedFloat64Array = scene.player.call("_test_read_cpu_particles", system)
 	var centres := []
 	var reach := 0.0
+	# #144 stage 5: particle positions are relative to the instance origin O (Godot coordinates, get_effect_origin).
+	var origin_values: PackedFloat64Array = scene.player.get_effect_origin()
+	var origin := Vector3(origin_values[0], origin_values[1], origin_values[2]) if origin_values.size() >= 3 else Vector3.ZERO
 	for i in range(0, values.size(), 10):
-		centres.append(Vector3(values[i + 1], values[i + 2], -values[i + 3])) # Godot basis (x, y, -z)
+		centres.append(origin + Vector3(values[i + 1], values[i + 2], -values[i + 3])) # Godot basis (x, y, -z)
 		reach = maxf(reach, Vector2(values[i + 8], values[i + 9]).length())
 	if boxes.size() != 1 or centres.is_empty():
 		check(false, "bounds-cpu-auto: one CPU box (%d) and its particles (%d)" % [boxes.size(), centres.size()])

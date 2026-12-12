@@ -58,6 +58,9 @@ struct Placement final {
     godot::Vector3 shift;
 };
 auto place(const godot::Transform3D& draw, const godot::Vector3& anchor) -> Placement;
+// #144 stage 5: the same for a draw transform already relative to the anchor (effectToHost with the anchor, in double),
+// so nothing far from the world origin is subtracted in real_t.
+auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anchor) -> Placement;
 
 // The sort offset and origin sorting of a RenderingServer instance or of a node, and the Render View layer (#128).
 void applyInstance(const godot::RID& instance, const Key& key);

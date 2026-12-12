@@ -83,7 +83,11 @@ auto anchoredRows(const Emitter& emitter) -> std::array<float, 12>
 {
     auto rows = emitter.effectToHost;
     for (auto row = 0; row < 3; ++row)
-        rows[static_cast<std::size_t>(row * 4 + 3)] -= static_cast<float>(emitter.sortAnchor[row]);
+    {
+        auto& lane = rows[static_cast<std::size_t>(row * 4 + 3)];
+        lane = static_cast<float>(static_cast<double>(lane) + emitter.originHost[static_cast<std::size_t>(row)] -
+            static_cast<double>(emitter.sortAnchor[row]));
+    }
     return rows;
 }
 
