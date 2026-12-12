@@ -13,7 +13,17 @@ using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
-public sealed record GraphInputPortItem(GraphInputPortDefinition Port, NodeParameterEditorViewModel? Parameter);
+public sealed record GraphInputPortItem(
+    GraphInputPortDefinition Port,
+    NodeParameterEditorViewModel? Parameter,
+    string? GroupHeader = null,
+    string? DisplayName = null,
+    bool IsGrouped = false)
+{
+    public bool HasGroupHeader => !string.IsNullOrEmpty(GroupHeader);
+    public string Label => DisplayName ?? Port.Name;
+    public Avalonia.Thickness RowMargin => IsGrouped ? new Avalonia.Thickness(10, 0, 0, 0) : default;
+}
 
 public sealed partial class GraphNodeViewModel : ObservableObject
 {
@@ -212,10 +222,32 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             var needed = (left > 0 && right > 0)
                 ? Math.Max(left, right) * 2 + 28
                 : left + right + 28;
-            var minWidth = !HasConstantEditor && VisibleInputPortItems.Any(item => item.Parameter is not null)
-                ? 280.0
-                : NodeWidth;
-            return Math.Clamp(Math.Ceiling(needed), minWidth, 520);
+            var inlineMin = 0.0;
+            foreach (var p in VisibleInlineParameters)
+            {
+                inlineMin = Math.Max(inlineMin, p.Type switch
+                {
+                    "vector4" => 320,
+                    "vector3" => 250,
+                    "vector2" => 185,
+                    _ => 0
+                });
+            }
+            foreach (var item in VisibleInputPortItems)
+            {
+                if (item.Parameter is { HasConnection: false } p)
+                    inlineMin = Math.Max(inlineMin, p.Type switch
+                    {
+                        "vector4" => 340,
+                        "vector3" => 270,
+                        "vector2" => 205,
+                        _ => 0
+                    });
+            }
+            var minWidth = Math.Max(
+                !HasConstantEditor && VisibleInputPortItems.Any(item => item.Parameter is not null) ? 280.0 : NodeWidth,
+                inlineMin);
+            return Math.Clamp(Math.Ceiling(Math.Max(needed, inlineMin)), minWidth, 620);
         }
     }
 
@@ -344,11 +376,70 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         (IsAdvancedExpanded || !Definition.IsAdvancedInput(port.Id) ||
          _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port.Id))).ToArray();
 
-    public IReadOnlyList<GraphInputPortItem> VisibleInputPortItems => VisibleInputPorts
-        .Select(port => new GraphInputPortItem(
-            port,
-            InlineParameters.FirstOrDefault(parameter => parameter.Id == port.Id)))
-        .ToArray();
+    public IReadOnlyList<GraphInputPortItem> VisibleInputPortItems
+    {
+        get
+        {
+            var ports = VisibleInputPorts;
+            if (ports.Count == 0) return [];
+            var split = new (string? Prefix, string Label)[ports.Count];
+            for (var i = 0; i < ports.Count; i++)
+                split[i] = SplitCategory(ports[i].Name);
+
+            var items = new GraphInputPortItem[ports.Count];
+            var inExplicitGroup = false;
+            var index = 0;
+            while (index < ports.Count)
+            {
+                var port = ports[index];
+                var parameter = InlineParameters.FirstOrDefault(p => p.Id == port.Id);
+                if (port.HasGroupHeader)
+                {
+                    inExplicitGroup = true;
+                    items[index] = new GraphInputPortItem(port, parameter, port.GroupHeader, port.Name, IsGrouped: true);
+                    index++;
+                    continue;
+                }
+                if (inExplicitGroup)
+                {
+                    items[index] = new GraphInputPortItem(port, parameter, null, port.Name, IsGrouped: true);
+                    index++;
+                    continue;
+                }
+                if (split[index].Prefix is { } prefix)
+                {
+                    var end = index + 1;
+                    while (end < ports.Count && !ports[end].HasGroupHeader &&
+                           string.Equals(split[end].Prefix, prefix, StringComparison.Ordinal))
+                        end++;
+                    if (end - index >= 2)
+                    {
+                        for (var j = index; j < end; j++)
+                        {
+                            var p = ports[j];
+                            var param = InlineParameters.FirstOrDefault(item => item.Id == p.Id);
+                            items[j] = new GraphInputPortItem(p, param, j == index ? prefix : null, split[j].Label, IsGrouped: true);
+                        }
+                        index = end;
+                        continue;
+                    }
+                }
+                items[index] = new GraphInputPortItem(port, parameter);
+                index++;
+            }
+            return items;
+        }
+    }
+
+    private static (string? Prefix, string Label) SplitCategory(string name)
+    {
+        var colon = name.IndexOf(": ", StringComparison.Ordinal);
+        if (colon > 0) return (name[..colon], name[(colon + 2)..]);
+        var fullColon = name.IndexOf('：');
+        if (fullColon > 0 && fullColon + 1 < name.Length)
+            return (name[..fullColon], name[(fullColon + 1)..].TrimStart());
+        return (null, name);
+    }
 
     public IReadOnlyList<GraphOutputPortDefinition> VisibleOutputPorts => OutputPorts.Where(port =>
         IsAdvancedExpanded || !Definition.IsAdvancedOutput(port.Id) ||

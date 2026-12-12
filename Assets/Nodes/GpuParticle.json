@@ -39,31 +39,36 @@
       "id": "discontinuityHappened",
       "name": "Discontinuity: Happened",
       "displayNameKey": "Gpu.DiscontinuityHappened",
-      "portType": "Float"
+      "portType": "Float",
+      "advanced": true
     },
     {
       "id": "discontinuityKind",
       "name": "Discontinuity: Kind",
       "displayNameKey": "Gpu.DiscontinuityKind",
-      "portType": "Float"
+      "portType": "Float",
+      "advanced": true
     },
     {
       "id": "discontinuityDistance",
       "name": "Discontinuity: Distance",
       "displayNameKey": "Gpu.DiscontinuityDistance",
-      "portType": "Float"
+      "portType": "Float",
+      "advanced": true
     },
     {
       "id": "discontinuityOffset",
       "name": "Discontinuity: Offset",
       "displayNameKey": "Gpu.DiscontinuityOffset",
-      "portType": "FloatX3"
+      "portType": "FloatX3",
+      "advanced": true
     },
     {
       "id": "discontinuityDelta",
       "name": "Discontinuity: Delta Matrix",
       "displayNameKey": "Gpu.DiscontinuityDelta",
-      "portType": "Matrix"
+      "portType": "Matrix",
+      "advanced": true
     }
   ],
   "outputPorts": [],

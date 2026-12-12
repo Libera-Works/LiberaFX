@@ -336,14 +336,15 @@ public sealed class ParameterEditorHost : ContentControl
                     label.Width = 14;
                 }
                 EnableScrubbing(label, box, parameter, component);
+                Control editorControl = Compact ? WrapEllipsisDisplay(box, component) : box;
                 var cell = new Grid
                 {
                     ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"),
                     ColumnSpacing = 3,
-                    Children = { bar, label, box }
+                    Children = { bar, label, editorControl }
                 };
                 Grid.SetColumn(label, 1);
-                Grid.SetColumn(box, 2);
+                Grid.SetColumn(editorControl, 2);
                 if (panel is Grid)
                 {
                     Grid.SetColumn(cell, index++);
@@ -393,8 +394,11 @@ public sealed class ParameterEditorHost : ContentControl
             text.TextWrapping = TextWrapping.Wrap;
             text.MinHeight = 100;
             text.MaxHeight = 280;
+            return text;
         }
-        return text;
+        return Compact && parameter.Type is "float" or "int"
+            ? WrapEllipsisDisplay(text, nameof(parameter.ValueText))
+            : text;
     }
 
     // An installed font (each shown in its own face), or the first entry: empty, the default.
@@ -635,5 +639,36 @@ public sealed class ParameterEditorHost : ContentControl
             UpdateSourceTrigger = UpdateSourceTrigger.LostFocus
         });
         return box;
+    }
+
+    // On compact node editors, show a '...' truncated TextBlock while unfocused and reveal the full TextBox on focus;
+    // users can inspect/resize the Inspector panel for full precision.
+    private static Control WrapEllipsisDisplay(TextBox box, string property)
+    {
+        var display = new TextBlock
+        {
+            Margin = new Thickness(7, 3),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            IsHitTestVisible = false
+        };
+        display.Bind(TextBlock.TextProperty, new Binding(property));
+        display.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectForegroundBrush"));
+        box.Foreground = Brushes.Transparent;
+        box.CaretBrush = Brushes.Transparent;
+        box.Bind(ToolTip.TipProperty, new Binding(property));
+        box.GotFocus += (_, _) =>
+        {
+            display.IsVisible = false;
+            box.ClearValue(TextBox.ForegroundProperty);
+            box.ClearValue(TextBox.CaretBrushProperty);
+        };
+        box.LostFocus += (_, _) =>
+        {
+            display.IsVisible = true;
+            box.Foreground = Brushes.Transparent;
+            box.CaretBrush = Brushes.Transparent;
+        };
+        return new Grid { Children = { box, display } };
     }
 }
