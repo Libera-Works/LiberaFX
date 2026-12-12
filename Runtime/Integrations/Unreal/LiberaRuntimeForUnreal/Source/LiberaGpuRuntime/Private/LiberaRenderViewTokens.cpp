@@ -55,7 +55,7 @@ int32 LiberaRenderViews::StereoFacing()
 
 void LiberaRenderViews::FacingCamera(const FSceneView& View, FMatrix& InverseView, FVector& Origin)
 {
-    InverseView = View.ViewMatrices.GetInvViewMatrix();
+    InverseView = View.ViewMatrices.GetViewToWorld();
     Origin = View.ViewMatrices.GetViewOrigin();
     if (View.StereoPass == EStereoscopicPass::eSSP_FULL || StereoFacing() == 1 || !View.Family) return;
     // The other eye of the pair: the first other stereo view of the family.
@@ -69,7 +69,7 @@ void LiberaRenderViews::FacingCamera(const FSceneView& View, FMatrix& InverseVie
     if (!other) return;
     double left[16], right[16], centre[16];
     ToRows(InverseView, Origin, left);
-    ToRows(other->ViewMatrices.GetInvViewMatrix(), other->ViewMatrices.GetViewOrigin(), right);
+    ToRows(other->ViewMatrices.GetViewToWorld(), other->ViewMatrices.GetViewOrigin(), right);
     if (liberafx::render_views::stereoCentre(left, right, centre) != liberafx::Result::Ok) return;
     const auto column = [&centre](int32 c) { return FVector(centre[c], centre[4 + c], centre[8 + c]); };
     Origin = column(3);

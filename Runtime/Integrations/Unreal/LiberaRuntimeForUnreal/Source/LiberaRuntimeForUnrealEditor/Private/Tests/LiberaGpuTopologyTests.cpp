@@ -115,7 +115,7 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
     {
         TestTrue(FString::Printf(TEXT("%s has no error (%s)"), names[i], *effects[i]->LastError), effects[i]->LastError.IsEmpty());
         TArray<UObject *> objects;
-        GetObjectsWithOuter(effects[i]->GetOwner(), objects, false);
+        GetObjectsWithOuter(effects[i]->GetOwner(), objects, EGetObjectsFlags::None);
         ULiberaGpuEffectRuntime *gpu = nullptr;
         for (auto *object : objects)
         {

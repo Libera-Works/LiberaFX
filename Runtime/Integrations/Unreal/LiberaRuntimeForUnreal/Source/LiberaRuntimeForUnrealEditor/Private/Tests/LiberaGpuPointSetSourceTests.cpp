@@ -140,7 +140,7 @@ bool FLiberaGpuPointSetSourceTest::RunTest(const FString &)
     ULiberaGpuEffectRuntime *swarm = nullptr, *copy = nullptr;
     {
         TArray<UObject *> objects;
-        GetObjectsWithOuter(actor, objects, false);
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
         for (auto *object : objects)
         {
             auto *runtime = Cast<ULiberaGpuEffectRuntime>(object);
@@ -169,6 +169,9 @@ bool FLiberaGpuPointSetSourceTest::RunTest(const FString &)
         effect->TickComponent(1.0f / 60, LEVELTICK_All, &effect->PrimaryComponentTick);
         effect->UpdateOwnerPresentation();
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 1.0f / 60);
+        // Let the frame's GPU work finish, as a real 1/60 s frame would. UE 5.9 completes readback fences
+        // asynchronously, so a tight loop of FlushRenderingCommands alone sees them several frames late.
+        ENQUEUE_RENDER_COMMAND(LiberaGpuPointSetSourceFrameEnd)([](FRHICommandListImmediate& commands) { commands.SubmitAndBlockUntilGPUIdle(); });
         FlushRenderingCommands();
         if (firstHandOff < 0 && swarm->GetPointSetHandOffs(pointsIndex) > 0) firstHandOff = frame;
     }

@@ -165,7 +165,7 @@ bool ULiberaGpuEffectRuntime::VerifyGpuSmoke(FString& report)
         auto consumer = TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
         if (state->PrivateSelection.load())
         {
-            const auto selected = std::atomic_load(&state->Selected);
+            const auto selected = LiberaLoadSelected(*state);
             if (!selected || selected->Selector == 0) return;
 #if WITH_DEV_AUTOMATION_TESTS
             copied = ReadLiberaGpuSelectedDiagnostic(commandList, selected, bytes);

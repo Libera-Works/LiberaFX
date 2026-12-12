@@ -75,7 +75,7 @@ bool FLiberaSpawnableFluidWindTest::RunTest(const FString&)
         const auto findFluid = [actor]() -> ULiberaGpuEffectRuntime*
         {
             auto objects = TArray<UObject*>{};
-            GetObjectsWithOuter(actor, objects, false);
+            GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
             for (auto* object : objects)
                 if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() && runtime->IsFluid2D())
                     return runtime;

@@ -140,7 +140,7 @@ void DescribeModuleDefaults(UNiagaraNodeFunctionCall& call, int32 depth, TArray<
         lines.Add(line);
     }
     // Defaults written on the module graph's Map Get pins (literal or a default dynamic input / binding).
-    for (auto* node : graph->Nodes)
+    for (UEdGraphNode* node : graph->Nodes)
     {
         if (node->GetClass()->GetName() != TEXT("NiagaraNodeParameterMapGet")) continue;
         for (auto* pin : node->Pins)

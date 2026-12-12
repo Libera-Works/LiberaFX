@@ -238,8 +238,7 @@ UMaterialInterface* Generate(bool additive, bool doubleSided, FString& error, bo
         material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
         if (sprite)
         {
-            auto needsRecompile = false;
-            material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+            material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
         }
         material->UpdateCachedExpressionData();
         material->PostEditChange();

@@ -20,7 +20,7 @@ bool FLiberaCpuSpriteAlphaCandidateTest::RunTest(const FString&)
     material->BlendMode = BLEND_Translucent;
     material->SetShadingModel(MSM_Unlit);
     material->TwoSided = true;
-    material->bUsedWithInstancedStaticMeshes = true;
+    material->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true);
     auto* texture = NewObject<UMaterialExpressionTextureSampleParameter2D>(material);
     texture->ParameterName = TEXT("Texture");
     auto* alpha = NewObject<UMaterialExpressionPerInstanceCustomData>(material);

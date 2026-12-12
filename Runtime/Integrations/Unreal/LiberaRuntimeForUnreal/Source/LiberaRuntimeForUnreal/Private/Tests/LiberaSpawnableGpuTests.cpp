@@ -19,7 +19,7 @@ namespace
 TArray<ULiberaGpuEffectRuntime*> FindGpuRuntimes(AActor* actor, bool activeOnly = true)
 {
     auto objects = TArray<UObject*>{};
-    GetObjectsWithOuter(actor, objects, false);
+    GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
     auto runtimes = TArray<ULiberaGpuEffectRuntime*>{};
     for (auto object : objects)
     {

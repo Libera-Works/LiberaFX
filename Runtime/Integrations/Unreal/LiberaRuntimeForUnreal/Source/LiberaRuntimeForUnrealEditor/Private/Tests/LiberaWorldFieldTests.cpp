@@ -93,8 +93,7 @@ bool FLiberaWorldFieldTest::RunTest(const FString &)
     material->GetExpressionCollection().AddExpression(texture);
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, texture);
     material->GetEditorOnlyData()->Opacity.Connect(4, texture);
-    auto needsRecompile = false;
-    material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+    material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
     material->PostEditChange();
     auto *alphaMaterial = DuplicateObject<UMaterial>(material, GetTransientPackage());
     alphaMaterial->BlendMode = BLEND_Translucent;
@@ -186,7 +185,7 @@ bool FLiberaWorldFieldTest::RunTest(const FString &)
     if (!GUsingNullRHI)
     {
         TArray<UObject *> objects;
-        GetObjectsWithOuter(fixtures[0].Effect->GetOwner(), objects, false);
+        GetObjectsWithOuter(fixtures[0].Effect->GetOwner(), objects, EGetObjectsFlags::None);
         ULiberaGpuEffectRuntime *gpu = nullptr;
         for (auto *object : objects)
         {

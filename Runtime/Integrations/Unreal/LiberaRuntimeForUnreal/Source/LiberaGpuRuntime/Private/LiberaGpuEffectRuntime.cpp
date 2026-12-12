@@ -107,7 +107,7 @@ public:
         auto consumer = TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
         if (State->PrivateSelection.load())
         {
-            const auto selected = std::atomic_load(&State->Selected);
+            const auto selected = LiberaLoadSelected(*State);
             if (!selected || !selected->Host || selected->Host->terminal() || selected->Selector == 0) return output;
             consumer = MakeShared<FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>(selected->Owner,
                 liberafx::gpu::captureGeneration(selected->Admission), selected->Selector);
@@ -130,7 +130,7 @@ public:
         if (State->bFluid2D && State->bFluidVisible && State->FluidOutput)
         {
             auto parameters = graph.AllocParameters<FLiberaFluidPlanePassParameters>();
-            parameters->Shader.LiberaFluid2DSurfaceViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix());
+            parameters->Shader.LiberaFluid2DSurfaceViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedWorldToClip());
             parameters->Shader.LiberaFluid2DSurfaceModelToWorld = State->FluidLocalToWorld;
             parameters->Shader.LiberaFluid2DSurfacePreViewTranslation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
             parameters->Shader.LiberaFluid2DSurfaceDomainSize = FVector2f(State->FluidSettings.domainWidth * State->FluidSizeScale,
@@ -166,7 +166,7 @@ double ULiberaGpuEffectRuntime::GetSimulationTime() const
 {
     if (State && State->PrivateSelection.load())
     {
-        const auto selected = std::atomic_load(&State->Selected);
+        const auto selected = LiberaLoadSelected(*State);
         return selected ? selected->Elapsed : 0;
     }
     return Elapsed;
@@ -749,7 +749,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
     }
     if (State)
     {
-        const auto previous = std::atomic_load(&State->Selected);
+        const auto previous = LiberaLoadSelected(*State);
         if (previous)
         {
             previous->Admission->close();
@@ -806,7 +806,7 @@ void ULiberaGpuEffectRuntime::Stop()
     if (State)
     {
         if (State->PrivateSelection.load()) check(IsInGameThread());
-        const auto selected = std::atomic_load(&State->Selected);
+        const auto selected = LiberaLoadSelected(*State);
         if (selected)
         {
             selected->Admission->close();

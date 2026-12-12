@@ -34,7 +34,7 @@ void RetireRecordedParticleBuffers(TArray<TRefCountPtr<FRDGPooledBuffer>> buffer
         if (fence)
         {
             commands.WriteGPUFence(fence);
-            commands.SubmitCommandsAndFlushGPU();
+            commands.SubmitAndBlockUntilGPUIdle();
             commands.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
             const auto deadline = FPlatformTime::Seconds() + 5.0;
             const auto completed = [&]()
@@ -134,7 +134,7 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FSceneView& view, const F
     LiberaRenderViews::FacingCamera(view, inverseView, origin);
     return RenderView(inverseView, origin,
         view.Family ? float(view.Family->Time.GetWorldTimeSeconds()) : 0.0f, step,
-        LiberaHostProjection(view.ViewMatrices.GetProjectionMatrix(), view.NearClippingDistance));
+        LiberaHostProjection(view.ViewMatrices.GetViewToClip(), view.NearClippingDistance));
 }
 
 FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, const FVector& origin, float time,

@@ -222,12 +222,12 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     parameters->VS.LiberaGpuTopologyDrawCounters = graph.CreateSRV(graph.RegisterExternalBuffer(topology.Counters));
     // The generated shader applies matrices to row vectors (LIBERA_TRANSFORM = mul(v, M)), as Unreal uploads them.
     parameters->VS.LiberaGpuTopologyDrawSimToHost = LiberaGpuTopologySimToHost(render).GetTransposed();
-    parameters->VS.LiberaGpuTopologyDrawViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix());
+    parameters->VS.LiberaGpuTopologyDrawViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedWorldToClip());
     const auto translation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
     const auto camera = FVector3f(view.ViewMatrices.GetViewOrigin() + view.ViewMatrices.GetPreViewTranslation());
     parameters->VS.LiberaGpuTopologyDrawPreViewTranslation = FVector4f(translation.X, translation.Y, translation.Z, 0);
     // Perspective: the camera position (w 1). Orthographic (#124): the direction toward the viewer, -Forward (w 0).
-    const auto back = -FVector3f(view.ViewMatrices.GetInvViewMatrix().GetUnitAxis(EAxis::Z));
+    const auto back = -FVector3f(view.ViewMatrices.GetViewToWorld().GetUnitAxis(EAxis::Z));
     parameters->VS.LiberaGpuTopologyDrawCamera = view.IsPerspectiveProjection() ? FVector4f(camera.X, camera.Y, camera.Z, 1)
         : FVector4f(back.X, back.Y, back.Z, 0);
     parameters->VS.LiberaGpuTopologyDrawUp = FVector4f(draw.Up.X, draw.Up.Y, draw.Up.Z, 0);

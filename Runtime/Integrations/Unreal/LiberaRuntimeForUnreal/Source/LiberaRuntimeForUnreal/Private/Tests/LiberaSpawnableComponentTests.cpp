@@ -231,8 +231,7 @@ bool FLiberaOpaqueBatchRenderingTest::RunTest(const FString&)
         auto material = NewObject<UMaterial>(component, NAME_None, RF_Transient);
         material->BlendMode = blendMode;
         material->SetShadingModel(MSM_Unlit);
-        auto needsRecompile = false;
-        material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+        material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
 #if WITH_EDITOR
         material->PostEditChange();
 #endif
@@ -401,8 +400,7 @@ bool FLiberaCpuSpriteRenderingTest::RunTest(const FString&)
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, textureParameter);
     material->GetEditorOnlyData()->Opacity.Connect(1, textureParameter);
 #endif
-    auto needsRecompile = false;
-    material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+    material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
 #if WITH_EDITOR
     material->PostEditChange();
 #endif

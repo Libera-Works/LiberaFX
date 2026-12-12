@@ -66,7 +66,7 @@ bool FLiberaFluidFieldTest::RunTest(const FString&)
         FlushRenderingCommands();
     }
     auto objects = TArray<UObject*>{};
-    GetObjectsWithOuter(actor, objects, false);
+    GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
     auto fluids = 0;
     for (auto* object : objects)
     {

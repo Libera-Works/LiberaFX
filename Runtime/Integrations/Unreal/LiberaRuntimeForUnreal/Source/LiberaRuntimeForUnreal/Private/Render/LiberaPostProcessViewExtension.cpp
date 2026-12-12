@@ -25,7 +25,7 @@ bool FLiberaPostProcessViewExtension::MergeView(const FSceneView& View, float Bl
     const auto neutral = liberafx::post_process::neutral();
     FMemory::Memcpy(Block, neutral.data(), sizeof(float) * 16);
     const auto* owner = Owner.Get();
-    const auto& projection = View.ViewMatrices.GetProjectionMatrix();
+    const auto& projection = View.ViewMatrices.GetViewToClip();
     if (!owner || projection.M[1][1] <= 0 || projection.M[0][0] <= 0)
     {
         return false;

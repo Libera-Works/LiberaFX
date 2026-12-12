@@ -80,7 +80,7 @@ bool FLiberaMetaballFixtureTest::RunTest(const FString&)
         if (gpu)
         {
             auto objects = TArray<UObject*>{};
-            GetObjectsWithOuter(actor, objects, false);
+            GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
             auto steps = 0, budget = 0;
             for (auto* object : objects)
                 if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())

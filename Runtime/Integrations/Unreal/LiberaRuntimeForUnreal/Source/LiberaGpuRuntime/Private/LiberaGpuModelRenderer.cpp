@@ -8,6 +8,7 @@
 //      (the FScene::UpdatePrimitiveInstancesFromCompute pattern of Engine/Plugins/PCG).
 #include "LiberaGpuState.h"
 #include "GPUSceneWriter.h"
+#include "Misc/EngineVersionComparison.h"
 #include "PrimitiveSceneDesc.h"
 #include "SceneInterface.h"
 
@@ -74,7 +75,11 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
-        return UseGPUScene(parameters.Platform, GetMaxSupportedFeatureLevel(parameters.Platform));
+#if UE_VERSION_OLDER_THAN(5, 9, 0)
+        return UseGPUScene(parameters.Platform);
+#else
+        return true; // UE 5.9 always has the GPU Scene (UseGPUScene is deprecated and returns true).
+#endif
     }
     static void ModifyCompilationEnvironment(const FGlobalShaderPermutationParameters& parameters,
         FShaderCompilerEnvironment& environment)

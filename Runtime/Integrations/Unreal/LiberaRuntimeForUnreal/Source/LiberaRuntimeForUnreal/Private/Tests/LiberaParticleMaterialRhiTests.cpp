@@ -96,7 +96,7 @@ bool FLiberaParticleMaterialRealRhiTest::RunTest(const FString& testCase)
         AddInfo(FString::Printf(TEXT("GPU package time=%.3f playing=%d error=%s"), component->TimeSeconds, component->bIsPlaying, *component->LastError));
         TestEqual(TEXT("GPU package advance succeeds"), component->LastResult, ELiberaRuntimeResult::Ok);
         TArray<UObject*> objects;
-        GetObjectsWithOuter(actor, objects, true);
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::IncludeNestedObjects);
         for (auto* object : objects)
         {
             if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object))

@@ -115,7 +115,7 @@ bool TextureReadGpu(FAutomationTestBase& test, ULiberaSpawnableComponent& effect
 {
     ULiberaGpuEffectRuntime* runtime = nullptr;
     TArray<UObject*> objects;
-    GetObjectsWithOuter(effect.GetOwner(), objects, false);
+    GetObjectsWithOuter(effect.GetOwner(), objects, EGetObjectsFlags::None);
     for (auto* object : objects)
         if (auto* candidate = Cast<ULiberaGpuEffectRuntime>(object); candidate && candidate->HasRuntimeState()) runtime = candidate;
     FString report;

@@ -211,7 +211,7 @@ public:
     void AddVolumePass(FRDGBuilder& graph, const FSceneView& view, FRDGTextureRef target, FIntRect rect,
         const TCHAR* profileName) const
     {
-        AddVolumePass(graph, FMatrix44f(view.ViewMatrices.GetTranslatedViewProjectionMatrix()),
+        AddVolumePass(graph, FMatrix44f(view.ViewMatrices.GetTranslatedWorldToClip()),
             view.ViewMatrices.GetPreViewTranslation(), view.ViewMatrices.GetViewOrigin(), view.GetFeatureLevel(),
             target, rect, profileName);
     }

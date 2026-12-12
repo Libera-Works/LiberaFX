@@ -414,6 +414,23 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
 
 };
 
+// The game thread publishes Selected and the render thread reads it. std::atomic_load/store on a shared_ptr are
+// deprecated in C++20 (the MSVC STL warns), and std::atomic<std::shared_ptr> is missing from libc++, so the free
+// functions stay behind these two helpers.
+inline auto LiberaLoadSelected(const FLiberaGpuState& state) -> std::shared_ptr<const FLiberaGpuSelectedFrame>
+{
+    PRAGMA_DISABLE_DEPRECATION_WARNINGS
+    return std::atomic_load(&state.Selected);
+    PRAGMA_ENABLE_DEPRECATION_WARNINGS
+}
+
+inline void LiberaStoreSelected(FLiberaGpuState& state, std::shared_ptr<const FLiberaGpuSelectedFrame> selected)
+{
+    PRAGMA_DISABLE_DEPRECATION_WARNINGS
+    std::atomic_store(&state.Selected, std::move(selected));
+    PRAGMA_ENABLE_DEPRECATION_WARNINGS
+}
+
 #if !UE_BUILD_SHIPPING
 bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemoryReadback& readback);
 #endif

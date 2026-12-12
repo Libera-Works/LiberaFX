@@ -35,7 +35,7 @@ auto ReadLiberaGpuSelectedDiagnostic(FRHICommandListImmediate& commands,
     graph.Execute();
     work->Fence = RHICreateGPUFence(TEXT("LiberaGpu.SelectedDiagnostic"));
     if (work->Fence) commands.WriteGPUFence(work->Fence);
-    commands.SubmitCommandsAndFlushGPU();
+    commands.SubmitAndBlockUntilGPUIdle();
     commands.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
     const auto deadline = FPlatformTime::Seconds() + 5.0;
     const auto complete = [&]()
@@ -83,7 +83,7 @@ static auto CompleteLiberaGpuSelected(FRHICommandListImmediate& commands,
     graph.Execute();
     work->Fence = RHICreateGPUFence(TEXT("LiberaGpu.SelectedProducerAndReadbacks"));
     if (work->Fence) commands.WriteGPUFence(work->Fence);
-    commands.SubmitCommandsAndFlushGPU();
+    commands.SubmitAndBlockUntilGPUIdle();
     commands.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
     const auto deadline = FPlatformTime::Seconds() + 5.0;
     const auto complete = [&]()
@@ -256,7 +256,7 @@ bool ULiberaGpuEffectRuntime::BeginSelectedVerification(bool lifecycleEvents,
         initial->Host = host;
         state->ParticleResources->VerificationHost = host;
         std::shared_ptr<const FLiberaGpuSelectedFrame> published = initial;
-        std::atomic_store(&state->Selected, std::move(published));
+        LiberaStoreSelected(*state, std::move(published));
         accepted = true;
     });
     FlushRenderingCommands(); // CPU queue drain only. Root selector remains zero.
@@ -281,7 +281,7 @@ static auto ClaimLiberaSelectedHost(const TSharedRef<FLiberaGpuState, ESPMode::T
     liberafx::gpu::VerificationEventCursor& cursor, liberafx::SpawnableHostEvent& event) -> liberafx::Result
 {
     check(IsInGameThread());
-    const auto selected = std::atomic_load(&state->Selected);
+    const auto selected = LiberaLoadSelected(*state);
     if (!selected || !selected->Host || !selected->Scope.isCurrent() ||
         !liberafx::gpu::captureGeneration(selected->Admission).isCurrent())
     {
@@ -294,7 +294,7 @@ static auto AcknowledgeLiberaSelectedHost(const TSharedRef<FLiberaGpuState, ESPM
     const liberafx::gpu::VerificationEventCursor& cursor) -> liberafx::Result
 {
     check(IsInGameThread());
-    const auto selected = std::atomic_load(&state->Selected);
+    const auto selected = LiberaLoadSelected(*state);
     if (!selected || !selected->Host || !selected->Scope.isCurrent() ||
         !liberafx::gpu::captureGeneration(selected->Admission).isCurrent())
     {
@@ -307,7 +307,7 @@ static auto CopyLiberaSelectedRibbon(const TSharedRef<FLiberaGpuState, ESPMode::
     liberafx::gpu::VerificationTopologyFrame::RibbonCopy& output) -> liberafx::Result
 {
     check(IsInGameThread());
-    const auto selected = std::atomic_load(&state->Selected);
+    const auto selected = LiberaLoadSelected(*state);
     if (!selected || !selected->Host || !selected->Topology || selected->Host->terminal() ||
         !selected->Host->isCurrent() || !selected->Scope.isCurrent() ||
         !liberafx::gpu::captureGeneration(selected->Admission).isCurrent())
@@ -328,7 +328,7 @@ void ULiberaGpuEffectRuntime::TickSelectedVerification(float deltaTime, float em
         return;
     }
     const auto state = State.ToSharedRef();
-    const auto source = std::atomic_load(&state->Selected);
+    const auto source = LiberaLoadSelected(*state);
     const auto inputs = liberafx::gpu::captureGeneration(state->SelectionInputs);
     const auto admission = source ? liberafx::gpu::captureGeneration(source->Admission) :
         liberafx::gpu::GenerationTicket{};
@@ -403,7 +403,7 @@ void ULiberaGpuEffectRuntime::TickSelectedVerification(float deltaTime, float em
     RejectNextSelectedForVerification = false;
     if (!completed || reject || State.Get() != &state.Get() || !bIsPlaying || !inputs.isCurrent() ||
         !admission.isCurrent() || !physical.isCurrent() ||
-        !source->Scope.isCurrent() || std::atomic_load(&state->Selected) != source || PendingBurst != burst ||
+        !source->Scope.isCurrent() || LiberaLoadSelected(*state) != source || PendingBurst != burst ||
         EmitterSeed != seed || (DynamicSpawnRate >= 0) != dynamicRate || EmitterTransform != emitter || EffectValues != effectValues ||
         (DynamicSpawnRate >= 0 ? DynamicSpawnRate : double(SpawnPerSecond)) != rate ||
         !Owner.IsValid() || (bCanonicalSimulation ? FVector3f::ZeroVector : FVector3f(Owner->GetActorLocation())) != position)
@@ -426,7 +426,7 @@ void ULiberaGpuEffectRuntime::TickSelectedVerification(float deltaTime, float em
     Elapsed = next->Elapsed; SpawnRemainder = next->Remainder;
     SpawnCursor = next->Cursor; FrameIndex = next->Frame; PendingBurst = next->PendingBurst;
     std::shared_ptr<const FLiberaGpuSelectedFrame> published = next;
-    std::atomic_store(&state->Selected, std::move(published)); // THE GT/RT commit point.
+    LiberaStoreSelected(*state, std::move(published)); // THE GT/RT commit point.
     source->Admission->close();
     source->Owner->RetirePhysical(); // Never closes the descendants' scope.
     const auto owner = next->Owner;

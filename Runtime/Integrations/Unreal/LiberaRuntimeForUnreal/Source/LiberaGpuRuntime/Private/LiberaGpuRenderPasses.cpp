@@ -151,8 +151,7 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
         return nullptr;
     }
     auto shaderMap = GetGlobalShaderMap(featureLevel);
-    RDG_EVENT_SCOPE(graph, "LiberaGpu.RenderGraph");
-    RDG_GPU_STAT_SCOPE(graph, LiberaFxGpuRenderGraph);
+    RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuRenderGraph, "LiberaGpu.RenderGraph");
     auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.RenderGraphProgram"), 16,
         step->RenderPacket.Num() / 16, step->RenderPacket.GetData(), step->RenderPacket.Num());
     auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, uint32(count) * registerCount),

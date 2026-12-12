@@ -284,7 +284,7 @@ namespace LiberaNativeRenderPrimitives
 // only where its occlusion state was definite (not in one-off scene captures).
 float LastDrawnTime(const FPrimitiveSceneInfoData& data)
 {
-    auto time = data.LastRenderTimeOnScreen;
+    const auto time = data.GetLastRenderTimeOnScreen();
     const auto* info = data.SceneProxy ? data.SceneProxy->GetPrimitiveSceneInfo() : nullptr;
     return info ? FMath::Max(time, info->LastRenderTime) : time;
 }

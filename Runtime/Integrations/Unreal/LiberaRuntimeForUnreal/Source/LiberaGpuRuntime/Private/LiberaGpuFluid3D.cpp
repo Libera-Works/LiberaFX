@@ -39,8 +39,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     const TArray<uint32>* worldFieldWords, FLiberaGpuFieldReadback* readback, FLiberaGpuFluidFieldReadback* fluidField)
 {
     using namespace liberafx::gpu;
-    RDG_EVENT_SCOPE(graph, "LiberaFluid3D");
-    RDG_GPU_STAT_SCOPE(graph, LiberaFxGpuFluid3D);
+    RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuFluid3D, "LiberaFluid3D");
     // The first step after Play: the pooled grids are cleared (a reused set holds the last play).
     const auto first = !Started;
     Started = true;

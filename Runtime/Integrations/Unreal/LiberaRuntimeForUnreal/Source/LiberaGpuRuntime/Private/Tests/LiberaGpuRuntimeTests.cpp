@@ -956,15 +956,15 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
         runtime->State && runtime->State->ScopeEpoch != resetScope);
     TestTrue(TEXT("Private static-white selection can begin on the fresh real adapter"), runtime->BeginSelectedVerification());
     const auto selectedState = runtime->State;
-    const auto bootstrap = std::atomic_load(&selectedState->Selected);
+    const auto bootstrap = LiberaLoadSelected(*selectedState);
     runtime->QueueBurst(1);
     runtime->RejectNextSelectedForVerification = true; // Abort AFTER real GPU completion, not a synthetic Ready receipt.
     runtime->Tick(0.125f, 0);
     TestTrue(TEXT("Completed GPU proposal abort preserves the selected CPU frame and pending burst"),
-        std::atomic_load(&selectedState->Selected) == bootstrap && runtime->GetSimulationTime() == 0 &&
+        LiberaLoadSelected(*selectedState) == bootstrap && runtime->GetSimulationTime() == 0 &&
         runtime->PendingBurst == 1 && runtime->FrameIndex == 0);
     runtime->Tick(0.125f, 0);
-    const auto committed = std::atomic_load(&selectedState->Selected);
+    const auto committed = LiberaLoadSelected(*selectedState);
     TestTrue(TEXT("GT commit publishes receipt/selector/clock/cursor/burst together"),
         committed && committed != bootstrap && committed->Selector == 5 && committed->Frame == 1 &&
         committed->Cursor == 1 && committed->Elapsed == 0.125 && runtime->GetSimulationTime() == 0.125 &&
@@ -1007,7 +1007,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
                 TRefCountPtr<IPooledRenderTarget> retainedTarget;
                 graph.QueueTextureExtraction(target, &retainedTarget);
                 graph.Execute();
-                commands.SubmitCommandsAndFlushGPU();
+                commands.SubmitAndBlockUntilGPUIdle();
                 commands.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
                 const auto lock = std::lock_guard<std::mutex>(committed->Owner->ConsumerMutex);
                 recordedConsumer = !committed->Owner->ConsumerFences.IsEmpty();
@@ -1015,7 +1015,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
         FlushRenderingCommands(); // Recording assertion only; not a pixel/GPU completion claim.
         TestTrue(TEXT("Actual selected raster records a tracked final-consumer GPU fence"), recordedConsumer);
         runtime->Tick(0.125f, 0);
-        const auto second = std::atomic_load(&selectedState->Selected);
+        const auto second = LiberaLoadSelected(*selectedState);
         TestTrue(TEXT("Next real generation revokes old admission without cancelling descendants"),
             second && second->Selector == 6 && second->Frame == 2 && second->Elapsed == 0.25 &&
             second->Host && second->Host->isCurrent() && second->Host->isPreparedFrom(committed->Host) &&
@@ -1024,7 +1024,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
         runtime->Pause();
         runtime->Tick(0.25f, 0);
         TestTrue(TEXT("Private pause cancels proposals, not the committed frame"),
-            second && std::atomic_load(&selectedState->Selected) == second && second->Scope.isCurrent() &&
+            second && LiberaLoadSelected(*selectedState) == second && second->Scope.isCurrent() &&
             runtime->GetSimulationTime() == 0.25);
         TestTrue(TEXT("Private resume retains the selected scope"), runtime->Play());
         TestFalse(TEXT("Unsupported material/input mutation is visible, not partially applied"),
@@ -1033,10 +1033,10 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
         runtime->RejectNextSelectedForVerification = true;
         runtime->TickSelectedVerification(0, 0, true);
         TestTrue(TEXT("Aborted REAL root force/GPU candidate preserves source and queued burst"),
-            std::atomic_load(&selectedState->Selected) == second && runtime->PendingBurst == 1 &&
+            LiberaLoadSelected(*selectedState) == second && runtime->PendingBurst == 1 &&
             second->Host->emissionOpen() && second->Host->pendingEvents() == 0);
         runtime->TickSelectedVerification(0, 0, true);
-        const auto terminal = std::atomic_load(&selectedState->Selected);
+        const auto terminal = LiberaLoadSelected(*selectedState);
         TestTrue(TEXT("Terminal cohort owns actual Host force event and zero-birth GPU receipt"),
             terminal && terminal != second && terminal->Host->terminal() && !terminal->Host->emissionOpen() &&
             terminal->Host->pendingEvents() == 1 && terminal->Receipt[5] == 0 &&
@@ -1058,7 +1058,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
             ClaimLiberaSelectedHost(selectedState.ToSharedRef(), cursor, event) == liberafx::Result::NotReady);
         runtime->Tick(0.125f, 0);
         TestTrue(TEXT("Terminal cohort cannot resume VM/GPU stepping after ACK"),
-            std::atomic_load(&selectedState->Selected) == terminal);
+            LiberaLoadSelected(*selectedState) == terminal);
         TestFalse(TEXT("Terminal diagnostic does not fabricate empty particles"), runtime->VerifyGpuSmoke(selectedReport));
         TestTrue(TEXT("Reset returns private selection to a fresh legacy scope"), runtime->ResetEffect());
         TestTrue(TEXT("Reset invalidates even duplicate old real-event ACK"),
@@ -1079,15 +1079,15 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
         if (runtime->Play() && runtime->BeginSelectedVerification(true))
         {
             const auto eventState = runtime->State;
-            const auto eventRoot = std::atomic_load(&eventState->Selected);
+            const auto eventRoot = LiberaLoadSelected(*eventState);
             runtime->QueueBurst(1);
             runtime->RejectNextSelectedForVerification = true;
             runtime->TickSelectedVerification(0.0078125f, 0, false, true);
             TestTrue(TEXT("Aborted actual normal event/GPU proposal preserves the source and input"),
-                std::atomic_load(&eventState->Selected) == eventRoot &&
+                LiberaLoadSelected(*eventState) == eventRoot &&
                 eventRoot->Host->pendingEvents() == 0 && runtime->PendingBurst == 1);
             runtime->TickSelectedVerification(0.0078125f, 0, false, true);
-            const auto spawned = std::atomic_load(&eventState->Selected);
+            const auto spawned = LiberaLoadSelected(*eventState);
             TestTrue(TEXT("Normal actual Spawn owns the same GPU lifecycle topology cohort"),
                 spawned && spawned != eventRoot && spawned->Topology &&
                 spawned->Topology->receipt() == spawned->Receipt && !spawned->Host->terminal() &&
@@ -1101,7 +1101,7 @@ bool FLiberaGpuDefaultEmitterRendererTest::RunTest(const FString& parameters)
                 progressEvent.kind == liberafx::SpawnableHostEventKind::Spawn);
             runtime->Tick(0.25f, 0);
             TestTrue(TEXT("Normal pending event blocks another VM/GPU frame"),
-                std::atomic_load(&eventState->Selected) == spawned);
+                LiberaLoadSelected(*eventState) == spawned);
             TestTrue(TEXT("ACK actual Spawn"), AcknowledgeLiberaSelectedHost(eventState.ToSharedRef(), eventCursor) ==
                 liberafx::Result::Ok);
             auto ribbon = liberafx::gpu::VerificationTopologyFrame::RibbonCopy{};

@@ -56,8 +56,7 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
     texture->Texture = white;
     material->GetExpressionCollection().AddExpression(texture);
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, texture);
-    auto needsRecompile = false;
-    material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+    material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
     material->PostEditChange();
 
     // topology-ops-restore T1: Spatial, Shortest Path, Neighbor Propagation, Sequential and a Merge (Spatial + Chain, filtered).

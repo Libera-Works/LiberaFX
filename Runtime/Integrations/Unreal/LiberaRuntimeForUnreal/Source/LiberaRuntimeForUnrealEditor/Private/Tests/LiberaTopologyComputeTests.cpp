@@ -54,8 +54,7 @@ bool FLiberaTopologyComputeTest::RunTest(const FString &)
     texture->Texture = white;
     material->GetExpressionCollection().AddExpression(texture);
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, texture);
-    auto needsRecompile = false;
-    material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+    material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
     material->PostEditChange();
 
     const TCHAR *names[] = {TEXT("trail"), TEXT("chain"), TEXT("spatial"), TEXT("shortest-path"), TEXT("propagation"),

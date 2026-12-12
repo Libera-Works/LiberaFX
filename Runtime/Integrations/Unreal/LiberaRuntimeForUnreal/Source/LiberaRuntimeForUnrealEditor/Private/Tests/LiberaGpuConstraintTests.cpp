@@ -99,7 +99,7 @@ bool FLiberaGpuConstraintTest::RunTest(const FString &)
         TestTrue(FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty());
         ULiberaGpuEffectRuntime *gpu = nullptr;
         TArray<UObject *> objects;
-        GetObjectsWithOuter(actor, objects, false);
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
         for (auto *object : objects)
         {
             if (auto *runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())

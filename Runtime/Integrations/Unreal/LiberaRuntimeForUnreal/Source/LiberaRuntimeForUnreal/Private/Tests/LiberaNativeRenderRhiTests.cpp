@@ -697,8 +697,7 @@ bool FLiberaGeneratedDrawConsumerRhiTest::RunTest(const FString& parameters)
     material->TwoSided = true;
     {
         // Direct Draw models are instanced primitives.
-        auto needsRecompile = false;
-        material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+        material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
     }
     auto* sample = NewObject<UMaterialExpressionTextureSampleParameter2D>(material);
     sample->ParameterName = TEXT("Texture");

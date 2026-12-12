@@ -38,8 +38,7 @@ bool FLiberaNativeRenderPrimitiveTest::RunTest(const FString&)
         return false;
     }
     material->SetShadingModel(MSM_Unlit);
-    auto needsRecompile = false;
-    material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+    material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
     auto materials = TArray<TObjectPtr<UMaterialInterface>>{material};
 
     {

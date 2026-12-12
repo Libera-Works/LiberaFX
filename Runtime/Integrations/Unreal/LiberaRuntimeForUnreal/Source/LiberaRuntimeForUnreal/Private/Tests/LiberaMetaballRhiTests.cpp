@@ -56,7 +56,7 @@ bool FLiberaMetaballRealRhiTest::RunTest(const FString&)
         }
         for (auto frame = 0; frame < 45; ++frame) StepFrame(*world, *component, 1.f / 60.f);
         auto objects = TArray<UObject*>{};
-        GetObjectsWithOuter(actor, objects, true);
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::IncludeNestedObjects);
         for (auto* object : objects)
         {
             if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object))

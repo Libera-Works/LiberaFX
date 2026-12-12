@@ -96,8 +96,7 @@ bool FLiberaGpuFieldReadbackTest::RunTest(const FString &)
     material->GetExpressionCollection().AddExpression(texture);
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, texture);
     material->GetEditorOnlyData()->Opacity.Connect(4, texture);
-    auto needsRecompile = false;
-    material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+    material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
     material->PostEditChange();
     auto *alphaMaterial = DuplicateObject<UMaterial>(material, GetTransientPackage());
     alphaMaterial->BlendMode = BLEND_Translucent;

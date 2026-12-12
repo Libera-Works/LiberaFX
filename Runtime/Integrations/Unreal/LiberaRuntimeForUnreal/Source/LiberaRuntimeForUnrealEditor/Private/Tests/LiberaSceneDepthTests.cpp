@@ -89,7 +89,7 @@ bool FLiberaSceneDepthTest::RunTest(const FString &)
     auto findGpu = [&]() -> ULiberaGpuEffectRuntime *
     {
         TArray<UObject *> objects;
-        GetObjectsWithOuter(actor, objects, false);
+        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
         for (auto *object : objects)
         {
             if (auto *runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())

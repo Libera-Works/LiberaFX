@@ -186,7 +186,7 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
     const auto shaderMap = GetGlobalShaderMap(View.GetFeatureLevel());
     const TShaderMapRef<FLiberaRenderTargetSpriteVS> vertexShader(shaderMap);
     const TShaderMapRef<FLiberaRenderTargetSpritePS> pixelShader(shaderMap);
-    const auto viewProjection = FMatrix44f(View.ViewMatrices.GetTranslatedViewProjectionMatrix());
+    const auto viewProjection = FMatrix44f(View.ViewMatrices.GetTranslatedWorldToClip());
     const auto preViewTranslation = View.ViewMatrices.GetPreViewTranslation();
     auto* white = GWhiteTexture->TextureRHI.GetReference();
     auto* black = GBlackTexture->TextureRHI.GetReference();

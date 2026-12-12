@@ -114,7 +114,7 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
             volumes.Reset();
             particles.Reset();
             auto objects = TArray<UObject*>{};
-            GetObjectsWithOuter(actor, objects, false);
+            GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
             for (auto* object : objects)
                 if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())
                     (runtime->IsFluid3D() ? volumes : particles).Add(runtime);

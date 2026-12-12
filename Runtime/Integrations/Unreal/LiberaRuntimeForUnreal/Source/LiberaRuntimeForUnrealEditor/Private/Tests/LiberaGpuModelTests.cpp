@@ -147,7 +147,7 @@ bool FLiberaGpuModelDrivenMaterialTest::RunTest(const FString& parameters)
     color->DefaultValue = FLinearColor::White;
     material->GetExpressionCollection().AddExpression(color);
     material->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
-    material->bUsedWithInstancedStaticMeshes = true;
+    material->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true);
     material->PostEditChange();
     auto actor = world->SpawnActor<ALiberaEffectActor>();
     auto component = actor->EffectComponent;

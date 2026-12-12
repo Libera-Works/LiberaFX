@@ -74,7 +74,7 @@ bool LiberaInspectCpuSpriteAlphaCandidate(UMaterialInterface* material, FString&
     if (!IsValid(base) || base->GetMaterial() != base || base->MaterialDomain != MD_Surface ||
         base->BlendMode != BLEND_Translucent || !base->IsTwoSided() ||
         !base->GetShadingModels().HasOnlyShadingModel(MSM_Unlit) ||
-        !base->bUsedWithInstancedStaticMeshes || base->bUseMaterialAttributes ||
+        !base->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes) || base->bUseMaterialAttributes ||
         !base->GetEditorOnlyData())
     {
         error = TEXT("Candidate requires a two-sided unlit translucent base material with instanced static mesh usage and ordinary inputs.");

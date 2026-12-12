@@ -339,8 +339,7 @@ UMaterialInterface* Default(bool additive, FString& error)
         auto* alpha = graph.Mask(texel, false, false, false, true);
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, additive ? graph.Multiply(rgb, alpha) : rgb);
         material->GetEditorOnlyData()->Opacity.Connect(0, alpha);
-        auto needsRecompile = false;
-        material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+        material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
         material->UpdateCachedExpressionData();
         material->PostEditChange();
         material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);

@@ -230,8 +230,7 @@ inline auto CreateCpuSpriteMaterial(UObject& outer, UTexture2D& texture) -> UMat
     material->BlendMode = BLEND_Translucent;
     material->SetShadingModel(MSM_Unlit);
     material->TwoSided = true;
-    auto needsRecompile = false;
-    material->SetMaterialUsage(needsRecompile, MATUSAGE_InstancedStaticMeshes);
+    material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
     auto* textureParameter = NewObject<UMaterialExpressionTextureSampleParameter2D>(material);
     textureParameter->ParameterName = TEXT("Texture");
     textureParameter->Texture = &texture;

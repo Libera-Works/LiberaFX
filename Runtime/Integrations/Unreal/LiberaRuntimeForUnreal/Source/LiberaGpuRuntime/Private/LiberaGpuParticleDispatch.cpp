@@ -229,8 +229,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         auto program = graph.RegisterExternalBuffer(Programs[step.Index]);
         auto dispatch = [&](uint32 start, uint32 count)
         {
-            RDG_EVENT_SCOPE(graph, "LiberaGpu.Simulate");
-            RDG_GPU_STAT_SCOPE(graph, LiberaFxGpuSimulate);
+            RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuSimulate, "LiberaGpu.Simulate");
             auto parameters = graph.AllocParameters<FLiberaGpuInterpreterCS::FParameters>();
             auto fieldMappings = TArray<FVector4f>{};
             fieldMappings.Init(FVector4f(0, 0, 0, 0), FLiberaGpuEffectValues::FieldMappingsRowCount);

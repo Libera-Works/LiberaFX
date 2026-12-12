@@ -31,7 +31,7 @@ class FLiberaRuntimeForUnrealEditorModule final : public IModuleInterface
 public:
     void StartupModule() override
     {
-        proceduralInit = FCoreDelegates::OnPostEngineInit.AddRaw(this,
+        proceduralInit = FCoreDelegates::GetOnPostEngineInit().AddRaw(this,
             &FLiberaRuntimeForUnrealEditorModule::InitializeProceduralMaterials);
         auto& assetTools = FModuleManager::LoadModuleChecked<FAssetToolsModule>("AssetTools").Get();
         auto category = assetTools.RegisterAdvancedAssetCategory("LiberaFX",
@@ -52,7 +52,7 @@ public:
     }
     void ShutdownModule() override
     {
-        FCoreDelegates::OnPostEngineInit.Remove(proceduralInit);
+        FCoreDelegates::GetOnPostEngineInit().Remove(proceduralInit);
         FReimportManager::Instance()->OnPreReimport().Remove(preDiagnosticReimport);
         FReimportManager::Instance()->OnPostReimport().Remove(postDiagnosticReimport);
         UToolMenus::UnregisterOwner(this);

@@ -133,7 +133,7 @@ bool FLiberaPointSetEngineMeshTest::RunTest(const FString &)
     TestTrue(FString::Printf(TEXT("GPU no error (%s)"), *gpu->LastError), gpu->LastError.IsEmpty());
     ULiberaGpuEffectRuntime *runtime = nullptr;
     TArray<UObject *> objects;
-    GetObjectsWithOuter(gpu->GetOwner(), objects, false);
+    GetObjectsWithOuter(gpu->GetOwner(), objects, EGetObjectsFlags::None);
     for (auto *object : objects)
         if (auto *candidate = Cast<ULiberaGpuEffectRuntime>(object); candidate && candidate->HasRuntimeState()) runtime = candidate;
     TArray<uint8> particles;
