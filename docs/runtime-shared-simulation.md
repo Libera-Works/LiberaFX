@@ -210,8 +210,8 @@ Acceptance and benchmark sources live in the development repository; the source
 SDK's default build does not bundle those test/benchmark executables.
 
 ```powershell
-liberafx_particle_host_benchmarks.exe CpuFountain-binary-1000.lfxp 32 600 --bulk
-liberafx_particle_host_benchmarks.exe CpuFountain-binary-1000.lfxp 32 600 --bulk --world-workers 4
+liberafx_particle_host_benchmarks.exe CpuFountain-aot-1000.lfxp 32 600 --bulk
+liberafx_particle_host_benchmarks.exe CpuFountain-aot-1000.lfxp 32 600 --bulk --world-workers 4
 ```
 
 Use the same fixture, hardware, backend and instance count when comparing.

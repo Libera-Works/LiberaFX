@@ -131,17 +131,6 @@ The CLI is not a Unity AssetDatabase, Unreal commandlet or Godot importer.
 Use your engine's build tooling after conversion. A fresh staging directory
 also prevents deleted or renamed effects from lingering in distribution.
 
-## Precompile CPU kernels in a package
-
-`optimize` rewrites an existing package with its supported CPU particle
-kernels precompiled. Input and output must be different `.lfxp` files (at most
-512 MiB); add `--force` to replace an existing output. Play the result only with
-the native runtime of the same release.
-
-```powershell
-.\LiberaFxConverter.exe optimize "C:\FX\Build\Spark.lfxp" "C:\FX\Optimized\Spark.lfxp"
-```
-
 ## Bake fields, SDFs, flow maps and point sets
 
 Use `bake` from the command line to generate baked `.lfxbake` data or Flow Map PNGs without opening the editor:

@@ -325,19 +325,47 @@ Tests compare **two different binaries**, unoptimized and ahead-of-time optimize
 with automatic batching both enabled and disabled. All particle snapshot bytes,
 IDs, timing, events, retirement/reuse, pause/slow and Stop must agree over 300
 frames. The release gate also checks that export reduces the binary while
-preserving the source graph and live-debug code. Existing compiled packages can also be optimized without the source project:
+preserving the source graph and live-debug code. The release gate compares the
+source-compiled optimized packages against the unoptimized interpreter.
 
-```powershell
-LiberaFxConverter optimize input.lfxp output.lfxp
-```
+The offline package optimizer (`LiberaFxConverter optimize`,
+`CpuParticleBinaryOptimizer`) was removed in #144 stage 4: the batch planner now
+fuses the same lifetime-colour chain when it loads an unoptimized stage, so a
+reference package and its optimized form run at the same speed in automatic mode
+(10,000 particles, one host, three runs: 0.22-0.25 and 0.21-0.25 ms). Only the interpreter still
+gains from the compile-time fusion.
 
-Input and output must be different files. Existing outputs require `--force`;
-writing uses a temporary file and an atomic move. The command traverses root
-and nested-template CPU payloads, leaves unknown/unsupported stages unchanged,
-and is idempotent. Raw non-package bytecode and resource manifests are not this
-command's input format. Use the matching updated native runtime for the output.
-The release gate compares both source-compiled and binary-rewritten optimized
-packages against the unoptimized interpreter.
+## Typed batch kernels and float storage (#144 stage 4)
+
+Particle values are stored in float (binary32) columns, the same values the
+typed VM computes with. `CpuParticleSnapshot` is 48 bytes: a u64 id, then float
+position, colour and size. A system allocates its columns and per-slot VMs as
+spawning needs them, in chunks of 64 slots up to its capacity, and never shrinks
+while it plays.
+
+The batch plan (`LbCpuParticleBatch.cpp`, kernels in
+`LbCpuParticleBatchKernels.cpp`) decodes a stage into steps over 32-particle
+columns, one column per value word:
+
+- every VM table operation, including the matrix and quaternion operations:
+  column loops for arithmetic, moves, broadcasts and conversions, and the
+  interpreter's reference function per particle for the rest;
+- Time, F-Curves, the particle attribute reads and the fused lifetime colour;
+- stateless custom Parameter nodes: `functionBatch` over the block when the
+  node has one (all Core arithmetic nodes do), otherwise `function` per
+  particle; the pure particle reads (custom channels, random shapes, emitter
+  deltas, Read Particle By ID, path and Point Set reads) per particle;
+- the Signal chain from the stage entry: the attribute setters and Particle Move
+  natively, Set Custom and the Location write through their callbacks.
+
+Stages with I/O, Logical nodes, Enum Select, phase or branch clocks, guards,
+neighbour or Field reads, or a Signal node reached twice stay on the interpreter. Every
+kernel does the interpreter's float operations in the same order, so batch and
+interpreter results are bit-identical; `liberafx_cpu_particle_batch_tests`
+compares full snapshots, timing and events over 300 frames for every CI
+fixture, `CpuMatrix`, the Particle Move Fountain and the shipped CpuFountain
+sample. A value error replays the block in the interpreter, which reports the
+first error in particle order.
 
 ## Smaller particle counts
 
@@ -450,8 +478,8 @@ comparisons. Raw local logs are in ignored `build/host-pool-benchmarks.log`.
 Build `liberafx_host_pool_benchmarks` and run:
 
 ```powershell
-liberafx_host_pool_benchmarks.exe CpuFountain-binary-100.lfxp 32 4 180
-liberafx_host_pool_benchmarks.exe CpuFountain-binary-100.lfxp 32 1 180 --fresh
+liberafx_host_pool_benchmarks.exe CpuFountain-aot-100.lfxp 32 4 180
+liberafx_host_pool_benchmarks.exe CpuFountain-aot-100.lfxp 32 1 180 --fresh
 ```
 
 Core tests count ordinary/aligned allocations across acquire and reset/return.

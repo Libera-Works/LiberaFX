@@ -46,7 +46,7 @@ The script does the following:
 |---|---|
 | `CpuFountain-<n>` | Reference compile (`OptimizeCpuParticleKernels = false`). Movement, gravity and lifetime colour fade. One burst of n particles; all stay alive. |
 | `CpuFountain-aot-<n>` | Distribution compile: the C# kernel peephole (lifetime colour into custom op `0x49`). This is the "AOT" path. There are no generated native kernels today. |
-| `CpuFountain-binary-<n>` | The reference package optimised offline by `CpuParticleBinaryOptimizer`. |
+| `CpuFountain-binary-<n>` | The reference package optimised offline by `CpuParticleBinaryOptimizer` (removed in stage 4). |
 | `CpuFountain-move-<n>` | The reference Fountain with the Particle Move signal command in place of Integrate Motion feeding the attribute card: the November graph shape (1,000 and 10,000 only). Written by `ParticleBenchmarkFixtures.MoveVariant`. See "Regression since November". |
 | `CpuMatrix-<n>` | New for #144. A matrix-heavy Update. Per particle it does: Transform (TRS from position and velocity), Matrix Multiply with a constant parent, Matrix Inverse, two Transform Points (to local and back), and Decompose (its scale multiplies the velocity). It sets position and velocity. Written by `ParticleBenchmarkFixtures.MatrixVariant`. |
 
@@ -676,7 +676,8 @@ Signals, branches and phases keep their current semantics but use the same opera
 **"AOT"**
 - The C# peephole optimizer (`OptimizeCpuKernel`) works on typed instructions.
 - `LifetimeColor` stays a fused op in the table.
-- `CpuParticleBinaryOptimizer` reads the new format. No native code generation is added in this issue.
+- `CpuParticleBinaryOptimizer` was removed in stage 4 instead: the batch planner fuses the same chain at load time, so an
+  unoptimized package runs as fast as an optimized one in automatic mode (Progress). No native code generation is added.
 
 ### Particle storage
 
@@ -865,3 +866,33 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     CpuMatrix 15.0 ms against 54.0 ms (41.5 ms quiet) before.
   - `liberafx_math_backend_benchmarks` still builds 96-byte version-2 records and fails to load; it already failed
     before #144 and needs a typed-bytecode fixture (stage 4).
+- 2026-12-12: stage 4 done.
+  - Storage: `ParticleStorage` columns are float (age and the real start time stay double until stage 5);
+    `LiberaCpuParticleSnapshot` / `CpuParticleSnapshot` are float, 48 bytes. Slots grow lazily in chunks of 64
+    (columns ×1.5, capped at the capacity), never shrink, and a steady state allocates nothing; per-slot VMs exist only
+    for stages that stay in the interpreter (`LbCpuParticleSlots.cpp`). Statistics `cpuBytes` counts columns, active
+    index table, slot VMs and batch scratch.
+  - Memory, 2000-capacity system (engine-fountain-sim-1k): 258,000 B per instance before at any particle count;
+    17,536 B created, 52,528 B at 333 live, 135,634 B at 1000 live. CpuFountain-10000: 13,600 B created, 823,600 B full.
+  - Batch planner (`LbCpuParticleBatch.cpp`, `LbCpuParticleBatchKernels.cpp`, `LbCpuParticleBatchPlan.h`): word → column
+    SSA over 32-particle blocks; every table operation with `batch` set (all pure ops, matrix ops included), Time,
+    Curve, the attribute reads, particle callbacks, custom calls (per particle, or `functionBatch` over the block; the
+    Core builtin math nodes have one), and the Signal commands 0x20-0x27 and 0x98 reached from Update/Spawn. The
+    lifetime-colour chain is fused in the planner. A fused Integrate Motion step was measured slower than the five
+    table kernels (0.24 against 0.18 ms, CpuFountain 10k) and not kept.
+  - Bit identity: the batch ctest compares automatic with interpreter for 300 frames (full state, IDs, events,
+    pause/slow, retirement, Stop) on every CI fixture plus CpuMatrix, CpuFountain-move and the engine-comparison
+    Fountain packages; all samples checked with `--any` agree as well.
+  - `CpuParticleBinaryOptimizer` and the converter's `optimize` command are removed: the planner fuses at load time, so
+    an unoptimized package runs at the AOT package's speed (CpuFountain 10k automatic, three runs: 0.22-0.25 ms
+    reference, 0.21-0.25 ms AOT). Fixtures `CpuFountain-binary-*` are gone; `CpuFountain-aot-*` stays.
+  - Fixed on the way: Particle Points captured the whole active-index table (stale slots of dead particles) instead
+    of the live particles; four past-asset summaries were re-recorded (CpuParticlePoints, CpuPointSetTopology,
+    CpuPointSetFieldTopology, FieldWebLines).
+  - Speed (1 host, 120 frames, 3 runs, machine busy): CpuFountain 10k automatic 0.19 ms (baseline 0.38 busy / 0.278
+    quiet), interpreter 8.4-9.8 ms; CpuFountain 1k automatic 0.018-0.026 ms; CpuFountain-move 10k 0.124-0.129 ms;
+    CpuMatrix 10k automatic 3.3-3.5 ms (batch path) against interpreter 16-18.5 ms. 8 hosts: CpuFountain 1k 0.20 ms,
+    CpuMatrix 1k 2.8 ms.
+  - Engines: Unity snapshot struct and Godot test hooks follow the float snapshot; Unreal needs only the two new
+    wrappers. None compiled or run.
+  - Still open: `liberafx_math_backend_benchmarks` (untyped records, see stage 3).

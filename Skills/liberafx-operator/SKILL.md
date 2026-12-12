@@ -837,8 +837,9 @@ Limits and costs (docs/site/limits-and-costs.md): `libera_limits` lists every
 limit with its class (temporary limit, feature not available yet, real
 constraint). `libera_statistics` (seconds, default 2) plays the open effect on
 the editor's native runtime and returns CPU time per frame, CPU particles,
-capacity and bytes per system, and every counter (drops, truncations, skips)
-with the limit that caused it. A compile error or warning that ends with
+capacity and bytes per system (bytes grow with the live particles in steps of
+64 up to the capacity and are kept while playing), and every counter (drops,
+truncations, skips) with the limit that caused it. A compile error or warning that ends with
 `[limit <id>: <class>]` names the same limit; explain the class to the user
 (temporary: split the work; not available yet: use another node or engine;
 real constraint: lower the work or raise the capacity or profile limit).

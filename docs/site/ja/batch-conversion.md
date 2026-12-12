@@ -121,16 +121,6 @@ if ($LASTEXITCODE -ne 0) {
 代行する CLI ではないため、エンジン側のビルドツールは変換後に実行します。
 新しい staging を使うことで、削除・改名済みエフェクトの古い出力が残る事故も防げます。
 
-## パッケージの CPU カーネルを事前コンパイルする
-
-`optimize` は、既存のパッケージを、対応する CPU パーティクルのカーネルを事前コンパイルした形で
-書き出します。入力と出力は別の `.lfxp`（最大 512 MiB）にし、既存の出力を置き換えるときは
-`--force` を付けます。結果は同じリリースのネイティブランタイムで再生してください。
-
-```powershell
-.\LiberaFxConverter.exe optimize "C:\FX\Build\Spark.lfxp" "C:\FX\Optimized\Spark.lfxp"
-```
-
 ## Field・SDF・Flow Map・Point Set を CLI でベイクする
 
 エディターを開かずに、CLI の `bake` コマンドで `.lfxbake` や Flow Map 用 PNG を書き出せます。
