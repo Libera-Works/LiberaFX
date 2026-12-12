@@ -212,6 +212,28 @@ public sealed partial class GraphWorkspaceViewModel
         var localization = LiberaFx.Services.Settings.LocalizationService.Shared;
         if (IsLocalFieldOverview)
             Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("Layers.LocalField"), 0, Models.Appearance.EditorIcon.Group, IsLocalField: true));
+        else if (IsLocalFieldLayer && _graphPath.Count > 0)
+        {
+            Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("Layers.LocalField"), 0, Models.Appearance.EditorIcon.Group, IsLocalField: true));
+            var scopeName = _graphPath.Count == 1
+                ? localization.Get("LocalField.RootScope")
+                : null;
+            if (scopeName is not null)
+            {
+                Breadcrumbs.Add(new GraphBreadcrumb(scopeName, _graphPath.Count, Models.Appearance.EditorIcon.Group, IsLayer: true));
+            }
+            else
+            {
+                var scopeGraph = _rootSnapshot;
+                for (var depth = 0; depth < _graphPath.Count - 1; ++depth)
+                {
+                    var node = scopeGraph.Nodes.First(item => item.Id == _graphPath[depth]);
+                    Breadcrumbs.Add(new GraphBreadcrumb(node.Name, depth + 1, Models.Appearance.EditorIcon.Play));
+                    scopeGraph = node.ChildGraph!;
+                }
+            }
+            return;
+        }
         else if (IsDrawOrderOverview)
             Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("DrawOrder.Title"), 0, Models.Appearance.EditorIcon.Group, IsDrawOrder: true));
         else if (!IsRootOverview && (_graphPath.Count == 0 || _rootSnapshot.Nodes.FirstOrDefault(node => node.Id == _graphPath[0]) is not { } first ||

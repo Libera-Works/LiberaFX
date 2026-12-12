@@ -161,6 +161,7 @@ public sealed class LocalFieldView : UserControl
         if (kinds.Length == 0) graphBody.Children.Add(Muted(text.Get("LocalField.KindsHint")));
         var edit = new Button { Name = "EditLocalFieldGraph_" + scope.Id.ToString("N"), Content = text.Get("Layers.EditGraph"),
             Margin = new Thickness(0, 4, 0, 0), IsEnabled = !graph.IsReadOnly || scope.Container is not null };
+        edit.Classes.Add("editor-action");
         var graphScope = scope;
         edit.Click += (_, _) => graph.RunAuthoringAction(() => graph.EnterLocalFieldGraph(graphScope.GraphPath));
         graphBody.Children.Add(edit);
@@ -191,11 +192,12 @@ public sealed class LocalFieldView : UserControl
             };
             column.Children.Add(card);
         }
-        var actions = new WrapPanel { Orientation = Orientation.Horizontal };
+        var actions = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
         actions.Children.Add(AddButton("LocalField.AddFluid2D", scope, volume: false));
         actions.Children.Add(AddButton("LocalField.AddFluid3D", scope, volume: true));
         var addFlowMap = new Button { Name = "AddFlowMap_" + (scope.GroupId ?? Guid.Empty).ToString("N"), Content = text.Get("LocalField.AddFlowMap"),
             Margin = new Thickness(0, 0, 6, 6), IsEnabled = !graph.IsReadOnly };
+        addFlowMap.Classes.Add("editor-action");
         var flowTarget = scope;
         addFlowMap.Click += (_, _) => graph.RunAuthoringAction(() => graph.AddLocalFieldFlowMap(flowTarget.GraphPath));
         actions.Children.Add(addFlowMap);
@@ -205,6 +207,7 @@ public sealed class LocalFieldView : UserControl
         Button AddButton(string key, LocalFieldScope target, bool volume)
         {
             var button = new Button { Content = text.Get(key), Margin = new Thickness(0, 0, 6, 6), IsEnabled = !graph.IsReadOnly };
+            button.Classes.Add("editor-action");
             button.Click += (_, _) => graph.RunAuthoringAction(() => graph.AddLocalFieldFluid(target.GraphPath, volume));
             return button;
         }

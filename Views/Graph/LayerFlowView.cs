@@ -32,9 +32,12 @@ public sealed partial class LayerFlowView : UserControl
     private const double Margin0 = 40;
 
     private readonly Canvas _canvas = new() { Background = Brushes.Transparent };
+    private readonly ScrollViewer _scroller;
     private readonly TextBlock _title = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 8) };
     private readonly Dictionary<Guid, Point> _positions = [];
+    private double _contentWidth;
+    private double _contentHeight;
     private GraphWorkspaceViewModel? _graph;
     private bool _attached;
     private GraphNodeViewModel? _wireSource;
@@ -52,18 +55,20 @@ public sealed partial class LayerFlowView : UserControl
         toolbar.Children.Add(_title);
         _title.Classes.Add("flow-title");
         _hint.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
-        var scroller = new ScrollViewer
+        _scroller = new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Background = Brushes.Transparent,
             Content = _canvas
         };
+        _scroller.SizeChanged += (_, _) => UpdateCanvasSize();
         var root = new DockPanel();
         DockPanel.SetDock(toolbar, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(_hint, Avalonia.Controls.Dock.Top);
         root.Children.Add(toolbar);
         root.Children.Add(_hint);
-        root.Children.Add(scroller);
+        root.Children.Add(_scroller);
         Content = root;
         this.Bind(BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectWindowBackgroundBrush"));
         Focusable = true;
@@ -210,10 +215,9 @@ public sealed partial class LayerFlowView : UserControl
         var snapshot = graph.IsAttributeLayer ? graph.CreateCurrentSnapshot() : null;
         foreach (var (id, point) in Layout(graph.Nodes, graph.Connections, graph.IsAttributeLayer ? AttributeRowSpacing : RowSpacing))
             _positions[id] = point;
-        var width = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.X) + CardWidth + Margin0;
-        var height = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.Y) + CardHeight + Margin0;
-        _canvas.Width = Math.Max(width, 600);
-        _canvas.Height = Math.Max(height, 400);
+        _contentWidth = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.X) + CardWidth + Margin0;
+        _contentHeight = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.Y) + CardHeight + Margin0;
+        UpdateCanvasSize();
 
         foreach (var edge in graph.Connections)
         {
@@ -242,6 +246,12 @@ public sealed partial class LayerFlowView : UserControl
             Canvas.SetTop(empty, Margin0);
             _canvas.Children.Add(empty);
         }
+    }
+
+    private void UpdateCanvasSize()
+    {
+        _canvas.Width = Math.Max(_contentWidth, Math.Max(600, _scroller.Bounds.Width));
+        _canvas.Height = Math.Max(_contentHeight, Math.Max(400, _scroller.Bounds.Height));
     }
 
     private static Path WirePath(Point start, Point end, IBrush brush, double thickness)
@@ -404,9 +414,24 @@ public sealed partial class LayerFlowView : UserControl
         var (from, to) = fromInput ? (other, source) : (source, other);
         graph.RunAuthoringAction(() =>
         {
-            if (!graph.TryConnectNodes(from, to, out var error, replaceExisting: true))
+            if (!TryConnectFlow(graph, from, to, out var error, replaceExisting: true))
                 graph.ReportStatus(error ?? LocalizationService.Shared.Get("Layers.FlowCannotConnect"));
         });
+    }
+
+    private static bool TryConnectFlow(GraphWorkspaceViewModel graph, GraphNodeViewModel from, GraphNodeViewModel to, out string? error, bool replaceExisting)
+    {
+        var sourcePortId = from.Definition.OutputPorts?.FirstOrDefault()?.Id;
+        var sourceType = from.Definition.GetOutputPortType(sourcePortId);
+        string? targetPortId = null;
+        if (to.Definition.InputPorts is { Count: > 0 } inPorts)
+        {
+            var compatible = inPorts.Where(p => string.Equals(p.PortType, sourceType, StringComparison.Ordinal)).ToArray();
+            var candidates = compatible.Length > 0 ? compatible : inPorts.ToArray();
+            targetPortId = candidates.FirstOrDefault(p => !graph.Connections.Any(c => c.Target == to && c.TargetPortId == p.Id))?.Id
+                ?? candidates[0].Id;
+        }
+        return graph.TryConnectNodes(from, to, out error, targetPortId: targetPortId, sourcePortId: sourcePortId, replaceExisting: replaceExisting);
     }
 
     // A wire is boxed when any point along its curve is inside the box.
@@ -463,7 +488,13 @@ public sealed partial class LayerFlowView : UserControl
         var layer = graph.CurrentLayer;
         var editable = !graph.IsReadOnly;
         var add = new MenuItem { Header = text.Get("Layers.Context.AddNode"), IsEnabled = editable };
-        foreach (var definition in graph.AvailableNodeDefinitions.Where(item => GraphLayers.Allows(item, layer) && item.Kind != GraphNodeKind.GraphGroup))
+        foreach (var definition in graph.AvailableNodeDefinitions.Where(item =>
+                     GraphLayers.Allows(item, layer) &&
+                     item.Kind != GraphNodeKind.GraphGroup &&
+                     item.Kind != GraphNodeKind.Comment &&
+                     item.Kind.Value is not ("Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage") &&
+                     !GroupBoundarySchema.IsInput(item.Kind) &&
+                     !GroupBoundarySchema.IsOutput(item.Kind)))
         {
             var label = string.IsNullOrEmpty(definition.DisplayNameKey) ? definition.Name : text.Get(definition.DisplayNameKey);
             var item = new MenuItem { Header = label };
@@ -477,7 +508,7 @@ public sealed partial class LayerFlowView : UserControl
                 var x = graph.Nodes.Count == 0 ? 0 : graph.Nodes.Max(node => node.X) + 240;
                 var node = graph.CreateNode(captured.Kind, x, at.Y);
                 if (parent is not null && parent != node && HasOutput(parent) && node.Definition.InputPorts is { Count: > 0 })
-                    graph.TryConnectNodes(parent, node, out _);
+                    TryConnectFlow(graph, parent, node, out _, replaceExisting: false);
                 graph.SelectNode(node);
             });
             add.Items.Add(item);
