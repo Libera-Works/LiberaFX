@@ -254,6 +254,15 @@ void verifyCpuRetention(const std::string& path)
     duplicatePackage.autoDestroyWhenIdle = false;
     auto descriptors = registry();
     auto comparisonHost = std::unique_ptr<SpawnableHost>{};
+    // The template's system counts its emission on a node of the template graph (Emission lowering), which the
+    // root graph lacks: the root copy drops that source and emits the fixture's burst of three directly (first
+    // system: version, count, id, capacity, seed, queue, rate, burst, warmup, then the emission source id).
+    constexpr auto kLbBurstOffset = std::size_t{8 + 16 + 4 + 4 + 4 + 8};
+    constexpr auto kLbEmissionSourceOffset = kLbBurstOffset + 4 + 8;
+    require(duplicatePackage.cpuPrograms.size() > kLbEmissionSourceOffset + 16, "Parent CPU system is truncated.");
+    const auto burst = std::uint32_t{3};
+    std::memcpy(duplicatePackage.cpuPrograms.data() + kLbBurstOffset, &burst, sizeof(burst));
+    std::fill_n(duplicatePackage.cpuPrograms.begin() + kLbEmissionSourceOffset, 16, std::uint8_t{});
     require(SpawnableHost::create(std::move(duplicatePackage), {}, descriptors.data(), descriptors.size(),
                                   comparisonHost) == Result::Ok &&
                 comparisonHost->advance(0, 0) == Result::Ok, "Could not create root/child identity comparison.");
