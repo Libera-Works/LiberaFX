@@ -65,6 +65,37 @@ auto validWord(bool valid) noexcept -> float
     return valid ? 1.0f : 0.0f;
 }
 
+// Moves keep the exact bits (Int32 words travel in float storage).
+void copyWords(const float* source, float* target, std::size_t count) noexcept
+{
+    std::memcpy(target, source, count * sizeof(float));
+}
+
+// Mask: in[1] holds the channel index (0..3) of each output lane; anything else is an error.
+auto mask(const float* const* in, float* out, unsigned width) noexcept -> bool
+{
+    for (auto lane = 0u; lane < width; ++lane)
+    {
+        const auto channel = in[1][lane];
+        if (!(channel == 0.0f || channel == 1.0f || channel == 2.0f || channel == 3.0f)) return false;
+        out[lane] = in[0][static_cast<unsigned>(channel)];
+    }
+    return true;
+}
+
+// Matrix Axes: the columns of the linear part and the translation column (zero for 3x3).
+void axes(const float* matrix, unsigned stride, bool translation, float* out) noexcept
+{
+    for (auto column = 0u; column < 4; ++column)
+    {
+        for (auto row = 0u; row < 3; ++row)
+        {
+            out[column * 4 + row] = column < 3 || translation ? matrix[row * stride + column] : 0.0f;
+        }
+        if (column < 3) out[column * 4 + 3] = 0.0f;
+    }
+}
+
 void storeDecomposed(float* out, const typed::LbDecomposed& value, bool valid) noexcept
 {
     store(out, value.position);
@@ -253,7 +284,62 @@ auto evaluate(LbVmOp op, const float* const* in, float* out) noexcept -> bool
     case LbVmOp::Atan2: out[0] = det::atan2(in[0][0], in[1][0]); return true;
     case LbVmOp::Pow: out[0] = det::pow(in[0][0], in[1][0]); return true;
     case LbVmOp::Hypot: out[0] = det::hypot(in[0][0], in[1][0]); return true;
+    case LbVmOp::MoveF1: copyWords(in[0], out, 1); return true;
+    case LbVmOp::MoveF2: copyWords(in[0], out, 2); return true;
+    case LbVmOp::MoveF3: copyWords(in[0], out, 3); return true;
+    case LbVmOp::MoveF4: copyWords(in[0], out, 4); return true;
+    case LbVmOp::MoveI32: copyWords(in[0], out, 1); return true;
+    case LbVmOp::MoveM33: copyWords(in[0], out, 9); return true;
+    case LbVmOp::MoveM34: copyWords(in[0], out, 12); return true;
+    case LbVmOp::MoveM44: copyWords(in[0], out, 16); return true;
+    case LbVmOp::BroadcastF2: out[0] = out[1] = in[0][0]; return true;
+    case LbVmOp::BroadcastF3: out[0] = out[1] = out[2] = in[0][0]; return true;
+    case LbVmOp::BroadcastF4: out[0] = out[1] = out[2] = out[3] = in[0][0]; return true;
+    case LbVmOp::ExtendF2F3: copyWords(in[0], out, 2); out[2] = in[1][0]; return true;
+    case LbVmOp::ExtendF2F4: copyWords(in[0], out, 2); out[2] = out[3] = in[1][0]; return true;
+    case LbVmOp::ExtendF3F4: copyWords(in[0], out, 3); out[3] = in[1][0]; return true;
+    case LbVmOp::TruncateF3F2: copyWords(in[0], out, 2); return true;
+    case LbVmOp::TruncateF4F2: copyWords(in[0], out, 2); return true;
+    case LbVmOp::TruncateF4F3: copyWords(in[0], out, 3); return true;
+    case LbVmOp::MaskF2: return mask(in, out, 2);
+    case LbVmOp::MaskF3: return mask(in, out, 3);
+    case LbVmOp::MaskF4: return mask(in, out, 4);
+    case LbVmOp::FloatToInt32:
+    {
+        const auto value = in[0][0];
+        if (!(value == value) || value >= 2147483648.0f || value < -2147483648.0f) return false;
+        out[0] = int32ToWord(static_cast<std::int32_t>(value));
+        return true;
+    }
+    case LbVmOp::Int32ToFloat: out[0] = static_cast<float>(wordToInt32(in[0][0])); return true;
+    case LbVmOp::ComposeMatrixM33:
+        for (auto row = 0u; row < 3; ++row) copyWords(in[row], out + row * 3, 3);
+        return true;
+    case LbVmOp::ComposeMatrixM34:
+        for (auto row = 0u; row < 3; ++row) copyWords(in[row], out + row * 4, 4);
+        return true;
+    case LbVmOp::ComposeMatrixM44:
+        for (auto row = 0u; row < 4; ++row) copyWords(in[row], out + row * 4, 4);
+        return true;
+    case LbVmOp::MatrixRowsM33:
+        for (auto row = 0u; row < 3; ++row)
+        {
+            copyWords(in[0] + row * 3, out + row * 4, 3);
+            out[row * 4 + 3] = 0.0f;
+        }
+        out[12] = out[13] = out[14] = 0.0f;
+        out[15] = 1.0f;
+        return true;
+    case LbVmOp::MatrixAxesM33: axes(in[0], 3, false, out); return true;
+    case LbVmOp::MatrixAxesM34: axes(in[0], 4, true, out); return true;
+    case LbVmOp::MatrixAxesM44: axes(in[0], 4, true, out); return true;
+    case LbVmOp::TransformPointM33:
+    case LbVmOp::TransformDirectionM33:
+        store(out, typed::transform(load<9>(in[0]), load<3>(in[1])));
+        out[3] = op == LbVmOp::TransformPointM33 ? 1.0f : 0.0f;
+        return true;
     case LbVmOp::None: break;
+    default: break;
     }
     return false;
 }

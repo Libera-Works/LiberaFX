@@ -19,7 +19,7 @@ namespace math_determinism_detail
 // Recorded on Windows x64 (MSVC 19.52, /fp:precise) when the library was written, 2026-12-12. Change them only
 // together with a deliberate change of a formula, and say so in the commit.
 constexpr std::uint64_t goldenFunctions = 0x729edef3d4759c88ull;
-constexpr std::uint64_t goldenOperations = 0x88b4a26ad09b5b50ull;
+constexpr std::uint64_t goldenOperations = 0xf8f9a8551fa4c625ull;
 constexpr auto functionSamples = 4096u;
 constexpr auto operationSamples = 256u;
 constexpr auto fnvOffset = 14695981039346656037ull;

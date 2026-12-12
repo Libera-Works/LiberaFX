@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Write Runtime/include/liberafx/LbVmOperations.generated.h from Assets/Vm/Operations.json (#144).
+"""Write the VM operation tables from Assets/Vm/Operations.json (#144): the C++ header
+Runtime/include/liberafx/LbVmOperations.generated.h and the C# table Services/Compilation/VmOperations.generated.cs.
 
 The VM opcode is (operation, types): the compiler picks one from the resolved port types and the runtime dispatches on
 it with no per-lane loop. docs/design/vm-typed-values.md, "Opcode x type specialisation". Run after editing
@@ -13,6 +14,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Assets" / "Vm" / "Operations.json"
 TARGET = ROOT / "Runtime" / "include" / "liberafx" / "LbVmOperations.generated.h"
+CSHARP_TARGET = ROOT / "Services" / "Compilation" / "VmOperations.generated.cs"
 MAX_INPUTS = 4
 MAX_OUTPUTS = 4
 SIGNATURE = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s*:\s*([A-Z0-9, ]+?)\s*->\s*(.+?)\s*$")
@@ -59,12 +61,17 @@ def parse(data):
                 "inputWords": sum(types[suffix]["words"] for suffix in inputs),
                 "batch": group.get("batch", True),
             })
-    return data["types"], operations
+    system = [entry["id"] for entry in data.get("system", [])]
+    for op_id in system:
+        if op_id in seen:
+            raise SystemExit(f"duplicate operation id {op_id}")
+        seen.add(op_id)
+    return data["types"], operations, system
 
 
 def render() -> str:
     data = json.loads(SOURCE.read_text(encoding="utf-8"))
-    types, operations = parse(data)
+    types, operations, system = parse(data)
     type_names = {entry["suffix"]: entry["name"] for entry in types}
     lines = [
         "// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
@@ -86,8 +93,13 @@ def render() -> str:
               "", "enum class LbVmOp : std::uint16_t {", "    None = 0,"]
     for index, operation in enumerate(operations, start=1):
         lines.append(f"    {operation['id']} = {index},")
+    for index, op_id in enumerate(system, start=len(operations) + 1):
+        lines.append(f"    {op_id} = {index},")
     lines += ["};", "",
+              "// Table operations are 1 .. kLbVmOpCount - 1; the system instructions (Runtime/BYTECODE.md) follow them.",
               f"inline constexpr std::uint16_t kLbVmOpCount = {len(operations) + 1};",
+              f"inline constexpr std::uint16_t kLbVmFirstSystemOp = {len(operations) + 1};",
+              f"inline constexpr std::uint16_t kLbVmOpLimit = {len(operations) + len(system) + 1};",
               f"inline constexpr std::uint8_t kLbVmMaxInputs = {MAX_INPUTS};",
               f"inline constexpr std::uint8_t kLbVmMaxOutputs = {MAX_OUTPUTS};",
               "",
@@ -127,15 +139,68 @@ def render() -> str:
     return "\n".join(lines)
 
 
+def render_csharp() -> str:
+    data = json.loads(SOURCE.read_text(encoding="utf-8"))
+    types, operations, system = parse(data)
+    type_names = {entry["suffix"]: entry["name"] for entry in types}
+    lines = [
+        "// Generated from Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT.",
+        "namespace LiberaFx.Services.Compilation;",
+        "",
+        "/// <summary>VM value types, numbered as in the C++ LbVmType and the custom node ABI.</summary>",
+        "public enum VmType : byte",
+        "{",
+        "    None = 0,",
+    ]
+    for index, entry in enumerate(types, start=1):
+        lines.append(f"    {entry['name']} = {index},")
+    lines += ["}", "", "/// <summary>VM opcodes: the table operations, then the system instructions (Runtime/BYTECODE.md).</summary>",
+              "public enum VmOp : ushort", "{", "    None = 0,"]
+    for index, operation in enumerate(operations, start=1):
+        lines.append(f"    {operation['id']} = {index},")
+    for index, op_id in enumerate(system, start=len(operations) + 1):
+        lines.append(f"    {op_id} = {index},")
+    lines += ["}", "",
+              "public readonly record struct VmOperationInfo(string Id, string Operation, VmType[] Inputs, VmType[] Outputs,",
+              "    int[] OutputOffsets, string[] OutputNames, int ResultWords, bool Batch);",
+              "",
+              "public static class VmOperations",
+              "{",
+              f"    public const ushort FirstSystemOp = {len(operations) + 1};",
+              "    public static readonly int[] TypeWords = [0, " + ", ".join(str(entry["words"]) for entry in types) + "];",
+              "",
+              "    /// <summary>Indexed by <see cref=\"VmOp\"/>; only the table operations (1 .. FirstSystemOp - 1).</summary>",
+              "    public static readonly VmOperationInfo[] Table =",
+              "    [",
+              '        new("None", "", [], [], [], [], 0, false),']
+
+    def types_of(suffixes):
+        return "[" + ", ".join(f"VmType.{type_names[suffix]}" for suffix in suffixes) + "]"
+
+    for operation in operations:
+        outputs = [suffix for _, suffix in operation["outputs"]]
+        names = "[" + ", ".join(f'"{name}"' for name, _ in operation["outputs"]) + "]"
+        offsets = "[" + ", ".join(str(offset) for offset in operation["offsets"]) + "]"
+        lines.append(
+            f'        new("{operation["id"]}", "{operation["operation"]}", {types_of(operation["inputs"])}, '
+            f'{types_of(outputs)}, {offsets}, {names}, {operation["resultWords"]}, '
+            f'{"true" if operation["batch"] else "false"}),')
+    lines += ["    ];", "}", ""]
+    return "\n".join(lines)
+
+
 def main() -> int:
-    content = render()
+    outputs = [(TARGET, render()), (CSHARP_TARGET, render_csharp())]
     if "--check" in sys.argv:
-        current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
-        if current.replace("\r\n", "\n") != content:
-            print(f"{TARGET} is out of date: run python Tools/Write-VmOperations.py", file=sys.stderr)
-            return 1
-        return 0
-    TARGET.write_text(content, encoding="utf-8", newline="\n")
+        stale = False
+        for target, content in outputs:
+            current = target.read_text(encoding="utf-8") if target.exists() else ""
+            if current.replace("\r\n", "\n") != content:
+                print(f"{target} is out of date: run python Tools/Write-VmOperations.py", file=sys.stderr)
+                stale = True
+        return 1 if stale else 0
+    for target, content in outputs:
+        target.write_text(content, encoding="utf-8", newline="\n")
     return 0
 
 
