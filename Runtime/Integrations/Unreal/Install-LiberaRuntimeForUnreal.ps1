@@ -211,26 +211,9 @@ try {
         'LbInstanceSession.cpp',
         'LbPhasePrimitives.cpp'
     )
-    $excludedInteropSources = @(
-        'LbInteropCoordinates.cpp',
-        'LbInterop.cpp',
-        'LbInteropInstance.cpp',
-        'LbInteropEffectLifecycle.cpp',
-        'LbInteropGameIo.cpp',
-        'LbInteropSprite.cpp',
-        'LbInteropGeneratorPool.cpp',
-        'LbInteropSpawnableHost.cpp',
-        'LbInteropSpawnableHostPool.cpp',
-        'LbInteropEffectWorld.cpp',
-        'LbInteropSession.cpp',
-        'LbInteropPointSetCurve.cpp',
-        'LbInteropMetaball.cpp',
-        'LbInteropPostProcess.cpp',
-        'LbInteropRuntimeProfile.cpp',
-        'LbInteropDrawVisibility.cpp',
-        'LbInteropParticleFields.cpp',
-        'LbInteropGpuPointSets.cpp'
-    )
+    # Core's C ABI (LbInterop*.cpp in Core/) is for the native DLL: the Unreal module calls Core directly and
+    # compiles none of it, as the development build's wrappers do. A pattern, so a new interop file needs no entry.
+    $excludedInteropPattern = 'LbInterop*.cpp'
     $sourcesWithHandwrittenWrappers = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $modulePrivate = Join-Path $stage 'Source\LiberaRuntimeCore\Private'
     foreach ($wrapper in Get-ChildItem -LiteralPath $modulePrivate -Filter '*.cpp' -File -Recurse) {
@@ -244,7 +227,7 @@ try {
         }
     }
     foreach ($file in Get-ChildItem -LiteralPath (Join-Path $coreRoot 'Core') -Filter '*.cpp' -File -Recurse) {
-        if (($file.Name -in $moduleIncludedSources -or $file.Name -in $excludedInteropSources) -and
+        if (($file.Name -in $moduleIncludedSources -or $file.Name -like $excludedInteropPattern) -and
             $file.DirectoryName -eq (Join-Path $coreRoot 'Core'))
         {
             continue
