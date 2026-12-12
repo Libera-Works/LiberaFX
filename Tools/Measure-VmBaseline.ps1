@@ -7,7 +7,6 @@ Builds the smoke-test project and the native benchmarks in Release, writes fresh
 (--particle-benchmark-fixtures), then runs liberafx_particle_host_benchmarks over:
   CpuFountain-<n>         reference compile (no kernel optimisation)
   CpuFountain-aot-<n>     distribution compile (C# kernel optimisation, "AOT")
-  CpuFountain-binary-<n>  reference package optimised offline by CpuParticleBinaryOptimizer
   CpuFountain-move-<n>    the same Fountain with Particle Move instead of Integrate Motion (the 2026-11 graph shape)
   CpuMatrix-<n>           matrix-heavy Update (TRS build, multiply, inverse, two point transforms, decompose)
 each with automatic execution (batch plan where eligible) and --interpreter, for 1/8/32 hosts, and
@@ -38,9 +37,9 @@ $particleExe = Join-Path $build 'Release/liberafx_particle_host_benchmarks.exe'
 $mathExe = Join-Path $build 'Release/liberafx_math_backend_benchmarks.exe'
 
 $rows = [System.Collections.Generic.List[string]]::new()
-$rows.Add('fixture,particles,hosts,mode,repeat,simulation_mean_ms,simulation_p95_ms,initial_spawn_ms,checksum')
+$rows.Add('fixture,particles,hosts,mode,repeat,simulation_mean_ms,simulation_p95_ms,initial_spawn_ms,checksum,cpu_bytes_created,cpu_bytes_spawned')
 foreach ($count in $Counts) {
-    foreach ($kind in 'CpuFountain-', 'CpuFountain-aot-', 'CpuFountain-binary-', 'CpuFountain-move-', 'CpuMatrix-') {
+    foreach ($kind in 'CpuFountain-', 'CpuFountain-aot-', 'CpuFountain-move-', 'CpuMatrix-') {
         $package = Join-Path $fixtures "$kind$count.lfxp"
         if (-not (Test-Path $package)) { continue }
         foreach ($hostCount in $Hosts) {
@@ -54,7 +53,8 @@ foreach ($count in $Counts) {
                     $meta = $output | Where-Object { $_ -like '# create_all_ms=*' }
                     $spawn = [regex]::Match($meta, 'initial_spawn_all_ms=([^,]+)').Groups[1].Value
                     $checksum = [regex]::Match($meta, 'checksum=([^,]+)').Groups[1].Value
-                    $rows.Add("$($kind.TrimEnd('-')),$count,$hostCount,$mode,$repeat,$($simulation[1]),$($simulation[3]),$spawn,$checksum")
+                    $bytes = [regex]::Match(($output | Where-Object { $_ -like '# cpu_bytes_per_host_created=*' }), 'created=(\d+),cpu_bytes_per_host_spawned=(\d+)')
+                    $rows.Add("$($kind.TrimEnd('-')),$count,$hostCount,$mode,$repeat,$($simulation[1]),$($simulation[3]),$spawn,$checksum,$($bytes.Groups[1].Value),$($bytes.Groups[2].Value)")
                     Write-Host $rows[-1]
                 }
             }
@@ -62,5 +62,6 @@ foreach ($count in $Counts) {
     }
 }
 $rows | Set-Content (Join-Path $OutDir 'summary.csv')
-& $mathExe | Set-Content (Join-Path $OutDir 'math-backend.csv')
+# The math backend benchmark still builds untyped records and does not load (docs/design/vm-typed-values.md, Progress).
+try { & $mathExe | Set-Content (Join-Path $OutDir 'math-backend.csv') } catch { Write-Warning "liberafx_math_backend_benchmarks failed: $_" }
 Write-Host "Wrote $OutDir"

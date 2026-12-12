@@ -101,10 +101,10 @@ jobs:
           & (Join-Path $build 'Release/liberafx_cpu_particle_batch_tests.exe') `
             --aot (Join-Path $fixtures 'CpuFountain-1000.lfxp') (Join-Path $fixtures 'CpuFountain-aot-1000.lfxp') `
             --aot (Join-Path $fixtures 'CpuFountain-retirement.lfxp') (Join-Path $fixtures 'CpuFountain-aot-retirement.lfxp') `
-            --aot (Join-Path $fixtures 'CpuFountain-1000.lfxp') (Join-Path $fixtures 'CpuFountain-binary-1000.lfxp') `
-            --aot (Join-Path $fixtures 'CpuFountain-retirement.lfxp') (Join-Path $fixtures 'CpuFountain-binary-retirement.lfxp') `
             --fused (Join-Path $fixtures 'CpuFountain-1000.lfxp') `
             (Join-Path $fixtures 'CpuFountain-retirement.lfxp') `
+            (Join-Path $fixtures 'CpuMatrix-1000.lfxp') (Join-Path $fixtures 'CpuFountain-move-1000.lfxp') `
+            (Join-Path $fixtures 'comparison/engine-fountain-visual.lfxp') (Join-Path $fixtures 'comparison/engine-fountain-sim-1k.lfxp') `
             --unfused (Join-Path $fixtures 'CpuBatch-math.lfxp') `
             (Join-Path $fixtures 'CpuBirth-zero-life.lfxp') `
             --birth-divide (Join-Path $fixtures 'CpuBirth-divide.lfxp') `
@@ -117,16 +117,16 @@ jobs:
           & (Join-Path $build 'Release/liberafx_spawnable_host_pool_tests.exe') `
             --hierarchy (Join-Path $nested 'nested-cpu-retention.lfxp') `
             --hierarchy (Join-Path $nestedExtra 'nested-cpu-only-retention.lfxp') `
-            (Join-Path $fixtures 'CpuFountain-binary-100.lfxp') `
-            (Join-Path $fixtures 'CpuFountain-binary-retirement.lfxp') `
+            (Join-Path $fixtures 'CpuFountain-aot-100.lfxp') `
+            (Join-Path $fixtures 'CpuFountain-aot-retirement.lfxp') `
             (Join-Path $fixtures 'CpuPool-gameio.lfxp') `
             (Join-Path $fallback 'cpu-particles.lfxp')
           & (Join-Path $build 'Release/liberafx_interop_host_pool_tests.exe') `
-            (Join-Path $fixtures 'CpuFountain-binary-100.lfxp') `
+            (Join-Path $fixtures 'CpuFountain-aot-100.lfxp') `
             (Join-Path $fixtures 'CpuPool-gameio.lfxp')
           & (Join-Path $build 'Release/liberafx_effect_world_tests.exe') `
-            (Join-Path $fixtures 'CpuFountain-binary-100.lfxp') `
-            (Join-Path $fixtures 'CpuFountain-binary-retirement.lfxp')
+            (Join-Path $fixtures 'CpuFountain-aot-100.lfxp') `
+            (Join-Path $fixtures 'CpuFountain-aot-retirement.lfxp')
           & (Join-Path $build 'Release/liberafx_prepared_execution_tests.exe') `
             (Join-Path $nested 'nested-cpu-retention.lfxp') `
             (Join-Path $nested 'nested-capture-isolation.lfxp') `
