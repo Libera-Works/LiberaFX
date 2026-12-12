@@ -125,6 +125,7 @@
     <Compile Include="..\..\Models\Graph\CpuRibbonWidthProfile.cs" Link="Models\CpuRibbonWidthProfile.cs" />
     <Compile Include="..\..\Models\Commands\IUndoableCommand.cs" Link="Models\IUndoableCommand.cs" />
     <Compile Include="..\..\Models\Commands\UndoRedoManager.cs" Link="Models\UndoRedoManager.cs" />
+    <Compile Include="..\..\Models\Commands\CompositeUndoableCommand.cs" Link="Models\CompositeUndoableCommand.cs" />
     <Compile Include="..\..\Models\Project\LiberaFxProjectDocument.cs" Link="Models\LiberaFxProjectDocument.cs" />
     <Compile Include="..\..\Models\Project\ProjectDependencies.cs" Link="Models\ProjectDependencies.cs" />
     <Compile Include="..\..\Models\FormatVersions.cs" Link="Models\FormatVersions.cs" />
