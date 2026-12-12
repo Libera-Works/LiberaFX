@@ -748,6 +748,14 @@ public static partial class ParticleSamples
                 spawn.Wire(emitterIn, transformPoint, "matrix", "matrix");
                 spawn.Wire(transformPoint, spawnOut, "position", "value");
             }
+            else if (positionInput is null)
+            {
+                // #148: start at the emitter, as the default Spawn graph does, so the effect follows its owner.
+                var emitterIn = spawn.Add("CpuParticleEmitterInput", "Emitter input");
+                var decompose = spawn.Add("DecomposeTransform", "Emitter position");
+                spawn.Wire(emitterIn, decompose, "matrix", "matrix");
+                spawn.Wire(decompose, spawnOut, "position", "position");
+            }
             var shape = spawn.Add("CpuParticleEmitterSphere", "Deterministic random direction", ("radius", "float", 1d));
             Guid direction;
             if (fountain)
