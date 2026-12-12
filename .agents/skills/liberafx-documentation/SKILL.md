@@ -42,9 +42,9 @@ cannot finish, explicitly report it as pending.
 ## Capture real screens
 
 - Follow `docs/documentation-capture.md`. Use an existing editor build unless the user has authorized a build, and use an isolated absolute `LIBERAFX_DATA_ROOT`. Use LiberaDark, record the language, and frame the graph so it is readable at page width.
-- Regenerate the editor screenshots headlessly with the test binary instead of grabbing windows by hand (build it into a scratch folder, run from the repository root with a fresh, empty `LIBERAFX_DATA_ROOT`; a reused data root keeps an earlier theme):
+- Regenerate the editor screenshots headlessly with `.\Tools\Update-DocumentationScreenshots.ps1` (or with the test binary directly into a scratch folder, run from the repository root with a fresh, empty `LIBERAFX_DATA_ROOT`; a reused data root keeps an earlier theme):
   - `--editor-documentation <newdir>`: new document root cards, the CpuFountain workspace and Effect Graph, the docked tools, the work panes, startup, search, crash reports and every Settings page, as `<name>-en.png` and `<name>-ja.png`.
-  - `--cpu-particle-documentation`, `--gpu-documentation`, `--ribbon-documentation`, `--fluid-2d-documentation <newdir>`: the feature pages' graph shots.
+  - `--cpu-particle-documentation`, `--gpu-documentation`, `--ribbon-documentation`, `--point-set-documentation`, `--fluid-2d-documentation`, `--procedural-documentation <newdir>`: the feature pages' graph shots (or `--all-documentation <newdir>` for all seven suites).
   - Editor images live in `docs/site/images/editor` with `-en`/`-ja` suffixes; English pages use `-en`, `docs/site/ja/` pages use `-ja`.
   - The capture reads samples from the repository's `Assets/Samples`, not the copy in the build output. If a sample's layout looks wrong, fix the sample generator (`Services/Samples`) and regenerate the samples rather than retouching the image.
 - Prefer the scoped capture tool for allowlisted, unmodified samples. For full-window capture, capture only the isolated LIBERA FX window. Never capture other apps, private projects, credentials, or logs.

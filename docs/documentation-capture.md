@@ -1,6 +1,36 @@
-# Private documentation capture
+# Documentation capture
 
-The capture runner does not publish to GitHub Pages or upload its output.
+The capture runners do not publish to GitHub Pages or upload their output.
+
+## Regenerate editor and feature screenshots
+
+To regenerate all headless editor and feature screenshots directly into
+`docs/site/images/editor/` without manual copying, run from PowerShell 7:
+
+```powershell
+.\Tools\Update-DocumentationScreenshots.ps1
+```
+
+This builds `Tests/CommentImageSmokeTests.csproj` into an isolated temporary
+scratch directory, runs each capture suite with its own fresh, empty
+`LIBERAFX_DATA_ROOT`, copies the generated PNGs into `docs/site/images/editor/`,
+checks for unreferenced images (pass `-RemoveUnreferenced` to prune them), and
+runs `.\Tools\Test-DocumentationLinks.ps1`.
+
+You can also invoke individual capture flags on `CommentImageSmokeTests` from the
+repository root with a fresh, empty `LIBERAFX_DATA_ROOT` and a new absolute
+output directory:
+
+- `--editor-documentation <newdir>`
+- `--cpu-particle-documentation <newdir>`
+- `--gpu-documentation <newdir>`
+- `--ribbon-documentation <newdir>`
+- `--point-set-documentation <newdir>`
+- `--fluid-2d-documentation <newdir>`
+- `--procedural-documentation <newdir>`
+- `--all-documentation <newdir>` (runs all seven suites into one new directory)
+
+## Private documentation capture
 
 On Windows, the guarded PowerShell runner starts an existing editor build with
 fresh settings, opens an approved bundled sample over loopback MCP and saves

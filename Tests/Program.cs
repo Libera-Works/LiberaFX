@@ -298,6 +298,18 @@ internal static class Program
             CpuParticleDocumentationCapture.Capture(cpuDocumentationDirectory);
             return;
         }
+        if (args is ["--procedural-documentation", var proceduralDocumentationDirectory])
+        {
+            InitializeIsolatedUi();
+            ProceduralDocumentationCapture.Capture(proceduralDocumentationDirectory);
+            return;
+        }
+        if (args is ["--all-documentation", var allDocumentationDirectory])
+        {
+            InitializeIsolatedUi();
+            AllDocumentationCapture.Capture(allDocumentationDirectory);
+            return;
+        }
         if (args is ["--render-graph", ..])
         {
             InitializeIsolatedUi();
