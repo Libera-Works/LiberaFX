@@ -70,10 +70,12 @@ into seconds only where a node reads it:
 
 ## For game code
 
-* Nothing to do for engine components: Unreal, Unity and Godot place the effect
-  at O and draw it camera-relative.
-* Set the owner (or the origin) **before** the effect starts. The origin is
-  fixed at the first advance and cannot be changed later.
+* Nothing to do for engine components: Unreal, Unity and Godot send the owner
+  before the effect starts and place the effect at O (Unreal camera-relative in
+  double; see [Engine differences](engine-differences.md) for Unity and Godot).
+* O is fixed at the first update and never changes; a far effect that reads no
+  Owner Matrix keeps O at the world origin and computes in world coordinates.
+  Wire Owner Matrix for effects that play far from the origin.
 * Send **World Position** properties as absolute world coordinates.
 
 ## For custom engines

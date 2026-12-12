@@ -29,6 +29,7 @@ title: エンジンごとの違い
 | [GPU パーティクルの持ち主の不連続](game-io.md)の入力と、[GPU のリボンの Render Graph](render-graph.md#ribbon-contract-direct-draw) | ? | ? | ? |
 | [エフェクトの統計](limits-and-costs.md#read-the-numbers-in-an-engine)：GPU スロット、インスタンス、頂点、流体の取りこぼし | △ | △ | ? |
 | [描画ビュー](render-graph.md#render-view)：各スコープは、そのビューを描くカメラにだけ描かれる | ? | ? | △ |
+| [広いワールド](large-worlds.md)：ワールド原点から遠い場所での、倍精度・カメラ相対の描画 | ✓ | △ | △ |
 
 ✓ 対応 · ✗ 未対応 · ? 実装済み・未検証 · △ 制限付きで動作
 
@@ -44,6 +45,7 @@ title: エンジンごとの違い
   タグを付けたカメラや割り当てたカメラには、カリングマスクにそのレイヤーが足されます。Game のエフェクトはノードのレイヤーの
   ままなので、ビュー用のカメラにも映ります。映したくないときは、そのレイヤーをカメラのカリングマスクから外してください。
   Game 以外のビューは 4 つまでです。5 つ目は警告を出して Game に描きます。
+* **広いワールド（Unity・Godot）：** エフェクトはどこでも同じ結果を計算し、原点も倍精度で足しますが、その後エンジンは単精度のワールド座標で描画します（Unity は常に、Godot は標準ビルドで）。1,000 km 先では約 6 cm 刻みで、そこに置いたエンジン自身の物体と同じ精度です。Unreal は倍精度でカメラ相対に描画します。Unity の Fluid 3D のボリュームと Scene Depth、Godot の Fluid 3D のレイマーチは、変換を float で組み立てます。
 * **Scene Depth（Unity）：** ビルトインのレンダーパイプラインで確認済みです。URP はまだ確認していません。
 * **流体（Unreal）：** Fluid 2D の面と Fluid 3D のボリュームはトーンマッピングの後に描きます。2D の面はシーンの物体の後ろに隠れず、ほかの半透明物とも並べ替えられません。Unity と Godot は 2D の面をシーンのメッシュとして描きます。3D のボリュームは、どのエンジンでも物体の後ろに隠れません。
 * **Compatibility レンダラー（Godot）：** Forward+ か Mobile を使ってください。Compatibility やヘッドレス実行では GPU パーティクルと流体が拒否され、Scene Depth も取り込めません。ComputeOnly の [トポロジーバックエンド](engine-integration.md#topology-backend) でも、そこでは CPU パーティクルのトポロジーを CPU で作ります（線は同じです）。

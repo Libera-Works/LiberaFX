@@ -30,6 +30,7 @@ checked in all three engines.
 | [GPU particle Owner Discontinuity](game-io.md) inputs and [GPU ribbon Render Graphs](render-graph.md#ribbon-contract-direct-draw) | ? | ? | ? |
 | [Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops | △ | △ | ? |
 | [Render views](render-graph.md#render-view): each scope draws only into the cameras that draw its view | ? | ? | △ |
+| [Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double | ✓ | △ | △ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -64,6 +65,12 @@ checked in all three engines.
   layer in its cull mask. Game effects stay on their nodes' layers, so a view
   camera also shows them unless you take those layers out of its cull mask.
   At most four views other than Game; a fifth draws into Game, with a warning.
+* **Large worlds, Unity and Godot:** the effect computes the same result
+  anywhere, and the origin is added in double, but the engine then draws with
+  single-precision world positions (Unity always, Godot in its standard
+  builds): about 6 cm steps at 1,000 km, like the engine's own objects there.
+  Unreal draws camera-relative in double. Fluid 3D volumes and Scene Depth in
+  Unity, and the Fluid 3D raymarch in Godot, compose their transforms in float.
 * **Scene Depth, Unity:** verified with the built-in render pipeline; URP is
   not verified yet.
 * **Fluids, Unreal:** the Fluid 2D surface and the Fluid 3D volume are drawn
