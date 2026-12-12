@@ -73,22 +73,6 @@
                     <MenuItem.Icon><viewsControls:EditorIconView Icon="Settings" /></MenuItem.Icon>
                 </MenuItem>
             </MenuItem>
-            <MenuItem Header="{DynamicResource Text.Editor.View}">
-                <MenuItem Header="{DynamicResource Text.Chat.Title}" Tag="Chat" Click="OnDockPanelClick" />
-                <MenuItem Header="{DynamicResource Text.LiveGame.Title}" Tag="LiveGame" Click="OnDockPanelClick" />
-                <MenuItem Header="{DynamicResource Text.Crash.Title}" Click="OnCrashReportsClick" />
-                <MenuItem Header="{DynamicResource Text.Editor.Log}" Tag="Log" Click="OnDockPanelClick">
-                    <MenuItem.Icon><viewsControls:EditorIconView Icon="Info" /></MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{DynamicResource Text.Editor.Mcp}" Tag="Mcp" Click="OnDockPanelClick">
-                    <MenuItem.Icon><viewsControls:EditorIconView Icon="Link" /></MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="{DynamicResource Text.Profiler.Title}" Tag="PreviewProfiler" Click="OnDockPanelClick" />
-                <MenuItem Header="{DynamicResource Text.Connections.Title}" Tag="PreviewConnections" Click="OnDockPanelClick" />
-                <MenuItem Header="{DynamicResource Text.Asset.Title}" Tag="Content" Click="OnContentClick" />
-                <MenuItem Header="{DynamicResource Text.Sprite.Title}" Tag="SpriteEditor" Click="OnDockPanelClick" />
-                <MenuItem Header="{DynamicResource Text.Library.Title}" Tag="LocalProjects" Click="OnDockPanelClick" />
-            </MenuItem>
             <MenuItem x:Name="WindowMenu" Header="{DynamicResource Text.Layouts.Window}">
                 <MenuItem Header="{DynamicResource Text.Messages.Tool.Outliner}" Tag="Outliner" Click="OnDockPanelClick" />
                 <MenuItem Header="{DynamicResource Text.Messages.Tool.NodeList}" Tag="NodeList" Click="OnDockPanelClick" />
@@ -104,8 +88,12 @@
                 <MenuItem Header="{DynamicResource Text.Messages.Tool.Timeline}" Tag="Timeline" Click="OnDockPanelClick" />
                 <MenuItem Header="{DynamicResource Text.Messages.Tool.Curves}" Tag="Curves" Click="OnDockPanelClick" />
                 <Separator />
-                <MenuItem Header="{DynamicResource Text.Editor.Log}" Tag="Log" Click="OnDockPanelClick" />
-                <MenuItem Header="{DynamicResource Text.Editor.Mcp}" Tag="Mcp" Click="OnDockPanelClick" />
+                <MenuItem Header="{DynamicResource Text.Editor.Log}" Tag="Log" Click="OnDockPanelClick">
+                    <MenuItem.Icon><viewsControls:EditorIconView Icon="Info" /></MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{DynamicResource Text.Editor.Mcp}" Tag="Mcp" Click="OnDockPanelClick">
+                    <MenuItem.Icon><viewsControls:EditorIconView Icon="Link" /></MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{DynamicResource Text.Profiler.Title}" Tag="PreviewProfiler" Click="OnDockPanelClick" />
                 <MenuItem Header="{DynamicResource Text.Connections.Title}" Tag="PreviewConnections" Click="OnDockPanelClick" />
                 <MenuItem Header="{DynamicResource Text.Asset.Title}" Tag="Content" Click="OnContentClick" />
@@ -115,6 +103,7 @@
                 <MenuItem Header="{DynamicResource Text.Vcs.Title}" Tag="RevisionHistory" Click="OnDockPanelClick" />
                 <MenuItem Header="{DynamicResource Text.Chat.Title}" Tag="Chat" Click="OnDockPanelClick" />
                 <MenuItem Header="{DynamicResource Text.LiveGame.Title}" Tag="LiveGame" Click="OnDockPanelClick" />
+                <MenuItem Header="{DynamicResource Text.Crash.Title}" Click="OnCrashReportsClick" />
                 <MenuItem Header="{DynamicResource Text.Layouts.Title}" Tag="LayoutPresets" Click="OnDockPanelClick" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Text.Layouts.Menu}">

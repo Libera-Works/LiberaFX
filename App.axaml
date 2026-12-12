@@ -22,6 +22,8 @@
                              Color="{DynamicResource SystemBaseMediumColor}" />
             <SolidColorBrush x:Key="EffectBorderBrush"
                              Color="{DynamicResource SystemBaseMediumLowColor}" />
+            <SolidColorBrush x:Key="EffectErrorBrush"
+                             Color="#ef7474" />
             <SolidColorBrush x:Key="DockApplicationAccentBrushLow"
                              Color="{DynamicResource SystemAccentColor}" Opacity="0.16" />
             <SolidColorBrush x:Key="DockApplicationAccentBrushMed"

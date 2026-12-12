@@ -4,7 +4,8 @@
              xmlns:viewsWindows="using:LiberaFx.Views.Windows"
         x:Class="LiberaFx.Views.Windows.AboutWindow"
         Title="{DynamicResource Text.Panels.AboutTitle}" Width="560" Height="440" CanResize="False"
-        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource EffectWindowBackgroundBrush}">
     <Grid RowDefinitions="Auto,*,Auto">
         <Viewbox Stretch="Uniform" HorizontalAlignment="Stretch">
             <viewsWindows:SplashArtwork />

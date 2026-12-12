@@ -149,11 +149,11 @@
                             <DataTemplate x:DataType="servicesSprite:SpriteAnimationCell">
                                 <Grid ColumnDefinitions="56,*" ColumnSpacing="8" Margin="2">
                                     <viewsSprite:SpriteCellThumbnail Width="52" Height="40"
-                                        Bitmap="{ReflectionBinding DataContext.TextureBitmap, RelativeSource={RelativeSource AncestorType=Window}}"
-                                        Cells="{ReflectionBinding DataContext.Cells, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        Bitmap="{ReflectionBinding DataContext.TextureBitmap, RelativeSource={RelativeSource AncestorType=viewsSprite:SpriteEditorView}}"
+                                        Cells="{ReflectionBinding DataContext.Cells, RelativeSource={RelativeSource AncestorType=viewsSprite:SpriteEditorView}}"
                                         CellId="{Binding Id}"
-                                        TextureWidth="{ReflectionBinding DataContext.TexturePixelWidth, RelativeSource={RelativeSource AncestorType=Window}}"
-                                        TextureHeight="{ReflectionBinding DataContext.TexturePixelHeight, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                        TextureWidth="{ReflectionBinding DataContext.TexturePixelWidth, RelativeSource={RelativeSource AncestorType=viewsSprite:SpriteEditorView}}"
+                                        TextureHeight="{ReflectionBinding DataContext.TexturePixelHeight, RelativeSource={RelativeSource AncestorType=viewsSprite:SpriteEditorView}}"/>
                                     <StackPanel Grid.Column="1">
                                         <TextBlock Classes="editor-heading" Text="{Binding Name}"/>
                                         <TextBlock Classes="editor-label">

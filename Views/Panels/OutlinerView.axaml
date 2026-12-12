@@ -28,7 +28,7 @@
             <TreeView.ItemTemplate>
                 <TreeDataTemplate DataType="vmPanels:OutlinerNode" ItemsSource="{Binding Children}">
                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="2,1">
-                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Text="{Binding PortType}" VerticalAlignment="Center"
                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2"

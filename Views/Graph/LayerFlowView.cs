@@ -50,7 +50,8 @@ public sealed partial class LayerFlowView : UserControl
         // Delete is on the context menu and the Delete / Backspace keys.
         var toolbar = new DockPanel { Margin = new Thickness(16, 10, 16, 6) };
         toolbar.Children.Add(_title);
-        _hint.Foreground = ThemeBrush("EffectMutedForegroundBrush");
+        _title.Classes.Add("flow-title");
+        _hint.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
         var scroller = new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
@@ -64,8 +65,9 @@ public sealed partial class LayerFlowView : UserControl
         root.Children.Add(_hint);
         root.Children.Add(scroller);
         Content = root;
-        Background = ThemeBrush("EffectWindowBackgroundBrush");
+        this.Bind(BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectWindowBackgroundBrush"));
         Focusable = true;
+        ActualThemeVariantChanged += (_, _) => QueueRefresh();
 
         // A press on empty canvas starts a box selection (Ctrl adds to the selection).
         _canvas.PointerPressed += (_, e) =>
@@ -274,7 +276,7 @@ public sealed partial class LayerFlowView : UserControl
         var card = new Border
         {
             Width = CardWidth,
-            Height = CardHeight,
+            MinHeight = CardHeight,
             Padding = new Thickness(12, 10),
             CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(selected ? 2 : 1),
@@ -346,7 +348,7 @@ public sealed partial class LayerFlowView : UserControl
                 _marquee = new Rectangle
                 {
                     Stroke = ThemeBrush("EffectSelectionBorderBrush"), StrokeThickness = 1,
-                    Fill = new SolidColorBrush(Color.FromArgb(40, 128, 128, 255)), IsHitTestVisible = false
+                    Fill = ThemeBrush("DockApplicationAccentBrushLow"), IsHitTestVisible = false
                 };
                 _canvas.Children.Add(_marquee);
             }

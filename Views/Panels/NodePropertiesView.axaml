@@ -216,7 +216,7 @@
                     </ItemsControl>
                 </StackPanel>
             </Border>
-            <Border Classes="editor-toolbar-group" IsVisible="{Binding InspectorNode.HasDynamicPins, FallbackValue=False}" Padding="6,4">
+            <Border Classes="editor-card" IsVisible="{Binding InspectorNode.HasDynamicPins, FallbackValue=False}">
                 <StackPanel Spacing="6">
                     <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="4" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
@@ -249,7 +249,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vmGraph:GraphNodeViewModel+CpuCustomPinNameEntry">
                                 <Grid ColumnDefinitions="76,*" ColumnSpacing="6" Margin="0,2,0,0">
-                                    <TextBlock Classes="editor-label" Text="{Binding DefaultName}" VerticalAlignment="Center" />
+                                    <TextBlock Classes="editor-label" Text="{Binding DefaultName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DefaultName}" VerticalAlignment="Center" />
                                     <TextBox Grid.Column="1" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                              PlaceholderText="{Binding DefaultName}" />
                                 </Grid>
@@ -258,7 +258,7 @@
                     </ItemsControl>
                 </StackPanel>
             </Border>
-            <Border Classes="editor-toolbar-group" IsVisible="{Binding CanManageGroup}" Padding="6,4"
+            <Border Classes="editor-card" IsVisible="{Binding CanManageGroup}"
                     ToolTip.Tip="{Binding GroupStatus}">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

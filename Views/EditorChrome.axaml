@@ -106,6 +106,38 @@
         <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style Selector="Button.editor-action.transport-primary">
+        <Setter Property="Background" Value="{DynamicResource DockApplicationAccentBrushLow}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DockApplicationAccentBrushIndicator}" />
+        <Setter Property="Foreground" Value="{DynamicResource EffectForegroundBrush}" />
+    </Style>
+    <Style Selector="TextBlock.flow-title">
+        <Setter Property="Foreground" Value="{DynamicResource EffectForegroundBrush}" />
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.flow-card">
+        <Setter Property="Background" Value="{DynamicResource EffectSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EffectBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
+        <Setter Property="Padding" Value="14" />
+    </Style>
+    <Style Selector="Border.flow-card.clickable:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource DockApplicationAccentBrushIndicator}" />
+        <Setter Property="Background" Value="{DynamicResource DockApplicationAccentBrushLow}" />
+    </Style>
+    <Style Selector="Border.flow-card.selected">
+        <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+        <Setter Property="Background" Value="{DynamicResource DockApplicationAccentBrushLow}" />
+    </Style>
+    <Style Selector="Border.flow-target-group">
+        <Setter Property="Background" Value="{DynamicResource EffectWindowBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource EditorChromeDividerBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="14" />
+    </Style>
     <Style Selector="TextBox.editor-field, .editor-inspector TextBox">
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="Padding" Value="6,3" />

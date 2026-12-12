@@ -68,7 +68,8 @@ public sealed class ParameterEditorHost : ContentControl
             editorKind == "slider" ? CreateSlider(parameter) : CreateStandard(parameter));
         editor.Bind(IsEnabledProperty, new Binding(nameof(parameter.CanEditValue)));
         editor.Bind(AutomationProperties.NameProperty, new Binding(nameof(parameter.Name)));
-        var status = new TextBlock { Name = "ParameterStatus", Foreground = Brushes.OrangeRed, TextWrapping = TextWrapping.Wrap };
+        var status = new TextBlock { Name = "ParameterStatus", TextWrapping = TextWrapping.Wrap };
+        status.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectErrorBrush"));
         status.Bind(TextBlock.TextProperty, new Binding(nameof(parameter.Status)));
         status.Bind(IsVisibleProperty, new Binding(nameof(parameter.Status)) { Converter = StringConverters.IsNotNullOrEmpty });
         if (Compact)
@@ -81,9 +82,9 @@ public sealed class ParameterEditorHost : ContentControl
         {
             IsVisible = custom is null && (editorKind?.StartsWith("inspector:", StringComparison.Ordinal) == true ||
                 editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices" or "font")),
-            Foreground = Brushes.OrangeRed,
             TextWrapping = TextWrapping.Wrap
         };
+        _missingEditorMessage.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectErrorBrush"));
         var missing = _missingEditorMessage;
         missing.IsVisible = custom is null && (editorKind?.StartsWith("inspector:", StringComparison.Ordinal) == true ||
             editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices" or "font"));
@@ -175,13 +176,15 @@ public sealed class ParameterEditorHost : ContentControl
     {
         var text = new TextBlock
         {
-            Name = "MissingAssetText", Foreground = Brushes.OrangeRed, TextWrapping = TextWrapping.Wrap,
+            Name = "MissingAssetText", TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
         };
+        text.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectErrorBrush"));
         text.Bind(TextBlock.TextProperty, new Binding(nameof(parameter.MissingAssetText)));
         Button Action(string name, string key, string hint, Action click)
         {
-            var button = new Button { Name = name, Padding = new Thickness(6, 1), FontSize = 11 };
+            var button = new Button { Name = name, Padding = new Thickness(6, 1) };
+            button.Bind(Button.FontSizeProperty, new DynamicResourceExtension("EditorSmallFontSize"));
             button.Content = LocalizationService.Shared.Get(key);
             button.Bind(IsEnabledProperty, new Binding(nameof(parameter.CanEditValue)));
             button.Bind(ToolTip.TipProperty, new Binding(hint));
@@ -210,7 +213,8 @@ public sealed class ParameterEditorHost : ContentControl
         };
         ToolTip.SetTip(value, item.ValueText);
         if (item.Value is null) value.Bind(ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
-        var state = new TextBlock { Text = item.StateText, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, FontSize = 11 };
+        var state = new TextBlock { Text = item.StateText, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        state.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension("EditorSmallFontSize"));
         state.Bind(ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
         var pick = CreateActionButton("PickEngineAssetButton", EditorIcon.Open);
         pick.Command = item.PickCommand;

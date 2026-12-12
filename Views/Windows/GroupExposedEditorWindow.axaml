@@ -4,6 +4,7 @@
         Title="{DynamicResource Text.Panels.ConfigureGroupItems}"
         Width="520" Height="720" MinWidth="420" MinHeight="480"
         WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
         Background="{DynamicResource EffectWindowBackgroundBrush}">
     <Grid RowDefinitions="*,Auto" Margin="16">
         <ScrollViewer>
@@ -37,8 +38,8 @@
             </StackPanel>
         </ScrollViewer>
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,10,0,0">
-            <Button Content="{DynamicResource Text.Panels.ExposedCancel}" Click="OnCancel" />
-            <Button x:Name="ApplyButton" Content="{DynamicResource Text.Panels.ExposedSave}" Click="OnApply" />
+            <Button Classes="editor-action" IsCancel="True" Content="{DynamicResource Text.Panels.ExposedCancel}" Click="OnCancel" />
+            <Button x:Name="ApplyButton" Classes="editor-action transport-primary" IsDefault="True" Content="{DynamicResource Text.Panels.ExposedSave}" Click="OnApply" />
         </StackPanel>
     </Grid>
 </Window>

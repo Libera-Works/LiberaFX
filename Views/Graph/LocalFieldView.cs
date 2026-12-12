@@ -34,7 +34,8 @@ public sealed class LocalFieldView : UserControl
 
     public LocalFieldView()
     {
-        _hint.Foreground = ThemeBrush("EffectMutedForegroundBrush");
+        _title.Classes.Add("flow-title");
+        _hint.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
         var root = new DockPanel();
         DockPanel.SetDock(_title, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(_hint, Avalonia.Controls.Dock.Top);
@@ -47,7 +48,8 @@ public sealed class LocalFieldView : UserControl
             Content = _canvas
         });
         Content = root;
-        Background = ThemeBrush("EffectWindowBackgroundBrush");
+        this.Bind(BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectWindowBackgroundBrush"));
+        ActualThemeVariantChanged += (_, _) => QueueRefresh();
         AttachedToVisualTree += (_, _) => { _attached = true; Observe(); Refresh(); };
         DetachedFromVisualTree += (_, _) => { _attached = false; Observe(); };
     }
@@ -175,6 +177,7 @@ public sealed class LocalFieldView : UserControl
             foreach (var output in LocalFieldScopes.Outputs(field.Node.Kind))
                 body.Children.Add(new TextBlock { Text = "· " + text.Get("Field.Output." + output.OutputId), TextWrapping = TextWrapping.Wrap });
             var card = Card(body, strong: false);
+            card.Classes.Add("clickable");
             card.Name = "LocalField_" + field.Node.Id.ToString("N");
             card.Cursor = new Cursor(StandardCursorType.Hand);
             ToolTip.SetTip(card, text.Get(flowMap ? "LocalField.FlowMap.Open" : "LocalField.OpenField"));
@@ -212,16 +215,25 @@ public sealed class LocalFieldView : UserControl
             ? string.IsNullOrEmpty(definition.DisplayNameKey) ? definition.Name : LocalizationService.Shared.Get(definition.DisplayNameKey)
             : node.Kind.Value;
 
-    private static TextBlock Muted(string value) =>
-        new() { Text = value, TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("EffectMutedForegroundBrush") };
-
-    private static Border Card(Control content, bool strong) => new()
+    private static TextBlock Muted(string value)
     {
-        Child = content,
-        Padding = new Thickness(12, 10),
-        CornerRadius = new CornerRadius(6),
-        BorderThickness = new Thickness(strong ? 1.5 : 1),
-        Background = ThemeBrush("EffectSurfaceBrush"),
-        BorderBrush = ThemeBrush(strong ? "EffectForegroundBrush" : "EffectBorderBrush")
-    };
+        var block = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap };
+        block.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+        return block;
+    }
+
+    private static Border Card(Control content, bool strong)
+    {
+        var card = new Border
+        {
+            Child = content,
+            Padding = new Thickness(12, 10),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(strong ? 1.5 : 1)
+        };
+        card.Classes.Add("flow-card");
+        if (strong)
+            card.Bind(Border.BorderBrushProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectForegroundBrush"));
+        return card;
+    }
 }

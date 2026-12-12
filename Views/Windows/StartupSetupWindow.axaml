@@ -56,7 +56,7 @@
                 </Border>
             </Grid>
             <TextBlock x:Name="SetupStatus" Classes="editor-label" TextWrapping="Wrap" IsVisible="False" />
-            <Button x:Name="ContinueButton" Classes="editor-action" Content="{DynamicResource Text.Editor.StartupSetupContinue}" Click="OnContinueClick"
+            <Button x:Name="ContinueButton" Classes="editor-action transport-primary" Content="{DynamicResource Text.Editor.StartupSetupContinue}" Click="OnContinueClick"
                     IsDefault="True" HorizontalAlignment="Right" />
         </StackPanel>
     </ScrollViewer>

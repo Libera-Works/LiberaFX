@@ -176,10 +176,13 @@ public sealed partial class DockFactory : Factory
         rootDock.ActiveDockable = mainLayout;
         rootDock.VisibleDockables = CreateList<IDockable>(mainLayout);
         RememberLayout(rootDock);
-        _paneHomes[spriteEditor.Id] = _paneHomes[timeline.Id];
+        _paneHomes[spriteEditor.Id] = _paneHomes[graphDocument.Id];
         foreach (var pane in Tools.OfType<EditorWorkPaneViewModel>())
         {
-            _paneHomes.TryAdd(pane.Id, _paneHomes[timeline.Id]);
+            var home = pane.Id is "Content" or "Chat" or "LiveGame" or "LocalProjects" or "RevisionHistory" or "LayoutPresets"
+                ? _paneHomes[graphDocument.Id]
+                : _paneHomes[timeline.Id];
+            _paneHomes.TryAdd(pane.Id, home);
         }
         foreach (var inspector in _localizedTools.Select(entry => entry.Tool).OfType<NodePropertiesPaneViewModel>())
         {
