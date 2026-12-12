@@ -179,6 +179,9 @@ struct ProgramGameIoPort final {
     std::uint8_t additionalNodeIds[3][16]{};
     std::uint8_t kind = 0, width = 0, isColor = 0;
     std::uint8_t nodeCount = 0;
+    // #144 stage 5: a World Position (Float3) or a world transform (Matrix: the reserved camera and discontinuity
+    // properties): Core subtracts the instance origin on input and adds it on output.
+    std::uint8_t isWorld = 0;
 };
 
 // Immutable process-lifetime descriptors. IDs use Guid.TryWriteBytes(bigEndian: true).

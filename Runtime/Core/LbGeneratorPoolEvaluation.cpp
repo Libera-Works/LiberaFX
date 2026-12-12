@@ -1,4 +1,5 @@
 #include "LbGeneratorPoolInternal.h"
+#include "liberafx/LbTicks.h"
 
 namespace liberafx
 {
@@ -126,7 +127,7 @@ auto GeneratorPool::start(GeneratorInstanceId id) noexcept -> Result
         slot->startResult = status;
         if (dispatched && impl_->lifecycle.hasLife)
         {
-            (void)Lifetime::finite(duration[0], slot->lifetime);
+            (void)Lifetime::finite(ticks::snapDuration(duration[0]), slot->lifetime);
         }
     }
     if (status != Result::Ok)
@@ -400,7 +401,7 @@ auto GeneratorPool::dispatchSignal(const std::uint8_t nodeId[16], double time,
         {
             continue;
         }
-        slot->signalTime = time - slot->start;
+        slot->signalTime = ticks::elapsedSeconds(time, slot->start);
         slot->signalEffectTime = time;
         lock.unlock();
         auto current = slot->instance->dispatchSignal(nodeId, slot->signalTime,
@@ -443,7 +444,7 @@ auto GeneratorPool::dispatchSignal(GeneratorInstanceId id,
     {
         return slot->startResult;
     }
-    if (time != slot->start + slot->sampledAge)
+    if (time != ticks::add(slot->start, slot->sampledAge))
     {
         return Result::InvalidArgument;
     }
@@ -481,7 +482,7 @@ auto GeneratorPool::dispatchSignalOwned(const std::uint8_t nodeId[16], double ti
         {
             continue;
         }
-        slot->signalTime = time - slot->start;
+        slot->signalTime = ticks::elapsedSeconds(time, slot->start);
         slot->signalEffectTime = time;
         lock.unlock();
         auto current = slot->instance->dispatchSignal(nodeId, slot->signalTime,
@@ -597,13 +598,13 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
     {
         return slot->startResult;
     }
-    auto elapsed = time - slot->start;
+    auto elapsed = ticks::elapsedSeconds(time, slot->start);
     if (impl_->lifecycle.enableDeferredSignals && slot->sampleReady &&
-        time < slot->start + slot->sampledAge)
+        time < ticks::add(slot->start, slot->sampledAge))
     {
         return Result::InvalidArgument;
     }
-    if (slot->sampleReady && time == slot->start + slot->sampledAge)
+    if (slot->sampleReady && time == ticks::add(slot->start, slot->sampledAge))
     {
         elapsed = slot->sampledAge;
     }
@@ -622,7 +623,7 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
     }
     if (hasSignal)
     {
-        if (time == slot->start + due && (slot->expired || due <= sample.age))
+        if (time == ticks::add(slot->start, due) && (slot->expired || due <= sample.age))
         {
             age = due;
         }
@@ -636,7 +637,7 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
     // boundary so Destroy consumers receive the actual final value.
     impl_->executing = true;
     slot->signalTime = age;
-    slot->signalEffectTime = slot->start + age;
+    slot->signalEffectTime = ticks::add(slot->start, age);
     lock.unlock();
     auto result = slot->instance->updateAsync(age, inlineEnqueue, nullptr);
     if (result == Result::Ok)
@@ -696,7 +697,7 @@ auto GeneratorPool::nextDeferredSignal(GeneratorInstanceId id, double &time,
     auto result = slot->instance->nextDeferredSignal(due, hasSignal);
     if (result == Result::Ok && hasSignal)
     {
-        time = slot->start + due;
+        time = ticks::add(slot->start, due);
         if (!std::isfinite(time))
         {
             return Result::InvalidArgument;
@@ -738,7 +739,7 @@ auto GeneratorPool::dispatchDeferredSignal(
     {
         return result;
     }
-    if (!hasSignal || slot->start + due != time || due != slot->sampledAge)
+    if (!hasSignal || ticks::add(slot->start, due) != time || due != slot->sampledAge)
     {
         return Result::NotReady;
     }
@@ -816,7 +817,7 @@ auto GeneratorPool::ownerDestroy(GeneratorInstanceId id,
     {
         return slot->startResult;
     }
-    if (time != slot->start + slot->sampledAge)
+    if (time != ticks::add(slot->start, slot->sampledAge))
     {
         return Result::InvalidArgument;
     }

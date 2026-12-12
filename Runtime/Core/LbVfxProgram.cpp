@@ -604,7 +604,8 @@ auto Program::gameIoPort(std::size_t index, ProgramGameIoPort& out) const noexce
     std::memcpy(out.nodeId, record, 16);
     out.kind = record[64];
     out.width = record[65];
-    out.isColor = record[66];
+    out.isColor = record[66] & 1u;
+    out.isWorld = (record[66] >> 1) & 1u;
     out.nodeCount = record[67];
     for (auto row = 1u; row < out.nodeCount; ++row) std::memcpy(out.additionalNodeIds[row - 1], record + row * 16, 16);
     return nameLength != 0;

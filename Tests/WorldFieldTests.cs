@@ -100,6 +100,39 @@ internal static partial class WorldFieldTests
                 Require(Near(near[0], -.6 * 2) && Near(near[1], 0) && Near(near[3], .6), $"The near Aura particle is pulled with weight 0.6: {string.Join(", ", near)}");
                 Require(Near(far[0], -.5 * 2) && Near(far[3], .5), $"The far Aura particle is pulled with weight 0.5: {string.Join(", ", far)}");
 
+                // #144 stage 5: the same exchange a million units away. Each effect's origin O is its owner's position,
+                // the World Field origin F the first effect's O; Field data crosses with O - F in double, so both effects
+                // see the same values bit for bit.
+                Check(create(crystalBytes, (ulong)crystalBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var farCrystal));
+                Check(create(auraBytes, (ulong)auraBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var farAura));
+                Check(createWorld(8, 2, out var farWorld));
+                try
+                {
+                    const double distant = 1e6;
+                    // The Crystal reads no Owner Matrix (NotReady), but its owner still fixes its origin.
+                    Require(setOwner(farCrystal, [1, 0, 0, distant, 0, 1, 0, -distant, 0, 0, 1, distant / 2, 0, 0, 0, 1]) is 0 or 7,
+                        "The Crystal's owner must be accepted.");
+                    Check(setOwner(farAura, [1, 0, 0, distant + 3, 0, 1, 0, -distant, 0, 0, 1, distant / 2, 0, 0, 0, 1]));
+                    var farFrames = new EffectFrame[2];
+                    for (var step = 0; step < 3; ++step)
+                    {
+                        farFrames[0] = new EffectFrame { Host = farCrystal, Time = step * .1, Delta = step == 0 ? 0 : .1 };
+                        farFrames[1] = new EffectFrame { Host = farAura, Time = step * .1, Delta = step == 0 ? 0 : .1 };
+                        Check(advanceWorld(farWorld, farFrames, 2));
+                        Check(farFrames[0].Result);
+                        Check(farFrames[1].Result);
+                    }
+                    Require(Color(farCrystal, crystal, "Crystal", 1).SequenceEqual(ki) &&
+                            Color(farAura, aura, "Aura", 1).SequenceEqual(near) && Color(farAura, aura, "Aura", 2).SequenceEqual(far),
+                        "World Field exchange 1e6 away must equal the exchange at the origin bit for bit.");
+                }
+                finally
+                {
+                    Check(releaseWorld(farWorld));
+                    Check(release(farCrystal));
+                    Check(release(farAura));
+                }
+
                 // #92: a GPU source's points are in its simulation space; its Draw Matrix places them. A spark at
                 // (0.5, 0, 0) drawn 3 along +X is 3.5 from the Crystal.
                 var sparkBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(GpuKi()));

@@ -276,6 +276,8 @@ double reachAt(const Definition &definition, double time) noexcept;
 bool tagMatches(const std::string &tag, const std::string &query) noexcept;
 bool queryMatches(QueryMode mode, const std::vector<std::string> &query, const std::vector<std::string> &tags) noexcept;
 void transformPoint(const Matrix &matrix, const double in[3], double out[3]) noexcept;
+// left x right (affine, row 3 kept (0, 0, 0, 1)), in double.
+Matrix multiply(const Matrix &left, const Matrix &right) noexcept;
 void transformVector(const Matrix &matrix, const double in[3], double out[3]) noexcept;
 bool invert(const Matrix &matrix, Matrix &inverse) noexcept;
 
@@ -512,7 +514,7 @@ void unpackColor(std::uint32_t packed, double rgba[4]) noexcept;
 // as their bits. Layout (word offsets):
 //   0 kLbPackMagic, 1 field count N, 2..13 effect-to-world rows 0..2,
 //   14..25 world-to-effect rows 0..2, 26 Point Set block (point_set::kLbGpuBlockWord), 27 first GPU-written word
-//   (#140, 0 = none), 28..31 reserved,
+//   (#140, 0 = none), 28..30 the effect's offset into the Field space (O - F, #144 stage 5), 31 reserved,
 //   32 + 24 * i: field i —
 //     0 kind, 1 shape, 2 flags (1 capture data, 2 truncated, 4 pulls: Derived Field), 3 radius,
 //     4 count (points / segments / attractors), 5 data offset,
@@ -600,6 +602,11 @@ class Frame final
 {
   public:
     void clear() noexcept;
+    // #144 stage 5: the World Field origin F (effect coordinates, double). Each effect's points cross into the frame
+    // with its offset O - F; the EffectWorld sets F (by default the first effect's origin), a host alone uses its O.
+    // clear() keeps it.
+    void setOrigin(const std::array<double, 3> &origin) noexcept { origin_ = origin; }
+    const std::array<double, 3> &origin() const noexcept { return origin_; }
     void addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
                    std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected = nullptr,
                    std::vector<std::uint32_t> &&colors = {});
@@ -664,5 +671,6 @@ class Frame final
     std::deque<std::vector<std::string>> tagStore_;
     LingerGrid *linger_ = nullptr;
     std::unordered_map<const void *, Consumer> consumers_;
+    std::array<double, 3> origin_{};
 };
 } // namespace liberafx::world_field

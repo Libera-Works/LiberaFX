@@ -1,5 +1,6 @@
 // SpawnableHost inputs: node parameters, time scale, signals, game and instance properties, owner and world matrices.
 #include "LbSpawnableHostInternal.h"
+#include "LbNamedIoInternal.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include <algorithm>
 #include <array>
@@ -542,6 +543,11 @@ auto SpawnableHost::setInstanceProperty(const SpawnableDebugTarget &target,
   if (!values || width != port.width) {
     return Result::InvalidValueType;
   }
+  // #144 stage 5: a World port is absolute; the child shares the root origin.
+  auto relative = std::array<double, 16>{};
+  std::copy_n(values, width, relative.data());
+  if (port.isWorld) named_io_detail::shiftWorld(relative.data(), width, host.origin.data(), -1.0);
+  values = relative.data();
   auto captures = std::array<GeneratorCapture, 16>{};
   for (auto lane = std::size_t{}; lane < width; ++lane) {
     auto row = width == 16 ? lane / 4 : 0;
@@ -596,6 +602,7 @@ auto SpawnableHost::instanceProperty(const SpawnableDebugTarget &target,
       return Result::InvalidValueType;
     }
   }
+  if (port.isWorld) named_io_detail::shiftWorld(resultValues.data(), port.width, impl_->origin.data(), 1.0);
   std::copy_n(resultValues.data(), port.width, values);
   width = port.width;
   return Result::Ok;
@@ -655,13 +662,51 @@ auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
   if (impl_->strictTopologyMutationBlocked()) {
     return Result::Busy;
   }
+  // #144 stage 5: a 3x4 (width 12) or a 4x4 whose row 3 is (0, 0, 0, 1), absolute host coordinates in double.
+  if (!values || (width != 12 && width != 16)) return Result::InvalidValueType;
+  auto lanes = std::array<double, 16>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+  std::copy_n(values, width, lanes.data());
   auto converted = std::array<double, 16>{};
-  const auto result = convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, values, width, converted.data());
+  const auto result = convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Transform, false, lanes.data(), 16, converted.data());
   if (result != Result::Ok) return result;
   if (impl_->rootForced) return Result::NotReady;
-  // The Post Process falloffs use the owner even when no node reads the Owner Matrix.
-  if (width == 16) impl_->ownerMatrix = converted;
-  return impl_->gameIo ? impl_->gameIo->setOwnerMatrix(converted.data(), width) : Result::NotReady;
+  // The Post Process falloffs use the owner even when no node reads the Owner Matrix (absolute, like the camera).
+  impl_->ownerMatrix = converted;
+  // The first owner before the start fixes the origin at its translation (decision 2: never rebased).
+  if (!impl_->originFixed) {
+    impl_->origin = {converted[3], converted[7], converted[11]};
+    const auto fixed = impl_->fixOrigin();
+    if (fixed != Result::Ok) return fixed;
+  }
+  return impl_->gameIo ? impl_->gameIo->setOwnerMatrix(converted.data(), 16) : Result::NotReady;
+}
+
+auto SpawnableHost::setOrigin(const double hostPosition[3]) -> Result {
+  auto reservation = Impl::DirectReservation{impl_->executionReservation, impl_->options.cpuTopologyRequireCoordinator};
+  if (!reservation.acquired || impl_->operationActive) return Result::Busy;
+  if (!hostPosition) return Result::InvalidArgument;
+  if (impl_->originFixed) return Result::Busy;
+  auto converted = std::array<double, 3>{};
+  const auto result = convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Position, false, hostPosition, 3,
+      converted.data());
+  if (result != Result::Ok) return result;
+  impl_->origin = converted;
+  return impl_->fixOrigin();
+}
+
+auto SpawnableHost::origin(double effectOut[3]) const noexcept -> Result {
+  if (!effectOut) return Result::InvalidArgument;
+  std::copy_n(impl_->origin.data(), 3, effectOut);
+  return Result::Ok;
+}
+
+auto SpawnableHost::hostOrigin(double hostOut[3]) const noexcept -> Result {
+  if (!hostOut) return Result::InvalidArgument;
+  return convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Position, true, impl_->origin.data(), 3, hostOut);
+}
+
+auto SpawnableHost::originFixed() const noexcept -> bool {
+  return impl_->originFixed;
 }
 
 } // namespace liberafx

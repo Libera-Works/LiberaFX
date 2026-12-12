@@ -239,6 +239,32 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_remove_external_shape(LiberaEffe
             return toLiberaResult(owner->world->removeExternalShape(id));
         });
 }
+int32_t LIBERA_INTEROP_CALL libera_effect_world_set_field_origin(LiberaEffectWorldHandle handle, const double position[3],
+                                                               const LiberaCoordinateBasis *basis)
+{
+    if (!position || !basis) return LIBERA_INVALID_ARGUMENT;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto status = ownedWorld(handle, owner); status != LIBERA_OK) return status;
+            return toLiberaResult(owner->world->setFieldOrigin(position, basisOf(*basis)));
+        });
+}
+
+int32_t LIBERA_INTEROP_CALL libera_effect_world_get_field_origin(LiberaEffectWorldHandle handle,
+                                                               const LiberaCoordinateBasis *basis, double position[3])
+{
+    if (!position || !basis) return LIBERA_INVALID_ARGUMENT;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto status = ownedWorld(handle, owner); status != LIBERA_OK) return status;
+            return toLiberaResult(owner->world->fieldOrigin(position, basisOf(*basis)));
+        });
+}
+
 int32_t LIBERA_INTEROP_CALL libera_effect_world_query_fields(LiberaEffectWorldHandle handle, const char *const *tags,
                                                            uint32_t tagCount, uint32_t mode, uint32_t combine,
                                                            const double position[3], const LiberaCoordinateBasis *basis,

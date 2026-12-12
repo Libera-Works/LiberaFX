@@ -20,8 +20,12 @@ bool CpuParticleWorld::publishesFields(double time) const noexcept
 // positions through its Draw Matrix, #92) and attractor fields (authored in effect world) into the
 // frame snapshot.
 void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, double time,
-    const std::vector<double>* scopeTimes)
+    const std::vector<double>* scopeTimes, const double* fieldWorld)
 {
+    // #144 stage 5: effect space -> the frame's Field space (O - F), folded into every placement in double.
+    auto world = world_field::kLbIdentity;
+    if (fieldWorld) std::copy_n(fieldWorld, 16, world.data());
+    const auto pointSetPlacement = world_field::multiply(world, impl_->pointSets.placement);
     auto& points = impl_->capturePoints;
     auto& ids = impl_->captureIds;
     auto& colors = impl_->captureColors;
@@ -32,6 +36,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
         ids.clear();
         colors.clear();
         const auto slots = std::min<std::size_t>(system->capacity, system->particleData.active.size());
+        const auto placement = world_field::multiply(world, system->drawMatrix);
         for (auto slot = std::size_t{}; slot < slots; ++slot)
         {
             if (!system->particleData.active[slot]) continue;
@@ -39,7 +44,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                 system->particleData.position[2][slot]};
             if (!std::isfinite(local[0]) || !std::isfinite(local[1]) || !std::isfinite(local[2])) continue;
             double out[3];
-            world_field::transformPoint(system->drawMatrix, local, out);
+            world_field::transformPoint(placement, local, out);
             points.insert(points.end(), out, out + 3);
             ids.push_back(system->particleData.id[slot]);
             const double color[4] = {system->particleData.color[0][slot], system->particleData.color[1][slot],
@@ -71,7 +76,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                         const auto at = point_set::Location{0, point_set::Domain::Primitive, segment, u, 0};
                         double position[4], placedPosition[3], color[4] = {1, 1, 1, 1};
                         if (source->set->read(at, 0, position) != Result::Ok) return;
-                        world_field::transformPoint(impl_->pointSets.placement, position, placedPosition);
+                        world_field::transformPoint(pointSetPlacement, position, placedPosition);
                         points.insert(points.end(), placedPosition, placedPosition + 3);
                         ids.push_back(ids.size() + 1);
                         source->set->read(at, 5, color);
@@ -91,7 +96,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
                     double position[4];
                     if (source->set->read({0, point_set::Domain::Point, index, 0, 0}, 0, position) != Result::Ok) continue;
                     double placedPosition[3];
-                    world_field::transformPoint(impl_->pointSets.placement, position, placedPosition);
+                    world_field::transformPoint(pointSetPlacement, position, placedPosition);
                     points.insert(points.end(), placedPosition, placedPosition + 3);
                     // Topology Points skip one id between strips, so a ribbon read (a Derived Field) never joins two lines.
                     const auto strip = source->topology && index < source->topologyVertices.size()
@@ -122,7 +127,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
         const auto first = field.physics && field.timeShape == world_field::TimeShape::Burst && !impl_->burstSent[index] &&
             world_field::timeScale(field, at) > 0;
         if (first) impl_->burstSent[index] = 1;
-        frame.addAttractor(instance, field, world_field::kLbIdentity, at, first);
+        frame.addAttractor(instance, field, world, at, first);
     }
 }
 
@@ -130,13 +135,16 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, std::uintpt
 // let every system sample them during the next advance. A null frame unbinds.
 // Bindings resolve once in effect world; each system samples them through its own Draw Matrix (#92).
 // The GPU block keeps an identity header: engines set each GPU consumer's matrix (LbWorldFieldPack.h).
-void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, double time)
+void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, double time,
+    const double* fieldWorld)
 {
+    auto world = world_field::kLbIdentity;
+    if (fieldWorld) std::copy_n(fieldWorld, 16, world.data());
     const world_field::View* view = nullptr;
     if (frame && !impl_->worldFields.empty())
     {
         impl_->fieldMemory.resize(impl_->worldFields.size());
-        view = frame->bind(this, instance, impl_->worldFields, world_field::kLbIdentity, time, &impl_->fieldMemory);
+        view = frame->bind(this, instance, impl_->worldFields, world, time, &impl_->fieldMemory);
         // #128: count every bind that left sources out; truncation is never silent.
         if (view && view->bindings)
             for (const auto& binding : *view->bindings)
@@ -152,11 +160,12 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
     {
         if (!view) { system->worldView = nullptr; continue; }
         system->ownView.bindings = view->bindings;
-        system->ownView.world = system->drawMatrix;
-        if (!world_field::invert(system->drawMatrix, system->ownView.inverse))
+        system->ownView.world = world_field::multiply(world, system->drawMatrix);
+        if (!world_field::invert(system->ownView.world, system->ownView.inverse))
         {
             // A degenerate Draw Matrix (zero scale) cannot map world back: sample in effect world.
-            system->ownView.world = system->ownView.inverse = world_field::kLbIdentity;
+            system->ownView.world = world;
+            if (!world_field::invert(world, system->ownView.inverse)) system->ownView.world = system->ownView.inverse = world_field::kLbIdentity;
         }
         system->worldView = &system->ownView;
     }

@@ -96,9 +96,12 @@ public:
     // time: effect time of the instance (published Fields' time shape, §4.6). scopeTimes (#120): the ages of this
     // scope's instance and its ancestors', nearest first; a Local Primitive Field runs on its owner scope's age.
     // Null = only this scope (time).
+    // fieldWorld (#144 stage 5): this effect's space -> the frame's World Field space, row-major 4x4 (the translation
+    // O - F: the effect origin less the Field origin, in double). Null = the same space.
     void captureWorldFields(world_field::Frame& frame, std::uintptr_t instance, double time = 0,
-        const std::vector<double>* scopeTimes = nullptr);
-    void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, double time = 0);
+        const std::vector<double>* scopeTimes = nullptr, const double* fieldWorld = nullptr);
+    void bindWorldFields(world_field::Frame* frame, std::uintptr_t instance, double time = 0,
+        const double* fieldWorld = nullptr);
     // Field topology (W4): what Field `field` (index in the effect's Field
     // table; must remember) holds now, in capture order. Effect space.
     // Point Set topology (#103): field = kLbPointSetTopologySource + set index reads

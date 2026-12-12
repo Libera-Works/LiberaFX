@@ -15,11 +15,21 @@ inline constexpr std::size_t kLbHeaderWords = 32;
 // matrix: the consumer's Draw Matrix, row-major with column vectors (translation at 3, 7, 11), effect
 // space; null means identity. Writes effect-to-world rows 0..2 at words 2..13 and their inverse at
 // 14..25. False (block unchanged) when the block has no header or the matrix is singular or not finite.
+// #144 stage 5: the World Field has its own origin F; Core packs the effect's offset O - F at words 28..30,
+// and it is added to the translation here (in double), so engines pass the Draw Matrix unchanged.
 inline bool setConsumerMatrix(std::uint32_t *words, std::size_t count, const double *matrix) noexcept
 {
     static constexpr double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     if (!words || count < kLbHeaderWords) return false;
-    const double *m = matrix ? matrix : identity;
+    double shifted[16]{};
+    for (auto i = 0; i < 16; ++i) shifted[i] = matrix ? matrix[i] : identity[i];
+    for (auto axis = 0; axis < 3; ++axis)
+    {
+        float offset = 0;
+        std::memcpy(&offset, words + 28 + axis, sizeof offset);
+        shifted[axis * 4 + 3] += static_cast<double>(offset);
+    }
+    const double *m = shifted;
     for (auto i = 0; i < 12; ++i)
         if (!std::isfinite(m[i])) return false;
     // Affine inverse: inverse of the 3x3 part, then -inverse * translation.

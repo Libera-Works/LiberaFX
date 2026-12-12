@@ -37,6 +37,7 @@ add_library(liberafx_runtime STATIC
     Core/LbBuiltinTimeNodes.cpp
     Core/LbMatrixMath.cpp
     Core/LbDeterministicMath.cpp
+    Core/LbTicks.cpp
     Core/LbTypedMath.cpp
     Core/LbTypedRotation.cpp
     Core/LbVmReference.cpp
@@ -655,6 +656,14 @@ if(LIBERAFX_BUILD_TESTS)
         add_executable(liberafx_interop_host_pool_tests tests/InteropHostPoolTests.cpp)
         target_link_libraries(liberafx_interop_host_pool_tests PRIVATE liberafx_native liberafx_runtime)
         add_test(NAME liberafx_interop_host_pool_tests COMMAND liberafx_interop_host_pool_tests)
+        # #144 stage 5: exact ticks, instance origin O (far-origin equality), World Position, World Field origin F.
+        add_executable(liberafx_large_world_tests tests/LargeWorldTests.cpp)
+        target_link_libraries(liberafx_large_world_tests PRIVATE liberafx_native liberafx_runtime)
+        if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+            add_test(NAME liberafx_large_world_tests COMMAND liberafx_large_world_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
+        else()
+            add_test(NAME liberafx_large_world_tests COMMAND liberafx_large_world_tests)
+        endif()
     endif()
     if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
         set_tests_properties(liberafx_int32_tests PROPERTIES ENVIRONMENT "LIBERAFX_INT32_FIXTURE_DIR=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/int32")

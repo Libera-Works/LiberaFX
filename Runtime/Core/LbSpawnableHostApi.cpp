@@ -1,4 +1,5 @@
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/LbTicks.h"
 #include "LbWorldFieldFluids.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
 #include <algorithm>
@@ -18,8 +19,10 @@ using namespace spawnable_host_detail;
 void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
   const auto &host = *impl_;
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
+  // #144 stage 5: everything this effect adds crosses into the frame's Field space with O - F (double).
+  const auto offset = host.fieldOffset(frame);
   if (host.cpuParticles && !host.rootFinished && host.cpuParticles->usesWorldFields())
-    host.cpuParticles->captureWorldFields(frame, instance, host.rootAge);
+    host.cpuParticles->captureWorldFields(frame, instance, host.rootAge, nullptr, offset.data());
   // Local Fields (#120): a child's scope ages, nearest first up to the root, by the parent instance chain
   // (a child's ownerTag is its parent instance's scopeTag).
   // The scratch vectors are reserved at pool preparation, so this does not allocate per frame.
@@ -48,14 +51,15 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
     for (const auto &state : host.templates)
       for (const auto &child : state->instances)
         if (child.cpuParticles && child.cpuParticles->usesWorldFields()) {
-          scopeTimes.assign(1, host.rootAge - child.start);
+          scopeTimes.assign(1, ticks::elapsedSeconds(host.rootAge, child.start));
           auto owner = findOwner(child.ownerTag);
           for (std::size_t depth = 0; owner && depth < Impl::kLbMaxScopeDepth; ++depth) {
-            scopeTimes.push_back(host.rootAge - owner->start);
+            scopeTimes.push_back(ticks::elapsedSeconds(host.rootAge, owner->start));
             owner = findOwner(owner->ownerTag);
           }
           scopeTimes.push_back(host.rootAge);
-          child.cpuParticles->captureWorldFields(frame, instance, host.rootAge - child.start, &scopeTimes);
+          child.cpuParticles->captureWorldFields(frame, instance, ticks::elapsedSeconds(host.rootAge, child.start), &scopeTimes,
+                                                 offset.data());
         }
   }
   if (host.rootFinished) return;
@@ -63,12 +67,26 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame) const {
     gpu->collected = false;
     auto &points = host.captureGpuPoints;
     points.assign(gpu->points.size(), 0.0);
+    const auto placement = world_field::multiply(offset, gpu->drawMatrix);
     for (std::size_t i = 0; i + 2 < gpu->points.size(); i += 3)
-      world_field::transformPoint(gpu->drawMatrix, &gpu->points[i], &points[i]);
+      world_field::transformPoint(placement, &gpu->points[i], &points[i]);
     frame.addSourceCopy(instance, reinterpret_cast<std::uintptr_t>(gpu.get()), gpu->tags, points, gpu->ids, {}, &gpu->collected);
   }
   for (const auto &item : host.fluidFieldSources) {
     item->collected = false;
+    const auto shift = std::array<double, 3>{offset[3], offset[7], offset[11]};
+    if (shift != item->shiftedBy) {
+      // A binding of an earlier frame may still hold the grid: shift a copy, never the shared data.
+      try {
+        auto shifted = std::make_shared<world_field::Fluid>(*item->fluid);
+        const world_field::Matrix back{1, 0, 0, -shift[0], 0, 1, 0, -shift[1], 0, 0, 1, -shift[2], 0, 0, 0, 1};
+        shifted->worldToGrid = world_field::multiply(item->effectToGrid, back);
+        item->fluid = std::move(shifted);
+        item->shiftedBy = shift;
+      } catch (const std::bad_alloc &) {
+        continue;
+      }
+    }
     item->fluid->instance = instance;
     item->fluid->collected = &item->collected;
     frame.addFluid(item->fluid);
@@ -111,6 +129,8 @@ auto SpawnableHost::setFluidFieldSource(std::uint32_t source, const char *const 
       (*found)->source = source;
     }
     // A binding of the last frame may still hold the previous grid: replace the pointer, never the data.
+    (*found)->effectToGrid = fluid->worldToGrid;
+    (*found)->shiftedBy = {};
     (*found)->fluid = std::move(fluid);
   } catch (const std::bad_alloc &) {
     return Result::InsufficientWork;
@@ -198,13 +218,15 @@ auto SpawnableHost::usesWorldFields() const noexcept -> bool {
 void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
   auto &host = *impl_;
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
-  // Field memory (W4) is kept in effect time.
+  // Field memory (W4) is kept in effect time. #144 stage 5: bindings resolve in the frame's Field space, reached
+  // with O - F.
+  const auto offset = frame ? host.fieldOffset(*frame) : world_field::kLbIdentity;
   if (host.cpuParticles && host.cpuParticles->usesWorldFields())
-    host.cpuParticles->bindWorldFields(frame, instance, host.rootAge);
+    host.cpuParticles->bindWorldFields(frame, instance, host.rootAge, offset.data());
   for (auto &state : host.templates)
     for (auto &child : state->instances)
       if (child.cpuParticles && child.cpuParticles->usesWorldFields())
-        child.cpuParticles->bindWorldFields(frame, instance, host.rootAge);
+        child.cpuParticles->bindWorldFields(frame, instance, host.rootAge, offset.data());
 }
 
 auto SpawnableHost::setCoordinateBasis(const CoordinateBasis& basis) -> Result {
@@ -650,7 +672,7 @@ auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
   }
   // Mirrors the CPU predicate: a child emits only while at < start + life.
   // A child is not stopped by its owner's natural end; that is authored.
-  auto childEnd = instance->start + instance->life;
+  auto childEnd = ticks::add(instance->start, instance->life);
   if (instance->retiring && !(childEnd <= host.rootAge)) {
     childEnd = host.rootAge;
   }

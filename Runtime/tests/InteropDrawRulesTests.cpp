@@ -122,6 +122,8 @@ void views()
 void worldField()
 {
     auto words = std::vector<uint32_t>(40, 0xFFFFFFFFu);
+    // #144 stage 5: words 28..30 carry the effect's offset O - F from the World Field origin (Core writes them).
+    words[28] = words[29] = words[30] = 0;
     const double scale[16]{2, 0, 0, 5, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1};
     require(libera_world_field_set_consumer_matrix(words.data(), static_cast<uint32_t>(words.size()), scale) ==
         LIBERA_OK);
@@ -135,6 +137,11 @@ void worldField()
     require(libera_world_field_set_consumer_matrix(words.data(), static_cast<uint32_t>(words.size()), singular) ==
         LIBERA_INVALID_ARGUMENT && words == before);
     require(libera_world_field_set_consumer_matrix(words.data(), 31, scale) == LIBERA_INVALID_ARGUMENT);
+    // The offset is added to the Draw Matrix translation: 5 + 3 along X.
+    const auto three = 3.0f;
+    std::memcpy(&words[28], &three, sizeof three);
+    require(libera_world_field_set_consumer_matrix(words.data(), static_cast<uint32_t>(words.size()), scale) ==
+        LIBERA_OK && bitsFloat(words[2]) == 2 && bitsFloat(words[5]) == 8);
 }
 
 } // namespace

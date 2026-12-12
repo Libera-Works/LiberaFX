@@ -153,7 +153,20 @@ public:
     Result fireInstanceSignal(const SpawnableDebugTarget& target, const char* name);
     Result instancePortName(const std::uint8_t containerId[16], std::size_t index,
                             const char*& name) const noexcept;
+    // The owner's world transform in host coordinates (double): a 3x4 (width 12) or a 4x4 whose row 3 is
+    // (0, 0, 0, 1) (width 16), row-major, column vectors. Core keeps it relative to the origin (#144 stage 5).
     Result setOwnerMatrix(const double* values, std::size_t width);
+    // #144 stage 5 (docs/design/vm-typed-values.md, "The float/double boundary"): the instance origin O. Every value
+    // inside the effect (particles, Draw and Emitter matrices, Point Sets, draw descriptions, GPU uniforms) is float
+    // and relative to O; Core adds or subtracts O in double where values cross to the host. O is fixed by setOrigin,
+    // by the first setOwnerMatrix (its translation) or by the start, whichever comes first, and is never rebased;
+    // pool reuse clears it. setOrigin takes host coordinates; Busy once O is fixed.
+    Result setOrigin(const double hostPosition[3]);
+    // O in effect coordinates (metres, effect axes) and in host coordinates. An engine places effect-space output
+    // with EffectToHost x Translate(O), building camera-relative transforms in double: (O - camera) + relative.
+    Result origin(double effectOut[3]) const noexcept;
+    Result hostOrigin(double hostOut[3]) const noexcept;
+    bool originFixed() const noexcept;
     // #112 Post Process (docs/design/post-process.md): the root Post Process Screens as seen by one drawing camera
     // (host camera-to-world, columns Right, Up, Forward, Position in host units, and the host projection: mode,
     // vertical FOV in radians or orthographic height in host units, width/height, near in host units; #124).

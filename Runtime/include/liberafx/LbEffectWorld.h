@@ -84,6 +84,11 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     Result setExternalShape(std::uint64_t id, const char *const *tags, std::size_t tagCount, const ExternalFieldShape &shape,
                             const CoordinateBasis &basis) noexcept;
     Result removeExternalShape(std::uint64_t id) noexcept;
+    // #144 stage 5: the World Field origin F, host coordinates. Effects exchange Field data relative to F (each
+    // crosses with its own origin O - F, in double), so effects far from each other's origins still meet exactly.
+    // Unset, F is the first effect's origin at the first advance. Moving F clears the lingering wind.
+    Result setFieldOrigin(const double position[3], const CoordinateBasis &basis) noexcept;
+    Result fieldOrigin(double position[3], const CoordinateBasis &basis) const noexcept;
     // Owner thread, between advances: what the last advance published.
     // mode 0 any tag, 1 all tags, 2 none; combine 0 add, 1 max, 2 min.
     Result queryFields(const char *const *tags, std::size_t tagCount, std::uint8_t mode, std::uint8_t combine,

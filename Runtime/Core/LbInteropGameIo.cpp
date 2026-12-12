@@ -32,6 +32,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_game_io_configure(LiberaInstance instanc
       std::memcpy(item.additionalNodeIds, port.additionalNodeIds, sizeof(item.additionalNodeIds));
       item.width = port.width;
       item.isColor = port.isColor != 0;
+      item.isWorld = port.isWorld != 0;
       item.nodeCount = port.nodeCount;
       converted.push_back(item);
     }
@@ -61,7 +62,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_game_io_set_property(LiberaInstance inst
     return toLiberaResult(native->gameIo->setProperty(name, values, width));
   });
 }
-LiberaResult LIBERA_INTEROP_CALL libera_game_io_set_owner_matrix(LiberaInstance instance, const double values[16]) {
+LiberaResult LIBERA_INTEROP_CALL libera_game_io_set_owner_matrix(LiberaInstance instance, const double values[12]) {
   if (!values)
   {
     return LIBERA_INVALID_ARGUMENT;
@@ -76,7 +77,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_game_io_set_owner_matrix(LiberaInstance 
     {
       return LIBERA_NOT_READY;
     }
-    return toLiberaResult(native->gameIo->setOwnerMatrix(values, 16));
+    return toLiberaResult(native->gameIo->setOwnerMatrix(values, 12));
   });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_game_io_start(LiberaInstance instance, double time, const uint8_t onStartNodeId[16],

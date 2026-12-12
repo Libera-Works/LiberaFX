@@ -4,7 +4,8 @@
 #include <cmath>
 
 namespace liberafx {
-auto renderViewFromHost(const CoordinateBasis& basis, const double hostCameraToWorld[16], double out[16]) noexcept -> Result
+auto renderViewFromHost(const CoordinateBasis& basis, const double hostCameraToWorld[16], double out[16],
+    const double* effectOrigin) noexcept -> Result
 {
     if (!hostCameraToWorld || !out) return Result::InvalidArgument;
     // Only the world side changes space (#126): the columns are Right, Up, Forward and Position whatever the
@@ -17,7 +18,8 @@ auto renderViewFromHost(const CoordinateBasis& basis, const double hostCameraToW
         const auto status = convertCoordinates(basis, column == 3 ? SpatialValueKind::Position : SpatialValueKind::Direction,
             false, source, 3, converted);
         if (status != Result::Ok) return status;
-        for (auto row = 0; row < 3; ++row) result[row * 4 + column] = converted[row];
+        for (auto row = 0; row < 3; ++row)
+            result[row * 4 + column] = converted[row] - (column == 3 && effectOrigin ? effectOrigin[row] : 0.0);
     }
     result[15] = 1;
     std::copy(result.begin(), result.end(), out);
@@ -55,7 +57,7 @@ auto renderProjectionFromHost(const CoordinateBasis& basis, const double hostPro
 }
 
 auto convertRenderOutputsToHost(const RenderGraphProgram& program, const CoordinateBasis& basis,
-    double* values, std::size_t count) noexcept -> Result
+    double* values, std::size_t count, const double* effectOrigin) noexcept -> Result
 {
     if (!validCoordinateBasis(basis) || (count && !values)) return Result::InvalidArgument;
     const auto stride = program.stride();
@@ -77,6 +79,8 @@ auto convertRenderOutputsToHost(const RenderGraphProgram& program, const Coordin
             case RenderGraphSpace::Vector: {
                 const auto kind = output.space == RenderGraphSpace::Position ? SpatialValueKind::Position
                     : output.space == RenderGraphSpace::Direction ? SpatialValueKind::Direction : SpatialValueKind::Vector;
+                if (effectOrigin && output.space == RenderGraphSpace::Position)
+                    for (auto axis = 0u; axis < 3; ++axis) value[axis] += effectOrigin[axis];
                 const auto status = convertCoordinates(basis, kind, true, value, 3, value);
                 if (status != Result::Ok) return status;
                 break;

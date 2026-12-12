@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include "liberafx/LbTicks.h"
 #include "liberafx/math/LbMatrixMath.h"
 
 namespace liberafx::cpu_particle_detail {
@@ -142,7 +143,8 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         const auto status = pointSets ? pointSets->refresh(time) : Result::Ok;
         if (status != Result::Ok) return status;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
-    stepDelta = lastTime < 0 ? 0 : time - lastTime;
+    // #144 stage 5: the step is a tick difference, so equal frames give equal steps at any effect time.
+    stepDelta = lastTime < 0 ? 0 : ticks::elapsedSeconds(time, lastTime);
     lastTime = time;
     // #92: the Draw Matrix World Fields map this system with (identity when unconnected or unreadable).
     if (hasDrawRows)

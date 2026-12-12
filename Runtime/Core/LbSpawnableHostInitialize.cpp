@@ -494,6 +494,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
                 sizeof(port.additionalNodeIds));
     port.width = compiled.width;
     port.isColor = compiled.isColor != 0;
+    port.isWorld = compiled.isWorld != 0;
     port.nodeCount = compiled.nodeCount;
     // Matrix ports keep a logical authoring ID distinct from their runtime
     // rows.

@@ -142,6 +142,12 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_remove_e
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_query_fields(
     LiberaEffectWorldHandle world, const char* const* tags, uint32_t tagCount, uint32_t mode, uint32_t combine,
     const double position[3], const LiberaCoordinateBasis* basis, LiberaFieldQueryResult* result);
+/* #144 stage 5: the World Field origin F, host coordinates (double). Effects exchange Field data relative to F;
+   unset, F is the first effect's origin at the first advance. Moving it clears the lingering wind. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_field_origin(
+    LiberaEffectWorldHandle world, const double position[3], const LiberaCoordinateBasis* basis);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_get_field_origin(
+    LiberaEffectWorldHandle world, const LiberaCoordinateBasis* basis, double position[3]);
 /* outCount = all events; at most capacity are written. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_physics_events(
     LiberaEffectWorldHandle world, const LiberaCoordinateBasis* basis, LiberaFieldPhysicsEvent* events,
@@ -949,9 +955,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_configure(
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_set_property(
     LiberaInstance instance, const char* name, const double* values, uint32_t width);
 /* Matrix values are 16 row-major doubles, matching Matrix Compose row order.
+   The Owner Matrix is a 3x4: 12 row-major doubles (rows 0-2, translation at 3, 7, 11; #144 stage 5).
    Set Owner Matrix after configure and before start; it may be updated between frames. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_set_owner_matrix(
-    LiberaInstance instance, const double values[16]);
+    LiberaInstance instance, const double values[12]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_start(
     LiberaInstance instance, double time, const uint8_t onStartNodeId[16], uint32_t instructionBudget);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_io_update(
@@ -1015,8 +1022,20 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fire_i
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_instance_game_io_port_name(
     LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint32_t index,
     uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
+/* The owner's world transform, host coordinates in double: a 3x4, 12 row-major doubles (translation at 3, 7, 11).
+   #144 stage 5: the first one before the start fixes the instance origin O at its translation. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_owner_matrix(
-    LiberaSpawnableHostHandle host, const double values[16]);
+    LiberaSpawnableHostHandle host, const double values[12]);
+/* #144 stage 5 (docs/site/large-worlds.md): the instance origin O. Everything the effect outputs (particle
+   snapshots, draw descriptions, Draw and Emitter matrices, ribbons, GPU uniforms) is relative to O; an engine places
+   it with EffectToHost x Translate(O) and builds camera-relative transforms in double. set_origin takes host
+   coordinates and is accepted only before O is fixed (by itself, the first Owner Matrix or the start; LIBERA_BUSY
+   after). get_origin writes O in effect coordinates (metres, effect axes) and/or host coordinates (either may be
+   null) and sets *outFixed (may be null) to 1 once O is fixed. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_origin(
+    LiberaSpawnableHostHandle host, const double hostPosition[3]);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_origin(
+    LiberaSpawnableHostHandle host, double effectOut[3], double hostOut[3], uint32_t* outFixed);
 // World Field (#92): GPU source `source`'s Draw Matrix (simulation space -> effect world, row-major,
 // translation at 3, 7, 11, effect space; null = identity). Its points are captured through it.
 // Call every frame the matrix may change; it is kept until the source is removed.

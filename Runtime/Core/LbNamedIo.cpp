@@ -45,7 +45,10 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
         (property && ((!matrix && (source.width < 1 || source.width > 4 ||
                                     (source.isColor && source.width != 4))) ||
                       (matrix && (source.isColor || nodeCount != 4)) ||
-                      (!matrix && nodeCount != 1))))
+                      (!matrix && nodeCount != 1))) ||
+        (source.isWorld && (signal || source.kind == NamedIoKind::OwnerMatrix ||
+                            source.kind == NamedIoKind::PostProcess || source.isColor ||
+                            (source.width != 3 && !matrix))))
     {
         return Result::InvalidArgument;
     }
@@ -61,6 +64,7 @@ auto NamedIo::Impl::addPort(const NamedIoPort& source) -> Result
     }
     port.width = source.width;
     port.isColor = source.isColor;
+    port.isWorld = source.isWorld;
     port.nodeCount = static_cast<std::uint8_t>(nodeCount);
 
     auto status = Result::Ok;

@@ -5,6 +5,7 @@
 #include "liberafx/LbBuiltinSignals.h"
 #include "liberafx/LbEffectLifecycle.h"
 #include "liberafx/LbSpawnableHost.h"
+#include "liberafx/LbTicks.h"
 #include "liberafx/LbVfxRuntime.h"
 #include <algorithm>
 #include <array>
@@ -356,6 +357,21 @@ struct SpawnableHost::Impl final {
   // #112: the last Owner Matrix in effect space (identity until the host sets one); its translation is the
   // origin the Post Process falloffs measure from.
   std::array<double, 16> ownerMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+  // #144 stage 5: the instance origin O (effect coordinates, double). It is fixed by setOrigin, the first Owner Matrix
+  // or the start, whichever comes first, and never rebased; child Spawnables share it. Every value inside the effect
+  // is relative to O.
+  std::array<double, 3> origin{};
+  bool originFixed = false;
+  auto fixOrigin() noexcept -> Result {
+    if (originFixed) return Result::Ok;
+    originFixed = true;
+    return gameIo ? gameIo->setOrigin(origin.data()) : Result::Ok;
+  }
+  // The offset O - F from this effect's space to a World Field frame's (double).
+  auto fieldOffset(const world_field::Frame &frame) const noexcept -> world_field::Matrix {
+    const auto &field = frame.origin();
+    return {1, 0, 0, origin[0] - field[0], 0, 1, 0, origin[1] - field[1], 0, 0, 1, origin[2] - field[2], 0, 0, 0, 1};
+  }
   // World Field frame for a host advanced on its own (only itself in it).
   std::unique_ptr<world_field::Frame> selfFieldFrame;
   // Its own lingering wind (§4.6), so Linger also works in the preview.
@@ -375,6 +391,9 @@ struct SpawnableHost::Impl final {
   struct FluidFieldSource {
     std::uint32_t source = 0;
     std::shared_ptr<world_field::Fluid> fluid;
+    // #144 stage 5: the grid as the engine gave it (effect space) and the Field offset `fluid` was shifted by.
+    world_field::Matrix effectToGrid = world_field::kLbIdentity;
+    std::array<double, 3> shiftedBy{};
     bool collected = false; // a Collect Libera Fluids definition took it in the last bind
   };
   std::vector<std::unique_ptr<FluidFieldSource>> fluidFieldSources;
@@ -387,7 +406,16 @@ struct SpawnableHost::Impl final {
   std::vector<std::unique_ptr<ParticleFieldSource>> particleFieldSources;
   double frameDelta = 0;
   double realElapsed = 0, effectElapsed = 0, realFrameDelta = 0, timeScale = 1;
+  // #144 stage 5: the clocks accumulate in exact ticks (liberafx/LbTicks.h); realElapsed and effectElapsed are their
+  // grid doubles.
+  std::uint64_t realTicks = 0, effectTicks = 0;
   auto realTimeAt(double effectAt) const noexcept -> double {
+    if (timeScale == 1) {
+      // Taken in ticks, so the real time of an effect grid time is a grid time too.
+      const auto behind = ticks::ticksFromGridSeconds(effectElapsed) - std::min(ticks::ticksFromGridSeconds(effectAt),
+          ticks::ticksFromGridSeconds(effectElapsed));
+      return ticks::secondsFromTicks(realTicks - std::min(behind, realTicks));
+    }
     return timeScale > 0 ? std::max(0.0, realElapsed - (effectElapsed - effectAt) / timeScale) : realElapsed;
   }
   HostQualitySnapshot quality{};

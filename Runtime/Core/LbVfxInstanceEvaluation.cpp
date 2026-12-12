@@ -1,5 +1,6 @@
 // The typed interpreter (#144): a switch over table operations and system instructions.
 #include "LbVfxRuntimeInternal.h"
+#include "liberafx/LbTicks.h"
 
 #include "liberafx/LbVmReference.h"
 
@@ -244,9 +245,9 @@ auto Instance::updateBranchClocks(std::uint32_t guardId, bool& active) noexcept 
         if (lastSerial != updateSerial_)
         {
             auto delta = evaluatedTimeContext_ ? frameDelta_
-                         : (globalTime >= lastGlobalTime ? globalTime - lastGlobalTime : 0.0);
+                         : (globalTime >= lastGlobalTime ? ticks::elapsedSeconds(globalTime, lastGlobalTime) : 0.0);
             if (lastSerial == 0) delta = 0;
-            if (active && delta > 0) localTime += delta;
+            if (active && delta > 0) localTime = ticks::add(localTime, delta);
             if (!std::isfinite(localTime)) return Result::NonFinite;
             writeDouble(clock, localTime);
             writeDouble(clock + 8, globalTime);
@@ -355,7 +356,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
         case NodeKind::PhaseTime:
             if (time_ < phaseStartTime_) return Result::InvalidArgument;
             vals[operands[0]] = node.kind == NodeKind::CurrentPhase ? intToWord(currentPhase_)
-                                                                    : static_cast<float>(time_ - phaseStartTime_);
+                                                                    : static_cast<float>(ticks::elapsedSeconds(time_, phaseStartTime_));
             break;
         case NodeKind::BranchTime:
             vals[operands[0]] = static_cast<float>(

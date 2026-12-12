@@ -67,11 +67,15 @@ inline auto validGameIoMetadata(const ProgramLayout &layout, std::size_t size,
     auto record = data + cursor;
     auto kind = record[64];
     auto width = record[65];
-    auto isColor = record[66];
+    // Flags: bit 0 Color, bit 1 world (#144 stage 5: a World Position Float3 or a world transform Matrix property).
+    auto flags = record[66];
+    auto isColor = flags & 1u;
+    auto isWorld = (flags >> 1) & 1u;
     auto bindingCount = record[67];
     auto nameLength = read16(record + 68);
     auto matrix = width == 16;
-    if (kind > 5 || isColor > 1 || nameLength == 0 ||
+    if (kind > 5 || flags > 3 || nameLength == 0 ||
+        (isWorld && ((kind != 0 && kind != 2) || (width != 3 && width != 16))) ||
         nameLength > 128 || read16(record + 70) != 0 ||
         bindingCount != (matrix ? 4 : 1) ||
         (kind == 1 || kind == 3

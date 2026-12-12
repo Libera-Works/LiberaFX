@@ -1,4 +1,5 @@
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/LbTicks.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -133,7 +134,11 @@ auto SpawnableHost::Impl::startRoot(double initialFrameDelta) -> Result {
   if (started) {
     return Result::Ok;
   }
-  auto result = rootInstance->setHostQuality(quality);
+  auto result = fixOrigin();
+  if (result != Result::Ok) {
+    return result;
+  }
+  result = rootInstance->setHostQuality(quality);
   if (result != Result::Ok) {
     return result;
   }
@@ -283,7 +288,7 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
           return result;
         }
         result = state.pool->setTimeContext(id, at, frameDelta, realTimeAt(at),
-            std::max(0.0, realTimeAt(at) - instance->realStart), realFrameDelta);
+            std::max(0.0, ticks::elapsedSeconds(realTimeAt(at), instance->realStart)), realFrameDelta);
         if (result == Result::Ok) {
           result = applyCaptures(state, id, state.data->liveInputs, true,
                                  instance->ownerTag);
@@ -291,7 +296,7 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
         if (result == Result::Ok && instance->cpuParticles) {
           auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
                               options.instructionBudget,
-                              at < instance->start + instance->life,
+                              at < ticks::add(instance->start, instance->life),
                               true, false, false, quality, options.cpuTopologyJournal ? &failure : nullptr};
           result = state.pool->withInstance(id, runCpuStep, &step);
         }
@@ -301,7 +306,7 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
         if (result == Result::Ok && instance->cpuParticles) {
           auto step = CpuStep{instance->cpuParticles.get(), at, frameDelta,
                               options.instructionBudget,
-                              at < instance->start + instance->life,
+                              at < ticks::add(instance->start, instance->life),
                               false, true, true, quality, options.cpuTopologyJournal ? &failure : nullptr};
           result = state.pool->withInstance(id, runCpuStep, &step);
         }
@@ -517,7 +522,8 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
           !std::isfinite(event.startTime + values[0])) {
         return Result::InvalidArgument;
       }
-      life = values[0];
+      // #144 stage 5: an authored Life Time becomes a tick duration, so its expiry lands on the tick grid.
+      life = ticks::snapDuration(values[0]);
     }
     instance->life = life;
     if (result == Result::Ok && instance->cpuParticles) {
@@ -565,14 +571,14 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
 
     // Legacy leaves can still publish Destroy and queue Stop immediately,
     // before the next pool starts any routed sibling.
-    auto expiry = instance->start + instance->life;
+    auto expiry = ticks::add(instance->start, instance->life);
     if (packageData.hasChildDeferredSignals) {
       auto elapsed = double{};
       auto result = state.pool->elapsed(event.instanceId, elapsed);
       if (result != Result::Ok) {
         return result;
       }
-      expiry = instance->start + elapsed;
+      expiry = ticks::add(instance->start, elapsed);
     }
     auto result = publishNaturalDestroy(state, *instance, expiry, event.seed);
     if (result == Result::Ok) {

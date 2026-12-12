@@ -45,6 +45,19 @@ void transformVector(const Matrix &m, const double in[3], double out[3]) noexcep
         out[row] = m[row * 4] * in[0] + m[row * 4 + 1] * in[1] + m[row * 4 + 2] * in[2];
 }
 
+Matrix multiply(const Matrix &left, const Matrix &right) noexcept
+{
+    auto out = kLbIdentity;
+    for (auto row = 0; row < 3; ++row)
+        for (auto column = 0; column < 4; ++column)
+        {
+            auto sum = left[row * 4] * right[column] + left[row * 4 + 1] * right[4 + column] + left[row * 4 + 2] * right[8 + column];
+            if (column == 3) sum += left[row * 4 + 3];
+            out[row * 4 + column] = sum;
+        }
+    return out;
+}
+
 bool invert(const Matrix &matrix, Matrix &inverse) noexcept
 {
     auto result = math::LbMatrix{};
@@ -518,6 +531,9 @@ void pack(const View &view, std::vector<std::uint32_t> &out)
         out[2 + i] = bits(view.world[i]);
         out[14 + i] = bits(view.inverse[i]);
     }
+    // #144 stage 5: the consumer's offset into the Field space (O - F); world_field_pack::setConsumerMatrix folds it
+    // into the Draw Matrix an engine writes over the header.
+    for (auto axis = 0; axis < 3; ++axis) out[28 + axis] = bits(view.world[axis * 4 + 3]);
     auto append = [&](const auto &values) {
         const auto offset = static_cast<std::uint32_t>(out.size());
         for (const auto value : values)

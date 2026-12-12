@@ -17,6 +17,7 @@ struct Port final {
     std::array<std::array<std::uint8_t, 16>, 4> nodeIds{};
     std::uint8_t width = 0;
     bool isColor = false;
+    bool isWorld = false;
     std::uint8_t nodeCount = 1;
     std::array<ParameterHandle, 16> parameters{};
     std::array<ValueHandle, 4> values{};
@@ -40,6 +41,16 @@ inline auto validName(const char* name, std::size_t& length) noexcept -> bool
         }
     }
     return length > 0 && length <= 128 && name[0] != ' ' && name[length - 1] != ' ';
+}
+
+// #144 stage 5: moves a World value between absolute and origin-relative coordinates, in double (sign -1: subtract
+// the origin, +1: add it). Width 3 is a position; width 12 or 16 a row-major transform (translation at 3, 7, 11).
+inline void shiftWorld(double* values, std::size_t width, const double origin[3], double sign) noexcept
+{
+    if (width == 3)
+        for (auto axis = 0u; axis < 3; ++axis) values[axis] += sign * origin[axis];
+    else if (width == 12 || width == 16)
+        for (auto axis = 0u; axis < 3; ++axis) values[axis * 4 + 3] += sign * origin[axis];
 }
 
 inline auto inlineJob(void*, Job job, void* context) noexcept -> bool
@@ -76,6 +87,7 @@ struct NamedIo::Impl final {
     bool dispatching = false;
     bool observerAttached = false;
     NamedIoIdentity identity{};
+    std::array<double, 3> origin{};
 
     explicit Impl(Instance& value, std::size_t capacity) : instance(value), events(capacity) {}
 
@@ -113,6 +125,7 @@ struct NamedIo::Impl final {
             {
                 event.values[lane] = values[lane];
             }
+            if (port.isWorld) named_io_detail::shiftWorld(event.values, port.width, origin.data(), 1.0);
         }
         ++count;
     }

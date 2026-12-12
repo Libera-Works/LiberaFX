@@ -82,6 +82,22 @@ internal static class SignalTimelineTests
         return graph.CreateSnapshot();
     }
 
+    // trigger -> Delay (2/60 s) -> echo.
+    private static GraphSnapshot DelayedEcho(out Guid trigger)
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = false };
+        var input = graph.CreateNode(new("InputSignal"));
+        var delay = graph.CreateNode(new("Delay"));
+        var output = graph.CreateNode(new("OutputSignal"));
+        graph.SetParameter(input, "name", JsonSerializer.SerializeToElement("trigger"));
+        graph.SetParameter(output, "name", JsonSerializer.SerializeToElement("echo"));
+        graph.SetParameter(delay, "seconds", JsonSerializer.SerializeToElement(2d / 60));
+        Require(graph.TryConnectNodes(input, delay, out _, "signal", "then") &&
+                graph.TryConnectNodes(delay, output, out _, "signal", "then"), "Could not connect the Delay fixture.");
+        trigger = input.Id;
+        return graph.CreateSnapshot();
+    }
+
     private static void VerifyAuthoring()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -161,11 +177,25 @@ internal static class SignalTimelineTests
         using (var native = new EditorNativeHostSession(SpawnableGroupPackage.Compile(root, true), library))
         {
             native.Advance(0);
-            // #144: a key becomes a Delay whose seconds are binary32; float(2/60) is 1.7 ns after 2/60, so the
-            // key on that exact frame boundary is due one step later (open question for stage 5 ticks).
-            native.Advance(2.5 / 60);
+            // #144 stage 5: a key becomes a Delay whose binary32 seconds are a tick duration (float(2/60) is exactly
+            // 2/60 ticks), so a key on a frame boundary is due on that boundary.
+            native.Advance(2d / 60);
             Require(native.GameIoEvents.Count == 3, "Preview compilation did not include both track roles: " +
                 string.Join(", ", native.GameIoEvents.Select(e => e.PortName)) + ".");
+        }
+        // #144 stage 5 long play: time is kept in exact ticks, so a Delay started a day in (where binary32 time is
+        // 7.8 ms coarse) is still due exactly on its frame boundary.
+        var delayed = DelayedEcho(out var trigger);
+        using (var native = new EditorNativeHostSession(SpawnableGroupPackage.Compile(delayed), library))
+        {
+            const double day = 86400;
+            native.Advance(day);
+            native.SendSignal(trigger);
+            native.Advance(day + 1d / 60, 1d / 60);
+            var early = native.GameIoEvents.Count;
+            native.Advance(day + 2d / 60, 1d / 60);
+            Require(early == 0 && native.GameIoEvents.Count == 1,
+                $"A day in, a 2/60 s Delay must fire exactly on its frame ({early} early, {native.GameIoEvents.Count} total).");
         }
         Require(JsonSerializer.Serialize(root) == before, "Signal lowering mutated source graph data.");
     }

@@ -129,8 +129,10 @@ private:
 // Position, in host world space and host units, whatever the engine's camera
 // convention (Unreal: Y, Z, X of the view rotation; Godot: x, y, -z; Unity: x,
 // y, z). The result has the same columns in effect space (#126: any effect axes).
+// effectOrigin (#144 stage 5): the effect's origin O (SpawnableHost::origin); the Position column becomes relative
+// to it, like every value inside the effect. Null = O at zero.
 LIBERA_RUNTIME_CORE_API Result renderViewFromHost(const CoordinateBasis& basis,
-    const double hostCameraToWorld[16], double out[16]) noexcept;
+    const double hostCameraToWorld[16], double out[16], const double* effectOrigin = nullptr) noexcept;
 
 // Converts a host projection (orthographic height and near in host units) to effect space
 // (metres, dividing by the basis' unitsPerMetre). Angles and aspect are unchanged.
@@ -139,6 +141,7 @@ LIBERA_RUNTIME_CORE_API Result renderProjectionFromHost(const CoordinateBasis& b
 
 // Converts evaluated outputs of count particles from effect space to host space
 // in place, by each slot's declared RenderGraphSpace. Colours and None slots are unchanged.
+// effectOrigin (#144 stage 5): O is added to Position slots in double before the conversion. Null = zero.
 LIBERA_RUNTIME_CORE_API Result convertRenderOutputsToHost(const RenderGraphProgram& program,
-    const CoordinateBasis& basis, double* values, std::size_t count) noexcept;
+    const CoordinateBasis& basis, double* values, std::size_t count, const double* effectOrigin = nullptr) noexcept;
 }

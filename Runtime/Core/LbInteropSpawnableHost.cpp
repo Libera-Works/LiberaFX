@@ -482,13 +482,41 @@ libera_spawnable_host_copy_instance_game_io_port_name(
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_owner_matrix(
-    LiberaSpawnableHostHandle host, const double values[16]) {
+    LiberaSpawnableHostHandle host, const double values[12]) {
   if (!values)
     return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(host, [&]() -> LiberaResult {
     auto native = findSpawnableHost(host);
-    return native ? toLiberaResult(native->setOwnerMatrix(values, 16))
+    return native ? toLiberaResult(native->setOwnerMatrix(values, 12))
                   : LIBERA_INVALID_HANDLE;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_origin(
+    LiberaSpawnableHostHandle host, const double hostPosition[3]) {
+  if (!hostPosition)
+    return LIBERA_INVALID_ARGUMENT;
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    return native ? toLiberaResult(native->setOrigin(hostPosition)) : LIBERA_INVALID_HANDLE;
+  });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_get_origin(
+    LiberaSpawnableHostHandle host, double effectOut[3], double hostOut[3], uint32_t* outFixed) {
+  return guardedSpawnable(host, [&]() -> LiberaResult {
+    auto native = findSpawnableHost(host);
+    if (!native) return LIBERA_INVALID_HANDLE;
+    if (effectOut) {
+      const auto status = native->origin(effectOut);
+      if (status != liberafx::Result::Ok) return toLiberaResult(status);
+    }
+    if (hostOut) {
+      const auto status = native->hostOrigin(hostOut);
+      if (status != liberafx::Result::Ok) return toLiberaResult(status);
+    }
+    if (outFixed) *outFixed = native->originFixed() ? 1u : 0u;
+    return LIBERA_OK;
   });
 }
 

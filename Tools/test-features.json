@@ -323,6 +323,32 @@
       }
     },
     {
+      "id": "large-worlds",
+      "title": "Large Worlds and Exact Time",
+      "group": "core",
+      "summary": "#144 stage 5: exact tick time, the instance origin O (far-origin equality), World Position Game I/O, the World Field origin F and camera-relative placement.",
+      "paths": [
+        "Runtime/include/liberafx/LbTicks.h",
+        "Runtime/Core/LbTicks.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealTicks.cpp",
+        "Runtime/Core/LbSpawnableHostAdvance.cpp",
+        "Runtime/Core/LbSpawnableHostInputs.cpp",
+        "Runtime/Core/LbNamedIoProperties.cpp",
+        "Runtime/Core/LbEffectWorld.cpp",
+        "Runtime/Core/RenderGraph/LbRenderGraphSpace.cpp",
+        "Runtime/tests/LargeWorldTests.cpp",
+        "Tests/SignalTimelineTests.cs"
+      ],
+      "dependsOn": ["runtime-host", "game-io", "world-field"],
+      "tests": {
+        "dotnet": ["--game-io", "--world-fields", "--signal-timeline"],
+        "ctest": ["liberafx_large_world_tests"]
+      },
+      "smoke": {
+        "ctest": ["liberafx_large_world_tests"]
+      }
+    },
+    {
       "id": "matrix-transforms",
       "title": "Matrices and Transforms",
       "group": "core",

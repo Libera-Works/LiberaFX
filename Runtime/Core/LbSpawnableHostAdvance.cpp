@@ -1,6 +1,7 @@
 // SpawnableHost frame advance (boundaries, frames, strict driver) and host quality.
 #include "LbSpawnableHostInternal.h"
 #include "liberafx/host/LbPackagePreviewContract.h"
+#include "liberafx/LbTicks.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -89,7 +90,7 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
           if (!std::isfinite(instance.life)) {
             continue;
           }
-          const auto expiry = instance.start + instance.life;
+          const auto expiry = ticks::add(instance.start, instance.life);
           if (expiry > host.rootAge && expiry <= at) {
             childExpiry = std::min(childExpiry, expiry);
           }
@@ -133,7 +134,7 @@ auto SpawnableHost::Impl::advanceFrames(double at) -> Result {
           if (!std::isfinite(instance.life)) {
             continue;
           }
-          const auto expiry = instance.start + instance.life;
+          const auto expiry = ticks::add(instance.start, instance.life);
           if (expiry > host.rootAge && expiry <= cursor.target) {
             childExpiry = std::min(childExpiry, expiry);
           }
@@ -234,7 +235,7 @@ auto SpawnableHost::Impl::advanceStrictDriver() -> Result {
               continue;
             }
             auto context = RealRefresh{at, delta, realElapsed,
-                std::max(0.0, realElapsed - instance.realStart), realFrameDelta};
+                std::max(0.0, ticks::elapsedSeconds(realElapsed, instance.realStart)), realFrameDelta};
             result = templateState->pool->withInstance(
                 instance.id, [](void *pointer, Instance &value) noexcept -> Result {
                   const auto &clock = *static_cast<RealRefresh *>(pointer);
@@ -330,6 +331,8 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Re
       if (!host.selfLinger) host.selfLinger = std::make_unique<world_field::LingerGrid>(1.0);
       if (host.time < 0) host.selfLinger->clear(); // a fresh start forgets the air
       host.selfFieldFrame->clear();
+      // A host alone is its own World Field: F = O, so nothing moves.
+      host.selfFieldFrame->setOrigin(host.origin);
       captureWorldFields(*host.selfFieldFrame);
       host.selfFieldFrame->settle(host.selfLinger.get(), std::isfinite(delta) && delta > 0 ? delta : 0.0);
       selfFields.owner = this;
@@ -347,9 +350,17 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Re
   clock.timeScale = host.timeScale;
   clock.initialRootAge = host.rootAge;
   if (!std::isfinite(at) || at < clock.previousRealElapsed || !std::isfinite(delta) || delta < 0) return Result::InvalidArgument;
-  const auto realAt = clock.requestedRealTime;
-  const auto scaledAt = host.effectElapsed + (realAt - clock.previousRealElapsed) * clock.timeScale;
-  const auto scaledDelta = clock.requestedRealDelta * clock.timeScale;
+  // #144 stage 5: the absolute host time converts to ticks once; deltas are differences of converted times, so the
+  // effect clock never drifts from the host clock however the frames are split. At scale 1 the effect clock moves by
+  // exactly the real ticks; otherwise each frame adds round(real ticks x scale).
+  const auto realAtTicks = std::max(ticks::ticksFromSeconds(at), host.realTicks);
+  const auto scaleTicks = [&](std::uint64_t value) -> std::uint64_t {
+    return clock.timeScale == 1 ? value : ticks::ticksFromSeconds(ticks::secondsFromTicks(value) * clock.timeScale);
+  };
+  const auto effectAtTicks = host.effectTicks + scaleTicks(realAtTicks - host.realTicks);
+  const auto realAt = ticks::secondsFromTicks(realAtTicks);
+  const auto scaledAt = ticks::secondsFromTicks(effectAtTicks);
+  const auto scaledDelta = ticks::secondsFromTicks(scaleTicks(ticks::ticksFromSeconds(clock.requestedRealDelta)));
   if (!std::isfinite(scaledAt) || !std::isfinite(scaledDelta)) return Result::NonFinite;
   clock.targetEffectTime = scaledAt;
   clock.effectDelta = scaledDelta;
@@ -370,7 +381,9 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Re
   try {
     host.realElapsed = realAt;
     host.effectElapsed = scaledAt;
-    host.realFrameDelta = clock.requestedRealDelta;
+    host.realTicks = realAtTicks;
+    host.effectTicks = effectAtTicks;
+    host.realFrameDelta = ticks::secondsFromTicks(ticks::ticksFromSeconds(clock.requestedRealDelta));
     delta = clock.effectDelta;
     host.frameDelta = delta;
     if (host.topologyContinuation) {
@@ -420,7 +433,7 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Re
       struct RealRefresh { double effect, delta, real, age, realDelta; };
       for (auto& state : host.templates) for (auto& instance : state->instances) {
         if (instance.retiring) continue;
-        auto context = RealRefresh{at, delta, host.realElapsed, std::max(0.0, host.realElapsed - instance.realStart), host.realFrameDelta};
+        auto context = RealRefresh{at, delta, host.realElapsed, std::max(0.0, ticks::elapsedSeconds(host.realElapsed, instance.realStart)), host.realFrameDelta};
         result = state->pool->withInstance(instance.id, [](void* pointer, Instance& value) noexcept -> Result {
           const auto& clock = *static_cast<RealRefresh*>(pointer);
           const auto status = value.setTimeContext(clock.effect, clock.delta, clock.real, clock.age, clock.realDelta);

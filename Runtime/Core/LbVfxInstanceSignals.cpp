@@ -1,4 +1,5 @@
 #include "LbVfxRuntimeValueInternal.h"
+#include "liberafx/LbTicks.h"
 
 namespace liberafx {
 using namespace vfx_runtime_detail;
@@ -71,7 +72,7 @@ auto Instance::nextDeferredSignal(double &time, bool &hasSignal) const noexcept
                      program_->branchClockOffset_ +
                      std::size_t{item.branchGuardId} * 24;
         auto localTime = readDouble(clock);
-        due = time_ + std::max(0.0, item.time - localTime);
+        due = ticks::add(time_, std::max(0.0, ticks::elapsedSeconds(item.time, localTime)));
       }
     }
     if (due < earliest) {
@@ -505,7 +506,9 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
                        program_->branchClockOffset_ + std::size_t{guardId} * 24;
           baseTime = readDouble(clock);
         }
-        auto due = baseTime + invocation.delaySeconds;
+        // #144 stage 5: the Delay becomes a tick duration and is added in ticks, so a key on a frame boundary is
+        // due on that boundary after any length of play.
+        auto due = ticks::add(baseTime, ticks::snapDuration(invocation.delaySeconds));
         if (!std::isfinite(invocation.delaySeconds) ||
             invocation.delaySeconds < 0 || !std::isfinite(due)) {
           return Result::InvalidArgument;

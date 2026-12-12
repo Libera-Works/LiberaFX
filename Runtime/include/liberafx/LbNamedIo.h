@@ -21,6 +21,8 @@ struct NamedIoPort final {
     std::uint8_t width = 0;
     bool isColor = false;
     std::uint8_t nodeCount = 0;
+    // #144 stage 5: a World Position or a world transform; see NamedIo::setOrigin.
+    bool isWorld = false;
 };
 
 struct NamedIoIdentity final {
@@ -55,7 +57,14 @@ public:
     // storage, discards prior inputs/publications and attaches the new handles.
     Result resetBindings() noexcept;
     Result setProperty(const char* name, const double* values, std::size_t width) noexcept;
+    // values: a 3x4 (width 12) or a 4x4 whose row 3 is (0, 0, 0, 1) (width 16), row-major, column vectors, absolute
+    // effect-basis coordinates; the origin is subtracted from the translation.
     Result setOwnerMatrix(const double* values, std::size_t width) noexcept;
+    // #144 stage 5 (docs/design/vm-typed-values.md, "The float/double boundary"): the instance origin O in effect
+    // coordinates (double). Inside the instance every value is relative to O. Owner Matrix and World ports (a World
+    // Position Float3, or the reserved camera and discontinuity matrices) are given in absolute coordinates: O is
+    // subtracted in double on input and added back to published World outputs. Default (0, 0, 0).
+    Result setOrigin(const double origin[3]) noexcept;
     // #112: the Post Process Screens' current rows, 32 doubles each (16 values, then 16 control lanes), in
     // compile order. count = how many Screens; out may be null to ask only for the count.
     Result postProcessScreens(double* out, std::size_t capacity, std::size_t& count) const noexcept;

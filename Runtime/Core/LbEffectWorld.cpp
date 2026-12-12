@@ -1,6 +1,7 @@
 #include "liberafx/LbEffectWorld.h"
 #include "LbWorldField.h"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
@@ -44,6 +45,10 @@ struct EffectWorld::Impl final
     std::map<std::uint64_t, ExternalEntry> externals;
     // §4.6: the shared wind grid that published Fields with Linger write into.
     world_field::LingerGrid linger{1.0};
+    // #144 stage 5: the World Field origin F (effect coordinates, double): set by the engine, or the first effect's
+    // origin at the first advance. Each effect crosses into the Field space with O - F.
+    std::array<double, 3> fieldOrigin{};
+    bool fieldOriginSet = false;
     ~Impl()
     {
         {
@@ -217,7 +222,19 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
     try
     {
         impl.fieldFrame.clear();
-        for (const auto &[id, entry] : impl.externals) impl.fieldFrame.addExternal(entry.tags, entry.shape);
+        if (!impl.fieldOriginSet)
+        {
+            (void)frames[0].host->origin(impl.fieldOrigin.data());
+            impl.fieldOriginSet = true;
+        }
+        impl.fieldFrame.setOrigin(impl.fieldOrigin);
+        // Engine shapes are kept in absolute effect coordinates and enter the Field space at F.
+        for (const auto &[id, entry] : impl.externals)
+        {
+            auto shape = entry.shape;
+            for (auto axis = 0; axis < 3; ++axis) shape.center[axis] -= impl.fieldOrigin[axis];
+            impl.fieldFrame.addExternal(entry.tags, shape);
+        }
         for (auto i = std::size_t{}; i < count; ++i) frames[i].host->captureWorldFields(impl.fieldFrame);
         auto delta = 0.0;
         for (auto i = std::size_t{}; i < count; ++i)
@@ -391,6 +408,26 @@ Result EffectWorld::setExternalShape(std::uint64_t id, const char *const *tags, 
     }
 }
 
+Result EffectWorld::setFieldOrigin(const double position[3], const CoordinateBasis &basis) noexcept
+{
+    double origin[3];
+    if (!position || !validCoordinateBasis(basis) || !toCanonical(basis, SpatialValueKind::Position, position, origin))
+        return Result::InvalidArgument;
+    const auto next = std::array<double, 3>{origin[0], origin[1], origin[2]};
+    // The lingering wind lives in Field coordinates: a moved origin starts it afresh.
+    if (impl_->fieldOriginSet && next != impl_->fieldOrigin) impl_->linger.clear();
+    impl_->fieldOrigin = next;
+    impl_->fieldOriginSet = true;
+    return Result::Ok;
+}
+
+Result EffectWorld::fieldOrigin(double position[3], const CoordinateBasis &basis) const noexcept
+{
+    if (!position || !validCoordinateBasis(basis)) return Result::InvalidArgument;
+    toHost(basis, SpatialValueKind::Position, impl_->fieldOrigin.data(), position);
+    return Result::Ok;
+}
+
 Result EffectWorld::removeExternalShape(std::uint64_t id) noexcept
 {
     impl_->externals.erase(id);
@@ -408,8 +445,10 @@ Result EffectWorld::queryFields(const char *const *tags, std::size_t tagCount, s
         if (!position || mode > 2 || combine > 2 || !validCoordinateBasis(basis) || !readTags(tags, tagCount, query) ||
             !toCanonical(basis, SpatialValueKind::Position, position, p))
             return Result::InvalidArgument;
-        const auto sample = impl_->fieldFrame.query(static_cast<world_field::QueryMode>(mode), query,
-                                                    static_cast<world_field::Combine>(combine), p);
+        for (auto axis = 0; axis < 3; ++axis) p[axis] -= impl_->fieldOrigin[axis];
+        auto sample = impl_->fieldFrame.query(static_cast<world_field::QueryMode>(mode), query,
+                                              static_cast<world_field::Combine>(combine), p);
+        for (auto axis = 0; axis < 3; ++axis) sample.nearest[axis] += impl_->fieldOrigin[axis];
         out.influence = sample.influence;
         out.inside = sample.inside;
         out.count = sample.count;
@@ -435,7 +474,9 @@ std::size_t EffectWorld::physicsEvents(FieldPhysicsEvent *out, std::size_t capac
         const auto &event = events[i];
         auto &host = out[i];
         host = {};
-        toHost(basis, SpatialValueKind::Position, event.position.data(), host.position);
+        double position[3];
+        for (auto axis = 0; axis < 3; ++axis) position[axis] = event.position[axis] + impl_->fieldOrigin[axis];
+        toHost(basis, SpatialValueKind::Position, position, host.position);
         toHost(basis, SpatialValueKind::Direction, event.direction.data(), host.direction);
         host.radius = event.radius * basis.unitsPerMetre;
         host.strength = event.strength * basis.unitsPerMetre;

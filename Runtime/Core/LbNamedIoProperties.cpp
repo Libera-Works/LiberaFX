@@ -1,5 +1,7 @@
 #include "LbNamedIoInternal.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -161,7 +163,28 @@ auto NamedIo::setProperty(const char* name, const double* values, std::size_t wi
             return Result::NonFinite;
         }
     }
+    if (port->isWorld)
+    {
+        auto relative = std::array<double, 16>{};
+        std::copy_n(values, width, relative.data());
+        named_io_detail::shiftWorld(relative.data(), width, impl_->origin.data(), -1.0);
+        return impl_->setParameters(port->parameters.data(), relative.data(), width);
+    }
     return impl_->setParameters(port->parameters.data(), values, width);
+}
+
+auto NamedIo::setOrigin(const double origin[3]) noexcept -> Result
+{
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    if (!origin || !std::isfinite(origin[0]) || !std::isfinite(origin[1]) || !std::isfinite(origin[2]))
+    {
+        return Result::NonFinite;
+    }
+    std::copy_n(origin, 3, impl_->origin.data());
+    return Result::Ok;
 }
 
 auto NamedIo::setOwnerMatrix(const double* values, std::size_t width) noexcept -> Result
@@ -183,7 +206,7 @@ auto NamedIo::setOwnerMatrix(const double* values, std::size_t width) noexcept -
     {
         return Result::NodeNotFound;
     }
-    if (!values || width != 16)
+    if (!values || (width != 12 && width != 16))
     {
         return Result::InvalidValueType;
     }
@@ -194,7 +217,11 @@ auto NamedIo::setOwnerMatrix(const double* values, std::size_t width) noexcept -
             return Result::NonFinite;
         }
     }
-    return impl_->setParameters(port->parameters.data(), values, width);
+    // #144 stage 5: the owner is a 3x4 world transform; the origin leaves its translation in double.
+    auto relative = std::array<double, 16>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    std::copy_n(values, width, relative.data());
+    named_io_detail::shiftWorld(relative.data(), 16, impl_->origin.data(), -1.0);
+    return impl_->setParameters(port->parameters.data(), relative.data(), 16);
 }
 
 auto NamedIo::publishProperties() noexcept -> Result
