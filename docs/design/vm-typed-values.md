@@ -908,3 +908,38 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - CpuFountain 10k (1 host, 3 runs): initial emission 31-36 ms → 2.1-3.3 ms automatic, CPU bytes after the burst
     26.5 MB → 0.83 MB (no per-slot Spawn VMs); steady Update unchanged (0.18-0.21 ms); same checksum as the
     interpreter.
+- 2026-12-12: stage 5 done (origin, double boundary, exact time).
+  - Time (`LbTicks.h/.cpp`): host clocks accumulate in u64 ticks of 1/705,600,000 s; the absolute host time
+    converts once, deltas are tick differences, scale 1 moves the effect clock by exactly the real ticks. Deviation
+    from "Time" above: time points passed to the scheduler and the VM stay doubles **on the tick grid** (the double
+    nearest `ticks / rate`, exact round trip for 2^52 ticks, about 74 days), durations are added with `ticks::add`
+    and differences taken with `ticks::elapsedSeconds`, so no API changed type. Authored binary32 durations (Delay,
+    timeline keys, Life Time) snap to the simplest tick count whose float reads as them (`durationTicks`): float(2/60)
+    is exactly 2/60, so the stage 3 timeline test is back on the frame boundary. CPU particle age stays a double that
+    adds tick-exact step deltas (not a birth tick); GPU particle time is unchanged (stage 6).
+  - Origin: `O` per host in effect coordinates (double), fixed by `set_origin`, else the first Owner Matrix, else the
+    start; shared by children, cleared on pool reuse. The Owner Matrix is a 3x4 (16 lanes still accepted); its
+    translation and World ports cross with -O in and +O out in double (`NamedIo::setOrigin`). The reserved camera and
+    discontinuity matrices are World ports. Only effects that read Owner Matrix (or Post Process) get the owner as `O`;
+    the others keep `O = 0`, so an unconnected Emitter/Draw Matrix stays the world origin for them and is the owner's
+    start position for the others (documented in `docs/site/large-worlds.md` and `authoring.md`; open question below).
+  - World Position: property value type 7 (Float3), `GameIoPort.IsWorld`, LFIO flags bit 1.
+  - World Field: frames carry `F` (EffectWorld: the first effect's `O`, or `set_field_origin`); each effect crosses
+    with `T(O - F)` in double (CPU placements, GPU sources, fluid sources); GPU packs carry `O - F` at words 28..30,
+    added by `world_field_pack::setConsumerMatrix`. External shapes, queries and physics events cross with `F`.
+  - Point Sets: engine meshes, splines and points are already owner- or mesh-local, so no conversion was needed
+    (the far-origin test covers an Engine Mesh Point Set).
+  - C ABI: `libera_spawnable_host_set_origin` / `get_origin`, `libera_effect_world_set_field_origin` /
+    `get_field_origin`; `renderViewFromHost` and `convertRenderOutputsToHost` take the effect origin.
+  - Engines: Unreal places with `EffectToWorldMatrix()` (basis x Translate(O)) and builds GPU transforms as
+    O + PreViewTranslation in double (GPU Scene writer splits O high/low). Godot adds O and subtracts the sort anchor in
+    double before one rounding. Unity uses `host.EffectToHostMatrix()` (basis x Translate(O)); Unity and Godot then draw
+    with float world positions (engine-differences row).
+  - Tests: `liberafx_large_world_tests` (ticks, Render View origin, field origin round trip, far-origin bit equality
+    for a still and a moving owner, the Emitter Matrix fountain, an Engine Mesh Point Set and an explicit origin,
+    World Position round trip); `--world-fields` (exchange a million units away equals the exchange at zero);
+    `--signal-timeline` (a Delay started a day in fires on its frame); UE `Libera.Runtime.LargeWorld.FarOriginPlacement`;
+    Godot `far_origin_smoke`, `math_determinism_smoke`; Unity `LiberaFxLargeWorldVerification.Run` / `RunMathDeterminism`.
+  - Open: (1) whether an effect that reads no Owner Matrix should also take the owner as `O` (then an unconnected
+    matrix would no longer be the world origin, against #92); (2) no game-side API sets `O` before the start in the
+    engine components (`set_origin` is C ABI only); (3) no GPU far-origin placement test (GPU bounds are world-wide).
