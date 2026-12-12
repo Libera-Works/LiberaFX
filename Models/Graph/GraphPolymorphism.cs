@@ -276,7 +276,7 @@ public static class GraphPolymorphism
 
     public static GraphSnapshot Lower(GraphSnapshot graph) => LowerWithOutputs(graph).Graph;
 
-    public static MatrixLoweringResult LowerWithOutputs(GraphSnapshot graph)
+    public static MatrixLoweringResult LowerWithOutputs(GraphSnapshot graph, bool typedMatrices = false)
     {
         graph = TemporalValueSchema.Lower(graph);
         var ids = new HashSet<Guid>();
@@ -360,6 +360,6 @@ public static class GraphPolymorphism
             }
             return new(lowered, edges);
         }
-        return GraphMatrixLowering.Lower(Rewrite(graph));
+        return typedMatrices ? GraphTypedMatrixLowering.Lower(Rewrite(graph)) : GraphMatrixLowering.Lower(Rewrite(graph));
     }
 }

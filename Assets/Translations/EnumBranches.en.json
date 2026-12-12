@@ -16,6 +16,7 @@
   "EnumBranches.Type.c0bb0566-0892-4c0f-b8eb-ce5a38d3f0b2": "Interpolation",
   "EnumBranches.Type.1e309707-1fa0-4d38-aed9-42d000000001": "Property Value Type",
   "EnumBranches.Type.b0af61d2-29f6-4cc9-a71e-000000000201": "Transform Order",
+  "EnumBranches.Type.b0af61d2-29f6-4cc9-a71e-000000000204": "Matrix Type",
   "EnumBranches.Type.e9778c40-209b-4ce8-918d-35c000000010": "Compare Operator",
   "EnumBranches.Type.e9778c40-209b-4ce8-918d-35c000000011": "Compare Mode",
   "EnumBranches.Type.e9778c40-209b-4ce8-918d-35c000000012": "Signal AND Mode",

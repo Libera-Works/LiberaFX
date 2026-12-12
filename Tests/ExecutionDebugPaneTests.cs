@@ -6,11 +6,23 @@ using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Preview;
 using LiberaFx.ViewModels.Main;
+using LiberaFx.ViewModels.Panels;
 
 internal static class ExecutionDebugPaneTests
 {
     public static void Run()
     {
+        // #144 LFD3: a 3x4 matrix operand (width 12) decodes and formats as three rows; Int32 as an integer.
+        var matrixFrame = Frame(3);
+        matrixFrame[57] = 12;
+        for (var lane = 0; lane < 12; lane++)
+            BinaryPrimitives.WriteDoubleLittleEndian(matrixFrame.AsSpan(76 + lane * 8), lane % 5 == 0 ? 1 : 0);
+        var matrix = ExecutionDebugConnection.Decode(matrixFrame).Inputs.Single();
+        Require(matrix.Values.Length == 12 && ExecutionDebugPaneViewModel.FormatValues(matrix).Split(Environment.NewLine).Length == 3,
+            "A 3x4 debugger operand must show three rows.");
+        var integer = new ExecutionDebugInput(0, 2, true, Guid.Empty, [42]);
+        Require(ExecutionDebugPaneViewModel.FormatValues(integer) == 42.ToString(System.Globalization.CultureInfo.CurrentCulture),
+            "An Int32 debugger operand must show an integer.");
         if (!OperatingSystem.IsWindows())
         {
             return;
@@ -124,8 +136,8 @@ internal static class ExecutionDebugPaneTests
 
     private static byte[] Frame(ulong sequence, Guid node = default, Guid source = default)
     {
-        var frame = new byte[984];
-        "LFD2"u8.CopyTo(frame);
+        var frame = new byte[ExecutionDebugConnection.FrameSize];
+        "LFD3"u8.CopyTo(frame);
         if (sequence == 0)
         {
             return frame;

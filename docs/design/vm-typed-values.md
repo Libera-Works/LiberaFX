@@ -366,10 +366,16 @@ Not equivalent and stated as such: the timing runs in the Editor's Play Mode (th
 **Execution debugger** (`ExecutionDebugConnection.cs`)
 - `LFD2` frames of 984 bytes, with up to 16 operands of 4 doubles each.
 - A matrix appears as its four lowered rows. The rows have hashed node ids, so their names fall back to raw GUIDs.
+- Stage 3 (done): `LFD3` frames of 2456 bytes, 16 operands of up to 16 doubles (width 9/12/16 is a 3x3/3x4/4x4
+  matrix, row-major). Matrix nodes keep their authored ids, so the pane shows their names; it prints a matrix as
+  rows, Int32 as an integer and floats with 9 significant digits.
 
 **Live parameter delta**
 - Edits are addressed per lane (node, input slot, component, double).
 - A Matrix Compose edit sends four row ids and 16 doubles.
+- Stage 3 (done): edits address the authored node's PMAP slot; a Compose Matrix row edit is four lane updates on
+  the compose node itself (slot = row). Transform with a parent, Rotate Point and Translate Point map to the typed
+  nodes they become (`PackageParameterDelta.TryResolveMatrixInput`).
 
 **Live Game Restart**
 - `IsCurrentProgram` hard-codes header 16, instruction size 256 and version 1.

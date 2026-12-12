@@ -8,6 +8,6 @@
   "places": { "cpuRender": "usable", "gpuRender": "usable" },
   "inputPorts": [],
   "outputPorts": [
-    { "id": "drawMatrix", "name": "Draw Matrix", "displayNameKey": "RenderGraph.Port.DrawMatrix", "portType": "Matrix" }
+    { "id": "drawMatrix", "name": "Draw Matrix", "displayNameKey": "RenderGraph.Port.DrawMatrix", "portType": "Matrix3x4" }
   ]
 }

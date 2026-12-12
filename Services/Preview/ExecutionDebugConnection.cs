@@ -10,8 +10,16 @@ internal sealed record ExecutionDebugInput(int Slot, int Kind, bool Connected, G
 internal sealed record ExecutionDebugFrame(ExecutionDebugState State, byte Result, ulong Sequence, Guid Node,
     double Time, Guid SignalSource, ExecutionDebugInput[] Inputs, ulong Generation, ulong Instance, Guid Container);
 
+/// <summary>
+/// #144 debugger wire LFD3: a 32-byte command; a 2456-byte frame = 56-byte header, 16 input records of 148 bytes
+/// (slot, width 0..16, kind, connected, source id, 16 binary64 lanes; width 9/12/16 is a 3x3/3x4/4x4 matrix,
+/// row-major) and a trailer (generation, instance, container).
+/// </summary>
 internal sealed class ExecutionDebugConnection : IDisposable
 {
+    internal const int FrameSize = 2456;
+    private const int InputSize = 148;
+    private const int TrailerOffset = 56 + 16 * InputSize;
     private readonly NamedPipeServerStream _pipe;
     private readonly CancellationTokenSource _stop = new();
     private readonly Channel<(ExecutionDebugCommand, Guid)> _commands = Channel.CreateBounded<(ExecutionDebugCommand, Guid)>(32);
@@ -47,8 +55,8 @@ internal sealed class ExecutionDebugConnection : IDisposable
                 await _pipe.WaitForConnectionAsync(inviteTimeout.Token).ConfigureAwait(false);
             }
             var command = new byte[32];
-            var frame = new byte[984];
-            "LFD2"u8.CopyTo(command);
+            var frame = new byte[FrameSize];
+            "LFD3"u8.CopyTo(command);
             BinaryPrimitives.WriteUInt64LittleEndian(command.AsSpan(8), _program);
 
             async Task<ExecutionDebugFrame> Exchange(ExecutionDebugCommand operation, Guid id = default)
@@ -93,7 +101,7 @@ internal sealed class ExecutionDebugConnection : IDisposable
 
     internal static ExecutionDebugFrame Decode(ReadOnlySpan<byte> frame)
     {
-        if (frame.Length != 984 || !frame[..4].SequenceEqual("LFD2"u8) ||
+        if (frame.Length != FrameSize || !frame[..4].SequenceEqual("LFD3"u8) ||
             frame[4] > 4 || frame[6] > 16 || frame[7] != 0)
             throw new InvalidDataException("Invalid execution debugger frame.");
         var state = (ExecutionDebugState)frame[4];
@@ -102,8 +110,9 @@ internal sealed class ExecutionDebugConnection : IDisposable
         var inputs = new ExecutionDebugInput[frame[6]];
         for (var index = 0; index < inputs.Length; index++)
         {
-            var input = frame.Slice(56 + index * 56, 56);
-            if (input[1] > 4 || input[2] > 3 || input[3] > 1 ||
+            var input = frame.Slice(56 + index * InputSize, InputSize);
+            if (input[1] is > 4 and not (9 or 12 or 16) || input[2] > 3 || input[3] > 1 ||
+                (input[2] == 1 && input[1] != 4) || (input[2] == 2 && input[1] != 1) ||
                 (state != ExecutionDebugState.Paused && input[1] != 0) ||
                 (input[1] == 0) != (input[2] == 3))
                 throw new InvalidDataException("Invalid debugger operand.");
@@ -115,9 +124,9 @@ internal sealed class ExecutionDebugConnection : IDisposable
             }
             inputs[index] = new(input[0], input[2], input[3] == 1, new Guid(input.Slice(4, 16), true), values);
         }
-        var generation = BinaryPrimitives.ReadUInt64LittleEndian(frame[952..]);
-        var instance = BinaryPrimitives.ReadUInt64LittleEndian(frame[960..]);
-        var container = new Guid(frame.Slice(968, 16), true);
+        var generation = BinaryPrimitives.ReadUInt64LittleEndian(frame[TrailerOffset..]);
+        var instance = BinaryPrimitives.ReadUInt64LittleEndian(frame[(TrailerOffset + 8)..]);
+        var container = new Guid(frame.Slice(TrailerOffset + 16, 16), true);
         if ((instance != 0) != (container != Guid.Empty) || (instance != 0 && generation == 0))
             throw new InvalidDataException("Invalid debugger scope.");
         return new(state, frame[5], BinaryPrimitives.ReadUInt64LittleEndian(frame[8..]),

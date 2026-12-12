@@ -23,7 +23,7 @@ public static class GraphTypeDiagnostics
             {
                 var source = effective[connection.SourceNodeId].GetOutputPortType(connection.SourcePortId);
                 var target = effective[connection.TargetNodeId].GetInputPortType(connection.TargetPortId);
-                if (source is not null && target is not null && source != target &&
+                if (source is not null && target is not null && !GraphMatrixTypes.Compatible(source, target) &&
                     !GraphPolymorphism.CanBroadcast(nodes[connection.TargetNodeId], connection.TargetPortId, source, target))
                     result.Add(new(connection.TargetNodeId, connection.TargetPortId,
                         connection.SourceNodeId, source, target)

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b0af61d2-29f6-4cc9-a71e-000000000110",
+  "namespace": "LiberaFx", "kind": "ToMatrix3x3", "name": "To Matrix 3x3",
+  "displayNameKey": "Matrix.Node.ToMatrix3x3", "descriptionKey": "Matrix.NodeHelp.ToMatrix3x3", "group": "Matrices", "groupNameKey": "Matrix.Group",
+  "portType": "Matrix3x3", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "conversions": [{ "inputPortId": "matrix", "outputPortId": "value", "mode": "explicit" }],
+  "inputPorts": [{ "id": "matrix", "name": "Matrix", "portType": "Matrix3x4" }],
+  "outputPorts": [{ "id": "value", "name": "Matrix 3x3", "portType": "Matrix3x3" }]
+}

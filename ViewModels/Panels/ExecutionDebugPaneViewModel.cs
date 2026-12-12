@@ -83,9 +83,20 @@ public sealed class ExecutionDebugPaneViewModel : ObservableObject, IDisposable
             input.Kind == 1 ? "ExecutionDebug.Color" : input.Kind == 2 ? "ExecutionDebug.Int32" : "ExecutionDebug.Numeric");
         var source = input.Source != Guid.Empty ? NodeName(input.Source) :
             T(input.Connected ? "ExecutionDebug.Connected" : "ExecutionDebug.Default");
-        return T("ExecutionDebug.Operand", input.Slot + 1, source, kind,
-            string.Join(", ", input.Values.Select(value => value.ToString("G17", CultureInfo.CurrentCulture))));
+        return T("ExecutionDebug.Operand", input.Slot + 1, source, kind, FormatValues(input));
     }).ToArray();
+
+    // #144: Int32 as an integer, floats as binary32 (G9); a matrix (9/12/16 lanes) as one row per line.
+    internal static string FormatValues(ExecutionDebugInput input)
+    {
+        string Lane(double value) => input.Kind == 2
+            ? ((long)value).ToString(CultureInfo.CurrentCulture)
+            : ((float)value).ToString("G9", CultureInfo.CurrentCulture);
+        var columns = input.Values.Length switch { 9 => 3, 12 or 16 => 4, _ => 0 };
+        if (columns == 0) return string.Join(", ", input.Values.Select(Lane));
+        return string.Join(Environment.NewLine, input.Values.Chunk(columns)
+            .Select(row => "[" + string.Join(", ", row.Select(Lane)) + "]"));
+    }
 
     public IReadOnlyList<string> AuthoredParameters
     {

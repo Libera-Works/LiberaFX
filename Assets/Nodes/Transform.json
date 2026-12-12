@@ -8,9 +8,9 @@
     { "id": "position", "name": "Position", "portType": "FloatX3" },
     { "id": "rotation", "name": "Rotation", "portType": "FloatX3" },
     { "id": "scale", "name": "Scale", "portType": "FloatX3" },
-    { "id": "parent", "name": "Parent", "displayNameKey": "TransformOrder.Parent", "portType": "Matrix" }
+    { "id": "parent", "name": "Parent", "displayNameKey": "TransformOrder.Parent", "portType": "Matrix3x4" }
   ],
-  "outputPorts": [{ "id": "value", "name": "Matrix", "portType": "Matrix" }],
+  "outputPorts": [{ "id": "value", "name": "Matrix", "portType": "Matrix3x4" }],
   "parameters": [
     { "id": "position", "name": "Position", "displayNameKey": "Matrix.Parameter.Position", "type": "vector3", "defaultValue": [0,0,0] },
     { "id": "rotation", "name": "Rotation (degrees: X roll, Y pitch, Z yaw)", "displayNameKey": "Matrix.Parameter.Rotation", "type": "vector3", "defaultValue": [0,0,0] },

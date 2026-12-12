@@ -228,13 +228,14 @@ internal static partial class PreviewProtocolTests
         }
         using (var matrixDelta = JsonDocument.Parse(matrixBytes.AsMemory(LiberaFx.Services.Preview.CompiledPreviewProtocol.HeaderSize)))
         {
-            var update = matrixDelta.RootElement.GetProperty("updates")[0];
-            var rows = LiberaFx.Models.Graph.GraphMatrixLowering.Lower(matrixNew).Outputs[(matrixNode.Id, "value")];
-            if (update.GetProperty("kind").GetString() != "matrix" || update.GetProperty("values").GetArrayLength() != 16 ||
-                update.GetProperty("values")[4].GetDouble() != 4 ||
-                !update.GetProperty("rowNodeIds").EnumerateArray().Select(value => value.GetGuid()).SequenceEqual(rows.Select(row => row.NodeId)))
+            // #144: a Compose Matrix row edit addresses the compose node's own PMAP slot, one update per lane.
+            var updates = matrixDelta.RootElement.GetProperty("updates").EnumerateArray().ToArray();
+            if (updates.Length != 4 || updates.Any(update => update.GetProperty("nodeId").GetGuid() != matrixNode.Id ||
+                    update.GetProperty("inputSlot").GetInt32() != 1) ||
+                !updates.Select(update => update.GetProperty("floatValue").GetDouble()).SequenceEqual([4d, 5d, 6d, 7d]) ||
+                !updates.Select(update => update.GetProperty("component").GetInt32()).SequenceEqual([0, 1, 2, 3]))
             {
-                throw new InvalidOperationException("Matrix delta does not match the compiled row identities and values.");
+                throw new InvalidOperationException("Matrix delta must address the compose node's row slot per lane.");
             }
         }
         var pointDefinition = LiberaFx.Models.Graph.GraphNodeDefinition.Find(new LiberaFx.Models.Graph.GraphNodeKind("TransformPoint"))!;
@@ -251,11 +252,9 @@ internal static partial class PreviewProtocolTests
         {
             var update = pointDelta.RootElement.GetProperty("updates")[0];
             var runtimeId = update.GetProperty("nodeId").GetGuid();
-            var lowered = LiberaFx.Models.Graph.GraphMatrixLowering.Lower(pointNew).Graph;
-            if (runtimeId == point.Id || update.GetProperty("inputSlot").GetInt32() != 0 ||
-                !lowered.Nodes.Any(node => node.Id == runtimeId && node.Parameters?.Any(parameter => parameter.Id == "value") == true))
+            if (runtimeId != point.Id || update.GetProperty("inputSlot").GetInt32() != 1)
             {
-                throw new InvalidOperationException("Matrix input delta did not target the lowered default node.");
+                throw new InvalidOperationException("Matrix input delta must target the typed node's point slot.");
             }
         }
         var curveDefinition = LiberaFx.Models.Graph.GraphNodeDefinition.Find(LiberaFx.Models.Graph.GraphNodeKind.FloatFCurve)!;

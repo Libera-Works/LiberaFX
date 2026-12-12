@@ -44,7 +44,7 @@ public static class NodeAvailability
 
     /// <summary>Value types a GPU Render Graph evaluates (matrices are lowered to rows first).</summary>
     private static readonly HashSet<string> GpuRenderTypes = new(StringComparer.Ordinal)
-        { "Float", "Bool", "FloatX2", "FloatX3", "FloatX4", "Color", "Matrix" };
+        { "Float", "Bool", "FloatX2", "FloatX3", "FloatX4", "Color", "Matrix", "Matrix3x3", "Matrix3x4", "Matrix4x4" };
 
     /// <summary>The place of the child graph of <paramref name="owner"/>, whose own graph is in <paramref name="parent"/>.</summary>
     public static NodePlace ChildPlace(GraphNodeKind owner, NodePlace parent)

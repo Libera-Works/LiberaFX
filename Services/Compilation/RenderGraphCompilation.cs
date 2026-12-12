@@ -49,7 +49,7 @@ public static class RenderGraphCompilation
     public static Result Compile(GraphNodeSnapshot renderer, IRenderResourceBindingContext? resources = null,
         VfxCompileOptions? options = null)
     {
-        var lowered = Lower(renderer);
+        var lowered = Lower(renderer, requireUsable: true, typedMatrices: true);
         var inputs = lowered.Inputs;
         var outputs = lowered.Outputs;
         var offset = lowered.Stride;
@@ -64,7 +64,8 @@ public static class RenderGraphCompilation
     public static LoweredGraph Lower(GraphNodeSnapshot renderer) => Lower(renderer, requireUsable: true);
 
     /// <summary><paramref name="requireUsable"/> false skips the node places check (#121); only tests compare the compilers with the definitions.</summary>
-    internal static LoweredGraph Lower(GraphNodeSnapshot renderer, bool requireUsable)
+    /// <paramref name="typedMatrices"/> keeps matrix nodes typed for the VM (#144); the GPU Render Graph reads the row form.
+    internal static LoweredGraph Lower(GraphNodeSnapshot renderer, bool requireUsable, bool typedMatrices = false)
     {
         RenderGraphSchema.Validate(renderer);
         if (requireUsable) RenderGraphSchema.RequireUsable(renderer);
@@ -208,7 +209,7 @@ public static class RenderGraphCompilation
 
         // View and draw matrices become four host-sampled rows each after Matrix lowering.
         var matrixNodes = nodes.Where(node => node.Kind.Value is RenderGraphSchema.ViewKind or RenderGraphSchema.ContextKind).ToArray();
-        var lowered = GraphPolymorphism.LowerWithOutputs(new GraphSnapshot(nodes, edges));
+        var lowered = GraphPolymorphism.LowerWithOutputs(new GraphSnapshot(nodes, edges), typedMatrices);
         foreach (var matrix in matrixNodes)
         {
             var view = matrix.Kind.Value == RenderGraphSchema.ViewKind;

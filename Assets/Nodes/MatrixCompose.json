@@ -16,6 +16,7 @@
     { "id": "row0", "name": "Row 0", "displayNameKey": "Matrix.Parameter.Row0", "type": "vector4", "defaultValue": [1,0,0,0] },
     { "id": "row1", "name": "Row 1", "displayNameKey": "Matrix.Parameter.Row1", "type": "vector4", "defaultValue": [0,1,0,0] },
     { "id": "row2", "name": "Row 2", "displayNameKey": "Matrix.Parameter.Row2", "type": "vector4", "defaultValue": [0,0,1,0] },
-    { "id": "row3", "name": "Row 3", "displayNameKey": "Matrix.Parameter.Row3", "type": "vector4", "defaultValue": [0,0,0,1] }
+    { "id": "row3", "name": "Row 3", "displayNameKey": "Matrix.Parameter.Row3", "type": "vector4", "defaultValue": [0,0,0,1] },
+    { "id": "type", "name": "Matrix type", "displayNameKey": "Matrix.Parameter.Type", "type": "enum:b0af61d2-29f6-4cc9-a71e-000000000204", "defaultValue": 1 }
   ]
 }

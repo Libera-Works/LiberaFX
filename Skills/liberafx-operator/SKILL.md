@@ -146,6 +146,11 @@ graph or assuming hidden behavior.
 An unconnected **Emitter Matrix** or **Draw Matrix** is the identity, which is
 the world origin, also inside Spawnable Groups. No engine applies the owning
 actor's transform for you. To follow the object that plays the effect, wire
+**Matrix types** (#144): Matrix pins are 3x3, 3x4 or 4x4. Owner Matrix, Transform, Extract TR Matrix, Render
+Context and Spawn/Group matrix pins are 3x4; Render View and Matrix Input Properties are 4x4; a Matrix Output Property takes any type. Matrix nodes
+follow the type wired into them; Compose Matrix and Break Matrix have a `type` parameter (0 3x3, 1 3x4, 2 4x4;
+default 1). Mixing types on one node fails compilation; insert To Matrix 4x4 / To Matrix 3x4 / To Matrix 3x3.
+
 **Owner Matrix**:
 
 - CPU and GPU particles: **Owner Matrix → Emitter Matrix**.

@@ -6,7 +6,11 @@ namespace LiberaFx.Models.Graph;
 
 public readonly record struct GraphRuntimeOutput(Guid NodeId, string? PortId);
 public sealed record MatrixLoweringResult(GraphSnapshot Graph,
-    IReadOnlyDictionary<(Guid NodeId, string? PortId), IReadOnlyList<GraphRuntimeOutput>> Outputs);
+    IReadOnlyDictionary<(Guid NodeId, string? PortId), IReadOnlyList<GraphRuntimeOutput>> Outputs)
+{
+    /// <summary>#144 typed path: the concrete matrix type (Matrix3x3, Matrix3x4, Matrix4x4) each kept matrix node operates on.</summary>
+    public IReadOnlyDictionary<Guid, string> MatrixTypes { get; init; } = new Dictionary<Guid, string>();
+}
 
 public static class GraphMatrixLowering
 {
@@ -14,7 +18,7 @@ public static class GraphMatrixLowering
         ["MatrixCompose", "MatrixBreak", "Transform", "MatrixMultiply", "TransformPoint",
             "TransformDirection", "MatrixInverse", "DecomposeTransform", "MatrixRuntimeBoundary",
             "RotatePoint", "TranslatePoint", "OwnerMatrix", "ExtractTRMatrix", "MatrixAxes",
-            "RenderView", "RenderContext"];
+            "RenderView", "RenderContext", "ToMatrix4x4", "ToMatrix3x4", "ToMatrix3x3"];
 
     public static bool IsMatrixNode(GraphNodeKind kind) => Kinds.Contains(kind.Value);
 
@@ -25,6 +29,8 @@ public static class GraphMatrixLowering
         (node.Kind == GraphNodeKind.InputProperty || node.Kind == GraphNodeKind.OutputProperty) &&
         GameIoSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind),
             node.Parameters).PortType == "Matrix";
+    private static bool SameMatrix(string? actual, string expected) =>
+        expected == "Matrix" ? GraphMatrixTypes.IsMatrix(actual) : actual == expected;
 
     public static MatrixLoweringResult Lower(GraphSnapshot graph)
     {
@@ -107,7 +113,7 @@ public static class GraphMatrixLowering
                         if (matches.Length == 0) return null;
                         var edge = matches[0];
                         var source = original[edge.SourceNodeId];
-                        if (Definition(source).GetOutputPortType(edge.SourcePortId) != expectedType)
+                        if (!SameMatrix(Definition(source).GetOutputPortType(edge.SourcePortId), expectedType))
                             throw new InvalidDataException($"Matrix input '{port}' expects {expectedType}.");
                         Build(source);
                         return outputs[(source.Id, edge.SourcePortId)];
@@ -160,6 +166,13 @@ public static class GraphMatrixLowering
                     }
 
                     void Output(string port, params GraphRuntimeOutput[] values) => outputs[(node.Id, port)] = values;
+                    // #144: the row form keeps four rows for every matrix type. A 3x3 or 3x4 has the implied row
+                    // (0, 0, 0, 1); a 3x3 row has w = 0. The VM path keeps typed matrices (GraphTypedMatrixLowering).
+                    GraphRuntimeOutput AffineRow(string key) => Emit("FloatX4", key, [("value", "vector4", new[] { 0d, 0d, 0d, 1d })]);
+                    GraphRuntimeOutput ZeroW(GraphRuntimeOutput row, string key) => Emit("Vector3ToVector4", key,
+                        [("fill", "float", 0d)], [("a", Emit("Vector4ToVector3", key + "-xyz", inputs: [("a", row)]))]);
+                    int TypeParameter() => node.Parameters?.FirstOrDefault(item => item.Id == "type")?.Value is
+                        { ValueKind: JsonValueKind.Number } typeValue && typeValue.TryGetInt32(out var typeNumber) ? typeNumber : 1;
                     (string, GraphRuntimeOutput)[] RowInputs(GraphRuntimeOutput[] rows) =>
                         rows.Select((source, index) => ($"row{index}", source)).ToArray();
 
@@ -206,8 +219,31 @@ public static class GraphMatrixLowering
                             Output("value", Matrix("value"));
                             break;
                         case "MatrixCompose":
-                            Output("value", Enumerable.Range(0, 4).Select(row => Numeric($"row{row}", 4)).ToArray());
-                            break;
+                            {
+                                var type = TypeParameter();
+                                Output("value", Enumerable.Range(0, 4).Select(row =>
+                                    type == 2 ? Numeric($"row{row}", 4) : row == 3 ? AffineRow("affine-row3") :
+                                    type == 0 ? ZeroW(Numeric($"row{row}", 4), $"rotation-row{row}") : Numeric($"row{row}", 4)).ToArray());
+                                break;
+                            }
+                        case "ToMatrix4x4":
+                        case "ToMatrix3x4":
+                            {
+                                // Approximation until the GPU typed path (stage 6): the last row becomes (0, 0, 0, 1)
+                                // and Valid is 1; the VM computes Valid from the dropped 4x4 row.
+                                var matrix = Matrix("matrix");
+                                Output("value", matrix[0], matrix[1], matrix[2], AffineRow("affine-row3"));
+                                if (node.Kind.Value == "ToMatrix3x4")
+                                    Output("valid", Emit("Float", "valid", [("value", "float", 1d)]));
+                                break;
+                            }
+                        case "ToMatrix3x3":
+                            {
+                                var matrix = Matrix("matrix");
+                                Output("value", ZeroW(matrix[0], "rotation-row0"), ZeroW(matrix[1], "rotation-row1"),
+                                    ZeroW(matrix[2], "rotation-row2"), AffineRow("affine-row3"));
+                                break;
+                            }
                         case "MatrixBreak":
                             {
                                 var matrix = Matrix("matrix");

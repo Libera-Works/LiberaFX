@@ -45,7 +45,7 @@ public static class GameIoCompilationTests
                 program.GameIoPorts[2].Width == 4 && program.GameIoPorts[2].IsColor,
             "Root Game I/O descriptors must preserve names, direction, width, and Color identity.");
         var binary = program.ToBinary();
-        var metadataOffset = 16 + program.TypedInstructions.Count * 256;
+        var metadataOffset = LfxbReader.TailOffset(binary);
         Require(BinaryPrimitives.ReadUInt16LittleEndian(binary.AsSpan(4)) == LiberaFx.Models.FormatVersions.VfxProgram &&
                 binary.AsSpan(metadataOffset).IndexOf("LFIO"u8) >= 0,
             "Standalone Game I/O metadata follows the instruction records.");
@@ -183,10 +183,13 @@ public static class GameIoCompilationTests
         var local = Node(GraphNodeKind.InputProperty, ("name", "local"), ("valueType", 5));
         var multiply = Node(new GraphNodeKind("MatrixMultiply"));
         var world = Node(GraphNodeKind.OutputProperty, ("name", "world"), ("valueType", 5));
-        var graph = new GraphSnapshot([owner, local, multiply, world],
+        // #144: a Matrix Input Property is 4x4 and Owner Matrix 3x4; To Matrix 3x4 makes the multiply 3x4.
+        var affine = Node(new GraphNodeKind("ToMatrix3x4"));
+        var graph = new GraphSnapshot([owner, local, affine, multiply, world],
         [
             new(owner.Id, multiply.Id, "parent", "value"),
-            new(local.Id, multiply.Id, "local", "value"),
+            new(local.Id, affine.Id, "matrix", "value"),
+            new(affine.Id, multiply.Id, "local", "value"),
             new(multiply.Id, world.Id, "value", "value")
         ]);
         GraphValidator.Validate(graph);

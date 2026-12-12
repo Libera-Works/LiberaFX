@@ -1,5 +1,4 @@
 using LiberaFx.Models.Graph;
-using System.Text.Json;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
@@ -97,7 +96,8 @@ public sealed partial class VfxProgram
             graph = graph with { Connections = graph.Connections.Concat(graph.Nodes
                 .Where(node => node.Kind.Value is "LifecycleRuntimeRemaining" or "LifecycleRuntimeNormalizedAge")
                 .Select(node => new GraphConnectionSnapshot(lifeId, node.Id, "duration"))).ToArray() };
-        var matrixLowering = GraphPolymorphism.LowerWithOutputs(graph);
+        var matrixLowering = GraphPolymorphism.LowerWithOutputs(graph, typedMatrices: true);
+        var matrixTypes = matrixLowering.MatrixTypes;
         graph = matrixLowering.Graph;
         gameIoPorts = gameIoPorts.Select(port =>
         {
@@ -123,199 +123,7 @@ public sealed partial class VfxProgram
         if (nodes.Length > MaxInstructions) throw new InvalidDataException("Too many runtime nodes.");
         var byId = nodes.ToDictionary(node => node.Id);
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
-        if (nodes.Any(node => definitions[node.Kind].Runtime is not null ||
-                              node.Kind == GraphNodeKind.SpawnableGroup || node.Kind == GraphNodeKind.Signal ||
-                              GraphEnumBranchSchema.TryGetValueDefinition(node.Kind, out _) ||
-                              GraphEnumBranchSchema.TryGetSelector(node.Kind, out _, out _, out _) ||
-                              node.Kind.Value is "CurrentPhase" or "PhaseTime" ||
-                              GraphLogicalSchema.IsLogical(definitions[node.Kind])))
-            return CompileWithCustomNodes(graph, nodes, definitions, gameIoPorts, signalTypeOverrides);
-        foreach (var node in nodes)
-            if (!TryOpcode(node.Kind.Value, out _))
-                throw new InvalidDataException($"Node '{node.Name}' ({node.Kind}) is not supported by the runtime.");
-        var incoming = graphConnections(graph, nodes).ToLookup(connection => connection.TargetNodeId);
-        var outgoing = graphConnections(graph, nodes).ToLookup(connection => connection.SourceNodeId);
-        var degree = nodes.ToDictionary(node => node.Id, node => incoming[node.Id].Count());
-        var queue = new Queue<GraphNodeSnapshot>(nodes.Where(node => degree[node.Id] == 0));
-        var order = new List<GraphNodeSnapshot>(nodes.Length);
-        while (queue.TryDequeue(out var node))
-        {
-            order.Add(node);
-            foreach (var connection in outgoing[node.Id])
-                if (--degree[connection.TargetNodeId] == 0) queue.Enqueue(byId[connection.TargetNodeId]);
-        }
-        if (order.Count != nodes.Length) throw new InvalidDataException("The graph contains a cycle.");
-        var indices = order.Select((node, index) => (node.Id, index)).ToDictionary(item => item.Id, item => item.index);
-        var typedCode = new VfxTypedInstruction[order.Count];
-        var curveCode = new List<VfxCurveInstruction>();
-        for (var index = 0; index < order.Count; index++)
-        {
-            var node = order[index];
-            TryOpcode(node.Kind.Value, out var opcode);
-            var definition = definitions[node.Kind];
-            var typeWidth = Width(node.PortType);
-            if (node.PortCategory != GraphPortCategory.Parameter ||
-                (opcode == VfxOpcode.Time && incoming[node.Id].Any()) ||
-                (opcode == VfxOpcode.Scalar && definition.InputPorts is null && incoming[node.Id].Any(connection => connection.TargetPortId is not null)) ||
-                (IsArithmetic(opcode) && incoming[node.Id].Any(connection => connection.TargetPortId is not ("a" or "b"))) ||
-                (IsSingleInput(opcode) && incoming[node.Id].Any(connection => connection.TargetPortId != "a")))
-                throw new InvalidDataException($"Node '{node.Name}' has unsupported runtime ports.");
-
-            var outputWidth = typeWidth;
-            var defaultA = new double[4];
-            var defaultB = new double[4];
-            var inputAWidth = 0;
-            var inputBWidth = 0;
-            var inputA = -1;
-            var inputB = -1;
-            var inputASourceComponent = 0;
-            var inputBSourceComponent = 0;
-            var inputAIsColor = false;
-            var inputBIsColor = false;
-
-            double Parameter(string id)
-            {
-                var parameter = definition.Parameters.FirstOrDefault(item => item.Id == id && item.Type is "float" or "bool")
-                    ?? throw new InvalidDataException($"Node '{node.Name}' is missing float parameter '{id}'.");
-                var value = node.Parameters?.FirstOrDefault(item => item.Id == id && item.Type == parameter.Type)?.Value
-                    ?? parameter.DefaultValue;
-                if (parameter.Type == "bool")
-                    return value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() ? 1 : 0 :
-                        throw new InvalidDataException($"Node '{node.Name}' has an invalid Bool parameter '{id}'.");
-                if (!value.TryGetDouble(out var number) || !double.IsFinite(number))
-                    throw new InvalidDataException($"Node '{node.Name}' has an invalid float parameter '{id}'.");
-                return number;
-            }
-
-            double[] VectorParameter(string id, int width)
-            {
-                var parameterType = $"vector{width}";
-                var parameter = definition.Parameters.FirstOrDefault(item => item.Id == id && item.Type == parameterType)
-                    ?? throw new InvalidDataException($"Node '{node.Name}' is missing {parameterType} parameter '{id}'.");
-                var value = node.Parameters?.FirstOrDefault(item => item.Id == id && item.Type == parameterType)?.Value
-                    ?? parameter.DefaultValue;
-                if (!NodeParameter.IsValidValue(parameterType, value))
-                    throw new InvalidDataException($"Node '{node.Name}' has an invalid vector parameter '{id}'.");
-                return value.EnumerateArray().Select(item => item.GetDouble()).ToArray();
-            }
-
-            int IntParameter(string id)
-            {
-                var parameter = definition.Parameters.FirstOrDefault(item => item.Id == id && item.Type == "int")
-                    ?? throw new InvalidDataException($"Node '{node.Name}' is missing Int32 parameter '{id}'.");
-                var value = node.Parameters?.FirstOrDefault(item => item.Id == id && item.Type == "int")?.Value
-                    ?? parameter.DefaultValue;
-                if (!NodeParameter.IsValidValue("int", value) || !value.TryGetInt32(out var number))
-                    throw new InvalidDataException($"Node '{node.Name}' has an invalid Int32 parameter '{id}'.");
-                return number;
-            }
-
-            int Input(string? port, int expectedWidth, out int sourceComponent, out bool sourceIsColor)
-            {
-                sourceComponent = 0;
-                sourceIsColor = false;
-                var matches = incoming[node.Id].Where(connection => connection.TargetPortId == port).ToArray();
-                if (matches.Length > 1)
-                    throw new InvalidDataException($"Node '{node.Name}' has multiple connections to one input.");
-                if (matches.Length == 0) return -1;
-                var source = byId[matches[0].SourceNodeId];
-                var sourceDefinition = definitions[source.Kind];
-                var sourceType = sourceDefinition.GetOutputPortType(matches[0].SourcePortId);
-                if (sourceType is null)
-                    throw new InvalidDataException($"Node '{node.Name}' is connected to an invalid source output.");
-                var sourceWidth = Width(sourceType);
-                if (sourceWidth != expectedWidth)
-                    throw new InvalidDataException($"Node '{node.Name}' input '{port}' expects {expectedWidth} components.");
-                sourceIsColor = sourceType == "Color";
-                if (sourceDefinition.OutputPorts is { } sourcePorts)
-                {
-                    var portIndex = -1;
-                    for (var index = 0; index < sourcePorts.Count; index++)
-                        if (sourcePorts[index].Id == matches[0].SourcePortId) portIndex = index;
-                    if (portIndex < 0 || portIndex > 3)
-                        throw new InvalidDataException($"Node '{node.Name}' is connected to an invalid source output.");
-                    sourceComponent = portIndex;
-                }
-                return indices[source.Id];
-            }
-
-            if (opcode == VfxOpcode.Int32)
-            {
-                defaultA[0] = IntParameter("value");
-                inputA = Input(null, 1, out inputASourceComponent, out inputAIsColor);
-                inputAWidth = inputA < 0 ? 0 : 1;
-            }
-            else if (opcode == VfxOpcode.FCurve)
-            {
-                if (node.Curve is null) throw new InvalidDataException($"Node '{node.Name}' has no F-Curve data.");
-                inputA = Input("time", 1, out inputASourceComponent, out inputAIsColor);
-                inputAWidth = inputA < 0 ? 0 : 1;
-                curveCode.Add(new VfxCurveInstruction(node.Id, FCurve.ExpandWeightedCurves(node.Curve.Keys).ToArray()));
-            }
-            else if (opcode is VfxOpcode.Scalar or VfxOpcode.Vector2 or VfxOpcode.Vector3 or VfxOpcode.Vector4 or VfxOpcode.Color)
-            {
-                var width = outputWidth;
-                double[] values = node.PortType is "Float" or "Bool" ? [Parameter("value")] :
-                    node.PortType == "Color" ? ReadColor(node, definition) : VectorParameter("value", width);
-                Array.Copy(values, defaultA, values.Length);
-                var inputPort = definition.InputPorts is null ? null : "a";
-                inputA = Input(inputPort, width,
-                    out inputASourceComponent, out inputAIsColor);
-                inputAWidth = inputA < 0 ? 0 : width;
-                if (node.PortType == "Float" && definition.InputPorts is null && incoming[node.Id].Any(connection => connection.TargetPortId is not null))
-                    throw new InvalidDataException($"Node '{node.Name}' has an unsupported runtime input.");
-            }
-            else if (opcode == VfxOpcode.Time)
-            {
-                outputWidth = 1;
-            }
-            else if (IsArithmetic(opcode))
-            {
-                var width = outputWidth;
-                var integerArithmetic = IsInt32Arithmetic(opcode);
-                double[] defaultsA = integerArithmetic ? [IntParameter("a")] :
-                    width == 1 ? [Parameter("a")] : VectorParameter("a", width);
-                double[] defaultsB = integerArithmetic ? [IntParameter("b")] :
-                    width == 1 ? [Parameter("b")] : VectorParameter("b", width);
-                Array.Copy(defaultsA, defaultA, defaultsA.Length);
-                Array.Copy(defaultsB, defaultB, defaultsB.Length);
-                inputA = Input("a", width, out inputASourceComponent, out inputAIsColor);
-                inputB = Input("b", width, out inputBSourceComponent, out inputBIsColor);
-                inputAWidth = inputA < 0 ? 0 : width;
-                inputBWidth = inputB < 0 ? 0 : width;
-            }
-            else if (opcode is VfxOpcode.BreakVector2 or VfxOpcode.BreakVector3 or VfxOpcode.BreakVector4)
-            {
-                outputWidth = typeWidth;
-                inputA = Input("a", outputWidth, out inputASourceComponent, out inputAIsColor);
-                if (inputA < 0) throw new InvalidDataException($"Node '{node.Name}' requires an input connection.");
-                inputAWidth = outputWidth;
-            }
-            else
-            {
-                var setup = Conversion(opcode, node, definition, incoming[node.Id].Any());
-                outputWidth = setup.OutputWidth;
-                inputA = Input("a", setup.InputWidth, out inputASourceComponent, out inputAIsColor);
-                inputAWidth = setup.InputWidth;
-                Array.Copy(setup.Parameters, defaultA, setup.Parameters.Length);
-            }
-
-            if (outputWidth != typeWidth)
-                throw new InvalidDataException($"Node '{node.Name}' declares an incompatible output type.");
-            var typeFlags = (byte)(node.PortType == "Color" ? 1 : 0);
-            if (inputAIsColor) typeFlags |= 2;
-            if (inputBIsColor) typeFlags |= 4;
-            typedCode[index] = new(node.Id, opcode, outputWidth, inputAWidth, inputBWidth,
-                typeFlags, inputASourceComponent, inputBSourceComponent,
-                inputA, inputB, defaultA, defaultB);
-        }
-
-        ValidateCurveBudget(curveCode);
-        var valueTypes = order.Select((node, index) =>
-            CreateValueTypes(typedCode[index].Opcode, node, definitions[node.Kind])).ToArray();
-        var legacy = typedCode.Select(item => new VfxInstruction(item.NodeId, item.Opcode, item.InputA, item.InputB,
-            item.DefaultA[0], item.DefaultB[0])).ToArray();
-        return new VfxProgram(legacy, typedCode, [], curveCode.ToArray(), false, gameIoPorts,
-            valueTypes: valueTypes);
+        // #144: one compile path for every program; matrix nodes compile as typed operations.
+        return CompileWithCustomNodes(graph, nodes, definitions, gameIoPorts, signalTypeOverrides, matrixTypes);
     }
 }

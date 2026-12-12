@@ -52,10 +52,10 @@ All of these follow the same rule.
 ## What a single version means for each layout
 
 - **Bytecode** has one layout:
-  - a 16-byte header and 256-byte typed instruction records (header offset 12 holds 256)
-  - then curve keys, branch routes and the metadata tables (enum branches, game I/O, logical events, value types)
+  - a 32-byte header, then the framed blocks NODE, SMAP, CODE, CNST, VALS, PMAP, TYPE and CURV (#144 typed values)
+  - then the enum branch, optional Game I/O and logical event tables (LFEB, LFIO, LFLE); LFLE carries every Signal route
 
-  There are no 44-byte or 96-byte instruction variants.
+  [Runtime/BYTECODE.md](../../Runtime/BYTECODE.md) is the layout. There is no reader for the earlier 256-byte records.
 - **LFXP** always carries the root and per-template dynamic-emission keep-alive flags.
 - **The CPU particle package** always has every section:
   - per system: rate source, emission byte, stages, tags, Draw Matrix rows, then the Rotation and Orientation channels (u32 each, `0xffffffff` = not stored; #127)

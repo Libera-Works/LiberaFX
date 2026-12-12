@@ -110,16 +110,16 @@ public static class Int32CompilationTests
 
     private static void VerifyInt32TypeTable(byte[] bytes, params GraphValueType[] expectedTypes)
     {
-        var instructionCount = expectedTypes.Length;
-        var tableSize = 8 + instructionCount * 8;
-        var offset = bytes.Length - tableSize;
-        Require(offset >= 16 && bytes.AsSpan(offset, 4).SequenceEqual("LFTY"u8),
-            "The compiler must append the value-type table.");
-        Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(offset + 4)) == 1 &&
-                BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(offset + 6)) == 8,
-            "The value-type table schema must be explicit.");
-        Require(Enumerable.Range(0, instructionCount).All(index =>
-                bytes[offset + 8 + index * 8] == (byte)expectedTypes[index]),
+        // #144: each node's first VALS record carries its type; Int32 and Enum are Int32 (Enum flagged).
+        Require(LfxbReader.NodeCount(bytes) == expectedTypes.Length, "Every node must have a node record.");
+        Require(Enumerable.Range(0, expectedTypes.Length).All(index =>
+            {
+                var values = LfxbReader.Values(bytes, index);
+                var expected = LiberaFx.Services.Compilation.VfxProgram.VmTypeOf(expectedTypes[index]);
+                return expectedTypes[index] == GraphValueType.None ? values.Length == 0 :
+                    values.Length != 0 && values[0].Type == expected &&
+                    ((values[0].Flags & 2) != 0) == (expectedTypes[index] == GraphValueType.Enum);
+            }),
             "Compiler output and group boundary lowering must preserve exact semantic type tags.");
     }
 

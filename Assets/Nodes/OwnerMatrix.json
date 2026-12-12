@@ -11,6 +11,6 @@
   "portCategory": "Parameter",
   "places": { "effect": "usable", "spawnable": "usable" },
   "outputPorts": [
-    { "id": "value", "name": "Matrix", "portType": "Matrix", "category": "Parameter" }
+    { "id": "value", "name": "Matrix", "portType": "Matrix3x4", "category": "Parameter" }
   ]
 }

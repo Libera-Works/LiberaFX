@@ -169,6 +169,7 @@ public sealed partial class VfxProgram
     private static int Width(string portType) => portType switch
     {
         "Float" or "Int32" or "Bool" => 1, "FloatX2" => 2, "FloatX3" => 3, "FloatX4" or "Color" or "Location" => 4,
+        "Matrix3x3" => 9, "Matrix3x4" or "Matrix" => 12, "Matrix4x4" => 16,
         _ when GraphEnumBranchSchema.IsEnumPort(portType) => 1,
         _ => throw new InvalidDataException($"Port type '{portType}' is not supported by the runtime.")
     };
@@ -255,7 +256,7 @@ public sealed partial class VfxProgram
             inputTypes = [GraphValueType.Vector4];
         if ((byte)opcode == 40 && definition.Kind.Value == "Ease")
             inputTypes = [.. inputTypes, GraphValueType.Float];
-        if (inputTypes.Length > 4)
+        if (inputTypes.Length > 16)
             throw new InvalidDataException($"Node '{node.Name}' has too many numeric inputs.");
         return new(outputType, inputTypes);
     }

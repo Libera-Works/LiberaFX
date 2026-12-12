@@ -19,6 +19,7 @@ internal static class MatrixNodeTests
 {
     public static void Run(string? fixtureDirectory = null)
     {
+        TypedMatrixCompilationTests.Run();
         VerifyAuthoring();
         VerifyCpuEmitterDeltaAuthoring();
         VerifyLowering(fixtureDirectory);

@@ -264,8 +264,8 @@ public sealed partial class GraphWorkspaceViewModel
         if (sourceEffective is { } srcEff && targetEffective is { } dstEff &&
             (srcEff.Category != dstEff.Category ||
              (!source.IsPolymorphic && !target.IsPolymorphic && !source.IsAnyReroute && !target.IsAnyReroute &&
-              srcEff.PortType != dstEff.PortType) ||
-             ((source.IsAnyReroute || target.IsAnyReroute) && srcEff.PortType != dstEff.PortType)))
+              !GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType)) ||
+             ((source.IsAnyReroute || target.IsAnyReroute) && !GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType))))
         {
             if (allowAutoConversion &&
                 TryResolveAutoConversion(source, target, targetPortId, sourcePortId, out _))
@@ -333,7 +333,7 @@ public sealed partial class GraphWorkspaceViewModel
                PortType: target.Definition.GetInputPortType(targetPortId) ?? target.PortType);
         if (sourceEffective is not { Category: GraphPortCategory.Parameter } srcEff ||
             targetEffective is not { Category: GraphPortCategory.Parameter } dstEff ||
-            srcEff.PortType == dstEff.PortType)
+            GraphMatrixTypes.Compatible(srcEff.PortType, dstEff.PortType))
         {
             return false;
         }

@@ -18,7 +18,9 @@ public enum VfxOpcode : byte
     EnumValue = 43, EnumSelect = 44, BranchTime = 45, LogicalEventSignal = 47,
     Int32 = 48, Int32Add = 49, Int32Subtract = 50, Int32Multiply = 51,
     Int32Divide = 52, FloatToInt32 = 53, Int32ToFloat = 54,
-    CurrentPhase = 55, PhaseTime = 56
+    CurrentPhase = 55, PhaseTime = 56,
+    // #144: a typed operation from the VM table (VfxTableInstruction); matrix nodes and their boundaries.
+    Table = 60
 }
 
 public readonly record struct VfxInstruction(
@@ -47,15 +49,35 @@ public readonly record struct VfxCustomInput(
 
 public readonly record struct VfxCustomInstruction(
     Guid NodeId, byte Opcode, int OutputWidth, bool OutputIsColor, Guid TypeId, int AbiVersion,
-    int BranchCount, VfxCustomInput[] Inputs, int[] BranchTargets, int[][] BranchAdditionalTargets);
+    int BranchCount, VfxCustomInput[] Inputs, int[] BranchTargets, int[][] BranchAdditionalTargets,
+    VfxCustomOutput[]? Outputs = null);
+
+/// <summary>#144 custom ABI v2: one typed output of a custom parameter node (up to 8).</summary>
+public readonly record struct VfxCustomOutput(GraphValueType Type, bool IsColor);
+
+/// <summary>
+/// #144: one input slot of a typed table operation. <see cref="SourceIndex"/> is a node index (or -1 for the
+/// constant), <see cref="SourcePort"/> the source's numeric output index; <see cref="Defaults"/> fills the
+/// constant (PMAP slot <see cref="Slot"/>), as many lanes as the type has words.
+/// </summary>
+public readonly record struct VfxTableInput(int Slot, VmType Type, int SourceIndex, int SourcePort, double[] Defaults,
+    bool IsInt32 = false);
+
+/// <summary>
+/// #144: one numeric output of a table node. An operation output is a field of the result at
+/// <see cref="Field"/> words. An alias (no operation) points at input <see cref="AliasInput"/> plus
+/// <see cref="Field"/> words, or at a constant (<see cref="Constant"/>).
+/// </summary>
+public readonly record struct VfxTableOutput(VmType Type, int Field, int AliasInput = -1, double[]? Constant = null);
+
+/// <summary>#144: a node compiled to one VM table operation (<see cref="VmOp.None"/>: outputs are aliases only).</summary>
+public readonly record struct VfxTableInstruction(Guid NodeId, VmOp Op, VfxTableInput[] Inputs, VfxTableOutput[] Outputs);
 
 public readonly record struct VfxCurveInstruction(Guid NodeId, FCurveKey[] Keys);
 
 public sealed partial class VfxProgram
 {
-    private const int TypedHeaderSize = 16;
     private const int MaxInstructions = 10000;
-    private const int CurveInstructionSize = 256;
     private const int CurveKeySize = 40;
     private const int MaxCurveKeysTotal = 100000;
     private const int MaxSignalRoutes = 1000000;
@@ -63,8 +85,6 @@ public sealed partial class VfxProgram
     private const int GameIoPortRecordSize = 72;
     private const int EnumBranchHeaderSize = 16;
     private const int LogicalEventHeaderSize = 16;
-    private const int ValueTypeHeaderSize = 8;
-    private const int ValueTypeRecordSize = 8;
     private sealed class BranchGuardBuilder(Guid selectorNodeId, Guid enumTypeId)
     {
         public Guid SelectorNodeId { get; } = selectorNodeId;
@@ -83,6 +103,7 @@ public sealed partial class VfxProgram
     private readonly VfxLogicalSignalRoute[] _logicalSignalRoutes;
     private readonly VfxNodeValueTypes[] _valueTypes;
     private readonly VfxCurveInstruction[] _curveInstructions;
+    private readonly VfxTableInstruction[] _tableInstructions;
     private readonly GameIoPort[] _gameIoPorts;
     // Only plain custom kernels (no curves, routes fanout, Game I/O, enum branches, logical events,
     // Int32 or phase nodes) take the CPU kernel peephole optimizer.
@@ -98,6 +119,7 @@ public sealed partial class VfxProgram
     public IReadOnlyList<VfxLogicalSignalRoute> LogicalSignalRoutes { get; }
     public IReadOnlyList<VfxNodeValueTypes> ValueTypes { get; }
     public IReadOnlyList<VfxCurveInstruction> CurveInstructions { get; }
+    public IReadOnlyList<VfxTableInstruction> TableInstructions { get; }
     public IReadOnlyList<GameIoPort> GameIoPorts { get; }
     public int WorkSizeBytes => checked(_instructions.Length * 4 * sizeof(double) +
         ((_customInstructions.Sum(item => item.BranchAdditionalTargets.Sum(targets => targets.Length)) + 1) / 2) * sizeof(double) +
@@ -111,8 +133,11 @@ public sealed partial class VfxProgram
         VfxBranchGuard[]? branchGuards = null,
         VfxLogicalInstruction[]? logicalInstructions = null,
         VfxLogicalSignalRoute[]? logicalSignalRoutes = null,
-        VfxNodeValueTypes[]? valueTypes = null)
+        VfxNodeValueTypes[]? valueTypes = null,
+        VfxTableInstruction[]? tableInstructions = null)
     {
+        _tableInstructions = tableInstructions ?? [];
+        TableInstructions = Array.AsReadOnly(_tableInstructions);
         _instructions = instructions;
         _typedInstructions = typedInstructions;
         _customInstructions = customInstructions;

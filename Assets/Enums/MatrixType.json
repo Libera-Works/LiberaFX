@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b0af61d2-29f6-4cc9-a71e-000000000204",
+  "namespace": "LiberaFx",
+  "name": "MatrixType",
+  "values": [
+    { "value": 0, "name": "3x3" },
+    { "value": 1, "name": "3x4" },
+    { "value": 2, "name": "4x4" }
+  ]
+}

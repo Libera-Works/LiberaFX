@@ -8,7 +8,7 @@
   "places": { "cpuRender": "usable", "gpuRender": "usable" },
   "inputPorts": [],
   "outputPorts": [
-    { "id": "matrix", "name": "View Matrix", "displayNameKey": "RenderGraph.Port.ViewMatrix", "portType": "Matrix" },
+    { "id": "matrix", "name": "View Matrix", "displayNameKey": "RenderGraph.Port.ViewMatrix", "portType": "Matrix4x4" },
     { "id": "projection", "name": "Projection", "displayNameKey": "RenderGraph.Port.ViewProjection", "portType": "FloatX4" }
   ]
 }

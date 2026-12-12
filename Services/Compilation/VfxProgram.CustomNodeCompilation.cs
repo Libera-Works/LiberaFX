@@ -9,8 +9,10 @@ public sealed partial class VfxProgram
         GraphSnapshot graph, GraphNodeSnapshot[] nodes,
         IReadOnlyDictionary<GraphNodeKind, GraphNodeDefinition> definitions,
         IReadOnlyList<GameIoPort> gameIoPorts,
-        IReadOnlyDictionary<Guid, Guid>? signalTypeOverrides)
+        IReadOnlyDictionary<Guid, Guid>? signalTypeOverrides,
+        IReadOnlyDictionary<Guid, string>? matrixTypes = null)
     {
+        matrixTypes ??= new Dictionary<Guid, string>();
         if (nodes.Length > MaxInstructions) throw new InvalidDataException("Too many runtime nodes.");
         var byId = nodes.ToDictionary(node => node.Id);
         var connections = graphConnections(graph, nodes).ToArray();
@@ -167,6 +169,7 @@ public sealed partial class VfxProgram
         var logicalCode = new List<VfxLogicalInstruction>();
         var logicalSignalRoutes = new List<VfxLogicalSignalRoute>();
         var curveCode = new List<VfxCurveInstruction>();
+        var tableCode = new Dictionary<int, VfxTableInstruction>();
         var enumValueCode = new List<VfxEnumValueInstruction>();
         var enumSelectCode = new List<VfxEnumSelectInstruction>();
         var effective = nodes.ToDictionary(node => node.Id, node =>
@@ -234,6 +237,20 @@ public sealed partial class VfxProgram
                 lateValues.Add(node.Id);
         }
 
+        string? ResolvedOutputType(GraphNodeSnapshot source, string? portId)
+        {
+            var type = effective[source.Id].GetOutputPortType(portId);
+            if (!GraphMatrixTypes.IsMatrix(type)) return type;
+            return source.Kind.Value switch
+            {
+                "ToMatrix4x4" => GraphMatrixTypes.Matrix4x4,
+                "ToMatrix3x4" => GraphMatrixTypes.Matrix3x4,
+                "ToMatrix3x3" => GraphMatrixTypes.Matrix3x3,
+                _ when matrixTypes.TryGetValue(source.Id, out var resolved) => resolved,
+                _ => type == GraphMatrixTypes.Family ? GraphMatrixTypes.Matrix3x4 : type
+            };
+        }
+
         int Input(GraphNodeSnapshot node, GraphNodeDefinition definition, string? port, int expectedWidth,
             out int sourceComponent, out bool sourceIsColor)
         {
@@ -245,24 +262,20 @@ public sealed partial class VfxProgram
             if (matches.Length == 0) return -1;
             var source = byId[matches[0].SourceNodeId];
             var sourceDefinition = effective[source.Id];
-            var sourceType = sourceDefinition.GetOutputPortType(matches[0].SourcePortId);
+            var sourceType = ResolvedOutputType(source, matches[0].SourcePortId);
             if (sourceType is null)
                 throw new InvalidDataException($"Node '{node.Name}' is connected to an invalid source output.");
             var sourceWidth = Width(sourceType);
+            // #144: the source component is the source's numeric output index (its VALS port); every output of
+            // a multi-output node (Break lanes and rows, Decompose, Inverse, custom outputs) is addressable.
             if (sourceDefinition.OutputPorts is { } sourcePorts)
             {
-                var portIndex = -1;
-                for (var index = 0; index < sourcePorts.Count; index++)
-                    if (sourcePorts[index].Id == matches[0].SourcePortId) portIndex = index;
-                if (portIndex < 0 || portIndex > 3)
+                var numeric = sourcePorts.Where(port =>
+                    sourceDefinition.GetOutputPortCategory(port.Id) == GraphPortCategory.Parameter).ToArray();
+                var portIndex = Array.FindIndex(numeric, port => port.Id == matches[0].SourcePortId);
+                if (portIndex < 0 || portIndex > byte.MaxValue)
                     throw new InvalidDataException($"Node '{node.Name}' is connected to an invalid source output.");
-                if (source.Kind.Value.StartsWith("BreakVector", StringComparison.Ordinal))
-                {
-                    if (expectedWidth != 1) throw new InvalidDataException($"Node '{node.Name}' input width mismatch.");
-                    sourceComponent = portIndex;
-                }
-                else if (portIndex != 0)
-                    throw new InvalidDataException($"Node '{node.Name}' is connected to an unsupported source output.");
+                sourceComponent = portIndex;
             }
             if (sourceWidth != expectedWidth)
                 throw new InvalidDataException($"Node '{node.Name}' input '{port}' expects {expectedWidth} components.");
@@ -274,6 +287,18 @@ public sealed partial class VfxProgram
         {
             var node = order[index];
             var definition = effective[node.Id];
+            if (GraphTypedMatrixLowering.TypedKinds.Contains(node.Kind.Value))
+            {
+                var domain = matrixTypes.TryGetValue(node.Id, out var resolved) ? resolved : GraphMatrixTypes.Matrix3x4;
+                var table = CompileMatrixNode(node, definition, domain, (port, words) =>
+                {
+                    var source = Input(node, definition, port, words, out var sourcePort, out _);
+                    return (source, sourcePort);
+                });
+                tableCode.Add(index, table);
+                typedCode[index] = new(node.Id, VfxOpcode.Table, 0, 0, 0, 0, 0, 0, -1, -1, new double[4], new double[4]);
+                continue;
+            }
             if (node.Kind.Value is "CurrentPhase" or "PhaseTime")
             {
                 var phase = node.Kind.Value == "CurrentPhase";
@@ -496,9 +521,10 @@ public sealed partial class VfxProgram
                     (!excludeLoweredNormal || port.Id != "normal")).ToArray();
                 var signalOutputs = (definition.OutputPorts ?? []).Where(port =>
                     definition.GetOutputPortCategory(port.Id) == GraphPortCategory.Signal).ToArray();
-                if (inputPorts.Length > 4 || signalInputs.Length > 1 ||
-                    (isSignal ? parameterOutputs.Length != 0 || signalOutputs.Length > 4 :
-                        signalInputs.Length != 0 || signalOutputs.Length != 0 || parameterOutputs.Length != 1))
+                // #144 custom ABI v2: up to 16 typed inputs and 8 typed outputs; a Signal node has up to 8 branches.
+                if (inputPorts.Length > 16 || signalInputs.Length > 1 ||
+                    (isSignal ? parameterOutputs.Length != 0 || signalOutputs.Length > 8 :
+                        signalInputs.Length != 0 || signalOutputs.Length != 0 || parameterOutputs.Length is < 1 or > 8))
                     throw new InvalidDataException($"Custom node '{node.Name}' has unsupported port layout.");
                 var customOutputWidth = isSignal ? 0 : Width(definition.GetOutputPortType(parameterOutputs[0].Id)!);
                 var outputColor = !isSignal && definition.GetOutputPortType(parameterOutputs[0].Id) == "Color";
@@ -512,11 +538,20 @@ public sealed partial class VfxProgram
                     var parameterType = portType switch
                     {
                         "Float" => "float", "Bool" => "bool", "FloatX2" => "vector2", "FloatX3" => "vector3",
-                        "FloatX4" => "vector4", "Color" => "color",
+                        "FloatX4" => "vector4", "Color" => "color", "Int32" => "int",
+                        "Matrix3x3" or "Matrix3x4" or "Matrix4x4" => "matrix",
                         // A Point Set Location (four lanes) never has a parameter default.
                         "Location" => "location",
                         _ => throw new InvalidDataException($"Custom input '{port.Id}' is not numeric.")
                     };
+                    if (parameterType == "matrix")
+                    {
+                        var identity = Identity(MatrixVmType(portType));
+                        var matrixSource = Input(node, definition, port.Id, width, out var matrixPort, out _);
+                        customInputs[inputIndex] = new VfxCustomInput(matrixSource, matrixSource < 0 ? 0 : width,
+                            matrixPort, false, identity);
+                        continue;
+                    }
                     var parameter = definition.Parameters.FirstOrDefault(item =>
                         item.Id == port.Id && (item.Type == parameterType || parameterType == "float" && item.Type == "int"));
                     var value = parameter is null ? port.DefaultValue :
@@ -593,9 +628,17 @@ public sealed partial class VfxProgram
                     branchTargets[branch] = targetIndices.Length == 0 ? -1 : targetIndices[0];
                     additionalTargets[branch] = targetIndices.Skip(1).ToArray();
                 }
+                var customOutputs = parameterOutputs.Select(port =>
+                {
+                    var type = definition.GetOutputPortType(port.Id)!;
+                    if (!GraphValueTypeSchema.TryGetValueType(type, out var valueType))
+                        throw new InvalidDataException($"Custom output '{port.Id}' is not numeric.");
+                    return new VfxCustomOutput(valueType, type == "Color");
+                }).ToArray();
                 customCode.Add(new VfxCustomInstruction(node.Id,
                     isSignal ? (byte)41 : (byte)40, customOutputWidth, outputColor, definition.TypeId,
-                    runtime.AbiVersion, signalOutputs.Length, customInputs, branchTargets, additionalTargets));
+                    runtime.AbiVersion, signalOutputs.Length, customInputs, branchTargets, additionalTargets,
+                    customOutputs));
                 typedCode[index] = new(node.Id, (VfxOpcode)(isSignal ? 41 : 40), customOutputWidth,
                     0, 0, outputColor ? (byte)1 : (byte)0, 0, 0, -1, -1,
                     new double[4], new double[4]);
@@ -748,14 +791,10 @@ public sealed partial class VfxProgram
         if (extraRoutes > MaxSignalRoutes) throw new InvalidDataException("The graph contains too many Signal routes.");
         if (logicalSignalRoutes.Count > MaxSignalRoutes)
             throw new InvalidDataException("The graph contains too many logical Signal routes.");
-        var valueTypes = order.Select((node, index) =>
-            CreateValueTypes(typedCode[index].Opcode, node, effective[node.Id])).ToArray();
-        if (typedCode.Select((instruction, index) => (instruction, index))
-            .Any(item => ((byte)item.instruction.Opcode is 40 or 41) &&
-                (valueTypes[item.index].OutputType == GraphValueType.Int32 ||
-                 valueTypes[item.index].InputTypes.Contains(GraphValueType.Int32))))
-            throw new InvalidDataException(
-                "Custom runtime ABI v1 does not carry semantic numeric types; Int32 custom ports are unsupported.");
+        var valueTypes = order.Select((node, index) => tableCode.TryGetValue(index, out var table)
+            ? new VfxNodeValueTypes(table.Outputs.Length == 0 ? GraphValueType.None : GraphType(table.Outputs[0].Type),
+                table.Inputs.Select(input => GraphType(input.Type)).ToArray())
+            : CreateValueTypes(typedCode[index].Opcode, node, effective[node.Id])).ToArray();
         var hasInt32 = valueTypes.Any(item => item.OutputType == GraphValueType.Int32 ||
             item.InputTypes.Contains(GraphValueType.Int32));
         var hasEnumBranches = enumValueCode.Count != 0 || enumSelectCode.Count != 0 || branchGuards.Count != 0;
@@ -765,6 +804,8 @@ public sealed partial class VfxProgram
             extraRoutes == 0 && curveCode.Count == 0;
         return new VfxProgram(legacy, typedCode, customCode.ToArray(), curveCode.ToArray(),
             plainCustomKernel, gameIoPorts, enumValueCode.ToArray(), enumSelectCode.ToArray(), branchGuards.ToArray(),
-            logicalCode.ToArray(), logicalSignalRoutes.ToArray(), valueTypes);
+            logicalCode.ToArray(), logicalSignalRoutes.ToArray(), valueTypes,
+            order.Select((_, index) => tableCode.TryGetValue(index, out var table) ? table : default)
+                .Where(table => table.NodeId != Guid.Empty).ToArray());
     }
 }

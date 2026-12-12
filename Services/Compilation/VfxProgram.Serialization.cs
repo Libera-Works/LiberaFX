@@ -6,145 +6,13 @@ namespace LiberaFx.Services.Compilation;
 
 public sealed partial class VfxProgram
 {
-    internal byte[] ToPackageBinary() => ToBinary();
+    internal byte[] ToPackageBinary(VfxEncodeOptions? options = null) => Encode(options ?? VfxEncodeOptions.Default);
 
-    /// <summary>The program bytecode: one layout, header version <see cref="LiberaFx.Models.FormatVersions.VfxProgram"/>.</summary>
-    public byte[] ToBinary()
-    {
-        const int instructionSize = CurveInstructionSize;
-        var instructionBytes = checked(TypedHeaderSize + _typedInstructions.Length * instructionSize);
-        var curveBytes = checked(_curveInstructions.Sum(item => item.Keys.Length) * CurveKeySize);
-        var routeBytes = checked(_customInstructions.Sum(item =>
-            item.BranchAdditionalTargets.Sum(targets => targets.Length)) * sizeof(int));
-        var gameIoBytes = CreateGameIoMetadata(_gameIoPorts);
-        var enumBranchBytes = CreateEnumBranchMetadata();
-        var logicalEventBytes = CreateLogicalEventMetadata();
-        var valueTypeBytes = CreateValueTypeMetadata();
-        var typedBytes = new byte[checked(instructionBytes + curveBytes + routeBytes +
-            enumBranchBytes.Length + gameIoBytes.Length + logicalEventBytes.Length + valueTypeBytes.Length)];
-        "LFXB"u8.CopyTo(typedBytes);
-        BinaryPrimitives.WriteUInt16LittleEndian(typedBytes.AsSpan(4), LiberaFx.Models.FormatVersions.VfxProgram);
-        typedBytes[6] = 1;
-        BinaryPrimitives.WriteInt32LittleEndian(typedBytes.AsSpan(8), _typedInstructions.Length);
-        BinaryPrimitives.WriteUInt16LittleEndian(typedBytes.AsSpan(12), (ushort)instructionSize);
-        var customById = _customInstructions.ToDictionary(item => item.NodeId);
-        var curvesById = _curveInstructions.ToDictionary(item => item.NodeId);
-        var enumValuesById = _enumValueInstructions.ToDictionary(item => item.NodeId);
-        var enumSelectsById = _enumSelectInstructions.ToDictionary(item => item.NodeId);
-        var curveOffset = 0;
-        var routeOffset = 0;
-        for (var index = 0; index < _typedInstructions.Length; index++)
-        {
-            var span = typedBytes.AsSpan(TypedHeaderSize + index * instructionSize, instructionSize);
-            var instruction = _typedInstructions[index];
-            instruction.NodeId.TryWriteBytes(span, bigEndian: true, out _);
-            if (customById.TryGetValue(instruction.NodeId, out var custom))
-            {
-                span[16] = custom.Opcode;
-                span[17] = (byte)custom.OutputWidth;
-                span[18] = (byte)custom.Inputs.Length;
-                span[19] = (byte)custom.BranchCount;
-                span[20] = custom.OutputIsColor ? (byte)1 : (byte)0;
-                custom.TypeId.TryWriteBytes(span[24..], bigEndian: true, out _);
-                BinaryPrimitives.WriteUInt32LittleEndian(span[40..], (uint)custom.AbiVersion);
-                for (var input = 0; input < custom.Inputs.Length; input++)
-                {
-                    var item = custom.Inputs[input];
-                    var inputSpan = span[(48 + input * 8)..];
-                    BinaryPrimitives.WriteInt32LittleEndian(inputSpan, item.SourceIndex);
-                    inputSpan[4] = (byte)item.SourceWidth;
-                    inputSpan[5] = (byte)item.SourceComponent;
-                    inputSpan[6] = item.IsColor ? (byte)1 : (byte)0;
-                    for (var lane = 0; lane < 4; lane++)
-                        BinaryPrimitives.WriteDoubleLittleEndian(span[(80 + input * 32 + lane * 8)..],
-                            item.Defaults[lane]);
-                }
-                for (var input = custom.Inputs.Length; input < 4; input++)
-                    BinaryPrimitives.WriteInt32LittleEndian(span[(48 + input * 8)..], -1);
-                BinaryPrimitives.WriteInt32LittleEndian(span[44..], instruction.BranchGuardId);
-                for (var branch = 0; branch < 4; branch++)
-                {
-                    BinaryPrimitives.WriteInt32LittleEndian(span[(208 + branch * 4)..],
-                        branch < custom.BranchCount ? custom.BranchTargets[branch] : -1);
-                    if (branch >= custom.BranchCount) continue;
-                    var extra = custom.BranchAdditionalTargets[branch];
-                    if (extra.Length == 0) continue;
-                    BinaryPrimitives.WriteInt32LittleEndian(span[(224 + branch * 8)..], routeOffset);
-                    BinaryPrimitives.WriteInt32LittleEndian(span[(228 + branch * 8)..], extra.Length);
-                    foreach (var target in extra)
-                    {
-                        BinaryPrimitives.WriteInt32LittleEndian(typedBytes.AsSpan(instructionBytes + curveBytes + routeOffset), target);
-                        routeOffset += sizeof(int);
-                    }
-                }
-                continue;
-            }
-            span[16] = (byte)instruction.Opcode;
-            span[17] = (byte)instruction.OutputWidth;
-            span[18] = (byte)instruction.InputAWidth;
-            span[19] = (byte)instruction.InputBWidth;
-            span[20] = instruction.TypeFlags;
-            span[21] = (byte)instruction.InputASourceComponent;
-            span[22] = (byte)instruction.InputBSourceComponent;
-            BinaryPrimitives.WriteInt32LittleEndian(span[24..], instruction.InputA);
-            BinaryPrimitives.WriteInt32LittleEndian(span[28..], instruction.InputB);
-            for (var component = 0; component < 4; component++)
-            {
-                BinaryPrimitives.WriteDoubleLittleEndian(span[(32 + component * 8)..], instruction.DefaultA[component]);
-                BinaryPrimitives.WriteDoubleLittleEndian(span[(64 + component * 8)..], instruction.DefaultB[component]);
-            }
-            BinaryPrimitives.WriteInt32LittleEndian(span[112..], instruction.BranchGuardId);
-            if (enumValuesById.TryGetValue(instruction.NodeId, out var enumValue))
-                enumValue.TypeId.TryWriteBytes(span[96..], bigEndian: true, out _);
-            else if (enumSelectsById.TryGetValue(instruction.NodeId, out var enumSelect))
-                enumSelect.TypeId.TryWriteBytes(span[96..], bigEndian: true, out _);
-            if (instruction.Opcode == VfxOpcode.FCurve)
-            {
-                var curve = curvesById[instruction.NodeId];
-                BinaryPrimitives.WriteInt32LittleEndian(span[224..], curveOffset);
-                BinaryPrimitives.WriteInt32LittleEndian(span[228..], curve.Keys.Length);
-                foreach (var key in curve.Keys)
-                {
-                    var keySpan = typedBytes.AsSpan(instructionBytes + curveOffset, CurveKeySize);
-                    BinaryPrimitives.WriteDoubleLittleEndian(keySpan, key.TimeSeconds);
-                    BinaryPrimitives.WriteDoubleLittleEndian(keySpan[8..], key.Value);
-                    BinaryPrimitives.WriteDoubleLittleEndian(keySpan[16..], key.InSlope);
-                    BinaryPrimitives.WriteDoubleLittleEndian(keySpan[24..], key.OutSlope);
-                    keySpan[32] = (byte)key.Interpolation;
-                    curveOffset += CurveKeySize;
-                }
-            }
-        }
-        enumBranchBytes.CopyTo(typedBytes, instructionBytes + curveBytes + routeBytes);
-        gameIoBytes.CopyTo(typedBytes, instructionBytes + curveBytes + routeBytes + enumBranchBytes.Length);
-        logicalEventBytes.CopyTo(typedBytes, instructionBytes + curveBytes + routeBytes +
-            enumBranchBytes.Length + gameIoBytes.Length);
-        valueTypeBytes.CopyTo(typedBytes, instructionBytes + curveBytes + routeBytes +
-            enumBranchBytes.Length + gameIoBytes.Length + logicalEventBytes.Length);
-        return typedBytes;
-    }
-
-    private byte[] CreateValueTypeMetadata()
-    {
-        if (_valueTypes.Length != _typedInstructions.Length)
-            throw new InvalidDataException("Int32 bytecode requires one explicit value-type record per instruction.");
-        var bytes = new byte[checked(ValueTypeHeaderSize + _valueTypes.Length * ValueTypeRecordSize)];
-        "LFTY"u8.CopyTo(bytes);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(6), ValueTypeRecordSize);
-        var offset = ValueTypeHeaderSize;
-        foreach (var item in _valueTypes)
-        {
-            if (item.InputTypes.Length > 4)
-                throw new InvalidDataException("An instruction has too many typed numeric inputs.");
-            bytes[offset] = (byte)item.OutputType;
-            bytes[offset + 1] = checked((byte)item.InputTypes.Length);
-            for (var input = 0; input < item.InputTypes.Length; input++)
-                bytes[offset + 2 + input] = (byte)item.InputTypes[input];
-            offset += ValueTypeRecordSize;
-        }
-        return bytes;
-    }
+    /// <summary>
+    /// The program bytecode: LFXB version <see cref="LiberaFx.Models.FormatVersions.VfxProgram"/>, the typed layout of
+    /// Runtime/BYTECODE.md (#144). One slot per value; CPU particle stages may share words (<see cref="VfxEncodeOptions"/>).
+    /// </summary>
+    public byte[] ToBinary() => Encode(VfxEncodeOptions.Default);
 
     private byte[] CreateLogicalEventMetadata()
     {
@@ -175,7 +43,9 @@ public sealed partial class VfxProgram
             bytes[offset + 31] = checked((byte)item.SignalBranchCount);
             offset += instructionRecordSize;
         }
-        foreach (var route in _logicalSignalRoutes)
+        // LFLE carries every Signal route (custom Signal and logical nodes), sorted by source node and branch;
+        // a branch keeps its targets in authored order (depth-first dispatch order).
+        foreach (var route in _logicalSignalRoutes.OrderBy(route => route.SourceIndex).ThenBy(route => route.SourceBranch))
         {
             BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), checked((uint)route.SourceIndex));
             bytes[offset + 4] = checked((byte)route.SourceBranch);

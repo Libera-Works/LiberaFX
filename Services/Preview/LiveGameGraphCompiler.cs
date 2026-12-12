@@ -77,15 +77,16 @@ public static class LiveGameGraphCompiler
     // Direct Draw's Draw Matrix uses) are accepted; only the program format must be the current one.
     private static bool IsCurrentProgram(byte[] bytecode)
     {
-        const int headerSize = 16;
-        const int instructionSize = 256;
-        if (bytecode.Length < headerSize || !bytecode.AsSpan(0, 4).SequenceEqual("LFXB"u8) ||
+        // #144 typed layout: 32-byte header (version, header bytes 32, node count), then the NODE block.
+        const int headerSize = 32;
+        if (bytecode.Length < headerSize + 8 || !bytecode.AsSpan(0, 4).SequenceEqual("LFXB"u8) ||
             BinaryPrimitives.ReadUInt16LittleEndian(bytecode.AsSpan(4)) != LiberaFx.Models.FormatVersions.VfxProgram ||
-            BinaryPrimitives.ReadUInt16LittleEndian(bytecode.AsSpan(12)) != instructionSize)
+            BinaryPrimitives.ReadUInt16LittleEndian(bytecode.AsSpan(6)) != headerSize ||
+            !bytecode.AsSpan(headerSize, 4).SequenceEqual("NODE"u8))
         {
             return false;
         }
-        var count = BinaryPrimitives.ReadInt32LittleEndian(bytecode.AsSpan(8));
-        return count >= 0 && count <= (bytecode.Length - headerSize) / instructionSize;
+        var count = BinaryPrimitives.ReadUInt32LittleEndian(bytecode.AsSpan(8));
+        return count <= 10000 && BinaryPrimitives.ReadUInt32LittleEndian(bytecode.AsSpan(headerSize + 4)) == count * 16;
     }
 }

@@ -121,14 +121,11 @@ internal static class TimelineTests
     private static void VerifyCurveCompilation(GraphWorkspaceViewModel graph)
     {
         var binary = VfxProgram.Compile(graph.CreateSnapshot()).ToBinary();
-        var instructionOffset = 16;
-        var curveOffset = BinaryPrimitives.ReadInt32LittleEndian(binary.AsSpan(instructionOffset + 224));
+        var curves = LfxbReader.Block(binary, "CURV");
+        var curve = LfxbReader.Instruction(binary, 0);
         if (BinaryPrimitives.ReadUInt16LittleEndian(binary.AsSpan(4)) != LiberaFx.Models.FormatVersions.VfxProgram ||
-            BinaryPrimitives.ReadUInt16LittleEndian(binary.AsSpan(12)) != 256 ||
-            binary[instructionOffset + 16] != (byte)VfxOpcode.FCurve ||
-            BinaryPrimitives.ReadInt32LittleEndian(binary.AsSpan(instructionOffset + 228)) != 2 ||
-            curveOffset != 0 ||
-            Math.Abs(BinaryPrimitives.ReadDoubleLittleEndian(binary.AsSpan(272 + 40)) - 1) > 1e-9)
+            curve is not { Op: VmOp.Curve } instruction || instruction.Operands[3] != 0 || instruction.Operands[4] != 2 ||
+            curves.Length != 2 * 40 || Math.Abs(BinaryPrimitives.ReadDoubleLittleEndian(curves[40..]) - 1) > 1e-9)
             throw new InvalidOperationException("F-Curve compilation did not emit seconds-based curve data.");
         if (Environment.GetEnvironmentVariable("LIBERAFX_FCURVE_TEST_BYTECODE") is { Length: > 0 } path)
             File.WriteAllBytes(path, binary);

@@ -53,7 +53,7 @@ internal static class ScalabilityTests
             throw new Exception(error);
         var bytes = VfxProgram.Compile(graph.CreateSnapshot()).ToBinary();
         foreach (var expected in new[] { 11.5, 22.5, 33.5, 44.5, 55.5 })
-            if (!Contains(bytes, BitConverter.GetBytes(expected)))
+            if (!Contains(bytes, BitConverter.GetBytes((float)expected))) // #144: constants are binary32
                 throw new Exception($"Scalability value {expected} is missing from the compiled program.");
 
         // Profile through the C ABI.

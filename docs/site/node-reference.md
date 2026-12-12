@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 369 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 372 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -38,7 +38,7 @@ This reference covers 369 built-in authoring definitions. Some typed variants ar
     - [Vector arithmetic (24)](#family-18-arithmetic)
     - [Components and conversions (18)](#family-18-components)
     - [Geometry (10)](#family-18-geometry)
-  - [Matrices / Transforms (12)](#family-10)
+  - [Matrices / Transforms (15)](#family-10)
   - [Orientation (2)](#family-12)
   - [Quaternion (11)](#family-group-quaternion)
   - [Random (5)](#family-group-random)
@@ -1854,7 +1854,7 @@ This reference covers 369 built-in authoring definitions. Some typed variants ar
 `ExtractTRMatrix` — Extract Translation + Rotation from a Matrix with Scale reset to (1, 1, 1).
 
 - **Inputs:** Matrix `matrix`: `Matrix`
-- **Outputs:** TR Matrix `value`: `Matrix`
+- **Outputs:** TR Matrix `value`: `Matrix3x4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-matrixaxes"></span>
@@ -1874,6 +1874,8 @@ This reference covers 369 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Matrix `matrix`: `Matrix`
 - **Outputs:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Settings and defaults:**
+  - Matrix type (when unconnected) `type` (`MatrixType`): 3x4 (1) — Options: 3x3 / 3x4 / 4x4
 
 <span id="node-matrixcompose"></span>
 #### Compose Matrix
@@ -1888,6 +1890,7 @@ This reference covers 369 built-in authoring definitions. Some typed variants ar
   - Row 1 `row1` (`vector4`): `[0, 1, 0, 0]`
   - Row 2 `row2` (`vector4`): `[0, 0, 1, 0]`
   - Row 3 `row3` (`vector4`): `[0, 0, 0, 1]`
+  - Matrix type `type` (`MatrixType`): 3x4 (1) — Options: 3x3 / 3x4 / 4x4
 
 <span id="node-matrixinverse"></span>
 #### Inverse Matrix
@@ -1919,13 +1922,40 @@ This reference covers 369 built-in authoring definitions. Some typed variants ar
   - Point `point` (`vector3`): `[0, 0, 0]`
   - Rotation (degrees: X roll, Y pitch, Z yaw) `rotation` (`vector3`): `[0, 0, 0]`
 
+<span id="node-tomatrix3x3"></span>
+#### To Matrix 3x3
+
+`ToMatrix3x3` — Keeps the rotation and scale of a 3x4 matrix and drops its translation.
+
+- **Inputs:** Matrix `matrix`: `Matrix3x4`
+- **Outputs:** Matrix 3x3 `value`: `Matrix3x3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+
+<span id="node-tomatrix3x4"></span>
+#### To Matrix 3x4
+
+`ToMatrix3x4` — Converts a 3x3 or 4x4 matrix to 3x4. A 3x3 gets zero translation. A 4x4 keeps its first three rows; Valid is 0 when its last row was not (0, 0, 0, 1).
+
+- **Inputs:** Matrix `matrix`: `Matrix`
+- **Outputs:** Matrix 3x4 `value`: `Matrix3x4`, Valid (1=affine, 0=dropped a projective row) `valid`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+
+<span id="node-tomatrix4x4"></span>
+#### To Matrix 4x4
+
+`ToMatrix4x4` — Widens a 3x4 affine matrix to 4x4 by adding the row (0, 0, 0, 1). Use it where a 4x4 matrix is expected, such as a Matrix Output Property.
+
+- **Inputs:** Matrix `matrix`: `Matrix3x4`
+- **Outputs:** Matrix 4x4 `value`: `Matrix4x4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+
 <span id="node-transform"></span>
 #### Transform
 
 `Transform` — Build a local matrix from position, rotation and scale. Optional Parent produces Parent × Local (rightmost acts first); disconnected leaves Local unchanged.
 
-- **Inputs:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Parent `parent`: `Matrix`
-- **Outputs:** Matrix `value`: `Matrix`
+- **Inputs:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, Parent `parent`: `Matrix3x4`
+- **Outputs:** Matrix `value`: `Matrix3x4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
@@ -2538,7 +2568,7 @@ This reference covers 369 built-in authoring definitions. Some typed variants ar
 `OwnerMatrix` — Read the owner transform supplied by the host.
 
 - **Inputs:** Implicit definition port: `Matrix`
-- **Outputs:** Matrix `value`: `Matrix`
+- **Outputs:** Matrix `value`: `Matrix3x4`
 - **Usable in:** Effect Graph, Spawnable Group
 
 <span id="node-source"></span>
@@ -4223,7 +4253,7 @@ This reference covers 369 built-in authoring definitions. Some typed variants ar
 `RenderContext` — The renderer's draw transform from simulation space to world effect space.
 
 - **Inputs:** None
-- **Outputs:** Draw Matrix `drawMatrix`: `Matrix`
+- **Outputs:** Draw Matrix `drawMatrix`: `Matrix3x4`
 - **Usable in:** CPU Render Graph, GPU Render Graph
 
 <span id="node-renderfacing"></span>
@@ -4314,7 +4344,7 @@ This reference covers 369 built-in authoring definitions. Some typed variants ar
 `RenderView` — The camera of the view being drawn, as a world Matrix in effect space (columns: Right, Up, Forward, Position). Evaluated once per view; use Matrix Axes to get its axes and position. Projection is (mode 0 perspective / 1 orthographic, vertical field of view in radians or orthographic height in metres, aspect = width / height, near in metres).
 
 - **Inputs:** None
-- **Outputs:** View Matrix `matrix`: `Matrix`, Projection `projection`: `FloatX4`
+- **Outputs:** View Matrix `matrix`: `Matrix4x4`, Projection `projection`: `FloatX4`
 - **Usable in:** CPU Render Graph, GPU Render Graph
 
 <span id="family-group-topology"></span>

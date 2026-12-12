@@ -9,7 +9,10 @@ public enum GraphValueType : byte
     Vector3 = 4,
     Vector4 = 5,
     Color = 6,
-    Enum = 7
+    Enum = 7,
+    Matrix3x3 = 8,
+    Matrix3x4 = 9,
+    Matrix4x4 = 10
 }
 
 public static class GraphValueTypeSchema
@@ -28,6 +31,10 @@ public static class GraphValueTypeSchema
             "Color" => GraphValueType.Color,
             // A Point Set Location travels as four lanes (point-sets-attributes.md).
             "Location" => GraphValueType.Vector4,
+            "Matrix3x3" => GraphValueType.Matrix3x3,
+            // #144: the polymorphic Matrix family resolves to 3x4 unless the compiler resolved it otherwise.
+            "Matrix3x4" or "Matrix" => GraphValueType.Matrix3x4,
+            "Matrix4x4" => GraphValueType.Matrix4x4,
             _ when portType?.StartsWith("enum:", StringComparison.Ordinal) == true &&
                    GraphEnumDefinition.TryGetTypeId(portType, out _) => GraphValueType.Enum,
             _ => GraphValueType.None
@@ -41,6 +48,9 @@ public static class GraphValueTypeSchema
         GraphValueType.Vector2 => 2,
         GraphValueType.Vector3 => 3,
         GraphValueType.Vector4 or GraphValueType.Color => 4,
+        GraphValueType.Matrix3x3 => 9,
+        GraphValueType.Matrix3x4 => 12,
+        GraphValueType.Matrix4x4 => 16,
         _ => 0
     };
 

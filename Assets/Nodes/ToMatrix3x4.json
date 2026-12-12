@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b0af61d2-29f6-4cc9-a71e-00000000010f",
+  "namespace": "LiberaFx", "kind": "ToMatrix3x4", "name": "To Matrix 3x4",
+  "displayNameKey": "Matrix.Node.ToMatrix3x4", "descriptionKey": "Matrix.NodeHelp.ToMatrix3x4", "group": "Matrices", "groupNameKey": "Matrix.Group",
+  "portType": "Matrix3x4", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "conversions": [{ "inputPortId": "matrix", "outputPortId": "value", "mode": "explicit" }],
+  "inputPorts": [{ "id": "matrix", "name": "Matrix", "portType": "Matrix" }],
+  "outputPorts": [
+    { "id": "value", "name": "Matrix 3x4", "portType": "Matrix3x4" },
+    { "id": "valid", "name": "Valid (1=affine, 0=dropped a projective row)", "portType": "Float" }
+  ]
+}

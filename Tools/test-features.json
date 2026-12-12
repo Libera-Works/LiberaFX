@@ -131,6 +131,8 @@
       "summary": "Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes, groups) and runs it in the native instance VM.",
       "paths": [
         "Services/Compilation/VfxProgram*.cs",
+        "Services/Compilation/VmOperations.generated.cs",
+        "Tests/LfxbReader.cs",
         "Services/Compilation/EffectBinary.cs",
         "Services/Compilation/RerouteLowering.cs",
         "Services/Compilation/TimeOutputLowering.cs",
@@ -326,6 +328,10 @@
       "summary": "Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and world-space billboards.",
       "paths": [
         "Models/Graph/GraphMatrixLowering.cs",
+        "Models/Graph/GraphTypedMatrixLowering.cs",
+        "Models/Graph/GraphMatrixTypes.cs",
+        "Assets/Enums/MatrixType.json",
+        "Assets/Nodes/ToMatrix*.json",
         "Models/Graph/OwnerMatrixLowering.cs",
         "Models/Graph/SpawnInputMatrixLowering.cs",
         "Services/Compilation/CpuEmitterMatrixLowering.cs",
@@ -345,6 +351,7 @@
         "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxCoordinates*.cs",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotCoordinates.h",
         "Tests/MatrixNodeTests.cs",
+        "Tests/TypedMatrixCompilationTests.cs",
         "Tests/MatrixInterfaceTests.cs",
         "Tests/SolarSystemSampleTests.cs",
         "Tests/BillboardGroupTests.cs",

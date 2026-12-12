@@ -98,9 +98,11 @@ public static class VectorArithmeticTests
         ]);
         var bytes = VfxProgram.Compile(graph).ToBinary();
         Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)) == LiberaFx.Models.FormatVersions.VfxProgram, "Vector compilation uses the one bytecode version.");
-        Require(BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(12)) == 256, "Typed instruction size must be explicit.");
-        Require(bytes[16 + 2 * 256 + 16] == (byte)VfxOpcode.AddVector2, "The vector operation must be encoded.");
-        Require(bytes[16 + 2 * 256 + 17] == 2, "Vector2 output width must be encoded.");
+        var addIndex = LfxbReader.IndexOf(bytes, add.Id);
+        Require(LfxbReader.Instruction(bytes, addIndex) is { Op: LiberaFx.Services.Compilation.VmOp.AddF2 } instruction &&
+                instruction.Operands.Length == 3, "The vector operation must be encoded as AddF2 (dst, a, b).");
+        Require(LfxbReader.Values(bytes, addIndex).Single().Type == LiberaFx.Services.Compilation.VmType.Float2,
+            "The Vector2 result must be typed Float2.");
     }
 
     private static void VerifyConversionsAndMasks()

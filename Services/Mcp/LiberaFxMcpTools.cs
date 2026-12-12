@@ -272,7 +272,7 @@ public sealed partial class LiberaFxMcpTools
                 var outputs = child.Nodes.Where(item => GroupBoundarySchema.IsOutput(item.Kind) &&
                     item.PortCategory == GraphPortCategory.Parameter).ToArray();
                 if (outputs.Length == 0) throw new McpException("This group has no numeric output pins.");
-                var matrixOutputs = outputs.Any(item => item.PortType == "Matrix")
+                var matrixOutputs = outputs.Any(item => GraphMatrixTypes.IsMatrix(item.PortType))
                     ? GraphPolymorphism.LowerWithOutputs(GroupBoundaryLowering.LowerGroupContents(snapshot)) : null;
                 return JsonSerializer.Serialize(new
                 {
@@ -281,7 +281,7 @@ public sealed partial class LiberaFxMcpTools
                     {
                         portId = GroupBoundarySchema.OutputPortId(item.Id),
                         type = item.PortType,
-                        bindings = item.PortType == "Matrix"
+                        bindings = GraphMatrixTypes.IsMatrix(item.PortType)
                             ? matrixOutputs!.Outputs[(item.Id, "value")].Select((binding, index) =>
                                 new { row = (int?)index, runtimeNodeId = binding.NodeId,
                                     runtimePortId = binding.PortId, sourceComponent = 0 }).ToArray()
@@ -294,7 +294,7 @@ public sealed partial class LiberaFxMcpTools
             var lowered = result.Graph.Nodes.ToDictionary(item => item.Id);
             var definition = GraphPolymorphism.Resolve(snapshot)[node.Id];
             var ports = definition.OutputPorts?.Select(port => (string?)port.Id).ToArray() ?? [null];
-            if (ports.Any(port => definition.GetOutputPortType(port) is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Color" or "Matrix")))
+            if (ports.Any(port => definition.GetOutputPortType(port) is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Color" or "Matrix" or "Matrix3x3" or "Matrix3x4" or "Matrix4x4")))
                 throw new McpException("Runtime value bindings are available only for numeric and Matrix output pins.");
             return JsonSerializer.Serialize(new
             {
@@ -304,12 +304,12 @@ public sealed partial class LiberaFxMcpTools
                     portId = port,
                     type = definition.GetOutputPortType(port),
                     bindings = result.Outputs[(node.Id,
-                        GroupBoundarySchema.IsInput(node.Definition.Kind) && node.PortType == "Matrix" ? "value" : port)].Select((binding, index) =>
+                        GroupBoundarySchema.IsInput(node.Definition.Kind) && GraphMatrixTypes.IsMatrix(node.PortType) ? "value" : port)].Select((binding, index) =>
                     {
                         var runtime = GraphNodeDefinition.All.Single(item => item.Kind == lowered[binding.NodeId].Kind);
                         var component = runtime.TypeName.StartsWith("BreakVector", StringComparison.Ordinal)
                             ? runtime.OutputPorts!.ToList().FindIndex(output => output.Id == binding.PortId) : 0;
-                        return new { row = definition.GetOutputPortType(port) == "Matrix" ? (int?)index : null,
+                        return new { row = GraphMatrixTypes.IsMatrix(definition.GetOutputPortType(port)) ? (int?)index : null,
                             runtimeNodeId = binding.NodeId, runtimePortId = binding.PortId, sourceComponent = component };
                     })
                 })

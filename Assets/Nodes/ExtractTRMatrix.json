@@ -14,7 +14,7 @@
     { "id": "matrix", "name": "Matrix", "portType": "Matrix", "category": "Parameter" }
   ],
   "outputPorts": [
-    { "id": "value", "name": "TR Matrix", "portType": "Matrix", "category": "Parameter" }
+    { "id": "value", "name": "TR Matrix", "portType": "Matrix3x4", "category": "Parameter" }
   ],
   "parameters": []
 }

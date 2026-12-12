@@ -44,7 +44,6 @@ internal static class PackageParameterDelta
         }
 
         var updates = new List<object>();
-        var matrices = new HashSet<Guid>();
         foreach (var change in changes)
         {
             var node = FindNode(current, change.GraphPath, change.NodeId, out var containerId);
@@ -64,19 +63,6 @@ internal static class PackageParameterDelta
             {
                 return false;
             }
-            if (node.Kind.Value == "MatrixCompose" && change.ParameterId is "row0" or "row1" or "row2" or "row3")
-            {
-                if (matrices.Add(node.Id))
-                {
-                    var scope = FindGraph(current, change.GraphPath);
-                    if (scope is null || !TryCreateMatrixUpdate(scope, node, definition, containerId, out var matrix))
-                    {
-                        return false;
-                    }
-                    updates.Add(matrix);
-                }
-                continue;
-            }
             var sourceValue = change.Value;
             if (change.Remove)
             {
@@ -93,12 +79,12 @@ internal static class PackageParameterDelta
             var targetId = node.Id;
             if (GraphMatrixLowering.IsMatrixNode(node.Kind))
             {
+                // #144: typed matrix nodes keep their ids and PMAP slots; only the nodes the VM path splits move.
                 var scope = FindGraph(current, change.GraphPath);
-                if (scope is null || !TryResolveMatrixInput(scope, node, change.ParameterId, out targetId))
+                if (scope is null || !TryResolveMatrixInput(scope, node, change.ParameterId, ref inputSlot, out targetId))
                 {
                     return false;
                 }
-                inputSlot = 0;
             }
             var nodeId = targetId.ToString("D");
             if (isInt32)
@@ -182,68 +168,27 @@ internal static class PackageParameterDelta
     }
 
     private static bool TryResolveMatrixInput(GraphSnapshot scope, GraphNodeSnapshot node,
-        string parameterId, out Guid runtimeId)
+        string parameterId, ref uint inputSlot, out Guid runtimeId)
     {
-        runtimeId = Guid.Empty;
-        if (scope.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == parameterId))
+        runtimeId = node.Id;
+        Guid Derived(string key) => new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.matrix:{node.Id:D}:{key}")).AsSpan(0, 16));
+        switch (node.Kind.Value)
         {
-            return false;
-        }
-        try
-        {
-            var lowered = GraphMatrixLowering.Lower(scope);
-            var digest = SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.matrix:{node.Id:D}:default-{parameterId}"));
-            var candidate = new Guid(digest.AsSpan(0, 16));
-            if (!lowered.Graph.Nodes.Any(item => item.Id == candidate &&
-                item.Parameters?.Any(parameter => parameter.Id == "value") == true))
-            {
-                return false;
-            }
-            runtimeId = candidate;
-            return true;
-        }
-        catch (InvalidDataException)
-        {
-            return false;
-        }
-    }
-
-    private static bool TryCreateMatrixUpdate(GraphSnapshot scope, GraphNodeSnapshot node,
-        GraphNodeDefinition definition, string containerId, out object update)
-    {
-        update = null!;
-        if (scope.Connections.Any(edge => edge.TargetNodeId == node.Id &&
-            edge.TargetPortId is "row0" or "row1" or "row2" or "row3"))
-        {
-            return false;
-        }
-        try
-        {
-            var lowered = GraphMatrixLowering.Lower(scope);
-            if (!lowered.Outputs.TryGetValue((node.Id, "value"), out var rows) || rows.Count != 4 ||
-                rows.Select(row => row.NodeId).Distinct().Count() != 4)
-            {
-                return false;
-            }
-            var values = new List<double>(16);
-            for (var row = 0; row < 4; row++)
-            {
-                var id = $"row{row}";
-                var parameter = node.Parameters?.FirstOrDefault(item => item.Id == id);
-                var value = parameter?.Value ?? definition.Parameters.Single(item => item.Id == id).DefaultValue;
-                if (parameter is not null && parameter.Type != "vector4" ||
-                    !NodeParameter.IsValidValue("vector4", value))
-                {
-                    return false;
-                }
-                values.AddRange(value.EnumerateArray().Select(item => item.GetDouble()));
-            }
-            update = new { containerId, kind = "matrix", rowNodeIds = rows.Select(row => row.NodeId.ToString("D")).ToArray(), values };
-            return true;
-        }
-        catch (InvalidDataException)
-        {
-            return false;
+            // Transform with a parent: the local Transform is hidden and the Matrix Multiply keeps the id.
+            case "Transform" when scope.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "parent"):
+                runtimeId = Derived("local");
+                return true;
+            // Rotate Point: a hidden Transform (rotation, slot 1) feeds a Transform Point that keeps the id (point, slot 1).
+            case "RotatePoint":
+                runtimeId = parameterId == "rotation" ? Derived("rotation") : node.Id;
+                inputSlot = 1;
+                return parameterId is "rotation" or "point";
+            // Translate Point: an Add (Vector3) with the id; point is A, translation is B.
+            case "TranslatePoint":
+                inputSlot = parameterId == "point" ? 0u : 1u;
+                return parameterId is "point" or "translation";
+            default:
+                return true;
         }
     }
 

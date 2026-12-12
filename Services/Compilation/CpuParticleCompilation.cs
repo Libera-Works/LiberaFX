@@ -311,9 +311,11 @@ public static partial class CpuParticleCompilation
                     throw new InvalidDataException("Particle stage graphs cannot contain Draw nodes; use CpuParticleSpriteDraw in the container.");
                 }
                 GuidId(writer, entry.SingleOrDefault()?.Id ?? Guid.Empty);
-                if (io.Count == 0 && options?.OptimizeCpuParticleKernels != false && options?.IncludePreviewDebugDraw != true)
-                    program = program.OptimizeCpuKernel();
-                var bytes = program.ToPackageBinary();
+                var optimize = io.Count == 0 && options?.OptimizeCpuParticleKernels != false && options?.IncludePreviewDebugDraw != true;
+                if (optimize) program = program.OptimizeCpuKernel();
+                // #144: optimized (non-live, non-debug) stage programs share value words between temporaries.
+                var bytes = program.ToPackageBinary(new VfxEncodeOptions(ShareValues: optimize,
+                    PinnedNodes: io.Select(port => port.NodeId).ToHashSet()));
                 writer.Write(bytes.Length);
                 writer.Write(bytes);
                 writer.Write(io.Count);

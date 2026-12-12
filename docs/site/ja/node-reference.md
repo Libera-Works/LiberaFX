@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 369 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 372 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -38,7 +38,7 @@ title: 標準ノード図鑑
     - [ベクトル演算 (24)](#family-18-arithmetic)
     - [成分と型変換 (18)](#family-18-components)
     - [幾何演算 (10)](#family-18-geometry)
-  - [行列 / Transform (12)](#family-10)
+  - [行列 / Transform (15)](#family-10)
   - [向き (2)](#family-12)
   - [クォータニオン (11)](#family-group-quaternion)
   - [乱数 (5)](#family-group-random)
@@ -1854,7 +1854,7 @@ title: 標準ノード図鑑
 `ExtractTRMatrix` — 行列から平行移動と回転のみを抽出し、Scale を (1, 1, 1) にリセットします。
 
 - **入力:** Matrix `matrix`: `Matrix`
-- **出力:** TR Matrix `value`: `Matrix`
+- **出力:** TR Matrix `value`: `Matrix3x4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-matrixaxes"></span>
@@ -1874,6 +1874,8 @@ title: 標準ノード図鑑
 - **入力:** Matrix `matrix`: `Matrix`
 - **出力:** Row 0 `row0`: `FloatX4`, Row 1 `row1`: `FloatX4`, Row 2 `row2`: `FloatX4`, Row 3 `row3`: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **設定と既定値:**
+  - 行列の型 (未接続のとき) `type` (`MatrixType`): 3x4 (1) — 選択肢: 3x3 / 3x4 / 4x4
 
 <span id="node-matrixcompose"></span>
 #### 行列を作成
@@ -1888,6 +1890,7 @@ title: 標準ノード図鑑
   - 行 1 `row1` (`vector4`): `[0, 1, 0, 0]`
   - 行 2 `row2` (`vector4`): `[0, 0, 1, 0]`
   - 行 3 `row3` (`vector4`): `[0, 0, 0, 1]`
+  - 行列の型 `type` (`MatrixType`): 3x4 (1) — 選択肢: 3x3 / 3x4 / 4x4
 
 <span id="node-matrixinverse"></span>
 #### 逆行列
@@ -1919,13 +1922,40 @@ title: 標準ノード図鑑
   - 座標 `point` (`vector3`): `[0, 0, 0]`
   - 回転 (度数: X ロール・Y ピッチ・Z ヨー) `rotation` (`vector3`): `[0, 0, 0]`
 
+<span id="node-tomatrix3x3"></span>
+#### 3x3 行列に変換
+
+`ToMatrix3x3` — 3x4 行列の回転とスケールを残し、移動量を捨てます。
+
+- **入力:** Matrix `matrix`: `Matrix3x4`
+- **出力:** Matrix 3x3 `value`: `Matrix3x3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+
+<span id="node-tomatrix3x4"></span>
+#### 3x4 行列に変換
+
+`ToMatrix3x4` — 3x3 または 4x4 の行列を 3x4 にします。3x3 は移動量 0 になります。4x4 は先頭 3 行を使い、最後の行が (0, 0, 0, 1) でなかったときは Valid が 0 になります。
+
+- **入力:** Matrix `matrix`: `Matrix`
+- **出力:** Matrix 3x4 `value`: `Matrix3x4`, Valid (1=affine, 0=dropped a projective row) `valid`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+
+<span id="node-tomatrix4x4"></span>
+#### 4x4 行列に変換
+
+`ToMatrix4x4` — 3x4 のアフィン行列に行 (0, 0, 0, 1) を足して 4x4 にします。行列型の出力プロパティなど、4x4 を受け取る入力の前に使います。
+
+- **入力:** Matrix `matrix`: `Matrix3x4`
+- **出力:** Matrix 4x4 `value`: `Matrix4x4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+
 <span id="node-transform"></span>
 #### Transform (位置・回転・スケール)
 
 `Transform` — 位置・回転・スケールからローカル行列を作ります。親を接続すると親 × ローカル（右から作用）、未接続ならローカルのままです。
 
-- **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, 親 `parent`: `Matrix`
-- **出力:** Matrix `value`: `Matrix`
+- **入力:** Position `position`: `FloatX3`, Rotation `rotation`: `FloatX3`, Scale `scale`: `FloatX3`, 親 `parent`: `Matrix3x4`
+- **出力:** Matrix `value`: `Matrix3x4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
@@ -2538,7 +2568,7 @@ title: 標準ノード図鑑
 `OwnerMatrix` — ホストから渡されたオーナーの変換を読み取ります。
 
 - **入力:** 定義上の既定ピン: `Matrix`
-- **出力:** Matrix `value`: `Matrix`
+- **出力:** Matrix `value`: `Matrix3x4`
 - **使える場所:** Effect Graph、Spawnable Group
 
 <span id="node-source"></span>
@@ -4223,7 +4253,7 @@ title: 標準ノード図鑑
 `RenderContext` — Renderer の描画変換（シミュレーション空間 → ワールドのエフェクト空間）。
 
 - **入力:** なし
-- **出力:** 描画行列 `drawMatrix`: `Matrix`
+- **出力:** 描画行列 `drawMatrix`: `Matrix3x4`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 
 <span id="node-renderfacing"></span>
@@ -4314,7 +4344,7 @@ title: 標準ノード図鑑
 `RenderView` — 描画中のビューのカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）です。ビューごとに評価されます。軸と位置は Matrix Axes で取り出します。Projection は（方式 0 透視／1 オルソ、縦の画角（ラジアン）またはオルソの高さ（メートル）、縦横比＝幅÷高さ、ニア（メートル））です。
 
 - **入力:** なし
-- **出力:** ビュー行列 `matrix`: `Matrix`, 投影 `projection`: `FloatX4`
+- **出力:** ビュー行列 `matrix`: `Matrix4x4`, 投影 `projection`: `FloatX4`
 - **使える場所:** CPU Render Graph、GPU Render Graph
 
 <span id="family-group-topology"></span>
