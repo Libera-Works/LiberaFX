@@ -1,4 +1,5 @@
 #include "LbCpuParticlesInternal.h"
+#include <algorithm>
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbParticleField.h"
 
@@ -712,10 +713,17 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     {
         pathIndex.reserve(capacity);
     }
-    incoming.resize(queueCapacity);
-    pending.resize(queueCapacity);
-    delivery.resize(queueCapacity);
-    events.resize(queueCapacity);
+    // Queues only for what the system can produce or receive: a prepared host keeps many idle worlds, and
+    // queueCapacity entries of every queue in every system of each one cost gigabytes (Unity exit stalled on the free).
+    const auto publishes = std::any_of(std::begin(stages), std::end(stages), [](const Stage& stage) {
+        return std::any_of(stage.io.begin(), stage.io.end(), [](const Io& io) { return io.kind == 1 || io.kind == 3; });
+    });
+    const auto receives = std::any_of(callbacks.begin(), callbacks.end(),
+                                      [](const Callback& callback) { return callback.operation == 0x36; });
+    incoming.resize(receives ? queueCapacity : 0);
+    pending.resize(publishes ? queueCapacity : 0);
+    delivery.resize(publishes ? queueCapacity : 0);
+    events.resize(publishes ? queueCapacity : 0);
     return Result::Ok;
 }
 }

@@ -31,8 +31,8 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | Limit id | Class | Value |
 | --- | --- | --- |
 | `cpu-particle-capacity` | real constraint | Capacity of each CPU Particle system |
-| `cpu-particle-event-queue` | real constraint | The system's event queue capacity |
-| `cpu-particle-signal-queue` | real constraint | The system's signal queue capacity |
+| `cpu-particle-event-queue` | real constraint | The system's event queue capacity (memory only when the system has event outputs) |
+| `cpu-particle-signal-queue` | real constraint | The system's signal queue capacity (memory only when the system has signal inputs) |
 | `field-max-sources` | real constraint | Max Sources of the Field |
 | `particle-field-points` | real constraint | 65536 particles per Particle Field |
 | `gpu-point-set-points` | real constraint | 65536 points and 65536 segments per GPU Particle Points / Topology Points |

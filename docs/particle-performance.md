@@ -407,6 +407,10 @@ this comparison. Local raw measurements are in the ignored
 parsed programs, particle slots, VM buffers, defaults, handles and event queues.
 Acquire takes an already initialized slot; release resets its state and returns
 it to the free list. Neither operation allocates memory in the tested Core paths.
+A system allocates its event queues only when it has event outputs, and its
+signal queue only when it has signal inputs. Every idle world of every prepared
+host holds them, so a 256-host Unity pool of a 13-system package dropped from
+about 140 GB to about 4.5 GB, and the editor no longer stalls freeing it on exit.
 This reuses whole instance storage rather than merely caching raw allocation
 blocks and repeating the same program setup on every cast.
 

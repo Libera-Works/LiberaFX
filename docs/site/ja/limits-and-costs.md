@@ -31,8 +31,8 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | 制限 ID | 種類 | 値 |
 | --- | --- | --- |
 | `cpu-particle-capacity` | 本当の制約 | 各 CPU パーティクルシステムの容量 |
-| `cpu-particle-event-queue` | 本当の制約 | システムのイベントキューの容量 |
-| `cpu-particle-signal-queue` | 本当の制約 | システムのシグナルキューの容量 |
+| `cpu-particle-event-queue` | 本当の制約 | システムのイベントキューの容量（メモリを使うのはイベント出力があるシステムだけ） |
+| `cpu-particle-signal-queue` | 本当の制約 | システムのシグナルキューの容量（メモリを使うのはシグナル入力があるシステムだけ） |
 | `field-max-sources` | 本当の制約 | Field の Max Sources |
 | `particle-field-points` | 本当の制約 | Particle Field 1 つにつき 65536 パーティクル |
 | `gpu-point-set-points` | 本当の制約 | GPU のパーティクルの点 / Topology Points 1 つにつき 65536 点・65536 線分 |

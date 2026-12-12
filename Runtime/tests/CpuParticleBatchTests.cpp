@@ -1,5 +1,6 @@
 #include "liberafx/LbSpawnableHost.h"
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -49,6 +50,13 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     require(!systems.empty(), "No CPU systems in the fixture.");
     for (auto& system : systems) {
         check(system->initialize(nullptr,0,true));
+        // A system without event outputs or signal inputs holds no queues: prepared hosts keep many idle worlds.
+        const auto publishes=std::any_of(std::begin(system->stages),std::end(system->stages),[](const auto& stage) {
+            return std::any_of(stage.io.begin(),stage.io.end(),[](const auto& io) { return io.kind==1 || io.kind==3; }); });
+        const auto receives=std::any_of(system->callbacks.begin(),system->callbacks.end(),
+            [](const auto& callback) { return callback.operation==0x36; });
+        require(system->pending.empty()!=publishes && system->events.empty()!=publishes &&
+            system->incoming.empty()!=receives, "Event queues were allocated for a system that cannot use them.");
         if (anySelection) continue; // --any: compare whichever stages the planner selects
         if (system->updateBatch.enabled != expectBatch)
         {
