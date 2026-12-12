@@ -209,6 +209,25 @@ void explicitOrigin(const std::filesystem::path& path)
         "The explicit origin is kept.");
 }
 
+// Engines sum their frame deltas: thirty 1/60 steps add up to just below 0.5, while the host clock is kept on the
+// tick grid (exactly 0.5). The same time again, with a zero delta, is not going backwards; an earlier tick is.
+void summedClock(const std::filesystem::path& path)
+{
+    const auto bytes = readFile(path);
+    auto host = Host(bytes);
+    auto elapsed = 0.0;
+    check(libera_spawnable_host_advance(host.value, elapsed, 0), "Advance");
+    for (auto frame = 0; frame < 30; ++frame)
+    {
+        elapsed += 1.0 / 60;
+        check(libera_spawnable_host_advance(host.value, elapsed, 1.0 / 60), "Advance a summed time");
+    }
+    require(elapsed != 0.5, "The summed time is off the grid (the case under test).");
+    check(libera_spawnable_host_advance(host.value, elapsed, 0), "Advance the same summed time by zero");
+    require(libera_spawnable_host_advance(host.value, elapsed - 1.0 / 600, 0) == LIBERA_INVALID_ARGUMENT,
+        "An earlier tick is refused.");
+}
+
 // #92 with an origin: an effect that reads Owner Matrix (O = the owner, a million units out) and leaves a system's
 // Emitter and Draw Matrices unconnected. The Draw Matrix is the world identity in effect terms, T(-O), exactly, so an
 // engine adding O back in double puts the system at the world origin bit for bit; the simulation is unchanged.
@@ -312,6 +331,7 @@ void fixtures(const std::filesystem::path& root)
     // Reads the Emitter Matrix in Spawn (a batch-bound input) with the owner moving every frame.
     farOrigin(root / "batch" / "comparison" / "engine-fountain-sim-1k.lfxp", true, "Emitter Matrix moving", {}, true);
     explicitOrigin(root / "batch" / "comparison" / "engine-fountain-sim-1k.lfxp");
+    summedClock(root / "batch" / "comparison" / "engine-fountain-sim-1k.lfxp");
     worldAnchored(root / "gameio");
     // Engine Mesh Point Set: the engine hands mesh-local vertices; at a far origin the samples are the same.
     farOrigin(root / "point-set" / "engine-mesh.lfxp", true, "Point Set mesh",
@@ -344,7 +364,7 @@ auto main(int argc, char** argv) -> int
         if (argc > 1) fixtures(argv[1]);
         else std::cout << "Fixture checks skipped: pass the compiler fixture root.\n";
         std::cout << "Large worlds (#144 stage 5): exact ticks, Render View origin, World Field origin, far-origin "
-                     "equality (still, moving, Emitter Matrix, Point Set mesh, explicit origin) and World Position passed.\n";
+                     "equality (still, moving, Emitter Matrix, Point Set mesh, explicit origin), a summed engine clock and World Position passed.\n";
         return 0;
     }
     catch (const std::exception& error)

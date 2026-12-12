@@ -349,7 +349,9 @@ auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Re
   clock.requestedRealDelta = delta;
   clock.timeScale = host.timeScale;
   clock.initialRootAge = host.rootAge;
-  if (!std::isfinite(at) || at < clock.previousRealElapsed || !std::isfinite(delta) || delta < 0) return Result::InvalidArgument;
+  // Earlier means an earlier tick: the stored clock is on the grid, so a summed host time may sit just below it.
+  if (!std::isfinite(at) || at < 0 || ticks::ticksFromSeconds(at) < host.realTicks || !std::isfinite(delta) || delta < 0)
+    return Result::InvalidArgument;
   // #144 stage 5: the absolute host time converts to ticks once; deltas are differences of converted times, so the
   // effect clock never drifts from the host clock however the frames are split. At scale 1 the effect clock moves by
   // exactly the real ticks; otherwise each frame adds round(real ticks x scale).
