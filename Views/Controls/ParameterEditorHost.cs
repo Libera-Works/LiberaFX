@@ -137,7 +137,7 @@ public sealed class ParameterEditorHost : ContentControl
         {
             ColumnDefinitions = new ColumnDefinitions("124,*,Auto"),
             RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"),
-            ColumnSpacing = 10,
+            ColumnSpacing = 14,
             RowSpacing = 2,
             MinHeight = 26,
             Children = { label, editor, actions, status, missing }

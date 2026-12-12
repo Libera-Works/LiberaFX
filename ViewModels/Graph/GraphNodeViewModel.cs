@@ -909,7 +909,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             !parameter.Hidden &&
             (!IsGpuParticle || parameter.Type != "gpuState") &&
             (!IsSequence || parameter.Id != SequenceSchema.OutputCountParameter) &&
-            (!IsComment || parameter.Id != "image") &&
+            (!IsComment || parameter.Id is not ("image" or "width" or "height")) &&
             (!RenderNodeSchema.IsRenderNode(definition) ||
                  parameter.Id is not ("materialSchema" or "spriteData" or "compositionData") &&
                  !parameter.Id.StartsWith("material_", StringComparison.Ordinal))).ToArray();
