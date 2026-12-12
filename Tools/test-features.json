@@ -352,6 +352,7 @@
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotCoordinates.h",
         "Tests/MatrixNodeTests.cs",
         "Tests/TypedMatrixCompilationTests.cs",
+        "Tests/TypedOutputChecks.cs",
         "Tests/MatrixInterfaceTests.cs",
         "Tests/SolarSystemSampleTests.cs",
         "Tests/BillboardGroupTests.cs",

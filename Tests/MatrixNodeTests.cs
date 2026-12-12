@@ -708,17 +708,14 @@ internal static class MatrixNodeTests
     {
         if (directory is null) return;
         Directory.CreateDirectory(directory);
-        var lowered = GraphPolymorphism.LowerWithOutputs(graph);
-        _ = VfxProgram.Compile(graph);
+        var program = VfxProgram.Compile(graph);
         File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), EffectBinary.Compile(graph));
         using var writer = new StreamWriter(Path.Combine(directory, name + ".checks"));
         foreach (var (node, port, expected) in checks)
         {
-            var bindings = lowered.Outputs[(node, port)];
-            for (var row = 0; row < bindings.Count; row++)
+            foreach (var (nodeId, _, values) in TypedOutputChecks.Resolve(graph, program, node, port, expected))
             {
-                var values = bindings.Count == 4 ? expected.Skip(row * 4).Take(4).ToArray() : expected;
-                writer.WriteLine($"0 {bindings[row].NodeId:N} {values.Length} {string.Join(" ", values.Select(value => value.ToString("R", CultureInfo.InvariantCulture)))}");
+                writer.WriteLine($"0 {nodeId:N} {values.Length} {string.Join(" ", values.Select(value => value.ToString("R", CultureInfo.InvariantCulture)))}");
             }
         }
     }

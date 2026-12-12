@@ -29,8 +29,20 @@ internal static class PreviewDebugDrawTests
         var preview = VfxProgram.Compile(graph, out var previewScene, options: VfxCompileOptions.LiveTransfer);
         Require(distribution.ToBinary().SequenceEqual(VfxProgram.Compile(stripped).ToBinary()),
             "Stripping observers must retain every ordinary numeric producer.");
-        Require(distribution.ToBinary().SequenceEqual(preview.ToBinary()),
-            "Debug observers must not change ordinary bytecode or its version.");
+        // #144: a matrix observed by a Debug draw adds a Break and four Float4 row copies in preview; every
+        // ordinary node keeps its instruction and parameters.
+        var distributionBytes = distribution.ToBinary();
+        var previewBytes = preview.ToBinary();
+        Require(LfxbReader.NodeCount(previewBytes) == LfxbReader.NodeCount(distributionBytes) + 10 &&
+                distribution.TypedInstructions.All(item =>
+                {
+                    var before = LfxbReader.Instruction(distributionBytes, LfxbReader.IndexOf(distributionBytes, item.NodeId));
+                    var after = LfxbReader.Instruction(previewBytes, LfxbReader.IndexOf(previewBytes, item.NodeId));
+                    return before?.Op == after?.Op && LfxbReader.Values(distributionBytes, LfxbReader.IndexOf(distributionBytes, item.NodeId))
+                        .Select(value => value.Type).SequenceEqual(LfxbReader.Values(previewBytes, LfxbReader.IndexOf(previewBytes, item.NodeId))
+                        .Select(value => value.Type));
+                }),
+            "Debug observers must only add their matrix row copies; ordinary bytecode stays the same.");
         using (var scene = JsonDocument.Parse(previewScene))
         {
             var draws = scene.RootElement.GetProperty("nodes").EnumerateArray().ToArray();

@@ -378,20 +378,15 @@ internal static class StandardModuleTests
     private static void WriteNativeFixture(string directory, string name, GraphSnapshot graph, VfxProgram program,
         GraphNodeSnapshot boundary, double seconds, double[] expected)
     {
-        var lowered = GraphPolymorphism.LowerWithOutputs(
-            GroupBoundaryLowering.Lower(GroupExposedItems.Materialize(graph)));
         var definition = GraphNodeDefinition.All.Single(item => item.Kind == boundary.Kind);
         var outputPort = definition.OutputPorts?.FirstOrDefault()?.Id;
-        var bindings = lowered.Outputs[(boundary.Id, outputPort)];
-        if (bindings.Count == 0) throw new InvalidOperationException($"Native fixture output {boundary.Name} has no runtime binding.");
+        var resolved = TypedOutputChecks.Resolve(GroupBoundaryLowering.Lower(GroupExposedItems.Materialize(graph)), program,
+            boundary.Id, outputPort, expected);
 
         File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), EffectBinary.Compile(graph));
         using var writer = new StreamWriter(Path.Combine(directory, name + ".checks"));
-        for (var row = 0; row < bindings.Count; row++)
+        foreach (var (_, index, lanes) in resolved)
         {
-            var index = program.TypedInstructions.ToList().FindIndex(item => item.NodeId == bindings[row].NodeId);
-            if (index < 0) throw new InvalidOperationException($"Native fixture output {boundary.Name} is not compiled.");
-            var lanes = bindings.Count == 4 ? expected.Skip(row * 4).Take(4).ToArray() : expected;
             writer.WriteLine($"{seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} {index} {lanes.Length} " +
                 string.Join(" ", lanes.Select(value => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture))));
         }

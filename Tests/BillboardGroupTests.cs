@@ -75,20 +75,15 @@ internal static class BillboardGroupTests
             if (directory is null) return;
             var stem = Path.Combine(directory, $"{kind}-{name}");
             File.WriteAllBytes(stem + ".lfxp", EffectBinary.Compile(graph));
-            var lowered = GraphPolymorphism.LowerWithOutputs(GroupBoundaryLowering.Lower(GroupExposedItems.Materialize(graph)));
+            var boundaryGraph = GroupBoundaryLowering.Lower(GroupExposedItems.Materialize(graph));
             using var writer = new StreamWriter(stem + ".checks");
             foreach (var (label, output) in new[] { ("World Matrix", world), ("Valid", new[] { valid ? 1d : 0 }) })
             {
                 var boundary = child.Nodes.Single(node => node.Name == label);
-                var bindings = lowered.Outputs[(boundary.Id, label == "World Matrix" ? "value" : null)];
-                for (var row = 0; row < bindings.Count; row++)
-                {
-                    var index = program.TypedInstructions.ToList().FindIndex(item => item.NodeId == bindings[row].NodeId);
-                    Require(index >= 0, "Each Group output must resolve into compiled native instructions.");
-                    var lanes = bindings.Count == 4 ? output.Skip(row * 4).Take(4) : output;
-                    writer.WriteLine($"0 {index} {lanes.Count()} " + string.Join(" ",
+                foreach (var (_, index, lanes) in TypedOutputChecks.Resolve(boundaryGraph, program, boundary.Id,
+                             label == "World Matrix" ? "value" : null, output))
+                    writer.WriteLine($"0 {index} {lanes.Length} " + string.Join(" ",
                         lanes.Select(value => value.ToString("R", CultureInfo.InvariantCulture))));
-                }
             }
         }
     }

@@ -332,7 +332,15 @@ public static class GraphTypedMatrixLowering
                 edges.Add(new(sourceId, split.Id, "matrix", sourcePort));
                 if (target.Kind.Value is "DebugText" or "DebugModel" && edge.TargetPortId == "matrix")
                 {
-                    for (var row = 0; row < 4; row++) edges.Add(new(split.Id, target.Id, $"row{row}", $"row{row}"));
+                    // The draw description reads the first value of a node, so each row is its own Float4 copy.
+                    var copy = byName["LiberaFx.FloatX4"];
+                    for (var row = 0; row < 4; row++)
+                    {
+                        var rowId = Derived(target.Id, $"{key}-row{row}");
+                        nodes.Add(new(rowId, copy.Kind, $"{target.Name}: row {row}", target.X, target.Y, copy.PortType, copy.PortCategory));
+                        edges.Add(new(split.Id, rowId, null, $"row{row}"));
+                        edges.Add(new(rowId, target.Id, $"row{row}"));
+                    }
                     continue;
                 }
                 if ((target.Kind.Value is "GpuParticle" or "Fluid2D" or "Fluid3D" || CpuParticleSchema.IsContainer(target.Kind) ||
