@@ -451,6 +451,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         {
             OnPropertyChanged(nameof(HasUnsupportedParticleTopology));
             RefreshNodeLockState();
+            RaiseRendererPlacementChanged();
             foreach (var parameter in Parameters) parameter.Refresh();
         }
         if (e.PropertyName == nameof(GraphNodeViewModel.IsLocked)) RefreshNodeLockState();
@@ -479,6 +480,111 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(InspectorPinHint));
         RefreshNodeLockState();
         RefreshGroupState();
+        RaiseRendererPlacementChanged();
+    }
+
+    public sealed record RendererPlacementOption(string Value, string Label);
+
+    public bool ShowRendererPlacement => _node is not null && !_node.IsGpuParticle && DrawOrder.IsRenderer(_node.Definition.Kind);
+    public bool CanEditRendererPlacement => ShowRendererPlacement && _graph is { IsReadOnly: false } && _node is { IsLocked: false };
+    public bool IsRendererTargetFramebuffer => string.IsNullOrEmpty(RenderTargets.Slot(_node?.Parameters));
+
+    public IReadOnlyList<RendererPlacementOption> RendererTargetChoices
+    {
+        get
+        {
+            if (!ShowRendererPlacement || _node is null) return [];
+            var card = _node.Definition.RendererCards.Values.FirstOrDefault();
+            var list = new List<RendererPlacementOption>();
+            if (card is null || card.Accepts(RenderTargets.Framebuffer))
+                list.Add(new("", LocalizationService.Shared.Get("DrawOrder.Framebuffer")));
+            foreach (var slot in RenderTargets.FreeSlots([]))
+                if (card is null || card.Accepts(RenderTargets.RenderTexture))
+                    list.Add(new(slot.Name, slot.Name));
+            var current = RenderTargets.Slot(_node.Parameters);
+            if (!string.IsNullOrEmpty(current) && list.All(item => item.Value != current))
+                list.Add(new(current, current));
+            return list;
+        }
+    }
+
+    public RendererPlacementOption? SelectedRendererTarget
+    {
+        get
+        {
+            if (!ShowRendererPlacement || _node is null) return null;
+            var current = RenderTargets.Slot(_node.Parameters) ?? "";
+            return RendererTargetChoices.FirstOrDefault(item => item.Value == current);
+        }
+        set
+        {
+            if (!CanEditRendererPlacement || _node is null || _graph is null || value is null) return;
+            var current = RenderTargets.Slot(_node.Parameters) ?? "";
+            if (value.Value == current) return;
+            var targetSlot = string.IsNullOrEmpty(value.Value) ? null : value.Value;
+            _graph.MoveDrawOrderEntry(_node.Id, targetSlot, null, int.MaxValue);
+            RaiseRendererPlacementChanged();
+        }
+    }
+
+    public IReadOnlyList<RendererPlacementOption> RendererSortGroupChoices
+    {
+        get
+        {
+            if (!ShowRendererPlacement || _node is null || _graph is null) return [];
+            var scopes = _graph.DrawOrderScopes();
+            if (DrawOrder.Find(scopes, _node.Id) is not var (scope, _)) return [];
+            return scope.Groups.Select((g, i) => new RendererPlacementOption(i.ToString(), g.Name)).ToArray();
+        }
+    }
+
+    public RendererPlacementOption? SelectedRendererSortGroup
+    {
+        get
+        {
+            if (!ShowRendererPlacement || _node is null || _graph is null) return null;
+            var scopes = _graph.DrawOrderScopes();
+            if (DrawOrder.Find(scopes, _node.Id) is not var (_, entry) || entry.Slot is not null) return null;
+            return RendererSortGroupChoices.FirstOrDefault(item => item.Value == entry.GroupIndex.ToString());
+        }
+        set
+        {
+            if (!CanEditRendererPlacement || _node is null || _graph is null || value is null || !int.TryParse(value.Value, out var index)) return;
+            _graph.MoveDrawOrderEntry(_node.Id, index, int.MaxValue);
+            RaiseRendererPlacementChanged();
+        }
+    }
+
+    public decimal RendererSortOrder
+    {
+        get
+        {
+            if (!ShowRendererPlacement || _node is null || _graph is null) return 0;
+            var scopes = _graph.DrawOrderScopes();
+            return DrawOrder.Find(scopes, _node.Id) is var (_, entry) ? entry.SortOrder : 0;
+        }
+        set
+        {
+            if (!CanEditRendererPlacement || _node is null || _graph is null) return;
+            var scopes = _graph.DrawOrderScopes();
+            if (DrawOrder.Find(scopes, _node.Id) is not var (_, entry)) return;
+            var next = (int)value;
+            if (next == entry.SortOrder) return;
+            _graph.MoveDrawOrderEntry(_node.Id, entry.Slot, entry.GroupIndex, next);
+            RaiseRendererPlacementChanged();
+        }
+    }
+
+    private void RaiseRendererPlacementChanged()
+    {
+        OnPropertyChanged(nameof(ShowRendererPlacement));
+        OnPropertyChanged(nameof(CanEditRendererPlacement));
+        OnPropertyChanged(nameof(IsRendererTargetFramebuffer));
+        OnPropertyChanged(nameof(RendererTargetChoices));
+        OnPropertyChanged(nameof(SelectedRendererTarget));
+        OnPropertyChanged(nameof(RendererSortGroupChoices));
+        OnPropertyChanged(nameof(SelectedRendererSortGroup));
+        OnPropertyChanged(nameof(RendererSortOrder));
     }
 
     private void RefreshNodeLockState()
@@ -582,6 +688,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(LiveDebugAuthoredParameters));
         RefreshNodeLockState();
         RefreshGroupState();
+        RaiseRendererPlacementChanged();
         if (_node is null) return;
         _node.PropertyChanged += OnNodeChanged;
         var graph = _graph;

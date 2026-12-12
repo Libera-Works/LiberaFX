@@ -102,12 +102,7 @@ public partial class GpuWorkspaceView : UserControl
                 FlowPanel.Children.Add(topologyCard);
             }
             if (i != 0 && flow.Kind != FlowKind.RenderSprite)
-                FlowPanel.Children.Add(new TextBlock
-                {
-                    Text = "↓",
-                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-                    Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
-                });
+                FlowPanel.Children.Add(MutedArrow());
             var panel = new StackPanel { Spacing = 6 };
             panel.Children.Add(new TextBlock
             {
@@ -117,14 +112,15 @@ public partial class GpuWorkspaceView : UserControl
             });
             if ((flow.Kind is FlowKind.Spawn or FlowKind.Update) && step.Kernel is { } kernel)
             {
-                panel.Children.Add(new TextBlock
+                var detail = new TextBlock
                 {
                     Text = LocalizationService.Shared.Get(flow.Kind == FlowKind.Spawn
                         ? "Cpu.Flow.SpawnDetail"
                         : "Cpu.Flow.UpdateDetail"),
-                    TextWrapping = TextWrapping.Wrap,
-                    Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
-                });
+                    TextWrapping = TextWrapping.Wrap
+                };
+                detail.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+                panel.Children.Add(detail);
                 var openKernel = Button(LocalizationService.Shared.Get("Gpu.OpenKernel"), () =>
                 {
                     _selection = null;
@@ -145,20 +141,22 @@ public partial class GpuWorkspaceView : UserControl
                     : customBindingCount > 0
                         ? $"Material ({customBindingCount} bindings)"
                         : "Material Pin — Select Material in Draw Settings";
-                panel.Children.Add(new TextBlock
+                var summaryText = new TextBlock
                 {
                     Text = materialSummary,
-                    TextWrapping = TextWrapping.Wrap,
-                    Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
-                });
+                    TextWrapping = TextWrapping.Wrap
+                };
+                summaryText.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+                panel.Children.Add(summaryText);
                 if (flow.Kernel is not null)
                 {
-                    panel.Children.Add(new TextBlock
+                    var unexpected = new TextBlock
                     {
                         Text = LocalizationService.Shared.Get("Gpu.UnexpectedKernelRef", flow.Kernel),
-                        TextWrapping = TextWrapping.Wrap,
-                        Foreground = ThemeSettingsService.EditorBrush("GraphSignal")
-                    });
+                        TextWrapping = TextWrapping.Wrap
+                    };
+                    unexpected.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectErrorBrush"));
+                    panel.Children.Add(unexpected);
                     if (step.Kernel is { } referencedKernel)
                         panel.Children.Add(Button(LocalizationService.Shared.Get("Gpu.InspectReferencedKernel"), () =>
                         {
@@ -192,24 +190,32 @@ public partial class GpuWorkspaceView : UserControl
                 openRenderGraph.Tag = flow.Id;
                 openRenderGraph.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                 panel.Children.Add(openRenderGraph);
-                // A Model or Metaball step: its settings are on its renderer node, shown in the Inspector.
+                // Renderer settings (bounds, slot blend, render target, sort order) live on its renderer node in the Inspector.
                 var stepRenderer = vm.State.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer;
-                if (stepRenderer is GpuSpriteRenderer.Model or GpuSpriteRenderer.Metaball)
+                if (stepRenderer is GpuSpriteRenderer.Sprite or GpuSpriteRenderer.Model or GpuSpriteRenderer.Metaball)
                 {
                     var flowId = flow.Id;
-                    var inspectRenderer = Button(resourceText.Get("Gpu.ModelInspect"), () => InspectRenderer(vm, flowId));
+                    var inspectRenderer = Button(resourceText.Get("Gpu.ModelInspect"), () =>
+                    {
+                        _selectedRenderFlow = flowId;
+                        _selectedRibbonId = null;
+                        InspectRenderer(vm, flowId);
+                    });
                     inspectRenderer.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                     panel.Children.Add(inspectRenderer);
                 }
             }
 
             foreach (var reason in step.UnsupportedReasons)
-                panel.Children.Add(new TextBlock
+            {
+                var reasonText = new TextBlock
                 {
                     Text = LocalizationService.Shared.Get("Gpu.UnsupportedRelationship", reason),
-                    TextWrapping = TextWrapping.Wrap,
-                    Foreground = ThemeSettingsService.EditorBrush("GraphSignal")
-                });
+                    TextWrapping = TextWrapping.Wrap
+                };
+                reasonText.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectErrorBrush"));
+                panel.Children.Add(reasonText);
+            }
 
             if (flow.Kind == FlowKind.RenderSprite)
             {
@@ -219,11 +225,14 @@ public partial class GpuWorkspaceView : UserControl
             }
             var border = new Border
             {
-                Child = panel, Padding = new Thickness(14), CornerRadius = new CornerRadius(6),
-                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
-                BorderThickness = new Thickness(1), BorderBrush = ThemeSettingsService.EditorBrush("NodeBorder"),
-                Background = this.FindResource("EffectSurfaceBrush") as IBrush ?? Brushes.DimGray
+                Child = panel,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
             };
+            border.Classes.Add("flow-card");
+            if (flow.Kind is FlowKind.Spawn or FlowKind.RenderSprite)
+                border.Classes.Add("clickable");
+            if (_selectedRenderFlow == flow.Id)
+                border.Classes.Add("selected");
             border.PointerPressed += (_, e) =>
             {
                 if (flow.Kind is FlowKind.Spawn or FlowKind.RenderSprite)
@@ -252,18 +261,13 @@ public partial class GpuWorkspaceView : UserControl
             {
                 Text = resourceText.Get("RenderTarget.Flow.Empty"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0)
             });
-        foreach (var slot in targets)
+        for (var t = 0; t < targets.Count; t++)
         {
-            AddTargetCard(vm, slot, canEditShared);
-            foreach (var card in rendererCards.Where(item => item.Slot == slot).Select(item => item.Card))
-            {
-                FlowPanel.Children.Add(new TextBlock
-                {
-                    Text = "↓", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-                    Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
-                });
-                FlowPanel.Children.Add(card);
-            }
+            var slot = targets[t];
+            if (t == 0 && FlowPanel.Children.Count > 0)
+                FlowPanel.Children.Add(MutedArrow());
+            var children = rendererCards.Where(item => item.Slot == slot).Select(item => item.Card).ToArray();
+            AddTargetCard(vm, slot, children, canEditShared);
         }
         if (canEditShared && !vm.State.IsFluid)
         {
@@ -292,13 +296,16 @@ public partial class GpuWorkspaceView : UserControl
                 Margin = new Thickness(0, 8, 0, 0)
             });
             foreach (var diagnostic in map.Diagnostics.Take(8))
-                FlowPanel.Children.Add(new TextBlock
+            {
+                var diagText = new TextBlock
                 {
                     Text = $"{diagnostic.Code}: {diagnostic.Message}",
                     TextWrapping = TextWrapping.Wrap,
-                    MaxWidth = 640,
-                    Foreground = ThemeSettingsService.EditorBrush("GraphSignal")
-                });
+                    MaxWidth = 640
+                };
+                diagText.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectErrorBrush"));
+                FlowPanel.Children.Add(diagText);
+            }
             if (map.Diagnostics.Count > 8)
                 FlowPanel.Children.Add(new TextBlock { Text = $"… {map.Diagnostics.Count - 8} more diagnostics" });
         }
@@ -375,35 +382,56 @@ public partial class GpuWorkspaceView : UserControl
             }
             var border = new Border
             {
-                Child = panel, Padding = new Thickness(14), CornerRadius = new CornerRadius(6),
-                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
-                BorderThickness = new Thickness(1), BorderBrush = ThemeSettingsService.EditorBrush("NodeBorder"),
-                Background = this.FindResource("EffectSurfaceBrush") as IBrush ?? Brushes.DimGray
+                Child = panel,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
             };
-            border.PointerPressed += (_, e) => { InspectRibbon(vm, id); e.Handled = true; };
+            border.Classes.Add("flow-card");
+            border.Classes.Add("clickable");
+            if (_selectedRibbonId == id)
+                border.Classes.Add("selected");
+            border.PointerPressed += (_, e) =>
+            {
+                _selectedRibbonId = id;
+                _selectedRenderFlow = null;
+                InspectRibbon(vm, id);
+                BuildFlow();
+                e.Handled = true;
+            };
             cards.Add((RenderTargets.Slot(ribbon), border));
         }
         return cards;
     }
 
-    // A Target card (post-process.md §1.2) and its + Add Renderer: only the GPU renderers this Target can take.
-    private void AddTargetCard(GpuWorkspaceViewModel vm, string? slot, bool canEdit)
+    private static TextBlock MutedArrow()
     {
-        var stage = LiberaFx.Views.Graph.CpuParticleFlowView.TargetStage(LocalizationService.Shared, slot, true, canEdit);
-        FlowPanel.Children.Add(new TextBlock
+        var arrow = new TextBlock
         {
-            Text = "↓", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-            Foreground = ThemeSettingsService.EditorBrush("CurveAxis")
-        });
-        var panel = new StackPanel { Spacing = 6 };
-        panel.Children.Add(new TextBlock { Text = stage.Title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new TextBlock { Text = stage.Detail, TextWrapping = TextWrapping.Wrap, MaxWidth = 640 });
+            Text = "↓",
+            FontSize = 20,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center
+        };
+        arrow.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+        return arrow;
+    }
+
+    // A Target card (post-process.md §1.2) enclosing its Renderers and + Add Renderer.
+    private void AddTargetCard(GpuWorkspaceViewModel vm, string? slot, IReadOnlyList<Control> children, bool canEdit)
+    {
+        var stage = LiberaFx.Views.Graph.CpuParticleFlowView.TargetStage(LocalizationService.Shared, slot, false, canEdit);
+        var panel = new StackPanel { Spacing = 10 };
+        var header = new StackPanel { Spacing = 6 };
+        header.Children.Add(new TextBlock { Text = stage.Title, FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+        var detail = new TextBlock { Text = stage.Detail, TextWrapping = TextWrapping.Wrap, MaxWidth = 640 };
+        detail.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+        header.Children.Add(detail);
+        var actions = new WrapPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
         if (canEdit)
         {
             var add = new Button
             {
                 Name = slot is null ? "AddRendererFramebuffer" : "AddRenderer_" + slot,
-                Content = stage.AddRendererText, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
+                Content = stage.AddRendererText,
+                Margin = new Thickness(0, 0, 8, 0)
             };
             add.Click += (_, _) =>
             {
@@ -417,7 +445,7 @@ public partial class GpuWorkspaceView : UserControl
                 add.Flyout = menu;
                 menu.ShowAt(add);
             };
-            panel.Children.Add(add);
+            actions.Children.Add(add);
         }
         if (stage.CanRemove)
         {
@@ -425,18 +453,28 @@ public partial class GpuWorkspaceView : UserControl
             var remove = new Button
             {
                 Name = slot is null ? "RemoveTargetFramebuffer" : "RemoveTarget_" + slot,
-                Content = stage.RemoveText, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
+                Content = stage.RemoveText,
+                Margin = new Thickness(0, 0, 8, 0)
             };
             remove.Click += (_, _) => Run(() => RemoveTarget(vm, slot));
-            panel.Children.Add(remove);
+            actions.Children.Add(remove);
         }
-        FlowPanel.Children.Add(new Border
+        if (actions.Children.Count > 0) header.Children.Add(actions);
+        panel.Children.Add(header);
+        if (children.Count > 0)
         {
-            Child = panel, Padding = new Thickness(14), CornerRadius = new CornerRadius(6),
+            var childStack = new StackPanel { Spacing = 8 };
+            foreach (var child in children) childStack.Children.Add(child);
+            panel.Children.Add(childStack);
+        }
+        var targetBorder = new Border
+        {
+            Child = panel,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
-            BorderThickness = new Thickness(1), BorderBrush = ThemeSettingsService.EditorBrush("GraphParameter"),
             Tag = stage
-        });
+        };
+        targetBorder.Classes.Add("flow-target-group");
+        FlowPanel.Children.Add(targetBorder);
     }
 
     private void RemoveTarget(GpuWorkspaceViewModel vm, string? slot)
@@ -479,14 +517,16 @@ public partial class GpuWorkspaceView : UserControl
             return;
         }
         var flowId = vm.AddFlow(FlowKind.RenderSprite, GpuRendererOf(def));
-        if (slot is null) return;
-        var graph = ParticleGraph(vm);
-        if (graph.Nodes.FirstOrDefault(node => GpuRenderGraph.IsRenderer(node.Definition.Kind) &&
-                node.Parameters?.FirstOrDefault(p => p.Id == GpuRenderGraph.FlowIdParameter)?.Value is { } value &&
-                value.ToString() == flowId) is { } renderer)
+        if (slot is not null)
         {
-            graph.SetParameter(renderer, RenderTargets.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(slot));
-            graph.AppendToDrawOrder(renderer); // #130: the end of the slot's Draw Stack section
+            var graph = ParticleGraph(vm);
+            if (graph.Nodes.FirstOrDefault(node => GpuRenderGraph.IsRenderer(node.Definition.Kind) &&
+                    node.Parameters?.FirstOrDefault(p => p.Id == GpuRenderGraph.FlowIdParameter)?.Value is { } value &&
+                    value.ToString() == flowId) is { } renderer)
+            {
+                graph.SetParameter(renderer, RenderTargets.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(slot));
+                graph.AppendToDrawOrder(renderer); // #130: the end of the slot's Draw Stack section
+            }
         }
         BuildFlow();
     }

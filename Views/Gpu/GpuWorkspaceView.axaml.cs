@@ -35,6 +35,7 @@ public partial class GpuWorkspaceView : UserControl
     }
     private string? _selection;
     private string? _selectedRenderFlow;
+    private Guid? _selectedRibbonId;
     private string? _wireSource;
     private bool _refreshing;
     private bool _drafting;
@@ -118,6 +119,7 @@ public partial class GpuWorkspaceView : UserControl
         {
             if (e.Handled || (e.Source is Visual v && v.GetSelfAndVisualAncestors().OfType<Button>().Any())) return;
             _selectedRenderFlow = null;
+            _selectedRibbonId = null;
             _selection = null;
             BuildInspector();
         };

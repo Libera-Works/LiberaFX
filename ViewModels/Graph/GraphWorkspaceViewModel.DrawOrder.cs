@@ -52,6 +52,10 @@ public sealed partial class GraphWorkspaceViewModel
     public bool MoveDrawOrderEntry(Guid rendererId, int? groupIndex, int index) =>
         ApplyDrawOrderEdit(root => DrawOrderEdits.Move(root, rendererId, groupIndex, index), "Messages.History.DrawOrderMove");
 
+    /// <summary>Moves a renderer card inside its scope, optionally changing its Target (Framebuffer ↔ Render Texture slot).</summary>
+    public bool MoveDrawOrderEntry(Guid rendererId, string? targetSlot, int? groupIndex, int index) =>
+        ApplyDrawOrderEdit(root => DrawOrderEdits.MoveToTarget(root, rendererId, targetSlot, groupIndex, index), "Messages.History.DrawOrderMove");
+
     public bool AddSortGroup(Guid? scopeId) =>
         ApplyDrawOrderEdit(root => DrawOrderEdits.AddGroup(root, scopeId, out _), "Messages.History.SortGroupAdd");
 

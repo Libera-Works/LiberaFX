@@ -18,6 +18,10 @@ public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title
     /// <summary>The Target's render target slot; null for the Framebuffer.</summary>
     public string? TargetSlot { get; init; }
     public bool HasAction => !IsTarget && ButtonText.Length > 0;
+    public bool HasAnyAction => HasAction || CanRemove;
+    public bool HasNodeDisplayName => Node is not null;
+    public bool CanAddRenderer { get; init; } = true;
+    public IReadOnlyList<CpuParticleFlowStage>? Children { get; init; }
     public string AddRendererText { get; init; } = "";
 }
 
@@ -131,9 +135,14 @@ public partial class CpuParticleFlowView : UserControl
         if (targets.Count == 0) items.Add(new(null, text.Get("RenderTarget.Flow.Empty"), "", "", !direct || items.Count > 0, false));
         foreach (var slot in targets)
         {
-            items.Add(TargetStage(text, slot, !direct || items.Count > 0, !graph.IsReadOnly));
-            foreach (var draw in draws.Where(draw => RenderTargets.Slot(draw.Parameters) == slot))
-                items.Add(DrawStage(draw, number[draw]));
+            var children = draws.Where(draw => RenderTargets.Slot(draw.Parameters) == slot)
+                .Select(draw => DrawStage(draw, number[draw])).ToArray();
+            var target = TargetStage(text, slot, !direct && items.Count > 0, !graph.IsReadOnly) with
+            {
+                CanAddRenderer = !graph.IsReadOnly,
+                Children = children
+            };
+            items.Add(target);
         }
 
         StageList.ItemsSource = items;
@@ -147,7 +156,7 @@ public partial class CpuParticleFlowView : UserControl
             {
                 // A Direct Draw Ribbon card: the point list on its Points pin, placed by its Render Graph.
                 return new(draw, $"{index}. {draw.Name}", text.Get("DirectDraw.Ribbon.Detail"),
-                    text.Get("Cpu.RenderGraph.Open"), true, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
+                    text.Get("Cpu.RenderGraph.Open"), false, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
                     CanRemove: !graph.IsReadOnly, RemoveText: text.Get("Cpu.Flow.RemoveRenderer"));
             }
             if (CpuParticleSchema.IsRibbonRenderer(draw.Definition.Kind))
@@ -157,13 +166,13 @@ public partial class CpuParticleFlowView : UserControl
                 var name = draw.Parameters?.FirstOrDefault(p => p.Id == TopologyLayer.DrawParameter)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value ? value.GetString() : null;
                 return new(draw, $"{index}. {draw.Name}",
                     string.IsNullOrEmpty(name) ? text.Get("Particle.Ribbon.NoTopology") : text.Get("Particle.Ribbon.Draws", "◆ " + name),
-                    text.Get("Cpu.RenderGraph.Open"), true, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
+                    text.Get("Cpu.RenderGraph.Open"), false, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
                     CanRemove: !graph.IsReadOnly, RemoveText: text.Get("Cpu.Flow.RemoveRenderer"));
             }
             var detail = string.IsNullOrEmpty(draw.CpuSpriteDrawSummary)
                 ? text.Get("Cpu.Flow.DrawDetail")
                 : $"{draw.CpuSpriteDrawSummary} — {text.Get("Cpu.Flow.DrawDetail")}";
-            return new(draw, $"{index}. {draw.Name}", detail, text.Get("Cpu.RenderGraph.Open"), true,
+            return new(draw, $"{index}. {draw.Name}", detail, text.Get("Cpu.RenderGraph.Open"), false,
                 ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
                 CanRemove: !graph.IsReadOnly, RemoveText: text.Get("Cpu.Flow.RemoveRenderer"));
         }

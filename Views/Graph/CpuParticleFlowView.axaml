@@ -13,12 +13,52 @@
             <Setter Property="BorderBrush" Value="{DynamicResource EffectSelectionBorderBrush}" />
         </Style>
     </UserControl.Styles>
+    <UserControl.Resources>
+        <DataTemplate x:Key="FlowCardTemplate" DataType="viewsGraph:CpuParticleFlowStage">
+            <Border Classes="flow-card cpu-flow-stage" Classes.clickable="{Binding HasAction}" Classes.selected="{Binding IsSelected}"
+                    PointerPressed="OnStageCardPointerPressed">
+                <StackPanel Spacing="8">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4"
+                                    IsVisible="{Binding IsDraw}">
+                            <ToggleButton Width="24" Height="24" Padding="2"
+                                          IsChecked="{Binding Node.IsPreviewSolo, Mode=TwoWay}"
+                                          ToolTip.Tip="{DynamicResource Text.Preview.Solo}">
+                                <viewsControls:EditorIconView Icon="Solo" Width="14" Height="14" Stretch="Uniform" />
+                            </ToggleButton>
+                            <ToggleButton Width="24" Height="24" Padding="2"
+                                          IsChecked="{Binding Node.IsPreviewMuted, Mode=TwoWay}"
+                                          ToolTip.Tip="{DynamicResource Text.Preview.Mute}">
+                                <viewsControls:EditorIconView Icon="Mute" Width="14" Height="14" Stretch="Uniform" />
+                            </ToggleButton>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Node.DisplayName}"
+                               IsVisible="{Binding HasNodeDisplayName}"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" />
+                    <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasAnyAction}">
+                        <Button Content="{Binding ButtonText}" Tag="{Binding}"
+                                Margin="0,0,8,0"
+                                AutomationProperties.Name="{Binding Title}"
+                                IsVisible="{Binding HasAction}"
+                                IsEnabled="{Binding CanActivate}" Click="OnStageClick" />
+                        <Button Content="{Binding RemoveText}"
+                                Margin="0,0,8,0"
+                                IsVisible="{Binding CanRemove}"
+                                Click="OnRemoveRendererClick" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
     <Grid>
     <ScrollViewer x:Name="FlowContent" HorizontalScrollBarVisibility="Disabled"
                   Background="Transparent"
                   PointerPressed="OnBackgroundPointerPressed">
         <StackPanel Margin="32,20" Spacing="12" MaxWidth="680" HorizontalAlignment="Center">
-            <TextBlock x:Name="FlowTitle" Text="{DynamicResource Text.Cpu.Flow.Title}" FontSize="20" FontWeight="SemiBold" />
+            <TextBlock x:Name="FlowTitle" Classes="flow-title" Text="{DynamicResource Text.Cpu.Flow.Title}" />
             <TextBlock x:Name="FlowSummary" Text="{DynamicResource Text.Cpu.Flow.Summary}" TextWrapping="Wrap"
                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             <ItemsControl x:Name="StageList">
@@ -28,45 +68,38 @@
                             <TextBlock Text="↓" IsVisible="{Binding HasPredecessor}" FontSize="20"
                                        HorizontalAlignment="Center"
                                        Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                            <Border Classes="cpu-flow-stage" Classes.selected="{Binding IsSelected}"
-                                    Padding="16" CornerRadius="6" BorderThickness="1"
-                                    PointerPressed="OnStageCardPointerPressed"
-                                    Background="{DynamicResource EffectSurfaceBrush}">
-                                <StackPanel Spacing="8">
-                                    <DockPanel>
-                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4"
-                                                    IsVisible="{Binding IsDraw}">
-                                            <ToggleButton Width="24" Height="24" Padding="2"
-                                                          IsChecked="{Binding Node.IsPreviewSolo, Mode=TwoWay}"
-                                                          ToolTip.Tip="{DynamicResource Text.Preview.Solo}">
-                                                <viewsControls:EditorIconView Icon="Solo" Width="14" Height="14" Stretch="Uniform" />
-                                            </ToggleButton>
-                                            <ToggleButton Width="24" Height="24" Padding="2"
-                                                          IsChecked="{Binding Node.IsPreviewMuted, Mode=TwoWay}"
-                                                          ToolTip.Tip="{DynamicResource Text.Preview.Mute}">
-                                                <viewsControls:EditorIconView Icon="Mute" Width="14" Height="14" Stretch="Uniform" />
-                                            </ToggleButton>
-                                        </StackPanel>
-                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <TextBlock Text="{Binding Node.DisplayName}"
-                                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                                    <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" />
-                                    <WrapPanel Orientation="Horizontal">
-                                        <Button Content="{Binding ButtonText}" Tag="{Binding}"
-                                                Margin="0,0,8,6"
-                                                AutomationProperties.Name="{Binding Title}"
-                                                IsVisible="{Binding HasAction}"
-                                                IsEnabled="{Binding CanActivate}" Click="OnStageClick" />
-                                        <Button Content="{Binding AddRendererText}"
-                                                Margin="0,0,8,6"
-                                                IsVisible="{Binding IsTarget}"
-                                                Click="OnAddRendererClick" />
-                                        <Button Content="{Binding RemoveText}"
-                                                Margin="0,0,8,6"
-                                                IsVisible="{Binding CanRemove}"
-                                                Click="OnRemoveRendererClick" />
-                                    </WrapPanel>
+                            <ContentControl Content="{Binding}" IsVisible="{Binding !IsTarget}"
+                                            ContentTemplate="{StaticResource FlowCardTemplate}" />
+                            <Border Classes="flow-target-group" IsVisible="{Binding IsTarget}"
+                                    PointerPressed="OnStageCardPointerPressed">
+                                <StackPanel Spacing="10">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" />
+                                        <TextBlock Text="{Binding Detail}" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                                        <WrapPanel Orientation="Horizontal">
+                                            <Button Content="{Binding AddRendererText}"
+                                                    Margin="0,0,8,0"
+                                                    IsEnabled="{Binding CanAddRenderer}"
+                                                    Click="OnAddRendererClick" />
+                                            <Button Content="{Binding RemoveText}"
+                                                    Margin="0,0,8,0"
+                                                    IsVisible="{Binding CanRemove}"
+                                                    Click="OnRemoveRendererClick" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Children}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="8" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="viewsGraph:CpuParticleFlowStage">
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FlowCardTemplate}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

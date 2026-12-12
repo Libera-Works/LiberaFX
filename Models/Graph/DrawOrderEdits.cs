@@ -36,6 +36,43 @@ public static class DrawOrderEdits
         return changes.Count == 0 ? root : Apply(root, changes);
     }
 
+    /// <summary>
+    /// Moves a renderer to <paramref name="index"/> of any section in its own scope (including across Targets when
+    /// <see cref="RendererCard.Accepts"/> allows <paramref name="targetSlot"/>). Rewrites target, sortGroup, and sortOrder
+    /// in one snapshot.
+    /// </summary>
+    public static GraphSnapshot MoveToTarget(GraphSnapshot root, Guid rendererId, string? targetSlot, int? groupIndex, int index)
+    {
+        var scopes = DrawOrder.Build(root);
+        if (DrawOrder.Find(scopes, rendererId) is not { } found)
+            throw new InvalidOperationException("The renderer is not in the Draw Stack.");
+        var (scope, entry) = found;
+        var card = GraphNodeDefinition.Find(entry.Renderer.Kind)?.Card(entry.Context);
+        if (card is not null && !card.Accepts(RenderTargets.Kind(targetSlot)))
+            throw new InvalidOperationException("This renderer cannot draw into the selected Target.");
+        if (targetSlot == entry.Slot)
+            return Move(root, rendererId, groupIndex, index);
+
+        int? group = targetSlot is null ? groupIndex ?? 0 : null;
+        if (group is { } target && (target < 0 || target >= scope.Groups.Count))
+            throw new ArgumentOutOfRangeException(nameof(groupIndex), "Unknown Sort Group.");
+
+        var changes = new Dictionary<Guid, IReadOnlyList<NodeParameterSnapshot>>();
+        Renumber(scope.Section(entry.Slot, entry.GroupIndex).Where(item => item.Renderer.Id != rendererId).ToList(), changes);
+
+        var destination = scope.Section(targetSlot, group).Where(item => item.Renderer.Id != rendererId).ToList();
+        destination.Insert(Math.Clamp(index, 0, destination.Count), entry);
+        Renumber(destination, changes);
+
+        var currentParams = changes.GetValueOrDefault(rendererId) ?? entry.Renderer.Parameters;
+        currentParams = With(currentParams, RenderTargets.ParameterId, "string", JsonSerializer.SerializeToElement(targetSlot ?? ""));
+        var groupName = targetSlot is null && group is > 0 ? scope.Groups[group.Value].Name : "";
+        currentParams = With(currentParams, DrawOrder.GroupParameterId, "string", JsonSerializer.SerializeToElement(groupName));
+        changes[rendererId] = currentParams;
+
+        return Apply(root, changes);
+    }
+
     /// <summary>Adds a Sort Group named Group1, Group2, … at the end of a scope's list (Global Order 0).</summary>
     public static GraphSnapshot AddGroup(GraphSnapshot root, Guid? scopeId, out string name)
     {

@@ -1,35 +1,46 @@
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using LiberaFx.Models.Appearance;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Graph;
 
 // The Draw Stack (docs/design/sort-order.md §1, #130): one list for the document. Each scope (the effect root, each
 // Spawnable Group) has its Framebuffer section, split into Sort Groups (name and Global Order editable), and one plain
-// section per Render Texture slot. Entries are renderer cards; dragging one changes its order (and its Sort Group under
-// the Framebuffer) inside its scope and Target. Clicking one opens its node.
+// section per Render Texture slot. Entries are renderer cards; dragging one changes its order, Sort Group, or Target
+// inside its scope. Single click selects; double-click or the Open button navigates to the node.
 public sealed class DrawStackView : UserControl
 {
     private const double DragThreshold = 4;
+    private const double AutoScrollEdge = 48;
+    private const double AutoScrollStep = 14;
+
     private readonly StackPanel _list = new() { Spacing = 6, Margin = new Thickness(16, 0, 16, 24), MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBlock _title = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(16, 10, 16, 4) };
+    private readonly TextBlock _title = new() { Margin = new Thickness(16, 10, 16, 4) };
     private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 8) };
     private readonly Border _indicator = new() { Height = 2, Margin = new Thickness(0, -1), IsHitTestVisible = false };
+    private readonly ScrollViewer _scroller;
     private readonly List<Section> _sections = [];
     private GraphWorkspaceViewModel? _graph;
     private bool _attached;
     private bool _refreshQueued;
+    private bool _editingGroupHeader;
+    private Guid? _selectedId;
     private Drag? _drag;
+    private Border? _forbiddenSection;
 
-    private sealed record Section(Guid? Scope, string? Slot, int? Group, StackPanel Panel);
+    private sealed record Section(Guid? Scope, string? Slot, int? Group, StackPanel Panel, Border Container);
     private sealed class Drag(DrawOrderEntry entry, Guid? scope, Border card, Point start)
     {
         public DrawOrderEntry Entry { get; } = entry;
@@ -42,28 +53,27 @@ public sealed class DrawStackView : UserControl
 
     public DrawStackView()
     {
-        _hint.Foreground = ThemeBrush("EffectMutedForegroundBrush");
-        _indicator.Background = ThemeBrush("EffectForegroundBrush");
+        _title.Classes.Add("flow-title");
+        _hint.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
+        _indicator.Bind(Border.BackgroundProperty, new DynamicResourceExtension("DockApplicationAccentBrushIndicator"));
+        _scroller = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Content = _list
+        };
         var root = new DockPanel();
         DockPanel.SetDock(_title, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(_hint, Avalonia.Controls.Dock.Top);
         root.Children.Add(_title);
         root.Children.Add(_hint);
-        root.Children.Add(new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            Content = _list
-        });
+        root.Children.Add(_scroller);
         Content = root;
-        Background = ThemeBrush("EffectWindowBackgroundBrush");
+        this.Bind(BackgroundProperty, new DynamicResourceExtension("EffectWindowBackgroundBrush"));
+        ActualThemeVariantChanged += (_, _) => QueueRefresh();
         AttachedToVisualTree += (_, _) => { _attached = true; Observe(); Refresh(); };
         DetachedFromVisualTree += (_, _) => { _attached = false; Observe(); };
     }
-
-    private static IBrush ThemeBrush(string key) =>
-        Application.Current?.TryGetResource(key, Application.Current.ActualThemeVariant, out var value) == true && value is IBrush brush
-            ? brush : Brushes.Gray;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -87,7 +97,10 @@ public sealed class DrawStackView : UserControl
         LocalizationService.Shared.LanguageChanged += OnHistoryChanged;
     }
 
-    private void OnHistoryChanged(object? sender, EventArgs e) => QueueRefresh();
+    private void OnHistoryChanged(object? sender, EventArgs e)
+    {
+        if (!_editingGroupHeader) QueueRefresh();
+    }
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -107,6 +120,7 @@ public sealed class DrawStackView : UserControl
         _list.Children.Clear();
         _sections.Clear();
         _drag = null;
+        _forbiddenSection = null;
         if (_graph is not { IsDrawOrderOverview: true } graph) return;
         var text = LocalizationService.Shared;
         _title.Text = text.Get("DrawOrder.Title");
@@ -135,9 +149,12 @@ public sealed class DrawStackView : UserControl
         }
         var add = new Button
         {
-            Name = "AddSortGroup_" + (scope.GroupId ?? Guid.Empty).ToString("N"), Content = text.Get("DrawOrder.AddGroup"),
-            IsEnabled = editable && scope.Groups.Count < DrawOrder.MaximumGroups, Margin = new Thickness(16, 2, 0, 4)
+            Name = "AddSortGroup_" + (scope.GroupId ?? Guid.Empty).ToString("N"),
+            Content = text.Get("DrawOrder.AddGroup"),
+            IsEnabled = editable && scope.Groups.Count < DrawOrder.MaximumGroups,
+            Margin = new Thickness(16, 2, 0, 4)
         };
+        add.Classes.Add("editor-action");
         add.Click += (_, _) => graph.AddSortGroup(scope.GroupId);
         _list.Children.Add(add);
         foreach (var section in scope.Sections().Where(section => section.Slot is not null))
@@ -155,13 +172,14 @@ public sealed class DrawStackView : UserControl
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(16, 4, 0, 0) };
         row.Children.Add(new TextBlock { Text = text.Get("DrawOrder.SortGroup"), VerticalAlignment = VerticalAlignment.Center });
         var name = new TextBox { Name = "SortGroupName_" + key, Text = group.Name, Width = 160, IsEnabled = editable };
-        void Commit()
+        void CommitName()
         {
             if (name.Text?.Trim() is { } value && value != group.Name && !graph.RenameSortGroup(scope.GroupId, index, value))
                 name.Text = group.Name;
         }
-        name.LostFocus += (_, _) => Commit();
-        name.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Commit(); e.Handled = true; } };
+        name.GotFocus += (_, _) => _editingGroupHeader = true;
+        name.LostFocus += (_, _) => { _editingGroupHeader = false; CommitName(); QueueRefresh(); };
+        name.KeyDown += (_, e) => { if (e.Key == Key.Enter) { _editingGroupHeader = false; CommitName(); QueueRefresh(); e.Handled = true; } };
         row.Children.Add(name);
         row.Children.Add(new TextBlock { Text = text.Get("DrawOrder.GlobalOrder"), VerticalAlignment = VerticalAlignment.Center });
         var order = new NumericUpDown
@@ -170,13 +188,22 @@ public sealed class DrawStackView : UserControl
             Maximum = DrawOrder.MaximumGlobalOrder, Increment = 1, FormatString = "0", Width = 120, IsEnabled = editable
         };
         ToolTip.SetTip(order, text.Get("DrawOrder.GlobalOrderTip"));
+        order.GotFocus += (_, _) => _editingGroupHeader = true;
         order.ValueChanged += (_, e) =>
         {
             if (e.NewValue is { } value && (int)value != group.GlobalOrder) graph.SetSortGroupGlobalOrder(scope.GroupId, index, (int)value);
         };
+        order.LostFocus += (_, _) => { _editingGroupHeader = false; QueueRefresh(); };
         row.Children.Add(order);
-        var remove = new Button { Name = "RemoveSortGroup_" + key, Content = "✕", IsEnabled = editable && scope.Groups.Count > 1 };
+        var remove = new IconButton
+        {
+            Name = "RemoveSortGroup_" + key,
+            Icon = EditorIcon.Close,
+            IsEnabled = editable && scope.Groups.Count > 1
+        };
+        remove.Classes.Add("editor-tool");
         ToolTip.SetTip(remove, text.Get("DrawOrder.RemoveGroup"));
+        AutomationProperties.SetName(remove, text.Get("DrawOrder.RemoveGroup"));
         remove.Click += (_, _) => graph.RemoveSortGroup(scope.GroupId, index);
         row.Children.Add(remove);
         return row;
@@ -184,44 +211,82 @@ public sealed class DrawStackView : UserControl
 
     private void AddSection(GraphWorkspaceViewModel graph, DrawOrderScope scope, string? slot, int? group, IReadOnlyList<DrawOrderEntry> entries)
     {
-        var panel = new StackPanel { Spacing = 4, Margin = new Thickness(16, 2, 0, 2), MinHeight = 28, Background = Brushes.Transparent };
-        var section = new Section(scope.GroupId, slot, group, panel);
+        var panel = new StackPanel { Spacing = 4, MinHeight = 28, Background = Brushes.Transparent };
+        var container = new Border
+        {
+            Margin = new Thickness(16, 2, 0, 2),
+            Padding = new Thickness(4),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            BorderBrush = Brushes.Transparent,
+            Child = panel
+        };
+        var section = new Section(scope.GroupId, slot, group, panel, container);
         _sections.Add(section);
         if (entries.Count == 0) panel.Children.Add(Muted(LocalizationService.Shared.Get("DrawOrder.EmptySection")));
         foreach (var entry in entries) panel.Children.Add(EntryCard(graph, scope, entry));
-        _list.Children.Add(panel);
+        _list.Children.Add(container);
     }
 
     private Border EntryCard(GraphWorkspaceViewModel graph, DrawOrderScope scope, DrawOrderEntry entry)
     {
         var body = new DockPanel();
-        var handle = new TextBlock { Text = "≡", Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-            Foreground = ThemeBrush("EffectMutedForegroundBrush") };
+        var handle = new TextBlock { Text = "≡", Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        handle.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
         DockPanel.SetDock(handle, Avalonia.Controls.Dock.Left);
         body.Children.Add(handle);
-        var owner = new TextBlock { Text = (entry.Owner ?? entry.Renderer).Name, FontWeight = FontWeight.SemiBold, MinWidth = 180,
-            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+
+        var openBtn = new IconButton { Icon = EditorIcon.Open, Margin = new Thickness(6, 0, 0, 0) };
+        openBtn.Classes.Add("editor-tool");
+        ToolTip.SetTip(openBtn, LocalizationService.Shared.Get("DrawOrder.EntryTip"));
+        AutomationProperties.SetName(openBtn, EntryDisplayName(entry));
+        openBtn.Click += (_, e) => { Open(graph, entry); e.Handled = true; };
+        DockPanel.SetDock(openBtn, Avalonia.Controls.Dock.Right);
+        body.Children.Add(openBtn);
+
+        var owner = new TextBlock
+        {
+            Text = EntryDisplayName(entry),
+            FontWeight = FontWeight.SemiBold,
+            MinWidth = 180,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center
+        };
         DockPanel.SetDock(owner, Avalonia.Controls.Dock.Left);
         body.Children.Add(owner);
-        body.Children.Add(new TextBlock { Text = CardLabel(entry), Foreground = ThemeBrush("EffectMutedForegroundBrush"),
-            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        var cardType = new TextBlock
+        {
+            Text = CardLabel(entry),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        cardType.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
+        body.Children.Add(cardType);
+
         var card = new Border
         {
             Name = "DrawOrder_" + entry.Renderer.Id.ToString("N"),
             Child = body,
             Tag = entry,
             Padding = new Thickness(10, 6),
-            CornerRadius = new CornerRadius(6),
-            BorderThickness = new Thickness(1),
-            Background = ThemeBrush("EffectSurfaceBrush"),
-            BorderBrush = ThemeBrush("EffectBorderBrush"),
             Cursor = new Cursor(graph.IsReadOnly ? StandardCursorType.Hand : StandardCursorType.SizeNorthSouth)
         };
+        card.Classes.Add("flow-card");
+        card.Classes.Add("clickable");
+        if (_selectedId == entry.Renderer.Id)
+            card.Classes.Add("selected");
         ToolTip.SetTip(card, LocalizationService.Shared.Get("DrawOrder.EntryTip"));
         card.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
             _drag = new Drag(entry, scope.GroupId, card, e.GetPosition(this));
+            if (e.ClickCount >= 2)
+            {
+                _drag = null;
+                Open(graph, entry);
+                e.Handled = true;
+                return;
+            }
             e.Pointer.Capture(card);
             e.Handled = true;
         };
@@ -235,6 +300,11 @@ public sealed class DrawStackView : UserControl
         card.PointerCaptureLost += (_, _) => { if (_drag?.Card == card) CancelDrag(); };
         return card;
     }
+
+    internal static string EntryDisplayName(DrawOrderEntry entry) =>
+        entry.Owner is null ? entry.Renderer.Name
+        : string.Equals(entry.Owner.Name, entry.Renderer.Name, StringComparison.Ordinal) ? entry.Owner.Name
+        : $"{entry.Owner.Name} · {entry.Renderer.Name}";
 
     /// <summary>The renderer card's label in its place, e.g. "GPU Sprite Renderer"; a standalone node shows its node name.</summary>
     internal static string CardLabel(DrawOrderEntry entry)
@@ -256,6 +326,7 @@ public sealed class DrawStackView : UserControl
             drag.Moving = true;
             drag.Card.Opacity = 0.5;
         }
+        AutoScroll(position);
         drag.Target = DropTarget(drag, position);
         (_indicator.Parent as Panel)?.Children.Remove(_indicator);
         if (drag.Target is { } target)
@@ -266,6 +337,17 @@ public sealed class DrawStackView : UserControl
         }
     }
 
+    private void AutoScroll(Point position)
+    {
+        var scrollerPos = this.TranslatePoint(position, _scroller);
+        if (scrollerPos is not { } p) return;
+        var offset = _scroller.Offset;
+        if (p.Y < AutoScrollEdge && offset.Y > 0)
+            _scroller.Offset = new Vector(offset.X, Math.Max(0, offset.Y - AutoScrollStep));
+        else if (p.Y > _scroller.Bounds.Height - AutoScrollEdge)
+            _scroller.Offset = new Vector(offset.X, offset.Y + AutoScrollStep);
+    }
+
     private void DragReleased(GraphWorkspaceViewModel graph, Point position)
     {
         var drag = _drag;
@@ -273,30 +355,58 @@ public sealed class DrawStackView : UserControl
         if (drag is null) return;
         if (!drag.Moving)
         {
-            Open(graph, drag.Entry);
+            SelectCard(drag.Entry.Renderer.Id);
             return;
         }
         if (DropTarget(drag, position) is { } target)
-            graph.MoveDrawOrderEntry(drag.Entry.Renderer.Id, target.Section.Group, target.Index);
+            graph.MoveDrawOrderEntry(drag.Entry.Renderer.Id, target.Section.Slot, target.Section.Group, target.Index);
+    }
+
+    private void SelectCard(Guid rendererId)
+    {
+        _selectedId = rendererId;
+        foreach (var section in _sections)
+            foreach (var border in section.Panel.Children.OfType<Border>())
+                if (border.Tag is DrawOrderEntry entry)
+                    border.Classes.Set("selected", entry.Renderer.Id == rendererId);
     }
 
     private void CancelDrag()
     {
         (_indicator.Parent as Panel)?.Children.Remove(_indicator);
+        if (_forbiddenSection is not null)
+        {
+            _forbiddenSection.BorderBrush = Brushes.Transparent;
+            _forbiddenSection = null;
+        }
         if (_drag is { } drag) drag.Card.Opacity = 1;
         _drag = null;
     }
 
-    // A section of the same scope and Target under the pointer, and the index among its other entries.
+    private static bool CanDrop(DrawOrderEntry entry, string? targetSlot) =>
+        GraphNodeDefinition.Find(entry.Renderer.Kind)?.Card(entry.Context)?.Accepts(RenderTargets.Kind(targetSlot)) ?? true;
+
+    // A section of the same scope under the pointer (when Target accepts the renderer), and the index among its other entries.
     private (Section Section, int Index)? DropTarget(Drag drag, Point position)
     {
+        if (_forbiddenSection is not null)
+        {
+            _forbiddenSection.BorderBrush = Brushes.Transparent;
+            _forbiddenSection = null;
+        }
         foreach (var section in _sections)
         {
-            if (section.Scope != drag.Scope || section.Slot != drag.Entry.Slot) continue;
+            if (section.Scope != drag.Scope) continue;
             var topLeft = section.Panel.TranslatePoint(new Point(0, 0), this);
             if (topLeft is not { } origin) continue;
             var bounds = new Rect(origin, section.Panel.Bounds.Size).Inflate(new Thickness(0, 6));
             if (!bounds.Contains(new Point(origin.X + 1, position.Y))) continue;
+            if (!CanDrop(drag.Entry, section.Slot))
+            {
+                _forbiddenSection = section.Container;
+                _forbiddenSection.Bind(Border.BorderBrushProperty, new DynamicResourceExtension("EffectErrorBrush"));
+                return null;
+            }
             var rows = Rows(section.Panel, drag.Card);
             var index = rows.Count(row => row.TranslatePoint(new Point(0, row.Bounds.Height / 2), this) is { } middle && middle.Y < position.Y);
             return (section, index);
@@ -320,6 +430,10 @@ public sealed class DrawStackView : UserControl
 
     private static TextBlock Heading(string value) => new() { Text = value, FontWeight = FontWeight.SemiBold, Margin = new Thickness(8, 8, 0, 0) };
 
-    private static TextBlock Muted(string value) =>
-        new() { Text = value, TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrush("EffectMutedForegroundBrush") };
+    private static TextBlock Muted(string value)
+    {
+        var block = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap };
+        block.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
+        return block;
+    }
 }
