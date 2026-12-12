@@ -43,7 +43,7 @@ C ABI は、スポーナブルホスト、Game I/O、イベント、CPU パー�
 
 | ヘッダー | C ABI のアダプターで使えるもの |
 |---|---|
-| `LbInteropCustomNodes.h` | 実行時のカスタムノード登録（`libera_custom_nodes_register`）と、ホストのすべてのオプション（`LiberaSpawnableHostOptions`、`libera_spawnable_host_create_ex`） |
+| `LbInteropCustomNodes.h` | 実行時のカスタムノード登録（`libera_custom_nodes_register`）と、ホストのすべてのオプション（`LiberaSpawnableHostOptions`、`libera_spawnable_host_create_ex`）。カスタムノード ABI v2：値は `float` で、ポートごとに型を持ちます（`LiberaVmType`：Float〜Float4、Int32、Matrix3x3/3x4/4x4。行列は行優先の 1 つの値）。入力は最大 16、出力は最大 8 で、`inputSlots` / `outputSlots` で位置を示します。省略可能な `functionBatch` は SoA の列を受け取ります |
 | `LbInteropPlayback.h` | 準備済み再生のキャッシュ（`libera_prepared_cache_*`。互換のホストの取得も含む）と、エンジンのジョブシステムを使う Effect World のオプション（`libera_effect_world_create_ex`、統計） |
 | `LbInteropAdapters.h` | 描画の記述とホストから作るリボンのジオメトリ（`libera_ribbon_adapter_*`）、プロシージャルのリソースと、変化しないリソースの識別子（`libera_render_description_procedural*`、`libera_procedural_adapter_*`） |
 | `LbInteropPreview.h` | ライブプレビューのプロトコル。フレーム、シーケンス、コールバックへの振り分け、プレビューの時計、招待、ライブ再起動の判定（`libera_preview_*`） |

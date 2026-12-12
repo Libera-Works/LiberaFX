@@ -311,7 +311,9 @@ Custom native nodes can separately declare `reusable`, `workerSafe` and
 `parallelPreparation` in `CustomNodePolicy`. Unity/Godot provide policies through
 `host::ProjectNodeRegistry`; Unreal uses
 `FLiberaNativeNodes::Register(descriptors, policies)`. Rebuild project modules with
-the matching SDK. The existing descriptor ABI-1 layout is unchanged.
+the matching SDK. Descriptors use the custom node ABI v2: values are `float`, and each port declares its type
+(`inputTypes`, `outputTypes`: Float to Float4, Int32, Matrix3x3/3x4/4x4) with up to 16 inputs and 8 outputs;
+the callback finds input `i` at `inputSlots[i].offset` and outputs at `outputSlots`.
 
 With no declaration, a used custom callback cannot enter a prepared pool and
 runs on the shared batch's calling thread, after its worker jobs join.

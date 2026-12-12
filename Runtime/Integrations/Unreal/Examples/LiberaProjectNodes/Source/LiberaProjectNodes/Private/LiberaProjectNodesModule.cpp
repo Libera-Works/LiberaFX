@@ -32,9 +32,10 @@ public:
             descriptor.abiVersion = 1;
             descriptor.execution = index == 0 ? liberafx::CustomExecution::Parameter : liberafx::CustomExecution::Signal;
             descriptor.inputCount = index == 0 ? 2 : 1;
-            descriptor.inputWidths[0] = 1;
-            descriptor.inputWidths[1] = index == 0 ? 1 : 0;
-            descriptor.outputWidth = index == 0 ? 1 : 0;
+            descriptor.inputTypes[0] = 1; // LbVmType: 1 Float.
+            descriptor.inputTypes[1] = index == 0 ? 1 : 0;
+            descriptor.outputCount = index == 0 ? 1 : 0;
+            descriptor.outputTypes[0] = index == 0 ? 1 : 0;
             descriptor.branchCount = index == 0 ? 0 : 2;
             descriptor.function = index == 0 ? Scale : Route;
         }

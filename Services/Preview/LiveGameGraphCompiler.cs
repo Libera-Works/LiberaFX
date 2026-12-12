@@ -73,8 +73,8 @@ public static class LiveGameGraphCompiler
         return bytes;
     }
 
-    // Core loads the root program with binding storage, so custom nodes (the built-in matrix and vector composers a
-    // Direct Draw's Draw Matrix uses) are accepted; only the program format must be the current one.
+    // Core loads the root program with binding storage, so custom nodes are accepted; only the program format must be
+    // the current one.
     private static bool IsCurrentProgram(byte[] bytecode)
     {
         // #144 typed layout: 32-byte header (version, header bytes 32, node count), then the NODE block.

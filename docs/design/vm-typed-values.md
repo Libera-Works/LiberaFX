@@ -379,6 +379,8 @@ Not equivalent and stated as such: the timing runs in the Editor's Play Mode (th
 
 **Live Game Restart**
 - `IsCurrentProgram` hard-codes header 16, instruction size 256 and version 1.
+- Stage 2/3 (done): `IsCurrentProgram` checks the 32-byte header and the `NODE` block; Core's `validateLiveRestart`
+  loads the typed program with binding storage, so the restart rule is unchanged.
 
 ## Core guarantees the meaning
 
@@ -734,8 +736,8 @@ Signals, branches and phases keep their current semantics but use the same opera
 ### Custom node ABI v2 (C++ and C)
 
 ```c
-typedef enum LiberaValueType { LIBERA_FLOAT=1, LIBERA_FLOAT2, LIBERA_FLOAT3, LIBERA_FLOAT4,
-    LIBERA_INT32, LIBERA_MATRIX3X3, LIBERA_MATRIX3X4, LIBERA_MATRIX4X4 } LiberaValueType; /* Quaternion = FLOAT4 */
+typedef enum LiberaVmType { LIBERA_VM_FLOAT=1, LIBERA_VM_FLOAT2, LIBERA_VM_FLOAT3, LIBERA_VM_FLOAT4,
+    LIBERA_VM_INT32, LIBERA_VM_MATRIX3X3, LIBERA_VM_MATRIX3X4, LIBERA_VM_MATRIX4X4 } LiberaVmType; /* Quaternion = FLOAT4 */
 typedef struct LiberaValueSlot { uint8_t type; uint8_t isColor; uint16_t words; uint32_t offset; } LiberaValueSlot;
 
 typedef struct LiberaCustomNodeInvocation {
@@ -757,6 +759,13 @@ typedef struct LiberaCustomNodeInvocation {
 **Optional batch entry**
 - `functionBatch(invocation, count, const float* const* inputColumns, float* const* outputColumns)` receives SoA columns (one pointer per word), so a worker-safe stateless custom node no longer blocks the batch path.
 - Without it, the batch path calls `function` per particle, gathering and scattering through a small AoS buffer, still inside the block.
+
+As built (stage 3): the port type enum is `LiberaVmType` (`LiberaValueType` already names the parameter value types of
+`libera_*_parameter_value_type`, which gain `LIBERA_VALUE_MATRIX3X3/3X4/4X4` = 8/9/10). The invocation also carries
+`constantCount` and `constants` (the input defaults in the input layout). The C++ view is `CustomNodeDescriptor`
+(`inputTypes`, `inputIsColor`, `outputCount`, `outputTypes`, `outputIsColor`, `functionBatch`) and
+`CustomNodeInvocation` (`inputs`/`outputs` as `float*`, `inputSlots`/`outputSlots` as `CustomValueSlot`). Logical
+nodes keep their internal double ABI (they are Core-only).
 
 **Versioning**
 - `abiVersion` stays the node's own version. The struct layout is identified by `structSize`.

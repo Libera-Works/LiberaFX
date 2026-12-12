@@ -477,12 +477,16 @@ Project-native nodes
   hosts on the game thread after joining worker jobs. Registration without
   policies preserves those defaults. Nested Spawnables and Core procedural
   mesh emitters support prepared/shared playback. Rebuild native modules with
-  the matching SDK; descriptor ABI-1 itself is unchanged.
+  the matching SDK.
+  Custom node ABI v2: values are float. Each port declares a type (inputTypes,
+  outputTypes: 1 Float, 2-4 Float2-4, 5 Int32, 6-8 Matrix3x3/3x4/4x4, a matrix
+  is one row-major value); up to 16 inputs and 8 outputs (outputCount). Input i
+  starts at inputSlots[i].offset words, outputs likewise by outputSlots.
   Add LiberaRuntimeForUnreal to your module's Build.cs dependencies.
   Register descriptors with FLiberaNativeNodes::Register in your module startup.
   The same registry is used by the root and spawned templates embedded in an
   effect package. Register before package playback.
-  Use the same type UUID, ABI version, numeric input order/widths, output width
+  Use the same type UUID, ABI version, numeric input order/types, output types
   and signal branch count in C++ and the project's JSON node definitions.
   Parameter callbacks run on workers: do not touch UObject/actors there.
   Signal callbacks run only through explicit owner-thread DispatchSignal.

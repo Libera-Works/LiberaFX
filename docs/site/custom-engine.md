@@ -43,7 +43,7 @@ The C ABI covers the spawnable host, Game I/O, events, CPU particle readback, Po
 
 | Header | What it gives a C ABI adapter |
 |---|---|
-| `LbInteropCustomNodes.h` | runtime custom node registration (`libera_custom_nodes_register`) and every host option (`LiberaSpawnableHostOptions`, `libera_spawnable_host_create_ex`) |
+| `LbInteropCustomNodes.h` | runtime custom node registration (`libera_custom_nodes_register`) and every host option (`LiberaSpawnableHostOptions`, `libera_spawnable_host_create_ex`). Custom node ABI v2: values are `float`; each port has a type (`LiberaVmType`: Float to Float4, Int32, Matrix3x3/3x4/4x4, a matrix is one row-major value), up to 16 inputs and 8 outputs, located by `inputSlots` / `outputSlots`; an optional `functionBatch` entry takes SoA columns |
 | `LbInteropPlayback.h` | the prepared playback cache (`libera_prepared_cache_*`, including compatible acquires) and effect world options with your engine's job system (`libera_effect_world_create_ex`, stats) |
 | `LbInteropAdapters.h` | ribbon geometry built from a draw description and a host (`libera_ribbon_adapter_*`), procedural resources and their constant identity (`libera_render_description_procedural*`, `libera_procedural_adapter_*`) |
 | `LbInteropPreview.h` | the live preview protocol: frames, sequence cursor, dispatch to your callbacks, preview clock, invitations, live restart check (`libera_preview_*`) |

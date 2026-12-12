@@ -22,25 +22,32 @@ auto CurrentRegistry() -> TSharedRef<const FLiberaNodeRegistrySnapshot, ESPMode:
 
 auto IsValidDescriptor(const liberafx::CustomNodeDescriptor& descriptor) -> bool
 {
+    // Custom node ABI v2 (#144): port types are LbVmType ids 1-8 (Float..Matrix4x4); a Color port is a Float4.
+    constexpr auto Float4 = uint8{4};
+    constexpr auto Matrix4x4 = uint8{8};
+    auto validPort = [&](uint8 type, uint8 isColor) {
+        return type >= 1 && type <= Matrix4x4 && isColor <= 1 && (!isColor || type == Float4);
+    };
     auto hasIdentity = false;
     for (auto byte : descriptor.typeId) hasIdentity |= byte != 0;
-    if (!hasIdentity || descriptor.abiVersion == 0 || !descriptor.function || descriptor.inputCount > 4 ||
+    if (!hasIdentity || descriptor.abiVersion == 0 || !descriptor.function ||
+        descriptor.inputCount > liberafx::kLbCustomMaxInputs ||
         descriptor.stateBytes > static_cast<uint64>(MAX_int64) - 7) return false;
     if (descriptor.execution == liberafx::CustomExecution::Parameter)
     {
-        if (descriptor.outputWidth < 1 || descriptor.outputWidth > 4 || descriptor.branchCount != 0 ||
-            (descriptor.outputIsColor && descriptor.outputWidth != 4)) return false;
+        if (descriptor.outputCount < 1 || descriptor.outputCount > liberafx::kLbCustomMaxOutputs ||
+            descriptor.branchCount != 0) return false;
     }
     else if (descriptor.execution == liberafx::CustomExecution::Signal)
     {
-        if (descriptor.outputWidth != 0 || descriptor.outputIsColor ||
-            descriptor.branchCount < 1 || descriptor.branchCount > 4) return false;
+        if (descriptor.outputCount != 0 || descriptor.branchCount < 1 ||
+            descriptor.branchCount > liberafx::kLbCustomMaxBranches) return false;
     }
     else return false;
     for (auto index = 0; index < descriptor.inputCount; ++index)
-        if (descriptor.inputWidths[index] < 1 || descriptor.inputWidths[index] > 4 ||
-            descriptor.inputIsColor[index] > 1 ||
-            (descriptor.inputIsColor[index] && descriptor.inputWidths[index] != 4)) return false;
+        if (!validPort(descriptor.inputTypes[index], descriptor.inputIsColor[index])) return false;
+    for (auto index = 0; index < descriptor.outputCount; ++index)
+        if (!validPort(descriptor.outputTypes[index], descriptor.outputIsColor[index])) return false;
     return true;
 }
 }

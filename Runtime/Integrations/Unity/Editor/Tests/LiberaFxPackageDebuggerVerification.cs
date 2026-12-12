@@ -54,8 +54,8 @@ namespace LiberaFx.Unity.Editor
                     var hash = 14695981039346656037UL;
                     foreach (var b in bytes) hash = unchecked((hash ^ b) * 1099511628211UL);
                     var attached = Exchange(pipe, hash, 1, deadline.Token);
-                    Require(attached[5] == 0 && BitConverter.ToUInt64(attached, 952) == generation &&
-                        BitConverter.ToUInt64(attached, 960) == child.InstanceId, "Unexpected attached scope.");
+                    Require(attached[5] == 0 && BitConverter.ToUInt64(attached, 2424) == generation &&
+                        BitConverter.ToUInt64(attached, 2432) == child.InstanceId, "Unexpected attached scope.");
                     Require(Exchange(pipe, hash, 4, deadline.Token)[5] == 0, "Could not arm Pause.");
                     Check(component.NotifyChildEndRequest(child.ContainerId, child.InstanceId, force));
                     byte[] frame;
@@ -237,9 +237,9 @@ namespace LiberaFx.Unity.Editor
 
                     void CheckRootScope(byte[] response)
                     {
-                        Require(response[5] == 0 && BitConverter.ToUInt64(response, 952) == generation &&
-                            BitConverter.ToUInt64(response, 960) == 0, "Unexpected debugger generation or root instance ID.");
-                        for (var i = 968; i < 984; ++i)
+                        Require(response[5] == 0 && BitConverter.ToUInt64(response, 2424) == generation &&
+                            BitConverter.ToUInt64(response, 2432) == 0, "Unexpected debugger generation or root instance ID.");
+                        for (var i = 2440; i < 2456; ++i)
                             Require(response[i] == 0, "The debugger response did not have an empty root container UUID.");
                     }
                 }
@@ -274,18 +274,18 @@ namespace LiberaFx.Unity.Editor
             Task.Run(async () =>
             {
                 var command = new byte[32];
-                Encoding.ASCII.GetBytes("LFD2").CopyTo(command, 0);
+                Encoding.ASCII.GetBytes("LFD3").CopyTo(command, 0);
                 command[4] = operation;
                 BitConverter.GetBytes(hash).CopyTo(command, 8);
                 await pipe.WriteAsync(command, 0, command.Length, token).ConfigureAwait(false);
-                var frame = new byte[984];
+                var frame = new byte[2456];
                 for (int read = 0; read < frame.Length;)
                 {
                     var n = await pipe.ReadAsync(frame, read, frame.Length - read, token).ConfigureAwait(false);
                     if (n == 0) throw new EndOfStreamException("Execution debugger closed unexpectedly.");
                     read += n;
                 }
-                Require(Encoding.ASCII.GetString(frame, 0, 4) == "LFD2", "Wrong debugger wire version.");
+                Require(Encoding.ASCII.GetString(frame, 0, 4) == "LFD3", "Wrong debugger wire version.");
                 return frame;
             }, token).GetAwaiter().GetResult();
 

@@ -19,7 +19,7 @@ namespace LiberaFx.Unity
     public enum NativeValueType : int
     {
         None = 0, Float = 1, Int32 = 2, Vector2 = 3, Vector3 = 4,
-        Vector4 = 5, Color = 6, Enum = 7, Unknown = 255
+        Vector4 = 5, Color = 6, Enum = 7, Matrix3x3 = 8, Matrix3x4 = 9, Matrix4x4 = 10, Unknown = 255
     }
 
     public enum SpawnableTemplatePayloadKind : uint

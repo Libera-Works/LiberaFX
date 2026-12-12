@@ -301,7 +301,9 @@ Fluid 2D と Fluid 3D の格子は、再生中の流体ごとに持ちます。�
 `parallelPreparation`（並列初期化）を別々に宣言できます。
 Unity・Godot は `host::ProjectNodeRegistry`、Unreal は
 `FLiberaNativeNodes::Register(descriptors, policies)` で渡します。
-独自モジュールも対応する SDK で再ビルドしてください。既存の descriptor ABI-1 の構造は維持しています。
+独自モジュールも対応する SDK で再ビルドしてください。descriptor はカスタムノード ABI v2 です。値は `float` で、
+ポートごとに型（`inputTypes`、`outputTypes`：Float〜Float4、Int32、Matrix3x3/3x4/4x4）を宣言し、入力は最大 16、
+出力は最大 8 です。コールバックは入力 `i` を `inputSlots[i].offset`、出力を `outputSlots` の位置で読み書きします。
 
 指定がない独自コールバックは事前確保プールへ入れず、共有実行ではワーカーの完了後に
 呼び出し元スレッドで動きます。「再利用できる」という指定だけでは、ワーカー実行や

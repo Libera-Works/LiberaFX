@@ -56,10 +56,10 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
         } while (FPlatformTime::Seconds() < deadline);
         return false;
     };
-    auto frame = std::array<uint8, 984>{};
+    auto frame = std::array<uint8, 2456>{};
     auto exchange = [&](uint8 operation) {
         auto command = std::array<uint8, 32>{};
-        FMemory::Memcpy(command.data(), "LFD2", 4);
+        FMemory::Memcpy(command.data(), "LFD3", 4);
         command[4] = operation;
         for (auto i = 0u; i < 8; ++i) command[8 + i] = static_cast<uint8>(identity >> (8 * i));
         auto count = DWORD{};
@@ -67,7 +67,7 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
             count == command.size() &&
             until([&] { return PeekNamedPipe(pipe, nullptr, 0, nullptr, &count, nullptr) && count >= frame.size(); }) &&
             ReadFile(pipe, frame.data(), static_cast<DWORD>(frame.size()), &count, nullptr) &&
-            count == frame.size() && FMemory::Memcmp(frame.data(), "LFD2", 4) == 0;
+            count == frame.size() && FMemory::Memcmp(frame.data(), "LFD3", 4) == 0;
     };
     auto decode = [&frame](int32 offset) {
         auto value = uint64{};
@@ -100,8 +100,8 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
             component->AttachExecutionDebugger(generation, id(0), firstChild, invitation), ELiberaRuntimeResult::Ok) ||
         !TestTrue(TEXT("Connect and report scope"), until([&] { return ConnectNamedPipe(pipe, nullptr) ||
             GetLastError() == ERROR_PIPE_CONNECTED; }) && exchange(1) && frame[5] == 0 &&
-            decode(952) == static_cast<uint64>(generation) && decode(960) == firstChild &&
-            FMemory::Memcmp(frame.data() + 968, ids.GetData(), 16) == 0) ||
+            decode(2424) == static_cast<uint64>(generation) && decode(2432) == firstChild &&
+            FMemory::Memcmp(frame.data() + 2440, ids.GetData(), 16) == 0) ||
         !TestTrue(TEXT("Arm Pause"), exchange(4) && frame[5] == 0) ||
         !TestEqual(TEXT("Queue authored child notification"), component->NotifyChildEndRequest(id(0), firstChild, id(16)),
             ELiberaRuntimeResult::Ok) ||

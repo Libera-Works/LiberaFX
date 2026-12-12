@@ -36,6 +36,9 @@ enum class ELiberaValueType : uint8
     Vector4 = 5,
     Color = 6,
     Enum = 7,
+    Matrix3x3 = 8,
+    Matrix3x4 = 9,
+    Matrix4x4 = 10,
     Unknown = 255
 };
 
