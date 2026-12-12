@@ -89,6 +89,7 @@ public sealed class ParameterEditorHost : ContentControl
         missing.IsVisible = custom is null && (editorKind?.StartsWith("inspector:", StringComparison.Ordinal) == true ||
             editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices" or "font"));
         var label = new TextBlock { FontWeight = FontWeight.Normal };
+        label.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension("EditorCaptionFontSize"));
         label.Bind(TextBlock.TextProperty, new Binding(nameof(parameter.Name)));
         label.TextWrapping = TextWrapping.Wrap;
         label.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
@@ -137,9 +138,9 @@ public sealed class ParameterEditorHost : ContentControl
         {
             ColumnDefinitions = new ColumnDefinitions("124,*,Auto"),
             RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"),
-            ColumnSpacing = 14,
+            ColumnSpacing = 8,
             RowSpacing = 2,
-            MinHeight = 28,
+            MinHeight = 24,
             Children = { label, editor, actions, status, missing }
         };
         // #97: the asset each target engine has for a resource parameter, with Pick per engine.
@@ -233,16 +234,16 @@ public sealed class ParameterEditorHost : ContentControl
         var button = new IconButton
         {
             Name = name, Icon = icon,
-            Width = 24, Height = 24, MinWidth = 24, MinHeight = 24,
-            Padding = new Thickness(3),
+            Width = 20, Height = 20, MinWidth = 20, MinHeight = 20,
+            Padding = new Thickness(2),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0)
         };
         button.Bind(ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
         if (button.Content is Control glyph)
         {
-            glyph.Width = 14;
-            glyph.Height = 14;
+            glyph.Width = 12;
+            glyph.Height = 12;
         }
         return button;
     }
@@ -306,9 +307,9 @@ public sealed class ParameterEditorHost : ContentControl
             foreach (var component in new[] { "X", "Y", "Z", "W" }.Take(count))
             {
                 var box = CreateTextBox(component);
+                box.Padding = new Thickness(4, 1);
                 if (WrapVectorComponents)
                 {
-                    box.Padding = new Thickness(4, 2);
                     AutomationProperties.SetName(box, component);
                     box.Bind(ToolTip.TipProperty, new Binding(component));
                 }
@@ -316,19 +317,35 @@ public sealed class ParameterEditorHost : ContentControl
                 {
                     box.MinWidth = 35;
                 }
+                var accentColor = component switch
+                {
+                    "X" => Color.Parse("#e05252"),
+                    "Y" => Color.Parse("#5bb85b"),
+                    "Z" => Color.Parse("#4b8df8"),
+                    _ => Color.Parse("#9a9a9a")
+                };
+                var bar = new Border
+                {
+                    Width = 2,
+                    CornerRadius = new CornerRadius(1),
+                    Margin = new Thickness(0, 2),
+                    Background = new SolidColorBrush(accentColor)
+                };
                 var label = new TextBlock { Text = component, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+                label.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension("EditorSmallFontSize"));
                 if (WrapVectorComponents)
                 {
-                    label.Width = 14;
+                    label.Width = 12;
                 }
                 EnableScrubbing(label, box, parameter, component);
                 var cell = new Grid
                 {
-                    ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+                    ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"),
                     ColumnSpacing = 3,
-                    Children = { label, box }
+                    Children = { bar, label, box }
                 };
-                Grid.SetColumn(box, 1);
+                Grid.SetColumn(label, 1);
+                Grid.SetColumn(box, 2);
                 if (panel is Grid)
                 {
                     Grid.SetColumn(cell, index++);
