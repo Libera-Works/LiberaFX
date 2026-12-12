@@ -70,33 +70,9 @@ public static partial class CpuParticleCompilationTests
         var mesh = SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create("CpuMeshSurface"));
         Require(BinaryPrimitives.ReadUInt32LittleEndian(mesh.CpuPrograms) == LiberaFx.Models.FormatVersions.CpuParticlePackage,
             "CPU payloads that read a Point Set use the same version.");
-        Require(CpuParticleBinaryOptimizer.OptimizePackage(SpawnableGroupPackageBinary.Serialize(mesh)).Length > 0,
-            "Offline optimization reads the Field and Point Set tables.");
         VerifyPointSetVertexAndCounts();
-        var oldPayload = original.CpuPrograms.ToArray();
-        BinaryPrimitives.WriteUInt32LittleEndian(oldPayload, 2);
-        var oldPackage = SpawnableGroupPackageBinary.Serialize(original with { CpuPrograms = oldPayload });
-        Reject(() => CpuParticleBinaryOptimizer.OptimizePackage(oldPackage), "Unsupported CPU payload version optimization");
-        var originalBytes = SpawnableGroupPackageBinary.Serialize(original);
-        var savedBytes = originalBytes.ToArray();
-        var rewritten = CpuParticleBinaryOptimizer.OptimizePackage(originalBytes);
-        // #144: the offline binary optimizer returns its input until stage 4 rebuilds it for typed programs.
-        var binaryOptimizerAvailable = false;
-        Require(rewritten.SequenceEqual(binaryOptimizerAvailable ? SpawnableGroupPackageBinary.Serialize(optimized) : originalBytes),
-            "Optimization from the binary must match optimization from the source program.");
-        Require(originalBytes.SequenceEqual(savedBytes), "Binary optimization must preserve its input buffer.");
-        Require(CpuParticleBinaryOptimizer.OptimizePackage(rewritten).SequenceEqual(rewritten),
-            "Optimizing an already optimized binary must be idempotent.");
-        Reject(() => CpuParticleBinaryOptimizer.OptimizePackage(originalBytes[..^1]), "Truncated binary optimization");
-        if (!binaryOptimizerAvailable) return;
-        var fireworks = LiberaFx.Services.Samples.ParticleSamples.Create("Fireworks");
-        var nestedOriginal = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(fireworks,
-            options: new VfxCompileOptions { OptimizeCpuParticleKernels = false }));
-        var nestedOptimized = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(fireworks));
-        Require(CpuParticleBinaryOptimizer.OptimizePackage(nestedOriginal).SequenceEqual(nestedOptimized),
-            "Binary optimization must relocate CPU kernels inside nested Spawnable templates too.");
-
-        VerifyMultiSystemBinaryOptimization();
+        // #144 stage 4: the offline package optimizer is gone; the batch planner fuses the same chain at load time.
+        VerifyMultiSystemOptimization();
     }
 
     private static void VerifyUnlimitedCustomAttributes()

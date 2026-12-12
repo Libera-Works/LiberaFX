@@ -36,7 +36,7 @@ internal static class Converter
         }
         if (args is ["batch", "--list", var listFile, var listOutput, .. var listOptions])
             args = ["batch-list", listFile, listOutput, .. listOptions];
-        if (args.Length < 3 || args[0] is not ("convert" or "batch" or "batch-list" or "optimize"))
+        if (args.Length < 3 || args[0] is not ("convert" or "batch" or "batch-list"))
         {
             Usage(Console.Error);
             return 2;
@@ -46,12 +46,6 @@ internal static class Converter
         {
             var input = Path.GetFullPath(args[1]);
             var output = Path.GetFullPath(args[2]);
-            if (args[0] == "optimize")
-            {
-                if (args.Length is < 3 or > 4 || (args.Length == 4 && args[3] != "--force"))
-                { Usage(Console.Error); return 2; }
-                return await OptimizeAsync(input, output, args.Length == 4);
-            }
             var force = false;
             var embedded = false;
             string? resourceMap = null, bindingSnapshot = null, targetEngine = null, targetProject = null;
@@ -220,13 +214,11 @@ internal static class Converter
     {
         writer.WriteLine("Usage: LiberaFxConverter convert <input.lfxproj> <output.lfxp|output.lfxrm> [options]");
         writer.WriteLine("       LiberaFxConverter batch <input-directory> <output-directory> [options]");
-        writer.WriteLine("       LiberaFxConverter optimize <input.lfxp> <output.lfxp> [--force]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --field <name> [--seconds <s>] [--fps <n>] [--loop] [--native <library>] [--force]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.png> --flow-map <Flow Map Field node name> [--native <library>] [--force]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --sdf <SDF Field name> [--force]");
         writer.WriteLine("       LiberaFxConverter bake <input.lfxproj> <output.lfxbake> --point-set <Point Set name> [--native <library>] [--force]");
         writer.WriteLine("Bake: runs the effect headless from 0 s at 1/60 s steps and writes the Simulation Field's velocity grid as an LFBK file; settings default to the node's Bake values.");
-        writer.WriteLine("Optimize: precompile supported CPU kernels from an existing package; use the matching updated native runtime.");
         writer.WriteLine("       LiberaFxConverter batch --list <effects.txt> <output-directory> [options]");
         writer.WriteLine("       LiberaFxConverter batch-list <effects.txt> <output-directory> [options]");
         writer.WriteLine("List: one input project per line, optionally TAB + relative output.lfxp. Input paths are relative to the list file. Blank lines and # comments are ignored.");
@@ -239,35 +231,6 @@ internal static class Converter
         writer.WriteLine("The project identity document is used unless an identical --resource-map is supplied. Snapshot assertions are not live verification.");
         writer.WriteLine("       LiberaFxConverter shaders [--verify] [--root <repository>] [--plugins <directory>]");
         writer.WriteLine("Shaders: generate engine shaders from Runtime/Shared/Shaders modules (Libera Shader SDK); --verify only reports stale files.");
-    }
-
-    private static async Task<int> OptimizeAsync(string input, string output, bool force)
-    {
-        if (string.Equals(input, output, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-            throw new IOException("Input and output must be different files.");
-        if (!Path.GetExtension(input).Equals(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase) ||
-            !Path.GetExtension(output).Equals(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidDataException("Optimized effect input and output must use .lfxp.");
-        }
-        if (!force && File.Exists(output)) throw new IOException($"Output already exists: {output}");
-        if (new FileInfo(input).Length > 512 * 1024 * 1024) throw new InvalidDataException("The input package exceeds 512 MiB.");
-        var source = await File.ReadAllBytesAsync(input);
-        var optimized = CpuParticleBinaryOptimizer.OptimizePackage(source);
-        var directory = Path.GetDirectoryName(output)!;
-        Directory.CreateDirectory(directory);
-        var temporary = Path.Combine(directory, $".liberafx-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            await File.WriteAllBytesAsync(temporary, optimized);
-            File.Move(temporary, output, force);
-        }
-        finally
-        {
-            if (File.Exists(temporary)) File.Delete(temporary);
-        }
-        Console.WriteLine($"{input} -> {output}: {source.Length} -> {optimized.Length} bytes; supported CPU kernels preoptimized.");
-        return 0;
     }
 
     private sealed record ExportOptions(string? ResourceMap, string Snapshot, EngineProjectIdentity Project);

@@ -39,8 +39,8 @@ internal static class ParticleDynamicRateTests
         var draft = unchanged with { CpuPrograms = unoptimized, DynamicEmissionKeepAlive = true };
         var encoded = SpawnableGroupPackageBinary.Serialize(draft);
         Require(BinaryPrimitives.ReadUInt16LittleEndian(encoded.AsSpan(4)) == LiberaFx.Models.FormatVersions.SpawnablePackageBinary, "Dynamic package uses the one container version.");
-        var optimized = SpawnableGroupPackageBinary.Deserialize(CpuParticleBinaryOptimizer.OptimizePackage(encoded));
-        Require(optimized.CpuPrograms.AsSpan(80, 20).SequenceEqual(unoptimized.AsSpan(80, 20)),
+        var optimized = CpuParticleCompilation.Lower(connected, null, new VfxCompileOptions()).Payload;
+        Require(optimized.AsSpan(80, 20).SequenceEqual(unoptimized.AsSpan(80, 20)),
             "CPU optimization must preserve the rate binding.");
         var restored = SpawnableGroupPackageBinary.Deserialize(encoded);
         Require(restored.DynamicEmissionKeepAlive && restored.CpuPrograms.SequenceEqual(unoptimized),

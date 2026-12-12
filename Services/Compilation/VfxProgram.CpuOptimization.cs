@@ -10,17 +10,6 @@ public sealed partial class VfxProgram
     private static Guid CpuType(int suffix) => new($"7c7e1000-2521-4bdb-b8a0-2100000000{suffix:x2}");
     private static Guid MathType(int suffix) => new($"74305ac1-91b2-4c33-8d44-0000000000{suffix:x2}");
 
-    /// <summary>
-    /// #144: package re-optimization of stored CPU stage blobs is a no-op for the typed layout; the lifetime-colour
-    /// peephole runs on the IR before encoding (<see cref="OptimizeCpuKernel"/>). Stage 4 rebuilds stage blobs.
-    /// </summary>
-    internal static byte[] OptimizeCpuKernelBinary(byte[] bytes)
-    {
-        if (bytes.Length < HeaderSize || !bytes.AsSpan(0, 4).SequenceEqual("LFXB"u8))
-            throw new InvalidDataException("Invalid CPU stage bytecode header.");
-        return bytes;
-    }
-
     internal VfxProgram OptimizeCpuKernel()
     {
         // Plain kernels have no guards, metadata tails or Signal fanout to relocate. Unknown
