@@ -96,7 +96,7 @@ public static class GameEffectTemplates
                      new("center", "vector3", JsonSerializer.SerializeToElement(new double[] { 0, 4, 0 }))] } : node)
                 .Append(velocityConst).ToArray(),
             Connections = graph.Connections.Where(edge => !discarded.Contains(edge.SourceNodeId) &&
-                !discarded.Contains(edge.TargetNodeId) && !(edge.TargetNodeId == spawnOut.Id && edge.TargetPortId == "velocity"))
+                !discarded.Contains(edge.TargetNodeId) && !(edge.TargetNodeId == spawnOut.Id && edge.TargetPortId is "velocity" or "position"))
                 .Append(new(shape.Id, spawnOut.Id, "position", "value"))
                 .Append(new(velocityConst.Id, spawnOut.Id, "velocity")).ToArray()
         };
