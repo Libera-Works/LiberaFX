@@ -342,7 +342,16 @@ public sealed partial class UndoRedoManager
             {
                 foreach (var item in overrides)
                 {
-                    bytes += 64 + EstimateJsonElementBytes(item.Value);
+                    bytes += 64;
+                    if (item.Components is { } components)
+                    {
+                        foreach (var comp in components)
+                        {
+                            bytes += 32;
+                            if (comp.Value is { } val) bytes += EstimateJsonElementBytes(val);
+                            if (comp.Curve is { } itemCurve) bytes += 64 + itemCurve.Keys.Count * 64L;
+                        }
+                    }
                 }
             }
             if (node.ChildGraph is { } child)
