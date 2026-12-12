@@ -52,8 +52,9 @@ namespace LiberaFx.Unity.Editor
                 var worst = 0f;
                 for (var index = 0u; index < count; ++index)
                 {
-                    Require(near.CpuParticleAt(systemId, index, out var a) == NativeResult.Ok &&
-                        far.CpuParticleAt(systemId, index, out var b) == NativeResult.Ok, "Read particle " + index);
+                    var readNear = near.CpuParticleAt(systemId, index, out var a);
+                    var readFar = far.CpuParticleAt(systemId, index, out var b);
+                    Require(readNear == NativeResult.Ok && readFar == NativeResult.Ok, "Read particle " + index);
                     Require(a.PositionX == b.PositionX && a.PositionY == b.PositionY && a.PositionZ == b.PositionZ &&
                         a.ColorR == b.ColorR && a.SizeX == b.SizeX, "Particle " + index + " differs a million units away.");
                     var p = new Vector3(a.PositionX, a.PositionY, a.PositionZ);

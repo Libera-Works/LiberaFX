@@ -326,6 +326,10 @@ Effect package playback
   When the package has an Owner Matrix input, the component writes it every
   frame from the owning actor's root component. An unconnected Draw or Emitter Matrix is the world
   origin; wire Owner Matrix to follow the actor. SetOwnerMatrix overrides it.
+  Large worlds (#144 stage 5): the first Owner Matrix fixes the effect's origin O
+  (positions inside the effect are relative to it; the component draws camera-relative
+  in double). SetEffectOrigin(WorldPosition) before Play chooses O instead of the
+  owner's position (effects that read Owner Matrix only); ClearEffectOrigin removes it.
   Missing/wrong-typed assets, unsupported inputs/material parameters and invalid
   manifests reject playback with LastError instead of a partial visual fallback.
   Executable GPU manifests are required for GPU playback; packages without one

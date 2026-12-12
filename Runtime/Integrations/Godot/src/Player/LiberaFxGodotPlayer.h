@@ -280,6 +280,11 @@ public:
     // Owner Matrix or the start fixed it). Particle and draw values the effect outputs are relative to it. Empty
     // without a playing package.
     PackedFloat64Array get_effect_origin() const;
+    // The origin for the next play instead of the owner's position (world position, Godot units). Call it before
+    // play; it applies to effects that read Owner Matrix (others keep O at the world origin) and stays until
+    // clear_effect_origin.
+    void set_effect_origin(const godot::Vector3& world_position);
+    void clear_effect_origin();
 
     // #144 cross-platform determinism (docs/design/vm-typed-values.md, "Determinism rules"): Core's deterministic math
     // and VM table operations hashed over fixed inputs against the golden bits, in this GDExtension build. Keys:
@@ -461,6 +466,9 @@ private:
     NodePath cameraPath_;
     double gpuSpawnPerSecond_ = 100.0;
     std::uint64_t playbackGeneration_ = 0;
+    // set_effect_origin (#144 stage 5), applied when a host is created, before any owner is published.
+    bool hasEffectOrigin_ = false;
+    double effectOrigin_[3]{};
 public:
     uint64_t shared_revision() const { return sharedRevision_; }
     const CoordinateBasis& coordinate_basis() const { return coordinateBasis_; }

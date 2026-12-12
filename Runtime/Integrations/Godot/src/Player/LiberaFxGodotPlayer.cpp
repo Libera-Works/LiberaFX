@@ -137,6 +137,11 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     }
     if (result == Result::Ok) result = candidate->packageHost->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = candidate->packageHost->setTimeScale(timeScale_);
+    if (result == Result::Ok && hasEffectOrigin_) {
+        // NotReady: the effect reads no Owner Matrix and keeps O at the world origin.
+        const auto placed = candidate->packageHost->setOrigin(effectOrigin_);
+        if (placed != Result::NotReady) result = placed;
+    }
     if (result == Result::Ok) result = supplyPointSetMeshes(*candidate->packageHost);
     if (result == Result::Ok) {
         resetDiscontinuity(); // #128: a new playback starts without reports; its first frame primes detection
@@ -456,6 +461,16 @@ PackedFloat64Array LiberaEffectPlayer::get_effect_origin() const
     out.set(3, playback_->packageHost->originFixed() ? 1.0 : 0.0);
     return out;
 }
+
+void LiberaEffectPlayer::set_effect_origin(const godot::Vector3& world_position)
+{
+    hasEffectOrigin_ = true;
+    effectOrigin_[0] = world_position.x;
+    effectOrigin_[1] = world_position.y;
+    effectOrigin_[2] = world_position.z;
+}
+
+void LiberaEffectPlayer::clear_effect_origin() { hasEffectOrigin_ = false; }
 
 // Editor preview motion moves the owner, as Unity and Unreal move the preview actor. It reaches the effect
 // only through its Owner Matrix: the owner's transform never places a draw implicitly (#92), so an effect

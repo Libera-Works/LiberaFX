@@ -351,6 +351,11 @@ The component feeds a package's Owner Matrix every frame from its Transform.
 Nothing is placed at the owner implicitly: an unconnected Draw or Emitter
 Matrix is the world origin, so an effect follows its owner only through a
 wired Owner Matrix.
+Large worlds (#144 stage 5): the first Owner Matrix fixes the effect's origin
+O; positions inside the effect are relative to it and the component adds it
+back when drawing. `SetEffectOrigin(Vector3)` (or doubles) before Play chooses
+O instead of the owner's position (effects that read Owner Matrix only);
+`ClearEffectOrigin()` removes it.
 The Libera Field Source and Libera Field Receiver components
 (LiberaFxFieldSource, LiberaFxFieldReceiver) exchange World Field data with the
 game (docs/site/fields.md). Engine Mesh and Skeletal Mesh Point Sets are

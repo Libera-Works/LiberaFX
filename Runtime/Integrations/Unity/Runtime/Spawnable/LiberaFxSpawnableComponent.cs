@@ -616,6 +616,14 @@ namespace LiberaFx.Unity
                 var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : playRate);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);
                 NativeInstance.Check(candidate.SetCoordinateBasis(coordinateBasis));
+                if (effectOriginOverride is { } origin)
+                {
+                    // #144 stage 5: before any owner is published, so it fixes O. NotReady: the effect reads no
+                    // Owner Matrix and keeps O at the world origin.
+                    var placed = candidate.SetOrigin(new double[] { origin.x, origin.y, origin.z });
+                    if (placed != NativeResult.Ok && placed != NativeResult.NotReady)
+                        throw new InvalidOperationException("Invalid effect origin: " + placed);
+                }
                 SupplyPointSetMeshes(candidate);
                 var plan = Preflight(candidate, packageBytes, overridden);
 

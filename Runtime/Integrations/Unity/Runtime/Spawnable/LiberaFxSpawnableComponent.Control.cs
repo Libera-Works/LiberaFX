@@ -149,6 +149,24 @@ namespace LiberaFx.Unity
         }
 
 
+        // #144 stage 5: the effect's origin O (world position) for the next start instead of the owner's position.
+        // Call it before Play; it applies to effects that read Owner Matrix (others keep O at the world origin) and
+        // stays until ClearEffectOrigin. Inside the effect positions are relative to O.
+        private Vector3d? effectOriginOverride;
+
+        public void SetEffectOrigin(double x, double y, double z) => effectOriginOverride = new Vector3d(x, y, z);
+
+        public void SetEffectOrigin(Vector3 worldPosition) =>
+            SetEffectOrigin(worldPosition.x, worldPosition.y, worldPosition.z);
+
+        public void ClearEffectOrigin() => effectOriginOverride = null;
+
+        private readonly struct Vector3d
+        {
+            public readonly double x, y, z;
+            public Vector3d(double x, double y, double z) { this.x = x; this.y = y; this.z = z; }
+        }
+
         public NativeResult SetOwnerMatrix(Matrix4x4 matrix)
         {
             var values = new double[16];

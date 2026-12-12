@@ -117,6 +117,19 @@ auto ULiberaSpawnableComponent::SetOwnerMatrix(const TArray<double>& values) -> 
     return Report(ToLiberaResult(NativeHost->setOwnerMatrix(values.GetData(), values.Num())));
 }
 
+void ULiberaSpawnableComponent::SetEffectOrigin(FVector WorldPosition)
+{
+    check(IsInGameThread());
+    bHasEffectOriginOverride = true;
+    EffectOriginOverride = WorldPosition;
+}
+
+void ULiberaSpawnableComponent::ClearEffectOrigin()
+{
+    check(IsInGameThread());
+    bHasEffectOriginOverride = false;
+}
+
 auto ULiberaSpawnableComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResult
 {
     check(IsInGameThread());

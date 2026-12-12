@@ -499,6 +499,15 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetOwnerMatrix(const TArray<double>& values);
 
+    /** #144 stage 5: the effect's origin O (world position, engine units) for the next start, instead of the owner's
+     *  position. Call it before Play; it applies to effects that read Owner Matrix (others keep O at the world origin)
+     *  and stays until ClearEffectOrigin. Inside the effect positions are relative to O. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Placement")
+    void SetEffectOrigin(FVector WorldPosition);
+
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Placement")
+    void ClearEffectOrigin();
+
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     ELiberaRuntimeResult ReadRootValue(FGuid nodeId, FVector4& value, int32& componentCount) const;
 
@@ -642,6 +651,9 @@ protected:
     virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
 
 private:
+    // #144 stage 5: SetEffectOrigin, applied when a host is created (before the owner can fix O).
+    bool bHasEffectOriginOverride = false;
+    FVector EffectOriginOverride = FVector::ZeroVector;
     // Hard references on the component CDO keep the shipped masters in cooked builds.
     UPROPERTY()
     TArray<TObjectPtr<UMaterialInterface>> ProceduralMaterialMasters;

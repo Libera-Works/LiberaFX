@@ -266,6 +266,13 @@ auto ULiberaSpawnableComponent::Play(bool bRestart) -> ELiberaRuntimeResult
     }
     if (result == liberafx::Result::Ok) result = host->setCoordinateBasis(coordinates);
     if (result == liberafx::Result::Ok) result = host->setTimeScale(PlayRate);
+    if (result == liberafx::Result::Ok && bHasEffectOriginOverride)
+    {
+        // Before any owner is published, so it fixes O; NotReady: the effect reads no Owner Matrix (O stays zero).
+        const double origin[3]{EffectOriginOverride.X, EffectOriginOverride.Y, EffectOriginOverride.Z};
+        const auto set = host->setOrigin(origin);
+        if (set != liberafx::Result::NotReady) result = set;
+    }
     if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));
     NativeHost.Reset(host.release());
     NativeHost.GetDeleter().Pool=host.get_deleter().pool;

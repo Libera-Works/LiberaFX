@@ -143,7 +143,10 @@ Named Game I/O is available for packages:
   player places its output there itself. get_effect_origin() returns
   [x, y, z, fixed] in Godot coordinates; _test_read_cpu_particles values
   and World Position properties' insides are relative to it (World Position
-  Game I/O values themselves are absolute).
+  Game I/O values themselves are absolute). set_effect_origin(Vector3)
+  before play chooses O instead of the owner's position (effects that read
+  Owner Matrix only); clear_effect_origin() removes it. An unconnected Draw
+  or Emitter Matrix is always the world origin.
 * LiberaEffectPlayer.math_determinism_check() (static) reports whether this
   build reproduces Core's golden math bits (matches, contraction_off).
 * dispatch_signal(node_uuid) dispatches an authored root Signal node by UUID;
