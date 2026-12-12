@@ -21,7 +21,9 @@ auto text(LiberaResult (*copy)(LiberaRenderDescriptionHandle, uint32_t, uint32_t
     LiberaRenderDescriptionHandle handle, uint32_t draw, uint32_t which) -> std::string
 {
     auto size = std::uint64_t{};
-    require(copy(handle, draw, which, nullptr, 0, &size) == (size ? LIBERA_INSUFFICIENT_WORK : LIBERA_OK));
+    // Read the result first: the order the two sides of == are evaluated in is unspecified.
+    const auto first = copy(handle, draw, which, nullptr, 0, &size);
+    require(first == (size ? LIBERA_INSUFFICIENT_WORK : LIBERA_OK));
     auto bytes = std::string(size, '\0');
     if (size) require(copy(handle, draw, which, reinterpret_cast<uint8_t*>(bytes.data()), size, &size) == LIBERA_OK);
     return bytes;
