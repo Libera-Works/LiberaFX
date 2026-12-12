@@ -123,8 +123,8 @@ public static class RenderGraphPresets
                     _ => RenderGraphOrientationLowering.Target
                 };
                 var facing = presetId == TargetLookAt
-                    ? Add(RenderGraphOrientationLowering.FacingKind, -280, 0, ("mode", mode), ("target", point))
-                    : Add(RenderGraphOrientationLowering.FacingKind, -280, 0, ("mode", mode));
+                    ? Add(RenderGraphOrientationLowering.FacingKind, -380, 0, ("mode", mode), ("target", point))
+                    : Add(RenderGraphOrientationLowering.FacingKind, -380, 0, ("mode", mode));
                 var roll = Add(RenderGraphOrientationLowering.RollAxesKind, 0, 0);
                 Wire(facing, "right", roll, "right");
                 Wire(facing, "up", roll, "up");
@@ -135,7 +135,7 @@ public static class RenderGraphPresets
             }
             case DrawMatrixOrientation:
             {
-                var context = nodes.FirstOrDefault(node => node.Kind.Value == RenderGraphSchema.ContextKind) ?? Add(RenderGraphSchema.ContextKind, -280, 160);
+                var context = nodes.FirstOrDefault(node => node.Kind.Value == RenderGraphSchema.ContextKind) ?? Add(RenderGraphSchema.ContextKind, -360, 160);
                 var orient = Add(RenderGraphOrientationLowering.OrientAxesKind, 0, 0);
                 Wire(context, "drawMatrix", orient, "matrix");
                 Wire(Particle(), "orientation", orient, "orientation");
@@ -146,7 +146,7 @@ public static class RenderGraphPresets
             {
                 // A model looks at the target: Z toward it, Y up. Facing (Target) gives the Right and Up of a view
                 // from the target, so X = -Right, Y = Up and Z = X x Y.
-                var facing = Add(RenderGraphOrientationLowering.FacingKind, -280, 0,
+                var facing = Add(RenderGraphOrientationLowering.FacingKind, -380, 0,
                     ("mode", RenderGraphOrientationLowering.Target), ("target", point));
                 var negate = Add("MultiplyVector3", 0, -80, ("b", new double[] { -1, -1, -1 }));
                 var z = Add("CrossVector3", 0, 80);

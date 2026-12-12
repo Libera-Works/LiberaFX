@@ -30,13 +30,19 @@ public partial class GpuWorkspaceView : UserControl
         if (!vm.State.IsFluid)
         {
             AddLocalFieldCard(vm);
-            var emission = new StackPanel { Spacing = 8, Margin = new Thickness(12) };
+            var emission = new StackPanel { Spacing = 6 };
             emission.Children.Add(new TextBlock { Text = resourceText.Get("Emission.Node.ParticleEmission"), FontWeight = FontWeight.SemiBold });
-            emission.Children.Add(new TextBlock { Text = resourceText.Get("Emission.Detail"), TextWrapping = TextWrapping.Wrap, MaxWidth = 640 });
-            emission.Children.Add(Button(resourceText.Get("Cpu.Flow.OpenStage"), () =>
-                this.FindAncestorOfType<GraphEditorView>()?.OpenEmissionWorkspace(vm.Graph, vm.ContainerId)));
-            FlowPanel.Children.Add(new Border { Child = emission, BorderThickness = new Thickness(1),
-                BorderBrush = ThemeSettingsService.EditorBrush("GraphParameter"), CornerRadius = new CornerRadius(6) });
+            var emissionDetail = new TextBlock { Text = resourceText.Get("Emission.Detail"), TextWrapping = TextWrapping.Wrap, MaxWidth = 640 };
+            emissionDetail.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+            emission.Children.Add(emissionDetail);
+            var editEmission = Button(resourceText.Get("Cpu.Flow.OpenStage"), () =>
+                this.FindAncestorOfType<GraphEditorView>()?.OpenEmissionWorkspace(vm.Graph, vm.ContainerId));
+            editEmission.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+            emission.Children.Add(editEmission);
+            var emissionCard = new Border { Child = emission, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+            emissionCard.Classes.Add("flow-card");
+            FlowPanel.Children.Add(emissionCard);
+            if (map.Steps.Count > 0) FlowPanel.Children.Add(MutedArrow());
         }
         if (ParticleAuthoringCapabilities.TrailChainAvailable)
             FlowPanel.Children.Add(new ParticleTopologyEditorView(vm.Graph, vm.ContainerId));
@@ -48,7 +54,7 @@ public partial class GpuWorkspaceView : UserControl
         var topologyShown = false;
         // Renderer cards go under their Target cards after the simulation steps (post-process.md §1.2).
         var particleChild = owner?.ChildGraph;
-        var rendererCards = new List<(string? Slot, Control Card)>();
+        var rendererCards = new List<(string? Slot, int SortOrder, Guid? NodeId, string? FlowId, Border Card)>();
         for (var i = 0; i < map.Steps.Count; i++)
         {
             var step = map.Steps[i];
@@ -57,8 +63,13 @@ public partial class GpuWorkspaceView : UserControl
             if (!topologyShown && flow.Kind == FlowKind.RenderSprite)
             {
                 // #108: the constraint solver runs after Update, before rendering.
-                if (!vm.State.IsFluid) AddConstraintsCard(vm);
+                if (!vm.State.IsFluid)
+                {
+                    if (FlowPanel.Children.Count > 0) FlowPanel.Children.Add(MutedArrow());
+                    AddConstraintsCard(vm);
+                }
                 topologyShown = true;
+                if (FlowPanel.Children.Count > 0) FlowPanel.Children.Add(MutedArrow());
                 var topology = new StackPanel { Spacing = 6 };
                 // The particle's own Topology Graph (Trail / Chain / Radial from this particle).
                 topology.Children.Add(new TextBlock
@@ -97,8 +108,12 @@ public partial class GpuWorkspaceView : UserControl
                     AddTopologyAction(delete);
                 }
                 topology.Children.Add(topologyActions);
-                var topologyCard = FluidCard(topology);
-                topologyCard.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+                var topologyCard = new Border
+                {
+                    Child = topology,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
+                };
+                topologyCard.Classes.Add("flow-card");
                 FlowPanel.Children.Add(topologyCard);
             }
             if (i != 0 && flow.Kind != FlowKind.RenderSprite)
@@ -190,20 +205,6 @@ public partial class GpuWorkspaceView : UserControl
                 openRenderGraph.Tag = flow.Id;
                 openRenderGraph.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
                 panel.Children.Add(openRenderGraph);
-                // Renderer settings (bounds, slot blend, render target, sort order) live on its renderer node in the Inspector.
-                var stepRenderer = vm.State.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer;
-                if (stepRenderer is GpuSpriteRenderer.Sprite or GpuSpriteRenderer.Model or GpuSpriteRenderer.Metaball)
-                {
-                    var flowId = flow.Id;
-                    var inspectRenderer = Button(resourceText.Get("Gpu.ModelInspect"), () =>
-                    {
-                        _selectedRenderFlow = flowId;
-                        _selectedRibbonId = null;
-                        InspectRenderer(vm, flowId);
-                    });
-                    inspectRenderer.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-                    panel.Children.Add(inspectRenderer);
-                }
             }
 
             foreach (var reason in step.UnsupportedReasons)
@@ -217,12 +218,6 @@ public partial class GpuWorkspaceView : UserControl
                 panel.Children.Add(reasonText);
             }
 
-            if (flow.Kind == FlowKind.RenderSprite)
-            {
-                var remove = Button(LocalizationService.Shared.Get("Gpu.Remove"), () => vm.Edit(new() { Action = "flow-remove", NodeId = flow.Id }));
-                remove.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-                panel.Children.Add(remove);
-            }
             var border = new Border
             {
                 Child = panel,
@@ -235,8 +230,11 @@ public partial class GpuWorkspaceView : UserControl
                 border.Classes.Add("selected");
             border.PointerPressed += (_, e) =>
             {
+                if (!e.GetCurrentPoint(border).Properties.IsLeftButtonPressed) return;
                 if (flow.Kind is FlowKind.Spawn or FlowKind.RenderSprite)
                 {
+                    _selectedLocalFields = false;
+                    _selectedConstraints = false;
                     InspectRenderFlow(flow.Id);
                     e.Handled = true;
                 }
@@ -244,12 +242,17 @@ public partial class GpuWorkspaceView : UserControl
                     step.Kernel is { } kernel)
                 {
                     _selection = null;
+                    _selectedLocalFields = false;
                     vm.EnterKernel(kernel.Id);
                     e.Handled = true;
                 }
             };
             if (flow.Kind == FlowKind.RenderSprite)
-                rendererCards.Add((RenderTargets.Slot(GpuRenderGraph.Renderer(particleChild, flow.Id)?.Parameters), border));
+            {
+                var rendererNode = GpuRenderGraph.Renderer(particleChild, flow.Id);
+                var sortOrder = DrawOrder.Order(rendererNode?.Parameters);
+                rendererCards.Add((RenderTargets.Slot(rendererNode?.Parameters), sortOrder, rendererNode?.Id, flow.Id, border));
+            }
             else
                 FlowPanel.Children.Add(border);
         }
@@ -266,7 +269,10 @@ public partial class GpuWorkspaceView : UserControl
             var slot = targets[t];
             if (t == 0 && FlowPanel.Children.Count > 0)
                 FlowPanel.Children.Add(MutedArrow());
-            var children = rendererCards.Where(item => item.Slot == slot).Select(item => item.Card).ToArray();
+            var children = rendererCards.Where(item => item.Slot == slot)
+                .OrderBy(item => item.SortOrder)
+                .Select(item => (item.NodeId, item.FlowId, item.Card))
+                .ToArray();
             AddTargetCard(vm, slot, children, canEditShared);
         }
         if (canEditShared && !vm.State.IsFluid)
@@ -348,10 +354,10 @@ public partial class GpuWorkspaceView : UserControl
     }
 
     // One card per Ribbon renderer: the ◆ topology it draws (none until the user picks one in the Inspector).
-    private List<(string? Slot, Control Card)> RibbonCards(GpuWorkspaceViewModel vm, bool canEdit, int firstNumber)
+    private List<(string? Slot, int SortOrder, Guid? NodeId, string? FlowId, Border Card)> RibbonCards(GpuWorkspaceViewModel vm, bool canEdit, int firstNumber)
     {
         var text = LocalizationService.Shared;
-        var cards = new List<(string? Slot, Control Card)>();
+        var cards = new List<(string? Slot, int SortOrder, Guid? NodeId, string? FlowId, Border Card)>();
         var ribbons = vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.ChildGraph?.Nodes
             .Where(node => CpuParticleSchema.IsRibbonRenderer(node.Kind)).ToArray() ?? [];
         for (var i = 0; i < ribbons.Length; i++)
@@ -366,20 +372,6 @@ public partial class GpuWorkspaceView : UserControl
                 TextWrapping = TextWrapping.Wrap, MaxWidth = 640
             });
             var id = ribbon.Id;
-            var inspect = Button(text.Get("Particle.Ribbon.Select"), () => InspectRibbon(vm, id));
-            inspect.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-            panel.Children.Add(inspect);
-            if (canEdit)
-            {
-                var remove = Button(text.Get("Gpu.Remove"), () =>
-                {
-                    var graph = ParticleGraph(vm);
-                    if (graph.Nodes.FirstOrDefault(node => node.Id == id) is { } node) graph.DeleteNode(node);
-                    BuildFlow();
-                });
-                remove.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-                panel.Children.Add(remove);
-            }
             var border = new Border
             {
                 Child = panel,
@@ -391,13 +383,16 @@ public partial class GpuWorkspaceView : UserControl
                 border.Classes.Add("selected");
             border.PointerPressed += (_, e) =>
             {
+                if (!e.GetCurrentPoint(border).Properties.IsLeftButtonPressed) return;
                 _selectedRibbonId = id;
                 _selectedRenderFlow = null;
+                _selectedLocalFields = false;
+                _selectedConstraints = false;
                 InspectRibbon(vm, id);
                 BuildFlow();
                 e.Handled = true;
             };
-            cards.Add((RenderTargets.Slot(ribbon), border));
+            cards.Add((RenderTargets.Slot(ribbon), DrawOrder.Order(ribbon.Parameters), id, null, border));
         }
         return cards;
     }
@@ -414,24 +409,45 @@ public partial class GpuWorkspaceView : UserControl
         return arrow;
     }
 
-    // A Target card (post-process.md §1.2) enclosing its Renderers and + Add Renderer.
-    private void AddTargetCard(GpuWorkspaceViewModel vm, string? slot, IReadOnlyList<Control> children, bool canEdit)
+    // A Target card (post-process.md §1.2) enclosing its Renderers and + Add Renderer at the bottom.
+    private void AddTargetCard(
+        GpuWorkspaceViewModel vm,
+        string? slot,
+        IReadOnlyList<(Guid? NodeId, string? FlowId, Border Card)> children,
+        bool canEdit)
     {
-        var stage = LiberaFx.Views.Graph.CpuParticleFlowView.TargetStage(LocalizationService.Shared, slot, false, canEdit);
+        var text = LocalizationService.Shared;
+        var stage = LiberaFx.Views.Graph.CpuParticleFlowView.TargetStage(text, slot, false, canEdit);
         var panel = new StackPanel { Spacing = 10 };
         var header = new StackPanel { Spacing = 6 };
         header.Children.Add(new TextBlock { Text = stage.Title, FontSize = 16, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
         var detail = new TextBlock { Text = stage.Detail, TextWrapping = TextWrapping.Wrap, MaxWidth = 640 };
         detail.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
         header.Children.Add(detail);
-        var actions = new WrapPanel { Orientation = Avalonia.Layout.Orientation.Horizontal };
+        panel.Children.Add(header);
+
+        if (children.Count > 0)
+        {
+            var childStack = new StackPanel { Spacing = 8 };
+            for (var i = 0; i < children.Count; i++)
+            {
+                if (i > 0) childStack.Children.Add(MutedArrow());
+                var entry = children[i];
+                var index = i;
+                var card = entry.Card;
+                AttachGpuRendererInteractions(vm, slot, children, index, card, childStack, canEdit);
+                childStack.Children.Add(card);
+            }
+            panel.Children.Add(childStack);
+        }
+
         if (canEdit)
         {
             var add = new Button
             {
                 Name = slot is null ? "AddRendererFramebuffer" : "AddRenderer_" + slot,
                 Content = stage.AddRendererText,
-                Margin = new Thickness(0, 0, 8, 0)
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
             };
             add.Click += (_, _) =>
             {
@@ -445,28 +461,9 @@ public partial class GpuWorkspaceView : UserControl
                 add.Flyout = menu;
                 menu.ShowAt(add);
             };
-            actions.Children.Add(add);
+            panel.Children.Add(add);
         }
-        if (stage.CanRemove)
-        {
-            // Remove target: removes its renderers (render steps and Ribbon Draws), the Framebuffer's included.
-            var remove = new Button
-            {
-                Name = slot is null ? "RemoveTargetFramebuffer" : "RemoveTarget_" + slot,
-                Content = stage.RemoveText,
-                Margin = new Thickness(0, 0, 8, 0)
-            };
-            remove.Click += (_, _) => Run(() => RemoveTarget(vm, slot));
-            actions.Children.Add(remove);
-        }
-        if (actions.Children.Count > 0) header.Children.Add(actions);
-        panel.Children.Add(header);
-        if (children.Count > 0)
-        {
-            var childStack = new StackPanel { Spacing = 8 };
-            foreach (var child in children) childStack.Children.Add(child);
-            panel.Children.Add(childStack);
-        }
+
         var targetBorder = new Border
         {
             Child = panel,
@@ -474,7 +471,139 @@ public partial class GpuWorkspaceView : UserControl
             Tag = stage
         };
         targetBorder.Classes.Add("flow-target-group");
+        if (stage.CanRemove)
+        {
+            var targetMenu = new ContextMenu();
+            var removeTarget = new MenuItem { Header = stage.RemoveText };
+            removeTarget.Click += (_, _) => Run(() => RemoveTarget(vm, slot));
+            targetMenu.Items.Add(removeTarget);
+            targetBorder.ContextMenu = targetMenu;
+        }
         FlowPanel.Children.Add(targetBorder);
+    }
+
+    private void AttachGpuRendererInteractions(
+        GpuWorkspaceViewModel vm,
+        string? slot,
+        IReadOnlyList<(Guid? NodeId, string? FlowId, Border Card)> entries,
+        int index,
+        Border card,
+        StackPanel childStack,
+        bool canEdit)
+    {
+        var entry = entries[index];
+        if (canEdit)
+        {
+            var menu = new ContextMenu();
+            var moveUp = new MenuItem { Header = "Move Up", IsEnabled = index > 0 };
+            moveUp.Click += (_, _) => Run(() => MoveGpuRenderer(vm, slot, entries, index, index - 1));
+            var moveDown = new MenuItem { Header = "Move Down", IsEnabled = index + 1 < entries.Count };
+            moveDown.Click += (_, _) => Run(() => MoveGpuRenderer(vm, slot, entries, index, index + 1));
+            var remove = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.Remove") };
+            remove.Click += (_, _) => Run(() => RemoveGpuRenderer(vm, entry));
+            menu.Items.Add(moveUp);
+            menu.Items.Add(moveDown);
+            menu.Items.Add(new Separator());
+            menu.Items.Add(remove);
+            card.ContextMenu = menu;
+
+            if (entries.Count > 1)
+            {
+                Point? dragOrigin = null;
+                var dragging = false;
+                card.PointerPressed += (_, e) =>
+                {
+                    if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
+                    if (e.Source is Visual v && v.GetSelfAndVisualAncestors().OfType<Button>().Any()) return;
+                    dragOrigin = e.GetPosition(childStack);
+                    dragging = false;
+                };
+                card.PointerMoved += (_, e) =>
+                {
+                    if (dragOrigin is not { } origin) return;
+                    if (!e.GetCurrentPoint(childStack).Properties.IsLeftButtonPressed)
+                    {
+                        dragOrigin = null;
+                        if (dragging) { card.Opacity = 1.0; dragging = false; }
+                        return;
+                    }
+                    var current = e.GetPosition(childStack);
+                    if (!dragging && (Math.Abs(current.X - origin.X) > 6 || Math.Abs(current.Y - origin.Y) > 6))
+                    {
+                        dragging = true;
+                        card.Opacity = 0.55;
+                        e.Pointer.Capture(card);
+                    }
+                };
+                card.PointerReleased += (_, e) =>
+                {
+                    if (!dragging) { dragOrigin = null; return; }
+                    var dropY = e.GetPosition(childStack).Y;
+                    card.Opacity = 1.0;
+                    dragging = false;
+                    dragOrigin = null;
+                    e.Pointer.Capture(null);
+                    var targetIndex = index;
+                    for (var i = 0; i < entries.Count; i++)
+                    {
+                        var bounds = entries[i].Card.Bounds;
+                        if (dropY >= bounds.Top && dropY <= bounds.Bottom) { targetIndex = i; break; }
+                        if (dropY < bounds.Top) { targetIndex = i; break; }
+                        targetIndex = i;
+                    }
+                    if (targetIndex != index)
+                    {
+                        Run(() => MoveGpuRenderer(vm, slot, entries, index, targetIndex));
+                        e.Handled = true;
+                    }
+                };
+                card.PointerCaptureLost += (_, _) =>
+                {
+                    dragOrigin = null;
+                    if (dragging) { card.Opacity = 1.0; dragging = false; }
+                };
+            }
+        }
+    }
+
+    private void RemoveGpuRenderer(GpuWorkspaceViewModel vm, (Guid? NodeId, string? FlowId, Border Card) entry)
+    {
+        if (entry.FlowId is { } flowId)
+        {
+            vm.Edit(new() { Action = "flow-remove", NodeId = flowId });
+            return;
+        }
+        if (entry.NodeId is { } ribbonId)
+        {
+            var graph = ParticleGraph(vm);
+            if (graph.Nodes.FirstOrDefault(node => node.Id == ribbonId) is { } node) graph.DeleteNode(node);
+            BuildFlow();
+        }
+    }
+
+    private void MoveGpuRenderer(
+        GpuWorkspaceViewModel vm,
+        string? slot,
+        IReadOnlyList<(Guid? NodeId, string? FlowId, Border Card)> entries,
+        int fromIndex,
+        int toIndex)
+    {
+        if (fromIndex == toIndex || toIndex < 0 || toIndex >= entries.Count) return;
+        var moving = entries[fromIndex];
+        var target = entries[toIndex];
+        if (moving.FlowId is { } movingFlow && target.FlowId is { } targetFlow)
+        {
+            var targetFlowIndex = vm.State.Program.Flow.FindIndex(f => f.Id == targetFlow);
+            if (targetFlowIndex >= 0)
+                vm.Edit(new() { Action = "flow-move", NodeId = movingFlow, Input = targetFlowIndex });
+        }
+        if (moving.NodeId is { } nodeId)
+        {
+            var graph = ParticleGraph(vm);
+            var group = slot is null ? 0 : (int?)null;
+            graph.MoveDrawOrderEntry(nodeId, slot, group, toIndex);
+        }
+        BuildFlow();
     }
 
     private void RemoveTarget(GpuWorkspaceViewModel vm, string? slot)

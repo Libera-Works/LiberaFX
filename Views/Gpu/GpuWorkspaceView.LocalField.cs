@@ -9,70 +9,110 @@ using LiberaFx.ViewModels.Panels;
 
 namespace LiberaFx.Views.Gpu;
 
-// The GPU particle's Local Field card (top of its Flow): every field visible from the
-// particle's scope — its own scope's, then its ancestors' — with a check box per field
-// output. Checking one adds a field binding (read with Sample Field); unchecking removes it.
+// The GPU particle's Local Field card (top of its Flow): summarizes the bound Local Field slots (up to 4)
+// and World-Field-readable Local Field nodes; clicking it opens the Local Field Inspector to pick slots and parameters.
 public partial class GpuWorkspaceView
 {
     private void AddLocalFieldCard(GpuWorkspaceViewModel vm)
     {
         var text = LocalizationService.Shared;
-        var panel = new StackPanel { Spacing = 6, Margin = new Thickness(12), Name = "LocalFieldCard" };
-        panel.Children.Add(new TextBlock { Text = text.Get("Layers.LocalField"), FontWeight = FontWeight.SemiBold });
-        panel.Children.Add(new TextBlock { Text = text.Get("LocalField.ParticleHint"), TextWrapping = TextWrapping.Wrap, MaxWidth = 640 });
+        var panel = new StackPanel { Spacing = 6 };
         var visible = vm.Graph.VisibleLocalFields(vm.ContainerId);
         var fields = vm.State.Program.Fields ?? [];
-        if (visible.Count == 0)
-            panel.Children.Add(new TextBlock { Text = text.Get("LocalField.NoneVisible"), TextWrapping = TextWrapping.Wrap,
-                Foreground = ThemeSettingsService.EditorBrush("GraphParameter") });
-        var editable = !vm.Graph.IsReadOnly;
-        foreach (var (scope, entry) in visible)
+        const int maxSlots = 4;
+
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        header.Children.Add(new TextBlock { Text = text.Get("Layers.LocalField"), FontWeight = FontWeight.SemiBold });
+        var slotBadge = new TextBlock
         {
-            var node = entry.Node;
-            var outputs = LocalFieldScopes.Outputs(node.Kind);
-            panel.Children.Add(new TextBlock
+            Text = $"{fields.Count} / {maxSlots}"
+        };
+        slotBadge.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+        Grid.SetColumn(slotBadge, 1);
+        header.Children.Add(slotBadge);
+        panel.Children.Add(header);
+
+        if (fields.Count == 0)
+        {
+            var hint = new TextBlock
             {
-                Text = node.Name + " · " + scope.Name, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, 0)
-            });
-            foreach (var output in outputs)
+                Text = visible.Count == 0
+                    ? text.Get("LocalField.NoneVisible")
+                    : text.Get("LocalField.ParticleHint"),
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 640
+            };
+            hint.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+            panel.Children.Add(hint);
+        }
+        else
+        {
+            for (var i = 0; i < fields.Count; i++)
             {
-                var bound = fields.FirstOrDefault(field => field.Provider is { } provider &&
-                    provider.ProducerNodeId == node.Id && provider.OutputId == output.OutputId);
-                var check = new CheckBox
+                var field = fields[i];
+                var providerLabel = DescribeFieldProvider(vm, visible, field);
+                panel.Children.Add(new TextBlock
                 {
-                    Name = $"LocalField_{node.Id:N}_{output.OutputId}",
-                    Content = text.Get("Field.Output." + output.OutputId) + (bound is null ? "" : $"  →  {bound.Name}"),
-                    IsChecked = bound is not null,
-                    IsEnabled = editable
-                };
-                var target = output;
-                var producer = node.Id;
-                check.Click += (_, _) => Run(() =>
-                {
-                    if (bound is not null) vm.Edit(new() { Action = "field-remove", Field = bound });
-                    else vm.Edit(new() { Action = "field-add", Field = FieldProviders.Describe(target, producer, UniqueFieldName(target.OutputId)) });
+                    Name = $"LocalFieldSlotSummary_{i}",
+                    Text = $"Slot {i + 1}: {field.Name}  ←  {providerLabel}",
+                    TextWrapping = TextWrapping.Wrap,
+                    MaxWidth = 640
                 });
-                panel.Children.Add(check);
             }
         }
+
         // #120: Local Field kinds are read by name with the worldField op (the World Field node's GPU form).
         var kindNames = vm.Graph.ReadableFieldNames(vm.ContainerId).Except(vm.Graph.WorldFieldNames(), StringComparer.Ordinal).ToArray();
         if (kindNames.Length > 0)
-            panel.Children.Add(new TextBlock { Name = "LocalFieldKinds", Text = text.Get("LocalField.ParticleKinds", string.Join(", ", kindNames.Select(name => "◇ " + name))),
-                TextWrapping = TextWrapping.Wrap, MaxWidth = 640, Margin = new Thickness(0, 4, 0, 0) });
-        FlowPanel.Children.Add(new Border
         {
-            Child = panel, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 4),
-            BorderBrush = ThemeSettingsService.EditorBrush("GraphParameter"), CornerRadius = new CornerRadius(6)
-        });
-
-        string UniqueFieldName(string outputId)
-        {
-            var stem = outputId.ToLowerInvariant();
-            var taken = fields.Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
-            if (!taken.Contains(stem)) return stem;
-            for (var i = 2; ; i++)
-                if (!taken.Contains(stem + i)) return stem + i;
+            var kindsText = new TextBlock
+            {
+                Name = "LocalFieldKinds",
+                Text = text.Get("LocalField.ParticleKinds", string.Join(", ", kindNames.Select(name => "◇ " + name))),
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 640,
+                Margin = new Thickness(0, 2, 0, 0)
+            };
+            kindsText.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
+            panel.Children.Add(kindsText);
         }
+
+        var card = new Border
+        {
+            Name = "LocalFieldCard",
+            Child = panel,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 4)
+        };
+        card.Classes.Add("flow-card");
+        card.Classes.Add("clickable");
+        if (_selectedLocalFields) card.Classes.Add("selected");
+        card.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
+            _selectedLocalFields = true;
+            _selectedConstraints = false;
+            _selectedRenderFlow = null;
+            _selectedRibbonId = null;
+            _selection = null;
+            BuildInspector();
+            BuildFlow();
+            e.Handled = true;
+        };
+        FlowPanel.Children.Add(card);
+    }
+
+    private static string DescribeFieldProvider(
+        GpuWorkspaceViewModel vm,
+        IReadOnlyList<(LocalFieldScope Scope, LocalFieldEntry Field)> visible,
+        FieldDescriptor field)
+    {
+        if (field.Provider is not { } provider) return "-";
+        var text = LocalizationService.Shared;
+        var outputLabel = text.Get("Field.Output." + provider.OutputId);
+        var match = visible.FirstOrDefault(item => item.Field.Node.Id == provider.ProducerNodeId);
+        return match.Field is not null
+            ? $"{match.Field.Node.Name} · {outputLabel} ({match.Scope.Name})"
+            : outputLabel;
     }
 }

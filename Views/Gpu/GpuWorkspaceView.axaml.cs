@@ -35,6 +35,8 @@ public partial class GpuWorkspaceView : UserControl
     }
     private string? _selection;
     private string? _selectedRenderFlow;
+    private bool _selectedLocalFields;
+    private bool _selectedConstraints;
     private Guid? _selectedRibbonId;
     private string? _wireSource;
     private bool _refreshing;
@@ -119,6 +121,8 @@ public partial class GpuWorkspaceView : UserControl
         {
             if (e.Handled || (e.Source is Visual v && v.GetSelfAndVisualAncestors().OfType<Button>().Any())) return;
             _selectedRenderFlow = null;
+            _selectedLocalFields = false;
+            _selectedConstraints = false;
             _selectedRibbonId = null;
             _selection = null;
             BuildInspector();
@@ -153,7 +157,7 @@ public partial class GpuWorkspaceView : UserControl
         // Only something selected inside the workspace (a kernel node, a card, an open kernel or a
         // fluid) takes over the Inspector; otherwise the ordinary node Inspector stays.
         if (attach && IsVisible && Workspace is { } vm &&
-            (vm.State.IsFluid || vm.Kernel is not null || _selectedRenderFlow is not null || _selection is not null))
+            (vm.State.IsFluid || vm.Kernel is not null || _selectedRenderFlow is not null || _selectedLocalFields || _selectedConstraints || _selection is not null))
         {
             _inspectorProvider.ActiveGpuContainerId = vm.ContainerId;
             _inspectorProvider.ActiveGpuInspector = GpuInspectorHost;
@@ -190,6 +194,8 @@ public partial class GpuWorkspaceView : UserControl
     {
         DisposeWorkspace();
         _selectedRenderFlow = null;
+        _selectedLocalFields = false;
+        _selectedConstraints = false;
         Workspace = new(graph, container);
         Workspace.Refreshed += OnRefreshed;
         Workspace.LayoutChanged += OnLayoutChanged;

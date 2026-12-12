@@ -142,6 +142,7 @@ public sealed class NodeCatalogViewModel : Tool
         var projectName = definitions?.ProjectName ?? string.Empty;
         return (definitions?.AvailableDefinitions ?? GraphNodeDefinition.AuthoringCore)
             .Where(definition => !GraphPolymorphism.IsHiddenVariant(definition.Kind) &&
+                                 definition.Kind != TopologyLayer.DrawKind &&
                                  !IsConsolidatedCpuAttributeNode(definition.Kind))
             .Select(definition =>
             {

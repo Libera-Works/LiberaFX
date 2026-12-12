@@ -312,10 +312,6 @@ public sealed class ParameterEditorHost : ContentControl
                     AutomationProperties.SetName(box, component);
                     box.Bind(ToolTip.TipProperty, new Binding(component));
                 }
-                else
-                {
-                    box.MinWidth = 35;
-                }
                 var accentColor = component switch
                 {
                     "X" => Color.Parse("#e05252"),
@@ -633,6 +629,7 @@ public sealed class ParameterEditorHost : ContentControl
             CornerRadius = new CornerRadius(2),
             VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center
         };
+        box.Resources["TextControlThemeMinWidth"] = 0.0;
         box.Bind(TextBox.TextProperty, new Binding(property)
         {
             Mode = BindingMode.TwoWay,

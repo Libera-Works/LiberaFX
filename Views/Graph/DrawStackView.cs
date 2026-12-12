@@ -182,18 +182,33 @@ public sealed class DrawStackView : UserControl
         name.KeyDown += (_, e) => { if (e.Key == Key.Enter) { _editingGroupHeader = false; CommitName(); QueueRefresh(); e.Handled = true; } };
         row.Children.Add(name);
         row.Children.Add(new TextBlock { Text = text.Get("DrawOrder.GlobalOrder"), VerticalAlignment = VerticalAlignment.Center });
-        var order = new NumericUpDown
+        var order = new TextBox
         {
-            Name = "SortGroupOrder_" + key, Value = group.GlobalOrder, Minimum = DrawOrder.MinimumGlobalOrder,
-            Maximum = DrawOrder.MaximumGlobalOrder, Increment = 1, FormatString = "0", Width = 120, IsEnabled = editable
+            Name = "SortGroupOrder_" + key,
+            Text = group.GlobalOrder.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Width = 72,
+            MinHeight = 26,
+            Padding = new Thickness(6, 3),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            IsEnabled = editable
         };
         ToolTip.SetTip(order, text.Get("DrawOrder.GlobalOrderTip"));
-        order.GotFocus += (_, _) => _editingGroupHeader = true;
-        order.ValueChanged += (_, e) =>
+        void CommitGlobalOrder()
         {
-            if (e.NewValue is { } value && (int)value != group.GlobalOrder) graph.SetSortGroupGlobalOrder(scope.GroupId, index, (int)value);
-        };
-        order.LostFocus += (_, _) => { _editingGroupHeader = false; QueueRefresh(); };
+            if (int.TryParse(order.Text, out var parsed))
+            {
+                var clamped = Math.Clamp(parsed, DrawOrder.MinimumGlobalOrder, DrawOrder.MaximumGlobalOrder);
+                order.Text = clamped.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (clamped != group.GlobalOrder) graph.SetSortGroupGlobalOrder(scope.GroupId, index, clamped);
+            }
+            else
+            {
+                order.Text = group.GlobalOrder.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+        }
+        order.GotFocus += (_, _) => _editingGroupHeader = true;
+        order.LostFocus += (_, _) => { _editingGroupHeader = false; CommitGlobalOrder(); QueueRefresh(); };
+        order.KeyDown += (_, e) => { if (e.Key == Key.Enter) { _editingGroupHeader = false; CommitGlobalOrder(); QueueRefresh(); e.Handled = true; } };
         row.Children.Add(order);
         var remove = new IconButton
         {
@@ -293,9 +308,9 @@ public sealed class DrawStackView : UserControl
         card.PointerMoved += (_, e) => DragMoved(graph, e.GetPosition(this));
         card.PointerReleased += (_, e) =>
         {
-            e.Pointer.Capture(null);
             e.Handled = true;
             DragReleased(graph, e.GetPosition(this));
+            e.Pointer.Capture(null);
         };
         card.PointerCaptureLost += (_, _) => { if (_drag?.Card == card) CancelDrag(); };
         return card;

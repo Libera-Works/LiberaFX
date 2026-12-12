@@ -7,11 +7,12 @@
              x:DataType="vmAssets:ProjectResourcesViewModel">
     <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="12" RowSpacing="10">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-            <ComboBox SelectedIndex="{Binding SourceIndex}" MinWidth="180">
+            <ComboBox SelectedIndex="{Binding SourceIndex}" MinWidth="180" Height="28" MinHeight="28" VerticalAlignment="Center">
                 <ComboBoxItem Content="{DynamicResource Text.Resources.Groups}" />
                 <ComboBoxItem Content="{DynamicResource Text.Resources.Local}" />
             </ComboBox>
             <TextBox Grid.Column="1" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
+                     Height="28" MinHeight="28" Padding="8,3" VerticalAlignment="Center" VerticalContentAlignment="Center"
                      PlaceholderText="{DynamicResource Text.Asset.SearchHint}"
                      AutomationProperties.Name="{DynamicResource Text.Asset.Search}" />
             <viewsControls:IconButton Grid.Column="2" Classes="editor-tool" Icon="Refresh" Command="{Binding RefreshCommand}"

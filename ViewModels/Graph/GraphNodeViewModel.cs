@@ -227,9 +227,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             {
                 inlineMin = Math.Max(inlineMin, p.Type switch
                 {
-                    "vector4" => 320,
-                    "vector3" => 250,
-                    "vector2" => 185,
+                    "vector4" => 340,
+                    "vector3" => 260,
+                    "vector2" => 190,
                     _ => 0
                 });
             }
@@ -238,16 +238,23 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 if (item.Parameter is { HasConnection: false } p)
                     inlineMin = Math.Max(inlineMin, p.Type switch
                     {
-                        "vector4" => 340,
-                        "vector3" => 270,
-                        "vector2" => 205,
+                        "vector4" => 360,
+                        "vector3" => 280,
+                        "vector2" => 210,
                         _ => 0
                     });
             }
+            var inlineWithOutputs = inlineMin > 0 && right > 0 ? inlineMin + right + 20 : inlineMin;
+            var headerButtonsWidth =
+                (HasInlineWorkspace ? 58.0 : 0.0) +
+                (IsVisibilityToggleable ? 56.0 : 0.0) +
+                (HasExpandableParameters ? 30.0 : 0.0) +
+                (HasAdvanced ? 76.0 : 0.0);
+            var headerMinWidth = 16.0 + Math.Clamp(DisplayName.Length * 7.8 + 12.0, 64.0, 180.0) + headerButtonsWidth;
             var minWidth = Math.Max(
                 !HasConstantEditor && VisibleInputPortItems.Any(item => item.Parameter is not null) ? 280.0 : NodeWidth,
-                inlineMin);
-            return Math.Clamp(Math.Ceiling(Math.Max(needed, inlineMin)), minWidth, 620);
+                Math.Max(inlineWithOutputs, headerMinWidth));
+            return Math.Clamp(Math.Ceiling(Math.Max(needed, inlineWithOutputs)), minWidth, 620);
         }
     }
 
@@ -412,7 +419,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                     while (end < ports.Count && !ports[end].HasGroupHeader &&
                            string.Equals(split[end].Prefix, prefix, StringComparison.Ordinal))
                         end++;
-                    if (end - index >= 2)
+                    if (end - index >= 1)
                     {
                         for (var j = index; j < end; j++)
                         {
@@ -434,11 +441,22 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     private static (string? Prefix, string Label) SplitCategory(string name)
     {
         var colon = name.IndexOf(": ", StringComparison.Ordinal);
-        if (colon > 0) return (name[..colon], name[(colon + 2)..]);
+        if (colon > 0) return (CleanDuplicateParenthesis(name[..colon]), name[(colon + 2)..]);
         var fullColon = name.IndexOf('：');
         if (fullColon > 0 && fullColon + 1 < name.Length)
-            return (name[..fullColon], name[(fullColon + 1)..].TrimStart());
+            return (CleanDuplicateParenthesis(name[..fullColon]), name[(fullColon + 1)..].TrimStart());
         return (null, name);
+    }
+
+    private static string CleanDuplicateParenthesis(string prefix)
+    {
+        if (prefix.EndsWith(')') && prefix.LastIndexOf(" (", StringComparison.Ordinal) is var open and > 0)
+        {
+            var outer = prefix[..open];
+            var inner = prefix[(open + 2)..^1];
+            if (string.Equals(outer, inner, StringComparison.Ordinal)) return outer;
+        }
+        return prefix;
     }
 
     public IReadOnlyList<GraphOutputPortDefinition> VisibleOutputPorts => OutputPorts.Where(port =>

@@ -345,7 +345,18 @@ public sealed partial class LayerFlowView : UserControl
         var volume = GpuParticleEditorService.IsFluid3D(field.Node.Kind);
         var flowMap = FlowMapFieldSchema.Is(field.Node.Kind);
         var body = new StackPanel { Spacing = 4 };
-        body.Children.Add(new TextBlock { Text = field.Node.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        var nameBox = new TextBox
+        {
+            Text = field.Node.Name,
+            FontWeight = FontWeight.SemiBold,
+            IsReadOnly = graph.IsReadOnly,
+            Padding = new Thickness(6, 2),
+            MinHeight = 24
+        };
+        void CommitName() => graph.RenameScopeNode(field.Node.Id, nameBox.Text ?? "");
+        nameBox.LostFocus += (_, _) => CommitName();
+        nameBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { CommitName(); e.Handled = true; } };
+        body.Children.Add(nameBox);
         body.Children.Add(new TextBlock
         {
             Text = text.Get(flowMap ? "LocalField.FlowMap" : volume ? "LocalField.Fluid3D" : "LocalField.Fluid2D"),

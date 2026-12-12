@@ -35,59 +35,66 @@
                     PointerMoved="OnHeaderPointerMoved"
                     PointerReleased="OnHeaderPointerReleased"
                     PointerCaptureLost="OnHeaderPointerCaptureLost">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="4,0,0,0"
-                                VerticalAlignment="Center" IsVisible="{Binding HasInlineWorkspace}">
-                        <viewsControls:IconButton MinWidth="26" MinHeight="26" Width="26" Height="26" Padding="0" Icon="Group" Click="OnToggleInlineClick"
-                                          ToolTip.Tip="{DynamicResource Text.Inline.Toggle}"
-                                          AutomationProperties.Name="{DynamicResource Text.Inline.Toggle}" />
-                        <viewsControls:IconButton MinWidth="26" MinHeight="26" Width="26" Height="26" Padding="0" Icon="Frame" Click="OnMaximizeInlineClick"
-                                          ToolTip.Tip="{DynamicResource Text.Inline.Maximize}"
-                                          AutomationProperties.Name="{DynamicResource Text.Inline.Maximize}" />
-                    </StackPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="4,0,0,0"
-                                VerticalAlignment="Center" IsVisible="{Binding IsVisibilityToggleable}">
-                        <ToggleButton Width="24" Height="24" Padding="2"
-                                      IsChecked="{Binding IsPreviewSolo, Mode=TwoWay}"
-                                      ToolTip.Tip="{DynamicResource Text.Preview.Solo}"
-                                      AutomationProperties.Name="{DynamicResource Text.Preview.Solo}">
-                            <viewsControls:EditorIconView Icon="Solo" Width="14" Height="14" Stretch="Uniform" />
+                <StackPanel Spacing="3">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="6,0,0,0"
+                                    VerticalAlignment="Center" IsVisible="{Binding HasInlineWorkspace}">
+                            <viewsControls:IconButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Icon="Group" Click="OnToggleInlineClick"
+                                              ToolTip.Tip="{DynamicResource Text.Inline.Toggle}"
+                                              AutomationProperties.Name="{DynamicResource Text.Inline.Toggle}" />
+                            <viewsControls:IconButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Icon="Frame" Click="OnMaximizeInlineClick"
+                                              ToolTip.Tip="{DynamicResource Text.Inline.Maximize}"
+                                              AutomationProperties.Name="{DynamicResource Text.Inline.Maximize}" />
+                        </StackPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="6,0,0,0"
+                                    VerticalAlignment="Center" IsVisible="{Binding IsVisibilityToggleable}">
+                            <ToggleButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0"
+                                          VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                          IsChecked="{Binding IsPreviewSolo, Mode=TwoWay}"
+                                          ToolTip.Tip="{DynamicResource Text.Preview.Solo}"
+                                          AutomationProperties.Name="{DynamicResource Text.Preview.Solo}">
+                                <viewsControls:EditorIconView Icon="Solo" Width="14" Height="14" Stretch="Uniform" />
+                            </ToggleButton>
+                            <ToggleButton MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0"
+                                          VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                          IsChecked="{Binding IsPreviewMuted, Mode=TwoWay}"
+                                          ToolTip.Tip="{DynamicResource Text.Preview.Mute}"
+                                          AutomationProperties.Name="{DynamicResource Text.Preview.Mute}">
+                                <viewsControls:EditorIconView Icon="Mute" Width="14" Height="14" Stretch="Uniform" />
+                            </ToggleButton>
+                        </StackPanel>
+                        <ToggleButton x:Name="DetailsToggle" DockPanel.Dock="Right"
+                                      MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Margin="6,0,0,0"
+                                      VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                      IsVisible="{Binding HasExpandableParameters}"
+                                      IsChecked="{Binding IsDetailsExpanded, Mode=TwoWay}"
+                                      ToolTip.Tip="{DynamicResource Text.Panels.ShowHideNodeParameters}"
+                                      AutomationProperties.Name="{DynamicResource Text.Panels.ShowHideNodeParameters}">
+                            <Grid>
+                                <TextBlock Text="▸" IsVisible="{Binding !IsDetailsExpanded}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <TextBlock Text="▾" IsVisible="{Binding IsDetailsExpanded}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
                         </ToggleButton>
-                        <ToggleButton Width="24" Height="24" Padding="2"
-                                      IsChecked="{Binding IsPreviewMuted, Mode=TwoWay}"
-                                      ToolTip.Tip="{DynamicResource Text.Preview.Mute}"
-                                      AutomationProperties.Name="{DynamicResource Text.Preview.Mute}">
-                            <viewsControls:EditorIconView Icon="Mute" Width="14" Height="14" Stretch="Uniform" />
-                        </ToggleButton>
-                    </StackPanel>
-                    <ToggleButton x:Name="DetailsToggle" DockPanel.Dock="Right"
-                                  Width="26" Height="26" Padding="0" Margin="4,0,0,0" VerticalAlignment="Center"
-                                  IsVisible="{Binding HasExpandableParameters}"
-                                  IsChecked="{Binding IsDetailsExpanded, Mode=TwoWay}"
-                                  ToolTip.Tip="{DynamicResource Text.Panels.ShowHideNodeParameters}"
-                                  AutomationProperties.Name="{DynamicResource Text.Panels.ShowHideNodeParameters}">
-                        <Grid>
-                            <TextBlock Text="▸" IsVisible="{Binding !IsDetailsExpanded}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <TextBlock Text="▾" IsVisible="{Binding IsDetailsExpanded}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Grid>
-                    </ToggleButton>
-                    <ToggleButton x:Name="AdvancedToggle" DockPanel.Dock="Right" IsVisible="{Binding HasAdvanced}"
-                                  IsChecked="{Binding IsAdvancedExpanded, Mode=TwoWay}"
-                                  Content="{DynamicResource Text.Panels.Advanced}"
-                                  ToolTip.Tip="{Binding AdvancedSummary}"
-                                  AutomationProperties.Name="{DynamicResource Text.Panels.Advanced}"
-                                  AutomationProperties.HelpText="{Binding AdvancedSummary}" />
-                    <StackPanel>
+                        <ToggleButton x:Name="AdvancedToggle" DockPanel.Dock="Right" IsVisible="{Binding HasAdvanced}"
+                                      MinHeight="24" Height="24" Padding="8,0" Margin="6,0,0,0"
+                                      VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                      FontSize="{DynamicResource EditorSmallFontSize}"
+                                      IsChecked="{Binding IsAdvancedExpanded, Mode=TwoWay}"
+                                      Content="{DynamicResource Text.Panels.Advanced}"
+                                      ToolTip.Tip="{Binding AdvancedSummary}"
+                                      AutomationProperties.Name="{DynamicResource Text.Panels.Advanced}"
+                                      AutomationProperties.HelpText="{Binding AdvancedSummary}" />
                         <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayName}"
                                    Foreground="{DynamicResource EffectForegroundBrush}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding AdvancedSummary}" IsVisible="{Binding HasAdvanced}"
-                                   TextWrapping="Wrap" FontSize="{DynamicResource EditorTinyFontSize}"
-                                   Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                    </StackPanel>
-                </DockPanel>
+                    </DockPanel>
+                    <TextBlock Text="{Binding AdvancedSummary}" IsVisible="{Binding HasAdvanced}"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AdvancedSummary}"
+                               FontSize="{DynamicResource EditorTinyFontSize}"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </StackPanel>
             </Border>
             <StackPanel x:Name="LifecycleSummaryPanel" Grid.Row="1" Margin="8,4,8,2" Spacing="2"
                         IsVisible="{Binding IsLifecycleNode}"
@@ -125,7 +132,7 @@
             <Grid Grid.Row="2"
                   Margin="8"
                   IsVisible="{Binding HasPorts}"
-                  ColumnDefinitions="*,12,*">
+                  ColumnDefinitions="*,12,Auto">
                 <StackPanel Orientation="Horizontal"
                             Spacing="4"
                             IsVisible="{Binding HasVisibleLegacyInput}"

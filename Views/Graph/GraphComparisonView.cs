@@ -157,8 +157,17 @@ internal sealed class GraphComparisonView : UserControl
             {
                 var kind = _changes.GetValueOrDefault(node.Id);
                 var position = Position(node);
-                context.DrawRectangle(null, new Pen(kind == GraphDiffKind.Unchanged ? foreground : accent,
-                    kind == GraphDiffKind.Unchanged ? 1 : 3), new Rect(position, new Size(140 * scale, 44 * scale)));
+                var rect = new Rect(position, new Size(140 * scale, 44 * scale));
+                var diffColor = kind switch
+                {
+                    GraphDiffKind.Added => Color.FromRgb(0x4e, 0xc9, 0x70),
+                    GraphDiffKind.Removed => Color.FromRgb(0xef, 0x5b, 0x5b),
+                    GraphDiffKind.Modified => Color.FromRgb(0xa8, 0x7f, 0xf3),
+                    _ => (Color?)null
+                };
+                var fill = diffColor is { } dc ? new SolidColorBrush(dc, 0.16) : null;
+                var border = diffColor is { } bc ? new SolidColorBrush(bc) : foreground;
+                context.DrawRectangle(fill, new Pen(border, kind == GraphDiffKind.Unchanged ? 1 : 3), rect);
                 var marker = kind switch { GraphDiffKind.Added => "+ ", GraphDiffKind.Removed => "- ", GraphDiffKind.Modified => "~ ", _ => "" };
                 var label = new FormattedText(marker + node.Name, System.Globalization.CultureInfo.CurrentUICulture,
                     FlowDirection.LeftToRight, Typeface.Default, Math.Max(7, 11 * scale), foreground)

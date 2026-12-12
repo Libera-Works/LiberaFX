@@ -1,7 +1,10 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
@@ -23,12 +26,18 @@ public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title
     public bool CanAddRenderer { get; init; } = true;
     public IReadOnlyList<CpuParticleFlowStage>? Children { get; init; }
     public string AddRendererText { get; init; } = "";
+    public int SiblingIndex { get; init; }
+    public int SiblingCount { get; init; }
 }
 
 public partial class CpuParticleFlowView : UserControl
 {
     private GraphWorkspaceViewModel? _graph;
     private bool _attached;
+    private Border? _dragCard;
+    private CpuParticleFlowStage? _dragStage;
+    private Point? _dragStart;
+    private bool _isDragging;
 
     public CpuParticleFlowView()
     {
@@ -135,8 +144,16 @@ public partial class CpuParticleFlowView : UserControl
         if (targets.Count == 0) items.Add(new(null, text.Get("RenderTarget.Flow.Empty"), "", "", !direct || items.Count > 0, false));
         foreach (var slot in targets)
         {
-            var children = draws.Where(draw => RenderTargets.Slot(draw.Parameters) == slot)
-                .Select(draw => DrawStage(draw, number[draw])).ToArray();
+            var slotDraws = draws.Where(draw => RenderTargets.Slot(draw.Parameters) == slot)
+                .OrderBy(draw => DrawOrder.Order(draw.Parameters))
+                .ToArray();
+            var children = slotDraws
+                .Select((draw, idx) => DrawStage(draw, number[draw], idx > 0) with
+                {
+                    TargetSlot = slot,
+                    SiblingIndex = idx,
+                    SiblingCount = slotDraws.Length
+                }).ToArray();
             var target = TargetStage(text, slot, !direct && items.Count > 0, !graph.IsReadOnly) with
             {
                 CanAddRenderer = !graph.IsReadOnly,
@@ -150,13 +167,13 @@ public partial class CpuParticleFlowView : UserControl
         CpuParticleFlowStage Stage(GraphNodeViewModel? node, string title, string detail, string action, bool hasPredecessor) =>
             new(node, title, detail, action, hasPredecessor, node is not null && ReferenceEquals(node, graph.SelectedNode));
 
-        CpuParticleFlowStage DrawStage(GraphNodeViewModel draw, int index)
+        CpuParticleFlowStage DrawStage(GraphNodeViewModel draw, int index, bool hasPredecessor)
         {
             if (CpuParticleSchema.IsRibbonRenderer(draw.Definition.Kind) && direct)
             {
                 // A Direct Draw Ribbon card: the point list on its Points pin, placed by its Render Graph.
                 return new(draw, $"{index}. {draw.Name}", text.Get("DirectDraw.Ribbon.Detail"),
-                    text.Get("Cpu.RenderGraph.Open"), false, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
+                    text.Get("Cpu.RenderGraph.Open"), hasPredecessor, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
                     CanRemove: !graph.IsReadOnly, RemoveText: text.Get("Cpu.Flow.RemoveRenderer"));
             }
             if (CpuParticleSchema.IsRibbonRenderer(draw.Definition.Kind))
@@ -166,13 +183,13 @@ public partial class CpuParticleFlowView : UserControl
                 var name = draw.Parameters?.FirstOrDefault(p => p.Id == TopologyLayer.DrawParameter)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value ? value.GetString() : null;
                 return new(draw, $"{index}. {draw.Name}",
                     string.IsNullOrEmpty(name) ? text.Get("Particle.Ribbon.NoTopology") : text.Get("Particle.Ribbon.Draws", "◆ " + name),
-                    text.Get("Cpu.RenderGraph.Open"), false, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
+                    text.Get("Cpu.RenderGraph.Open"), hasPredecessor, ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
                     CanRemove: !graph.IsReadOnly, RemoveText: text.Get("Cpu.Flow.RemoveRenderer"));
             }
             var detail = string.IsNullOrEmpty(draw.CpuSpriteDrawSummary)
                 ? text.Get("Cpu.Flow.DrawDetail")
                 : $"{draw.CpuSpriteDrawSummary} — {text.Get("Cpu.Flow.DrawDetail")}";
-            return new(draw, $"{index}. {draw.Name}", detail, text.Get("Cpu.RenderGraph.Open"), false,
+            return new(draw, $"{index}. {draw.Name}", detail, text.Get("Cpu.RenderGraph.Open"), hasPredecessor,
                 ReferenceEquals(draw, graph.SelectedNode), IsDraw: true,
                 CanRemove: !graph.IsReadOnly, RemoveText: text.Get("Cpu.Flow.RemoveRenderer"));
         }
@@ -217,13 +234,124 @@ public partial class CpuParticleFlowView : UserControl
     private void OnStageCardPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
     {
         if (_graph is not { } graph ||
-            sender is not Border { DataContext: CpuParticleFlowStage stage })
+            sender is not Border { DataContext: CpuParticleFlowStage stage } card)
             return;
         if (stage.Node is { } node && graph.Nodes.Contains(node))
         {
             graph.SelectNode(node);
+            if (e.GetCurrentPoint(card).Properties.IsLeftButtonPressed &&
+                stage.IsDraw && !graph.IsReadOnly && stage.SiblingCount > 1 &&
+                e.Source is Visual v && !v.GetSelfAndVisualAncestors().OfType<Button>().Any() &&
+                card.FindAncestorOfType<ItemsControl>() is { } list)
+            {
+                _dragCard = card;
+                _dragStage = stage;
+                _dragStart = e.GetPosition(list);
+                _isDragging = false;
+            }
             e.Handled = true;
         }
+    }
+
+    private void OnStageCardPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_dragCard is not { } card || _dragStart is not { } start || card.FindAncestorOfType<ItemsControl>() is not { } list)
+            return;
+        if (!e.GetCurrentPoint(list).Properties.IsLeftButtonPressed)
+        {
+            ClearDragState();
+            return;
+        }
+        var current = e.GetPosition(list);
+        if (!_isDragging && (Math.Abs(current.X - start.X) > 6 || Math.Abs(current.Y - start.Y) > 6))
+        {
+            _isDragging = true;
+            card.Opacity = 0.55;
+            e.Pointer.Capture(card);
+        }
+    }
+
+    private void OnStageCardPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_isDragging || _dragCard is not { } card || _dragStage is not { Node: { } draw } stage ||
+            _graph is not { IsReadOnly: false } graph || card.FindAncestorOfType<ItemsControl>() is not { } list)
+        {
+            ClearDragState();
+            return;
+        }
+        var dropY = e.GetPosition(list).Y;
+        var cards = list.GetVisualDescendants().OfType<Border>()
+            .Where(b => b.Classes.Contains("cpu-flow-stage") && b.DataContext is CpuParticleFlowStage { IsDraw: true })
+            .ToArray();
+        var targetIndex = stage.SiblingIndex;
+        for (var i = 0; i < cards.Length; i++)
+        {
+            var topLeft = cards[i].TranslatePoint(new Point(0, 0), list);
+            if (topLeft is not { } tl) continue;
+            var top = tl.Y;
+            var bottom = top + cards[i].Bounds.Height;
+            if (dropY >= top && dropY <= bottom) { targetIndex = i; break; }
+            if (dropY < top) { targetIndex = i; break; }
+            targetIndex = i;
+        }
+        ClearDragState();
+        e.Pointer.Capture(null);
+        if (targetIndex != stage.SiblingIndex)
+        {
+            MoveCpuRenderer(graph, draw, stage.TargetSlot, targetIndex);
+            e.Handled = true;
+        }
+    }
+
+    private void ClearDragState()
+    {
+        if (_dragCard is not null) _dragCard.Opacity = 1.0;
+        _dragCard = null;
+        _dragStage = null;
+        _dragStart = null;
+        _isDragging = false;
+    }
+
+    private void OnStageContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph ||
+            sender is not Control { DataContext: CpuParticleFlowStage stage } target)
+            return;
+        var menu = new ContextMenu();
+        if (stage.IsTarget && stage.CanRemove)
+        {
+            var removeTarget = new MenuItem { Header = stage.RemoveText };
+            removeTarget.Click += (_, _) =>
+            {
+                var renderers = graph.Nodes.Where(node => (CpuParticleSchema.IsRenderer(node.Definition.Kind) ||
+                    CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind)) && RenderTargets.Slot(node.Parameters) == stage.TargetSlot).ToArray();
+                graph.RunAuthoringAction(() => { foreach (var renderer in renderers) RemoveRenderer(graph, renderer); });
+            };
+            menu.Items.Add(removeTarget);
+        }
+        else if (stage.IsDraw && stage.Node is { } draw && graph.Nodes.Contains(draw))
+        {
+            var moveUp = new MenuItem { Header = "Move Up", IsEnabled = stage.SiblingIndex > 0 };
+            moveUp.Click += (_, _) => MoveCpuRenderer(graph, draw, stage.TargetSlot, stage.SiblingIndex - 1);
+            var moveDown = new MenuItem { Header = "Move Down", IsEnabled = stage.SiblingIndex + 1 < stage.SiblingCount };
+            moveDown.Click += (_, _) => MoveCpuRenderer(graph, draw, stage.TargetSlot, stage.SiblingIndex + 1);
+            var remove = new MenuItem { Header = stage.RemoveText, IsEnabled = stage.CanRemove };
+            remove.Click += (_, _) => graph.RunAuthoringAction(() => RemoveRenderer(graph, draw));
+            menu.Items.Add(moveUp);
+            menu.Items.Add(moveDown);
+            menu.Items.Add(new Separator());
+            menu.Items.Add(remove);
+        }
+        if (menu.Items.Count == 0) return;
+        target.ContextMenu = menu;
+        menu.Open(target);
+        e.Handled = true;
+    }
+
+    private static void MoveCpuRenderer(GraphWorkspaceViewModel graph, GraphNodeViewModel draw, string? slot, int targetIndex)
+    {
+        var group = slot is null ? 0 : (int?)null;
+        graph.MoveDrawOrderEntry(draw.Id, slot, group, targetIndex);
     }
 
     private void OnStageClick(object? sender, RoutedEventArgs e)
@@ -376,26 +504,6 @@ public partial class CpuParticleFlowView : UserControl
             graph.TryConnectNodes(inputNode, draw, out _, targetPortId: port.Id, sourcePortId: "value");
             offsetY += 80;
         }
-    }
-
-    private void OnRemoveRendererClick(object? sender, RoutedEventArgs e)
-    {
-        if (_graph is not { IsCpuParticleOverview: true, IsReadOnly: false } graph) return;
-        // Remove target: a Target exists while it holds renderers, so removing it removes them (any Target,
-        // the Framebuffer included; a place without renderers draws nothing).
-        if (sender is Button { DataContext: CpuParticleFlowStage { IsTarget: true, CanRemove: true } target })
-        {
-            var renderers = graph.Nodes.Where(node => (CpuParticleSchema.IsRenderer(node.Definition.Kind) ||
-                CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind)) && RenderTargets.Slot(node.Parameters) == target.TargetSlot).ToArray();
-            graph.RunAuthoringAction(() => { foreach (var renderer in renderers) RemoveRenderer(graph, renderer); });
-            return;
-        }
-        if (sender is not Button { DataContext: CpuParticleFlowStage { Node: { } draw, CanRemove: true } } ||
-            !graph.Nodes.Contains(draw))
-        {
-            return;
-        }
-        graph.RunAuthoringAction(() => RemoveRenderer(graph, draw));
     }
 
     private static void RemoveRenderer(GraphWorkspaceViewModel graph, GraphNodeViewModel draw)

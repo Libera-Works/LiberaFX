@@ -226,6 +226,7 @@ public partial class GraphEditorView : UserControl
         var allowedKinds = workspace?.CreatableNodeKinds();
         var definitions = (workspace?.AvailableNodeDefinitions ?? GraphNodeDefinition.Core)
             .Where(definition => !GraphPolymorphism.IsHiddenVariant(definition.Kind) &&
+                                 definition.Kind != TopologyLayer.DrawKind &&
                                  (allowedKinds is null || allowedKinds.Contains(definition.Kind)));
         if (_pendingSearchConnection is { } pending && workspace is not null)
         {

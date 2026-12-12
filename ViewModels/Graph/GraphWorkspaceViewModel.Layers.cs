@@ -459,6 +459,19 @@ public sealed partial class GraphWorkspaceViewModel
         ExecuteEdit(new ReplaceGraphSnapshotCommand(_document, before, after, $"Edit {node.Name}: tags"));
     }
 
+    // Renames a node inside any scope graph without leaving the active view (used for Local Field scope cards).
+    public void RenameScopeNode(Guid nodeId, string name)
+    {
+        if (!ReferenceEquals(_document, this)) { _document.RenameScopeNode(nodeId, name); return; }
+        if (IsReadOnly) return;
+        var trimmed = name.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return;
+        var before = _document.CreateSnapshot();
+        var after = MapNode(before, nodeId, item => item with { Name = trimmed });
+        if (GraphSnapshot.ContentEquals(before, after)) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(_document, before, after, $"Rename {trimmed}"));
+    }
+
     private static GraphSnapshot MapNode(GraphSnapshot scope, Guid id, Func<GraphNodeSnapshot, GraphNodeSnapshot> map) => scope with
     {
         Nodes = scope.Nodes.Select(node => node.Id == id ? map(node)

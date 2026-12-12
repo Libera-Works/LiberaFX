@@ -80,10 +80,22 @@ public partial class EffectOverviewView : UserControl
         Services.Compilation.PointSetTable.EngineSplineKind or Services.Compilation.PointSetTable.ExternalPointsKind or
         Services.Compilation.PointSetTable.ParticlesKind or Services.Compilation.PointSetTable.TopologyKind;
 
+    private void OpenLocalField()
+    {
+        if (_graph is null) return;
+        _graph.RunAuthoringAction(() =>
+        {
+            if (_graph.LocalFieldScopeTree().Children.Count == 0)
+                _graph.EnterLocalFieldGraph([]);
+            else
+                _graph.ShowLocalFieldOverview();
+        });
+    }
+
     private void OnEditGraphClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control { Tag: string tag } || _graph is null) return;
-        if (tag == "LocalField") { _graph.RunAuthoringAction(_graph.ShowLocalFieldOverview); return; }
+        if (tag == "LocalField") { OpenLocalField(); return; }
         if (tag == "DrawOrder") { _graph.RunAuthoringAction(_graph.ShowDrawOrderOverview); return; }
         if (Enum.TryParse<GraphLayer>(tag, out var layer)) _graph.RunAuthoringAction(() => _graph.EnterLayer(layer));
     }
@@ -93,7 +105,7 @@ public partial class EffectOverviewView : UserControl
     {
         e.Handled = true;
         if (e.ClickCount != 2 || _graph is null) return;
-        if (ReferenceEquals(sender, LocalFieldCard)) { _graph.RunAuthoringAction(_graph.ShowLocalFieldOverview); return; }
+        if (ReferenceEquals(sender, LocalFieldCard)) { OpenLocalField(); return; }
         if (ReferenceEquals(sender, DrawOrderCard)) { _graph.RunAuthoringAction(_graph.ShowDrawOrderOverview); return; }
         var layer = ReferenceEquals(sender, WorldFieldCard) ? GraphLayer.Field
             : ReferenceEquals(sender, WorldTopologyCard) ? GraphLayer.Topology

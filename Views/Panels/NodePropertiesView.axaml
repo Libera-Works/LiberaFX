@@ -84,12 +84,6 @@
                     <TextBox Grid.Column="1" Text="{Binding RootWarmupFps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                              IsEnabled="{Binding CanEditRootWarmup}" />
                 </Grid>
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                    <Button Content="15" Command="{Binding SetRootWarmupFpsCommand}" CommandParameter="15" IsEnabled="{Binding CanEditRootWarmup}" />
-                    <Button Content="30" Command="{Binding SetRootWarmupFpsCommand}" CommandParameter="30" IsEnabled="{Binding CanEditRootWarmup}" />
-                    <Button Content="60" Command="{Binding SetRootWarmupFpsCommand}" CommandParameter="60" IsEnabled="{Binding CanEditRootWarmup}" />
-                    <Button Content="120" Command="{Binding SetRootWarmupFpsCommand}" CommandParameter="120" IsEnabled="{Binding CanEditRootWarmup}" />
-                </StackPanel>
                 <TextBlock Text="{Binding RootWarmupSummary}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
         </Border>
@@ -143,12 +137,6 @@
                         <TextBox Grid.Column="1" Text="{Binding SpawnableWarmupFps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                  IsEnabled="{Binding CanEditSpawnableWarmup}" />
                     </Grid>
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <Button Content="15" Command="{Binding SetSpawnableWarmupFpsCommand}" CommandParameter="15" IsEnabled="{Binding CanEditSpawnableWarmup}" />
-                        <Button Content="30" Command="{Binding SetSpawnableWarmupFpsCommand}" CommandParameter="30" IsEnabled="{Binding CanEditSpawnableWarmup}" />
-                        <Button Content="60" Command="{Binding SetSpawnableWarmupFpsCommand}" CommandParameter="60" IsEnabled="{Binding CanEditSpawnableWarmup}" />
-                        <Button Content="120" Command="{Binding SetSpawnableWarmupFpsCommand}" CommandParameter="120" IsEnabled="{Binding CanEditSpawnableWarmup}" />
-                    </StackPanel>
                     <TextBlock Text="{Binding SpawnableWarmupSummary}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </StackPanel>
             </Border>
@@ -159,29 +147,6 @@
                              IsEnabled="{Binding CanEditSpawnableWarmup}" />
                     <TextBlock Text="{DynamicResource Text.RenderGraph.RenderView.Help}" TextWrapping="Wrap"
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                </StackPanel>
-            </Border>
-            <Border x:Name="RenderGraphOrientationCard" Classes="editor-card" IsVisible="{Binding ShowRenderGraphOrientation}">
-                <StackPanel Spacing="6">
-                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.Preset.Title}" />
-                    <ItemsControl ItemsSource="{Binding RenderGraphPresetOptions}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vmPanels:RenderGraphPresetOption">
-                                <Button Content="{Binding Label}" Margin="0,0,4,4"
-                                        Command="{Binding $parent[ItemsControl].((vmPanels:NodePropertiesPaneViewModel)DataContext).ApplyRenderGraphPresetCommand}"
-                                        CommandParameter="{Binding Id}"
-                                        IsEnabled="{Binding $parent[ItemsControl].((vmPanels:NodePropertiesPaneViewModel)DataContext).CanApplyRenderGraphPreset}" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="{DynamicResource Text.RenderGraph.Preset.Help}" TextWrapping="Wrap"
-                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.Summary.Title}" />
-                    <SelectableTextBlock x:Name="RenderGraphOrientationSummary" Text="{Binding RenderGraphOrientationSummaryText}"
-                                         TextWrapping="Wrap" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </StackPanel>
             </Border>
             <Border Classes="editor-card" IsVisible="{Binding HasLiveDebugValues}">
@@ -288,35 +253,6 @@
             </Border>
             <ContentControl x:Name="ParticleMaterialLinksHost" IsVisible="False" />
             <ContentControl x:Name="ParticleTopologyHost" IsVisible="False" />
-            <Border Classes="editor-card" IsVisible="{Binding ShowRendererPlacement}">
-                <StackPanel Spacing="6">
-                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.DrawOrder.Title}" />
-                    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
-                        <TextBlock Classes="editor-label" Text="Target" VerticalAlignment="Center" />
-                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
-                                  IsEnabled="{Binding CanEditRendererPlacement}"
-                                  ItemsSource="{Binding RendererTargetChoices}"
-                                  SelectedItem="{Binding SelectedRendererTarget, Mode=TwoWay}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate><TextBlock Text="{ReflectionBinding Label}" /></DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <TextBlock Grid.Row="1" Classes="editor-label" Text="{DynamicResource Text.DrawOrder.SortGroup}" VerticalAlignment="Center" />
-                        <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
-                                  IsEnabled="{Binding IsRendererTargetFramebuffer}"
-                                  ItemsSource="{Binding RendererSortGroupChoices}"
-                                  SelectedItem="{Binding SelectedRendererSortGroup, Mode=TwoWay}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate><TextBlock Text="{ReflectionBinding Label}" /></DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <TextBlock Grid.Row="2" Classes="editor-label" Text="Order" VerticalAlignment="Center" />
-                        <NumericUpDown Grid.Row="2" Grid.Column="1" FormatString="0" Minimum="0" Increment="1"
-                                       IsEnabled="{Binding CanEditRendererPlacement}"
-                                       Value="{Binding RendererSortOrder, Mode=TwoWay}" />
-                    </Grid>
-                </StackPanel>
-            </Border>
             <StackPanel IsVisible="{Binding HasUnsupportedParticleTopology}" Spacing="4">
                 <TextBlock x:Name="ParticleTopologyDraftWarning" Text="{DynamicResource Text.Particle.TopologyDraftWarning}"
                            TextWrapping="Wrap" />

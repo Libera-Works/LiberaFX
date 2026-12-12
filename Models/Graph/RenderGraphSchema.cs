@@ -112,7 +112,7 @@ public static class RenderGraphSchema
                 definition.PortCategory, Parameters: parameters.Length == 0 ? null : parameters);
         }
         var particle = Node(ParticleKind, 80, 260);
-        var output = Node(OutputKind, 680, 140, new NodeParameterSnapshot(RendererTypeParameter, "string",
+        var output = Node(OutputKind, 860, 140, new NodeParameterSnapshot(RendererTypeParameter, "string",
             JsonSerializer.SerializeToElement(renderer.TypeId.ToString("D"))));
         var edges = new List<GraphConnectionSnapshot>();
         foreach (var slot in contract.Outputs)
@@ -126,7 +126,7 @@ public static class RenderGraphSchema
         {
             // #127: a sprite faces the camera (Facing, mode Camera) and rolls by the particle's Rotation.
             var facing = Node(Services.Compilation.RenderGraphOrientationLowering.FacingKind, 80, 60);
-            var roll = Node(Services.Compilation.RenderGraphOrientationLowering.RollAxesKind, 360, 60);
+            var roll = Node(Services.Compilation.RenderGraphOrientationLowering.RollAxesKind, 480, 60);
             edges.Add(new(facing.Id, roll.Id, "right", "right"));
             edges.Add(new(facing.Id, roll.Id, "up", "up"));
             edges.Add(new(particle.Id, roll.Id, "angle", "rotation"));
@@ -140,14 +140,14 @@ public static class RenderGraphSchema
             // #127: a model's axes are Draw Matrix x Orientation (a CPU or Direct Draw model turns and scales with its
             // Draw Matrix, a Direct Draw's Transform, as its position does; then by the particle's Orientation).
             var context = Node(ContextKind, 80, 460);
-            var orient = Node(Services.Compilation.RenderGraphOrientationLowering.OrientAxesKind, 360, 460);
+            var orient = Node(Services.Compilation.RenderGraphOrientationLowering.OrientAxesKind, 460, 460);
             edges.Add(new(context.Id, orient.Id, "matrix", "drawMatrix"));
             edges.Add(new(particle.Id, orient.Id, "orientation", "orientation"));
             foreach (var axis in new[] { "xAxis", "yAxis", "zAxis" }) edges.Add(new(orient.Id, output.Id, axis, axis));
             return new GraphSnapshot([particle, output, context, orient], edges);
         }
         var view = Node(ViewKind, 80, 60);
-        var axes = Node("MatrixAxes", 360, 60);
+        var axes = Node("MatrixAxes", 420, 60);
         edges.Add(new(view.Id, axes.Id, "matrix", "matrix"));
         return new GraphSnapshot([view, axes, particle, output], edges);
     }

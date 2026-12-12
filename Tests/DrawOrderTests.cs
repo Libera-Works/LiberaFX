@@ -369,12 +369,12 @@ public static partial class DrawOrderTests
             Require(cards.Length == 3 && cards.Select(card => ((DrawOrderEntry)card.Tag!).Owner!.Name).SequenceEqual(["Smoke", "Sparks", "Chunks"]),
                 "The Draw Stack lists Smoke, Sparks (Effect) and Chunks (Debris).");
             Require(DrawStackView.CardLabel((DrawOrderEntry)cards[0].Tag!).Length > 0, "Each entry names its renderer card.");
-            Require(view.GetLogicalDescendants().OfType<TextBox>().Count() == 2 && view.GetLogicalDescendants().OfType<NumericUpDown>().Count() == 2,
+            Require(view.GetLogicalDescendants().OfType<TextBox>().Count() == 4,
                 "Each scope's Sort Group has an editable name and Global Order.");
             var add = view.GetLogicalDescendants().OfType<Button>().First(button => button.Name?.StartsWith("AddSortGroup_", StringComparison.Ordinal) == true);
             add.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Pump(window);
-            Require(view.GetLogicalDescendants().OfType<TextBox>().Count() == 3, "+ Add Sort Group shows the new group.");
+            Require(view.GetLogicalDescendants().OfType<TextBox>().Count() == 6, "+ Add Sort Group shows the new group.");
             Require(history.Undo(), "Adding a group is undoable.");
             Pump(window);
             graph.MoveDrawOrderEntry(Entry(graph, "Sparks").Renderer.Id, null, 0);

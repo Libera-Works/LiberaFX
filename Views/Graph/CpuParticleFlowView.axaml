@@ -16,7 +16,10 @@
     <UserControl.Resources>
         <DataTemplate x:Key="FlowCardTemplate" DataType="viewsGraph:CpuParticleFlowStage">
             <Border Classes="flow-card cpu-flow-stage" Classes.clickable="{Binding HasAction}" Classes.selected="{Binding IsSelected}"
-                    PointerPressed="OnStageCardPointerPressed">
+                    PointerPressed="OnStageCardPointerPressed"
+                    PointerMoved="OnStageCardPointerMoved"
+                    PointerReleased="OnStageCardPointerReleased"
+                    ContextRequested="OnStageContextRequested">
                 <StackPanel Spacing="8">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4"
@@ -38,16 +41,12 @@
                                IsVisible="{Binding HasNodeDisplayName}"
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                     <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" />
-                    <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasAnyAction}">
+                    <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasAction}">
                         <Button Content="{Binding ButtonText}" Tag="{Binding}"
                                 Margin="0,0,8,0"
                                 AutomationProperties.Name="{Binding Title}"
                                 IsVisible="{Binding HasAction}"
                                 IsEnabled="{Binding CanActivate}" Click="OnStageClick" />
-                        <Button Content="{Binding RemoveText}"
-                                Margin="0,0,8,0"
-                                IsVisible="{Binding CanRemove}"
-                                Click="OnRemoveRendererClick" />
                     </WrapPanel>
                 </StackPanel>
             </Border>
@@ -71,22 +70,13 @@
                             <ContentControl Content="{Binding}" IsVisible="{Binding !IsTarget}"
                                             ContentTemplate="{StaticResource FlowCardTemplate}" />
                             <Border Classes="flow-target-group" IsVisible="{Binding IsTarget}"
-                                    PointerPressed="OnStageCardPointerPressed">
+                                    PointerPressed="OnStageCardPointerPressed"
+                                    ContextRequested="OnStageContextRequested">
                                 <StackPanel Spacing="10">
                                     <StackPanel Spacing="6">
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="16" />
                                         <TextBlock Text="{Binding Detail}" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                                        <WrapPanel Orientation="Horizontal">
-                                            <Button Content="{Binding AddRendererText}"
-                                                    Margin="0,0,8,0"
-                                                    IsEnabled="{Binding CanAddRenderer}"
-                                                    Click="OnAddRendererClick" />
-                                            <Button Content="{Binding RemoveText}"
-                                                    Margin="0,0,8,0"
-                                                    IsVisible="{Binding CanRemove}"
-                                                    Click="OnRemoveRendererClick" />
-                                        </WrapPanel>
                                     </StackPanel>
                                     <ItemsControl ItemsSource="{Binding Children}">
                                         <ItemsControl.ItemsPanel>
@@ -96,10 +86,19 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="viewsGraph:CpuParticleFlowStage">
-                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FlowCardTemplate}" />
+                                                <StackPanel Spacing="8">
+                                                    <TextBlock Text="↓" IsVisible="{Binding HasPredecessor}" FontSize="20"
+                                                               HorizontalAlignment="Center"
+                                                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FlowCardTemplate}" />
+                                                </StackPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <Button Content="{Binding AddRendererText}"
+                                            HorizontalAlignment="Left"
+                                            IsEnabled="{Binding CanAddRenderer}"
+                                            Click="OnAddRendererClick" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
