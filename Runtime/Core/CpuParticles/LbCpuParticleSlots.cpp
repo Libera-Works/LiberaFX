@@ -56,6 +56,8 @@ auto System::memoryBytes() const noexcept -> std::uint64_t
     }
     if (sharedSpawnWork.data) bytes += stages[0].workStride;
     if (sharedUpdateWork.data) bytes += stages[1].workStride;
+    if (sharedSpawnDefaults.data) bytes += stages[0].defaultStride * sizeof(double);
+    if (sharedUpdateDefaults.data) bytes += stages[1].defaultStride * sizeof(double);
     for (const auto* plan : {&spawnBatch, &updateBatch}) bytes += plan->scratch.capacity() * sizeof(float);
     return bytes;
 }

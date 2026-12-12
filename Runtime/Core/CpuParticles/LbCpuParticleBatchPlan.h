@@ -44,9 +44,21 @@ struct BatchCommand final {
     std::uint8_t inputCount = 0;
 };
 
+// A constant column word the stage's bound inputs (package io kind 0: the Emitter Matrix rows, named Particle
+// Inputs) overwrite once per step. `word` indexes the program's constant pool, where the interpreter's
+// setUnconnectedParameter writes the same value into its defaults.
+struct BatchUniform final {
+    std::uint32_t column = 0;
+    std::uint32_t word = 0;
+};
+
 struct ParticleBatchPlan final {
     static constexpr std::size_t batchSize = kLbBatchLanes;
     bool enabled = false;
+    // Refilled by System::refreshBatchInputs at the start of every step, before any block runs.
+    std::vector<BatchUniform> uniforms;
+    // The step's injection failed: every block fails with it, so the interpreter replays and reports it in order.
+    Result uniformStatus = Result::Ok;
     std::vector<BatchStep> values;
     std::vector<BatchCommand> commands;
     std::vector<std::uint32_t> inputs;     // first column of each input

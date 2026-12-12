@@ -442,6 +442,7 @@ auto System::runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& 
 auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
     const HostQualitySnapshot& quality, bool* commandsStarted) noexcept -> Result
 {
+    if (plan.uniformStatus != Result::Ok) return plan.uniformStatus;
     const auto status = runBatchValues(plan, particles, size, time, quality);
     if (status != Result::Ok) return status;
     // All values are sampled before Signals, as in the interpreter. The Update caller requests ordered retirement as

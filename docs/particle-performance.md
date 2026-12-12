@@ -358,8 +358,15 @@ columns, one column per value word:
 - the Signal chain from the stage entry: the attribute setters and Particle Move
   natively, Set Custom and the Location write through their callbacks.
 
-Stages with I/O, Logical nodes, Enum Select, phase or branch clocks, guards,
-neighbour or Field reads, or a Signal node reached twice stay on the interpreter. Every
+Bound stage inputs are per-step constants: the Emitter Matrix rows (nearly every
+Spawn graph reads them, including the default one) and named Particle Inputs are
+sampled once per step and are the same for every particle, so the plan keeps their
+parameter words in constant columns and refills them once per step through the
+shared reference VM's `setUnconnectedParameter`, exactly the value the interpreter
+evaluates with. A value it rejects fails every block of the step, so the
+interpreter replays it and reports the same error. Stages with outputs or Signal
+ports, Logical nodes, Enum Select, phase or branch clocks, guards, neighbour or
+Field reads, or a Signal node reached twice stay on the interpreter. Every
 kernel does the interpreter's float operations in the same order, so batch and
 interpreter results are bit-identical; `liberafx_cpu_particle_batch_tests`
 compares full snapshots, timing and events over 300 frames for every CI

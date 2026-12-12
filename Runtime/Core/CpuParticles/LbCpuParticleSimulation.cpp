@@ -267,6 +267,8 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         return !shared || (shared->setHostQuality(quality) == Result::Ok &&
             shared->setTimeContext(time, frameDelta, realTime, 0, realDelta) == Result::Ok);
     };
+    // Bound inputs (Emitter Matrix rows, named Particle Inputs) are this step's constants for every block.
+    if (updateBatch.enabled) refreshBatchInputs();
     if (updateBatch.enabled && incomingCount == 0 && batchable(sharedUpdate.get()))
     {
         const auto result = updateBatches(time, quality);

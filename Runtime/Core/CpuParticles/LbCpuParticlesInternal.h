@@ -554,10 +554,10 @@ struct System final {
     std::uint64_t droppedSpawns = 0, droppedEvents = 0, droppedSignals = 0;
     Stage stages[2];
     ParticleBatchPlan updateBatch, spawnBatch;
-    Buffer sharedSpawnWork;
+    Buffer sharedSpawnWork, sharedSpawnDefaults;
     std::unique_ptr<Instance> sharedSpawn;
     SignalHandle sharedSpawnEntry{};
-    Buffer sharedUpdateWork;
+    Buffer sharedUpdateWork, sharedUpdateDefaults;
     std::unique_ptr<Instance> sharedUpdate;
     SignalHandle sharedUpdateEntry{};
     ParticleStorage particleData;
@@ -610,6 +610,9 @@ struct System final {
         std::size_t lane) noexcept;
     Result callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const std::uint32_t* particles,
         std::size_t size, double time, const HostQualitySnapshot& quality) noexcept;
+    // Writes this step's bound inputs into the plans' uniform columns (LbCpuParticleBatch.cpp); once per step, after
+    // the inputs are sampled and before any block runs.
+    void refreshBatchInputs() noexcept;
     Result spawnBatches(std::uint32_t count, double time, const HostQualitySnapshot& quality) noexcept;
     Result updateBatches(double time, const HostQualitySnapshot& quality) noexcept;
     Result publish(const Io& io, const double* values, double time) noexcept;

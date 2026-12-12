@@ -45,6 +45,15 @@ struct ColumnMap final {
     cpu_particle_detail::ParticleBatchPlan& plan;
     std::vector<std::uint32_t> words;
     std::vector<std::pair<std::uint64_t, std::uint32_t>> constants;
+    // Constant words [first, end) that bound stage inputs overwrite every step (System::refreshBatchInputs).
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> uniformWords;
+
+    auto uniform(std::uint32_t offset, std::uint32_t count) const noexcept -> bool
+    {
+        for (const auto& range : uniformWords)
+            if (offset < range.second && range.first < offset + count) return true;
+        return false;
+    }
 
     // The first column of a source of `count` words; false when it is not one contiguous defined value.
     auto source(std::uint32_t operand, std::uint32_t count, std::uint32_t& column) -> bool
@@ -67,6 +76,9 @@ struct ColumnMap final {
             for (auto word = 0u; word < count; ++word) buffer[word] = view.constantWord(offset + word);
             if (!plan.constant(buffer, count, column)) return false;
             constants.emplace_back(key, column);
+            // The whole column is refreshed: words outside the bound range keep their program value.
+            if (uniform(offset, count))
+                for (auto word = 0u; word < count; ++word) plan.uniforms.push_back({column + word, offset + word});
             return true;
         }
         if (operand > words.size() || count > words.size() - operand) return false;
@@ -217,12 +229,29 @@ void System::buildBatches()
 auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> bool
 {
     const auto& stage = stages[stageIndex];
-    if (!stage.io.empty() || !nonzero(stage.entry)) return false;
+    if (!nonzero(stage.entry)) return false;
     const auto view = ProgramAccess::view(stage.program);
     if (view.bindings == nullptr || view.enumSelectCount != 0 || view.logicalInstructionCount != 0) return false;
     plan.bindings = view.bindings;
     plan.curves = view.bytes + view.curves;
-    auto map = ColumnMap{view, plan, std::vector<std::uint32_t>(view.valueWords, kLbNoColumn), {}};
+    auto map = ColumnMap{view, plan, std::vector<std::uint32_t>(view.valueWords, kLbNoColumn), {}, {}};
+    // Bound inputs (io kind 0 with a root source: the Emitter Matrix rows, named Particle Inputs) are sampled once per
+    // step and are the same for every particle, so their parameter words become per-step constant columns. Outputs
+    // and Signal ports publish per particle and keep the interpreter.
+    std::vector<std::uint32_t> boundNodes;
+    for (const auto& io : stage.io)
+    {
+        if (io.kind != 0) return false;
+        if (!nonzero(io.root)) continue;
+        auto index = 0u;
+        while (index < view.nodeCount && std::memcmp(view.nodeId(index), io.node.data(), 16) != 0) ++index;
+        auto parameter = ParameterRecord{};
+        if (index == view.nodeCount || !view.findParameter(index, 0, parameter)) return false;
+        const auto words = vmTypeWords(parameter.type);
+        if (io.width > words || parameter.offset > view.constantWords || words > view.constantWords - parameter.offset) return false;
+        map.uniformWords.emplace_back(parameter.offset, parameter.offset + words);
+        boundNodes.push_back(index);
+    }
     std::vector<std::uint32_t> signalNodes;
     auto entry = kLbNoInput;
     std::uint32_t operandWords[3 + kLbCustomMaxInputs];
@@ -274,6 +303,8 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> b
         case NodeKind::CustomParameter:
         {
             const auto* descriptor = view.bindings[index].descriptor;
+            // A call packs its input defaults when the plan is built; a bound input on it would change per step.
+            if (std::find(boundNodes.begin(), boundNodes.end(), index) != boundNodes.end()) return false;
             if (descriptor == nullptr || descriptor->execution != CustomExecution::Parameter || descriptor->stateBytes != 0 ||
                 descriptor->initialize != nullptr || descriptor->cleanup != nullptr || count < 3 ||
                 count != 3u + descriptor->inputCount)
@@ -356,7 +387,12 @@ auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> b
     // A Signal node the entry does not reach could be dispatched some other way.
     if (visited.size() != signalNodes.size()) return false;
     auto constantColumns = std::vector<std::uint32_t>{};
-    for (const auto& cached : map.constants) constantColumns.push_back(cached.second);
+    for (const auto& cached : map.constants)
+    {
+        const auto uniform = std::any_of(plan.uniforms.begin(), plan.uniforms.end(),
+            [&](const BatchUniform& entry) { return entry.column == cached.second; });
+        if (!uniform) constantColumns.push_back(cached.second);
+    }
     plan.fusedLifetimeColors = fuseLifetimeColor(plan, constantColumns);
     return true;
 }
@@ -373,13 +409,24 @@ void System::buildBatch(std::uint32_t stageIndex)
         return;
     }
     const auto& stage = stages[stageIndex];
-    // Eligible stages have no persistent state or mutable inputs. A single VM serves unbatched births and the
-    // ordered replay after a value error.
+    // Eligible stages have no persistent state; their only mutable inputs are the per-step bound inputs. A single VM
+    // serves unbatched births and the ordered replay after a value error; with bound inputs it owns the defaults
+    // they are written into, so refreshBatchInputs reads back exactly what the interpreter evaluates with.
     auto& work = stageIndex == 1 ? sharedUpdateWork : sharedSpawnWork;
+    auto& defaults = stageIndex == 1 ? sharedUpdateDefaults : sharedSpawnDefaults;
     auto& handle = stageIndex == 1 ? sharedUpdateEntry : sharedSpawnEntry;
-    work.allocate(stage.workStride, stage.program.workAlignment());
+    try
+    {
+        work.allocate(stage.workStride, stage.program.workAlignment());
+        defaults.allocate(stage.defaultStride * sizeof(double), stage.program.defaultsAlignment());
+    }
+    catch (const std::bad_alloc&)
+    {
+        return;
+    }
     auto reference = std::make_unique<Instance>();
-    if (reference->initialize(stage.program, static_cast<double*>(work.data), stage.workStride / sizeof(double)) != Result::Ok ||
+    if (reference->initialize(stage.program, static_cast<double*>(work.data), stage.workStride / sizeof(double),
+            static_cast<double*>(defaults.data), stage.defaultStride) != Result::Ok ||
         reference->bindSignal(stage.entry.data(), handle) != Result::Ok)
         return;
     (stageIndex == 1 ? sharedUpdate : sharedSpawn) = std::move(reference);
@@ -387,6 +434,27 @@ void System::buildBatch(std::uint32_t stageIndex)
     stages[stageIndex].defaults.reset();
     plan.enabled = true;
     (stageIndex == 1 ? updateBatch : spawnBatch) = std::move(plan);
+}
+
+void System::refreshBatchInputs() noexcept
+{
+    for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
+    {
+        auto& plan = stageIndex == 1 ? updateBatch : spawnBatch;
+        auto* reference = stageIndex == 1 ? sharedUpdate.get() : sharedSpawn.get();
+        if (!plan.enabled || plan.uniforms.empty() || reference == nullptr) continue;
+        // The same calls run() makes before every interpreted particle, once for the step.
+        plan.uniformStatus = Result::Ok;
+        for (const auto& io : stages[stageIndex].io)
+        {
+            if (io.kind != 0 || !nonzero(io.root)) continue;
+            for (auto lane = 0u; lane < io.width && plan.uniformStatus == Result::Ok; ++lane)
+                plan.uniformStatus = reference->setUnconnectedParameter(io.node.data(), 0, static_cast<std::uint8_t>(lane), io.sampled[lane]);
+        }
+        if (plan.uniformStatus != Result::Ok) continue;
+        const auto* words = static_cast<const float*>((stageIndex == 1 ? sharedUpdateDefaults : sharedSpawnDefaults).data);
+        for (const auto& uniform : plan.uniforms) std::fill_n(plan.column(uniform.column), ParticleBatchPlan::batchSize, words[uniform.word]);
+    }
 }
 
 auto System::updateBatches(double time, const HostQualitySnapshot& quality) noexcept -> Result

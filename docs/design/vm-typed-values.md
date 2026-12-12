@@ -896,3 +896,15 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - Engines: Unity snapshot struct and Godot test hooks follow the float snapshot; Unreal needs only the two new
     wrappers. None compiled or run.
   - Still open: `liberafx_math_backend_benchmarks` (untyped records, see stage 3).
+- 2026-12-12: bound stage inputs batch (after #148 wired every generated Spawn to the Emitter Matrix).
+  - The planner rejected every stage with package I/O, so the shipped samples' Spawn (Emitter Input → Decompose
+    Transform → position) fell back to the interpreter with per-slot VMs. Bound inputs (io kind 0 with a root source:
+    Emitter Matrix rows, named Particle Inputs, the dynamic rate) are now constant columns of the plan, refilled once
+    per step from the shared reference VM's defaults after `setUnconnectedParameter` (`System::refreshBatchInputs`).
+    A rejected value fails the step's blocks, and the interpreter replays and reports it. Outputs and Signal ports
+    still use the interpreter; a custom node with a bound input does too.
+  - `liberafx_cpu_particle_batch_tests --moving` moves the owner every frame (rotation, scale, translation) and
+    compares the engine-comparison Fountain bit for bit.
+  - CpuFountain 10k (1 host, 3 runs): initial emission 31-36 ms → 2.1-3.3 ms automatic, CPU bytes after the burst
+    26.5 MB → 0.83 MB (no per-slot Spawn VMs); steady Update unchanged (0.18-0.21 ms); same checksum as the
+    interpreter.

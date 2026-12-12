@@ -1,5 +1,6 @@
 #include "liberafx/LbSpawnableHost.h"
 #include "../Core/CpuParticles/LbCpuParticlesInternal.h"
+#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -13,6 +14,17 @@ void check(Result result)
     {
         throw std::runtime_error("Unexpected native result: " + std::to_string(static_cast<int>(result)));
     }
+}
+// --moving: the owner (and so the Emitter Matrix every Spawn graph reads) moves every frame. Bound inputs are per-step
+// constant columns of the batch plan; the batch must still give the interpreter's bits.
+bool movingOwner = false;
+void moveOwner(SpawnableHost& host, int frame)
+{
+    const auto angle = frame * 0.037;
+    const auto c = std::cos(angle), s = std::sin(angle), scale = 1.0 + 0.25 * std::sin(frame * 0.11);
+    const double matrix[16] = {c * scale, 0, s * scale, 0.5 * frame, 0, scale, 0, -0.125 * frame, -s * scale, 0, c * scale, 3.0 - 0.01 * frame,
+        0, 0, 0, 1};
+    check(host.setOwnerMatrix(matrix, 16));
 }
 void compare(const char* path, bool expectBatch, bool expectError = false, Result expectedFailure = Result::DivideByZero,
     int errorFrame = 1, bool expectSpawn = true, int expectFusion = -1, const char* referencePath = nullptr, bool automaticBatching = true,
@@ -45,6 +57,8 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         require(system->spawnBatch.enabled == (expectBatch && expectSpawn), "The intended birth execution path was not selected.");
         if (expectBatch && expectSpawn) require(!system->slotVms && system->sharedSpawn && system->sharedUpdate,
             "Isolated stages retained per-particle VM storage.");
+        if (movingOwner) require(!system->spawnBatch.uniforms.empty(),
+            "The Spawn stage does not read the Emitter Matrix as a bound input.");
         if (expectFusion>=0) {
             const auto fused=std::count_if(system->updateBatch.values.begin(),system->updateBatch.values.end(),
                 [](const auto& step) { return step.kind==cpu_particle_detail::BatchStepKind::LifetimeColor; });
@@ -66,6 +80,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         }
         const auto delta = frame==0 ? 0.0 : expectError ? .25 : frame%7==0 ? .1 : frame%3==0 ? 1.0/120 : 1.0/60;
         time += delta;
+        if (movingOwner) { moveOwner(*automatic, frame); moveOwner(*reference, frame); }
         const auto actual = automatic->advance(time,delta), expected = reference->advance(time,delta);
         require(actual == expected, "Batch and interpreter returned different status codes.");
         if (expectError && frame == errorFrame) {
@@ -167,6 +182,12 @@ int main(int argc, char** argv)
                 if (++index >= argc-1) throw std::runtime_error("Supply the division-by-zero fixture.");
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,
                     mode=="--mixed-error" ? liberafx::Result::InvalidArgument : liberafx::Result::DivideByZero);
+            } else if (mode == "--moving") {
+                // A batched Spawn that reads the Emitter Matrix, with the owner moving every frame.
+                if (++index >= argc-1) throw std::runtime_error("Supply the package.");
+                liberafx::cpu_particle_batch_tests::movingOwner = true;
+                liberafx::cpu_particle_batch_tests::compare(argv[index],true);
+                liberafx::cpu_particle_batch_tests::movingOwner = false;
             } else if (mode == "--any") {
                 // Any package (the samples): automatic and interpreter agree whether or not a stage is batched.
                 if (++index >= argc-1) throw std::runtime_error("Supply the package.");

@@ -105,6 +105,7 @@ jobs:
             (Join-Path $fixtures 'CpuFountain-retirement.lfxp') `
             (Join-Path $fixtures 'CpuMatrix-1000.lfxp') (Join-Path $fixtures 'CpuFountain-move-1000.lfxp') `
             (Join-Path $fixtures 'comparison/engine-fountain-visual.lfxp') (Join-Path $fixtures 'comparison/engine-fountain-sim-1k.lfxp') `
+            --moving (Join-Path $fixtures 'comparison/engine-fountain-sim-1k.lfxp') `
             --unfused (Join-Path $fixtures 'CpuBatch-math.lfxp') `
             (Join-Path $fixtures 'CpuBirth-zero-life.lfxp') `
             --birth-divide (Join-Path $fixtures 'CpuBirth-divide.lfxp') `
