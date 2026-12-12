@@ -89,7 +89,6 @@ public sealed class ParameterEditorHost : ContentControl
         missing.IsVisible = custom is null && (editorKind?.StartsWith("inspector:", StringComparison.Ordinal) == true ||
             editorKind is not (null or "slider" or "text" or "radio" or "multiline" or "choices" or "font"));
         var label = new TextBlock { FontWeight = FontWeight.Normal };
-        label.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension("EditorCaptionFontSize"));
         label.Bind(TextBlock.TextProperty, new Binding(nameof(parameter.Name)));
         label.TextWrapping = TextWrapping.Wrap;
         label.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
@@ -138,9 +137,9 @@ public sealed class ParameterEditorHost : ContentControl
         {
             ColumnDefinitions = new ColumnDefinitions("124,*,Auto"),
             RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"),
-            ColumnSpacing = 8,
+            ColumnSpacing = 10,
             RowSpacing = 2,
-            MinHeight = 24,
+            MinHeight = 26,
             Children = { label, editor, actions, status, missing }
         };
         // #97: the asset each target engine has for a resource parameter, with Pick per engine.
@@ -234,16 +233,16 @@ public sealed class ParameterEditorHost : ContentControl
         var button = new IconButton
         {
             Name = name, Icon = icon,
-            Width = 20, Height = 20, MinWidth = 20, MinHeight = 20,
-            Padding = new Thickness(2),
+            Width = 24, Height = 24, MinWidth = 24, MinHeight = 24,
+            Padding = new Thickness(3),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0)
         };
         button.Bind(ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
         if (button.Content is Control glyph)
         {
-            glyph.Width = 12;
-            glyph.Height = 12;
+            glyph.Width = 14;
+            glyph.Height = 14;
         }
         return button;
     }
@@ -307,7 +306,7 @@ public sealed class ParameterEditorHost : ContentControl
             foreach (var component in new[] { "X", "Y", "Z", "W" }.Take(count))
             {
                 var box = CreateTextBox(component);
-                box.Padding = new Thickness(4, 1);
+                box.Padding = new Thickness(5, 2);
                 if (WrapVectorComponents)
                 {
                     AutomationProperties.SetName(box, component);
@@ -332,10 +331,9 @@ public sealed class ParameterEditorHost : ContentControl
                     Background = new SolidColorBrush(accentColor)
                 };
                 var label = new TextBlock { Text = component, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-                label.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension("EditorSmallFontSize"));
                 if (WrapVectorComponents)
                 {
-                    label.Width = 12;
+                    label.Width = 14;
                 }
                 EnableScrubbing(label, box, parameter, component);
                 var cell = new Grid

@@ -101,7 +101,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource DockApplicationAccentBrushIndicator}" />
     </Style>
     <Style Selector="Button.editor-action">
-        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="MinHeight" Value="26" />
         <Setter Property="Padding" Value="8,3" />
         <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -138,29 +138,26 @@
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="14" />
     </Style>
-    <Style Selector="TextBox.editor-field, .editor-inspector TextBox">
-        <Setter Property="MinHeight" Value="22" />
-        <Setter Property="Padding" Value="5,1" />
-        <Setter Property="FontSize" Value="{DynamicResource EditorCaptionFontSize}" />
+    <Style Selector="TextBox, TextBox.editor-field, .editor-inspector TextBox">
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="Padding" Value="6,3" />
+        <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
         <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <Style Selector=".editor-inspector ComboBox">
-        <Setter Property="MinHeight" Value="22" />
-        <Setter Property="Padding" Value="6,1" />
-        <Setter Property="FontSize" Value="{DynamicResource EditorCaptionFontSize}" />
+    <Style Selector="ComboBox, .editor-inspector ComboBox">
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="Padding" Value="6,3" />
+        <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
         <Setter Property="CornerRadius" Value="{DynamicResource EditorChromeCornerRadius}" />
     </Style>
-    <Style Selector=".editor-inspector NumericUpDown">
-        <Setter Property="MinHeight" Value="22" />
-        <Setter Property="Padding" Value="4,1" />
-        <Setter Property="FontSize" Value="{DynamicResource EditorCaptionFontSize}" />
+    <Style Selector="NumericUpDown, .editor-inspector NumericUpDown">
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
     </Style>
     <Style Selector=".editor-inspector CheckBox">
-        <Setter Property="MinHeight" Value="22" />
-    </Style>
-    <Style Selector=".editor-inspector TextBlock.editor-label">
-        <Setter Property="FontSize" Value="{DynamicResource EditorCaptionFontSize}" />
+        <Setter Property="MinHeight" Value="26" />
     </Style>
 
     <Style Selector="Border.dock-compass-item">
