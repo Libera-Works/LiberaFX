@@ -1,5 +1,6 @@
 #include "liberafx/LbSpawnableHost.h"
 #include "liberafx/LbEffectWorld.h"
+#include "liberafx/LbStatistics.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -72,6 +73,9 @@ int main(int argc, char** argv) {
         auto start = Clock::now();
         for (auto& host : hosts) require(SpawnableHost::create(package, options, host));
         const auto create = milliseconds(start);
+        // #144 stage 4: CPU particle bytes of one host (Core's EffectStatistics::cpuBytes), as created and after the burst.
+        const auto cpuBytes = [&] { auto stats = EffectStatistics{}; require(hosts.front()->statistics(stats)); return stats.cpuBytes; };
+        const auto createdBytes = cpuBytes();
         start = Clock::now();
         const auto advanceAll=[&](double time,double delta) {
             if (!world) { for (auto& host:hosts) require(host->advance(time,delta)); return; }
@@ -81,6 +85,7 @@ int main(int argc, char** argv) {
         };
         advanceAll(0,0);
         const auto spawn = milliseconds(start);
+        const auto spawnedBytes = cpuBytes();
         std::size_t initialCount = 0;
         require(hosts.front()->cpuParticleCount(system.data(), initialCount));
         if (initialCount == 0) throw std::runtime_error("Fixture must emit an initial burst.");
@@ -120,6 +125,7 @@ int main(int argc, char** argv) {
                   << "# particle_batching=" << (options.cpuParticleBatching ? "auto" : "disabled") << '\n'
                   << "# snapshot_reads=" << (bulk ? "bulk256" : "individual") << '\n'
                   << "# create_all_ms=" << create << ",initial_spawn_all_ms=" << spawn << ",checksum=" << checksum << '\n'
+                  << "# cpu_bytes_per_host_created=" << createdBytes << ",cpu_bytes_per_host_spawned=" << spawnedBytes << '\n'
                   << "phase,mean_ms,p50_ms,p95_ms,p99_ms,max_ms\n";
         report("simulation_all_instances", std::move(simulation));
         report("snapshot_reads_all_instances", std::move(extraction));

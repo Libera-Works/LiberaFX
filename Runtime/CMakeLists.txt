@@ -295,9 +295,9 @@ if(LIBERAFX_BUILD_TESTS)
         add_test(NAME liberafx_cpu_particle_batch_tests COMMAND liberafx_cpu_particle_batch_tests
             --aot "${batch}/CpuFountain-1000.lfxp" "${batch}/CpuFountain-aot-1000.lfxp"
             --aot "${batch}/CpuFountain-retirement.lfxp" "${batch}/CpuFountain-aot-retirement.lfxp"
-            --aot "${batch}/CpuFountain-1000.lfxp" "${batch}/CpuFountain-binary-1000.lfxp"
-            --aot "${batch}/CpuFountain-retirement.lfxp" "${batch}/CpuFountain-binary-retirement.lfxp"
             --fused "${batch}/CpuFountain-1000.lfxp" "${batch}/CpuFountain-retirement.lfxp"
+            "${batch}/CpuMatrix-1000.lfxp" "${batch}/CpuFountain-move-1000.lfxp"
+            "${batch}/comparison/engine-fountain-visual.lfxp" "${batch}/comparison/engine-fountain-sim-1k.lfxp"
             --unfused "${batch}/CpuBatch-math.lfxp" "${batch}/CpuBirth-zero-life.lfxp"
             --birth-divide "${batch}/CpuBirth-divide.lfxp" --birth-mixed "${batch}/CpuBirth-mixed.lfxp"
             --spawn-fallback "${batch}/CpuBirth-unsupported.lfxp" --divide-zero "${batch}/CpuBatch-divide-zero.lfxp"

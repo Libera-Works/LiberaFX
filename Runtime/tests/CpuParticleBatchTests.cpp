@@ -15,12 +15,9 @@ void check(Result result)
     }
 }
 void compare(const char* path, bool expectBatch, bool expectError = false, Result expectedFailure = Result::DivideByZero,
-    int errorFrame = 1, bool expectSpawn = true, int expectFusion = -1, const char* referencePath = nullptr, bool automaticBatching = true)
+    int errorFrame = 1, bool expectSpawn = true, int expectFusion = -1, const char* referencePath = nullptr, bool automaticBatching = true,
+    bool anySelection = false)
 {
-    // #144 stage 3: the batch path is rebuilt on typed float storage in stage 4. Until then every stage runs in the
-    // interpreter, so the selection checks expect no batch and the comparison is interpreter against interpreter.
-    constexpr auto batchPathAvailable = false;
-    if (!batchPathAvailable) { expectBatch = false; expectFusion = -1; }
     auto stream = std::ifstream(path, std::ios::binary);
     require(stream.good(), "Could not read compiled CPU fixture.");
     const auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream), {});
@@ -32,9 +29,7 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
         require(referenceStream.good(),"Could not read the unoptimized reference package.");
         const auto original=std::vector<std::uint8_t>(std::istreambuf_iterator<char>(referenceStream),{});
         check(loadSpawnablePackage(original.data(),original.size(),referencePackage));
-        // The offline binary optimizer returns its input until stage 4 (typed programs), so equal is allowed then.
-        require(package.cpuPrograms.size()<referencePackage.cpuPrograms.size() ||
-            (!batchPathAvailable && package.cpuPrograms == referencePackage.cpuPrograms),
+        require(package.cpuPrograms.size()<referencePackage.cpuPrograms.size(),
             "Ahead-of-time compilation did not shrink the CPU binary.");
     }
     std::vector<std::unique_ptr<cpu_particle_detail::System>> systems;
@@ -42,16 +37,17 @@ void compare(const char* path, bool expectBatch, bool expectError = false, Resul
     require(!systems.empty(), "No CPU systems in the fixture.");
     for (auto& system : systems) {
         check(system->initialize(nullptr,0,true));
+        if (anySelection) continue; // --any: compare whichever stages the planner selects
         if (system->updateBatch.enabled != expectBatch)
         {
             throw std::runtime_error(std::string(path) + ": unexpected update batch selection");
         }
         require(system->spawnBatch.enabled == (expectBatch && expectSpawn), "The intended birth execution path was not selected.");
-        if (expectBatch && expectSpawn) require(!system->instances && system->sharedSpawn && system->sharedUpdate,
+        if (expectBatch && expectSpawn) require(!system->slotVms && system->sharedSpawn && system->sharedUpdate,
             "Isolated stages retained per-particle VM storage.");
         if (expectFusion>=0) {
             const auto fused=std::count_if(system->updateBatch.values.begin(),system->updateBatch.values.end(),
-                [](const auto& op) { return op.op==cpu_particle_detail::BatchOp::LifetimeColor; });
+                [](const auto& step) { return step.kind==cpu_particle_detail::BatchStepKind::LifetimeColor; });
             if (fused!=expectFusion) throw std::runtime_error(std::string(path)+": expected "+std::to_string(expectFusion)+
                 " fused lifetime operations, got "+std::to_string(fused));
         }
@@ -171,6 +167,11 @@ int main(int argc, char** argv)
                 if (++index >= argc-1) throw std::runtime_error("Supply the division-by-zero fixture.");
                 liberafx::cpu_particle_batch_tests::compare(argv[index],true,true,
                     mode=="--mixed-error" ? liberafx::Result::InvalidArgument : liberafx::Result::DivideByZero);
+            } else if (mode == "--any") {
+                // Any package (the samples): automatic and interpreter agree whether or not a stage is batched.
+                if (++index >= argc-1) throw std::runtime_error("Supply the package.");
+                liberafx::cpu_particle_batch_tests::compare(argv[index],false,false,liberafx::Result::DivideByZero,1,true,-1,
+                    nullptr,true,true);
             } else liberafx::cpu_particle_batch_tests::compare(argv[index],true);
         }
         liberafx::cpu_particle_batch_tests::compare(argv[argc-1],false);

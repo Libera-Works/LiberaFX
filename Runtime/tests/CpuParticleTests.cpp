@@ -460,11 +460,10 @@ void lifecycleJournalTests()
     auto callback = static_cast<cpu_particle_detail::Callback*>(descriptors[0].context);
     auto system = callback->system;
     assert(system && system->id == id);
-    auto setPosition = cpu_particle_detail::BatchInstruction{};
-    setPosition.op = cpu_particle_detail::BatchOp::SetPosition;
-    setPosition.inputs[0] = 0x8000;
-    system->spawnBatch.constants = {std::numeric_limits<double>::infinity(), 0, 0, 0};
-    system->spawnBatch.commands.push_back(setPosition);
+    const float infinitePosition[3] = {std::numeric_limits<float>::infinity(), 0, 0};
+    auto positionColumn = std::uint32_t{};
+    assert(system->spawnBatch.constant(infinitePosition, 3, positionColumn));
+    system->spawnBatch.addCommand(0x20, 0, positionColumn, static_cast<std::uint8_t>(vm::LbVmType::Float3));
     system->spawnBatch.enabled = true;
     system->updateBatch.enabled = true;
     assert(world->advance(root, 1, true, {}) == Result::NonFinite);
@@ -518,9 +517,7 @@ void lifecycleJournalBatchTests()
         return system;
     };
     auto system = makeSystem();
-    auto invalidValue = BatchInstruction{};
-    invalidValue.op = BatchOp::SetLife; // Only valid as a command, not a value.
-    invalidValue.width = 1;
+    auto invalidValue = BatchStep{}; // Table operation 0 is not an operation: the block replays in the interpreter.
     system->spawnBatch.values.push_back(invalidValue);
     assert(system->tick(root, 0, true, {}) == Result::Ok);
     assert(!system->spawnBatch.enabled && system->lifecycleJournal.used == 3);
@@ -530,12 +527,13 @@ void lifecycleJournalBatchTests()
         assert(event.kind == CpuParticleLifecycleKind::Birth && event.particleId == index + 1);
     }
 
+    const auto addCommand = [](ParticleBatchPlan& plan, std::uint8_t operation, float value) {
+        auto column = std::uint32_t{};
+        assert(plan.constant(&value, 1, column));
+        plan.addCommand(operation, 0, column, static_cast<std::uint8_t>(vm::LbVmType::Float));
+    };
     system = makeSystem();
-    auto setLife = BatchInstruction{};
-    setLife.op = BatchOp::SetLife;
-    setLife.inputs[0] = 0x8000;
-    system->spawnBatch.constants = {0, 0, 0, 0};
-    system->spawnBatch.commands.push_back(setLife);
+    addCommand(system->spawnBatch, 0x24, 0); // Set Lifetime 0
     assert(system->tick(root, 0, true, {}) == Result::Ok && system->live == 0);
     assert(system->lifecycleJournal.used == 6);
     for (auto index = 0u; index < 3; ++index)
@@ -547,8 +545,7 @@ void lifecycleJournalBatchTests()
     }
 
     system = makeSystem();
-    system->updateBatch.constants = {0, 0, 0, 0};
-    system->updateBatch.commands.push_back(setLife);
+    addCommand(system->updateBatch, 0x24, 0);
     assert(system->tick(root, 0, true, {}) == Result::Ok && system->live == 0);
     assert(system->lifecycleJournal.used == 6);
     for (auto index = 0u; index < 3; ++index)
@@ -562,11 +559,7 @@ void lifecycleJournalBatchTests()
     system = makeSystem();
     system->spawnBatch.enabled = false;
     assert(system->tick(root, 0, true, {}) == Result::Ok && system->live == 3);
-    auto setAge = BatchInstruction{};
-    setAge.op = BatchOp::SetAge;
-    setAge.inputs[0] = 0x8000;
-    system->updateBatch.constants = {2, 0, 0, 0};
-    system->updateBatch.commands.push_back(setAge);
+    addCommand(system->updateBatch, 0x26, 2); // Set Age 2
     assert(system->tick(root, 1, false, {}) == Result::Ok && system->live == 0);
     assert(system->lifecycleJournal.used == 6);
     for (auto index = 0u; index < 3; ++index)
@@ -646,8 +639,7 @@ void lifecycleJournalMixedDeathTests()
         system->stages[1].bytes = updateBytes;
         system->stages[1].entry[0] = 2;
         assert(system->initialize(nullptr, 0, batching) == Result::Ok);
-        static_cast<void>(batching);
-        assert(!system->updateBatch.enabled); // #144 stage 3: every stage runs on the interpreter until stage 4.
+        assert(system->updateBatch.enabled == batching);
         system->lifecycleJournal.events.resize(16);
         system->lifecycleJournal.enabled = true;
         return system;
@@ -684,6 +676,7 @@ void lifecycleJournalMixedDeathTests()
     };
     const auto scalarDeaths = advance(*scalar);
     const auto batchDeaths = advance(*batch);
+    assert(batch->updateBatch.enabled); // Do not pass by scalar fallback alone.
     assert(scalarDeaths == batchDeaths && scalarDeaths[1] && scalarDeaths[2] && scalarDeaths[3]);
 }
 

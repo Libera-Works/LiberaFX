@@ -84,8 +84,8 @@ void verifySpring(const std::filesystem::path& directory)
     for (auto frame = 1; frame <= 600; ++frame) {
         auto age = 0.0;
         particle = step(fixture, frame / 60.0, 1 / 60.0, age);
-        lowest = std::min(lowest, particle.position[1]);
-        highest = std::max(highest, particle.position[1]);
+        lowest = std::min(lowest, double{particle.position[1]});
+        highest = std::max(highest, double{particle.position[1]});
     }
     assert(highest > 0.05);
     assert(lowest > -1e-4);

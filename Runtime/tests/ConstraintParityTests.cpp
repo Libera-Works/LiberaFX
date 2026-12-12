@@ -339,8 +339,11 @@ int main()
         }
         // Semantics both share (checked on CPU; the comparison above carries them to GPU).
         for (const auto k : {0u, 5u, 6u, 8u, 12u, 18u}) {
-            check(distance(&particles[k].position[0], std::array<double, 3>{cpu.storage.position[0][k], cpu.storage.position[1][k],
-                cpu.storage.position[2][k]}.data()) < 1e-9, "a pinned particle (InvMass 0, negative or NaN) moved", step, k);
+            // The CPU stores float positions (#144 stage 4): a pinned particle keeps its spawn position rounded once.
+            const double spawned[3] = {static_cast<float>(particles[k].position[0]), static_cast<float>(particles[k].position[1]),
+                static_cast<float>(particles[k].position[2])};
+            check(distance(spawned, std::array<double, 3>{cpu.storage.position[0][k], cpu.storage.position[1][k],
+                cpu.storage.position[2][k]}.data()) == 0, "a pinned particle (InvMass 0, negative or NaN) moved", step, k);
         }
         if (step < 60) {
             // k 24 has no live link: Update alone moves it (no solver velocity, no damping).
@@ -350,7 +353,8 @@ int main()
         if (step == 60) {
             // The newborn's link captures its rest length from both ends' positions after Update (not a substep prediction).
             const auto expected = distance(updated24, particles[25].position);
-            check(expected < 0.19 && std::abs(cpu.storage.custom[4 + 0][25] - expected) < 1e-9 && std::abs(cpu.storage.custom[4 + 1][24] - expected) < 1e-9,
+            // Positions and rest lengths are float (#144 stage 4).
+            check(expected < 0.19 && std::abs(cpu.storage.custom[4 + 0][25] - expected) < 1e-6 && std::abs(cpu.storage.custom[4 + 1][24] - expected) < 1e-6,
                 "the rest length is not the Update distance", step, 25);
         }
         if (step >= 30) {
@@ -358,7 +362,7 @@ int main()
             for (const auto link : {0u, 1u, 4u})
                 check(cpu.storage.custom[4 + link][16] < -1.5, "a link to a dead partner is not broken", step, 16);
             if (step > 30 && dt > 0)
-                check(std::abs(cpu.storage.velocity[1][16] - (velocity16 + kGravity * dt)) < 1e-9, "a particle without links was solved", step, 16);
+                check(cpu.storage.velocity[1][16] == static_cast<float>(velocity16 + kGravity * dt), "a particle without links was solved", step, 16);
         }
         if (step >= 10) check(cpu.storage.custom[4 + 0][23] < -1.5 && cpu.storage.custom[4 + 4][23] < -1.5, "the kicked links did not break", step, 23);
         velocity16 = cpu.storage.velocity[1][16];
