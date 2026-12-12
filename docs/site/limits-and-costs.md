@@ -90,8 +90,10 @@ The same numbers come from the runtime in every engine, plus what only the engin
 - **Unity:** `LiberaFxSpawnableComponent.GetEffectStatistics()`, the profiler marker **LiberaFX.Advance**, and **Window → LIBERA FX → Statistics**. `LiberaFxLimits.All()` lists the limits.
 - **Godot:** `get_effect_statistics()` on a `LiberaEffectPlayer` returns a Dictionary. Add `liberafx_statistics_overlay.gd` (in the add-on folder) to a `CanvasLayer` for an on-screen overlay while you test.
 
+Prepared playback pools (hosts, idle hosts, growth, refused acquires and bytes) are read per world: see [Prepare playback](engine-integration.md#prepared-playback). A refused acquire is counted as `exhausted` there; the effect then plays on an ordinary host.
+
 Per-effect GPU time is not measured in any engine (`gpu-time-per-effect`); use the engine's GPU profiler. See [Engine differences](engine-differences.md) for what each engine fills in.
 
 ## For tools: the C ABI
 
-`liberafx/LbInteropStatistics.h` declares `libera_spawnable_host_statistics`, `libera_spawnable_host_system_statistics`, `libera_spawnable_host_report_engine_statistics`, `libera_spawnable_host_add_engine_count`, `libera_limit_count`, `libera_limit_info` and `libera_statistics_counter_info`. Every struct starts with `structSize`; fields are only ever added at the end.
+`liberafx/LbInteropStatistics.h` declares `libera_spawnable_host_statistics`, `libera_spawnable_host_system_statistics`, `libera_spawnable_host_report_engine_statistics`, `libera_spawnable_host_add_engine_count`, `libera_limit_count`, `libera_limit_info` and `libera_statistics_counter_info`. Every struct starts with `structSize`; fields are only ever added at the end. Prepared pools: `libera_prepared_cache_stats` (`LiberaPreparedCacheStats`, also `structSize`) and `libera_spawnable_host_pool_stats` in `liberafx/LbInteropPlayback.h` and `liberafx/LbInterop.h`.

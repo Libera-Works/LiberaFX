@@ -440,8 +440,10 @@ result = pool->acquire(lease, host);
 result = pool->release(lease);
 ```
 
-Capacity is fixed. Exhaustion returns `InsufficientWork`, with no hidden heap
-growth or fallback allocation. Return resets clocks/time scale, basis/quality,
+Pools start small and grow in chunks (#153; see "Many small effects" below).
+Exhaustion at the maximum or the memory budget returns `InsufficientWork` and
+counts `exhausted`; setting `maximumCapacity` to `capacity` gives a fixed pool
+with no growth. Return resets clocks/time scale, basis/quality,
 authored parameter defaults, particle IDs/seed progression, emission counters,
 VM state, named inputs/outputs, event queues and debug hooks. Release discards
 this playback's events rather than dispatching new lifecycle signals. Force
@@ -500,6 +502,107 @@ pause/slow, errors, Stop/Force, Owner Matrix and named properties/signals.
 The C ABI tests check exhaustion, ownership, stale handles and snapshot equality.
 Both run with AddressSanitizer in the release gate; MCP authoring remains a
 separate required gate.
+
+## Many small effects (#153)
+
+Prepared pools used to reserve 256 hosts per package and 32 idle CPU worlds per
+child template. A pool now:
+
+- prepares `capacity` hosts (default **16**), then grows by `growthChunk`
+  (default = capacity) up to `maximumCapacity` (default **1024**, at most 65536);
+- starts a background step when an acquire leaves fewer than a quarter chunk
+  free (only when parallel preparation is allowed); the owner adopts the staged
+  hosts at its next acquire. An acquire with no free host waits for that step or
+  grows on the owner thread;
+- measures one host (`SpawnableHost::reservedBytes()`) and never prepares past
+  `memoryBudgetBytes` or a `SpawnableHostPoolBudget` shared by the pools of a
+  `PreparedPlaybackCache` (the profile's `preparedPoolMemoryMiB`);
+- prepares 2 idle CPU worlds per child template (grown 4 at a time when a spawn
+  finds none) and 2 generator slots, instead of the template maximum.
+
+Hosts also stopped allocating rings they cannot use: a root-only package keeps
+4 events instead of `eventCapacity`, and child game-event rings exist only when
+a template has an output-signal Game IO port. Per-frame scratch vectors in
+`evaluateFrame` and owner-destroy notices are reused (`ScratchLease`), which
+removed 4 allocations per host per frame in hierarchical effects.
+
+`liberafx_small_effect_benchmarks <package> <instances> [frames] [cycles]
+[initialCapacity] [growthChunk]` (built with `LIBERAFX_BUILD_BENCHMARKS`)
+prepares, acquires, advances and returns `instances` hosts and counts heap bytes
+and allocations with a replaced global `operator new`. Release, 9950X, three runs
+each on a busy machine (ranges are per-host min–max over all cycles of a run,
+then over runs):
+
+| Effect | Instances | Bytes per host (rest / active) | Frame µs per host | Acquire µs | Return µs | Allocations on acquire / frame / return |
+| --- | --- | --- | --- | --- | --- | --- |
+| Direct Draw, one sprite | 1 | 41.8 KB / 42.1 KB | 0.72–1.24 | < 0.1 | 0.5–0.9 | 0 / 0 / 0 |
+| Direct Draw, one sprite | 100 | 33.3 KB / 33.3 KB | 0.49–0.71 | < 0.03 | 0.8–1.8 | 0 / 0 / 0 |
+| Direct Draw, one sprite | 1,000 | 33.2 KB / 33.3 KB | 0.61–1.27 | < 0.05 | 1.6–3.8 | 0 / 0 / 0 |
+| Direct Draw, one sprite | 10,000 | 33.2 KB / 33.2 KB | 2.70–3.22 | < 0.16 | 2.6–4.1 | 0 / 0 / 0 |
+| CPU fountain (400 particles) | 100 | 81.6 KB / 116.6 KB | 11.5–14.8 | < 0.13 | 2.1–6.7 | 0 / 0 / 0 |
+| CPU fountain (400 particles) | 10,000 | 81.4 KB / 116.4 KB | 22.1–28.1 | < 0.15 | 3.8–4.9 | 0 / 0 / 0 |
+| CPU particles with events | 1,000 | 1.32 MB / 1.47 MB | 9.9–10.6 | < 0.2 | 6.7–9.1 | 0 / 0 / 0 |
+| Direct Draw sprite, pool from 16 | 10,000 | 539 KB for the 16 prepared / 33.2 KB | 2.75–3.30 | < 0.17 (624 growths) | 2.6–3.5 | 0 / 0 / 0 |
+
+Before #153 the same sprite cost 70.8 KB per host, the events package 1.36 MB,
+and a large hierarchical package (Fireworks) 11.05 MB per host with 4
+allocations per host per frame; Fireworks is now about 1.17 MB per host and
+allocation-free per frame. Preparing a sprite host takes 10–30 µs at 100+ hosts.
+Frame time per host rises past 1,000 hosts because 10,000 hosts (330 MB) no
+longer fit in cache.
+
+Targets for one small effect (Direct Draw sprite or a few CPU particles):
+
+| Measure | Target | Now |
+| --- | --- | --- |
+| Memory per playback | a few KB | 33 KB (sprite), 82 KB (fountain) |
+| CPU per playback per frame | about 1 µs | 0.5–1.3 µs up to 1,000; 2.7–3.3 µs at 10,000 |
+| Allocation on acquire / return / steady frame | none | none |
+| Draws | one per card and material across playbacks | one per playback (below) |
+
+`Runtime/tests/PreparedPoolMemoryTests.cpp` (ctest
+`liberafx_prepared_pool_memory_tests`) keeps the bounds: a sprite host under
+48 KiB with the estimate within 2×, three 12-host cycles without allocation,
+growth to 40 hosts, Fireworks under 48 MiB for 16 hosts, and a 4 MiB cache
+budget that stops below 16 hosts and counts the refused acquire as `exhausted`.
+
+Remaining memory, largest first:
+
+- **Per-host parsed programs and batch plans.** Each host parses its package
+  and builds CPU batch plans (sprite: system initialize about 10 KB, plan
+  columns about 10 KB, parse about 5 KB). Sharing the immutable parse and plans
+  across hosts of one pool would bring the sprite near the few-KB target.
+- **CPU system event queues** are `queueCapacity`-sized whenever a system
+  publishes or receives events (the events package: about 1.3 MB per host).
+  They should grow from a small start like particle slots do.
+- **Idle worlds and generator slots** of hierarchical packages (Fireworks:
+  idle worlds about 270 KB, plans about 400 KB, generator pool about 170 KB).
+- `EffectWorld` sizes three index arrays to `maximumEffects` per engine world
+  (a few KB; kept).
+- Fluid grid pools are preallocated on purpose (#123, `fluidMemoryMiB`).
+- Field, topology and Point Set storage is sized by content (sources, points,
+  segments, triangles), not by maxima; the CPU ribbon compute state is sized by
+  its live trail slots.
+
+### Draw batching across playbacks
+
+No engine merges draws of different playbacks yet; a Direct Draw effect is a
+one-particle CPU system drawn by its own component:
+
+- **Unity:** one submission per renderer per component; sprites use a material
+  instance per playback. CPU model renderers can instance across components,
+  but `CanInstanceWith` compares draw sort objects by reference and each read
+  makes a new one, so they never match. Next: compare the sort by value, then
+  add a sprite aggregator in the render submission keyed by card and material.
+- **Unreal:** one instanced static mesh proxy per draw batch per component with
+  a sprite material instance per batch. Merging needs a world registry of
+  shared proxies keyed by mesh and material, and one shared material instance.
+- **Godot:** one MultiMesh and instance per renderer per player, with the
+  material and quad duplicated per player. Merging needs a per-World3D registry
+  and world-space instance transforms.
+
+All three touch how instances are placed in world space, so they follow the
+#144 transform work.
 
 ## Engine comparison still required
 

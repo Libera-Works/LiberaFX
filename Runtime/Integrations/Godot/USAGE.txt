@@ -4,10 +4,13 @@ LIBERA FX for Godot 4.7
 Prepared/shared simulation: call player.prewarm_package(bytes, capacity, workers)
 from an in-tree player during loading. Normal play_package reuses the matching
 prepared pool. Normal _process gathers independent players into a shared bounded
-executor; explicit advance(delta) stays immediate. Exhaustion does not allocate
-another host. See source SDK docs/runtime-shared-simulation.md for limits.
-prewarm_package(bytes) defaults to 256 hosts and 4 preparation workers;
-explicit capacity/worker arguments retain their requested values.
+executor; explicit advance(delta) stays immediate. See source SDK
+docs/runtime-shared-simulation.md for limits.
+prewarm_package(bytes) prepares 16 hosts with 4 preparation workers (#153); the
+pool grows in chunks of that size up to the profile's preparedHostPool (1024)
+within preparedPoolMemoryMiB, then reports InsufficientWork (play_package then
+uses an ordinary host). get_prepared_pool_statistics() returns hosts, active,
+idle, growths, exhausted and reserved_bytes of the shared world's pools.
 
 Topology backend (#88): Project Settings libera_fx/runtime/topology_backend
 (Parent, ComputeOnly) or the player's topology_backend (-1 = the project setting)

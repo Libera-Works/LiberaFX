@@ -253,17 +253,74 @@ remain at their engine-thread boundaries.
 | Engine | Prepare during loading | Configure before preparation |
 | --- | --- | --- |
 | Unity | Assigned scene effects prepare in `Awake`; call `PrewarmEffect()` for dynamically assigned assets. | `usePreparedHosts`, `preparedHostCapacity`, `preparationWorkers`, `useSharedSimulation` on the Spawnable component. |
-| Unreal | Assigned `.lfxp` packages are prepared by `ULiberaEffectComponent` during `BeginPlay`. | **Use Shared Simulation** is exposed under `Libera Runtime\|Performance`; package capacity and worker counts use runtime defaults. |
+| Unreal | Assigned `.lfxp` packages are prepared by the Spawnable component during `BeginPlay`; call `PrewarmEffect` for dynamically assigned packages. | **Use Prepared Hosts**, **Prepared Host Capacity**, **Preparation Workers** and **Use Shared Simulation** under `Libera Runtime\|Performance`. |
 | Godot | Call `prewarm_package(bytes, capacity, workers)` on an in-tree player. | Reserve the needed concurrent playback count before `play_package`. Normal processing shares simulation; explicit `advance(delta)` stays immediate. |
 
 Capacity means simultaneous effect playbacks, not the number of particles.
-The default reservation is **256 playbacks per package/options pool** with four
-preparation workers. Existing saved component values and explicit arguments
-keep their configured capacities; adjust those separately when needed.
-For example, reserve eight hosts for eight copies of the same effect. Exhaustion
-reports `InsufficientWork`; it does not silently allocate a ninth host. Return a
-playback before reusing its capacity. Each new lease starts with reset clocks,
-inputs, matrices, particle identities and events, so configure it again.
+
+- **Start:** each package/options pool prepares **16 playbacks** while loading
+  (four preparation workers). Components saved with the old default of 256 keep
+  that value; lower it to save memory.
+- **Growth:** when a pool is nearly empty it prepares another chunk of the same
+  size on a background worker; the owner thread adopts the new hosts at its next
+  acquire. When every host is in use before that chunk is ready, the acquire
+  prepares the chunk itself, which costs that frame time (a small sprite effect
+  takes about 10–30 µs per host). Prepare the count you expect at loading time
+  to avoid this.
+- **Maximum:** a pool grows to at most **1024 playbacks** (the platform
+  profile's `preparedHostPool` changes it), and all pools of a world together
+  stay within the profile's `preparedPoolMemoryMiB` ([Scalability](scalability.md)).
+- **Exhaustion:** at the maximum or the budget, the acquire reports
+  `InsufficientWork` and the pool counts it as `exhausted`; nothing is allocated.
+  The component then plays on an ordinary (unprepared) host.
+- Return a playback before reusing its capacity. Each new lease starts with
+  reset clocks, inputs, matrices, particle identities and events, so configure
+  it again. Returned hosts stay prepared; pools do not shrink until the world
+  ends.
+
+Read a world's pools while testing:
+
+| Engine | Pool statistics |
+| --- | --- |
+| Unreal | `GetPreparedPoolStatistics` on a Spawnable component (Blueprint); `stat LiberaFX` shows prepared hosts, idle hosts, KiB and refused acquires. |
+| Unity | `LiberaFxSharedSimulation.PreparedPoolStatistics`. |
+| Godot | `get_prepared_pool_statistics()` on a `LiberaEffectPlayer` (Dictionary). |
+| C ABI | `libera_prepared_cache_stats`, `libera_prepared_cache_set_limits` (`liberafx/LbInteropPlayback.h`); `libera_spawnable_host_pool_stats` for a single pool. |
+
+Bytes are the runtime's estimate of the prepared hosts; the package bytes they
+share are not counted.
+
+<a id="many-small-effects"></a>
+
+### Many small effects (bullets, hits, pickups)
+
+Spawning one effect per bullet is supported and is the simplest pattern:
+
+1. **One effect per bullet.** Give the bullet a Spawnable component with a
+   small package (for example one Direct Draw sprite card). Prepare the count
+   you expect on screen at loading time. Measured costs in the runtime
+   (Release, 9950X, no drawing) for a one-sprite Direct Draw effect: about
+   33 KB per playback, 0.5–1.3 µs per frame up to 1,000 playbacks and
+   2.7–3.3 µs at 10,000, and no allocation on acquire or return.
+   Each playback is still drawn by its own component today (see
+   [Draw batching](#draw-batching)), so draws grow with the playback count.
+2. **Bullets as particles of one effect.** One effect owns all bullets of a
+   weapon or a level and spawns a particle per bullet from Game IO. One update
+   and one draw per card serve every bullet, which is cheaper at thousands of
+   bullets. Bullet-to-effect events (#152) are not available yet, so game
+   collision still has to stay on the game side.
+
+Choose 1 while the count is in the hundreds or each bullet needs its own
+effect; choose 2 for dense patterns.
+
+<a id="draw-batching"></a>
+
+### Draw batching
+
+Each playing effect submits its own draws: Unreal one instanced mesh per draw
+batch per component, Unity one submission per renderer per component, Godot one
+MultiMesh per renderer per player. Draws of different playbacks that use the
+same card and material are not merged yet.
 
 Nested Spawnables and [procedural mesh emitters](cpu-particles.md) are supported.
 Parent/child Signal and retirement order is kept within each host. Memory also

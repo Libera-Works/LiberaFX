@@ -8,9 +8,12 @@ Prepared/shared simulation
   instances, not simulation instances. Particle age includes effect time scale.
   Use matching compiler, Core and plugin sources.
   The GPU asset serializes and validates its timeline for standalone playback.
-  The package host defaults to capacity 256 per package/options pool and four
-  preparation workers. These are runtime defaults, not separate author-facing
-  controls. `ULiberaEffectComponent` exposes Use Shared Simulation under Performance.
+  The Spawnable component prepares Prepared Host Capacity (default 16, #153) hosts
+  per package/options pool with Preparation Workers (4) and exposes Use Shared
+  Simulation under Performance. A pool grows in chunks of that size up to the
+  profile's preparedHostPool (1024) within preparedPoolMemoryMiB; past those the
+  component plays on an ordinary host. GetPreparedPoolStatistics and
+  `stat LiberaFX` show the world's prepared hosts, idle hosts, KiB and refusals.
   BeginPlay prepares assigned packages before automatic playback. The game-world
   service joins bounded UE tasks after actor ticks, then publishes rendering.
   See source SDK docs/runtime-shared-simulation.md for eligibility and lifetimes.

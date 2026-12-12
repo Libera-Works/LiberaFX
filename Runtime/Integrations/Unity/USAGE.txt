@@ -3,12 +3,15 @@ LiberaFx native Runtime -> Unity adapter
 
 Prepared/shared simulation: scene components prepare assigned effects in Awake
 when Use Prepared Hosts is enabled. Call PrewarmEffect during loading for dynamic
-assets. Configure Prepared Host Capacity before preparation; exhaustion is an
-explicit error. A shared late-frame manager joins bounded simulation workers
+assets. Configure Prepared Host Capacity before preparation. A shared late-frame manager joins bounded simulation workers
 before publishing rendering. Manual preview/debug paths stay immediate.
 See source SDK docs/runtime-shared-simulation.md for eligibility and lifetimes.
-Prepared Host Capacity defaults to 256 per package/options pool; preparation
-workers remain 4. Existing serialized capacities keep their saved values.
+Prepared Host Capacity defaults to 16 per package/options pool (#153; saved
+components keep their values); the pool grows in chunks of that size up to the
+profile's preparedHostPool (1024) within preparedPoolMemoryMiB, then the
+component plays on an ordinary host. Preparation workers remain 4.
+LiberaFxSharedSimulation.PreparedPoolStatistics reports hosts, idle hosts,
+growth, refused acquires and bytes.
 
 Topology backend (#88): LiberaFxTopology.DefaultBackend (set from start-up code)
 or the component's Topology Backend choose where CPU particle topologies are

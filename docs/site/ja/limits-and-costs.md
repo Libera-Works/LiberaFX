@@ -90,8 +90,10 @@ GPU パーティクル、流体、描画のコストは、次のとおりエン�
 - **Unity:** `LiberaFxSpawnableComponent.GetEffectStatistics()`、プロファイラーマーカー **LiberaFX.Advance**、**Window → LIBERA FX → Statistics**。制限の一覧は `LiberaFxLimits.All()`。
 - **Godot:** `LiberaEffectPlayer` の `get_effect_statistics()` が Dictionary を返します。テスト中に画面へ表示するには、アドオンフォルダーの `liberafx_statistics_overlay.gd` を `CanvasLayer` に付けてください。
 
+準備済みの再生プール（ホスト数、待機中のホスト数、拡張、拒否した取得、バイト数）はワールドごとに読みます。[再生領域の事前確保](engine-integration.md#prepared-playback) を参照してください。拒否した取得はそこで `exhausted` として数え、エフェクトは通常のホストで再生します。
+
 エフェクトごとの GPU 時間はどのエンジンでも測りません（`gpu-time-per-effect`）。エンジンの GPU プロファイラーを使ってください。エンジンごとに埋まる値は [エンジンごとの違い](engine-differences.md) を見てください。
 
 ## ツール向け: C ABI
 
-`liberafx/LbInteropStatistics.h` に `libera_spawnable_host_statistics`、`libera_spawnable_host_system_statistics`、`libera_spawnable_host_report_engine_statistics`、`libera_spawnable_host_add_engine_count`、`libera_limit_count`、`libera_limit_info`、`libera_statistics_counter_info` があります。構造体はすべて `structSize` で始まり、フィールドは末尾にだけ追加します。
+`liberafx/LbInteropStatistics.h` に `libera_spawnable_host_statistics`、`libera_spawnable_host_system_statistics`、`libera_spawnable_host_report_engine_statistics`、`libera_spawnable_host_add_engine_count`、`libera_limit_count`、`libera_limit_info`、`libera_statistics_counter_info` があります。構造体はすべて `structSize` で始まり、フィールドは末尾にだけ追加します。準備済みプールは `liberafx/LbInteropPlayback.h` の `libera_prepared_cache_stats`（`LiberaPreparedCacheStats`、これも `structSize` 付き）と `liberafx/LbInterop.h` の `libera_spawnable_host_pool_stats` です。

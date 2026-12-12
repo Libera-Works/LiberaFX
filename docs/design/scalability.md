@@ -26,7 +26,8 @@ defaultTier = Medium           ; Low | Medium | High | Ultra | Cinematic
 maxEffects = 256               ; live effect instances in a world (EffectWorldOptions.maximumEffects)
 maxActivePerTemplate = 16      ; SpawnableHostOptions.maxActivePerTemplate
 memoryPerTemplateKiB = 2048    ; SpawnableHostOptions.memoryBudgetBytesPerTemplate
-preparedHostPool = 128
+preparedHostPool = 128          ; most playbacks one prepared pool grows to (#153; default 1024)
+preparedPoolMemoryMiB = 64     ; all prepared pools of a world together (#153; default none)
 maxCpuParticles = 20000        ; whole world; spawns beyond it are dropped and counted
 maxGpuParticles = 200000
 fluidMemoryMiB = 64
@@ -97,6 +98,6 @@ The world keeps the list of live effects, computes importance per effect and vie
 
 ## Stage 1 progress
 
-- Done: profile parser (`LbRuntimeProfile`, C ABI `LbInteropProfile.h`); engines load a profile (Unreal `Config/LiberaFx.lfxprofile` or `SetLiberaRuntimeProfileText`, Unity Runtime Profile TextAsset or `LiberaFxRuntimeProfile.SetText`, Godot `runtime_profile`) and apply maxEffects (shared world), preparedHostPool, max active / memory per template; Scalability and Quality Tier nodes as built-in custom nodes (`CustomNodeInvocation::quality`, late-pure so they follow the live tier) usable wherever the VFX program runs (effect graph, CPU particle stages); editor Quality selector (`preview_quality` control; Unreal/Unity override, Godot `quality_tier`); Godot tier from `quality_tier`; counted drops on CPU (spawns, events, signals) with a once-per-kind engine warning; Scalability and Quality Tier in GPU programs (GPU op + `qualityTier` uniform, live tier from all three engines; see "GPU programs"); Scalability and Quality Tier in CPU and GPU Render Graphs (see "Render Graph inputs").
+- Done: profile parser (`LbRuntimeProfile`, C ABI `LbInteropProfile.h`); engines load a profile (Unreal `Config/LiberaFx.lfxprofile` or `SetLiberaRuntimeProfileText`, Unity Runtime Profile TextAsset or `LiberaFxRuntimeProfile.SetText`, Godot `runtime_profile`) and apply maxEffects (shared world), preparedHostPool (#153: the most hosts a prepared pool grows to) and preparedPoolMemoryMiB (#153: budget shared by a world's prepared pools), max active / memory per template; Scalability and Quality Tier nodes as built-in custom nodes (`CustomNodeInvocation::quality`, late-pure so they follow the live tier) usable wherever the VFX program runs (effect graph, CPU particle stages); editor Quality selector (`preview_quality` control; Unreal/Unity override, Godot `quality_tier`); Godot tier from `quality_tier`; counted drops on CPU (spawns, events, signals) with a once-per-kind engine warning; Scalability and Quality Tier in GPU programs (GPU op + `qualityTier` uniform, live tier from all three engines; see "GPU programs"); Scalability and Quality Tier in CPU and GPU Render Graphs (see "Render Graph inputs").
 - Not yet: Scalability in Custom Topology rules and Point Set colour rules (read High); per-profile overrides on the node; the remaining profile keys (particle counts, field memory, constraint iterations) are parsed but not applied; `fluidMemoryMiB` caps the fluid grid pool (live + idle grids, `fluid-prealloc.md`, #123); Godot applies only the host options (it has no prepared pool or shared world setting yet).
 

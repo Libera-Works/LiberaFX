@@ -119,8 +119,11 @@ remain stable so retirement/reuse preserves observable order and particle IDs.
 `preparationWorkers` and `useSharedSimulation` in its inspector. Assigned scene
 effects are prepared in `Awake`, once per package content/options combination.
 For dynamically configured effects, call `PrewarmEffect()` during loading.
-Unprepared and unsupported packages use ordinary host creation; an exhausted
-prepared pool reports its explicit capacity error instead of allocating a host.
+Unprepared and unsupported packages use ordinary host creation. A pool starts
+with 16 hosts and grows in chunks up to the profile's `preparedHostPool`
+(default 1024) within `preparedPoolMemoryMiB` (#153); past those it reports
+`InsufficientWork` and the component plays on an ordinary host.
+`NativePreparedHostPool` stays at its given capacity.
 
 Normal game playback publishes inputs in component `LateUpdate` and queues work.
 The shared manager, at execution order 32000, executes the gathered frame and
