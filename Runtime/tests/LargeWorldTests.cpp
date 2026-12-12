@@ -145,7 +145,8 @@ void compareParticles(Host& nearHost, Host& farHost, const std::vector<std::arra
 using Setup = std::function<void(LiberaSpawnableHostHandle, bool far)>;
 
 // The same effect at O = 0 and O = kLbFar, owner still or moving: particle state equal bit for bit.
-void farOrigin(const std::filesystem::path& path, bool moving, const char* label, const Setup& setup = {})
+void farOrigin(const std::filesystem::path& path, bool moving, const char* label, const Setup& setup = {},
+    bool expectOwnerOrigin = false)
 {
     const auto bytes = readFile(path);
     const auto systems = systemsOf(bytes);
@@ -174,9 +175,12 @@ void farOrigin(const std::filesystem::path& path, bool moving, const char* label
     double effect[3]{}, host[3]{};
     auto fixed = std::uint32_t{};
     check(libera_spawnable_host_get_origin(farHost.value, effect, host, &fixed), "Origin");
+    // An effect that reads Owner Matrix takes the first owner position as O; any other keeps O at the world origin.
     const auto first = owner(0, moving, kLbFar);
-    require(fixed == 1 && host[0] == first[3] && host[1] == first[7] && host[2] == first[11],
-        std::string(label) + ": O is the first owner position.");
+    const auto atOwner = host[0] == first[3] && host[1] == first[7] && host[2] == first[11];
+    const auto atZero = host[0] == 0 && host[1] == 0 && host[2] == 0;
+    require(fixed == 1 && (atOwner || atZero) && (!expectOwnerOrigin || atOwner),
+        std::string(label) + ": O is the first owner position (or zero without Owner Matrix).");
     require(libera_spawnable_host_set_origin(farHost.value, kLbFar) == LIBERA_BUSY,
         std::string(label) + ": O cannot move once fixed.");
 }
@@ -205,6 +209,45 @@ void explicitOrigin(const std::filesystem::path& path)
         "The explicit origin is kept.");
 }
 
+// #92 with an origin: an effect that reads Owner Matrix (O = the owner, a million units out) and leaves a system's
+// Emitter and Draw Matrices unconnected. The Draw Matrix is the world identity in effect terms, T(-O), exactly, so an
+// engine adding O back in double puts the system at the world origin bit for bit; the simulation is unchanged.
+void worldAnchored(const std::filesystem::path& folder)
+{
+    const auto bytes = readFile(folder / "WorldAnchored.lfxp");
+    const auto rows = readFile(folder / "WorldAnchored.rows");
+    require(rows.size() == 64, "Invalid Draw Matrix row ids.");
+    const auto systems = systemsOf(bytes);
+    auto nearHost = Host(bytes), farHost = Host(bytes);
+    const double zero[3]{};
+    const auto a = owner(0, false, zero), b = owner(0, false, kLbFar);
+    setOwner(nearHost.value, a.data());
+    setOwner(farHost.value, b.data());
+    for (auto frame = 0; frame < 30; ++frame)
+    {
+        const auto time = frame / 60.0, delta = frame == 0 ? 0.0 : 1.0 / 60;
+        check(libera_spawnable_host_advance(nearHost.value, time, delta), "Advance");
+        check(libera_spawnable_host_advance(farHost.value, time, delta), "Advance");
+    }
+    compareParticles(nearHost, farHost, systems, "world-anchored", 30);
+    double origin[3]{};
+    auto fixed = std::uint32_t{};
+    check(libera_spawnable_host_get_origin(farHost.value, origin, nullptr, &fixed), "Origin");
+    require(fixed == 1 && origin[0] != 0 && origin[0] == static_cast<float>(origin[0]),
+        "O is the owner position, rounded to binary32.");
+    // Default basis: effect and host coordinates agree.
+    for (auto row = 0u; row < 3; ++row)
+    {
+        auto value = LiberaValue{};
+        check(libera_spawnable_host_root_value(farHost.value, rows.data() + row * 16, &value), "Draw Matrix row");
+        const double lanes[4]{value.x, value.y, value.z, value.w};
+        for (auto column = 0u; column < 3; ++column)
+            require(lanes[column] == (row == column ? 1.0 : 0.0), "The world identity has no rotation or scale.");
+        require(lanes[3] == -origin[row] && origin[row] + lanes[3] == 0,
+            "An unconnected Draw Matrix is T(-O) exactly: the system sits at the world origin.");
+    }
+}
+
 // World Position (#144 stage 5): the game writes and reads absolute positions; inside the effect the value is
 // relative to O.
 void worldPosition(const std::filesystem::path& folder)
@@ -226,6 +269,7 @@ void worldPosition(const std::filesystem::path& folder)
         check(libera_spawnable_host_copy_game_io_port_name(host.value, event.portIndex, name.data(), name.size(), &size),
             "Port name");
         const auto text = std::string(reinterpret_cast<const char*>(name.data()), size);
+        if (text != "echo" && text != "relative") continue;
         require(event.width == 3, "World Position ports are Float3.");
         if (text == "echo")
         {
@@ -266,8 +310,9 @@ void fixtures(const std::filesystem::path& root)
     farOrigin(root / "samples" / "CpuFountain.lfxp", false, "CpuFountain still");
     farOrigin(root / "samples" / "CpuFountain.lfxp", true, "CpuFountain moving");
     // Reads the Emitter Matrix in Spawn (a batch-bound input) with the owner moving every frame.
-    farOrigin(root / "batch" / "comparison" / "engine-fountain-sim-1k.lfxp", true, "Emitter Matrix moving");
-    explicitOrigin(root / "samples" / "CpuFountain.lfxp");
+    farOrigin(root / "batch" / "comparison" / "engine-fountain-sim-1k.lfxp", true, "Emitter Matrix moving", {}, true);
+    explicitOrigin(root / "batch" / "comparison" / "engine-fountain-sim-1k.lfxp");
+    worldAnchored(root / "gameio");
     // Engine Mesh Point Set: the engine hands mesh-local vertices; at a far origin the samples are the same.
     farOrigin(root / "point-set" / "engine-mesh.lfxp", true, "Point Set mesh",
         [](LiberaSpawnableHostHandle host, bool) {

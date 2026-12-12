@@ -672,8 +672,9 @@ auto SpawnableHost::setOwnerMatrix(const double *values, std::size_t width)
   if (impl_->rootForced) return Result::NotReady;
   // The Post Process falloffs use the owner even when no node reads the Owner Matrix (absolute, like the camera).
   impl_->ownerMatrix = converted;
-  // The first owner before the start fixes the origin at its translation (decision 2: never rebased).
-  if (!impl_->originFixed) {
+  // The first owner before the start fixes the origin at its translation (decision 2: never rebased), for an
+  // effect that reads Owner Matrix; any other effect keeps O at the world origin.
+  if (!impl_->originFixed && impl_->readsOwner()) {
     impl_->origin = {converted[3], converted[7], converted[11]};
     const auto fixed = impl_->fixOrigin();
     if (fixed != Result::Ok) return fixed;
@@ -686,6 +687,8 @@ auto SpawnableHost::setOrigin(const double hostPosition[3]) -> Result {
   if (!reservation.acquired || impl_->operationActive) return Result::Busy;
   if (!hostPosition) return Result::InvalidArgument;
   if (impl_->originFixed) return Result::Busy;
+  // Only an effect that reads Owner Matrix has its unconnected placements tied to the world identity.
+  if (!impl_->readsOwner()) return Result::NotReady;
   auto converted = std::array<double, 3>{};
   const auto result = convertCoordinates(impl_->coordinateBasis, SpatialValueKind::Position, false, hostPosition, 3,
       converted.data());

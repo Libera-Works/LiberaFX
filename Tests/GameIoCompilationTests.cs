@@ -221,18 +221,22 @@ public static class GameIoCompilationTests
         var target = Node(GraphNodeKind.InputProperty, ("name", "target"), ("valueType", 7));
         var echo = Node(GraphNodeKind.OutputProperty, ("name", "echo"), ("valueType", 7));
         var relative = Node(GraphNodeKind.OutputProperty, ("name", "relative"), ("valueType", 2));
-        var graph = new GraphSnapshot([target, echo, relative],
+        // The effect reads Owner Matrix, so its origin is the owner's position.
+        var owner = Node(new GraphNodeKind("OwnerMatrix"));
+        var ownerOut = Node(GraphNodeKind.OutputProperty, ("name", "ownerOut"), ("valueType", 5));
+        var graph = new GraphSnapshot([target, echo, relative, owner, ownerOut],
         [
             new(target.Id, echo.Id, "value", "value"),
-            new(target.Id, relative.Id, "value", "value")
+            new(target.Id, relative.Id, "value", "value"),
+            new(owner.Id, ownerOut.Id, "value", "value")
         ]) { AutoDestroyWhenIdle = false };
         GraphValidator.Validate(graph);
         Require(GameIoSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.InputProperty),
                 target.Parameters).GetOutputPortType("value") == "FloatX3",
             "A World Position property must show a Vector3 port.");
         var program = VfxProgram.Compile(graph);
-        Require(program.GameIoPorts.Count == 3 && program.GameIoPorts.All(port => port.Width == 3) &&
-                program.GameIoPorts.Select(port => port.IsWorld).SequenceEqual([true, true, false]),
+        var vectors = program.GameIoPorts.Where(port => port.Width == 3).ToArray();
+        Require(vectors.Length == 3 && vectors.Select(port => port.IsWorld).SequenceEqual([true, true, false]),
             "World Position ports must be Float3 ports flagged World; a Vector3 property is not.");
         var binary = program.ToBinary();
         var lfio = binary.AsSpan(LfxbReader.TailOffset(binary)).IndexOf("LFIO"u8) + LfxbReader.TailOffset(binary);
@@ -245,6 +249,48 @@ public static class GameIoCompilationTests
             File.WriteAllBytes(Path.Combine(fixtureDirectory, "WorldPosition.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         }
+        VerifyWorldAnchored(fixtureDirectory);
+    }
+
+    // #144 stage 5 / #92: an effect that reads Owner Matrix (so O is the owner) with a CPU system whose Emitter and Draw
+    // Matrices are unconnected: the system stays at the world origin. Its Draw Matrix reads the reserved World property.
+    private static void VerifyWorldAnchored(string? fixtureDirectory)
+    {
+        var fountain = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
+        var system = fountain.Nodes.Single(node => node.Kind.Value == "CpuParticle");
+        var owner = fountain.Nodes.Single(node => OwnerMatrixLowering.IsNode(node.Kind));
+        var output = Node(GraphNodeKind.OutputProperty, ("name", "owner"), ("valueType", 5));
+        var graph = fountain with
+        {
+            Nodes = fountain.Nodes.Append(output).ToArray(),
+            Connections = fountain.Connections.Where(edge => edge.TargetNodeId != system.Id ||
+                    edge.TargetPortId is not ("emitterMatrix" or "drawMatrix"))
+                .Append(new(owner.Id, output.Id, "value", "value")).ToArray(),
+            AutoDestroyWhenIdle = false
+        };
+        var lowered = OwnerMatrixLowering.Lower(graph);
+        Require(lowered.Nodes.Any(node => node.Kind == GraphNodeKind.InputProperty && node.Name == WorldOriginLowering.PortName) &&
+                lowered.Connections.Any(edge => edge.TargetNodeId == system.Id && edge.TargetPortId == "drawMatrix"),
+            "An unconnected Draw Matrix in an effect that reads Owner Matrix must read the world identity.");
+        var package = SpawnableGroupPackage.Compile(graph);
+        Require(package.GameIoPorts.Any(port => port.Name == WorldOriginLowering.PortName && port.IsWorld && port.Width == 16),
+            "The world identity is a reserved World matrix property.");
+        // Without Owner Matrix nothing is rewritten (O stays at the world origin).
+        var plain = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
+        var plainSystem = plain.Nodes.Single(node => node.Kind.Value == "CpuParticle");
+        plain = plain with { Connections = plain.Connections.Where(edge => edge.TargetNodeId != plainSystem.Id ||
+                edge.TargetPortId is not ("emitterMatrix" or "drawMatrix")).ToArray(),
+            Nodes = plain.Nodes.Where(node => !OwnerMatrixLowering.IsNode(node.Kind)).ToArray() };
+        Require(!OwnerMatrixLowering.Lower(plain).Nodes.Any(node => node.Name == WorldOriginLowering.PortName),
+            "An effect that reads no Owner Matrix keeps its placements.");
+        if (string.IsNullOrWhiteSpace(fixtureDirectory)) return;
+        Directory.CreateDirectory(fixtureDirectory);
+        File.WriteAllBytes(Path.Combine(fixtureDirectory, "WorldAnchored.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+        // The system's Draw Matrix rows (CpuEmitterMatrixLowering ids), for the native test to read.
+        var rows = Enumerable.Range(0, 4).SelectMany(row => new Guid(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"LiberaFx.cpu-emitter.v1:{system.Id:D}:draw-row{row}")).AsSpan(0, 16), true)
+            .ToByteArray(bigEndian: true)).ToArray();
+        File.WriteAllBytes(Path.Combine(fixtureDirectory, "WorldAnchored.rows"), rows);
     }
 
     // Owner Matrix may be placed any number of times, in Graph Groups and Spawnable Groups (#92).

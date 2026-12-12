@@ -18,9 +18,13 @@ public static class OwnerMatrixLowering
 
     public static bool IsNode(GraphNodeKind kind) => kind.Value == KindName;
 
-    /// <summary>Routes Owner Matrix nodes, then lowers every Spawn Input (Matrix), including the ones added here.</summary>
-    public static GraphSnapshot Lower(GraphSnapshot graph) =>
-        SpawnInputMatrixLowering.Lower(Needs(graph) ? Scope(graph, null) : graph);
+    /// <summary>Wires the world identity into unconnected placements (<see cref="WorldOriginLowering"/>), routes Owner
+    /// Matrix nodes, then lowers every Spawn Input (Matrix), including the ones added here.</summary>
+    public static GraphSnapshot Lower(GraphSnapshot graph)
+    {
+        graph = WorldOriginLowering.Lower(graph);
+        return SpawnInputMatrixLowering.Lower(Needs(graph) ? Scope(graph, null) : graph);
+    }
 
     private static bool Needs(GraphSnapshot graph) =>
         graph.Nodes.Any(node => IsNode(node.Kind) || node.ChildGraph is { } child && Needs(child));

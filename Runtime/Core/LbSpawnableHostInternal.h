@@ -21,6 +21,10 @@
 #include <utility>
 #include <vector>
 
+namespace liberafx {
+// #144 stage 5: the reserved World matrix property an unconnected placement reads (Models/Graph/WorldOriginLowering.cs).
+inline constexpr const char *kLbWorldOriginProperty = "__LFX_WORLD_ORIGIN";
+}
 namespace liberafx::spawnable_host_detail {
 inline auto nextHostGeneration(std::uint64_t& out) noexcept -> Result {
   static auto generation=std::atomic<std::uint64_t>{1};
@@ -362,10 +366,29 @@ struct SpawnableHost::Impl final {
   // is relative to O.
   std::array<double, 3> origin{};
   bool originFixed = false;
+  // O is rounded to binary32, so the world identity T(-O) an unconnected placement reads is exact in float and
+  // an engine adding O back in double lands on the world origin bit for bit.
   auto fixOrigin() noexcept -> Result {
     if (originFixed) return Result::Ok;
     originFixed = true;
-    return gameIo ? gameIo->setOrigin(origin.data()) : Result::Ok;
+    for (auto &axis : origin) axis = static_cast<double>(static_cast<float>(axis));
+    return publishOrigin();
+  }
+  auto publishOrigin() noexcept -> Result {
+    if (!gameIo) return Result::Ok;
+    const auto status = gameIo->setOrigin(origin.data());
+    if (status != Result::Ok) return status;
+    // The reserved World property is the identity in world space: the World port shift stores T(-O).
+    static constexpr double identity[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const auto written = gameIo->setProperty(kLbWorldOriginProperty, identity, 16);
+    return written == Result::NodeNotFound ? Result::Ok : written;
+  }
+  // Only an effect that reads Owner Matrix takes its owner as O (WorldOriginLowering wires its unconnected
+  // placements to the world identity); every other effect keeps O at the world origin.
+  auto readsOwner() const noexcept -> bool {
+    for (const auto &port : packageData.gameIoPorts)
+      if (port.kind == static_cast<std::uint8_t>(NamedIoKind::OwnerMatrix)) return true;
+    return false;
   }
   // The offset O - F from this effect's space to a World Field frame's (double).
   auto fieldOffset(const world_field::Frame &frame) const noexcept -> world_field::Matrix {

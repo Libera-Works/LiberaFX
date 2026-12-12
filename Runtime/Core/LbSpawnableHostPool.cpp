@@ -80,7 +80,7 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     host.ownerMatrix = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     host.origin = {};
     host.originFixed = false;
-    if (host.gameIo) (void)host.gameIo->setOrigin(host.origin.data());
+    (void)host.publishOrigin();
     host.selfFieldFrame.reset();
     host.selfLinger.reset();
     if (!host.pointSetMeshes->sets.empty())

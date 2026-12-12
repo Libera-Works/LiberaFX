@@ -1030,7 +1030,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_ow
    snapshots, draw descriptions, Draw and Emitter matrices, ribbons, GPU uniforms) is relative to O; an engine places
    it with EffectToHost x Translate(O) and builds camera-relative transforms in double. set_origin takes host
    coordinates and is accepted only before O is fixed (by itself, the first Owner Matrix or the start; LIBERA_BUSY
-   after). get_origin writes O in effect coordinates (metres, effect axes) and/or host coordinates (either may be
+   after), and only for an effect that reads Owner Matrix (LIBERA_NOT_READY otherwise: its O stays at the world
+   origin). O is rounded to binary32. An unconnected placement matrix reads T(-O): the world origin. get_origin writes O in effect coordinates (metres, effect axes) and/or host coordinates (either may be
    null) and sets *outFixed (may be null) to 1 once O is fixed. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_origin(
     LiberaSpawnableHostHandle host, const double hostPosition[3]);

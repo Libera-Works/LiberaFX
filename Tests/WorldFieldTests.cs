@@ -103,15 +103,16 @@ internal static partial class WorldFieldTests
                 // #144 stage 5: the same exchange a million units away. Each effect's origin O is its owner's position,
                 // the World Field origin F the first effect's O; Field data crosses with O - F in double, so both effects
                 // see the same values bit for bit.
-                Check(create(crystalBytes, (ulong)crystalBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var farCrystal));
+                // An effect that reads no Owner Matrix always sits at the world origin, so the far Crystal is drawn at its
+                // owner, like the Aura.
+                var farCrystalBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(OwnerPlaced(crystal)));
+                Check(create(farCrystalBytes, (ulong)farCrystalBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var farCrystal));
                 Check(create(auraBytes, (ulong)auraBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var farAura));
                 Check(createWorld(8, 2, out var farWorld));
                 try
                 {
                     const double distant = 1e6;
-                    // The Crystal reads no Owner Matrix (NotReady), but its owner still fixes its origin.
-                    Require(setOwner(farCrystal, [1, 0, 0, distant, 0, 1, 0, -distant, 0, 0, 1, distant / 2, 0, 0, 0, 1]) is 0 or 7,
-                        "The Crystal's owner must be accepted.");
+                    Check(setOwner(farCrystal, [1, 0, 0, distant, 0, 1, 0, -distant, 0, 0, 1, distant / 2, 0, 0, 0, 1]));
                     Check(setOwner(farAura, [1, 0, 0, distant + 3, 0, 1, 0, -distant, 0, 0, 1, distant / 2, 0, 0, 0, 1]));
                     var farFrames = new EffectFrame[2];
                     for (var step = 0; step < 3; ++step)

@@ -306,7 +306,8 @@ public static class GameIoSchema
             // World Position (#144 stage 5) and the owner's transforms around a discontinuity are absolute.
             var isWorld = kind is GameIoPortKind.InputProperty or GameIoPortKind.OutputProperty &&
                 (IsWorldPosition(definition, node.Parameters) ||
-                 type == "Matrix" && text is DiscontinuityPreviousProperty or DiscontinuityNextProperty);
+                 type == "Matrix" && text is DiscontinuityPreviousProperty or DiscontinuityNextProperty or
+                     WorldOriginLowering.PortName);
             ports.Add(new(node.Id, text, kind, width, type == "Color", IsWorld: isWorld));
         }
         if (ports.Count > 256)
