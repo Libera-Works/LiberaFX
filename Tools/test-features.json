@@ -337,12 +337,20 @@
         "Runtime/Core/LbEffectWorld.cpp",
         "Runtime/Core/RenderGraph/LbRenderGraphSpace.cpp",
         "Runtime/tests/LargeWorldTests.cpp",
-        "Tests/SignalTimelineTests.cs"
+        "Tests/SignalTimelineTests.cs",
+        "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeOrigin.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaFxLargeWorldVerification.cs",
+        "Runtime/Integrations/Godot/Tests/far_origin_smoke.gd",
+        "Runtime/Integrations/Godot/Tests/math_determinism_smoke.gd",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaLargeWorldTests.cpp"
       ],
       "dependsOn": ["runtime-host", "game-io", "world-field"],
       "tests": {
         "dotnet": ["--game-io", "--world-fields", "--signal-timeline"],
-        "ctest": ["liberafx_large_world_tests"]
+        "ctest": ["liberafx_large_world_tests"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run", "LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism"],
+        "godot": ["far_origin_smoke", "math_determinism_smoke"],
+        "unreal": ["Libera.Runtime.LargeWorld.FarOriginPlacement", "Libera.Runtime.MathDeterminism"]
       },
       "smoke": {
         "ctest": ["liberafx_large_world_tests"]
