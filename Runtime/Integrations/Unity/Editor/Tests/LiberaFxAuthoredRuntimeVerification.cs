@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -132,13 +133,20 @@ namespace LiberaFx.Unity.Editor
             for (var at = 0; at + 4 <= program.Length && start < 0; ++at)
                 if (program[at] == (byte)'L' && program[at + 1] == (byte)'F' && program[at + 2] == (byte)'X' && program[at + 3] == (byte)'B') start = at;
             Require(start >= 0, "Preset package carries no LFXB program.");
+            // Compact typed LFXB (#144): a 32-byte header (node count at 8), then the NODE block (16-byte node IDs)
+            // and the SMAP block (16-byte node records, node kind at byte 9: CurrentPhase 9, PhaseTime 10).
             var phase = "";
             var clock = "";
-            for (var index = 0; index < BitConverter.ToUInt32(program, start + 8); ++index)
+            var count = (int)BitConverter.ToUInt32(program, start + 8);
+            var ids = start + 32;
+            Require(Encoding.ASCII.GetString(program, ids, 4) == "NODE", "Preset program has no NODE block.");
+            var map = ids + 8 + BitConverter.ToInt32(program, ids + 4);
+            Require(Encoding.ASCII.GetString(program, map, 4) == "SMAP", "Preset program has no SMAP block.");
+            for (var index = 0; index < count; ++index)
             {
-                var offset = start + 16 + index * 256;
-                if (program[offset + 16] == 55) phase = Id(program, offset);
-                if (program[offset + 16] == 56) clock = Id(program, offset);
+                var kind = program[map + 8 + index * 16 + 9];
+                if (kind == 9) phase = Id(program, ids + 8 + index * 16);
+                if (kind == 10) clock = Id(program, ids + 8 + index * 16);
             }
             Require(phase != "" && clock != "", "Preset lost its authored phase nodes.");
             WithComponent(File.ReadAllBytes(Path.Combine(directory, "PhasePreset.lfxp")), (owner, component) => {
