@@ -317,6 +317,7 @@ public partial class MainViewModel : ViewModelBase
         _dockFactory = new DockFactory(ActiveGraphProvider, initialDocument, this);
         Layout = _dockFactory.CreateLayout();
         _dockFactory.InitLayout(Layout);
+        Documents.CollectionChanged += OnDocumentsCollectionChanged;
         Documents.Add(initialDocument);
         _dockFactory.DocumentsDock.PropertyChanged += OnDocumentsDockPropertyChanged;
         SetActiveDocument(initialDocument);
@@ -427,8 +428,24 @@ public partial class MainViewModel : ViewModelBase
 
     private static string GetFileKey(IStorageFile file) => file.Path.AbsoluteUri;
 
+    private void OnDocumentsCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems is null) return;
+        foreach (var item in e.OldItems)
+        {
+            if (item is GraphDocumentViewModel document && !Documents.Contains(document))
+            {
+                document.Dispose();
+            }
+        }
+    }
+
     public void DisposeStorageFiles()
     {
+        foreach (var document in Documents.ToArray())
+        {
+            document.Dispose();
+        }
         foreach (var inspector in _dockFactory.Tools.OfType<NodePropertiesPaneViewModel>())
         {
             inspector.Dispose();
@@ -436,6 +453,10 @@ public partial class MainViewModel : ViewModelBase
         foreach (var spriteEditor in _dockFactory.Tools.OfType<SpriteEditorPaneViewModel>())
         {
             spriteEditor.Dispose();
+        }
+        foreach (var historyPane in _dockFactory.Tools.OfType<HistoryPaneViewModel>())
+        {
+            historyPane.Dispose();
         }
         _executionDebugger?.Dispose();
         foreach (var pane in _dockFactory.Tools.OfType<EditorWorkPaneViewModel>())

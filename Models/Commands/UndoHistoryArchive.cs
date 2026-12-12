@@ -19,18 +19,30 @@ public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedByte
         // A record 'with' may replace compressed bytes or metadata; never copy decoded caches.
     }
 
-    public static UndoHistoryArchive Compress(IReadOnlyList<GraphSnapshot> states)
+    public static UndoHistoryArchive Compress(IReadOnlyList<GraphSnapshot> states, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (states.Count is < 1 or > 200) throw new InvalidDataException("Invalid history archive size.");
         using var memory = new MemoryStream();
         int bytes;
         using (var compressor = new BrotliStream(memory, CompressionLevel.Fastest, leaveOpen: true))
-        using (var counted = new BudgetWriteStream(compressor))
+        using (var counted = new BudgetWriteStream(compressor, cancellationToken))
         {
             JsonSerializer.Serialize(counted, states, Json);
             bytes = counted.Bytes;
         }
+        cancellationToken.ThrowIfCancellationRequested();
         return new(Guid.NewGuid(), states.Count, bytes, memory.ToArray());
+    }
+    internal long MemoryBytes
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return (Data?.Length ?? 0) + (_expanded is not null ? UncompressedBytes : 0) + 128L;
+            }
+        }
     }
     public GraphSnapshot Read(int index)
     {
@@ -69,7 +81,7 @@ public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedByte
         }
     }
 
-    private sealed class BudgetWriteStream(Stream destination) : Stream
+    private sealed class BudgetWriteStream(Stream destination, CancellationToken cancellationToken) : Stream
     {
         public int Bytes { get; private set; }
         public override bool CanRead => false;
@@ -81,6 +93,7 @@ public sealed record UndoHistoryArchive(Guid Id, int Count, int UncompressedByte
         public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
         public override void Write(ReadOnlySpan<byte> buffer)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (buffer.Length > MaximumBytes - Bytes) throw new InvalidDataException("History block exceeds the compression budget.");
             destination.Write(buffer); Bytes += buffer.Length;
         }
@@ -154,8 +167,25 @@ public sealed record UndoRedoHistorySnapshot
     }
 }
 
+public readonly record struct UndoHistoryStats(
+    int TotalEntries,
+    int UncompressedEntries,
+    int CompressedEntries,
+    int ArchiveCount,
+    int PinnedEntries,
+    long EstimatedMemoryBytes);
+
 public static class UndoHistoryPreferences
 {
+    public const int DefaultMemoryBudgetMegabytes = 256;
+
     // Zero is intentionally unlimited. A finite cap is applied only when saving.
     public static int MaximumSavedEntries { get; set; }
+
+    // Zero is intentionally unlimited. When positive, in-memory history trims unpinned entries above this budget.
+    public static long MemoryBudgetBytes { get; set; } = DefaultMemoryBudgetMegabytes * 1024L * 1024L;
+
+    public static event EventHandler? BudgetChanged;
+
+    public static void NotifyBudgetChanged() => BudgetChanged?.Invoke(null, EventArgs.Empty);
 }

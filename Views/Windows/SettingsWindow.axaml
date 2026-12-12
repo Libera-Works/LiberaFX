@@ -254,16 +254,27 @@
                 </Grid>
             </TabItem>
         <TabItem Header="{DynamicResource Text.History.Settings}">
+            <ScrollViewer>
             <StackPanel Margin="10" Spacing="12">
                 <TextBlock Classes="editor-title" Text="{DynamicResource Text.History.Settings}" />
                 <TextBlock Text="{DynamicResource Text.History.CompressionHelp}" TextWrapping="Wrap" />
+                <CheckBox Content="{DynamicResource Text.History.UnlimitedMemory}" IsChecked="{Binding HistorySettings.UnlimitedMemory, Mode=TwoWay}" />
+                <TextBlock Classes="editor-label" Text="{DynamicResource Text.History.MemoryBudget}" />
+                <TextBox x:Name="HistoryMemoryBudgetBox" Width="140" Height="26" HorizontalAlignment="Left"
+                         IsEnabled="{Binding !HistorySettings.UnlimitedMemory}"
+                         Text="{Binding HistorySettings.MemoryBudgetMegabytesText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                         AutomationProperties.Name="{DynamicResource Text.History.MemoryBudget}" />
+                <TextBlock Text="{DynamicResource Text.History.MemoryBudgetHelp}" TextWrapping="Wrap" />
                 <CheckBox Content="{DynamicResource Text.History.Unlimited}" IsChecked="{Binding HistorySettings.Unlimited, Mode=TwoWay}" />
-                <TextBlock Text="{DynamicResource Text.History.Maximum}" />
-                <TextBox Width="140" HorizontalAlignment="Left" IsEnabled="{Binding !HistorySettings.Unlimited}"
-                         Text="{Binding HistorySettings.MaximumText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                <TextBlock Classes="editor-label" Text="{DynamicResource Text.History.Maximum}" />
+                <TextBox x:Name="HistoryMaximumBox" Width="140" Height="26" HorizontalAlignment="Left"
+                         IsEnabled="{Binding !HistorySettings.Unlimited}"
+                         Text="{Binding HistorySettings.MaximumText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                         AutomationProperties.Name="{DynamicResource Text.History.Maximum}" />
                 <TextBlock Text="{DynamicResource Text.History.LimitHelp}" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding HistorySettings.Status}" TextWrapping="Wrap" />
             </StackPanel>
+            </ScrollViewer>
         </TabItem>
             <TabItem Header="{DynamicResource Text.Editor.Servers}">
                 <ScrollViewer>

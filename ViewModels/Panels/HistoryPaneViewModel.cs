@@ -11,12 +11,17 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.ViewModels.Panels;
 
-public sealed class HistoryPaneViewModel : Tool
+public sealed class HistoryPaneViewModel : Tool, IDisposable
 {
     private readonly ActiveGraphProvider _activeGraph;
     private UndoRedoManager _history;
     private string _currentBranch = "Main";
     private string _currentDescription = "Start";
+    private string _memorySummary = "";
+    private string _memoryToolTip = "";
+    private int _stateCount;
+    private long _estimatedMemoryBytes;
+    private bool _disposed;
 
     private const double NodeWidth = 152;
     private const double NodeHeight = 46;
@@ -58,6 +63,30 @@ public sealed class HistoryPaneViewModel : Tool
         private set => SetProperty(ref _currentDescription, value);
     }
 
+    public string MemorySummary
+    {
+        get => _memorySummary;
+        private set => SetProperty(ref _memorySummary, value);
+    }
+
+    public string MemoryToolTip
+    {
+        get => _memoryToolTip;
+        private set => SetProperty(ref _memoryToolTip, value);
+    }
+
+    public int StateCount
+    {
+        get => _stateCount;
+        private set => SetProperty(ref _stateCount, value);
+    }
+
+    public long EstimatedMemoryBytes
+    {
+        get => _estimatedMemoryBytes;
+        private set => SetProperty(ref _estimatedMemoryBytes, value);
+    }
+
     public bool CanPinCurrent => !_history.IsCurrentPinned;
 
     public Guid CurrentNodeId => _history.CurrentNodeId;
@@ -75,7 +104,24 @@ public sealed class HistoryPaneViewModel : Tool
             () => CanPinCurrent);
         _activeGraph.PropertyChanged += OnActiveGraphChanged;
         _history.StateChanged += OnHistoryStateChanged;
+        UndoHistoryPreferences.BudgetChanged += OnBudgetChanged;
+        MessageLocalization.Observe(this, static pane => pane.RefreshMemorySummary());
         Refresh();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _activeGraph.PropertyChanged -= OnActiveGraphChanged;
+        _history.StateChanged -= OnHistoryStateChanged;
+        UndoHistoryPreferences.BudgetChanged -= OnBudgetChanged;
+    }
+
+    private void OnBudgetChanged(object? sender, EventArgs e)
+    {
+        if (_disposed) return;
+        Dispatcher.UIThread.Post(RefreshMemorySummary, DispatcherPriority.Background);
     }
 
     private void OnActiveGraphChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -104,8 +150,10 @@ public sealed class HistoryPaneViewModel : Tool
 
     private void Refresh()
     {
+        if (_disposed || _history.IsDisposed) return;
         CurrentBranch = _history.CurrentBranch;
         CurrentDescription = _history.CurrentDescription;
+        RefreshMemorySummary();
         OnPropertyChanged(nameof(CanPinCurrent));
         PinCurrentCommand.NotifyCanExecuteChanged();
         Entries.Clear();
@@ -175,6 +223,35 @@ public sealed class HistoryPaneViewModel : Tool
             if (vm.IsPinned) PinnedEntries.Add(vm);
         }
         OnPropertyChanged(nameof(HasPinnedEntries));
+    }
+
+    private void RefreshMemorySummary()
+    {
+        if (_disposed || _history.IsDisposed) return;
+        var stats = _history.GetStats();
+        StateCount = stats.TotalEntries;
+        EstimatedMemoryBytes = stats.EstimatedMemoryBytes;
+        var usedText = FormatBytes(stats.EstimatedMemoryBytes);
+        var budget = UndoHistoryPreferences.MemoryBudgetBytes;
+        MemorySummary = budget > 0
+            ? LocalizationService.Shared.Get("History.MemorySummaryWithBudget", stats.TotalEntries, usedText, FormatBytes(budget))
+            : LocalizationService.Shared.Get("History.MemorySummary", stats.TotalEntries, usedText);
+        MemoryToolTip = LocalizationService.Shared.Get(
+            "History.MemoryDetails",
+            stats.TotalEntries,
+            stats.UncompressedEntries,
+            stats.CompressedEntries,
+            stats.ArchiveCount,
+            stats.PinnedEntries,
+            usedText);
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024L * 1024L) return $"{bytes / 1024.0:F1} KB";
+        if (bytes < 1024L * 1024L * 1024L) return $"{bytes / (1024.0 * 1024.0):F1} MB";
+        return $"{bytes / (1024.0 * 1024.0 * 1024.0):F2} GB";
     }
 }
 

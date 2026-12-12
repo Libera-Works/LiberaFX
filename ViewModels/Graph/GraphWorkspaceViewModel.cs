@@ -17,7 +17,7 @@ using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
-public sealed partial class GraphWorkspaceViewModel : ObservableObject
+public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposable
 {
     public event EventHandler<Guid>? GpuEditorRequested;
     public event EventHandler<Guid>? TopologyEditorRequested;
@@ -742,7 +742,13 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject
         return index;
     }
 
-
+    public void Dispose()
+    {
+        if (ReferenceEquals(_document, this))
+        {
+            _history.Dispose();
+        }
+    }
 }
 
 public sealed record GraphBreadcrumb(string Name, int Depth, EditorIcon Icon = EditorIcon.Group,

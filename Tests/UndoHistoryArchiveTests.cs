@@ -2,12 +2,26 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Avalonia.Threading;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
+using LiberaFx.ViewModels.Graph;
+using LiberaFx.ViewModels.Panels;
 
 internal static class UndoHistoryArchiveTests
 {
     public static void Run()
+    {
+        RunCoreArchiveTests();
+        RunLargeGraphBenchmark();
+        RunMemoryBudgetAndPruningTests();
+        RunCompressionSafetyAndDisposalTests();
+        RunHistoryPaneAndSettingsTests();
+        Console.WriteLine("Undo history archives, memory budget, benchmarks, and safety tests passed.");
+    }
+
+    private static void RunCoreArchiveTests()
     {
         var id = Guid.NewGuid();
         GraphSnapshot State(int value) => new([new(id, GraphNodeKind.Float, "Value", 0, 0,
@@ -15,7 +29,7 @@ internal static class UndoHistoryArchiveTests
             [new("value", "float", JsonSerializer.SerializeToElement((double)value))])], []);
         var current = State(0);
         var publish = new ConcurrentQueue<Action>();
-        var history = new UndoRedoManager();
+        using var history = new UndoRedoManager();
         history.Configure(() => current, state => current = state, _ => { }, publish.Enqueue);
         for (var i = 1; i <= 450; i++)
         {
@@ -44,7 +58,7 @@ internal static class UndoHistoryArchiveTests
         var json = new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } };
         var saved = JsonSerializer.SerializeToUtf8Bytes(snapshot, json);
         var restored = JsonSerializer.Deserialize<UndoRedoHistorySnapshot>(saved, json)!;
-        var loaded = new UndoRedoManager();
+        using var loaded = new UndoRedoManager();
         loaded.Configure(() => current, state => current = state, _ => { });
         loaded.LoadSnapshot(restored);
         var target = restored.Entries[100];
@@ -61,7 +75,7 @@ internal static class UndoHistoryArchiveTests
             var limited = loaded.CreateSnapshot(forSaving: true);
             Require(limited.Entries.Count == 10 && loaded.CreateSnapshot().Entries.Count == 452,
                 "The saved-history limit must leave the open document's full Undo history intact.");
-            var limitedManager = new UndoRedoManager();
+            using var limitedManager = new UndoRedoManager();
             limitedManager.Configure(() => current, state => current = state, _ => { });
             limitedManager.LoadSnapshot(limited);
             Require(GraphSnapshot.ContentEquals(current, State(999)), "A finite save limit changed the current graph.");
@@ -71,12 +85,304 @@ internal static class UndoHistoryArchiveTests
         try { corrupt.Read(0); throw new InvalidOperationException("An invalid compressed block was accepted."); }
         catch (InvalidDataException) { }
     }
+
+    private static void RunLargeGraphBenchmark()
+    {
+        var savedBudget = UndoHistoryPreferences.MemoryBudgetBytes;
+        try
+        {
+            UndoHistoryPreferences.MemoryBudgetBytes = 0; // Measure full uncompressed -> compressed cycle without pruning.
+            const int nodeCount = 120;
+            var nodeIds = Enumerable.Range(0, nodeCount).Select(_ => Guid.NewGuid()).ToArray();
+            var connections = Enumerable.Range(0, nodeCount - 1)
+                .Select(i => new GraphConnectionSnapshot(nodeIds[i], nodeIds[i + 1], "input", "output"))
+                .ToArray();
+            var largeBlobPrefix = new string('A', 4096);
+
+            GraphSnapshot BuildLargeState(int step)
+            {
+                var nodes = new GraphNodeSnapshot[nodeCount];
+                for (var i = 0; i < nodeCount; i++)
+                {
+                    var parameters = i == 0
+                        ? new[]
+                        {
+                            new NodeParameterSnapshot("pointSetPayload", "string", JsonSerializer.SerializeToElement($"{largeBlobPrefix}-{step}")),
+                            new NodeParameterSnapshot("step", "float", JsonSerializer.SerializeToElement((double)step))
+                        }
+                        : [new NodeParameterSnapshot("value", "float", JsonSerializer.SerializeToElement((double)(step + i)))];
+                    nodes[i] = new GraphNodeSnapshot(nodeIds[i], GraphNodeKind.Float, $"Node_{i}", i * 24, (i % 8) * 16,
+                        "Float", GraphPortCategory.Parameter, Parameters: parameters);
+                }
+                return new GraphSnapshot(nodes, connections);
+            }
+
+            var current = BuildLargeState(0);
+            var publish = new ConcurrentQueue<Action>();
+            using var history = new UndoRedoManager();
+            history.Configure(() => current, state => current = state, _ => { }, publish.Enqueue);
+
+            var editWatch = Stopwatch.StartNew();
+            for (var i = 1; i <= 420; i++)
+            {
+                var next = BuildLargeState(i);
+                history.Execute(new Change(() => current = next));
+            }
+            editWatch.Stop();
+            var beforeCompressionStats = history.GetStats();
+            Require(beforeCompressionStats.TotalEntries == 421 && beforeCompressionStats.EstimatedMemoryBytes > 10 * 1024 * 1024,
+                "Large graph benchmark did not record expected uncompressed memory.");
+
+            var compressWatch = Stopwatch.StartNew();
+            while (history.GetStats().ArchiveCount == 0 && compressWatch.Elapsed < TimeSpan.FromSeconds(15))
+            {
+                while (publish.TryDequeue(out var action)) action();
+                Thread.Sleep(5);
+            }
+            compressWatch.Stop();
+            var afterCompressionStats = history.GetStats();
+            Require(afterCompressionStats.ArchiveCount >= 1 && afterCompressionStats.CompressedEntries >= 200,
+                "Large graph history did not compress cold blocks.");
+            Require(afterCompressionStats.EstimatedMemoryBytes < beforeCompressionStats.EstimatedMemoryBytes,
+                "Compressed history memory must be smaller than uncompressed history memory.");
+
+            var archivedEntry = history.GetItems()[50];
+            var restoreWatch = Stopwatch.StartNew();
+            Require(history.NavigateTo(archivedEntry.Id), "Failed to navigate to archived large graph state.");
+            restoreWatch.Stop();
+            Require(GraphSnapshot.ContentEquals(current, BuildLargeState(50)),
+                "Restored large graph state did not match original snapshot.");
+
+            Console.WriteLine(
+                $"[Benchmark] Large graph ({nodeCount} nodes, 421 states): " +
+                $"raw={beforeCompressionStats.EstimatedMemoryBytes / (1024.0 * 1024.0):F2} MB, " +
+                $"compressed={afterCompressionStats.EstimatedMemoryBytes / (1024.0 * 1024.0):F2} MB, " +
+                $"edit={editWatch.ElapsedMilliseconds} ms, compress={compressWatch.ElapsedMilliseconds} ms, " +
+                $"restore={restoreWatch.ElapsedMilliseconds} ms");
+        }
+        finally
+        {
+            UndoHistoryPreferences.MemoryBudgetBytes = savedBudget;
+        }
+    }
+
+    private static void RunMemoryBudgetAndPruningTests()
+    {
+        var savedBudget = UndoHistoryPreferences.MemoryBudgetBytes;
+        try
+        {
+            var id = Guid.NewGuid();
+            var payload = new string('X', 8192);
+            GraphSnapshot State(int value) => new([new(id, GraphNodeKind.Float, "Value", 0, 0,
+                "Float", GraphPortCategory.Parameter, Parameters:
+                [
+                    new("value", "float", JsonSerializer.SerializeToElement((double)value)),
+                    new("blob", "string", JsonSerializer.SerializeToElement($"{payload}-{value}"))
+                ])], []);
+
+            UndoHistoryPreferences.MemoryBudgetBytes = 0;
+            var current = State(0);
+            using var history = new UndoRedoManager();
+            history.Configure(() => current, state => current = state, _ => { });
+
+            for (var i = 1; i <= 4; i++)
+            {
+                var next = State(i);
+                history.Execute(new Change(() => current = next));
+            }
+            var pinnedId = history.CurrentNodeId;
+            history.SetPinned(pinnedId, true);
+
+            // Create an older side branch from step 2.
+            var branchParent = history.GetItems()[2];
+            Require(history.NavigateTo(branchParent.Id), "Could not navigate to branch parent.");
+            var branchState = State(100);
+            history.Execute(new Change(() => current = branchState));
+            var oldBranchLeafId = history.CurrentNodeId;
+
+            // Return to pinned state and add more edits.
+            Require(history.NavigateTo(pinnedId), "Could not return to pinned node.");
+            for (var i = 5; i <= 25; i++)
+            {
+                var next = State(i);
+                history.Execute(new Change(() => current = next));
+            }
+
+            // Now enforce a tight memory budget (~100 KB, enough for ~5-6 states).
+            const long tightBudget = 100 * 1024;
+            UndoHistoryPreferences.MemoryBudgetBytes = tightBudget;
+            var removed = history.EnforceMemoryBudget();
+            Require(removed > 0, "Enforcing a tight memory budget must prune unpinned states.");
+
+            var stats = history.GetStats();
+            Require(stats.EstimatedMemoryBytes <= tightBudget,
+                $"Estimated memory ({stats.EstimatedMemoryBytes}) still exceeded tight budget ({tightBudget}).");
+            var remainingIds = history.GetItems().Select(item => item.Id).ToHashSet();
+            Require(!remainingIds.Contains(oldBranchLeafId), "Old unpinned branch should be pruned first.");
+            Require(remainingIds.Contains(pinnedId), "Pinned state must survive memory-budget pruning.");
+            Require(remainingIds.Contains(history.CurrentNodeId), "Current state must survive memory-budget pruning.");
+            Require(history.NavigateTo(pinnedId) && GraphSnapshot.ContentEquals(current, State(4)),
+                "Pinned state must remain restorable after pruning.");
+            Require(history.Redo() || history.Undo(), "History navigation must remain valid after pruning.");
+        }
+        finally
+        {
+            UndoHistoryPreferences.MemoryBudgetBytes = savedBudget;
+        }
+    }
+
+    private static void RunCompressionSafetyAndDisposalTests()
+    {
+        var savedBudget = UndoHistoryPreferences.MemoryBudgetBytes;
+        try
+        {
+            UndoHistoryPreferences.MemoryBudgetBytes = 0;
+            var id = Guid.NewGuid();
+            GraphSnapshot State(int value) => new([new(id, GraphNodeKind.Float, "Value", 0, 0,
+                "Float", GraphPortCategory.Parameter, Parameters:
+                [new("value", "float", JsonSerializer.SerializeToElement((double)value))])], []);
+
+            // 1. Cancellation during background compression via Clear().
+            var current = State(0);
+            var publish = new ConcurrentQueue<Action>();
+            using var cancelManager = new UndoRedoManager();
+            using var compressionStarted = new ManualResetEventSlim(false);
+            using var allowCompressionFinish = new ManualResetEventSlim(false);
+            CancellationToken observedToken = default;
+
+            cancelManager.CompressionOverride = (states, token) =>
+            {
+                observedToken = token;
+                compressionStarted.Set();
+                allowCompressionFinish.Wait(TimeSpan.FromSeconds(5));
+                token.ThrowIfCancellationRequested();
+                return UndoHistoryArchive.Compress(states, token);
+            };
+            cancelManager.Configure(() => current, state => current = state, _ => { }, publish.Enqueue);
+            for (var i = 1; i <= 405; i++)
+            {
+                var next = State(i);
+                cancelManager.Execute(new Change(() => current = next));
+            }
+            Require(compressionStarted.Wait(TimeSpan.FromSeconds(5)), "Background compression did not start.");
+            cancelManager.Clear();
+            allowCompressionFinish.Set();
+            cancelManager.PendingCompressionTask.GetAwaiter().GetResult();
+            while (publish.TryDequeue(out var action)) action();
+            Require(observedToken.IsCancellationRequested, "Clear() must cancel in-flight background compression.");
+            Require(cancelManager.GetStats().ArchiveCount == 0 && cancelManager.GetStats().TotalEntries == 1,
+                "Cancelled compression must not attach stale archives after Clear().");
+
+            // 2. Disposal on document close cancels in-flight compression and detaches state.
+            var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+            workspace.InitializeFromSnapshot(State(0));
+            using var docStarted = new ManualResetEventSlim(false);
+            using var docRelease = new ManualResetEventSlim(false);
+            CancellationToken docToken = default;
+            workspace.History.CompressionOverride = (states, token) =>
+            {
+                docToken = token;
+                docStarted.Set();
+                docRelease.Wait(TimeSpan.FromSeconds(5));
+                token.ThrowIfCancellationRequested();
+                return UndoHistoryArchive.Compress(states, token);
+            };
+            var document = new GraphDocumentViewModel(workspace);
+            for (var i = 1; i <= 405; i++)
+            {
+                var next = State(i);
+                workspace.History.Execute(new Change(() => current = next));
+            }
+            Require(docStarted.Wait(TimeSpan.FromSeconds(5)), "Document compression did not start.");
+            document.Dispose();
+            docRelease.Set();
+            workspace.History.PendingCompressionTask.GetAwaiter().GetResult();
+            FlushUiThread();
+            Require(workspace.History.IsDisposed && docToken.IsCancellationRequested,
+                "Closing/disposing a document must dispose UndoRedoManager and cancel compression.");
+
+            // 3. Compression failure keeps states uncompressed and usable.
+            var failCurrent = State(0);
+            var failPublish = new ConcurrentQueue<Action>();
+            using var failManager = new UndoRedoManager();
+            failManager.CompressionOverride = (_, _) => throw new IOException("Simulated disk/compression failure.");
+            failManager.Configure(() => failCurrent, state => failCurrent = state, _ => { }, failPublish.Enqueue);
+            for (var i = 1; i <= 405; i++)
+            {
+                var next = State(i);
+                failManager.Execute(new Change(() => failCurrent = next));
+            }
+            failManager.PendingCompressionTask.GetAwaiter().GetResult();
+            while (failPublish.TryDequeue(out var action)) action();
+            Require(failManager.CompressionFailureCount == 1 && failManager.LastCompressionError is not null,
+                "Compression failure was not recorded.");
+            Require(failManager.GetStats().ArchiveCount == 0 && failManager.GetStats().TotalEntries == 406,
+                "Compression failure must leave all history entries uncompressed and intact.");
+            Require(failManager.Undo() && GraphSnapshot.ContentEquals(failCurrent, State(404)),
+                "Undo must still work after compression failure.");
+        }
+        finally
+        {
+            UndoHistoryPreferences.MemoryBudgetBytes = savedBudget;
+        }
+    }
+
+    private static void RunHistoryPaneAndSettingsTests()
+    {
+        var savedBudget = UndoHistoryPreferences.MemoryBudgetBytes;
+        var settings = UndoHistorySettingsService.Shared;
+        var savedUnlimited = settings.UnlimitedMemory;
+        var savedText = settings.MemoryBudgetMegabytesText;
+        try
+        {
+            settings.MemoryBudgetMegabytesText = "32";
+            Require(settings.MemoryBudgetMegabytes == 32 && UndoHistoryPreferences.MemoryBudgetBytes == 32L * 1024L * 1024L,
+                "Settings did not apply memory budget.");
+            settings.MemoryBudgetMegabytesText = "1";
+            Require(!string.IsNullOrEmpty(settings.Status), "Invalid memory budget should report a status error.");
+            settings.UnlimitedMemory = true;
+            Require(settings.UnlimitedMemory && UndoHistoryPreferences.MemoryBudgetBytes == 0,
+                "Unlimited memory toggle did not update UndoHistoryPreferences.");
+            settings.UnlimitedMemory = false;
+            settings.MemoryBudgetMegabytesText = "64";
+
+            using var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+            workspace.InitializeFromSnapshot(new GraphSnapshot([], []));
+            var activeGraph = new ActiveGraphProvider(workspace);
+            using var pane = new HistoryPaneViewModel(activeGraph);
+            FlushUiThread();
+            Require(pane.StateCount == 1 && pane.EstimatedMemoryBytes > 0 && !string.IsNullOrWhiteSpace(pane.MemorySummary),
+                "HistoryPaneViewModel must expose state count and memory usage summary.");
+        }
+        finally
+        {
+            if (savedUnlimited)
+            {
+                settings.UnlimitedMemory = true;
+            }
+            else
+            {
+                settings.UnlimitedMemory = false;
+                settings.MemoryBudgetMegabytesText = savedText;
+            }
+            UndoHistoryPreferences.MemoryBudgetBytes = savedBudget;
+        }
+    }
+
+    private static void FlushUiThread()
+    {
+        var frame = new DispatcherFrame();
+        Dispatcher.UIThread.Post(() => frame.Continue = false, DispatcherPriority.Background);
+        Dispatcher.UIThread.PushFrame(frame);
+    }
+
     private sealed class Change(Action apply) : IUndoableCommand
     {
         public string Description => "Edit value";
         public void Execute() => apply();
         public void Undo() => throw new InvalidOperationException("History must restore stored states.");
     }
+
     private static void Require(bool condition, string message)
     { if (!condition) throw new InvalidOperationException(message); }
 }

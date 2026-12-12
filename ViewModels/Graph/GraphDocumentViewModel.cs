@@ -5,13 +5,14 @@ using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
-public sealed class GraphDocumentViewModel : Document
+public sealed class GraphDocumentViewModel : Document, IDisposable
 {
     private GraphSnapshot _savedSnapshot;
     private Guid? _savedHistoryRevisionId;
     private Guid? _savedHistoryNodeId;
     private string _fileName = LocalizationService.Shared.Get("Messages.Untitled");
     private bool _isDirty;
+    private bool _disposed;
 
     public GraphWorkspaceViewModel Workspace { get; }
 
@@ -117,5 +118,13 @@ public sealed class GraphDocumentViewModel : Document
     private void UpdateTitle()
     {
         Title = IsDirty ? $"{_fileName} *" : _fileName;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        Workspace.History.StateChanged -= OnHistoryStateChanged;
+        Workspace.Dispose();
     }
 }

@@ -6,5 +6,12 @@
   "History.Unlimited": "全履歴を保存する（無制限）",
   "History.Maximum": "履歴の最大保存件数",
   "History.LimitHelp": "上限を指定すると、プロジェクト保存時に古い途中状態や枝を省略します。開いている文書の履歴は閉じるまで保持します。初期設定は無制限です。",
-  "History.InvalidLimit": "履歴の上限には1〜1000000を入力してください。"
+  "History.InvalidLimit": "履歴の上限には1〜1000000を入力してください。",
+  "History.UnlimitedMemory": "Undoメモリの使用量を無制限にする（非推奨）",
+  "History.MemoryBudget": "メモリ上のUndo履歴の上限 (MB)",
+  "History.MemoryBudgetHelp": "開いているドキュメントのUndo履歴がこの上限を超えると、ピン留めされていない古い枝や古い状態から順に整理されます。ピン留めされた状態と現在の状態は残ります。",
+  "History.InvalidMemoryBudget": "メモリ上限には16〜65536 MBを入力してください。",
+  "History.MemorySummary": "{0}件 · {1}",
+  "History.MemorySummaryWithBudget": "{0}件 · {1} / {2}",
+  "History.MemoryDetails": "状態数: {0}件（未圧縮 {1}件、圧縮 {2}件・{3}アーカイブ、ピン留め {4}件）\n推定メモリ: {5}"
 }

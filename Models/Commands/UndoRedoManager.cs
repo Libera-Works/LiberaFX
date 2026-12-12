@@ -13,7 +13,7 @@ public sealed record UndoRedoHistoryItem(
     bool IsArchive = false,
     int ArchiveCount = 0);
 
-public sealed partial class UndoRedoManager
+public sealed partial class UndoRedoManager : IDisposable
 {
     private readonly Dictionary<Guid, HistoryNode> _nodesById = [];
     private Func<GraphSnapshot>? _captureState;
@@ -22,8 +22,11 @@ public sealed partial class UndoRedoManager
     private HistoryNode? _root;
     private HistoryNode? _current;
     private int _nextBranchNumber = 1;
+    private long _nextSequence;
     private Guid _timelineRevisionId;
     private List<IUndoableCommand>? _compoundCommands;
+    private bool _disposed;
+    private bool _subscribedToBudgetChanges;
 
     public bool CanUndo => _current?.Parent is not null;
 
@@ -42,12 +45,15 @@ public sealed partial class UndoRedoManager
     public event EventHandler? StateChanged;
     public event Action<string>? ActionPerformed;
 
+    public bool IsDisposed => _disposed;
+
     public void Configure(
         Func<GraphSnapshot> captureState,
         Action<GraphSnapshot> restoreState,
         Action<GraphSnapshot> validateState,
         Action<Action>? scheduleCompressionResult = null)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(captureState);
         ArgumentNullException.ThrowIfNull(restoreState);
         ArgumentNullException.ThrowIfNull(validateState);
@@ -60,11 +66,17 @@ public sealed partial class UndoRedoManager
         _restoreState = restoreState;
         _validateState = validateState;
         _publishCompression = scheduleCompressionResult ?? (action => action());
+        if (!_subscribedToBudgetChanges)
+        {
+            UndoHistoryPreferences.BudgetChanged += OnPreferencesBudgetChanged;
+            _subscribedToBudgetChanges = true;
+        }
         ResetToCurrentState();
     }
 
     public void Execute(IUndoableCommand command)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(command);
         if (_compoundCommands is not null)
         {
@@ -78,8 +90,7 @@ public sealed partial class UndoRedoManager
         var branchName = current.Children.Count == 0
             ? current.BranchName
             : CreateBranchName();
-        var node = new HistoryNode(
-            Guid.NewGuid(),
+        var node = CreateNode(
             current,
             command.Description,
             branchName,
@@ -90,6 +101,7 @@ public sealed partial class UndoRedoManager
         _nodesById.Add(node.Id, node);
         _current = node;
         _timelineRevisionId = Guid.NewGuid();
+        EnforceMemoryBudgetCore(UndoHistoryPreferences.MemoryBudgetBytes, notify: false);
         OnStateChanged();
         ActionPerformed?.Invoke(command.Description);
         QueueColdCompression();
@@ -97,6 +109,7 @@ public sealed partial class UndoRedoManager
 
     public void RunCompound(string description, Action action)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
         ArgumentNullException.ThrowIfNull(action);
         if (_compoundCommands is not null)
@@ -122,12 +135,13 @@ public sealed partial class UndoRedoManager
         var composite = commands.Count == 1 ? commands[0] : new CompositeUndoableCommand(description, commands);
         var current = RequireCurrent();
         var branchName = current.Children.Count == 0 ? current.BranchName : CreateBranchName();
-        var node = new HistoryNode(Guid.NewGuid(), current, composite.Description, branchName, false, CaptureState());
+        var node = CreateNode(current, composite.Description, branchName, false, CaptureState());
         current.Children.Add(node);
         current.PreferredChildId = node.Id;
         _nodesById.Add(node.Id, node);
         _current = node;
         _timelineRevisionId = Guid.NewGuid();
+        EnforceMemoryBudgetCore(UndoHistoryPreferences.MemoryBudgetBytes, notify: false);
         OnStateChanged();
         ActionPerformed?.Invoke(composite.Description);
         QueueColdCompression();
@@ -135,6 +149,7 @@ public sealed partial class UndoRedoManager
 
     public bool Undo()
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         var current = RequireCurrent();
         if (current.Parent is not { } parent)
         {
@@ -156,6 +171,7 @@ public sealed partial class UndoRedoManager
 
     public bool Redo()
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         var current = RequireCurrent();
         var child = current.Children.FirstOrDefault(
             item => item.Id == current.PreferredChildId) ?? current.Children.LastOrDefault();
@@ -179,6 +195,7 @@ public sealed partial class UndoRedoManager
 
     public bool NavigateTo(Guid nodeId)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_nodesById.TryGetValue(nodeId, out var target))
         {
             return false;
@@ -204,6 +221,7 @@ public sealed partial class UndoRedoManager
 
     public void SetPinned(Guid nodeId, bool isPinned)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_nodesById.TryGetValue(nodeId, out var node))
         {
             throw new KeyNotFoundException($"History entry '{nodeId}' was not found.");
@@ -222,6 +240,7 @@ public sealed partial class UndoRedoManager
 
     public bool DeleteNode(Guid nodeId)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_nodesById.TryGetValue(nodeId, out var node) || node.Parent is null)
         {
             return false;
@@ -279,6 +298,7 @@ public sealed partial class UndoRedoManager
 
     public void LoadSnapshot(UndoRedoHistorySnapshot snapshot)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(snapshot);
         if (_captureState is null)
         {
@@ -324,13 +344,15 @@ public sealed partial class UndoRedoManager
 
         var nodes = snapshot.Entries.ToDictionary(
             entry => entry.Id,
-            entry => new HistoryNode(
-                entry.Id,
+            entry => CreateNode(
                 null,
                 entry.Description,
                 entry.BranchName,
                 entry.IsPinned,
-                entry.UncompressedState) { Archive = entry.Archive, ArchiveIndex = entry.ArchiveIndex });
+                entry.UncompressedState,
+                entry.Id,
+                entry.Archive,
+                entry.ArchiveIndex));
         foreach (var entry in snapshot.Entries)
         {
             var node = nodes[entry.Id];
@@ -360,6 +382,7 @@ public sealed partial class UndoRedoManager
             throw new InvalidDataException("The project history is disconnected or has no current entry.");
         }
 
+        CancelCompression();
         _expandedArchives.Clear();
         ExpandForNode(current);
         RestoreState(current.State);
@@ -375,6 +398,7 @@ public sealed partial class UndoRedoManager
             ? Guid.NewGuid()
             : snapshot.TimelineRevisionId;
         _nextBranchNumber = snapshot.NextBranchNumber;
+        EnforceMemoryBudgetCore(UndoHistoryPreferences.MemoryBudgetBytes, notify: false);
         OnStateChanged();
 
         void Visit(HistoryNode node, HashSet<Guid> seen)
@@ -390,14 +414,47 @@ public sealed partial class UndoRedoManager
 
     public void Clear()
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        CancelCompression();
         ResetToCurrentState();
         OnStateChanged();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        if (_subscribedToBudgetChanges)
+        {
+            UndoHistoryPreferences.BudgetChanged -= OnPreferencesBudgetChanged;
+            _subscribedToBudgetChanges = false;
+        }
+        CancelCompression();
+        foreach (var node in _nodesById.Values)
+        {
+            node.Archive?.SetExpanded(false);
+        }
+        _nodesById.Clear();
+        _expandedArchives.Clear();
+        _root = null;
+        _current = null;
+        _captureState = null;
+        _restoreState = null;
+        _validateState = null;
+        StateChanged = null;
+        ActionPerformed = null;
+    }
+
+    private void OnPreferencesBudgetChanged(object? sender, EventArgs e)
+    {
+        if (_disposed || _root is null) return;
+        EnforceMemoryBudget();
     }
 
     private void ResetToCurrentState()
     {
         var state = CaptureState();
-        var root = new HistoryNode(Guid.NewGuid(), null, "Start", "Main", false, state);
+        var root = CreateNode(null, "Start", "Main", false, state);
         _nodesById.Clear();
         _nodesById.Add(root.Id, root);
         _root = root;
@@ -487,13 +544,38 @@ public sealed partial class UndoRedoManager
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    private HistoryNode CreateNode(
+        HistoryNode? parent,
+        string description,
+        string branchName,
+        bool isPinned,
+        GraphSnapshot? state,
+        Guid? id = null,
+        UndoHistoryArchive? archive = null,
+        int archiveIndex = 0) =>
+        new(
+            id ?? Guid.NewGuid(),
+            parent,
+            description,
+            branchName,
+            isPinned,
+            state,
+            ++_nextSequence,
+            state is null ? 0 : EstimateSnapshotBytes(state))
+        {
+            Archive = archive,
+            ArchiveIndex = archiveIndex
+        };
+
     private sealed class HistoryNode(
         Guid id,
         HistoryNode? parent,
         string description,
         string branchName,
         bool isPinned,
-        GraphSnapshot? state)
+        GraphSnapshot? state,
+        long sequence,
+        long estimatedUncompressedBytes)
     {
         public Guid Id { get; } = id;
 
@@ -504,6 +586,12 @@ public sealed partial class UndoRedoManager
         public string BranchName { get; } = branchName;
 
         public bool IsPinned { get; set; } = isPinned;
+
+        public long Sequence { get; } = sequence;
+
+        public long EstimatedUncompressedBytes { get; set; } = estimatedUncompressedBytes;
+
+        public bool CompressionSkipped { get; set; }
 
         public GraphSnapshot? UncompressedState { get; set; } = state;
         public UndoHistoryArchive? Archive { get; set; }

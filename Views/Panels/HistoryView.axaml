@@ -12,6 +12,12 @@
                     <TextBlock Text="{Binding CurrentBranch}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding CurrentDescription}" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                    <TextBlock x:Name="HistoryMemorySummaryText"
+                               Text="{Binding MemorySummary}"
+                               ToolTip.Tip="{Binding MemoryToolTip}"
+                               FontSize="{DynamicResource EditorSmallFontSize}"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </StackPanel>
                 <viewsControls:IconButton Grid.Column="1" Icon="Pin"
                                   ToolTip.Tip="{DynamicResource Text.Panels.PinCurrent}"

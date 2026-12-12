@@ -111,7 +111,7 @@ Settings lists its categories on the left and shows the selected one on the righ
 | --- | --- | --- |
 | Settings → Appearance | **Edit → Settings** | Set the editor language and node-name language independently, then choose the theme and accent. These settings do not rename nodes saved in a project. |
 | Settings → Fonts | **Edit → Settings** | Choose the editor font and size, and the default font and size of comment nodes (empty uses the editor font). A comment node can also set its own **Font** and **Font size** in its Inspector. **Reset fonts** returns to the defaults. |
-| Settings → Undo history | **Edit → Settings** | Choose whether a project saves all of its undo history or only a maximum number of entries. The open document keeps its history until closed. |
+| Settings → Undo history | **Edit → Settings** | Set the in-memory undo budget (default 256 MB, or unlimited) for open documents, and choose whether a saved project keeps all undo history or a maximum number of entries. When an open document exceeds the memory budget, older unpinned branches and oldest unpinned states are trimmed automatically while pinned states and the current state are kept. |
 | Settings → Shortcuts | **Edit → Settings** | Inspect or change command bindings and graph/curve navigation controls. The shortcuts in these docs refer to defaults. |
 | Settings → Servers | **Edit → Settings** | View or change the editor's MCP and preview ports. Update the corresponding client connection when needed. |
 | Settings → Render Targets | **Edit → Settings** | Edit the active team project's [render target slots](render-targets.md#render-target-slots-project-settings) (at most 8): name, R/G/B/A labels and signed range, blend, clear value, depth test and consumer. **Restore defaults** brings back the Distortion slot; **Save slots** applies the list. |
@@ -254,11 +254,15 @@ their English names, independent of the interface language.
 ![History panel showing the Main branch of CpuFountain](images/editor/history-en.png)
 
 Open **Window → History** to browse edits in the current session as a connected,
-branching tree. The highlighted path marks the active state. Select an earlier
-node to jump back to that point, or pin states you want to revisit (entries
-start unpinned; pinned states appear in the jump bar above the tree so you can
-jump back to them in one click). Editing after moving back starts a new branch
-without overwriting the original trail.
+branching tree. The header shows the current branch, active edit, state count,
+and estimated memory usage (along with the configured in-memory budget). The
+highlighted path marks the active state. Select an earlier node to jump back to
+that point, or pin states you want to revisit (entries start unpinned; pinned
+states appear in the jump bar above the tree so you can jump back to them in one
+click). Editing after moving back starts a new branch without overwriting the
+original trail. Older uninterrupted history is compressed into expandable blocks,
+and when the in-memory budget is exceeded, older unpinned branches and oldest
+unpinned states are trimmed automatically while pinned states are kept.
 
 ### Revision history and graph diff
 
