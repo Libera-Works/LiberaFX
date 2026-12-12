@@ -13,6 +13,7 @@ using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views;
 
 namespace LiberaFx.Views.Gpu;
 
@@ -93,9 +94,13 @@ public partial class GpuWorkspaceView : UserControl
                 return;
             _paletteDragSource = null;
             _palettePressed = null;
-            var transfer = new DataTransfer();
-            transfer.Add(DataTransferItem.CreateText("gpu-op:" + op));
-            await DragDrop.DoDragDropAsync(pressed, transfer, DragDropEffects.Copy);
+            try
+            {
+                var transfer = new DataTransfer();
+                transfer.Add(DataTransferItem.CreateText("gpu-op:" + op));
+                await DragDrop.DoDragDropAsync(pressed, transfer, DragDropEffects.Copy);
+            }
+            catch (Exception ex) { Status.Text = HandlerFailure.Report(this, ex, "Gpu"); }
         }, RoutingStrategies.Tunnel);
 
         button.AddHandler(InputElement.PointerReleasedEvent, (_, _) =>

@@ -75,6 +75,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         DetachedFromVisualTree += (_, _) => CloseWorkspace();
         KeyDown += (_, e) =>
         {
+            if (_workspace is null) return;
             if (e.Key == Avalonia.Input.Key.Escape) { CloseWorkspace(); e.Handled = true; }
             if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control) && e.Key == Avalonia.Input.Key.Z)
             { _workspace.History.Undo(); e.Handled = true; }
@@ -626,7 +627,13 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     }
     private void Refresh(bool restoreFocus = false)
     {
-        if (_refreshing || !IsVisible) return;
+        if (_refreshing || !IsVisible || _workspace is null) return;
+        var currentNode = _workspace.Nodes.FirstOrDefault(n => n.Id == _nodeId);
+        if (currentNode is null)
+        {
+            CloseWorkspace();
+            return;
+        }
         if (_suppressInspectorRebuild)
         {
             RefreshTexturePreview();
@@ -636,10 +643,10 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         _refreshing = true;
         try
         {
-            if (!ReferenceEquals(_observedNode, _node))
+            if (!ReferenceEquals(_observedNode, currentNode))
             {
                 if (_observedNode is not null) _observedNode.PropertyChanged -= NodeChanged;
-                _observedNode = _node;
+                _observedNode = currentNode;
                 _observedNode.PropertyChanged += NodeChanged;
             }
             var r = Recipe;

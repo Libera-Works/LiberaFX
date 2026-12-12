@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using LiberaFx.Services.Settings;
+using LiberaFx.Views;
 
 namespace LiberaFx.Views.Windows;
 
@@ -54,6 +55,11 @@ public partial class UpdateWindow : Window
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
             StatusText.Text = text.Get("Editor.UpdateCheckFailed", ex.Message);
+            LaterButton.Content = text.Get("Panels.Close");
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = HandlerFailure.Report(this, ex, "Update");
             LaterButton.Content = text.Get("Panels.Close");
         }
         finally
@@ -121,6 +127,14 @@ public partial class UpdateWindow : Window
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             StatusText.Text = text.Get("Editor.UpdateApplyFailed", ex.Message);
+            _busy = false;
+            UpdateButton.IsEnabled = true;
+            SkipButton.IsEnabled = true;
+            LaterButton.IsEnabled = true;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = HandlerFailure.Report(this, ex, "Update");
             _busy = false;
             UpdateButton.IsEnabled = true;
             SkipButton.IsEnabled = true;

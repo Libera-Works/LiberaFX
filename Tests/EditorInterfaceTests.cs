@@ -1,9 +1,12 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -21,6 +24,8 @@ using LiberaFx.Views.Controls;
 using LiberaFx.Views.Gpu;
 using LiberaFx.Views.Graph;
 using LiberaFx.Views.Panels;
+using LiberaFx.Views.Procedural;
+using LiberaFx.Views.Sprite;
 using LiberaFx.Views.Windows;
 
 internal static class EditorInterfaceTests
@@ -75,6 +80,7 @@ internal static class EditorInterfaceTests
 
     public static void Run()
     {
+        VerifyEditorCrashGuards();
         VerifyConstantEditors();
         VerifyGraphToolbars();
         VerifyParameterRows();
@@ -548,5 +554,50 @@ internal static class EditorInterfaceTests
         }
         if (LocalizationService.Shared.Get("Missing.Test.Key") != "Missing.Test.Key")
             throw new InvalidOperationException("Missing translations do not fall back predictably.");
+    }
+
+    private static void VerifyEditorCrashGuards()
+    {
+        // 1. ProceduralWorkspaceView must survive KeyDown before Open() and Refresh() after its node is removed.
+        var procedural = new ProceduralWorkspaceView();
+        procedural.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+        procedural.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Z, KeyModifiers = KeyModifiers.Control });
+        var procGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var procNode = procGraph.CreateNode(new GraphNodeKind("ProceduralTexture"));
+        procedural.Open(procGraph, procNode.Id);
+        if (!procedural.IsVisible)
+            throw new InvalidOperationException("ProceduralWorkspaceView did not open for ProceduralTexture.");
+        procGraph.Nodes.Remove(procNode);
+        typeof(ProceduralWorkspaceView).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(procedural, [false]);
+        if (procedural.IsVisible)
+            throw new InvalidOperationException("ProceduralWorkspaceView must close when its target node is removed.");
+
+        // 2. SpriteEditorView must tolerate clicks and ticks without an attached model.
+        var spriteView = new SpriteEditorView();
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(SpriteEditorView).GetMethod("Tick", flags)!.Invoke(spriteView, [null, EventArgs.Empty]);
+        typeof(SpriteEditorView).GetMethod("OnLoadSelected", flags)!.Invoke(spriteView, [null, new RoutedEventArgs()]);
+        typeof(SpriteEditorView).GetMethod("OnTogglePlayback", flags)!.Invoke(spriteView, [null, new RoutedEventArgs()]);
+        typeof(SpriteEditorView).GetMethod("OnOpenLocal", flags)!.Invoke(spriteView, [null, new RoutedEventArgs()]);
+
+        // 3. MainWindow and SettingsWindow async handler guards must catch and log failures instead of crashing.
+        var model = new MainViewModel();
+        var mainWindow = new MainWindow { DataContext = model };
+        var settingsWindow = new SettingsWindow { DataContext = model };
+        try
+        {
+            Func<Task> boom = () => Task.FromException(new InvalidOperationException("boom"));
+            ((Task)typeof(MainWindow).GetMethod("RunWindowActionAsync", flags)!
+                .Invoke(mainWindow, [boom, "Editor"])!).GetAwaiter().GetResult();
+            ((Task)typeof(SettingsWindow).GetMethod("RunSettingsActionAsync", flags)!
+                .Invoke(settingsWindow, [boom, "Settings"])!).GetAwaiter().GetResult();
+            if (model.Log.Entries.Count < 2)
+                throw new InvalidOperationException("HandlerFailure did not record guarded async handler failures.");
+        }
+        finally
+        {
+            model.DisposeStorageFiles();
+        }
     }
 }

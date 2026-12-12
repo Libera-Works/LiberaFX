@@ -5,6 +5,7 @@ using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views;
 
 namespace LiberaFx.Views.Panels;
 
@@ -49,9 +50,13 @@ public partial class NodeCatalogView : UserControl
         _dragSource = null;
         _pressed = null;
         e.Pointer.Capture(null);
-        var transfer = new DataTransfer();
-        transfer.Add(DataTransferItem.CreateText(kindName));
-        await DragDrop.DoDragDropAsync(pressed, transfer, DragDropEffects.Copy);
+        try
+        {
+            var transfer = new DataTransfer();
+            transfer.Add(DataTransferItem.CreateText(kindName));
+            await DragDrop.DoDragDropAsync(pressed, transfer, DragDropEffects.Copy);
+        }
+        catch (Exception ex) { HandlerFailure.Report(this, ex, "Graph"); }
     }
 
     private void OnNodePointerReleased(object? sender, PointerReleasedEventArgs e)

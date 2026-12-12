@@ -72,27 +72,35 @@ public partial class App : Application
             var windowOpened = false;
             window.Opened += async (_, _) =>
             {
-                viewModel.SetStorageProvider(window.StorageProvider);
-                if (startupSetup.IsPending)
+                try
                 {
-                    await new StartupSetupWindow(viewModel, startupSetup, crashDrafts).ShowDialog(window);
-                }
-                else
-                {
-                    var splash = new SplashWindow();
-                    splash.Show(window);
-                    DispatcherTimer.RunOnce(() =>
+                    viewModel.SetStorageProvider(window.StorageProvider);
+                    if (startupSetup.IsPending)
                     {
-                        if (splash.IsVisible) splash.Close();
-                    }, TimeSpan.FromMilliseconds(500));
+                        await new StartupSetupWindow(viewModel, startupSetup, crashDrafts).ShowDialog(window);
+                    }
+                    else
+                    {
+                        var splash = new SplashWindow();
+                        splash.Show(window);
+                        DispatcherTimer.RunOnce(() =>
+                        {
+                            if (splash.IsVisible) splash.Close();
+                        }, TimeSpan.FromMilliseconds(500));
+                    }
+                    window.ShowRecoveredCrashReports();
+                    windowOpened = true;
+                    if (startupProject is not null)
+                    {
+                        var path = startupProject;
+                        startupProject = null;
+                        await viewModel.OpenStartupProjectAsync(path);
+                    }
                 }
-                window.ShowRecoveredCrashReports();
-                windowOpened = true;
-                if (startupProject is not null)
+                catch (Exception ex)
                 {
-                    var path = startupProject;
-                    startupProject = null;
-                    await viewModel.OpenStartupProjectAsync(path);
+                    Trace.TraceError("Startup failed: {0}", ex);
+                    viewModel.Log.Add("Application", ex.ToString());
                 }
             };
             // macOS opens a double-clicked .lfxproj through activation, not the command line.
@@ -100,22 +108,30 @@ public partial class App : Application
             {
                 activatable.Activated += async (_, e) =>
                 {
-                    if (e is not FileActivatedEventArgs files)
+                    try
                     {
-                        return;
+                        if (e is not FileActivatedEventArgs files)
+                        {
+                            return;
+                        }
+                        var path = files.Files.Select(file => file.TryGetLocalPath()).FirstOrDefault(local => local is not null &&
+                            Path.GetExtension(local).Equals(ProjectFileService.FileExtension, StringComparison.OrdinalIgnoreCase));
+                        if (path is null)
+                        {
+                            return;
+                        }
+                        if (!windowOpened)
+                        {
+                            startupProject = path;
+                            return;
+                        }
+                        await viewModel.OpenStartupProjectAsync(path);
                     }
-                    var path = files.Files.Select(file => file.TryGetLocalPath()).FirstOrDefault(local => local is not null &&
-                        Path.GetExtension(local).Equals(ProjectFileService.FileExtension, StringComparison.OrdinalIgnoreCase));
-                    if (path is null)
+                    catch (Exception ex)
                     {
-                        return;
+                        Trace.TraceError("Activation failed: {0}", ex);
+                        viewModel.Log.Add("Application", ex.ToString());
                     }
-                    if (!windowOpened)
-                    {
-                        startupProject = path;
-                        return;
-                    }
-                    await viewModel.OpenStartupProjectAsync(path);
                 };
             }
             desktop.MainWindow = window;

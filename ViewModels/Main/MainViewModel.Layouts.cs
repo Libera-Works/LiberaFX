@@ -11,7 +11,8 @@ public partial class MainViewModel
     public bool ShowDockPanel(string id) => _dockFactory.ShowTool(id);
     internal bool OpenSpriteEditorForAsset(Guid peerId, EngineAsset asset)
     {
-        var pane = _dockFactory.Tools.OfType<SpriteEditorPaneViewModel>().Single();
+        if (_dockFactory.Tools.OfType<SpriteEditorPaneViewModel>().SingleOrDefault() is not { } pane)
+            return false;
         var selected = pane.TrySelectAsset(peerId, asset);
         if (selected || pane.Owner is not null) ShowDockPanel(pane.Id);
         return selected;

@@ -5,6 +5,7 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Main;
+using LiberaFx.Views;
 using System.Text.Json;
 
 namespace LiberaFx.Views.Assets;
@@ -44,21 +45,24 @@ public partial class LocalProjectsWindow : UserControl
 
     private async void OnChooseFolder(object? sender, RoutedEventArgs e)
     {
-        if (TopLevel.GetTopLevel(this) is not { StorageProvider: { } storage }) return;
-        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = LocalizationService.Shared.Get("Library.ChooseFolder"), AllowMultiple = false
-        });
-        if (_closed || folders.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
-        Folder.Text = path;
         try
         {
+            if (TopLevel.GetTopLevel(this) is not { StorageProvider: { } storage }) return;
+            var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = LocalizationService.Shared.Get("Library.ChooseFolder"), AllowMultiple = false
+            });
+            if (_closed || folders.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+            Folder.Text = path;
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
             await GpuParticleEditorService.WriteAtomicAsync(SettingsFile, JsonSerializer.Serialize(path));
             await RefreshAsync();
         }
+        catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         { Status.Text = exception.Message; }
+        catch (Exception exception)
+        { Status.Text = HandlerFailure.Report(this, exception, "Library"); }
     }
 
     private async Task RefreshAsync()
@@ -84,6 +88,8 @@ public partial class LocalProjectsWindow : UserControl
         catch (OperationCanceledException) { } // superseded by a newer request, or the view closed: nothing to report
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         { if (!_closed) Status.Text = exception.Message; }
+        catch (Exception exception)
+        { if (!_closed) Status.Text = HandlerFailure.Report(this, exception, "Library"); }
         finally
         {
             if (ReferenceEquals(_load, source)) _load = null;

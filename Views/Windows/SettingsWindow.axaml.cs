@@ -9,6 +9,7 @@ using Avalonia.Platform.Storage;
 using LiberaFx.Services.Extensions;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Main;
+using LiberaFx.Views;
 
 namespace LiberaFx.Views.Windows;
 
@@ -66,50 +67,58 @@ public partial class SettingsWindow : Window
     private static bool Matches(object? text, string query) =>
         text?.ToString() is { } value && value.Contains(query, StringComparison.CurrentCultureIgnoreCase);
 
-    private async void OnExtensionToggleClick(object? sender, RoutedEventArgs e)
+    private async Task RunSettingsActionAsync(Func<Task> action, string category = "Settings")
     {
-        if (DataContext is not MainViewModel model || sender is not CheckBox { DataContext: EditorExtensionEntry entry } toggle)
-        {
-            return;
-        }
-        toggle.SetCurrentValue(CheckBox.IsCheckedProperty, entry.Enabled);
-        if (entry.Enabled)
-        {
-            model.Extensions.SetEnabled(entry.Id, false, explicitlyTrusted: false);
-            return;
-        }
-        var text = LocalizationService.Shared;
-        var dialog = new Window
-        {
-            Title = text.Get("Extensions.Confirm"), Width = 480, SizeToContent = SizeToContent.Height,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner
-        };
-        var cancel = new Button { Content = text.Get("Extensions.Cancel"), IsCancel = true };
-        var trust = new Button { Content = text.Get("Extensions.Enable") };
-        cancel.Click += (_, _) => dialog.Close(false);
-        trust.Click += (_, _) => dialog.Close(true);
-        dialog.Content = new StackPanel
-        {
-            Margin = new Avalonia.Thickness(20), Spacing = 12,
-            Children =
-            {
-                new TextBlock { Text = $"{entry.Name} ({entry.Id}) {entry.Version}", TextWrapping = TextWrapping.Wrap },
-                new TextBlock { Text = text.Get("Extensions.Trust"), TextWrapping = TextWrapping.Wrap },
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, trust } }
-            }
-        };
-        if (await dialog.ShowDialog<bool>(this) && ReferenceEquals(DataContext, model))
-        {
-            model.Extensions.SetEnabled(entry.Id, true, explicitlyTrusted: true);
-        }
+        try { await action(); }
+        catch (Exception ex) { HandlerFailure.Report(this, ex, category); }
     }
 
-    private async void OnExtensionRunClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainViewModel model &&
-            ExtensionCommandList.SelectedItem is RegisteredExtensionCommand command)
-            await model.Extensions.ExecuteAsync(command.Id);
-    }
+    private async void OnExtensionToggleClick(object? sender, RoutedEventArgs e) =>
+        await RunSettingsActionAsync(async () =>
+        {
+            if (DataContext is not MainViewModel model || sender is not CheckBox { DataContext: EditorExtensionEntry entry } toggle)
+            {
+                return;
+            }
+            toggle.SetCurrentValue(CheckBox.IsCheckedProperty, entry.Enabled);
+            if (entry.Enabled)
+            {
+                model.Extensions.SetEnabled(entry.Id, false, explicitlyTrusted: false);
+                return;
+            }
+            var text = LocalizationService.Shared;
+            var dialog = new Window
+            {
+                Title = text.Get("Extensions.Confirm"), Width = 480, SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+            var cancel = new Button { Content = text.Get("Extensions.Cancel"), IsCancel = true };
+            var trust = new Button { Content = text.Get("Extensions.Enable") };
+            cancel.Click += (_, _) => dialog.Close(false);
+            trust.Click += (_, _) => dialog.Close(true);
+            dialog.Content = new StackPanel
+            {
+                Margin = new Avalonia.Thickness(20), Spacing = 12,
+                Children =
+                {
+                    new TextBlock { Text = $"{entry.Name} ({entry.Id}) {entry.Version}", TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = text.Get("Extensions.Trust"), TextWrapping = TextWrapping.Wrap },
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, trust } }
+                }
+            };
+            if (await dialog.ShowDialog<bool>(this) && ReferenceEquals(DataContext, model))
+            {
+                model.Extensions.SetEnabled(entry.Id, true, explicitlyTrusted: true);
+            }
+        }, "Extensions");
+
+    private async void OnExtensionRunClick(object? sender, RoutedEventArgs e) =>
+        await RunSettingsActionAsync(async () =>
+        {
+            if (DataContext is MainViewModel model &&
+                ExtensionCommandList.SelectedItem is RegisteredExtensionCommand command)
+                await model.Extensions.ExecuteAsync(command.Id);
+        }, "Extensions");
 
     private void OnLanguageSelected(object? sender, SelectionChangedEventArgs e)
     {
@@ -162,49 +171,51 @@ public partial class SettingsWindow : Window
         if (DataContext is MainViewModel model) model.InspectorPlugins.FilterPlugins(InspectorSearchBox.Text);
     }
 
-    private async void OnInspectorAddClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainViewModel model) return;
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+    private async void OnInspectorAddClick(object? sender, RoutedEventArgs e) =>
+        await RunSettingsActionAsync(async () =>
         {
-            Title = LocalizationService.Shared.Get("Editor.InspectorPickFolder"),
-            AllowMultiple = false
-        });
-        if (folders.Count == 0) return;
-        using var folder = folders[0];
-        if (folder.TryGetLocalPath() is not { } path)
-        {
-            model.InspectorPlugins.SetOperationStatus(LocalizationService.Shared.Get("Editor.InspectorLocalFolderRequired"));
-            return;
-        }
-        model.InspectorPlugins.TryInstallPluginFolder(path, out _);
-    }
+            if (DataContext is not MainViewModel model) return;
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = LocalizationService.Shared.Get("Editor.InspectorPickFolder"),
+                AllowMultiple = false
+            });
+            if (folders.Count == 0) return;
+            using var folder = folders[0];
+            if (folder.TryGetLocalPath() is not { } path)
+            {
+                model.InspectorPlugins.SetOperationStatus(LocalizationService.Shared.Get("Editor.InspectorLocalFolderRequired"));
+                return;
+            }
+            model.InspectorPlugins.TryInstallPluginFolder(path, out _);
+        }, "Inspector");
 
-    private async void OnInspectorToggleClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainViewModel model || sender is not CheckBox { DataContext: InspectorPluginEntry plugin } toggle)
+    private async void OnInspectorToggleClick(object? sender, RoutedEventArgs e) =>
+        await RunSettingsActionAsync(async () =>
         {
-            return;
-        }
-        var service = model.InspectorPlugins;
-        toggle.SetCurrentValue(CheckBox.IsCheckedProperty, plugin.IsEnabled);
-        if (plugin.IsEnabled)
-        {
-            service.TrySetEnabled(plugin.Id, false, userConfirmed: false);
-            return;
-        }
-        if (!plugin.IsCompatible)
-        {
-            service.SetOperationStatus(plugin.Status);
-            return;
-        }
+            if (DataContext is not MainViewModel model || sender is not CheckBox { DataContext: InspectorPluginEntry plugin } toggle)
+            {
+                return;
+            }
+            var service = model.InspectorPlugins;
+            toggle.SetCurrentValue(CheckBox.IsCheckedProperty, plugin.IsEnabled);
+            if (plugin.IsEnabled)
+            {
+                service.TrySetEnabled(plugin.Id, false, userConfirmed: false);
+                return;
+            }
+            if (!plugin.IsCompatible)
+            {
+                service.SetOperationStatus(plugin.Status);
+                return;
+            }
 
-        var dialog = new InspectorTrustDialog(plugin.Name, plugin.Version);
-        if (await dialog.ShowDialog<bool>(this) && ReferenceEquals(DataContext, model))
-        {
-            service.TrySetEnabled(plugin.Id, true, userConfirmed: true);
-        }
-    }
+            var dialog = new InspectorTrustDialog(plugin.Name, plugin.Version);
+            if (await dialog.ShowDialog<bool>(this) && ReferenceEquals(DataContext, model))
+            {
+                service.TrySetEnabled(plugin.Id, true, userConfirmed: true);
+            }
+        }, "Inspector");
 
     private void OnInspectorDefaultSelected(object? sender, SelectionChangedEventArgs e)
     {
@@ -284,17 +295,18 @@ public partial class SettingsWindow : Window
     private async void OnBrowseNodeDirectoryClick(object? sender, RoutedEventArgs e)
         => await BrowseDirectoryAsync(NodeDirectoryBox);
 
-    private async Task BrowseDirectoryAsync(TextBox target)
-    {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+    private async Task BrowseDirectoryAsync(TextBox target) =>
+        await RunSettingsActionAsync(async () =>
         {
-            Title = LocalizationService.Shared.Get("Editor.BrowseDirectory"),
-            AllowMultiple = false
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = LocalizationService.Shared.Get("Editor.BrowseDirectory"),
+                AllowMultiple = false
+            });
+            if (folders.Count == 0) return;
+            using var folder = folders[0];
+            if (folder.TryGetLocalPath() is { } path) target.Text = path;
         });
-        if (folders.Count == 0) return;
-        using var folder = folders[0];
-        if (folder.TryGetLocalPath() is { } path) target.Text = path;
-    }
 
     private sealed class InspectorTrustDialog : Window
     {

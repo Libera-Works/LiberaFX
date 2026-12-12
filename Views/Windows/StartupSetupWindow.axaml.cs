@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using LiberaFx.Services.Crash;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Main;
+using LiberaFx.Views;
 
 namespace LiberaFx.Views.Windows;
 
@@ -52,9 +53,16 @@ public partial class StartupSetupWindow : Window
     private async void OnCrashReportsClick(object? sender, RoutedEventArgs e)
     {
         if (_main is not { } main || _drafts is not { } drafts) return;
-        drafts.TryClaimStartupPrompt();
-        var window = new CrashReportsWindow(drafts, () => main.Extensions.CrashReportProviders.ToArray());
-        await window.ShowDialog(this);
+        try
+        {
+            drafts.TryClaimStartupPrompt();
+            var window = new CrashReportsWindow(drafts, () => main.Extensions.CrashReportProviders.ToArray());
+            await window.ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(HandlerFailure.Report(this, ex, "Crash"));
+        }
     }
 
     private void OnContinueClick(object? sender, RoutedEventArgs e)

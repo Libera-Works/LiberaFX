@@ -75,8 +75,16 @@ public partial class MainViewModel
         }
         finally
         {
-            try { if (temporary is not null) File.Delete(temporary); }
-            finally { _projectPathGate.Release(); }
+            try
+            {
+                if (temporary is not null) File.Delete(temporary);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the save itself reports its result
+            finally
+            {
+                _projectPathGate.Release();
+            }
         }
     }
 

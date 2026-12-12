@@ -8,6 +8,7 @@ using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
 using LiberaFx.Models;
+using LiberaFx.Views;
 
 namespace LiberaFx.Views.Windows;
 
@@ -127,6 +128,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task RunWindowActionAsync(Func<Task> action, string category = "Editor")
+    {
+        try { await action(); }
+        catch (Exception ex) { HandlerFailure.Report(this, ex, category); }
+    }
+
     private async void OnAnythingSearchClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not MainViewModel model) return;
@@ -134,6 +141,7 @@ public partial class MainWindow : Window
         var window = new AnythingSearchWindow(model, additionalFactory: () => CreateAdditionalSearchItems(model));
         _anythingSearchWindow = window;
         try { await window.ShowDialog(this); }
+        catch (Exception ex) { HandlerFailure.Report(this, ex); }
         finally { _anythingSearchWindow = null; }
     }
 
@@ -166,30 +174,31 @@ public partial class MainWindow : Window
         return additional;
     }
 
-    private async void OnSettingsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        var settings = new SettingsWindow
+    private async void OnSettingsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        await RunWindowActionAsync(async () =>
         {
-            DataContext = DataContext
-        };
-        await settings.ShowDialog(this);
-        QueueGroupUpdateCheck();
-    }
+            var settings = new SettingsWindow
+            {
+                DataContext = DataContext
+            };
+            await settings.ShowDialog(this);
+            QueueGroupUpdateCheck();
+        });
 
     private async void OnCompareGraphFilesClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
-        await new GraphFileComparisonWindow().ShowDialog(this);
+        await RunWindowActionAsync(() => new GraphFileComparisonWindow().ShowDialog(this));
 
     private async void OnHelpClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
-        await new HelpWindow().ShowDialog(this);
+        await RunWindowActionAsync(() => new HelpWindow().ShowDialog(this));
 
     private void OnDocumentationClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         AppUpdateService.OpenDocumentation();
 
     private async void OnAboutClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
-        await new AboutWindow().ShowDialog(this);
+        await RunWindowActionAsync(() => new AboutWindow().ShowDialog(this));
 
     private async void OnCheckForUpdatesClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
-        await new UpdateWindow().ShowDialog(this);
+        await RunWindowActionAsync(() => new UpdateWindow().ShowDialog(this));
 
     private async Task CheckUpdatesOnStartupAsync()
     {
@@ -219,34 +228,35 @@ public partial class MainWindow : Window
         OpenSharedAssetBrowser();
     }
 
-    private async void OnCloseDocumentClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (DataContext is not MainViewModel viewModel || viewModel.ActiveDocument is not { } document)
+    private async void OnCloseDocumentClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        await RunWindowActionAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainViewModel viewModel || viewModel.ActiveDocument is not { } document)
+            {
+                return;
+            }
 
-        if (!document.IsDirty)
-        {
-            viewModel.CloseActiveDocument(discardChanges: false);
-            return;
-        }
+            if (!document.IsDirty)
+            {
+                viewModel.CloseActiveDocument(discardChanges: false);
+                return;
+            }
 
-        var dialog = new UnsavedChangesWindow
-        {
-            DataContext = viewModel
-        };
-        var choice = await dialog.ShowDialog<UnsavedChangesChoice>(this);
-        if (choice == UnsavedChangesChoice.Discard)
-        {
-            viewModel.CloseActiveDocument(discardChanges: true);
-        }
-        else if (choice == UnsavedChangesChoice.Save &&
-                 await viewModel.SaveAllDocumentsAsync())
-        {
-            viewModel.CloseActiveDocument(discardChanges: false);
-        }
-    }
+            var dialog = new UnsavedChangesWindow
+            {
+                DataContext = viewModel
+            };
+            var choice = await dialog.ShowDialog<UnsavedChangesChoice>(this);
+            if (choice == UnsavedChangesChoice.Discard)
+            {
+                viewModel.CloseActiveDocument(discardChanges: true);
+            }
+            else if (choice == UnsavedChangesChoice.Save &&
+                     await viewModel.SaveAllDocumentsAsync())
+            {
+                viewModel.CloseActiveDocument(discardChanges: false);
+            }
+        });
 
     private void OnGroupDataContextChanged(object? sender, EventArgs e)
     {
@@ -277,7 +287,7 @@ public partial class MainWindow : Window
     private void QueueGroupUpdateCheck()
     {
         _pendingGroupCheck = true;
-        Dispatcher.UIThread.Post(async () => await CheckGroupUpdatesAsync());
+        Dispatcher.UIThread.Post(() => _ = RunWindowActionAsync(CheckGroupUpdatesAsync, "Groups"));
     }
 
     private async Task CheckGroupUpdatesAsync()

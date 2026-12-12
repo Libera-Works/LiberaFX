@@ -4,6 +4,7 @@ using LiberaFx.Services.Assets;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Assets;
 using LiberaFx.ViewModels.Main;
+using LiberaFx.Views;
 
 namespace LiberaFx.Views.Assets;
 
@@ -17,7 +18,8 @@ public partial class EngineAssetsWindow : UserControl
     private async void OnFilterSelectedFolder(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not EngineAssetsWindowViewModel { SelectedAsset: { } asset } model) return;
-        await model.ChooseEngineFolderAsync(EngineAssetFolder.Parent(asset.Path));
+        try { await model.ChooseEngineFolderAsync(EngineAssetFolder.Parent(asset.Path)); }
+        catch (Exception ex) { model.SetCallerError(HandlerFailure.Report(this, ex, "Assets")); }
     }
 
     public EngineAssetsWindow()

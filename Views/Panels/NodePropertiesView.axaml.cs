@@ -4,6 +4,7 @@ using Avalonia.Input;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views;
 using LiberaFx.Views.Controls;
 using LiberaFx.Views.Timeline;
 using LiberaFx.Views.Windows;
@@ -32,7 +33,11 @@ public partial class NodePropertiesView : UserControl
         {
             _inspectorAttached = false;
             LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
-            if (_observedPane is not null) _observedPane.PropertyChanged -= OnInspectorChanged;
+            if (_observedPane is not null)
+            {
+                _observedPane.PropertyChanged -= OnInspectorChanged;
+                _observedPane.Graph.Document.PropertyChanged -= OnDocumentChanged;
+            }
             _observedPane = null;
         };
         DataContextChanged += (_, _) => { RefreshLocalizedText(); ObserveInspector(); };
@@ -140,14 +145,18 @@ public partial class NodePropertiesView : UserControl
     {
         if (DataContext is not NodePropertiesPaneViewModel pane ||
             TopLevel.GetTopLevel(this) is not Window owner) return;
-        using var editor = pane.CreateGroupCurveEditor();
-        var window = new Window
+        try
         {
-            Title = LocalizationService.Shared.Get("Panels.EditGroupCurves"),
-            Width = 1100, Height = 650, MinWidth = 650, MinHeight = 350,
-            Content = new CurveEditorView { DataContext = editor }
-        };
-        await window.ShowDialog(owner);
+            using var editor = pane.CreateGroupCurveEditor();
+            var window = new Window
+            {
+                Title = LocalizationService.Shared.Get("Panels.EditGroupCurves"),
+                Width = 1100, Height = 650, MinWidth = 650, MinHeight = 350,
+                Content = new CurveEditorView { DataContext = editor }
+            };
+            await window.ShowDialog(owner);
+        }
+        catch (Exception ex) { HandlerFailure.Report(this, ex, "Inspector"); }
     }
 
     private async void OnConfigureGroupItemsClick(object? sender, RoutedEventArgs e)
@@ -155,6 +164,7 @@ public partial class NodePropertiesView : UserControl
         if (DataContext is not NodePropertiesPaneViewModel pane ||
             pane.Graph.SelectedNode is not { IsGraphGroup: true } group ||
             TopLevel.GetTopLevel(this) is not Window owner) return;
-        await new GroupExposedEditorWindow(pane.Graph, group.Id).ShowDialog(owner);
+        try { await new GroupExposedEditorWindow(pane.Graph, group.Id).ShowDialog(owner); }
+        catch (Exception ex) { HandlerFailure.Report(this, ex, "Inspector"); }
     }
 }
