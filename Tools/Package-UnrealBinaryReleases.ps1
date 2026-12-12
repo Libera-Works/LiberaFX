@@ -8,6 +8,8 @@ param(
     [string] $BuildVersion,
     [string[]] $UnrealEngineRoots,
     [string] $TargetPlatforms,
+    # Scratch folder for staging and zipping (default: the system temp folder). Use a drive with free space.
+    [string] $WorkDirectory,
     [switch] $AllowDirty,
     [switch] $DryRun
 )
@@ -35,29 +37,32 @@ $platformTag = switch -Regex ($TargetPlatforms) {
     default { $TargetPlatforms.ToLowerInvariant() }
 }
 
+# A release ships one zip per supported Unreal version (SDK/compatibility.json: the latest two).
+$supportedVersions = @((Get-Content -LiteralPath (Join-Path $repository 'SDK\compatibility.json') -Raw | ConvertFrom-Json).unreal.supportedVersions)
 if (-not $DryRun -and (-not $UnrealEngineRoots -or $UnrealEngineRoots.Count -eq 0)) {
     $epicRoot = 'C:\Program Files\Epic Games'
     $discovered = [System.Collections.Generic.List[string]]::new()
-    if (Test-Path -LiteralPath $epicRoot -PathType Container) {
-        foreach ($dir in Get-ChildItem -LiteralPath $epicRoot -Directory -Filter 'UE_*' | Sort-Object Name) {
-            $uat = Join-Path $dir.FullName 'Engine\Build\BatchFiles\RunUAT.bat'
-            $verFile = Join-Path $dir.FullName 'Engine\Build\Build.version'
-            if ((Test-Path -LiteralPath $uat -PathType Leaf) -and (Test-Path -LiteralPath $verFile -PathType Leaf)) {
-                $ver = Get-Content -LiteralPath $verFile -Raw | ConvertFrom-Json
-                if (($ver.MajorVersion -gt 5) -or ($ver.MajorVersion -eq 5 -and $ver.MinorVersion -ge 7)) {
-                    $discovered.Add($dir.FullName)
-                }
-            }
+    $missing = [System.Collections.Generic.List[string]]::new()
+    foreach ($version in $supportedVersions) {
+        $dir = Join-Path $epicRoot "UE_$version"
+        $uat = Join-Path $dir 'Engine\Build\BatchFiles\RunUAT.bat'
+        $verFile = Join-Path $dir 'Engine\Build\Build.version'
+        $found = $false
+        if ((Test-Path -LiteralPath $uat -PathType Leaf) -and (Test-Path -LiteralPath $verFile -PathType Leaf)) {
+            $ver = Get-Content -LiteralPath $verFile -Raw | ConvertFrom-Json
+            $found = "$($ver.MajorVersion).$($ver.MinorVersion)" -eq $version
         }
+        if ($found) { $discovered.Add($dir) } else { $missing.Add($version) }
     }
-    if ($discovered.Count -eq 0) {
-        throw 'No Unreal Engine 5.7+ installations found under C:\Program Files\Epic Games; pass -UnrealEngineRoots.'
+    if ($missing.Count -gt 0) {
+        throw "Unreal Engine $($missing -join ', ') not found under $epicRoot (supported: $($supportedVersions -join ', ')); install it or pass -UnrealEngineRoots."
     }
     $UnrealEngineRoots = $discovered.ToArray()
 }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$scratch = Join-Path ([IO.Path]::GetTempPath()) ('lfx-ue-rel-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$scratchParent = if ($WorkDirectory) { [IO.Path]::GetFullPath($WorkDirectory) } else { [IO.Path]::GetTempPath() }
+$scratch = Join-Path $scratchParent ('lfx-ue-rel-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 [IO.Directory]::CreateDirectory($scratch) | Out-Null
 try {
     $targets = if ($DryRun) { @('DryRun') } else { $UnrealEngineRoots }

@@ -33,7 +33,7 @@ if (-not $TargetPlatforms) {
 $uat = $null
 if (-not $DryRun) {
     if ([string]::IsNullOrWhiteSpace($UnrealEngineRoot)) {
-        throw 'Specify -UnrealEngineRoot (for example C:\Program Files\Epic Games\UE_5.7), or use -DryRun.'
+        throw 'Specify -UnrealEngineRoot (for example C:\Program Files\Epic Games\UE_5.9), or use -DryRun.'
     }
     $ueRoot = [IO.Path]::GetFullPath($UnrealEngineRoot)
     $uatRelative = if ($IsWindows) { 'Engine\Build\BatchFiles\RunUAT.bat' } else { 'Engine/Build/BatchFiles/RunUAT.sh' }
@@ -44,13 +44,13 @@ if (-not $DryRun) {
     if (-not $EngineVersion) {
         $buildVersionFile = Join-Path $ueRoot 'Engine\Build\Build.version'
         if (-not (Test-Path -LiteralPath $buildVersionFile -PathType Leaf)) {
-            throw "Cannot detect UE version (Build.version missing); specify -EngineVersion explicitly (e.g. 5.7, 5.8, 5.9, 6.0)."
+            throw "Cannot detect UE version (Build.version missing); specify -EngineVersion explicitly (e.g. 5.8, 5.9)."
         }
         $ueMeta = Get-Content -LiteralPath $buildVersionFile -Raw | ConvertFrom-Json
         $EngineVersion = "$($ueMeta.MajorVersion).$($ueMeta.MinorVersion)"
     }
 } elseif (-not $EngineVersion) {
-    $EngineVersion = '5.7'
+    $EngineVersion = '5.9'
 }
 $versionFolder = "UE$EngineVersion"
 
@@ -69,7 +69,7 @@ try {
     $projectDir = Join-Path $work 'HostProject'
     [IO.Directory]::CreateDirectory($projectDir) | Out-Null
     $projectFile = Join-Path $projectDir 'LiberaBinaryBuild.uproject'
-    [IO.File]::WriteAllText($projectFile, '{"FileVersion":3,"EngineAssociation":"5.7","Modules":[]}', [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText($projectFile, "{`"FileVersion`":3,`"EngineAssociation`":`"$EngineVersion`",`"Modules`":[]}", [Text.UTF8Encoding]::new($false))
 
     & (Join-Path $source 'Runtime\Integrations\Unreal\Install-LiberaRuntimeForUnreal.ps1') -ProjectPath $projectFile
     $stagedPlugin = Join-Path $projectDir 'Plugins\LiberaRuntimeForUnreal'

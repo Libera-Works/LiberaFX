@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)] [string]$Project,
     [Parameter(Mandatory)] [string]$Fixtures,
     [Parameter(Mandatory)] [string]$Output,
-    [string]$Engine = "C:\Program Files\Epic Games\UE_5.7",
+    [string]$Engine = "C:\Program Files\Epic Games\UE_5.9",
     [string]$Filter = "Libera",
     [string]$Log = "",
     [ValidateSet("engine", "text")] [string]$DebugPreview = "engine",

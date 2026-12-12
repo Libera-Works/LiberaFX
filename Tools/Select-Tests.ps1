@@ -38,7 +38,7 @@ param(
     [switch] $ShowCommands,
     [string] $WorkRoot,
     [string] $Fixtures,
-    [string] $UnrealEngineRoot = 'C:\Program Files\Epic Games\UE_5.7',
+    [string] $UnrealEngineRoot = 'C:\Program Files\Epic Games\UE_5.9',
     [string] $UnrealProject,
     [string] $GodotExe,
     [string] $GodotBuildDir,

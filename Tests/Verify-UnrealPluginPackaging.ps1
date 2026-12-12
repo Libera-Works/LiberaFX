@@ -11,7 +11,7 @@ $root = Join-Path ([IO.Path]::GetTempPath()) ('libera-ue-plugin-test-' + [Guid]:
 [IO.Directory]::CreateDirectory($root) | Out-Null
 try {
     $project = Join-Path $root 'Packaging.uproject'
-    [IO.File]::WriteAllText($project, '{"FileVersion":3,"EngineAssociation":"5.7","Modules":[]}')
+    [IO.File]::WriteAllText($project, '{"FileVersion":3,"EngineAssociation":"5.9","Modules":[]}')
     $projectHash = (Get-FileHash -LiteralPath $project).Hash
     & $installer -ProjectPath $project
     $plugin = Join-Path $root 'Plugins\LiberaRuntimeForUnreal'

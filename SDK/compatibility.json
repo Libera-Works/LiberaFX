@@ -16,8 +16,8 @@
     "nativeLibrary": "liberafx_native"
   },
   "unreal": {
-    "minimumEditor": "5.7",
-    "supportedVersions": ["5.7", "5.8", "5.9"],
+    "minimumEditor": "5.8",
+    "supportedVersions": ["5.8", "5.9"],
     "plugin": "LiberaRuntimeForUnreal",
     "portableCompiler": "Clang",
     "finalWindowsIntegrationCompiler": "MSVC"

@@ -75,7 +75,7 @@ function Find-UnrealRoot {
     if ($UnrealEngineRoot) { return $UnrealEngineRoot }
     $epicRoot = 'C:\Program Files\Epic Games'
     if (Test-Path -LiteralPath $epicRoot) {
-        foreach ($preferred in @('UE_5.7', 'UE_5.8', 'UE_5.9', 'UE_5.6')) {
+        foreach ($preferred in @('UE_5.9', 'UE_5.8')) {
             $candidate = Join-Path $epicRoot $preferred
             if (Test-Path -LiteralPath (Join-Path $candidate 'Engine\Build\BatchFiles\RunUAT.bat') -PathType Leaf) {
                 return $candidate

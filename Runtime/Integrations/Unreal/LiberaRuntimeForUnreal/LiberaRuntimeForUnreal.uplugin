@@ -3,7 +3,7 @@
   "Version": 1,
   "VersionName": "0.1.0",
   "FriendlyName": "Libera Runtime for Unreal",
-  "Description": "LIBERA FX bytecode execution through an engine-independent core. Source targets UE 5.7 and later.",
+  "Description": "LIBERA FX bytecode execution through an engine-independent core. Supports UE 5.8 and 5.9.",
   "Category": "FX",
   "EnabledByDefault": true,
   "CanContainContent": true,

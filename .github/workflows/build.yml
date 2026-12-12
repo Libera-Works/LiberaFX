@@ -439,7 +439,7 @@ jobs:
           ./Tests/Verify-UnrealPluginPackaging.ps1 -UnrealSdkRoot (Join-Path $env:RUNNER_TEMP 'sdk/Source')
           ./Tools/Build-UnrealBinaryPlugin.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'ue-dryrun') -DryRun -BuildVersion '${{ needs.version.outputs.value }}'
           $project = Join-Path (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'unreal-project')).FullName 'Smoke.uproject'
-          Set-Content -LiteralPath $project -Value '{"FileVersion":3,"EngineAssociation":"5.7","Modules":[]}'
+          Set-Content -LiteralPath $project -Value '{"FileVersion":3,"EngineAssociation":"5.9","Modules":[]}'
           & (Join-Path $env:RUNNER_TEMP 'sdk/Source/Runtime/Integrations/Unreal/Install-LiberaRuntimeForUnreal.ps1') -ProjectPath $project
           $plugin = Join-Path (Split-Path -Parent $project) 'Plugins/LiberaRuntimeForUnreal'
           Move-Item -LiteralPath $plugin -Destination (Join-Path $env:RUNNER_TEMP 'sdk/LiberaRuntimeForUnreal')

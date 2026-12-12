@@ -3,7 +3,7 @@
 param(
     [string] $UnityExe = 'C:\Program Files\Unity\Hub\Editor\7000.0.0a16\Editor\Unity.exe',
     [string] $GodotExe = 'C:\Users\taku3\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe',
-    [string] $UnrealEngineRoot = 'C:\Program Files\Epic Games\UE_5.7',
+    [string] $UnrealEngineRoot = 'C:\Program Files\Epic Games\UE_5.9',
     [string] $GodotExtensionDll,
     [switch] $SkipUnreal,
     [switch] $KeepScratch
@@ -260,13 +260,13 @@ func _run_check() -> void:
             $ueOut = Join-Path ([IO.Path]::GetTempPath()) ('lfx-i71-ue-' + [Guid]::NewGuid().ToString('N').Substring(0, 5))
             try {
                 & (Join-Path $repository 'Tools\Build-UnrealBinaryPlugin.ps1') -UnrealEngineRoot $UnrealEngineRoot -OutputDirectory $ueOut -AllowDirty -BuildVersion '2026.11.999'
-                $builtPlugin = Join-Path $ueOut 'UE5.7\LibraRuntimeForUnreal'
+                $builtPlugin = Join-Path $ueOut 'UE5.9\LibraRuntimeForUnreal'
                 $hostProjDir = Join-Path $workRoot 'ue-host-proj'
                 $hostPluginsDir = Join-Path $hostProjDir 'Plugins\LibraRuntimeForUnreal'
                 [IO.Directory]::CreateDirectory((Join-Path $hostProjDir 'Plugins')) | Out-Null
                 Copy-Item -LiteralPath $builtPlugin -Destination $hostPluginsDir -Recurse
                 $hostProj = Join-Path $hostProjDir 'HostProject.uproject'
-                [IO.File]::WriteAllText($hostProj, '{"FileVersion":3,"EngineAssociation":"5.7","Plugins":[{"Name":"LibraRuntimeForUnreal","Enabled":true}]}', [Text.UTF8Encoding]::new($false))
+                [IO.File]::WriteAllText($hostProj, '{"FileVersion":3,"EngineAssociation":"5.9","Plugins":[{"Name":"LibraRuntimeForUnreal","Enabled":true}]}', [Text.UTF8Encoding]::new($false))
                 & $ueCmd $hostProj -ExecCmds='Automation RunTests Libra.Runtime.Spawnable.ComponentFixture+Libra.Runtime.Rendering.OpaqueBatchCompatibility;Quit' -Unattended -NoSound -NoSplash -NullRHI -stdout -FullStdOutLogOutput
                 if ($LASTEXITCODE -ne 0) { throw "UnrealEditor-Cmd automation failed (exit $LASTEXITCODE)." }
                 "UnrealEditor-Cmd automation tests passed on $hostProj"
