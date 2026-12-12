@@ -5,7 +5,7 @@ From PowerShell, with .NET 10+ and a Godot 4.7 console executable:
 
   ./Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1 `
     -ArtifactDirectory "$env:TEMP/lfx-godot-canonical-NEW" `
-    -GodotExecutable "C:/path/to/Godot_v4.7.2-stable_win64_console.exe"
+    -GodotExecutable "C:/path/to/Godot_v4.8-stable_win64_console.exe"
 
 The artifact directory must not already exist. Managed sources, restore/build
 outputs, generated fixtures, Godot project and user data are isolated there;

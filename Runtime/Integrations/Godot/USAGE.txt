@@ -516,7 +516,7 @@ Sprite Composition smoke test:
    dotnet run --project Tests\CommentImageSmokeTests.csproj -- --sprite-composition C:\LiberaBuild\Fixtures\GodotSprites
 2. Copy `composition.lfxp` from that directory into the scratch Godot project,
    along with `Tests\sprite_smoke.gd` and the extension DLL layout.
-3. Run Godot 4.7.2 with:
+3. Run Godot 4.8 with:
    --headless --path C:\LiberaBuild\Smoke --script res://sprite_smoke.gd --quit-after 120
    Expect "PASS: Godot admitted explicit Texture2D sprite composition as direct RenderingServer instances".
    The test creates a 64x32 in-memory ImageTexture, checks binding lifetime,
@@ -552,7 +552,7 @@ Ribbon dynamic-mesh smoke:
      -OutputPackage C:\LiberaBuild\Smoke\ribbon.lfxp
    Copy `Tests\ribbon_render_submission_smoke.gd` to the same scratch
    Godot project.
-3. Run Godot 4.7.2 with:
+3. Run Godot 4.8 with:
    --headless --path C:\LiberaBuild\Smoke --script res://ribbon_render_submission_smoke.gd --quit-after 120
    This checks direct-instance admission, a first dynamic ArrayMesh surface,
    and a second in-place vertex/attribute/index update. It does not assert

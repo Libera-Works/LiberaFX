@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [string] $UnityExe = 'C:\Program Files\Unity\Hub\Editor\7000.0.0a16\Editor\Unity.exe',
-    [string] $GodotExe = 'C:\Users\taku3\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe',
+    [string] $GodotExe = 'G:\Godot\4.8\Godot_v4.8-stable_win64_console.exe',
     [string] $UnrealEngineRoot = 'C:\Program Files\Epic Games\UE_5.9',
     [string] $GodotExtensionDll,
     [switch] $SkipUnreal,

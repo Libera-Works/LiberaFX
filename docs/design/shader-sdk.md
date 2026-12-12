@@ -174,7 +174,7 @@ public interface IShaderBackend
   - 生成が毎回同じになること
   - 生成済みファイルが最新であること（`--verify`）
   - HLSL の出力（unreal / unity）を DXC（Windows SDK の `dxc.exe`。いちばん新しい Windows Kit のもの、または `LIBERAFX_DXC`）でコンパイルすること。手元で DXC が無ければ省略と表示する。CI は `LIBERAFX_REQUIRE_DXC=1` を付けて動かし、DXC が無い（または HLSL 2021 を知らない）と失敗にする。HLSL 2018 と、Unreal の SM6 が使う HLSL 2021 の両方で通す（2021 を知らない古い DXC なら 2018 だけ）。2021 では `?:` の条件にベクトルを使えない
-- GLSL / gdshader の出力: `--shader-sdk-godot <Godot の実行ファイル>`。Godot（Vulkan）を起動し、GLSL は `RenderingDevice.shader_compile_spirv_from_source`、gdshader は `Shader.code` でコンパイルする。わざと壊した canary がエラーになることも確かめる。手元ではエンジンの起動なので、実行は許可を取ってから。CI は別のジョブ（`shader-sdk-godot`、ubuntu-24.04）で Godot 4.7.2 の Linux 版を取ってきてキャッシュし、GPU の無いランナーでは Mesa のソフトウェア Vulkan（lavapipe）と仮想ディスプレイ（xvfb）で動かす。
+- GLSL / gdshader の出力: `--shader-sdk-godot <Godot の実行ファイル>`。Godot（Vulkan）を起動し、GLSL は `RenderingDevice.shader_compile_spirv_from_source`、gdshader は `Shader.code` でコンパイルする。わざと壊した canary がエラーになることも確かめる。手元ではエンジンの起動なので、実行は許可を取ってから。CI は別のジョブ（`shader-sdk-godot`、ubuntu-24.04）で Godot 4.8 の Linux 版を取ってきてキャッシュし、GPU の無いランナーでは Mesa のソフトウェア Vulkan（lavapipe）と仮想ディスプレイ（xvfb）で動かす。
   - 試験用モジュール `Tests/Fixtures/ShaderSdk/Dialect/`（Godot だけ）: コメントの中の呼び出し、material の定数配列、`float3x3` と `bool3` の定数、2 / 3 成分の `fmod` と型の読み替え、2 つのカーネルで 1 つにまとまるバインドを、`--shader-sdk` で生成結果を、`--shader-sdk-godot` で実際のコンパイルを確かめる。
   - Godot は、動的なベクトルの添字（`v[c]` など）を含むマテリアルで `OpVectorExtractDynamic is not supported yet.` を出す。SDK 以前の手書きの版でも同じ数だけ出るもので、エラーではない。
 - エンジンのテスト: 移したモジュールは、そのモジュールを使う既存の自動テストで確かめる（Unreal を先に）。

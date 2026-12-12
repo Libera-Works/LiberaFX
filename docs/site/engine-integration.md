@@ -44,7 +44,7 @@ do not delete through a development junction.
 | --- | --- | --- |
 | Unreal Engine | UE 5.8 and UE 5.9 (prebuilt Win64 plugin per version, or the source plugin) | UE 5.9 on Windows with D3D12; the UE 5.8 plugin is compiled for the release |
 | Unity | Package minimum Unity 6000.0 | Unity 7.0 alpha on Windows with D3D11, built-in pipeline and URP |
-| Godot | Godot 4.7 | Godot 4.7.2 on Windows with Forward+ and Mobile |
+| Godot | Godot 4.7 | Godot 4.8 on Windows with Forward+ and Mobile |
 
 Unity 6 versions (not rechecked for this release), macOS and Linux rendering, packaged games, other
 graphics backends and console SDKs are not verified. LIBERA FX supports the two

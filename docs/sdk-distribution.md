@@ -35,7 +35,7 @@ and file format versions are independent and are not rewritten by the workflow.
 Generated shaders are checked on every run: the HLSL outputs compile with the
 Windows Kit DXC (the job fails when DXC is missing, through
 `LIBERAFX_REQUIRE_DXC=1`), and the `shader-sdk-godot` job compiles every GLSL
-and Godot shader output in Godot 4.7.2 for Linux, using Mesa's software Vulkan
+and Godot shader output in Godot 4.8 for Linux, using Mesa's software Vulkan
 driver under a virtual display. Neither check loads an engine plugin.
 
 Engine artifacts keep the source export and its hash manifest in `Source`.

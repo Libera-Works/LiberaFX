@@ -44,7 +44,7 @@ Unreal では上書きで混ぜず、インストール用フォルダーごと�
 | --- | --- | --- |
 | Unreal Engine | UE 5.8 と UE 5.9（バージョンごとの Win64 ビルド済みプラグイン、またはソースプラグイン） | Windows の UE 5.9、D3D12。UE 5.8 用プラグインはリリース時にビルドします |
 | Unity | パッケージの最小バージョンは Unity 6000.0 | Windows の Unity 7.0 アルファ版、D3D11、ビルトインパイプラインと URP |
-| Godot | Godot 4.7 | Windows の Godot 4.7.2、Forward+ と Mobile |
+| Godot | Godot 4.7 | Windows の Godot 4.8、Forward+ と Mobile |
 
 Unity 6 系（このリリースでは再確認していません）、macOS と Linux での描画、
 配布用のゲーム、その他の描画バックエンド、コンソール SDK は未検証です。
