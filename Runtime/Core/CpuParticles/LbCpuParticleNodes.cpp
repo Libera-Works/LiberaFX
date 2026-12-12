@@ -537,7 +537,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         }
         if (selector == 5)
         {
-            std::copy(neighbors.center.begin(), neighbors.center.end(), call.outputs);
+            std::transform(neighbors.center.begin(), neighbors.center.end(), call.outputs, [](double v) { return static_cast<float>(v); });
             return Result::Ok;
         }
         const double scalars[5] = {neighbors.count, neighbors.found ? 1.0 : 0.0, neighbors.nearestId,
@@ -561,7 +561,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         return Result::Ok;
     }
     if (operation == 0x60) {
-        std::copy(system.deltaEmitterPosition.begin(), system.deltaEmitterPosition.end(), call.outputs);
+        std::transform(system.deltaEmitterPosition.begin(), system.deltaEmitterPosition.end(), call.outputs, [](double v) { return static_cast<float>(v); });
         return Result::Ok;
     }
     // Point Sets (docs/design/point-sets-attributes.md). Inputs are four-lane slots.
