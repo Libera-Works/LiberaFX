@@ -1,7 +1,6 @@
 #include "liberafx/math/LbFloatPolicy.h"
 #include "liberafx/LbTicks.h"
 
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -14,8 +13,10 @@ constexpr auto kRate = static_cast<double>(kLbTicksPerSecond);
 constexpr auto kMaxTicks = 9223372036854775808.0;
 
 // The tick rate is 2^9 * 3^2 * 5^5 * 7^2, so it has 10 * 3 * 6 * 3 = 540 divisors (the denominators of tick times).
+// A plain array: a debug standard library checks every std::array index, which takes a Debug build's constant
+// evaluation past the compiler's step limit (MSVC and Clang with _ITERATOR_DEBUG_LEVEL=2).
 struct Denominators final {
-    std::array<std::uint64_t, 540> values{};
+    std::uint64_t values[540]{};
     std::size_t count = 0;
 };
 constexpr auto makeDenominators() noexcept -> Denominators
