@@ -18,6 +18,11 @@ DECLARE_DWORD_COUNTER_STAT(TEXT("GPU particle slots"), STAT_LiberaFxGpuCapacity,
 DECLARE_DWORD_COUNTER_STAT(TEXT("GPU particle KiB"), STAT_LiberaFxGpuKiB, STATGROUP_LiberaFX);
 DECLARE_DWORD_COUNTER_STAT(TEXT("Instances submitted"), STAT_LiberaFxInstances, STATGROUP_LiberaFX);
 DECLARE_DWORD_COUNTER_STAT(TEXT("Work dropped or skipped"), STAT_LiberaFxDrops, STATGROUP_LiberaFX);
+// #153: the world's prepared pools (set, not summed: every component reports the same world).
+DECLARE_DWORD_COUNTER_STAT(TEXT("Prepared hosts"), STAT_LiberaFxPreparedHosts, STATGROUP_LiberaFX);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Prepared hosts idle"), STAT_LiberaFxPreparedIdle, STATGROUP_LiberaFX);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Prepared host KiB"), STAT_LiberaFxPreparedKiB, STATGROUP_LiberaFX);
+DECLARE_DWORD_COUNTER_STAT(TEXT("Prepared acquires refused"), STAT_LiberaFxPreparedExhausted, STATGROUP_LiberaFX);
 
 void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
 {
@@ -68,6 +73,28 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
     INC_DWORD_STAT_BY(STAT_LiberaFxGpuKiB, uint32(engine.gpuBytes / 1024));
     INC_DWORD_STAT_BY(STAT_LiberaFxInstances, uint32(engine.instances));
     INC_DWORD_STAT_BY(STAT_LiberaFxDrops, uint32(drops));
+    const auto prepared = LiberaSharedEffects::PreparedStats(GetWorld());
+    SET_DWORD_STAT(STAT_LiberaFxPreparedHosts, uint32(prepared.hosts));
+    SET_DWORD_STAT(STAT_LiberaFxPreparedIdle, uint32(prepared.available));
+    SET_DWORD_STAT(STAT_LiberaFxPreparedKiB, uint32(prepared.reservedBytes / 1024));
+    SET_DWORD_STAT(STAT_LiberaFxPreparedExhausted, uint32(prepared.exhausted));
+}
+
+bool ULiberaSpawnableComponent::GetPreparedPoolStatistics(FLiberaPreparedPoolStatistics& Out) const
+{
+    Out = FLiberaPreparedPoolStatistics{};
+    auto* world = GetWorld();
+    if (!world || !world->IsGameWorld()) return false;
+    const auto prepared = LiberaSharedEffects::PreparedStats(world);
+    Out.Pools = int32(prepared.pools);
+    Out.Hosts = int64(prepared.hosts);
+    Out.Active = int64(prepared.active);
+    Out.Idle = int64(prepared.available);
+    Out.Growths = int64(prepared.growths);
+    Out.Exhausted = int64(prepared.exhausted);
+    Out.ReservedBytes = int64(prepared.reservedBytes);
+    Out.MemoryBudgetBytes = int64(FMath::Min<uint64>(prepared.memoryBudgetBytes, uint64(MAX_int64)));
+    return true;
 }
 
 bool ULiberaSpawnableComponent::GetEffectStatistics(FLiberaEffectStatistics& Out) const

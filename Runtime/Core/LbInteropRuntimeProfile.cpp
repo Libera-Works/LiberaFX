@@ -10,6 +10,8 @@
 #include <new>
 #include <unordered_map>
 
+static_assert(LIBERA_PROFILE_LIMIT_COUNT == liberafx::profile::kLbLimitCount, "C profile keys follow Core's");
+
 // #109: profile handles. Profiles are small and created once at startup, so a locked map is enough.
 namespace interop_runtime_profile_detail {
 

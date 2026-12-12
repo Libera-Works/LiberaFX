@@ -54,6 +54,12 @@ namespace LiberaFx.Unity
             if (bytes == null || bytes.Length == 0) return NativeResult.InvalidArgument;
             var owner = Ensure();
             if (owner.preparedCache == 0) NativeInstance.Check(PreparedNative.libera_prepared_cache_create(out owner.preparedCache));
+            // #153: the profile caps how far pools grow (preparedHostPool) and what they hold together (preparedPoolMemoryMiB).
+            var tier = LiberaFxRuntimeProfile.Tier(default);
+            var maximum = LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedHostPool, tier, 0);
+            var mebibytes = LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedPoolMemoryMiB, tier, 0);
+            NativeInstance.Check(PreparedNative.libera_prepared_cache_set_limits(owner.preparedCache,
+                (uint)Math.Min(65536UL, maximum), 0, mebibytes > ulong.MaxValue / (1024 * 1024) ? ulong.MaxValue : mebibytes * 1024 * 1024));
             var host = SpawnableHostOptions.From(options);
             fixed (byte* source = bytes)
                 return PreparedNative.libera_prepared_cache_prepare(owner.preparedCache, source, (ulong)bytes.Length,
@@ -73,6 +79,27 @@ namespace LiberaFx.Unity
                     (ulong)bytes.Length, ref settings, out value);
             if (result == NativeResult.Ok) host = new NativeSpawnableHost(value, ReturnedToPreparedPool);
             return result;
+        }
+        /// <summary>#153 the prepared playback pools (all packages): hosts playing and idle, growth, refused acquires and
+        /// Core's byte estimate (the shared packages left out). All zero before anything was prepared.</summary>
+        public static LiberaFxPreparedPoolStatistics PreparedPoolStatistics
+        {
+            get
+            {
+                var result = new LiberaFxPreparedPoolStatistics();
+                if (!instance || instance.preparedCache == 0) return result;
+                var stats = new NativePreparedCacheStats { structSize = (uint)Marshal.SizeOf<NativePreparedCacheStats>() };
+                if (PreparedNative.libera_prepared_cache_stats(instance.preparedCache, ref stats) != NativeResult.Ok) return result;
+                result.Pools = stats.pools;
+                result.Hosts = stats.hosts;
+                result.Active = stats.active;
+                result.Idle = stats.available;
+                result.Growths = stats.growths;
+                result.Exhausted = stats.exhausted;
+                result.ReservedBytes = stats.reservedBytes;
+                result.MemoryBudgetBytes = stats.memoryBudgetBytes;
+                return result;
+            }
         }
         internal static bool Queue(LiberaFxSpawnableComponent component, NativeSpawnableHost host, double time, double delta)
         {

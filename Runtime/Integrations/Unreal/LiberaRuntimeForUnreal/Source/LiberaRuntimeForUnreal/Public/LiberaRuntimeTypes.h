@@ -151,6 +151,41 @@ struct FLiberaStatisticsCounter
     FString LimitClass;
 };
 
+/** #153 the prepared playback pools of one world (docs/site/engine-integration.md#prepared-playback). Bytes are
+    Core's estimate and leave out the packages the hosts share. */
+USTRUCT(BlueprintType)
+struct FLiberaPreparedPoolStatistics
+{
+    GENERATED_BODY()
+
+    /** Package/option pools and the hosts they hold (playing + idle). */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int32 Pools = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 Hosts = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 Active = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 Idle = 0;
+
+    /** Growth steps taken, and acquires refused at the pool maximum or the memory budget. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 Growths = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 Exhausted = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 ReservedBytes = 0;
+
+    /** The profile's preparedPoolMemoryMiB in bytes; 0 = no budget. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 MemoryBudgetBytes = 0;
+};
+
 /** #128 limits and costs of one playing effect (docs/site/limits-and-costs.md). */
 USTRUCT(BlueprintType)
 struct FLiberaEffectStatistics

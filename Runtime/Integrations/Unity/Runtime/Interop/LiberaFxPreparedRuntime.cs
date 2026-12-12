@@ -19,6 +19,28 @@ namespace LiberaFx.Unity
         public uint capacity, preparationWorkers, eventCapacity, instructionBudget;
         public uint topologyBackend; // #88 LiberaFxTopologyBackend: 0 Parent, 1 ComputeOnly
     }
+    // liberafx/LbInterop.h LiberaSpawnableHostPoolOptions (#153). NativePreparedHostPool keeps its fixed size
+    // (maximumCapacity = capacity); the prepared cache behind LiberaFxSpawnableComponent grows.
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct NativeHostPoolOptions
+    {
+        public uint capacity, preparationWorkers, eventCapacity, instructionBudget;
+        public uint maxActivePerTemplate, reserved;
+        public ulong memoryBudgetBytesPerTemplate;
+        public uint maximumCapacity, growthChunk;
+        public ulong memoryBudgetBytes;
+        internal static NativeHostPoolOptions From(PreparedHostOptions options) => new NativeHostPoolOptions {
+            capacity = options.capacity, preparationWorkers = options.preparationWorkers,
+            eventCapacity = options.eventCapacity, instructionBudget = options.instructionBudget,
+            maximumCapacity = options.capacity };
+    }
+    // liberafx/LbInteropPlayback.h LiberaPreparedCacheStats (#153).
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal struct NativePreparedCacheStats
+    {
+        public uint structSize, pools;
+        public ulong hosts, active, available, preparing, growths, exhausted, reservedBytes, memoryBudgetBytes;
+    }
     // liberafx/LbInteropCustomNodes.h LiberaSpawnableHostOptions (#139); zero keeps Core's defaults.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct SpawnableHostOptions
@@ -78,10 +100,10 @@ namespace LiberaFx.Unity
         private const string Library = "liberafx_native";
 #endif
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_spawnable_host_pool_create(byte* bytes, ulong count, ref PreparedHostOptions options, out ulong pool);
+        internal static extern NativeResult libera_spawnable_host_pool_create(byte* bytes, ulong count, ref NativeHostPoolOptions options, out ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_pool_create_with_cpu_topology(byte* bytes, ulong count,
-            ref PreparedHostOptions options, ref CpuTopologyJournalOptions journal, out ulong pool);
+            ref NativeHostPoolOptions options, ref CpuTopologyJournalOptions journal, out ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_pool_acquire(ulong pool, out ulong host);
         // Core's prepared playback cache (liberafx/LbInteropPlayback.h, #139).
@@ -98,6 +120,11 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_prepared_cache_acquire_compatible(ulong cache, byte* bytes, ulong count,
             ref SpawnableHostOptions host, out ulong outHost);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_prepared_cache_set_limits(ulong cache, uint maximumCapacity, uint growthChunk,
+            ulong memoryBudgetBytes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_prepared_cache_stats(ulong cache, ref NativePreparedCacheStats stats);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_pool_release(ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -140,8 +167,9 @@ namespace LiberaFx.Unity
             if (bytes == null || bytes.Length == 0) return NativeResult.InvalidArgument;
             NativeResult result;
             ulong value;
+            var native = NativeHostPoolOptions.From(options);
             fixed (byte* source = bytes)
-                result = PreparedNative.libera_spawnable_host_pool_create(source, (ulong)bytes.Length, ref options, out value);
+                result = PreparedNative.libera_spawnable_host_pool_create(source, (ulong)bytes.Length, ref native, out value);
             if (result == NativeResult.Ok) pool = new NativePreparedHostPool(value);
             return result;
         }
@@ -153,17 +181,19 @@ namespace LiberaFx.Unity
             NativeAbi.ValidateLayout();
             NativeResult result;
             ulong value;
+            var native = NativeHostPoolOptions.From(options);
             fixed (byte* source = bytes)
                 result = PreparedNative.libera_spawnable_host_pool_create_with_cpu_topology(
-                    source, (ulong)bytes.Length, ref options, ref journal, out value);
+                    source, (ulong)bytes.Length, ref native, ref journal, out value);
             if (result == NativeResult.Ok) pool = new NativePreparedHostPool(value);
             return result;
         }
         public NativePreparedHostPool(byte[] bytes, PreparedHostOptions options)
         {
             if (bytes == null || bytes.Length == 0) throw new ArgumentException("Empty effect package.");
+            var native = NativeHostPoolOptions.From(options);
             fixed (byte* source = bytes)
-                NativeInstance.Check(PreparedNative.libera_spawnable_host_pool_create(source, (ulong)bytes.Length, ref options, out handle));
+                NativeInstance.Check(PreparedNative.libera_spawnable_host_pool_create(source, (ulong)bytes.Length, ref native, out handle));
             returned = OnReturn;
         }
         public NativeResult Acquire(out NativeSpawnableHost host)

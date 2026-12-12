@@ -374,8 +374,10 @@ public:
     ELiberaTopologyBackend GetTopologyBackendInUse() const;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance")
     bool bUsePreparedHosts = true;
+    // #153: hosts prepared while loading. The pool grows in chunks of this size while every host is in use, up to
+    // the profile's preparedHostPool (default 1024) and preparedPoolMemoryMiB.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "1024"))
-    int32 PreparedHostCapacity = 256;
+    int32 PreparedHostCapacity = 16;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "16"))
     int32 PreparationWorkers = 4;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance")
@@ -589,6 +591,11 @@ public:
         (docs/site/limits-and-costs.md). False when nothing plays. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
     bool GetEffectStatistics(FLiberaEffectStatistics& Statistics) const;
+
+    /** #153 the prepared playback pools of this component's world: hosts, idle hosts, growth and estimated bytes.
+        False outside a game world. Also in "stat LiberaFX". */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Performance")
+    bool GetPreparedPoolStatistics(FLiberaPreparedPoolStatistics& Statistics) const;
 
     UFUNCTION(BlueprintPure, Category = "Libera Runtime|Debugger")
     int64 GetDebuggerGeneration() const;

@@ -1,5 +1,6 @@
 #include "liberafx/host/LbPreparedPlayback.h"
 #include <algorithm>
+#include <limits>
 #include <thread>
 #include <vector>
 
@@ -227,6 +228,18 @@ void PreparedPlaybackCache::setLimits(std::size_t maximumCapacity, std::size_t g
     impl_->maximumCapacity = std::min(maximumCapacity, kLbMaxPreparedHosts);
     impl_->growthChunk = std::min(growthChunk, kLbMaxPreparedHosts);
     impl_->budget->limitBytes = memoryBudgetBytes;
+}
+void PreparedPlaybackCache::applyProfile(const profile::RuntimeProfile &profile, HostQualityTier tier) noexcept
+{
+    const auto maximum = profile.limit(profile::Limit::PreparedHostPool, tier);
+    const auto mebibytes = profile.limit(profile::Limit::PreparedPoolMemoryMiB, tier);
+    constexpr auto kLbMiB = std::uint64_t{1024 * 1024};
+    const auto budget = !mebibytes ? 0
+                        : *mebibytes > std::numeric_limits<std::uint64_t>::max() / kLbMiB
+                            ? std::numeric_limits<std::uint64_t>::max()
+                            : *mebibytes * kLbMiB;
+    setLimits(maximum ? static_cast<std::size_t>(std::min<std::uint64_t>(*maximum, kLbMaxPreparedHosts)) : 0, 0,
+              budget);
 }
 PreparedPlaybackStats PreparedPlaybackCache::stats() const noexcept
 {

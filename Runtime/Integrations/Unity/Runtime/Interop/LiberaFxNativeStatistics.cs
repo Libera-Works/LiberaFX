@@ -41,6 +41,24 @@ namespace LiberaFx.Unity
         public string LimitClass { get; }
     }
 
+    /// <summary>#153 the prepared playback pools (docs/site/engine-integration.md#prepared-playback); see
+    /// LiberaFxSharedSimulation.PreparedPoolStatistics.</summary>
+    public sealed class LiberaFxPreparedPoolStatistics
+    {
+        public uint Pools { get; internal set; }
+        /// <summary>Hosts prepared (playing + idle), playing and idle.</summary>
+        public ulong Hosts { get; internal set; }
+        public ulong Active { get; internal set; }
+        public ulong Idle { get; internal set; }
+        /// <summary>Growth steps taken, and acquires refused at the pool maximum or the memory budget.</summary>
+        public ulong Growths { get; internal set; }
+        public ulong Exhausted { get; internal set; }
+        /// <summary>Core's estimate of the prepared hosts' bytes; the packages they share are not counted.</summary>
+        public ulong ReservedBytes { get; internal set; }
+        /// <summary>The profile's preparedPoolMemoryMiB in bytes; 0 = no budget.</summary>
+        public ulong MemoryBudgetBytes { get; internal set; }
+    }
+
     /// <summary>#128 limits and costs of one playing effect (docs/site/limits-and-costs.md).</summary>
     public sealed class LiberaFxEffectStatistics
     {

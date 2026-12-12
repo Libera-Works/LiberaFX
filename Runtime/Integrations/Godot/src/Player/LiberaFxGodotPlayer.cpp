@@ -230,7 +230,13 @@ int LiberaEffectPlayer::prewarm_package(const PackedByteArray& bytes, int capaci
     options.capacity = static_cast<std::size_t>(capacity); options.preparationWorkers = static_cast<std::size_t>(workers);
     options.host.topologyBackend = hostTopologyBackend();
     const auto played = playedPackage(bytes); // #141: warm what the next play will create
-    const auto result = shared_world()->prepared.prepare(played.bytes, played.count, options);
+    auto& prepared = shared_world()->prepared;
+    if (runtimeProfile_) {
+        // #153: the profile caps how far pools grow (preparedHostPool) and what they hold (preparedPoolMemoryMiB).
+        prepared.applyProfile(*runtimeProfile_, qualityTier_ >= 0 ? static_cast<liberafx::HostQualityTier>(qualityTier_)
+            : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High));
+    }
+    const auto result = prepared.prepare(played.bytes, played.count, options);
     return code(result);
 }
 

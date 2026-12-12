@@ -31,7 +31,8 @@ namespace LiberaFx.Unity
         /// <summary>#88: where this effect's CPU particle topologies are built (applies from the next Play).</summary>
         public LiberaFxTopologyBackendChoice TopologyBackend { get => topologyBackend; set => topologyBackend = value; }
         [SerializeField] private bool usePreparedHosts = true;
-        [SerializeField, Min(1)] private int preparedHostCapacity = 256;
+        // #153: hosts prepared while loading; the pool grows in chunks of this size up to the profile's preparedHostPool.
+        [SerializeField, Min(1)] private int preparedHostCapacity = 16;
         [SerializeField, Range(1, 16)] private int preparationWorkers = 4;
         [SerializeField] private bool useSharedSimulation = true;
         [SerializeField, Tooltip("#135: skip building render data of renderer cards no camera saw for 2 frames (the simulation keeps running). Off = always build (debugging).")]
@@ -305,8 +306,7 @@ namespace LiberaFx.Unity
         }
 
         private PreparedHostOptions PreparedOptions => new PreparedHostOptions {
-            capacity = (uint)Math.Min(1024UL, LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedHostPool,
-                LiberaFxRuntimeProfile.Tier(ReadHostQuality()), (ulong)Math.Max(1, preparedHostCapacity))), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
+            capacity = (uint)Math.Min(1024, Math.Max(1, preparedHostCapacity)), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
             eventCapacity = (uint)Math.Max(1, eventCapacity), instructionBudget = instructionBudget,
             topologyBackend = (uint)LiberaFxTopology.Resolve(topologyBackend) };
 

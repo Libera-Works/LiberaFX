@@ -32,6 +32,14 @@ int main()
     apply(profile, HostQualityTier::High, world);
     LIBERAFX_CHECK(world.maximumEffects == 256);
 
+    // #153: the prepared pool budget key.
+    RuntimeProfile pools;
+    LIBERAFX_CHECK(parse("[limits]\npreparedHostPool = 64\npreparedPoolMemoryMiB = 96\n[tier.Low]\npreparedPoolMemoryMiB = 32\n",
+                         pools, error) == Result::Ok && pools.warnings.empty());
+    LIBERAFX_CHECK(limitKey(Limit::PreparedPoolMemoryMiB) == "preparedPoolMemoryMiB");
+    LIBERAFX_CHECK(pools.limit(Limit::PreparedPoolMemoryMiB, HostQualityTier::Low) == 32u);
+    LIBERAFX_CHECK(pools.limit(Limit::PreparedPoolMemoryMiB, HostQualityTier::High) == 96u);
+
     // No profile text = today's behaviour.
     RuntimeProfile empty;
     LIBERAFX_CHECK(parse("", empty, error) == Result::Ok && !empty.defaultTier && !empty.limit(Limit::MaxEffects, HostQualityTier::Low));

@@ -35,6 +35,7 @@ enum class Limit : std::uint8_t {
     FluidMemoryMiB,
     FieldMemoryMiB,
     ConstraintIterations,
+    PreparedPoolMemoryMiB, // #153: one budget for all prepared hosts of an engine world's cache
     Count
 };
 

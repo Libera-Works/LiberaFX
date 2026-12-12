@@ -134,7 +134,8 @@ public:
     int advance(double delta);
 
     LiberaSharedEffectWorld* shared_world();
-    int prewarm_package(const PackedByteArray& bytes, int capacity = 256, int workers = 4);
+    // #153: capacity = hosts prepared now; the pool grows in chunks of that size up to the profile's preparedHostPool.
+    int prewarm_package(const PackedByteArray& bytes, int capacity = 16, int workers = 4);
     SpawnableHost* shared_host(uint64_t generation, uint64_t revision);
     // #100: the native effect instance a LiberaFieldSource names in ignored_effects (null when not playing).
     const SpawnableHost* field_host() const { return playback_ && playback_->packageHost ? playback_->packageHost.get() : nullptr; }
@@ -341,6 +342,8 @@ public:
     // #128 limits and costs: CPU time, particles, bytes, GPU capacity and bytes, vertices, instances, per system and
     // every counter with the limit that caused it (docs/site/limits-and-costs.md).
     godot::Dictionary get_effect_statistics() const;
+    // #153: the shared world's prepared pools (hosts, active, idle, growths, exhausted, reserved/budget bytes).
+    godot::Dictionary get_prepared_pool_statistics();
 
     void _process(double delta) override;
     void _exit_tree() override

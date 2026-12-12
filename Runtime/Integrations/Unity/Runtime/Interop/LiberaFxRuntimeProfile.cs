@@ -10,7 +10,8 @@ namespace LiberaFx.Unity
     public static unsafe class LiberaFxRuntimeProfile
     {
         public const uint MaxEffects = 0, MaxActivePerTemplate = 1, MemoryPerTemplateKiB = 2, PreparedHostPool = 3,
-            MaxCpuParticles = 4, MaxGpuParticles = 5, FluidMemoryMiB = 6, FieldMemoryMiB = 7, ConstraintIterations = 8;
+            MaxCpuParticles = 4, MaxGpuParticles = 5, FluidMemoryMiB = 6, FieldMemoryMiB = 7, ConstraintIterations = 8,
+            PreparedPoolMemoryMiB = 9;
 
         private static ulong active;
         private static string activeText;

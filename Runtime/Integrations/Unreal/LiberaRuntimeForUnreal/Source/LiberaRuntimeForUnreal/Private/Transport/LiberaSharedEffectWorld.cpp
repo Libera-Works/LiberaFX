@@ -150,7 +150,14 @@ liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
     {
         return liberafx::Result::NotReady;
     }
-    return Worlds().Get(world).Prepared.prepare(bytes, size, options);
+    auto &prepared = Worlds().Get(world).Prepared;
+    // #153: the platform profile caps how far pools grow (preparedHostPool) and what they hold (preparedPoolMemoryMiB).
+    const auto maximum = LiberaRuntimeProfileLimit(static_cast<int32>(liberafx::profile::Limit::PreparedHostPool), 0);
+    const auto mebibytes =
+        LiberaRuntimeProfileLimit(static_cast<int32>(liberafx::profile::Limit::PreparedPoolMemoryMiB), 0);
+    prepared.setLimits(static_cast<std::size_t>(FMath::Min<uint64>(maximum, liberafx::kLbMaxPreparedHosts)), 0,
+                       mebibytes > MAX_uint64 / (1024 * 1024) ? MAX_uint64 : mebibytes * 1024 * 1024);
+    return prepared.prepare(bytes, size, options);
 }
 liberafx::Result Acquire(UWorld *world, const uint8 *bytes, std::size_t size,
                          const liberafx::SpawnableHostPoolOptions &options, liberafx::host::PlaybackHost &out)
@@ -161,6 +168,15 @@ liberafx::Result Acquire(UWorld *world, const uint8 *bytes, std::size_t size,
     }
     auto *state = Worlds().Find(world);
     return state ? state->Prepared.acquire(bytes, size, options, out) : liberafx::Result::NotReady;
+}
+liberafx::host::PreparedPlaybackStats PreparedStats(UWorld *world)
+{
+    if (!IsInGameThread() || !world || !world->IsGameWorld())
+    {
+        return {};
+    }
+    auto *state = Worlds().Find(world);
+    return state ? state->Prepared.stats() : liberafx::host::PreparedPlaybackStats{};
 }
 namespace
 {

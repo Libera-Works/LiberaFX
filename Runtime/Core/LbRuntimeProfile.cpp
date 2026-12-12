@@ -11,7 +11,7 @@ namespace runtime_profile_detail {
 
 constexpr std::array<std::string_view, kLbLimitCount> kKeys{
     "maxEffects", "maxActivePerTemplate", "memoryPerTemplateKiB", "preparedHostPool", "maxCpuParticles",
-    "maxGpuParticles", "fluidMemoryMiB", "fieldMemoryMiB", "constraintIterations"};
+    "maxGpuParticles", "fluidMemoryMiB", "fieldMemoryMiB", "constraintIterations", "preparedPoolMemoryMiB"};
 constexpr std::array<std::string_view, kLbTierCount> kTiers{"Low", "Medium", "High", "Ultra", "Cinematic"};
 
 std::string_view trim(std::string_view text) noexcept

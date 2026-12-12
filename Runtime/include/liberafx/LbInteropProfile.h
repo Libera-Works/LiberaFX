@@ -23,7 +23,8 @@ enum {
     LIBERA_PROFILE_FLUID_MEMORY_MIB = 6,
     LIBERA_PROFILE_FIELD_MEMORY_MIB = 7,
     LIBERA_PROFILE_CONSTRAINT_ITERATIONS = 8,
-    LIBERA_PROFILE_LIMIT_COUNT = 9
+    LIBERA_PROFILE_PREPARED_POOL_MEMORY_MIB = 9, /* #153: budget for every prepared host of a world's cache */
+    LIBERA_PROFILE_LIMIT_COUNT = 10
 };
 
 /* Parses UTF-8 text (at most 64 KiB). On LIBERA_INVALID_ARGUMENT, error (if given) receives "line N: …",

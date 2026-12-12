@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/LbRuntimeProfile.h"
 #include "liberafx/LbSpawnableHostPool.h"
 
 namespace liberafx::host
@@ -53,5 +54,8 @@ class LIBERA_RUNTIME_CORE_API PreparedPlaybackCache final
     // memoryBudgetBytes (0 = none) is one budget all pools of this cache share, existing ones included.
     void setLimits(std::size_t maximumCapacity, std::size_t growthChunk, std::uint64_t memoryBudgetBytes) noexcept;
     PreparedPlaybackStats stats() const noexcept;
+    // #153: the platform profile's limits for a tier: preparedHostPool = the most hosts one pool grows to,
+    // preparedPoolMemoryMiB = the budget all pools share. Keys the profile does not set mean no limit.
+    void applyProfile(const profile::RuntimeProfile &profile, HostQualityTier tier) noexcept;
 };
 } // namespace liberafx::host

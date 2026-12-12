@@ -8,6 +8,8 @@
 #include "liberafx/LbStatistics.h"
 
 #include <godot_cpp/variant/utility_functions.hpp>
+#include <algorithm>
+#include <cstdint>
 #include <string_view>
 
 namespace liberafx::godot_adapter {
@@ -63,6 +65,24 @@ void LiberaEffectPlayer::report_statistics(liberafx::SpawnableHost& host)
             static_cast<int64_t>(statistics.counters[index]),
             limit ? godot::String(" [limit ") + limit->id + ": " + limitClassName(limit->limitClass) + "]" : godot::String());
     }
+}
+
+godot::Dictionary LiberaEffectPlayer::get_prepared_pool_statistics()
+{
+    auto result = godot::Dictionary{};
+    if (!is_inside_tree()) return result;
+    auto* world = shared_world();
+    if (!world) return result;
+    const auto stats = world->prepared.stats();
+    result["pools"] = static_cast<int64_t>(stats.pools);
+    result["hosts"] = static_cast<int64_t>(stats.hosts);
+    result["active"] = static_cast<int64_t>(stats.active);
+    result["idle"] = static_cast<int64_t>(stats.available);
+    result["growths"] = static_cast<int64_t>(stats.growths);
+    result["exhausted"] = static_cast<int64_t>(stats.exhausted);
+    result["reserved_bytes"] = static_cast<int64_t>(stats.reservedBytes);
+    result["memory_budget_bytes"] = static_cast<int64_t>(std::min<std::uint64_t>(stats.memoryBudgetBytes, INT64_MAX));
+    return result;
 }
 
 godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const

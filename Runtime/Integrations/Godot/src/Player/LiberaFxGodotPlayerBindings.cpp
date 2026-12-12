@@ -139,7 +139,7 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("play", "bytecode", "duration"), &LiberaEffectPlayer::play, -1.0);
     godot::ClassDB::bind_method(godot::D_METHOD("play_package", "package_bytes", "duration"), &LiberaEffectPlayer::play_package, -1.0);
     godot::ClassDB::bind_method(godot::D_METHOD("advance", "delta"), &LiberaEffectPlayer::advance);
-    godot::ClassDB::bind_method(godot::D_METHOD("prewarm_package", "package_bytes", "capacity", "workers"), &LiberaEffectPlayer::prewarm_package, 256, 4);
+    godot::ClassDB::bind_method(godot::D_METHOD("prewarm_package", "package_bytes", "capacity", "workers"), &LiberaEffectPlayer::prewarm_package, 16, 4);
     godot::ClassDB::bind_method(godot::D_METHOD("stop"), &LiberaEffectPlayer::stop);
     godot::ClassDB::bind_method(godot::D_METHOD("pause"), &LiberaEffectPlayer::pause);
     godot::ClassDB::bind_method(godot::D_METHOD("resume"), &LiberaEffectPlayer::resume);
@@ -214,6 +214,8 @@ void LiberaEffectPlayer::_bind_methods()
         &LiberaEffectPlayer::get_render_stats);
     godot::ClassDB::bind_method(godot::D_METHOD("get_effect_statistics"),
         &LiberaEffectPlayer::get_effect_statistics);
+    godot::ClassDB::bind_method(godot::D_METHOD("get_prepared_pool_statistics"),
+        &LiberaEffectPlayer::get_prepared_pool_statistics);
     godot::ClassDB::bind_method(godot::D_METHOD("get_playback_generation"),
         &LiberaEffectPlayer::get_playback_generation);
     godot::ClassDB::bind_method(godot::D_METHOD("set_gpu_spawn_per_second", "value"),
