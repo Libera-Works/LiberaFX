@@ -8,11 +8,19 @@ Reads the files changed since -Base (git diff <base>...HEAD, plus staged, unstag
 files), matches them against Tools/test-impact.json and prints the selected suites grouped by tier
 with the paths that triggered them. A path that no rule maps selects everything (fail safe).
 
-Within the selected suites, Tools/test-features.json (the feature graph) narrows the tests: a changed
-path that belongs to a feature runs all of that feature's tests, and every feature that depends on it
-(directly or through others) runs its smoke tests. A code path that belongs to no feature runs every
-test of the suites it selects. docs/design/feature-graph.md draws the graph
-(python Tools/Write-FeatureGraph.py).
+Within the selected suites, Tools/test-features.json (the feature graph) narrows the tests. Every changed
+file has a layer, and the layer decides how far the change spreads:
+  ui      (Views, axaml, translations, styles): only the UI tests that drive that view (per-view map,
+          translation prefix, shared styles); no ctest, no engine tests, no downstream spread.
+  editor  (ViewModels): the .NET tests of the owning features and the .NET smoke tests of their dependents.
+  other   (compiler, models, runtime, tests): all tests of the owning features, and the smoke tests of every
+          feature that depends on them (directly or through others).
+A code path that belongs to no feature is warned about by name; it runs every test of the kinds it selects
+(a ui path runs the shared-style suites instead). Each selected test is printed with the layer and the file
+that selected it. docs/design/feature-graph.md draws the graph (python Tools/Write-FeatureGraph.py).
+
+-Check does not select anything: it lists tracked files that belong to no feature (exit 1) and the views
+that no test drives. Use it in CI.
 
 With -Run the suites run in tier order (L0, Docs, L1, L2, L3) and the run stops at the first
 failure. Engine suites (L3) build and launch Unreal, Godot or Unity: they are listed but only run
@@ -22,6 +30,7 @@ with -IncludeEngines, which needs the user's explicit go-ahead.
 pwsh Tools/Select-Tests.ps1
 pwsh Tools/Select-Tests.ps1 -Base HEAD~3 -ShowCommands
 pwsh Tools/Select-Tests.ps1 -Paths Runtime/Integrations/Godot/src/Foo.cpp
+pwsh Tools/Select-Tests.ps1 -Check
 pwsh Tools/Select-Tests.ps1 -Run
 pwsh Tools/Select-Tests.ps1 -Run -IncludeEngines -Engines Unreal -UnrealProject C:\UE\Test\Test.uproject
 #>
@@ -29,6 +38,7 @@ pwsh Tools/Select-Tests.ps1 -Run -IncludeEngines -Engines Unreal -UnrealProject 
 param(
     [string] $Base = 'origin/main',
     [switch] $All,
+    [switch] $Check,
     [string[]] $Paths,
     [switch] $NoUncommitted,
     [ValidateSet('Unreal', 'Godot', 'Unity', 'None')]
@@ -98,6 +108,100 @@ function Invoke-Git([string[]] $Arguments) {
     , @($output | Where-Object { $_ })
 }
 
+# --- Feature graph ---------------------------------------------------------------------------
+$graph = if (Test-Path -LiteralPath $FeaturesPath) { Get-Content -LiteralPath $FeaturesPath -Raw | ConvertFrom-Json } else { $null }
+$featureById = [ordered]@{}
+$featureGlobs = @{}
+$layerGlobs = [ordered]@{}
+$viewRules = @()
+$translationOwner = @{}
+$sharedStyleGlobs = @()
+$requiredGlobs = @()
+$everythingGlobs = @()
+if ($graph) {
+    foreach ($feature in $graph.features) {
+        $featureById[$feature.id] = $feature
+        $featureGlobs[$feature.id] = @($feature.paths | Where-Object { $_ } | ForEach-Object { ConvertTo-GlobRegex $_ })
+    }
+    foreach ($name in @('ui', 'editor', 'compiler', 'runtime')) {
+        $layerGlobs[$name] = @($graph.layers.$name | Where-Object { $_ } | ForEach-Object { ConvertTo-GlobRegex $_ })
+    }
+    $viewRules = @($graph.views | ForEach-Object {
+        [pscustomobject]@{ Globs = @($_.paths | ForEach-Object { ConvertTo-GlobRegex $_ }); Tests = @($_.tests); Driven = ($_.driven -ne $false); Paths = @($_.paths) }
+    })
+    foreach ($property in $graph.translations.PSObject.Properties) { $translationOwner[$property.Name] = $property.Value }
+    $sharedStyleGlobs = @($graph.sharedStyles.paths | ForEach-Object { ConvertTo-GlobRegex $_ })
+    $requiredGlobs = @($graph.ownership.required | Where-Object { $_ } | ForEach-Object { ConvertTo-GlobRegex $_ })
+    $everythingGlobs = @($graph.ownership.everything | Where-Object { $_ } | ForEach-Object { ConvertTo-GlobRegex $_ })
+}
+
+function Test-AnyGlob($Globs, [string] $Path) { [bool]($Globs | Where-Object { $_.IsMatch($Path) }) }
+function Test-Everything([string] $Path) { Test-AnyGlob $everythingGlobs $Path }
+function Test-Required([string] $Path) { Test-AnyGlob $requiredGlobs $Path }
+
+# ui, editor, compiler, runtime or other: ui and editor narrow the selection, the rest spread fully.
+function Get-PathLayer([string] $Path) {
+    foreach ($name in $layerGlobs.Keys) { if (Test-AnyGlob $layerGlobs[$name] $Path) { return $name } }
+    'other'
+}
+
+$translationFile = [regex]::new('^Assets/Translations/([A-Za-z0-9]+)\.[A-Za-z-]+\.json$')
+# The features that own a path: matching feature paths, and the feature of a translation prefix.
+function Get-PathOwners([string] $Path) {
+    $owners = [Collections.Generic.List[string]]::new()
+    foreach ($id in $featureById.Keys) { if (Test-AnyGlob $featureGlobs[$id] $Path) { $owners.Add($id) } }
+    $m = $translationFile.Match($Path)
+    if ($m.Success -and $translationOwner.ContainsKey($m.Groups[1].Value) -and -not $owners.Contains($translationOwner[$m.Groups[1].Value])) {
+        $owners.Add($translationOwner[$m.Groups[1].Value])
+    }
+    $owners.ToArray()
+}
+
+# The UI tests of a ui-layer path: shared styles, then the per-view map, then the owning features' ui tests
+# (smoke tests when a feature has no ui test). $null when nothing owns the path.
+function Resolve-UiTests([string] $Path) {
+    if (Test-AnyGlob $sharedStyleGlobs $Path) {
+        return @{ Tests = @($graph.sharedStyles.tests); Reason = 'shared style (a few representative UI suites)'; Driven = $true; Feature = 'shared' }
+    }
+    $owners = @(Get-PathOwners $Path)
+    foreach ($rule in $viewRules) {
+        if (Test-AnyGlob $rule.Globs $Path) {
+            return @{ Tests = $rule.Tests; Reason = 'view map'; Driven = $rule.Driven; Feature = ($owners -join ', ') }
+        }
+    }
+    if (-not $owners.Count) { return $null }
+    $m = $translationFile.Match($Path)
+    $tag = if ($m.Success) { "translation $($m.Groups[1].Value) -> " } else { '' }
+    $tests = @($owners | ForEach-Object { $featureById[$_].ui } | Where-Object { $_ } | Select-Object -Unique)
+    if ($tests.Count) { return @{ Tests = $tests; Reason = "${tag}$($owners -join ', ') UI tests"; Driven = $true; Feature = ($owners -join ', ') } }
+    $tests = @($owners | ForEach-Object { $featureById[$_].smoke.dotnet } | Where-Object { $_ } | Select-Object -Unique)
+    if ($tests.Count) { return @{ Tests = $tests; Reason = "${tag}$($owners -join ', ') smoke tests (no UI test)"; Driven = $false; Feature = ($owners -join ', ') } }
+    $null
+}
+
+if ($Check) {
+    if (-not $graph) { Write-Host "Feature graph not found: $FeaturesPath" -ForegroundColor Red; exit 1 }
+    $tracked = @(Invoke-Git @("ls-files") | ForEach-Object { $_ } | Where-Object { $_ })
+    $orphans = @($tracked | Where-Object {
+        (Test-Required $_) -and -not (Test-Everything $_) -and -not (Test-AnyGlob $sharedStyleGlobs $_) -and
+        -not (Test-AnyGlob @($viewRules | ForEach-Object { $_.Globs }) $_) -and -not @(Get-PathOwners $_).Count
+    })
+    $viewFiles = @($tracked | Where-Object { $_ -match '^Views/.*\.(cs|axaml)$' })
+    $untested = @($viewFiles | Where-Object { $r = Resolve-UiTests $_; (-not $r) -or (-not $r.Driven) })
+    Write-Host "Ownership check: $($tracked.Count) tracked files, $($viewFiles.Count) view files." -ForegroundColor White
+    if ($untested.Count) {
+        $stems = @($untested | ForEach-Object { $_ -replace '(\.[A-Za-z0-9]+)*\.(axaml\.cs|axaml|cs)$', '' } | Select-Object -Unique)
+        Write-Host "Views no UI test drives ($($stems.Count) views; the closest tests are selected): $($stems -join ', ')" -ForegroundColor DarkGray
+    }
+    if ($orphans.Count) {
+        Write-Host "FAIL: $($orphans.Count) file(s) belong to no feature in Tools/test-features.json; add them to a feature (or a translation prefix):" -ForegroundColor Red
+        foreach ($file in $orphans) { Write-Host "  $file" -ForegroundColor Red }
+        exit 1
+    }
+    Write-Host 'OK: every file in the required areas belongs to a feature.' -ForegroundColor Green
+    exit 0
+}
+
 # --- Changed paths -------------------------------------------------------------------------
 $failSafe = $null
 $changed = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
@@ -127,6 +231,9 @@ elseif (-not $All) {
     $source = if ($NoUncommitted) { "git diff $Base...HEAD" } else { "git diff $Base...HEAD + uncommitted + untracked" }
 }
 
+$layerOf = @{}
+foreach ($path in $changed) { $layerOf[$path] = if ($graph) { Get-PathLayer $path } else { 'other' } }
+
 # --- Selection -----------------------------------------------------------------------------
 $reasons = [ordered]@{}
 # reasons[suite][why] = triggering paths (or, for 'required by', the requiring suites).
@@ -152,7 +259,7 @@ else {
             if (-not ($rule.Globs | Where-Object { $_.IsMatch($path) })) { continue }
             if ($rule.Exclude | Where-Object { $_.IsMatch($path) }) { continue }
             $matched = $true
-            foreach ($suite in $rule.Suites) { Add-Reason $suite $rule.Name $path; [void]$pathSuites[$path].Add($suite) }
+            foreach ($suite in $rule.Suites) { Add-Reason $suite "$($rule.Name) [$($layerOf[$path])]" $path; [void]$pathSuites[$path].Add($suite) }
         }
         if (-not $matched) {
             $unmapped.Add($path)
@@ -188,30 +295,78 @@ foreach ($suite in $selected) {
 }
 
 # --- Feature scope -------------------------------------------------------------------------
-# For each test kind, the tests the changed features need; a kind missing from $scope runs every test.
+# For each test kind, the tests the changed files need; a kind missing from $scope runs every test.
+# The layer of a file (ui, editor, other) decides how far it spreads; see the .DESCRIPTION above.
 $kindSuite = [ordered]@{ dotnet = 'dotnet-smoke'; ctest = 'native-ctest'; unreal = 'unreal'; godot = 'godot'; unity = 'unity' }
 $scope = @{}
-$featureHits = [ordered]@{}
+$featureHits = [ordered]@{}      # feature id -> paths, by layer: full / editor / ui
+$hitLayer = @{}                  # feature id -> set of layers it was hit in
 $featureDownstream = [Collections.Generic.List[string]]::new()
 $featureNotes = [Collections.Generic.List[string]]::new()
-if (-not $All -and -not $failSafe -and $changed.Count -and (Test-Path -LiteralPath $FeaturesPath)) {
-    $graph = Get-Content -LiteralPath $FeaturesPath -Raw | ConvertFrom-Json
-    $featureById = [ordered]@{}
-    foreach ($feature in $graph.features) { $featureById[$feature.id] = $feature }
-    $featureGlobs = @{}
-    foreach ($feature in $graph.features) { $featureGlobs[$feature.id] = @($feature.paths | Where-Object { $_ } | ForEach-Object { ConvertTo-GlobRegex $_ }) }
+$unassigned = [Collections.Generic.List[string]]::new()
+$noUiTest = [Collections.Generic.List[string]]::new()
+# why[reason] = @{ files = list; tests = kind -> sorted set }  (the selection reason per test)
+$why = [ordered]@{}
+function Add-Why([string] $Reason, [string] $File, [string] $Kind, [string[]] $Names) {
+    if ($Kind -and -not @($Names | Where-Object { $_ }).Count) { return }
+    if (-not $why.Contains($Reason)) { $why[$Reason] = @{ files = [Collections.Generic.List[string]]::new(); tests = @{} } }
+    $entry = $why[$Reason]
+    if ($File -and -not $entry.files.Contains($File)) { $entry.files.Add($File) }
+    if ($Kind) {
+        if (-not $entry.tests.ContainsKey($Kind)) { $entry.tests[$Kind] = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal) }
+        foreach ($name in @($Names | Where-Object { $_ })) { [void]$entry.tests[$Kind].Add($name) }
+    }
+}
+if (-not $All -and -not $failSafe -and $changed.Count -and $graph) {
     $everyTest = @{}
     foreach ($kind in $kindSuite.Keys) { $everyTest[$kind] = $false }
+    $fullSeeds = [Collections.Generic.List[string]]::new()
+    $editorSeeds = [Collections.Generic.List[string]]::new()
+    $dotnetOnly = @('dotnet')
     foreach ($path in $changed) {
-        $owners = @($featureById.Keys | Where-Object { $featureGlobs[$_] | Where-Object { $_.IsMatch($path) } })
+        $layer = $layerOf[$path]
+        $owners = @(Get-PathOwners $path)
         foreach ($owner in $owners) {
-            if (-not $featureHits.Contains($owner)) { $featureHits[$owner] = [Collections.Generic.List[string]]::new() }
+            if (-not $featureHits.Contains($owner)) { $featureHits[$owner] = [Collections.Generic.List[string]]::new(); $hitLayer[$owner] = [Collections.Generic.HashSet[string]]::new() }
             $featureHits[$owner].Add($path)
+            [void]$hitLayer[$owner].Add($(if ($layer -eq 'ui' -or $layer -eq 'editor') { $layer } else { 'full' }))
         }
-        if ($owners.Count) { continue }
+        if ($layer -eq 'ui') {
+            $resolved = Resolve-UiTests $path
+            if ($resolved) {
+                if (-not $resolved.Driven) { $noUiTest.Add("$path ($($resolved.Feature))") }
+                Add-Why "[ui] $($resolved.Reason)" $path 'dotnet' $resolved.Tests
+                continue
+            }
+            if ($owners.Count) {
+                $noUiTest.Add("$path ($($owners -join ', '))")
+                Add-Why '[ui] shared-style suites (the view has no test)' $path 'dotnet' @($graph.sharedStyles.tests)
+                continue
+            }
+            if (-not (Test-Everything $path)) { $unassigned.Add($path) }
+            Add-Why '[ui] file in no feature: shared-style suites' $path 'dotnet' @($graph.sharedStyles.tests)
+            continue
+        }
+        if ($owners.Count) {
+            foreach ($owner in $owners) {
+                $t = $featureById[$owner].tests
+                if ($layer -eq 'editor') {
+                    if (-not $editorSeeds.Contains($owner)) { $editorSeeds.Add($owner) }
+                    Add-Why "[editor] $owner (.NET tests)" $path 'dotnet' @($t.dotnet)
+                }
+                else {
+                    if (-not $fullSeeds.Contains($owner)) { $fullSeeds.Add($owner) }
+                    foreach ($kind in $kindSuite.Keys) { Add-Why "[$layer] $owner (all tests)" $path $kind @($t.$kind) }
+                }
+            }
+            continue
+        }
         # A path outside every feature runs every test of the kinds it selects.
+        if (-not (Test-Everything $path) -and (Test-Required $path)) { $unassigned.Add($path) }
         foreach ($kind in $kindSuite.Keys) {
-            if ($pathSuites.ContainsKey($path) -and $pathSuites[$path].Contains($kindSuite[$kind])) {
+            $selectsKind = $pathSuites.ContainsKey($path) -and $pathSuites[$path].Contains($kindSuite[$kind])
+            if ($layer -eq 'editor' -and $kind -ne 'dotnet') { continue }
+            if ($selectsKind) {
                 if (-not $everyTest[$kind]) { $featureNotes.Add("every $kind test: $path is in no feature") }
                 $everyTest[$kind] = $true
             }
@@ -224,19 +379,36 @@ if (-not $All -and -not $failSafe -and $changed.Count -and (Test-Path -LiteralPa
             $dependents[$dependency].Add($feature.id)
         }
     }
-    $seen = [Collections.Generic.HashSet[string]]::new([string[]]@($featureHits.Keys))
-    $queue = [Collections.Generic.Queue[string]]::new([string[]]@($featureHits.Keys))
-    while ($queue.Count) {
-        $current = $queue.Dequeue()
-        foreach ($next in @($dependents[$current] | Where-Object { $_ })) {
-            if ($seen.Add($next)) { $featureDownstream.Add($next); $queue.Enqueue($next) }
+    function Get-Reach([string[]] $Seeds) {
+        $via = [ordered]@{}
+        $queue = [Collections.Generic.Queue[string]]::new()
+        foreach ($seed in $Seeds) { $queue.Enqueue($seed) }
+        $visited = [Collections.Generic.HashSet[string]]::new([string[]]@($Seeds))
+        while ($queue.Count) {
+            $current = $queue.Dequeue()
+            foreach ($next in @($dependents[$current] | Where-Object { $_ })) {
+                if ($visited.Add($next)) { $via[$next] = $current; $queue.Enqueue($next) }
+            }
+        }
+        $via
+    }
+    $reachFull = Get-Reach @($fullSeeds)
+    $reachEditor = Get-Reach @($fullSeeds + $editorSeeds)
+    foreach ($id in $reachEditor.Keys) { if (-not $featureHits.Contains($id)) { $featureDownstream.Add($id) } }
+    foreach ($feature in $graph.features) {
+        $id = $feature.id
+        foreach ($kind in $kindSuite.Keys) {
+            $reach = if ($kind -eq 'dotnet') { $reachEditor } else { $reachFull }
+            if ($reach.Contains($id) -and -not ($hitLayer.ContainsKey($id) -and ($hitLayer[$id].Contains('full') -or ($kind -eq 'dotnet' -and $hitLayer[$id].Contains('editor'))))) {
+                $layerName = if ($reachFull.Contains($id)) { 'full' } else { 'editor' }
+                Add-Why "[$layerName] smoke of $id (depends on $($reach[$id]))" '' $kind @($feature.smoke.$kind)
+            }
         }
     }
     foreach ($kind in $kindSuite.Keys) {
         if ($everyTest[$kind]) { continue }
         $names = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
-        foreach ($id in $featureHits.Keys) { foreach ($name in @($featureById[$id].tests.$kind | Where-Object { $_ })) { [void]$names.Add($name) } }
-        foreach ($id in $featureDownstream) { foreach ($name in @($featureById[$id].smoke.$kind | Where-Object { $_ })) { [void]$names.Add($name) } }
+        foreach ($entry in $why.Values) { if ($entry.tests.ContainsKey($kind)) { foreach ($name in $entry.tests[$kind]) { [void]$names.Add($name) } } }
         $scope[$kind] = @($names)
     }
 }
@@ -339,15 +511,36 @@ $header = if ($All) { 'All suites (-All)' } elseif ($failSafe) { "All suites: $f
 Write-Host "Test impact selection: $header" -ForegroundColor White
 if ($unmapped.Count) { Write-Host "Unmapped paths select everything; add a rule to Tools/test-impact.json: $($unmapped -join ', ')" -ForegroundColor Yellow }
 if (-not $selected.Count) { Write-Host 'No suites selected.' -ForegroundColor Green }
-if ($featureHits.Count -or $featureNotes.Count) {
+if ($unassigned.Count) {
+    Write-Host "UNASSIGNED: $($unassigned.Count) changed file(s) belong to no feature; add them to Tools/test-features.json (until then they run every test of the kinds they select, or the shared-style UI suites): $($unassigned -join ', ')" -ForegroundColor Yellow
+}
+if ($featureHits.Count -or $featureNotes.Count -or $why.Count) {
     Write-Host "`n== Feature graph (Tools/test-features.json)" -ForegroundColor Cyan
-    foreach ($id in $featureHits.Keys) { Write-Host "  changed: $id ($(($featureHits[$id] | Select-Object -First 2) -join ', '))" }
+    foreach ($id in $featureHits.Keys) { Write-Host "  changed: $id [$((@($hitLayer[$id]) | Sort-Object) -join '+')] ($(($featureHits[$id] | Select-Object -First 2) -join ', '))" }
     if ($featureDownstream.Count) { Write-Host "  depends on them (smoke tests): $($featureDownstream -join ', ')" }
     foreach ($note in $featureNotes) { Write-Host "  $note" -ForegroundColor Yellow }
+    if ($noUiTest.Count) { Write-Host "  views no UI test drives (the closest tests are selected): $(($noUiTest | Select-Object -First 6) -join ', ')$(if ($noUiTest.Count -gt 6) { " (+$($noUiTest.Count - 6) more)" })" -ForegroundColor Yellow }
     foreach ($kind in $kindSuite.Keys) {
         if (-not $reasons.Contains($kindSuite[$kind])) { continue }
         $text = if ($scope.ContainsKey($kind)) { if ($scope[$kind].Count) { $scope[$kind] -join ' ' } else { '(none: the suite is skipped)' } } else { 'every test' }
         Write-Host "  ${kind}: $text" -ForegroundColor DarkGray
+    }
+    if ($why.Count) {
+        Write-Host '  why each test (layer, rule, files):' -ForegroundColor DarkCyan
+        foreach ($reason in $why.Keys) {
+            $entry = $why[$reason]
+            $shownFiles = ($entry.files | Select-Object -First 3) -join ', '
+            if ($entry.files.Count -gt 3) { $shownFiles += " (+$($entry.files.Count - 3) more)" }
+            $kinds = @($kindSuite.Keys | Where-Object { $entry.tests.ContainsKey($_) -and $reasons.Contains($kindSuite[$_]) })
+            if (-not $kinds) { continue }
+            Write-Host "    $reason$(if ($shownFiles) { ": $shownFiles" })" -ForegroundColor DarkGray
+            foreach ($kind in $kinds) {
+                $names = @($entry.tests[$kind])
+                $line = ($names | Select-Object -First 8) -join ' '
+                if ($names.Count -gt 8) { $line += " (+$($names.Count - 8) more)" }
+                Write-Host "        ${kind}: $line" -ForegroundColor DarkGray
+            }
+        }
     }
 }
 

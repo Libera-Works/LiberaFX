@@ -1,14 +1,142 @@
 {
   "$comment": [
-    "Feature graph of LIBERA FX: drives test selection (Tools/Select-Tests.ps1 and successors) and the programmer-docs feature diagram.",
+    "Feature graph of LIBERA FX: drives test selection (Tools/Select-Tests.ps1) and the programmer-docs feature diagram (Tools/Write-FeatureGraph.py).",
+    "FILE LAYERS (layers): every changed file has a layer. ui = Views, axaml, translations, styles; editor = ViewModels; anything else (compiler, models, runtime, tests) is 'full'. The layer decides how far a change spreads (see below).",
+    "  full   : all tests of the owning features (every kind), plus the smoke tests of every feature that depends on them.",
+    "  editor : the .NET tests of the owning features, plus the .NET smoke tests of the features that depend on them. No ctest, no engine tests.",
+    "  ui     : only the UI tests that drive the changed view (no ctest, no engine tests, no downstream spread). Resolution order: sharedStyles, views[], translations[prefix] / views[] with a translation glob, then the owning feature's ui list.",
     "features[].paths: repo-relative globs (** spans folders, * stays inside one folder). A changed file selects every feature whose paths match it.",
-    "features[].dependsOn: features this one builds on; an edge points to the dependency. When a feature changes, the smoke tests of every feature that (transitively) depends on it run.",
-    "features[].tests: every test that exercises the feature. Kinds: dotnet = Tests/Program.cs switch; ctest = add_test NAME in Runtime/CMakeLists.txt; unreal = automation test path; godot = Runtime/Integrations/Godot/Tests/<name>.gd; unity = -executeMethod name.",
+    "features[].dependsOn: features this one builds on; an edge points to the dependency. When a feature changes in the full or editor layer, the smoke tests of every feature that (transitively) depends on it run.",
+    "TEST LAYERS: features[].tests lists every test per kind: dotnet = Tests/Program.cs switch; ctest = add_test NAME in Runtime/CMakeLists.txt; unreal = automation test path; godot = Runtime/Integrations/Godot/Tests/<name>.gd; unity = -executeMethod name. The layers are derived: ui = features[].ui (a subset of tests.dotnet that drives the feature's views), logic = the rest of tests.dotnet, native = ctest, engine = unreal + godot + unity.",
     "features[].smoke: small subset of tests (1-2 per kind) run when an upstream feature changes.",
+    "views[]: per window / pane / view: paths (globs, may include translation files), tests (the .NET switches that drive it), driven (false when no test constructs the view: the listed tests are the closest ones and the view appears in the 'without a UI test' list), note.",
+    "translations: Assets/Translations/<Prefix>.<lang>.json -> owning feature (uses that feature's ui tests; a feature without ui tests falls back to its dotnet smoke tests).",
+    "sharedStyles: styles every view uses (EditorChrome.axaml, App.axaml); a change runs only these few representative UI suites.",
+    "ownership: required = areas where every tracked file must belong to a feature (checked by Select-Tests.ps1 -Check; an unowned file there is warned by name); everything = files that deliberately run every test (shared test harness); they are exempt from the check.",
     "unassigned: switches/tests that are not part of any feature's suite (fixture writers, engine-bound runners, child processes, manual captures).",
     "Node definitions (Assets/Nodes/*.json) are assigned to the feature that owns the node; generic math nodes belong to builtin-nodes."
   ],
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "layers": {
+    "ui": ["Views/**", "**/*.axaml", "Assets/Translations/**"],
+    "editor": ["ViewModels/**"],
+    "compiler": ["Services/Compilation/**", "Services/Gpu/**", "Services/Procedural/**", "Services/PointSets/**", "Services/Sprite/**", "Services/Preview/**", "Models/Graph/**", "Models/Resources/**", "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**", "Gpu/**", "SDK/**", "Tools/Converter/**"],
+    "runtime": ["Runtime/**", "LiberaFx.Shaders.Abstractions/**", "LiberaFx.Shaders.Backends/**"]
+  },
+  "sharedStyles": {
+    "paths": ["Views/EditorChrome.axaml", "App.axaml"],
+    "tests": ["--window-layout", "--settings-fonts", "--gpu-editor", "--graph-ux"]
+  },
+  "ownership": {
+    "required": ["Views/**", "ViewModels/**", "Models/**", "Services/**", "Assets/Translations/**", "Assets/Nodes/**", "Assets/Enums/**", "Assets/Tags/**", "Assets/Polymorphism/**", "App.axaml", "App.axaml.cs"],
+    "everything": []
+  },
+  "translations": {
+    "Asset": "engine-resources",
+    "Bounds": "bounds",
+    "Camera": "camera-weather",
+    "Chat": "chat",
+    "ChatReferences": "chat",
+    "Comments": "graph-editor",
+    "Connections": "live-preview",
+    "Constraint": "constraints",
+    "Conversions": "graph-model",
+    "CpuParticles": "cpu-particles",
+    "Crash": "crash-reporting",
+    "DebugDraw": "debug-draw",
+    "DirectDraw": "direct-draw",
+    "DrawOrder": "draw-order",
+    "Editor": "editor-shell",
+    "Emission": "cpu-particles",
+    "EnumBranches": "lifecycle-signals",
+    "ExecutionDebug": "execution-debugger",
+    "Extensions": "extensions",
+    "Field": "local-field",
+    "Fluid": "fluid-2d",
+    "Fluid3D": "fluid-3d",
+    "Goal": "particle-goal",
+    "Gpu": "gpu-particles",
+    "History": "graph-editor",
+    "Inline": "graph-groups",
+    "InstanceGameIo": "game-io",
+    "Layers": "graph-model",
+    "Layouts": "editor-shell",
+    "Library": "engine-resources",
+    "Lifecycle": "lifecycle-signals",
+    "LiveGame": "live-game",
+    "Logical": "lifecycle-signals",
+    "Logs": "editor-shell",
+    "Messages": "graph-editor",
+    "Modules": "graph-groups",
+    "NodeAvailability": "node-availability",
+    "OperatorSkill": "mcp",
+    "Panels": "graph-editor",
+    "ParticleField": "particle-field",
+    "PointSets": "point-sets",
+    "PostProcess": "post-process",
+    "PreviewAcknowledgement": "live-preview",
+    "Procedural": "procedural-resources",
+    "Profiler": "runtime-profiling",
+    "QuaternionRandom": "builtin-nodes",
+    "References": "engine-resources",
+    "RenderGraph": "render-graph",
+    "RenderNodes": "render-graph",
+    "RenderTarget": "render-targets",
+    "Resources": "engine-resources",
+    "RevisionScopes": "project-files",
+    "Ribbon": "ribbon",
+    "Scalability": "scalability",
+    "ScalarMath": "builtin-nodes",
+    "Search": "extensions",
+    "SharedRibbon": "ribbon",
+    "SpawnableRibbon": "ribbon",
+    "Sprite": "sprite-material",
+    "Timeline": "signal-timeline",
+    "TransformOrder": "matrix-transforms",
+    "Vcs": "project-files",
+    "Vectors": "builtin-nodes"
+  },
+  "views": [
+    {"paths": ["Views/Assets/AssetReferencesView*"], "tests": ["--asset-references"]},
+    {"paths": ["Views/Assets/EngineAssetsWindow*", "Views/Assets/EngineAssetThumbnail.cs", "Views/Assets/ProjectResourcesView*", "Views/Assets/ResourceIdentityView*"], "tests": ["--resource-workspace"]},
+    {"paths": ["Views/Assets/LocalProjectsWindow*"], "tests": ["--asset-render"]},
+    {"paths": ["Views/Controls/CommentMarkupView.cs", "Assets/Translations/Comments.*.json"], "tests": ["--runtime-integration"]},
+    {"paths": ["Views/Controls/IconButton.cs"], "tests": ["--gpu-editor", "--settings-fonts"]},
+    {"paths": ["Views/Controls/EditorIconView.cs", "Views/Controls/FontNameText.cs", "Views/Controls/LocalizedOptionText.cs", "Views/Controls/ColorSwatch.cs", "Views/Controls/VectorComponentPanel.cs", "Views/Controls/UeColorPickerView*", "Views/Controls/UeColorWheel.cs"], "tests": ["--gpu-editor", "--settings-fonts"], "driven": false, "note": "shared controls that no test constructs"},
+    {"paths": ["Views/Controls/ParameterEditorHost.cs"], "tests": ["--inspector-plugins", "--lifecycle-authoring-ui", "--standard-modules-ui"]},
+    {"paths": ["Views/Controls/ProfilerHistoryChart.cs", "Views/Controls/ProfilerCostChart.cs", "Views/Windows/PreviewProfilerWindow*", "Assets/Translations/Profiler.*.json"], "tests": ["--runtime-integration"], "note": "ProfilerCostChart has no test of its own"},
+    {"paths": ["Views/Gpu/GpuWorkspaceView.Constraints.cs"], "tests": ["--gpu-constraints"]},
+    {"paths": ["Views/Gpu/GpuWorkspaceView.Fluid2D.cs", "Views/Gpu/GpuWorkspaceView.FluidFlow.cs"], "tests": ["--fluid-2d"]},
+    {"paths": ["Views/Gpu/GpuWorkspaceView.Fluid3D.cs"], "tests": ["--fluid-3d"]},
+    {"paths": ["Views/Gpu/GpuWorkspaceView.LocalField*.cs", "Views/Graph/LocalFieldView.cs"], "tests": ["--local-field"]},
+    {"paths": ["Views/Gpu/GpuCurveCanvas.cs", "Views/Gpu/GpuGraphViewport.cs"], "tests": ["--gpu-editor"], "driven": false},
+    {"paths": ["Views/Graph/DrawStackView.cs"], "tests": ["--draw-order"]},
+    {"paths": ["Views/Graph/EffectOverviewView*"], "tests": ["--draw-order", "--graph-layers"]},
+    {"paths": ["Views/Graph/GraphComparisonView.cs"], "tests": ["--graph-revision-diff"]},
+    {"paths": ["Views/Graph/GraphNodeView*"], "tests": ["--graph-ux", "--spawnable-group"]},
+    {"paths": ["Views/Graph/GraphInteractionOverlay.cs", "Views/Graph/GraphSceneLayer.cs"], "tests": ["--graph-ux"]},
+    {"paths": ["Views/Graph/PortSnapFeedback.cs", "Views/Graph/GraphPortBrushConverter.cs", "Views/Graph/GraphPositionConverter.cs"], "tests": ["--graph-ux"], "driven": false},
+    {"paths": ["Views/Graph/InlineGraphHost.cs"], "tests": ["--inline-groups-ui"], "driven": false},
+    {"paths": ["Views/Graph/LayerFlowView*", "Assets/Translations/Layers.*.json"], "tests": ["--graph-layers"]},
+    {"paths": ["Views/Graph/ParticleMaterialBindingsView.cs"], "tests": ["--material-authoring"]},
+    {"paths": ["Views/Graph/ParticleTopologyEditorView.cs", "Assets/Translations/SpawnableRibbon.*.json"], "tests": ["--topology", "--custom-topology"], "driven": false},
+    {"paths": ["Views/Graph/TagPickerView*"], "tests": ["--tags"], "driven": false},
+    {"paths": ["Views/Panels/HistoryView*", "Assets/Translations/History.*.json", "Assets/Translations/Messages.*.json"], "tests": ["--history-archives"], "driven": false, "note": "logic test of the undo history the pane shows"},
+    {"paths": ["Views/Panels/NodeCatalogView*"], "tests": ["--standard-modules-ui", "--conversion-registry"]},
+    {"paths": ["Views/Panels/NodePropertiesView*"], "tests": ["--spawnable-group", "--standard-modules-ui", "--lifecycle-authoring-ui"]},
+    {"paths": ["Views/Panels/OutlinerView*"], "tests": ["--graph-ux"], "driven": false},
+    {"paths": ["Views/Panels/PreviewPaneView*", "Views/Windows/PreviewConnectionsWindow*"], "tests": ["--preview-protocol"], "driven": false},
+    {"paths": ["Views/Panels/ProblemsWindow*"], "tests": ["--graph-type-diagnostics"], "driven": false},
+    {"paths": ["Views/Panels/RevisionHistoryWindow.cs"], "tests": ["--graph-revision-diff"]},
+    {"paths": ["Views/PointSets/**"], "tests": ["--point-set-viewer"]},
+    {"paths": ["Views/Sprite/SpriteCellThumbnail.cs"], "tests": ["--sprite-editor"], "driven": false},
+    {"paths": ["Views/Timeline/CurveColorBar.cs", "Views/Timeline/PlaybackTransport*"], "tests": ["--signal-timeline"], "driven": false},
+    {"paths": ["Views/Windows/ChatWindow*"], "tests": ["--chat-adapters"]},
+    {"paths": ["Views/Windows/GraphFileComparisonWindow.cs"], "tests": ["--graph-file-comparison"]},
+    {"paths": ["Views/Windows/GroupExposedEditorWindow*", "Views/Windows/GroupUpdatesWindow*"], "tests": ["--group-exposed-schema", "--inline-groups-ui"]},
+    {"paths": ["Views/Windows/LogWindow*", "Assets/Translations/Logs.*.json"], "tests": ["--runtime-integration"]},
+    {"paths": ["Views/Windows/UpdateWindow*", "Views/Windows/UnsavedChanges*", "Views/Windows/SplashArtwork*", "Views/HandlerFailure.cs", "Views/Windows/ColorEditorWindow*", "Views/Windows/HelpWindow*", "Views/Windows/AboutWindow*", "Views/Windows/StartupSetupWindow*", "Views/Windows/SplashWindow*"], "tests": ["--window-layout", "--settings-fonts"], "driven": false, "note": "only the appearance audit (needs an output folder, not a selected suite) constructs these windows"}
+  ],
   "groups": [
     {"id": "core", "title": "Core: graph model, compiler, package and runtime host"},
     {"id": "authoring", "title": "Editor and authoring"},
@@ -362,6 +490,7 @@
       "group": "core",
       "summary": "Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and world-space billboards.",
       "paths": [
+        "Models/Graph/WorldOriginLowering.cs",
         "Models/Graph/GraphMatrixLowering.cs",
         "Models/Graph/GraphTypedMatrixLowering.cs",
         "Models/Graph/GraphMatrixTypes.cs",
@@ -640,6 +769,7 @@
         "Assets/Nodes/Time.json"
       ],
       "dependsOn": ["runtime-host", "vfx-program"],
+      "ui": ["--lifecycle-authoring-ui"],
       "tests": {
         "dotnet": ["--logical-signals", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle"],
         "ctest": [
@@ -815,6 +945,7 @@
         "Assets/Nodes/ParticleEmission.json"
       ],
       "dependsOn": ["runtime-host", "builtin-nodes", "world-field", "point-sets"],
+      "ui": ["--emission-ui", "--standard-modules-ui"],
       "tests": {
         "dotnet": ["--cpu-particles", "--emission-ui", "--emission-graphs", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui"],
         "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_batch_tests"],
@@ -972,6 +1103,7 @@
         "Assets/Nodes/GpuParticle.json"
       ],
       "dependsOn": ["runtime-host", "shader-sdk", "spawnable-package", "world-field", "point-sets"],
+      "ui": ["--gpu-editor"],
       "tests": {
         "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export"],
         "ctest": [
@@ -1104,6 +1236,7 @@
         "Assets/Nodes/CpuParticleSpring.json"
       ],
       "dependsOn": ["cpu-particles", "gpu-particles"],
+      "ui": ["--gpu-constraints"],
       "tests": {
         "dotnet": ["--constraints", "--gpu-constraints"],
         "ctest": ["liberafx_constraint_tests", "liberafx_constraint_parity_tests"],
@@ -1284,6 +1417,7 @@
       "group": "fields",
       "summary": "Per-instance Local Field scopes and the Flow Map Field with its flow visualisation.",
       "paths": [
+        "Views/Gpu/GpuWorkspaceView.LocalFieldInspector.cs",
         "Models/Graph/LocalFieldScopes.cs",
         "Models/Graph/FlowMapFieldSchema.cs",
         "Services/Compilation/FlowMapFieldLowering.cs",
@@ -1294,6 +1428,7 @@
         "Assets/Nodes/FlowMapField.json"
       ],
       "dependsOn": ["world-field", "gpu-particles"],
+      "ui": ["--local-field"],
       "tests": {
         "dotnet": ["--local-field"],
         "unreal": ["Libera.GPU.Compute.FlowMapTextureSampling"]
@@ -1391,6 +1526,7 @@
         "Assets/Nodes/Fluid2D.json"
       ],
       "dependsOn": ["gpu-particles", "shader-sdk", "world-field"],
+      "ui": ["--fluid-2d"],
       "tests": {
         "dotnet": ["--fluid-2d"],
         "ctest": ["liberafx_fluid2d_contract_tests"],
@@ -1463,6 +1599,7 @@
         "Assets/Nodes/Fluid3D.json"
       ],
       "dependsOn": ["gpu-particles", "shader-sdk", "world-field"],
+      "ui": ["--fluid-3d"],
       "tests": {
         "dotnet": ["--fluid-3d"],
         "ctest": ["liberafx_fluid3d_contract_tests"],
@@ -1708,6 +1845,7 @@
         "Assets/Nodes/PointSetWeight.json"
       ],
       "dependsOn": ["runtime-host", "procedural-resources", "shader-sdk"],
+      "ui": ["--point-set-viewer"],
       "tests": {
         "dotnet": ["--point-set-gpu", "--point-set-viewer", "--point-set-morph", "--gpu-point-set-sources"],
         "ctest": ["liberafx_point_set_tests", "liberafx_gpu_point_set_tests"],
@@ -1973,6 +2111,7 @@
         "Assets/Nodes/EngineMaterial.json"
       ],
       "dependsOn": ["render-graph", "engine-resources"],
+      "ui": ["--material-authoring"],
       "tests": {
         "dotnet": ["--material-authoring"],
         "unreal": ["Libera.Runtime.ParticleMaterial.RealRhi"],
@@ -2038,6 +2177,7 @@
         "Assets/Nodes/GpuParticleSpriteRenderer.json"
       ],
       "dependsOn": ["render-graph", "particle-material", "cpu-particles", "gpu-particles"],
+      "ui": ["--sprite-editor"],
       "tests": {
         "dotnet": ["--particle-sprite", "--sprite-composition", "--sprite-editor"],
         "ctest": ["liberafx_particle_sprite_tests"],
@@ -2346,6 +2486,7 @@
         "Assets/Nodes/Procedural*.json"
       ],
       "dependsOn": ["runtime-host", "shader-sdk", "engine-resources"],
+      "ui": ["--procedural-local-preview", "--procedural-resources"],
       "tests": {
         "dotnet": ["--procedural-resources", "--procedural-local-preview"],
         "ctest": ["liberafx_procedural_tests", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"],
@@ -2462,6 +2603,7 @@
         "Tests/RenderTargetLayerFixtures.cs"
       ],
       "dependsOn": ["post-process", "render-graph", "cpu-particles", "gpu-particles", "direct-draw", "procedural-resources", "shader-sdk", "metaball"],
+      "ui": ["--render-targets"],
       "tests": {
         "dotnet": ["--render-targets"],
         "unreal": ["Libera.Runtime.RenderTargets"],
@@ -2487,7 +2629,6 @@
         "ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs",
         "Views/Graph/DrawStackView.cs",
         "Services/Mcp/DrawOrderMcpTools.cs",
-        "Assets/Translations/DrawOrder.*.json",
         "Tests/DrawOrderTests.cs",
         "Tests/DrawOrderTests.RenderView.cs",
         "Models/Graph/RenderViews.cs",
@@ -2503,6 +2644,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaDrawOrderTests.cpp"
       ],
       "dependsOn": ["render-targets"],
+      "ui": ["--draw-order"],
       "tests": {
         "dotnet": ["--draw-order"],
         "godot": ["draw_order_smoke"],
@@ -2604,7 +2746,6 @@
       "paths": [
         "Models/Graph/RendererBounds.cs",
         "Models/Graph/RendererParameters.cs",
-        "Assets/Translations/Bounds.*.json",
         "Tests/BoundsTests.cs",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotBounds.*",
         "Runtime/Integrations/Godot/Tests/bounds_smoke.gd",
@@ -2639,7 +2780,6 @@
         "Assets/Nodes/CameraAnchor.json",
         "Assets/Nodes/OwnerDiscontinuity.json",
         "Assets/Enums/CameraAnchorFollow.json",
-        "Assets/Translations/Camera.*.json",
         "Assets/Samples/Camera*.lfxproj",
         "Tests/CameraWeatherTests.cs",
         "Tests/CameraWeatherGpuTests.cs"
@@ -2719,6 +2859,7 @@
         "Runtime/Integrations/Godot/Tests/godot_wss_editor_send_smoke.gd"
       ],
       "dependsOn": ["runtime-host", "spawnable-package"],
+      "ui": ["--runtime-integration"],
       "tests": {
         "dotnet": ["--preview-protocol", "--compiled-preview-protocol", "--runtime-integration"],
         "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_prepared_execution_tests"],
@@ -2764,6 +2905,7 @@
         "Assets/Nodes/FloatFCurve.json"
       ],
       "dependsOn": ["lifecycle-signals", "live-preview"],
+      "ui": ["--signal-timeline"],
       "tests": {
         "dotnet": ["--signal-timeline"],
         "unreal": ["Libera.Runtime.Spawnable.SignalTimeline"],
@@ -2906,6 +3048,7 @@
         "Runtime/Integrations/Unity/Editor/Tests/LiberaFxAssetOverrideVerification.cs"
       ],
       "dependsOn": ["live-preview", "execution-debugger"],
+      "ui": ["--live-game-editor-ui"],
       "tests": {
         "dotnet": ["--live-game-asset-override", "--live-game-editor-ui"],
         "ctest": ["liberafx_live_game_tests", "liberafx_asset_override_tests", "liberafx_interop_asset_override_tests", "liberafx_minimal_adapter_AssetOverride"],
@@ -3068,6 +3211,7 @@
         "Tests/LocalProjectCatalogTests.cs"
       ],
       "dependsOn": ["graph-model"],
+      "ui": ["--graph-ux", "--graph-reroute"],
       "tests": {
         "dotnet": ["--graph-ux", "--graph-reroute", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render"]
       },
@@ -3084,12 +3228,12 @@
         "Models/Graph/NodePlaces.cs",
         "Models/Graph/NodeAvailability.cs",
         "ViewModels/Graph/GraphWorkspaceViewModel.Availability.cs",
-        "Assets/Translations/NodeAvailability.*.json",
         "Tools/Write-NodeAvailability.py",
         "docs/design/node-availability.md",
         "Tests/NodeAvailabilityTests.cs"
       ],
       "dependsOn": ["graph-model", "builtin-nodes", "graph-editor", "render-graph"],
+      "ui": ["--node-availability"],
       "tests": {
         "dotnet": ["--node-availability"]
       },
@@ -3126,6 +3270,7 @@
         "Assets/Nodes/GraphGroup.json"
       ],
       "dependsOn": ["graph-model", "vfx-program", "graph-editor"],
+      "ui": ["--inline-groups-ui", "--group-exposed-schema", "--standard-modules-ui"],
       "tests": {
         "dotnet": ["--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups"]
       },
@@ -3139,6 +3284,7 @@
       "group": "authoring",
       "summary": "Application shell: main window, docking and layout presets, settings, themes, fonts, localization, startup and updates.",
       "paths": [
+        "Views/HandlerFailure.cs",
         "App.axaml",
         "App.axaml.cs",
         "Program.cs",
@@ -3172,7 +3318,6 @@
         "Services/Settings/**",
         "Models/Appearance/**",
         "Models/WindowLayoutPreset.cs",
-        "Assets/Translations/**",
         "Assets/ColorSchemes/**",
         "Assets/Brand/**",
         "Assets/*.ico",
@@ -3184,6 +3329,7 @@
         "Tests/EditorAppearanceAudit.cs"
       ],
       "dependsOn": ["graph-editor"],
+      "ui": ["--window-layout", "--settings-fonts", "--language-startup"],
       "tests": {
         "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--authoring-batch"]
       },
@@ -3212,6 +3358,7 @@
         "Tests/GraphRevisionDiffTests.cs", "Tests/ProjectArchiveTests.cs"
       ],
       "dependsOn": ["graph-model"],
+      "ui": ["--graph-revision-diff", "--graph-file-comparison"],
       "tests": {
         "dotnet": ["--graph-revision-diff", "--graph-file-comparison", "--source-batch-contracts", "--project-archive"]
       },
@@ -3324,6 +3471,7 @@
         "Assets/Nodes/EngineTexture.json"
       ],
       "dependsOn": ["graph-model", "spawnable-package"],
+      "ui": ["--resource-workspace", "--asset-references"],
       "tests": {
         "dotnet": ["--engine-resources", "--resource-identity", "--asset-references", "--resource-workspace", "--asset-render", "--missing-assets"],
         "unreal": [
@@ -3373,6 +3521,7 @@
         "Tests/UnrealPeerMcpTests.cs"
       ],
       "dependsOn": ["graph-editor", "project-files"],
+      "ui": ["--operator-skill"],
       "tests": {
         "dotnet": ["--mcp-project-files", "--operator-skill", "--mcp-authoring-transitions", "--runtime-integration"]
       },
@@ -3400,6 +3549,7 @@
         "Tests/AnythingSearchTests.cs"
       ],
       "dependsOn": ["editor-shell"],
+      "ui": ["--extension-host", "--inspector-plugins", "--anything-search"],
       "tests": {
         "dotnet": ["--extension-host", "--inspector-plugins", "--vcs-workspace", "--anything-search"]
       },
@@ -3422,6 +3572,7 @@
         "Tests/ChatGraphReferenceTests.cs"
       ],
       "dependsOn": ["mcp", "extensions"],
+      "ui": ["--chat-adapters"],
       "tests": {
         "dotnet": ["--chat-adapters", "--authoring-batch", "--operator-skill"]
       },
@@ -3443,6 +3594,7 @@
         "Tests/CrashTrackerLoopback48Tests.cs"
       ],
       "dependsOn": ["extensions"],
+      "ui": ["--crash-reports"],
       "tests": {
         "dotnet": ["--crash-reports"]
       },

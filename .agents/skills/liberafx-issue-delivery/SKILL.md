@@ -41,7 +41,7 @@ Run `liberafx-docs-sync` (what to update: pages EN+JA, node help, MCP descriptio
 
 ## Phase 5 — Test
 
-1. Select and run the impacted suites with `liberafx-local-test-suites` (`Tools/Select-Tests.ps1`). Hand full suite and engine runs to a lighter-model sub-agent with exact commands, paths and the known-failure list; keep root-causing on the main model.
+1. Select and run the impacted suites with `liberafx-local-test-suites` (`Tools/Select-Tests.ps1`). A small UI change (one view, its axaml, its translation) selects only that view's UI tests; check the printed layer and reason per test, and add unassigned files to the feature graph (`Select-Tests.ps1 -Check`). Hand full suite and engine runs to a lighter-model sub-agent with exact commands, paths and the known-failure list; keep root-causing on the main model.
 2. Engine results that matter: `liberafx-engine-acceptance`. Build-only means build-only: do not infer permission to launch an engine or editor; ask before engine builds unless the session already allows them.
 3. Run the whole gate, not just until the first failure, so every failure shows at once. Fix failures in new commits, then rerun what they touch.
 

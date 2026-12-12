@@ -65,16 +65,23 @@ The full pass takes tens of minutes. During development, run only the suites a c
   - Engine runs need `-UnrealProject`, `-GodotExe`/`-GodotBuildDir` or `-UnityExe`/`-UnityProject`. The script checks for them before it starts.
   - Godot smokes and Unity verifications run through `scripts/run-godot-smokes.ps1` and `scripts/run-unity-verifications.ps1`, limited to the tests the feature graph selected.
 - The feature graph `Tools/test-features.json` narrows the tests inside the selected suites.
-  - Each feature lists its files, the features it depends on, its tests per kind (.NET switches, ctest names, Unreal test paths, Godot smokes, Unity methods) and a small `smoke` subset.
-  - A changed file of a feature runs all of that feature's tests. Every feature that depends on it, directly or through others, runs its smoke tests.
-  - A code file in no feature runs every test of the suites it selects (fail safe). Add it to a feature instead of living with that.
+  - Each feature lists its files, the features it depends on, its tests per kind (.NET switches, ctest names, Unreal test paths, Godot smokes, Unity methods), a small `smoke` subset and its `ui` tests (the .NET switches that drive its views; a subset of `tests.dotnet`).
+  - **Every changed file has a layer** (`layers` in the JSON), and the layer decides how far the change spreads:
+    - `ui` (`Views/**`, `*.axaml`, `Assets/Translations/**`): only the UI tests that drive that view. Resolution order: `sharedStyles` (`EditorChrome.axaml`, `App.axaml`: four representative suites), the per-view map `views[]`, the translation prefix (`translations`: `Assets/Translations/<Prefix>.*.json` to a feature), then the `ui` list of the feature that owns the file. No ctest, no engine tests, no dependents, whatever else is in the change.
+    - `editor` (`ViewModels/**`): the .NET tests of the owning features and the .NET smoke tests of their dependents; no ctest or engine tests.
+    - compiler and runtime (everything else, including `Models/**`, `Services/**`, `Assets/Nodes/**`, `Runtime/**`, `Tests/**`): all tests of the owning features, and the smoke tests of every feature that depends on them. Same as before the layers existed.
+  - Test layers: ui = `ui`, logic = the other `tests.dotnet`, native = `ctest`, engine = `unreal`/`godot`/`unity`. A view no test constructs is marked `"driven": false` in `views[]` with the closest tests; the dry run and `-Check` list those views.
+  - A code file in no feature is warned by name (`UNASSIGNED: ...`). A non-ui file then runs every test of the kinds it selects (fail safe); a ui file runs the shared-style suites. Add the file to a feature (or the translation prefix to `translations`) instead of living with that. `pwsh Tools/Select-Tests.ps1 -Check` lists every tracked file of the required areas (`ownership.required`: Views, ViewModels, Models, Services, Translations, node definitions) that no feature owns and exits 1; it is meant for CI.
+  - The dry run prints, per layer and rule, the files that selected each test (`why each test`), and every suite's `because` line carries the layer (`[ui]`, `[editor]`, `[compiler]`, `[runtime]`).
+  - A new view or window: add its file to a feature, and when no feature `ui` test drives it, add a `views[]` entry (`tests` = the suites that construct it, or the closest ones with `driven: false`). A new translation prefix goes into `translations`.
   - The selected tests reach the runners as `{dotnetSwitches...}`, `{ctestRegex}`, `{ueFilter}` (joined with `+`), `{godotSmokes}` and `{unityMethods}`.
-  - `python Tools/Write-FeatureGraph.py` draws the graph into `docs/design/feature-graph.md`; the docs checks fail when the page is out of date.
+  - `python Tools/Write-FeatureGraph.py` draws the graph into `docs/design/feature-graph.md` (layers, per-feature test layers, the view map, translation prefixes); the docs checks fail when the page is out of date or the data is inconsistent (a `ui` test not in `tests.dotnet`, an unknown switch in `views`, a translation prefix without a feature).
   - Release runs and `-All` still run every test.
 - The map is `Tools/test-impact.json`, with globs per area mapped to suites.
   - Shared areas select everything: Runtime/Core, Runtime/include, the Shader SDK, compiler/package/format writers, and Assets/Nodes.
   - A change to one engine's glue selects only that engine, plus the Shader SDK drift check when the change touches generated shader outputs.
   - Docs-only changes select only the docs checks.
+  - Views, ViewModels and translations select the .NET suite (and the docs pages for translations); the feature graph then narrows it by layer as above.
   - A path that no rule maps selects everything. When that happens, add a rule rather than ignoring it.
 - Selection is for development only. A release, or any change to shared Core, the Shader SDK or a format, still gets the full pass (`-All`, which the shared-area rules already select).
 
