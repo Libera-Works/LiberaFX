@@ -822,15 +822,8 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         }
         else
         {
-            for (auto lane = 0u; lane < 3; ++lane)
-            {
-                particleData.velocity[lane][particle] += call.inputs[lane] * system.stepDelta;
-                particleData.position[lane][particle] += particleData.velocity[lane][particle] * system.stepDelta;
-                if (!std::isfinite(particleData.velocity[lane][particle]) || !std::isfinite(particleData.position[lane][particle]))
-                {
-                    return Result::InvalidArgument;
-                }
-            }
+            const auto moved = moveParticle(particleData, particle, call.inputs, static_cast<float>(system.stepDelta));
+            if (moved != Result::Ok) return moved;
         }
         call.selectedBranch = 0;
         return Result::Ok;

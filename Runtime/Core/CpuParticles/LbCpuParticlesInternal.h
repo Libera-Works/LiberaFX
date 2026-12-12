@@ -1,4 +1,5 @@
 #pragma once
+#include "liberafx/math/LbFloatPolicy.h"
 #include "../LbPointRule.h"
 #include "../LbWorldField.h"
 #include "liberafx/LbCpuParticles.h"
@@ -7,6 +8,7 @@
 #include "liberafx/LbPointSet.h"
 #include "liberafx/LbRibbonDraw.h"
 #include "liberafx/host/LbProceduralAdapter.h"
+#include "LbCpuParticleBatchPlan.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -63,60 +65,42 @@ struct Stage final {
     Buffer work, defaults;
     std::size_t workStride = 0, defaultStride = 0;
 };
-struct BatchInput final {
-    std::uint32_t source = 0xffffffffu;
-    std::uint8_t component = 0;
-    std::array<double,4> constants{};
-};
-enum class BatchOp : std::uint8_t { Copy, Add, Subtract, Multiply, Divide, Broadcast, Clamp, Compose, Sphere, LifetimeColor,
-    Position, Velocity, Color, Size, Life, Age, Id, Seed, Delta, SetPosition, SetVelocity, SetColor, SetSize, SetLife, Move, SetAge };
-struct DecodedBatchInstruction final {
-    Id sourceNode{};
-    BatchOp op{};
-    std::uint32_t output = 0;
-    std::uint8_t width = 0;
-    std::array<BatchInput,4> inputs{};
-};
-// Hot execution record. High-bit operands address the shared constant pool;
-// other operands address a node/component register in the block scratch.
-struct BatchInstruction final {
-    std::uint16_t output = 0;
-    BatchOp op{};
-    std::uint8_t width = 0;
-    std::array<std::uint16_t,4> inputs{};
-};
-static_assert(sizeof(BatchInstruction) == 12);
-struct ParticleBatchPlan final {
-    static constexpr std::size_t maximumNodes = 64, batchSize = 32;
-    bool enabled = false;
-    std::vector<BatchInstruction> values, commands;
-    std::vector<double> constants;
-    std::vector<Id> sourceNodes;
-};
-// Canonical simulation storage. Every component is contiguous across particles;
-// rendering snapshots are assembled only at the read boundary. Stable slot
-// indices retain ID, retirement and interpreter ordering without an AoS mirror.
+// Canonical simulation storage (#144 stage 4: float columns). Every component is contiguous across particles;
+// rendering snapshots are assembled only at the read boundary. Stable slot indices retain ID, retirement and
+// interpreter ordering without an AoS mirror. Slots are allocated lazily: `slots` grows in chunks up to the
+// system's capacity when spawning needs a free slot and never shrinks, so a steady state allocates nothing.
+// Age and the real start time stay double (exact accumulation; stage 5 replaces them with tick counts).
 struct ParticleStorage final {
-    std::array<std::vector<double>, 3> position, velocity;
-    std::array<std::vector<double>, 4> color;
-    std::array<std::vector<double>, 2> size;
-    std::vector<std::vector<double>> custom;
+    std::array<std::vector<float>, 3> position, velocity;
+    std::array<std::vector<float>, 4> color;
+    std::array<std::vector<float>, 2> size;
+    std::vector<std::vector<float>> custom;
     // The value each custom channel starts at (0 unless a feature reserves the channel, e.g. InvMass 1).
-    std::vector<double> customDefaults;
-    std::vector<double> age, life, realStart;
+    std::vector<float> customDefaults;
+    std::vector<double> age, realStart;
+    std::vector<float> life;
     std::vector<std::uint64_t> id;
     std::vector<std::uint8_t> active;
-    void initialize(std::size_t capacity, std::size_t customCount = 0)
+    std::size_t slots = 0;
+    // May throw std::bad_alloc.
+    void initialize(std::size_t slotCount, std::size_t customCount = 0)
     {
-        for (auto& channel : position) { channel.resize(capacity); }
-        for (auto& channel : velocity) { channel.resize(capacity); }
-        for (auto& channel : color) { channel.resize(capacity, 1); }
-        for (auto& channel : size) { channel.resize(capacity, 1); }
         custom.resize(customCount);
-        for (auto& channel : custom) { channel.resize(capacity); }
-        customDefaults.assign(customCount, 0.0);
-        age.resize(capacity); life.resize(capacity, 2); realStart.resize(capacity);
-        id.resize(capacity); active.resize(capacity);
+        customDefaults.assign(customCount, 0.0f);
+        grow(slotCount);
+    }
+    // Resizes every column to slotCount (never shrinks). New slots are inactive. May throw std::bad_alloc.
+    void grow(std::size_t slotCount)
+    {
+        if (slotCount <= slots) return;
+        for (auto& channel : position) { channel.resize(slotCount); }
+        for (auto& channel : velocity) { channel.resize(slotCount); }
+        for (auto& channel : color) { channel.resize(slotCount, 1); }
+        for (auto& channel : size) { channel.resize(slotCount, 1); }
+        for (auto& channel : custom) { channel.resize(slotCount); }
+        age.resize(slotCount); life.resize(slotCount, 2); realStart.resize(slotCount);
+        id.resize(slotCount); active.resize(slotCount);
+        slots = slotCount;
     }
     void reset(std::uint32_t slot, std::uint64_t identity, double realTime) noexcept
     {
@@ -137,15 +121,29 @@ struct ParticleStorage final {
         for (auto lane = 0u; lane < 2; ++lane) { out.size[lane] = size[lane][slot]; }
         return out;
     }
+    // Bytes held by the columns (statistics).
+    auto bytes() const noexcept -> std::uint64_t
+    {
+        auto total = std::uint64_t{};
+        const auto add = [&](const auto& channel) { total += channel.capacity() * sizeof(channel[0]); };
+        for (const auto& channel : position) add(channel);
+        for (const auto& channel : velocity) add(channel);
+        for (const auto& channel : color) add(channel);
+        for (const auto& channel : size) add(channel);
+        for (const auto& channel : custom) add(channel);
+        add(age); add(life); add(realStart); add(id); add(active);
+        return total;
+    }
 };
 struct ParticleSnapshot final {
-    std::array<std::vector<double>, 3> position, velocity;
-    std::array<std::vector<double>, 4> color;
-    std::array<std::vector<double>, 2> size;
-    std::vector<std::vector<double>> custom;
-    std::vector<double> age, life;
+    std::array<std::vector<float>, 3> position, velocity;
+    std::array<std::vector<float>, 4> color;
+    std::array<std::vector<float>, 2> size;
+    std::vector<std::vector<float>> custom;
+    std::vector<double> age;
+    std::vector<float> life;
     std::unordered_map<std::uint64_t, std::uint32_t> idToSlot;
-    void capture(const ParticleStorage& storage, std::size_t capacity)
+    void capture(const ParticleStorage& storage, std::size_t slotCount)
     {
         for (auto c = 0u; c < 3; ++c) { position[c].assign(storage.position[c].begin(), storage.position[c].end()); velocity[c].assign(storage.velocity[c].begin(), storage.velocity[c].end()); }
         for (auto c = 0u; c < 4; ++c) { color[c].assign(storage.color[c].begin(), storage.color[c].end()); }
@@ -155,14 +153,36 @@ struct ParticleSnapshot final {
         age.assign(storage.age.begin(), storage.age.end());
         life.assign(storage.life.begin(), storage.life.end());
         idToSlot.clear();
-        for (std::uint32_t slot = 0; slot < capacity; ++slot)
+        for (std::uint32_t slot = 0; slot < slotCount; ++slot)
         {
             if (storage.active[slot]) { idToSlot.emplace(storage.id[slot], slot); }
         }
     }
 };
+// Particle Move (Signal 0x25) in float: v = v + a * dt, then p = p + v * dt per component. These are the operations
+// Integrate Motion compiles to (Broadcast, Multiply, Add), so the Signal, the value node and the batch agree bit for bit.
+inline auto moveParticle(ParticleStorage& data, std::uint32_t slot, const float* acceleration, float dt) noexcept -> Result
+{
+    for (auto lane = 0u; lane < 3; ++lane)
+    {
+        const auto velocity = data.velocity[lane][slot] + acceleration[lane] * dt;
+        const auto position = data.position[lane][slot] + velocity * dt;
+        data.velocity[lane][slot] = velocity;
+        data.position[lane][slot] = position;
+        if (!std::isfinite(velocity) || !std::isfinite(position)) return Result::InvalidArgument;
+    }
+    return Result::Ok;
+}
 struct ParticleVM final {
     Instance stages[2];
+};
+// Particle slots are allocated in chunks of this many (storage columns grow geometrically, per-slot VMs by chunk).
+inline constexpr std::uint32_t kLbSlotChunk = 64;
+// Per-slot VMs of the stages that run in the interpreter, one chunk of kLbSlotChunk slots at a time. A chunk never
+// moves, so an Instance keeps its work buffer while later chunks are added.
+struct SlotChunk final {
+    std::unique_ptr<ParticleVM[]> vms;
+    Buffer work[2], defaults[2];
 };
 struct Inbound final {
     Id node{};
@@ -470,7 +490,7 @@ struct PointSetLibrary final {
 struct System final {
     ~System()
     {
-        instances.reset();
+        slotChunks.clear();
         // Both kinds of VM borrow the stage programs and node descriptors.
         // Destroy them before member destruction releases those descriptors.
         sharedUpdate.reset();
@@ -541,8 +561,26 @@ struct System final {
     std::unique_ptr<Instance> sharedUpdate;
     SignalHandle sharedUpdateEntry{};
     ParticleStorage particleData;
-    std::unique_ptr<ParticleVM[]> instances;
+    // Per-slot VMs (null chunks list when both stages run on the batch plan's shared VMs).
+    std::vector<std::unique_ptr<SlotChunk>> slotChunks;
+    bool slotVms = false;
     std::vector<std::uint32_t> activeIndices;
+    auto slotVm(std::uint32_t slot) noexcept -> ParticleVM& { return slotChunks[slot / kLbSlotChunk]->vms[slot % kLbSlotChunk]; }
+    auto slotWork(std::uint32_t stage, std::uint32_t slot) noexcept -> double*
+    {
+        auto* base = static_cast<std::uint8_t*>(slotChunks[slot / kLbSlotChunk]->work[stage].data);
+        return reinterpret_cast<double*>(base + std::size_t{slot % kLbSlotChunk} * stages[stage].workStride);
+    }
+    auto slotDefaults(std::uint32_t stage, std::uint32_t slot) noexcept -> double*
+    {
+        auto* base = static_cast<double*>(slotChunks[slot / kLbSlotChunk]->defaults[stage].data);
+        return base ? base + std::size_t{slot % kLbSlotChunk} * stages[stage].defaultStride : nullptr;
+    }
+    // Makes at least `needed` (<= capacity) slots exist: grows the columns, the per-slot VMs and the active index.
+    // InsufficientWork when memory runs out. A steady state never grows (LbCpuParticleSlots.cpp).
+    Result reserveSlots(std::size_t needed) noexcept;
+    // Bytes this system holds: particle columns, per-slot and shared VMs, batch plans and active indices.
+    std::uint64_t memoryBytes() const noexcept;
     std::uint32_t current = UINT32_MAX;
     std::vector<CustomNodeDescriptor> descriptors;
     std::vector<Callback> callbacks;
@@ -560,8 +598,18 @@ struct System final {
     Result run(std::uint32_t slot, std::uint32_t stage, double time, const HostQualitySnapshot& quality) noexcept;
     void buildBatches();
     void buildBatch(std::uint32_t stageIndex);
-    void optimizeBatch(ParticleBatchPlan& plan);
-    Result evaluateBatch(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, bool* commandsStarted = nullptr) noexcept;
+    // Decodes the stage program into `plan`; false when a node needs the interpreter (LbCpuParticleBatch.cpp).
+    bool decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan);
+    // Runs the plan over one block (LbCpuParticleBatchKernels.cpp). commandsStarted (Update only) asks for
+    // ordered retirement and tells a value failure (replayable) from a command failure.
+    Result evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
+        const HostQualitySnapshot& quality, bool* commandsStarted = nullptr) noexcept;
+    Result runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, double time,
+        const HostQualitySnapshot& quality) noexcept;
+    Result runBatchCommand(const ParticleBatchPlan& plan, const BatchCommand& command, std::uint32_t slot,
+        std::size_t lane) noexcept;
+    Result callBatchStep(ParticleBatchPlan& plan, const BatchStep& step, const std::uint32_t* particles,
+        std::size_t size, double time, const HostQualitySnapshot& quality) noexcept;
     Result spawnBatches(std::uint32_t count, double time, const HostQualitySnapshot& quality) noexcept;
     Result updateBatches(double time, const HostQualitySnapshot& quality) noexcept;
     Result publish(const Io& io, const double* values, double time) noexcept;

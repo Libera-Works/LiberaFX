@@ -143,11 +143,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_ti
     LiberaSpawnableHostHandle host, double ratio);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_time_snapshot(
     LiberaSpawnableHostHandle host, LiberaEffectTimeSnapshot* snapshot);
+/* #144: particle values are float (binary32), as the simulation stores them. 48 bytes. */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuParticleSnapshot {
     uint64_t id;
-    double position[3];
-    double color[4];
-    double size[2];
+    float position[3];
+    float color[4];
+    float size[2];
+    float reserved;
 } LiberaCpuParticleSnapshot;
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaCpuParticleTiming { double age, life; } LiberaCpuParticleTiming;
 typedef struct LiberaCpuParticleMaterialValues { float standard[4], color[4], custom[16]; } LiberaCpuParticleMaterialValues;
@@ -650,7 +652,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostEvent {
 #endif
 #ifdef LIBERA_INTEROP_ASSERT
 LIBERA_INTEROP_ASSERT(sizeof(LiberaValue) == 40 && LIBERA_INTEROP_ALIGNOF(LiberaValue) == 8);
-LIBERA_INTEROP_ASSERT(sizeof(LiberaCpuParticleSnapshot) == 80 && offsetof(LiberaCpuParticleSnapshot, color) == 32);
+LIBERA_INTEROP_ASSERT(sizeof(LiberaCpuParticleSnapshot) == 48 && offsetof(LiberaCpuParticleSnapshot, color) == 20);
 LIBERA_INTEROP_ASSERT(sizeof(LiberaCpuTopologyJournalOptions) == 16 &&
     LIBERA_INTEROP_ALIGNOF(LiberaCpuTopologyJournalOptions) == 4 &&
     offsetof(LiberaCpuTopologyJournalOptions, version) == 0 &&

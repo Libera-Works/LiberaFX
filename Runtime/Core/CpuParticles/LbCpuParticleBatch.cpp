@@ -1,10 +1,211 @@
+// CPU particle batch plan (#144 stage 4): decoding a stage program into column steps, and the Update/Spawn drivers.
+// The kernels are in LbCpuParticleBatchKernels.cpp. Design: docs/design/vm-typed-values.md, "Batch (SoA)".
 #include "LbCpuParticlesInternal.h"
-#include "liberafx/LbFormatVersions.h"
-#include "../LbVfxRuntimeBinaryInternal.h"
-#include "liberafx/math/LbRandomMath.h"
+#include "../LbVfxProgramAccess.h"
+#include "../LbVfxRuntimeValueInternal.h"
+
+#include <algorithm>
+#include <deque>
+
+namespace liberafx::cpu_particle_batch_detail {
+using namespace vfx_runtime_detail;
+using cpu_particle_detail::Callback;
+using cpu_particle_detail::System;
+
+constexpr auto kLbNoColumn = std::uint32_t{0xffffffffu};
+constexpr auto kLbRouteRecordSize = std::size_t{12};
+
+// Particle parameter operations whose result depends only on the particle, the system's start-of-step snapshots
+// and their inputs, so a block may evaluate them in any order: custom channel and location reads, random
+// emitter shapes, the emitter delta rows, Read Particle By ID, Particle Path Position and Point Set reads.
+inline auto pureParticleOperation(std::uint32_t operation) noexcept -> bool
+{
+    return operation == 0x19 || (operation >= 0x1A && operation <= 0x1D) || (operation >= 0x42 && operation <= 0x44) ||
+           (operation >= 0x5c && operation <= 0x60) || operation == 0x6A || operation == 0x6B || operation == 0x6C ||
+           operation == 0x90 || (operation >= 0x92 && operation <= 0x97) || operation == 0x99 || operation == 0x9a;
+}
+
+// Particle Signal operations the batch runs as commands: the attribute setters, Particle Move, Set Custom and the
+// Location write. The entry (operation 5) only starts the chain.
+inline auto commandOperation(std::uint32_t operation) noexcept -> bool
+{
+    return (operation >= 0x20 && operation <= 0x27) || operation == 0x98;
+}
+
+auto particleCallback(const CustomNodeDescriptor* descriptor, const System& system) noexcept -> const Callback*
+{
+    if (descriptor == nullptr || descriptor->function != System::invoke || descriptor->context == nullptr) return nullptr;
+    const auto* callback = static_cast<const Callback*>(descriptor->context);
+    return callback->system == &system ? callback : nullptr;
+}
+
+// Maps program value words to plan columns in program order (distribution builds reuse words: liveness).
+struct ColumnMap final {
+    const ProgramView& view;
+    cpu_particle_detail::ParticleBatchPlan& plan;
+    std::vector<std::uint32_t> words;
+    std::vector<std::pair<std::uint64_t, std::uint32_t>> constants;
+
+    // The first column of a source of `count` words; false when it is not one contiguous defined value.
+    auto source(std::uint32_t operand, std::uint32_t count, std::uint32_t& column) -> bool
+    {
+        if ((operand & kLbConstantBit) != 0)
+        {
+            const auto offset = operand & ~kLbConstantBit;
+            if (offset > view.constantWords || count > view.constantWords - offset) return false;
+            const auto key = (std::uint64_t{offset} << 8) | count;
+            for (const auto& entry : constants)
+            {
+                if (entry.first == key)
+                {
+                    column = entry.second;
+                    return true;
+                }
+            }
+            float buffer[16]{};
+            if (count > 16) return false;
+            for (auto word = 0u; word < count; ++word) buffer[word] = view.constantWord(offset + word);
+            if (!plan.constant(buffer, count, column)) return false;
+            constants.emplace_back(key, column);
+            return true;
+        }
+        if (operand > words.size() || count > words.size() - operand) return false;
+        column = words[operand];
+        if (column == kLbNoColumn) return false;
+        for (auto word = 1u; word < count; ++word)
+        {
+            if (words[operand + word] != column + word) return false;
+        }
+        return true;
+    }
+    // Fresh columns for a result of `count` words written at program word `target`.
+    auto define(std::uint32_t target, std::uint32_t count, std::uint32_t& column) -> bool
+    {
+        if (target > words.size() || count > words.size() - target || !plan.allocate(count, column)) return false;
+        for (auto word = 0u; word < count; ++word) words[target + word] = column + word;
+        return true;
+    }
+};
+
+auto operands(const ProgramView& view, const NodeRecord& node, std::uint32_t* out, std::uint8_t& count) noexcept -> std::uint16_t
+{
+    const auto* instruction = view.bytes + view.code + node.code;
+    const auto header = readInstruction(instruction);
+    count = header.operandCount;
+    std::memcpy(out, instruction + 4, std::size_t{count} * 4);
+    return header.op;
+}
+
+// The packed defaults of a custom call, as Instance::gatherInputs builds them.
+void callConstants(const ProgramView& view, std::uint32_t node, const CustomNodeDescriptor& descriptor,
+    const std::uint32_t* sources, std::vector<float>& out)
+{
+    auto offset = std::uint32_t{0};
+    auto packed = std::vector<float>(std::size_t{descriptor.inputCount} * 16, 0.0f);
+    for (auto input = 0u; input < descriptor.inputCount; ++input)
+    {
+        const auto words = vmTypeWords(descriptor.inputTypes[input]);
+        auto parameter = ParameterRecord{};
+        if (view.findParameter(node, static_cast<std::uint8_t>(input), parameter))
+        {
+            const auto count = std::min(words, vmTypeWords(parameter.type));
+            for (auto word = 0u; word < count; ++word) packed[offset + word] = view.constantWord(parameter.offset + word);
+        }
+        else if ((sources[input] & kLbConstantBit) != 0)
+        {
+            for (auto word = 0u; word < words; ++word) packed[offset + word] = view.constantWord((sources[input] & ~kLbConstantBit) + word);
+        }
+        offset += packedWords(words);
+    }
+    packed.resize(std::max<std::size_t>(offset, 1));
+    out.insert(out.end(), packed.begin(), packed.end());
+}
+
+auto outputWords(const CustomNodeDescriptor& descriptor) noexcept -> std::uint32_t
+{
+    auto words = std::uint32_t{0};
+    for (auto output = 0u; output < descriptor.outputCount; ++output) words += packedWords(vmTypeWords(descriptor.outputTypes[output]));
+    return words;
+}
+
+// A Core builtin arithmetic node (`74305ac1-91b2-4c33-8d44-0000000000<id>`), not a host override of its UUID.
+auto builtinMath(const CustomNodeDescriptor* descriptor, std::uint8_t id) noexcept -> bool
+{
+    constexpr std::uint8_t prefix[15] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44, 0, 0, 0, 0, 0};
+    return descriptor != nullptr && std::memcmp(descriptor->typeId, prefix, sizeof(prefix)) == 0 &&
+           descriptor->typeId[15] == id && isLatePureBuiltin(descriptor);
+}
+
+// Lifetime colour: Age / Lifetime -> Clamp(0, 1) -> 1 - x -> Compose(r, g, b, x) becomes one step, as the compiler's
+// distribution peephole (VfxProgram.OptimizeCpuKernel) does for the interpreter. The step computes the same float
+// operations (particle operation 0x49), so the result is bit-identical; every removed value must have one consumer.
+// Returns the number of chains fused.
+auto fuseLifetimeColor(cpu_particle_detail::ParticleBatchPlan& plan, const std::vector<std::uint32_t>& constantColumns)
+    -> std::uint32_t
+{
+    using cpu_particle_detail::BatchStepKind;
+    auto uses = std::vector<std::uint32_t>(plan.columns, 0);
+    for (const auto column : plan.inputs) ++uses[column];
+    auto producer = std::vector<std::uint32_t>(plan.columns, kLbNoColumn);
+    for (auto index = 0u; index < plan.values.size(); ++index) producer[plan.values[index].output] = index;
+    const auto constant = [&](std::uint32_t column, float value) {
+        return std::find(constantColumns.begin(), constantColumns.end(), column) != constantColumns.end() &&
+               plan.column(column)[0] == value;
+    };
+    // The step that produces `column` alone, if its result has exactly one consumer.
+    const auto single = [&](std::uint32_t column) -> cpu_particle_detail::BatchStep* {
+        if (column >= plan.columns || uses[column] != 1 || producer[column] == kLbNoColumn) return nullptr;
+        return &plan.values[producer[column]];
+    };
+    const auto input = [&](const cpu_particle_detail::BatchStep& step, unsigned index) { return plan.inputs[step.firstInput + index]; };
+    const auto call = [&](const cpu_particle_detail::BatchStep* step, std::uint8_t id, unsigned inputs) {
+        return step && (step->kind == BatchStepKind::Call || step->kind == BatchStepKind::CallBatch) &&
+               step->inputCount == inputs && builtinMath(plan.bindings[step->node].descriptor, id);
+    };
+    std::vector<bool> removed(plan.values.size(), false);
+    auto fused = std::uint32_t{};
+    for (auto& compose : plan.values)
+    {
+        if (!call(&compose, 47, 4)) continue;
+        auto* subtract = single(input(compose, 3));
+        if (!subtract || subtract->kind != BatchStepKind::Table || subtract->op != static_cast<std::uint16_t>(vm::LbVmOp::SubtractF1) ||
+            !constant(input(*subtract, 0), 1.0f))
+            continue;
+        auto* clamp = single(input(*subtract, 1));
+        if (!call(clamp, 20, 3) || !constant(input(*clamp, 1), 0.0f) || !constant(input(*clamp, 2), 1.0f)) continue;
+        auto* divide = single(input(*clamp, 0));
+        if (!divide || divide->kind != BatchStepKind::Table || divide->op != static_cast<std::uint16_t>(vm::LbVmOp::DivideF1)) continue;
+        auto* age = single(input(*divide, 0));
+        auto* life = single(input(*divide, 1));
+        if (!age || !life || age->kind != BatchStepKind::Attribute || age->op != 0x15 || life->kind != BatchStepKind::Attribute ||
+            life->op != 0x14)
+            continue;
+        for (const auto* step : {subtract, clamp, divide, age, life}) removed[static_cast<std::size_t>(step - plan.values.data())] = true;
+        compose.kind = BatchStepKind::LifetimeColor;
+        compose.op = 0x49;
+        compose.inputCount = 3;
+        ++fused;
+    }
+    auto kept = std::size_t{};
+    for (auto index = 0u; index < plan.values.size(); ++index)
+        if (!removed[index]) plan.values[kept++] = plan.values[index];
+    plan.values.resize(kept);
+    return fused;
+}
+
+auto routeTargets(const ProgramView& view, std::uint32_t source, std::vector<std::uint32_t>& out) -> void
+{
+    for (auto index = 0u; index < view.routeCount; ++index)
+    {
+        const auto* record = view.bytes + view.routes + std::size_t{index} * kLbRouteRecordSize;
+        if (read32(record) == source && record[4] == 0) out.push_back(read32(record + 8));
+    }
+}
+} // namespace liberafx::cpu_particle_batch_detail
 
 namespace liberafx::cpu_particle_detail {
 using namespace vfx_runtime_detail;
+using namespace cpu_particle_batch_detail;
 
 void System::buildBatches()
 {
@@ -13,254 +214,232 @@ void System::buildBatches()
     if (updateBatch.enabled) buildBatch(0);
 }
 
-void System::buildBatch(std::uint32_t stageIndex)
+auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan) -> bool
 {
-    // #144 stage 3: the typed program format has no batch decoder yet, so every stage runs on the interpreter
-    // (same results, slower). Stage 4 rebuilds the batch path on the typed instructions.
-    static_cast<void>(stageIndex);
+    const auto& stage = stages[stageIndex];
+    if (!stage.io.empty() || !nonzero(stage.entry)) return false;
+    const auto view = ProgramAccess::view(stage.program);
+    if (view.bindings == nullptr || view.enumSelectCount != 0 || view.logicalInstructionCount != 0) return false;
+    plan.bindings = view.bindings;
+    plan.curves = view.bytes + view.curves;
+    auto map = ColumnMap{view, plan, std::vector<std::uint32_t>(view.valueWords, kLbNoColumn), {}};
+    std::vector<std::uint32_t> signalNodes;
+    auto entry = kLbNoInput;
+    std::uint32_t operandWords[3 + kLbCustomMaxInputs];
+    for (auto index = 0u; index < view.nodeCount; ++index)
+    {
+        const auto node = view.node(index);
+        if (node.guard != kLbNoInput) return false;
+        if (node.kind == NodeKind::Alias) continue;
+        auto count = std::uint8_t{};
+        const auto op = operands(view, node, operandWords, count);
+        auto step = BatchStep{};
+        step.node = index;
+        step.firstInput = static_cast<std::uint32_t>(plan.inputs.size());
+        const auto addInput = [&](std::uint32_t operand, std::uint8_t type) {
+            auto column = std::uint32_t{};
+            if (vmTypeWords(type) == 0 || !map.source(operand, vmTypeWords(type), column)) return false;
+            plan.inputs.push_back(column);
+            plan.inputTypes.push_back(type);
+            ++step.inputCount;
+            return true;
+        };
+        switch (node.kind)
+        {
+        case NodeKind::Operation:
+        case NodeKind::EnumValue:
+        {
+            if (op == 0 || op >= vm::kLbVmOpCount) return false;
+            const auto& info = vm::kLbVmOperations[op];
+            if (!info.batch || count != 1u + info.inputCount) return false;
+            for (auto input = 0u; input < info.inputCount; ++input)
+                if (!addInput(operandWords[1 + input], static_cast<std::uint8_t>(info.inputs[input]))) return false;
+            step.kind = BatchStepKind::Table;
+            step.op = op;
+            if (!map.define(operandWords[0], info.resultWords, step.output)) return false;
+            break;
+        }
+        case NodeKind::Time:
+            step.kind = BatchStepKind::Time;
+            if (count < 1 || !map.define(operandWords[0], 1, step.output)) return false;
+            break;
+        case NodeKind::Curve:
+            if (count != 5) return false;
+            step.kind = BatchStepKind::Curve;
+            if (operandWords[1] != kLbNoInput && !addInput(operandWords[1], kLbTypeFloat)) return false;
+            step.aux = operandWords[3];
+            step.auxCount = operandWords[4];
+            if (!map.define(operandWords[0], 1, step.output)) return false;
+            break;
+        case NodeKind::CustomParameter:
+        {
+            const auto* descriptor = view.bindings[index].descriptor;
+            if (descriptor == nullptr || descriptor->execution != CustomExecution::Parameter || descriptor->stateBytes != 0 ||
+                descriptor->initialize != nullptr || descriptor->cleanup != nullptr || count < 3 ||
+                count != 3u + descriptor->inputCount)
+                return false;
+            const auto* callback = particleCallback(descriptor, *this);
+            if (descriptor->function == System::invoke && callback == nullptr) return false;
+            if (callback != nullptr)
+            {
+                const auto operation = callback->operation;
+                if (operation >= 0x10 && operation <= 0x18) step.kind = BatchStepKind::Attribute;
+                else if (operation == 0x49) step.kind = BatchStepKind::LifetimeColor;
+                else if (pureParticleOperation(operation)) step.kind = BatchStepKind::Call;
+                else return false;
+                step.op = static_cast<std::uint16_t>(operation);
+            }
+            else step.kind = descriptor->functionBatch != nullptr ? BatchStepKind::CallBatch : BatchStepKind::Call;
+            for (auto input = 0u; input < descriptor->inputCount; ++input)
+                if (!addInput(operandWords[3 + input], descriptor->inputTypes[input])) return false;
+            step.aux = static_cast<std::uint32_t>(plan.callConstants.size());
+            callConstants(view, index, *descriptor, operandWords + 3, plan.callConstants);
+            if (!map.define(operandWords[2], outputWords(*descriptor), step.output)) return false;
+            break;
+        }
+        case NodeKind::CustomSignal:
+        {
+            const auto* callback = particleCallback(view.bindings[index].descriptor, *this);
+            if (callback == nullptr) return false;
+            if (callback->operation == 5)
+            {
+                if (std::memcmp(view.nodeId(index), stage.entry.data(), 16) != 0 || entry != kLbNoInput) return false;
+                entry = index;
+            }
+            else if (!commandOperation(callback->operation) || view.bindings[index].descriptor->branchCount != 1) return false;
+            signalNodes.push_back(index);
+            continue;
+        }
+        default:
+            // Logical nodes, Enum Select, Phase Time, Current Phase and Branch Time keep per-instance state.
+            return false;
+        }
+        plan.values.push_back(step);
+    }
+    if (entry == kLbNoInput) return false;
+    // The Signal chain, in the dispatcher's FIFO order. Commands read the values as the evaluation left them.
+    std::vector<std::uint32_t> visited;
+    std::deque<std::uint32_t> queue{entry};
+    std::vector<std::uint32_t> targets;
+    while (!queue.empty())
+    {
+        const auto index = queue.front();
+        queue.pop_front();
+        if (std::find(visited.begin(), visited.end(), index) != visited.end()) return false;
+        if (std::find(signalNodes.begin(), signalNodes.end(), index) == signalNodes.end()) return false;
+        visited.push_back(index);
+        if (index != entry)
+        {
+            const auto* descriptor = view.bindings[index].descriptor;
+            const auto* callback = particleCallback(descriptor, *this);
+            auto count = std::uint8_t{};
+            operands(view, view.node(index), operandWords, count);
+            if (callback == nullptr || count != 2u + descriptor->inputCount) return false;
+            auto command = BatchCommand{static_cast<std::uint8_t>(callback->operation), index,
+                static_cast<std::uint32_t>(plan.inputs.size()), 0};
+            for (auto input = 0u; input < descriptor->inputCount; ++input)
+            {
+                auto column = std::uint32_t{};
+                const auto type = descriptor->inputTypes[input];
+                if (vmTypeWords(type) == 0 || !map.source(operandWords[2 + input], vmTypeWords(type), column)) return false;
+                plan.inputs.push_back(column);
+                plan.inputTypes.push_back(type);
+                ++command.inputCount;
+            }
+            plan.commands.push_back(command);
+        }
+        targets.clear();
+        routeTargets(view, index, targets);
+        queue.insert(queue.end(), targets.begin(), targets.end());
+        if (visited.size() > view.nodeCount) return false;
+    }
+    // A Signal node the entry does not reach could be dispatched some other way.
+    if (visited.size() != signalNodes.size()) return false;
+    auto constantColumns = std::vector<std::uint32_t>{};
+    for (const auto& cached : map.constants) constantColumns.push_back(cached.second);
+    plan.fusedLifetimeColors = fuseLifetimeColor(plan, constantColumns);
+    return true;
 }
 
-void System::optimizeBatch(ParticleBatchPlan& plan)
+void System::buildBatch(std::uint32_t stageIndex)
 {
-    constexpr auto constantBit=std::uint16_t{0x8000};
-    std::array<std::uint16_t,ParticleBatchPlan::maximumNodes*4> aliases;
-    for (auto index=0u;index<aliases.size();++index) aliases[index]=static_cast<std::uint16_t>(index);
-    const auto alias = [&](std::uint16_t address) noexcept {
-        return address&constantBit ? address : aliases[address];
-    };
-    // Copy and color conversion are identity operations on already validated
-    // doubles. Redirect consumers without touching the original debug mapping.
-    auto written=std::size_t{};
-    for (auto op : plan.values) {
-        for (auto& input : op.inputs) input=alias(input);
-        if (op.op==BatchOp::Copy) {
-            for (auto lane=0u;lane<op.width;++lane) aliases[op.output*4+lane]=static_cast<std::uint16_t>(op.inputs[0]+lane);
-        } else plan.values[written++]=op;
+    auto plan = ParticleBatchPlan{};
+    try
+    {
+        if (!decodeBatch(stageIndex, plan)) return;
     }
-    plan.values.resize(written);
-    for (auto& op : plan.commands) for (auto& input : op.inputs) input=alias(input);
-
-    std::array<unsigned,ParticleBatchPlan::maximumNodes> uses{};
-    const auto inputCount = [](BatchOp op) noexcept -> unsigned {
-        switch (op) {
-        case BatchOp::Position: case BatchOp::Velocity: case BatchOp::Color: case BatchOp::Size:
-        case BatchOp::Life: case BatchOp::Age: case BatchOp::Id: case BatchOp::Seed: case BatchOp::Delta: return 0;
-        case BatchOp::Clamp: case BatchOp::LifetimeColor: return 3;
-        case BatchOp::Compose: return 4;
-        case BatchOp::Add: case BatchOp::Subtract: case BatchOp::Multiply: case BatchOp::Divide: case BatchOp::Sphere: return 2;
-        default: return 1;
-        }
-    };
-    const auto countUses = [&](const auto& operations) {
-        for (const auto& op : operations) for (auto slot=0u;slot<inputCount(op.op);++slot)
-            if (!(op.inputs[slot]&constantBit)) ++uses[op.inputs[slot]/4];
-    };
-    countUses(plan.values); countUses(plan.commands);
-    const auto source = [&](std::uint16_t address, BatchOp kind) noexcept -> const BatchInstruction* {
-        if ((address&constantBit) || address%4!=0 || uses[address/4]!=1) return nullptr;
-        for (const auto& op : plan.values) if (op.output==address/4 && op.op==kind) return &op;
-        return nullptr;
-    };
-    const auto constant = [&](std::uint16_t address, double value) noexcept {
-        return (address&constantBit) && plan.constants[address&0x7fffu]==value;
-    };
-    std::array<bool,ParticleBatchPlan::maximumNodes> removed{};
-    for (auto& op : plan.values) {
-        if (op.op!=BatchOp::Compose || op.width!=4 || !(op.inputs[0]&constantBit) ||
-            !(op.inputs[1]&constantBit) || !(op.inputs[2]&constantBit)) continue;
-        const auto* subtract=source(op.inputs[3],BatchOp::Subtract);
-        if (!subtract || !constant(subtract->inputs[0],1)) continue;
-        const auto* clamp=source(subtract->inputs[1],BatchOp::Clamp);
-        if (!clamp || !constant(clamp->inputs[1],0) || !constant(clamp->inputs[2],1)) continue;
-        const auto* divide=source(clamp->inputs[0],BatchOp::Divide);
-        if (!divide) continue;
-        const auto* age=source(divide->inputs[0],BatchOp::Age);
-        const auto* life=source(divide->inputs[1],BatchOp::Life);
-        if (!age || !life) continue;
-        // Preserve each binary64 intermediate and finite check. Additional
-        // consumers prevent fusion, so no observable register is discarded.
-        for (const auto* folded : {subtract,clamp,divide,age,life}) removed[folded->output]=true;
-        op.op=BatchOp::LifetimeColor;
+    catch (const std::bad_alloc&)
+    {
+        return;
     }
-    plan.values.erase(std::remove_if(plan.values.begin(),plan.values.end(),
-        [&](const auto& op) { return removed[op.output]; }),plan.values.end());
+    const auto& stage = stages[stageIndex];
+    // Eligible stages have no persistent state or mutable inputs. A single VM serves unbatched births and the
+    // ordered replay after a value error.
+    auto& work = stageIndex == 1 ? sharedUpdateWork : sharedSpawnWork;
+    auto& handle = stageIndex == 1 ? sharedUpdateEntry : sharedSpawnEntry;
+    work.allocate(stage.workStride, stage.program.workAlignment());
+    auto reference = std::make_unique<Instance>();
+    if (reference->initialize(stage.program, static_cast<double*>(work.data), stage.workStride / sizeof(double)) != Result::Ok ||
+        reference->bindSignal(stage.entry.data(), handle) != Result::Ok)
+        return;
+    (stageIndex == 1 ? sharedUpdate : sharedSpawn) = std::move(reference);
+    stages[stageIndex].work.reset();
+    stages[stageIndex].defaults.reset();
+    plan.enabled = true;
+    (stageIndex == 1 ? updateBatch : spawnBatch) = std::move(plan);
 }
 
 auto System::updateBatches(double time, const HostQualitySnapshot& quality) noexcept -> Result
 {
     constexpr auto lanes = ParticleBatchPlan::batchSize;
-    std::array<std::uint32_t,lanes> particles{};
+    std::array<std::uint32_t, lanes> particles{};
+    const auto slots = static_cast<std::uint32_t>(particleData.slots);
     auto cursor = std::uint32_t{};
-    while (cursor < capacity) {
+    const auto retire = [&](std::uint32_t slot) noexcept {
+        lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+        particleData.active[slot] = false;
+        --live;
+    };
+    while (cursor < slots)
+    {
         auto size = std::size_t{};
-        while (cursor < capacity && size < lanes) {
+        while (cursor < slots && size < lanes)
+        {
             const auto slot = cursor++;
+            if (!particleData.active[slot]) continue;
+            if (!customUpdateAge) particleData.age[slot] += stepDelta;
+            if (particleData.age[slot] >= particleData.life[slot]) retire(slot);
+            else particles[size++] = slot;
+        }
+        if (size == 0) continue;
+        auto commandsStarted = false;
+        const auto status = evaluateBatch(updateBatch, particles.data(), size, time, quality, &commandsStarted);
+        if (status == Result::Ok) continue;
+        // Commands already execute in particle order. Only pure-value failures need replay to determine the first
+        // observable failure: the block is untouched, so the interpreter replays it, then the rest of the step.
+        if (commandsStarted) return status;
+        updateBatch.enabled = false;
+        for (auto p = 0u; p < size; ++p)
+        {
+            const auto replayed = run(particles[p], 1, time, quality);
+            if (replayed != Result::Ok) return replayed;
+            if (particleData.age[particles[p]] >= particleData.life[particles[p]]) retire(particles[p]);
+        }
+        for (; cursor < slots; ++cursor)
+        {
+            const auto slot = cursor;
             if (!particleData.active[slot]) continue;
             if (!customUpdateAge) particleData.age[slot] += stepDelta;
             if (particleData.age[slot] >= particleData.life[slot])
             {
-                lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
-                particleData.active[slot] = false;
-                --live;
+                retire(slot);
+                continue;
             }
-            else particles[size++] = slot;
+            const auto replayed = run(slot, 1, time, quality);
+            if (replayed != Result::Ok) return replayed;
+            if (particleData.age[slot] >= particleData.life[slot]) retire(slot);
         }
-        if (size == 0) continue;
-        auto referenceOnValueError = [&]() noexcept -> Result {
-            // Batched pure evaluation visits instructions before particles.
-            // Replay this untouched block in particle order to preserve which
-            // failure wins (including an earlier particle's Signal failure).
-            updateBatch.enabled = false;
-            for (auto p=0u;p<size;++p) {
-                const auto status=run(particles[p],1,time,quality);
-                if (status!=Result::Ok) return status;
-                if (particleData.age[particles[p]]>=particleData.life[particles[p]])
-                {
-                    lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, particles[p]);
-                    particleData.active[particles[p]]=false;
-                    --live;
-                }
-            }
-            for (;cursor<capacity;++cursor) {
-                const auto slot=cursor;
-                if (!particleData.active[slot]) continue;
-                if (!customUpdateAge) particleData.age[slot]+=stepDelta;
-                if (particleData.age[slot]>=particleData.life[slot])
-                {
-                    lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
-                    particleData.active[slot]=false;
-                    --live;
-                    continue;
-                }
-                const auto status=run(slot,1,time,quality);
-                if (status!=Result::Ok) return status;
-                if (particleData.age[slot]>=particleData.life[slot])
-                {
-                    lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
-                    particleData.active[slot]=false;
-                    --live;
-                }
-            }
-            return Result::Ok;
-        };
-        auto commandsStarted = false;
-        const auto status = evaluateBatch(updateBatch,particles.data(),size,&commandsStarted);
-        if (status != Result::Ok) {
-            // Commands already execute in particle order. Only pure-value
-            // failures need replay to determine the first observable failure.
-            if (commandsStarted) return status;
-            return referenceOnValueError();
-        }
-    }
-    return Result::Ok;
-}
-
-auto System::evaluateBatch(const ParticleBatchPlan& plan, const std::uint32_t* particles, std::size_t size, bool* commandsStarted) noexcept -> Result
-{
-    constexpr auto lanes = ParticleBatchPlan::batchSize;
-    // Node/component/particle scratch keeps arithmetic contiguous and bounded.
-    std::array<double,ParticleBatchPlan::maximumNodes*4*lanes> values;
-    auto input = [&](std::uint16_t address, unsigned lane, std::size_t particle) noexcept {
-        return address&0x8000u ? plan.constants[(address&0x7fffu)+lane] : values[(address+lane)*lanes+particle];
-    };
-    for (const auto& op : plan.values) {
-        if (op.op == BatchOp::LifetimeColor) {
-            const auto red=input(op.inputs[0],0,0), green=input(op.inputs[1],0,0), blue=input(op.inputs[2],0,0);
-            for (auto p=0u;p<size;++p) {
-                if (particleData.life[particles[p]]==0) return Result::InvalidArgument;
-                const auto ratio=particleData.age[particles[p]]/particleData.life[particles[p]];
-                if (!std::isfinite(ratio)) return Result::InvalidArgument;
-                values[(op.output*4)*lanes+p]=red;
-                values[(op.output*4+1)*lanes+p]=green;
-                values[(op.output*4+2)*lanes+p]=blue;
-                values[(op.output*4+3)*lanes+p]=1-std::max(0.0,std::min(ratio,1.0));
-            }
-            continue;
-        }
-        if (op.op == BatchOp::Sphere) {
-            for (auto p=0u;p<size;++p) {
-                const auto radius=input(op.inputs[1],0,p);
-                if (radius<0) return Result::InvalidArgument;
-                const auto point=math::randomSpherePoint(seed,static_cast<std::uint32_t>(particleData.id[particles[p]]));
-                for (auto lane=0u;lane<3;++lane) {
-                    const auto value=input(op.inputs[0],lane,p)+point[lane]*radius;
-                    if (!std::isfinite(value)) return Result::InvalidArgument;
-                    values[(op.output*4+lane)*lanes+p]=value;
-                }
-            }
-            continue;
-        }
-        for (auto lane = 0u; lane < op.width; ++lane) {
-            auto* output = values.data() + (op.output*4+lane)*lanes;
-            // Dispatch each decoded operation once for a particle block.
-            switch (op.op) {
-            case BatchOp::Copy: for (auto p=0u;p<size;++p) output[p]=input(op.inputs[0],lane,p); break;
-            case BatchOp::Broadcast: for (auto p=0u;p<size;++p) output[p]=input(op.inputs[0],0,p); break;
-            case BatchOp::Add: for (auto p=0u;p<size;++p) output[p]=input(op.inputs[0],lane,p)+input(op.inputs[1],lane,p); break;
-            case BatchOp::Subtract: for (auto p=0u;p<size;++p) output[p]=input(op.inputs[0],lane,p)-input(op.inputs[1],lane,p); break;
-            case BatchOp::Multiply: for (auto p=0u;p<size;++p) output[p]=input(op.inputs[0],lane,p)*input(op.inputs[1],lane,p); break;
-            case BatchOp::Divide:
-                for (auto p=0u;p<size;++p) {
-                    const auto divisor=input(op.inputs[1],lane,p);
-                    if (divisor==0) return Result::InvalidArgument;
-                    output[p]=input(op.inputs[0],lane,p)/divisor;
-                } break;
-            case BatchOp::Clamp:
-                for (auto p=0u;p<size;++p) {
-                    const auto lower=input(op.inputs[1],0,p), upper=input(op.inputs[2],0,p);
-                    if (lower>upper) return Result::InvalidArgument;
-                    output[p]=std::max(lower,std::min(input(op.inputs[0],0,p),upper));
-                } break;
-            case BatchOp::Compose: for (auto p=0u;p<size;++p) output[p]=input(op.inputs[lane],0,p); break;
-            case BatchOp::Position: for (auto p=0u;p<size;++p) output[p]=particleData.position[lane][particles[p]]; break;
-            case BatchOp::Velocity: for (auto p=0u;p<size;++p) output[p]=particleData.velocity[lane][particles[p]]; break;
-            case BatchOp::Color: for (auto p=0u;p<size;++p) output[p]=particleData.color[lane][particles[p]]; break;
-            case BatchOp::Size: for (auto p=0u;p<size;++p) output[p]=particleData.size[lane][particles[p]]; break;
-            case BatchOp::Life: for (auto p=0u;p<size;++p) output[p]=particleData.life[particles[p]]; break;
-            case BatchOp::Age: for (auto p=0u;p<size;++p) output[p]=particleData.age[particles[p]]; break;
-            case BatchOp::Id: for (auto p=0u;p<size;++p) output[p]=static_cast<double>(particleData.id[particles[p]]); break;
-            case BatchOp::Seed: for (auto p=0u;p<size;++p) output[p]=seed; break;
-            case BatchOp::Delta: for (auto p=0u;p<size;++p) output[p]=stepDelta; break;
-            default: return Result::InvalidBinary;
-            }
-            for (auto p=0u;p<size;++p) if (!std::isfinite(output[p])) return Result::InvalidArgument;
-        }
-    }
-    // All values are sampled before Signals, exactly as in the V3 VM.
-    // Fuse the validated local mutation chain without observers/callbacks.
-    // The Update caller requests ordered retirement as well as the marker
-    // that distinguishes pure failures from already committed commands.
-    if (commandsStarted) *commandsStarted = true;
-    for (auto p=0u;p<size;++p) {
-        const auto slot=particles[p];
-        for (const auto& op : plan.commands) {
-            if (op.op==BatchOp::Move) {
-                for (auto lane=0u;lane<3;++lane) {
-                    particleData.velocity[lane][slot]+=input(op.inputs[0],lane,p)*stepDelta;
-                    particleData.position[lane][slot]+=particleData.velocity[lane][slot]*stepDelta;
-                    if (!std::isfinite(particleData.velocity[lane][slot]) || !std::isfinite(particleData.position[lane][slot])) return Result::InvalidArgument;
-                }
-            } else {
-                const auto width = op.op==BatchOp::SetColor ? 4u : op.op==BatchOp::SetSize ? 2u : (op.op==BatchOp::SetLife || op.op==BatchOp::SetAge) ? 1u : 3u;
-                if ((op.op==BatchOp::SetLife || op.op==BatchOp::SetAge || op.op==BatchOp::SetSize) &&
-                    (input(op.inputs[0],0,p)<0 || (width==2 && input(op.inputs[0],1,p)<0))) return Result::InvalidArgument;
-                for (auto lane=0u;lane<width;++lane) {
-                    const auto value=input(op.inputs[0],lane,p);
-                    if (op.op==BatchOp::SetPosition) particleData.position[lane][slot]=value;
-                    else if (op.op==BatchOp::SetVelocity) particleData.velocity[lane][slot]=value;
-                    else if (op.op==BatchOp::SetColor) particleData.color[lane][slot]=value;
-                    else if (op.op==BatchOp::SetSize) particleData.size[lane][slot]=value;
-                    else if (op.op==BatchOp::SetAge) particleData.age[slot]=value;
-                    else particleData.life[slot]=value;
-                }
-            }
-        }
-        if (commandsStarted && particleData.age[slot]>=particleData.life[slot])
-        {
-            lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
-            particleData.active[slot]=false;
-            --live;
-        }
+        return Result::Ok;
     }
     return Result::Ok;
 }
@@ -268,63 +447,59 @@ auto System::evaluateBatch(const ParticleBatchPlan& plan, const std::uint32_t* p
 auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySnapshot& quality) noexcept -> Result
 {
     constexpr auto lanes = ParticleBatchPlan::batchSize;
-    std::array<std::uint32_t,lanes> particles{}, updating{};
-    auto cursor=std::uint32_t{};
-    const auto reset = [&](std::uint32_t slot, std::uint64_t particleId) noexcept {
-        particleData.reset(slot, particleId, realTime);
+    std::array<std::uint32_t, lanes> particles{}, updating{};
+    const auto slots = static_cast<std::uint32_t>(particleData.slots);
+    auto cursor = std::uint32_t{};
+    const auto commit = [&](std::uint32_t slot) noexcept {
+        lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
+        pathIndex.noteBirth(slot, particleData.id[slot]);
+        if (particleData.life[slot] <= 0) lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+        particleData.active[slot] = particleData.life[slot] > 0;
+        live += particleData.active[slot] ? 1 : 0;
     };
-    while (count!=0) {
-        auto size=std::size_t{};
-        const auto firstId=nextId;
-        while (cursor<capacity && size<lanes && size<count) {
-            const auto slot=cursor++;
+    while (count != 0)
+    {
+        auto size = std::size_t{};
+        const auto firstId = nextId;
+        while (cursor < slots && size < lanes && size < count)
+        {
+            const auto slot = cursor++;
             if (particleData.active[slot]) continue;
-            reset(slot,nextId++);
-            particles[size++]=slot;
+            particleData.reset(slot, nextId++, realTime);
+            particles[size++] = slot;
         }
-        if (size==0) return Result::InsufficientWork;
-        auto status=evaluateBatch(spawnBatch,particles.data(),size);
-        if (status==Result::Ok) {
-            auto updateCount=std::size_t{};
-            for (auto p=0u;p<size;++p) if (particleData.life[particles[p]]>0) updating[updateCount++]=particles[p];
-            if (updateCount!=0) status=evaluateBatch(updateBatch,updating.data(),updateCount);
+        if (size == 0) return Result::InsufficientWork;
+        auto status = evaluateBatch(spawnBatch, particles.data(), size, time, quality);
+        if (status == Result::Ok)
+        {
+            auto updateCount = std::size_t{};
+            for (auto p = 0u; p < size; ++p)
+                if (particleData.life[particles[p]] > 0) updating[updateCount++] = particles[p];
+            if (updateCount != 0) status = evaluateBatch(updateBatch, updating.data(), updateCount, time, quality);
         }
-        if (status!=Result::Ok) {
-            // Restore the speculative block, then replay Spawn -> Update per
-            // particle so an earlier Update failure precedes a later Spawn one.
-            for (auto p=0u;p<size;++p) reset(particles[p],0);
-            nextId=firstId;
-            spawnBatch.enabled=false;
-            for (auto p=0u;p<size;++p) {
-                const auto slot=particles[p];
-                reset(slot,nextId++);
-                status=run(slot,0,time,quality);
-                if (status==Result::Ok && particleData.life[slot]>0) status=run(slot,1,time,quality);
-                if (status!=Result::Ok) return status;
-                lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
-                pathIndex.noteBirth(slot, particleData.id[slot]);
-                if (particleData.life[slot]<=0)
-                {
-                    lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
-                }
-                particleData.active[slot]=particleData.life[slot]>0;
-                live+=particleData.active[slot] ? 1 : 0;
-            }
-        } else {
-            for (auto p=0u;p<size;++p) {
-                const auto slot=particles[p];
-                lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
-                pathIndex.noteBirth(slot, particleData.id[slot]);
-                if (particleData.life[slot]<=0)
-                {
-                    lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
-                }
-                particleData.active[slot]=particleData.life[slot]>0;
-                live+=particleData.active[slot] ? 1 : 0;
+        if (status != Result::Ok)
+        {
+            // Restore the speculative block, then replay Spawn -> Update per particle so an earlier Update failure
+            // precedes a later Spawn one.
+            for (auto p = 0u; p < size; ++p) particleData.reset(particles[p], 0, realTime);
+            nextId = firstId;
+            spawnBatch.enabled = false;
+            for (auto p = 0u; p < size; ++p)
+            {
+                const auto slot = particles[p];
+                particleData.reset(slot, nextId++, realTime);
+                status = run(slot, 0, time, quality);
+                if (status == Result::Ok && particleData.life[slot] > 0) status = run(slot, 1, time, quality);
+                if (status != Result::Ok) return status;
+                commit(slot);
             }
         }
-        count-=static_cast<std::uint32_t>(size);
+        else
+        {
+            for (auto p = 0u; p < size; ++p) commit(particles[p]);
+        }
+        count -= static_cast<std::uint32_t>(size);
     }
     return Result::Ok;
 }
-}
+} // namespace liberafx::cpu_particle_detail

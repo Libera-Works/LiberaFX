@@ -567,7 +567,10 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     {
         descriptors.push_back(registry[index]);
     }
-    auto totalMemory = (std::size_t{((15 + static_cast<std::size_t>(customCount)) * sizeof(double) + sizeof(std::uint64_t) + sizeof(std::uint8_t))} + sizeof(ParticleVM)) * capacity;
+    // The most this system may hold at full capacity: float columns (position, velocity, colour, size, life and the
+    // custom channels), double age and start time, id, active flag, active index and the per-slot VMs.
+    auto totalMemory = (std::size_t{(13 + static_cast<std::size_t>(customCount)) * sizeof(float) + 2 * sizeof(double) +
+        sizeof(std::uint64_t) + sizeof(std::uint8_t) + sizeof(std::uint32_t)} + sizeof(ParticleVM)) * capacity;
     customUpdateAge = false;
     usesReadById = false;
     usesNeighbors = false;
@@ -691,13 +694,9 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     // Decode before allocating per-slot VM storage: isolated stages only need
     // one shared reference VM for ordered replay, not capacity copies.
     if (enableBatching) buildBatches();
-    for (auto index=0u;index<2;++index) {
-        if ((index==0 && sharedSpawn) || (index==1 && sharedUpdate)) continue;
-        auto& stage=stages[index];
-        stage.work.allocate(stage.workStride * capacity,stage.program.workAlignment());
-        stage.defaults.allocate(stage.defaultStride * sizeof(double) * capacity,stage.program.defaultsAlignment());
-    }
-    particleData.initialize(capacity, customCount);
+    // Slots (columns and per-slot VMs) are allocated as spawning needs them (reserveSlots).
+    slotVms = !sharedSpawn || !sharedUpdate;
+    particleData.initialize(0, customCount);
     // #127: a new particle's Orientation is the identity quaternion (w = 1).
     if (orientationChannel != kNoRenderChannel) particleData.customDefaults[orientationChannel + 3] = 1;
     if (constraints.used)
@@ -713,8 +712,6 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     {
         pathIndex.reserve(capacity);
     }
-    if (!sharedSpawn || !sharedUpdate) instances = std::make_unique<ParticleVM[]>(capacity);
-    activeIndices.resize(capacity);
     incoming.resize(queueCapacity);
     pending.resize(queueCapacity);
     delivery.resize(queueCapacity);

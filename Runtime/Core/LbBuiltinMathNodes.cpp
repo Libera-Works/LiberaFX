@@ -236,6 +236,30 @@ template <Op op, unsigned width> auto evaluate(CustomNodeInvocation& call) noexc
     return Result::Ok;
 }
 
+// The SoA entry of the batch path (#144 stage 4): the scalar evaluation per particle, inlined into the column loop,
+// so batch and interpreter results are bit-identical.
+template <Op op, unsigned width>
+auto evaluateColumns(CustomNodeInvocation& call, std::size_t count, const float* const* inputColumns,
+    float* const* outputColumns) noexcept -> Result
+{
+    float inputs[16]{};
+    float outputs[4]{};
+    auto scalar = call;
+    scalar.inputs = inputs;
+    scalar.outputs = outputs;
+    for (auto particle = std::size_t{}; particle < count; ++particle)
+    {
+        auto column = 0u;
+        for (auto input = 0u; input < call.inputCount; ++input)
+            for (auto lane = 0u; lane < call.inputSlots[input].words; ++lane)
+                inputs[input * 4 + lane] = inputColumns[column++][particle];
+        const auto status = evaluate<op, width>(scalar);
+        if (status != Result::Ok) return status;
+        for (auto lane = 0u; lane < call.outputSlots[0].words; ++lane) outputColumns[lane][particle] = outputs[lane];
+    }
+    return Result::Ok;
+}
+
 template <Op op, unsigned width>
 auto makeDescriptor(unsigned id, unsigned inputCount, unsigned outputWidth, unsigned secondWidth = width,
                     unsigned thirdWidth = width) noexcept -> CustomNodeDescriptor
@@ -256,6 +280,7 @@ auto makeDescriptor(unsigned id, unsigned inputCount, unsigned outputWidth, unsi
     descriptor.outputCount = 1;
     descriptor.outputTypes[0] = static_cast<std::uint8_t>(outputWidth);
     descriptor.function = evaluate<op, width>;
+    descriptor.functionBatch = evaluateColumns<op, width>;
     return descriptor;
 }
 

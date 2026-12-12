@@ -1,0 +1,62 @@
+// Lazy particle slots (#144 stage 4): a CPU particle system allocates its columns and per-slot VMs as spawning needs
+// them, up to the container's capacity, and never shrinks. A host with few particles therefore pays for a few chunks,
+// not for the full capacity; a steady state allocates nothing.
+#include "LbCpuParticlesInternal.h"
+
+namespace liberafx::cpu_particle_detail {
+auto System::reserveSlots(std::size_t needed) noexcept -> Result
+{
+    if (needed <= particleData.slots) return Result::Ok;
+    if (needed > capacity) return Result::InsufficientWork;
+    // Whole chunks, and at least half again the current slots, so growth events stay logarithmic.
+    auto target = (needed + kLbSlotChunk - 1) / kLbSlotChunk * kLbSlotChunk;
+    target = std::max<std::size_t>(target, particleData.slots + particleData.slots / 2);
+    target = std::min<std::size_t>(target, capacity);
+    try
+    {
+        if (slotVms)
+        {
+            const auto chunks = (target + kLbSlotChunk - 1) / kLbSlotChunk;
+            while (slotChunks.size() < chunks)
+            {
+                auto chunk = std::make_unique<SlotChunk>();
+                for (auto stage = 0u; stage < 2; ++stage)
+                {
+                    if ((stage == 0 && sharedSpawn) || (stage == 1 && sharedUpdate)) continue;
+                    chunk->work[stage].allocate(stages[stage].workStride * kLbSlotChunk, stages[stage].program.workAlignment());
+                    chunk->defaults[stage].allocate(stages[stage].defaultStride * sizeof(double) * kLbSlotChunk,
+                        stages[stage].program.defaultsAlignment());
+                }
+                chunk->vms = std::make_unique<ParticleVM[]>(kLbSlotChunk);
+                slotChunks.push_back(std::move(chunk));
+            }
+        }
+        particleData.grow(target);
+        activeIndices.resize(target);
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
+    return Result::Ok;
+}
+
+auto System::memoryBytes() const noexcept -> std::uint64_t
+{
+    auto bytes = particleData.bytes() + activeIndices.capacity() * sizeof(std::uint32_t);
+    for (const auto& chunk : slotChunks)
+    {
+        if (!chunk) continue;
+        bytes += sizeof(ParticleVM) * kLbSlotChunk;
+        for (auto stage = 0u; stage < 2; ++stage)
+        {
+            if (chunk->work[stage].data) bytes += stages[stage].workStride * kLbSlotChunk;
+            if (chunk->defaults[stage].data) bytes += stages[stage].defaultStride * sizeof(double) * kLbSlotChunk;
+        }
+    }
+    if (sharedSpawnWork.data) bytes += stages[0].workStride;
+    if (sharedUpdateWork.data) bytes += stages[1].workStride;
+    for (const auto* plan : {&spawnBatch, &updateBatch}) bytes += plan->scratch.capacity() * sizeof(float);
+    return bytes;
+}
+} // namespace liberafx::cpu_particle_detail

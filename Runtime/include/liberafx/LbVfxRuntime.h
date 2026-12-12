@@ -14,6 +14,8 @@
 
 namespace liberafx {
 
+namespace vfx_runtime_detail { struct ProgramAccess; }
+
 enum class ValueType : std::uint8_t {
     None = 0,
     Float = 1,
@@ -262,6 +264,8 @@ public:
 
 private:
     friend class Instance;
+    // The CPU particle batch planner (#144 stage 4) reads the loaded blocks without copying them.
+    friend struct vfx_runtime_detail::ProgramAccess;
     const std::uint8_t* bytes_ = nullptr;
     std::size_t size_ = 0;
     std::uint32_t nodeCount_ = 0;

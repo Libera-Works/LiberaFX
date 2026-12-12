@@ -39,7 +39,7 @@ auto System::collect(std::uint32_t slot, std::uint32_t stageIndex, double time) 
         }
         auto values = std::array<double, 4>{};
         auto width = std::uint8_t{};
-        auto result = instances[slot].stages[stageIndex].valueComponents(io.node.data(), values.data(), width);
+        auto result = slotVm(slot).stages[stageIndex].valueComponents(io.node.data(), values.data(), width);
         if (result != Result::Ok || width != io.width)
         {
             return result == Result::Ok ? Result::InvalidBinary : result;
@@ -56,7 +56,7 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
 {
     current = slot;
     auto& instance = stageIndex == 0 && sharedSpawn ? *sharedSpawn : stageIndex == 1 && sharedUpdate ? *sharedUpdate :
-        instances[slot].stages[stageIndex];
+        slotVm(slot).stages[stageIndex];
     auto& stage = stages[stageIndex];
     auto result = instance.setHostQuality(quality);
     if (result == Result::Ok)
@@ -231,15 +231,16 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
             std::copy_n(values.data() + io.component, io.width, io.sampled.data());
         }
     }
+    const auto slots = static_cast<std::uint32_t>(particleData.slots);
     if (usesReadById)
     {
-        readSnapshot.capture(particleData, capacity);
+        readSnapshot.capture(particleData, slots);
     }
     // Every Nearby Particles query in this step (update and spawn) reads this
     // start-of-step snapshot, matching Read Particle By ID's snapshot.
     if (usesNeighbors)
     {
-        const auto captured = neighborIndex.capture(particleData, capacity);
+        const auto captured = neighborIndex.capture(particleData, slots);
         if (captured != Result::Ok)
         {
             return captured;
@@ -248,7 +249,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     // Particle Path Position reads the same start-of-step birth-order path.
     if (usesPath)
     {
-        const auto captured = pathIndex.capture(particleData, capacity);
+        const auto captured = pathIndex.capture(particleData, slots);
         if (captured != Result::Ok)
         {
             return captured;
@@ -257,15 +258,21 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     // Constraint Solver: the start-of-step positions, for the velocity it rewrites after the solve.
     if (constraints.used)
     {
-        constraints.begin(particleData, capacity);
+        constraints.begin(particleData, slots);
     }
-    // Plans contain only isolated numeric work and a linear local mutation chain.
-    if (updateBatch.enabled && incomingCount == 0)
+    // Plans contain only isolated numeric work and a linear local mutation chain. A time context or quality the
+    // interpreter would reject sends the step through it, so the failure is reported in the same particle order.
+    const auto batchable = [&](Instance* shared) noexcept {
+        // (A plan without a shared VM exists only in tests that inject one.)
+        return !shared || (shared->setHostQuality(quality) == Result::Ok &&
+            shared->setTimeContext(time, frameDelta, realTime, 0, realDelta) == Result::Ok);
+    };
+    if (updateBatch.enabled && incomingCount == 0 && batchable(sharedUpdate.get()))
     {
         const auto result = updateBatches(time, quality);
         if (result != Result::Ok) return result;
     }
-    else for (auto index = 0u; index < capacity; ++index)
+    else for (auto index = 0u; index < slots; ++index)
     {
         const auto slot = index;
         if (!particleData.active[slot])
@@ -339,7 +346,12 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     auto remaining = static_cast<std::uint32_t>(requested);
     spawnFirstId = nextId;
     spawnCount = remaining;
-    if (spawnBatch.enabled && updateBatch.enabled && incomingCount==0 && remaining!=0)
+    if (remaining != 0)
+    {
+        const auto reserved = reserveSlots(live + remaining);
+        if (reserved != Result::Ok) return reserved;
+    }
+    if (spawnBatch.enabled && updateBatch.enabled && incomingCount==0 && remaining!=0 && batchable(sharedSpawn.get()))
     {
         const auto savedDelta=stepDelta;
         stepDelta=0;
@@ -348,7 +360,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         if (result!=Result::Ok) return result;
         remaining=0;
     }
-    for (auto index = 0u; index < capacity && remaining != 0; ++index)
+    for (auto index = 0u; index < particleData.slots && remaining != 0; ++index)
     {
         const auto slot = index;
         if (particleData.active[slot])
@@ -360,13 +372,12 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         {
             if ((stageIndex == 0 && sharedSpawn) || (stageIndex == 1 && sharedUpdate)) continue;
             auto& stage = stages[stageIndex];
-            auto work = static_cast<std::uint8_t*>(stage.work.data) + index * stage.workStride;
-            auto defaults = stage.defaults.data ? static_cast<double*>(stage.defaults.data) + index * stage.defaultStride : nullptr;
-            auto result = instances[index].stages[stageIndex].initialize(stage.program, reinterpret_cast<double*>(work),
-                stage.workStride / sizeof(double), defaults, stage.defaultStride);
+            auto& vm = slotVm(index).stages[stageIndex];
+            auto result = vm.initialize(stage.program, slotWork(stageIndex, index), stage.workStride / sizeof(double),
+                slotDefaults(stageIndex, index), stage.defaultStride);
             if (result == Result::Ok)
             {
-                result = instances[index].stages[stageIndex].setSignalObserver(observe, this);
+                result = vm.setSignalObserver(observe, this);
             }
             if (result != Result::Ok)
             {
@@ -399,12 +410,12 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     // Constraint Solver: after every Update (and the newborns' Spawn and Update), before the step ends.
     if (constraints.used && constraints.requested)
     {
-        const auto solved = constraints.solve(particleData, capacity, stepDelta, nextId, spawnFirstId);
+        const auto solved = constraints.solve(particleData, particleData.slots, stepDelta, nextId, spawnFirstId);
         if (solved != Result::Ok) return solved;
     }
     incomingCount = 0;
     auto activeIndex = std::size_t{};
-    for (auto index = 0u; index < capacity; ++index)
+    for (auto index = 0u; index < particleData.slots; ++index)
     {
         if (particleData.active[index])
         {

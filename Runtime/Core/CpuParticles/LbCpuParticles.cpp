@@ -183,8 +183,10 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
             out = {};
             double position[4]{};
             if (set->read(location, 0, position) != Result::Ok) return Result::InvalidBinary;
-            std::copy_n(position, 3, out.position);
-            set->read(location, 5, out.color);
+            for (auto axis = 0u; axis < 3; ++axis) out.position[axis] = static_cast<float>(position[axis]);
+            double color[4]{1, 1, 1, 1};
+            if (set->read(location, 5, color) == Result::Ok)
+                for (auto lane = 0u; lane < 4; ++lane) out.color[lane] = static_cast<float>(color[lane]);
             out.id = point + 1;
             if (timings) timings[written] = {0, 0};
             ++written;
@@ -200,7 +202,7 @@ Result CpuParticleWorld::readField(std::size_t field, std::size_t first, CpuPart
         auto& out = snapshots[written];
         out = {};
         out.id = memory.capturedOrder[index];
-        for (auto axis = 0; axis < 3; ++axis) out.position[axis] = memory.capturedPoints[index * 3 + axis];
+        for (auto axis = 0; axis < 3; ++axis) out.position[axis] = static_cast<float>(memory.capturedPoints[index * 3 + axis]);
         for (auto& channel : out.color) channel = 1;
         out.size[0] = out.size[1] = 1;
         if (timings) timings[written] = {memory.time - memory.capturedAt[index], 0};
@@ -1205,7 +1207,7 @@ void CpuParticleWorld::clear() noexcept
     for (auto& system : impl_->systems)
     {
         system->lifecycleJournal.invalidate(Result::NotReady);
-        for (auto index = 0u; index < system->capacity; ++index)
+        for (auto index = 0u; index < system->particleData.slots; ++index)
         {
             system->particleData.active[index] = false;
         }
@@ -1251,8 +1253,8 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
     clear();
     for (auto& pointer : impl_->systems) {
         auto& system=*pointer;
-        if (system.instances) for (auto i=0u;i<system.capacity;++i) for (auto stage=0u;stage<2;++stage) {
-            auto& instance=system.instances[i].stages[stage];
+        for (auto i=0u;i<system.slotChunks.size()*kLbSlotChunk;++i) for (auto stage=0u;stage<2;++stage) {
+            auto& instance=system.slotVm(i).stages[stage];
             const auto status=instance.deinitialize();
             if (status!=Result::Ok) return status;
         }

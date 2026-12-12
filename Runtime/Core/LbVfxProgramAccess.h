@@ -1,0 +1,66 @@
+#pragma once
+// Read-only access to a loaded Program's blocks for Core planners that decode the typed instruction stream
+// (the CPU particle batch plan, #144 stage 4). Program::load has validated every block it exposes.
+#include "LbVfxRuntimeBinaryInternal.h"
+
+namespace liberafx::vfx_runtime_detail {
+struct ProgramView final {
+    const std::uint8_t* bytes = nullptr;
+    std::uint32_t nodeCount = 0;
+    std::uint32_t flags = 0;
+    std::size_t nodeIds = 0, nodeMap = 0, code = 0, constants = 0, values = 0, parameters = 0, curves = 0;
+    std::uint32_t valueWords = 0, constantWords = 0, valueRecordCount = 0, parameterCount = 0;
+    std::size_t routes = 0;
+    std::uint32_t routeCount = 0;
+    std::uint16_t enumSelectCount = 0, branchGuardCount = 0, logicalInstructionCount = 0;
+    const CustomNodeBinding* bindings = nullptr;
+
+    auto node(std::uint32_t index) const noexcept -> NodeRecord { return readNode(bytes, nodeMap, index); }
+    auto nodeId(std::uint32_t index) const noexcept -> const std::uint8_t* { return bytes + nodeIds + std::size_t{index} * 16; }
+    auto value(std::uint32_t index) const noexcept -> ValueRecord { return readValue(bytes, values, index); }
+    auto constantWord(std::uint32_t offset) const noexcept -> float { return loadFloat(bytes + constants + std::size_t{offset} * 4); }
+    auto curveKeys(std::uint32_t first) const noexcept -> const std::uint8_t* { return bytes + curves + std::size_t{first} * kLbCurveKeySize; }
+    // The input default of a custom node input (PMAP), the same lookup the interpreter makes.
+    auto findParameter(std::uint32_t nodeIndex, std::uint8_t slot, ParameterRecord& out) const noexcept -> bool
+    {
+        for (auto index = 0u; index < parameterCount; ++index)
+        {
+            const auto record = readParameter(bytes, parameters, index);
+            if (record.node == nodeIndex && record.slot == slot)
+            {
+                out = record;
+                return true;
+            }
+        }
+        return false;
+    }
+};
+
+struct ProgramAccess final {
+    static auto view(const Program& program) noexcept -> ProgramView
+    {
+        auto out = ProgramView{};
+        out.bytes = program.bytes_;
+        out.nodeCount = program.nodeCount_;
+        out.flags = program.flags_;
+        out.nodeIds = program.nodeIdsOffset_;
+        out.nodeMap = program.nodeMapOffset_;
+        out.code = program.codeOffset_;
+        out.constants = program.constantsOffset_;
+        out.values = program.valuesOffset_;
+        out.parameters = program.parametersOffset_;
+        out.curves = program.curvesOffset_;
+        out.valueWords = program.valueWords_;
+        out.constantWords = program.constantWords_;
+        out.valueRecordCount = program.valueRecordCount_;
+        out.parameterCount = program.parameterCount_;
+        out.routes = program.logicalSignalRoutesOffset_;
+        out.routeCount = program.logicalSignalRouteCount_;
+        out.enumSelectCount = program.enumSelectCount_;
+        out.branchGuardCount = program.branchGuardCount_;
+        out.logicalInstructionCount = program.logicalInstructionCount_;
+        out.bindings = program.bindings_;
+        return out;
+    }
+};
+} // namespace liberafx::vfx_runtime_detail

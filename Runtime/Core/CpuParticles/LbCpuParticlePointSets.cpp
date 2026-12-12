@@ -411,8 +411,10 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
         const auto& data = system->particleData;
         auto& vertices = source->captured;
         vertices.clear();
-        for (const auto slot : system->activeIndices)
+        // The live particles are the first `live` active indices (the rest of the table is stale).
+        for (auto index = std::size_t{}; index < system->live; ++index)
         {
+            const auto slot = system->activeIndices[index];
             // #140: the same point a GPU particle becomes (gpu_point_set::particleVertex, GpuPointSetParticles.lsl).
             const double position[3] = {data.position[0][slot], data.position[1][slot], data.position[2][slot]};
             const double velocity[3] = {data.velocity[0][slot], data.velocity[1][slot], data.velocity[2][slot]};

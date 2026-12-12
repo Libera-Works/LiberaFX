@@ -16,13 +16,15 @@ namespace liberafx {
 class CpuParticleWorld;
 namespace world_field { class Frame; }
 
+// #144 stage 4: particle values are float (binary32), as the simulation stores them.
 struct CpuParticleSnapshot final {
     std::uint64_t id = 0;
-    double position[3]{};
-    double color[4]{1, 1, 1, 1};
-    double size[2]{1, 1};
+    float position[3]{};
+    float color[4]{1, 1, 1, 1};
+    float size[2]{1, 1};
+    float reserved = 0;
 };
-static_assert(sizeof(CpuParticleSnapshot) == 80);
+static_assert(sizeof(CpuParticleSnapshot) == 48);
 struct CpuParticleTiming final { double age = 0, life = 0; };
 // Ribbon topology sources at or above this read a Point Set (render config sourceKind "pointSet").
 inline constexpr std::size_t kLbPointSetTopologySource = 0x10000;

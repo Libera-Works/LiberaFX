@@ -26,15 +26,8 @@ void CpuParticleWorld::collectStatistics(std::vector<SystemStatistics>& out, boo
         found->droppedEvents += system.droppedEvents;
         found->droppedSignals += system.droppedSignals;
         if (!live) continue;
-        const auto& data = system.particleData;
-        auto bytes = std::uint64_t{};
-        const auto add = [&](const auto& channel) { bytes += channel.capacity() * sizeof(channel[0]); };
-        for (const auto& channel : data.position) add(channel);
-        for (const auto& channel : data.velocity) add(channel);
-        for (const auto& channel : data.color) add(channel);
-        for (const auto& channel : data.size) add(channel);
-        for (const auto& channel : data.custom) add(channel);
-        add(data.age); add(data.life); add(data.realStart); add(data.id); add(data.active);
+        // #144 stage 4: what the system holds now (slots grow lazily), including its VMs and batch plans.
+        const auto bytes = system.memoryBytes();
         ++found->scopes;
         found->particles += system.live;
         found->capacity += system.capacity;
