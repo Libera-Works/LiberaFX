@@ -30,6 +30,10 @@ public sealed class HistoryPaneViewModel : Tool
     public ObservableCollection<HistoryEntryViewModel> Entries { get; } = [];
     public ObservableCollection<HistoryEdgeViewModel> Edges { get; } = [];
 
+    public ObservableCollection<HistoryEntryViewModel> PinnedEntries { get; } = [];
+
+    public bool HasPinnedEntries => PinnedEntries.Count > 0;
+
     public double CanvasWidth
     {
         get => _canvasWidth;
@@ -106,6 +110,7 @@ public sealed class HistoryPaneViewModel : Tool
         PinCurrentCommand.NotifyCanExecuteChanged();
         Entries.Clear();
         Edges.Clear();
+        PinnedEntries.Clear();
         var items = _history.GetDisplayItems();
         var rootId = items.Single(item => item.ParentId is null).Id;
         var itemsById = items.ToDictionary(item => item.Id);
@@ -165,8 +170,11 @@ public sealed class HistoryPaneViewModel : Tool
         foreach (var item in itemsById.Values)
         {
             var pos = positions.TryGetValue(item.Id, out var p) ? p : (X: CanvasMargin, Y: CanvasMargin);
-            Entries.Add(new HistoryEntryViewModel(_history, item, pos.X, pos.Y, NodeWidth, NodeHeight));
+            var vm = new HistoryEntryViewModel(_history, item, pos.X, pos.Y, NodeWidth, NodeHeight);
+            Entries.Add(vm);
+            if (vm.IsPinned) PinnedEntries.Add(vm);
         }
+        OnPropertyChanged(nameof(HasPinnedEntries));
     }
 }
 

@@ -36,7 +36,7 @@ public sealed class EditorPlayback : ObservableObject, IDisposable
     private double _fps = 60;
     private bool _loop = true;
     private bool _playing;
-    private bool _showSeconds;
+    private bool _showSeconds = true;
     private string? _statusKey;
     private long _signalEpoch;
     private double _forwardSeconds;
