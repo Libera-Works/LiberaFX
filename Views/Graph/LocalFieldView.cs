@@ -151,7 +151,6 @@ public sealed class LocalFieldView : UserControl
             header.Children.Add(Muted(text.Get("LocalField.AlsoSees", string.Join(", ", scope.SelfAndAncestors().Skip(1).Select(item => item.Name)))));
         column.Children.Add(Card(header, strong: true));
         var kinds = scope.Kinds.ToArray();
-        if (scope.Fields.Count == 0 && kinds.Length == 0) column.Children.Add(Muted(text.Get("LocalField.NoFields")));
         // #120: the scope's Local Field graph (Primitive, Procedural, Composite, SDF, Derived), opened in the card flow.
         var graphBody = new StackPanel { Spacing = 3 };
         graphBody.Children.Add(new TextBlock { Text = text.Get("LocalField.KindsTitle"), FontWeight = FontWeight.SemiBold });
@@ -192,25 +191,7 @@ public sealed class LocalFieldView : UserControl
             };
             column.Children.Add(card);
         }
-        var actions = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-        actions.Children.Add(AddButton("LocalField.AddFluid2D", scope, volume: false));
-        actions.Children.Add(AddButton("LocalField.AddFluid3D", scope, volume: true));
-        var addFlowMap = new Button { Name = "AddFlowMap_" + (scope.GroupId ?? Guid.Empty).ToString("N"), Content = text.Get("LocalField.AddFlowMap"),
-            Margin = new Thickness(0, 0, 6, 6), IsEnabled = !graph.IsReadOnly };
-        addFlowMap.Classes.Add("editor-action");
-        var flowTarget = scope;
-        addFlowMap.Click += (_, _) => graph.RunAuthoringAction(() => graph.AddLocalFieldFlowMap(flowTarget.GraphPath));
-        actions.Children.Add(addFlowMap);
-        column.Children.Add(actions);
         return column;
-
-        Button AddButton(string key, LocalFieldScope target, bool volume)
-        {
-            var button = new Button { Content = text.Get(key), Margin = new Thickness(0, 0, 6, 6), IsEnabled = !graph.IsReadOnly };
-            button.Classes.Add("editor-action");
-            button.Click += (_, _) => graph.RunAuthoringAction(() => graph.AddLocalFieldFluid(target.GraphPath, volume));
-            return button;
-        }
     }
 
     private static string KindName(Models.Graph.GraphNodeSnapshot node) =>

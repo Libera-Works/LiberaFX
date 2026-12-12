@@ -10,7 +10,9 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 
@@ -215,8 +217,17 @@ public sealed partial class LayerFlowView : UserControl
         var snapshot = graph.IsAttributeLayer ? graph.CreateCurrentSnapshot() : null;
         foreach (var (id, point) in Layout(graph.Nodes, graph.Connections, graph.IsAttributeLayer ? AttributeRowSpacing : RowSpacing))
             _positions[id] = point;
-        _contentWidth = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.X) + CardWidth + Margin0;
-        _contentHeight = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.Y) + CardHeight + Margin0;
+        var scopeFields = graph.IsLocalFieldLayer ? graph.CurrentLocalFieldScope?.Fields ?? [] : [];
+        var width = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.X) + CardWidth + Margin0;
+        var height = _positions.Count == 0 ? 0 : _positions.Values.Max(point => point.Y) + CardHeight + Margin0;
+        if (scopeFields.Count > 0)
+        {
+            var startCol = _positions.Count == 0 ? 0 : _positions.Values.Where(p => Math.Abs(p.Y - Margin0) < 1).Count();
+            width = Math.Max(width, Margin0 + (startCol + scopeFields.Count) * ColumnSpacing + CardWidth + Margin0);
+            height = Math.Max(height, Margin0 + CardHeight + Margin0);
+        }
+        _contentWidth = width;
+        _contentHeight = height;
         UpdateCanvasSize();
 
         foreach (var edge in graph.Connections)
@@ -239,7 +250,13 @@ public sealed partial class LayerFlowView : UserControl
         }
         foreach (var node in graph.Nodes)
             if (_positions.TryGetValue(node.Id, out var point)) _canvas.Children.Add(Card(graph, node, point, snapshot));
-        if (graph.Nodes.Count == 0)
+        if (scopeFields.Count > 0)
+        {
+            var col = _positions.Values.Count(p => Math.Abs(p.Y - Margin0) < 1);
+            foreach (var field in scopeFields)
+                _canvas.Children.Add(ScopeFieldCard(graph, field, new Point(Margin0 + col++ * ColumnSpacing, Margin0)));
+        }
+        if (graph.Nodes.Count == 0 && scopeFields.Count == 0)
         {
             var empty = new TextBlock { Text = text.Get("Layers.FlowEmpty"), Foreground = ThemeBrush("EffectMutedForegroundBrush") };
             Canvas.SetLeft(empty, Margin0);
@@ -320,6 +337,55 @@ public sealed partial class LayerFlowView : UserControl
         Canvas.SetLeft(host, point.X);
         Canvas.SetTop(host, point.Y);
         return host;
+    }
+
+    private Control ScopeFieldCard(GraphWorkspaceViewModel graph, LocalFieldEntry field, Point point)
+    {
+        var text = LocalizationService.Shared;
+        var volume = GpuParticleEditorService.IsFluid3D(field.Node.Kind);
+        var flowMap = FlowMapFieldSchema.Is(field.Node.Kind);
+        var body = new StackPanel { Spacing = 4 };
+        body.Children.Add(new TextBlock { Text = field.Node.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        body.Children.Add(new TextBlock
+        {
+            Text = text.Get(flowMap ? "LocalField.FlowMap" : volume ? "LocalField.Fluid3D" : "LocalField.Fluid2D"),
+            Foreground = ThemeBrush("EffectMutedForegroundBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        var open = new Button { Content = text.Get("Cpu.RenderGraph.Open"), Padding = new Thickness(8, 2) };
+        open.Click += (_, e) =>
+        {
+            if (flowMap) graph.OpenLocalFieldNode(field.ParentPath, field.Node.Id);
+            else this.FindAncestorOfType<GraphEditorView>()?.OpenGpuFlow(field.ParentPath, field.Node.Id);
+            e.Handled = true;
+        };
+        body.Children.Add(open);
+        var card = new Border
+        {
+            Width = CardWidth,
+            MinHeight = CardHeight,
+            Padding = new Thickness(12, 10),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(1),
+            BorderBrush = ThemeBrush("EffectBorderBrush"),
+            Background = ThemeBrush("EffectSurfaceBrush"),
+            Child = body,
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        ToolTip.SetTip(card, text.Get(flowMap ? "LocalField.FlowMap.Open" : "LocalField.OpenField"));
+        card.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
+            if (e.ClickCount >= 2)
+            {
+                if (flowMap) graph.OpenLocalFieldNode(field.ParentPath, field.Node.Id);
+                else this.FindAncestorOfType<GraphEditorView>()?.OpenGpuFlow(field.ParentPath, field.Node.Id);
+            }
+            e.Handled = true;
+        };
+        Canvas.SetLeft(card, point.X);
+        Canvas.SetTop(card, point.Y);
+        return card;
     }
 
     // Topology nodes send points on their main output; Topology Output and Field collectors end a chain.
@@ -512,6 +578,19 @@ public sealed partial class LayerFlowView : UserControl
                 graph.SelectNode(node);
             });
             add.Items.Add(item);
+        }
+        if (graph.IsLocalFieldLayer && graph.CurrentLocalFieldScope is { } localScope)
+        {
+            add.Items.Add(new Separator());
+            void AddScopeItem(string key, Action act)
+            {
+                var mi = new MenuItem { Header = text.Get(key) };
+                mi.Click += (_, _) => { graph.RunAuthoringAction(act); QueueRefresh(); };
+                add.Items.Add(mi);
+            }
+            AddScopeItem("LocalField.AddFluid2D", () => graph.AddLocalFieldFluid(localScope.GraphPath, volume: false, enterLocalFieldGraph: true));
+            AddScopeItem("LocalField.AddFluid3D", () => graph.AddLocalFieldFluid(localScope.GraphPath, volume: true, enterLocalFieldGraph: true));
+            AddScopeItem("LocalField.AddFlowMap", () => graph.AddLocalFieldFlowMap(localScope.GraphPath, enterLocalFieldGraph: true));
         }
         add.IsEnabled = editable && add.Items.Count > 0;
         var hasSelection = graph.SelectedNodes.Count > 0 || graph.SelectedConnections.Count > 0;

@@ -100,10 +100,10 @@ public sealed partial class GraphWorkspaceViewModel
             ? scope.VisibleFields().Where(item => item.Field.Node.Id != particleId).ToArray() : [];
     }
 
-    // Adds a Fluid 2D / Fluid 3D to a scope's graph as one undoable edit, then returns to the Local Field screen.
-    public GraphNodeViewModel? AddLocalFieldFluid(IReadOnlyList<Guid> scopePath, bool volume)
+    // Adds a Fluid 2D / Fluid 3D to a scope's graph as one undoable edit, then returns to the Local Field screen (or stays in graph).
+    public GraphNodeViewModel? AddLocalFieldFluid(IReadOnlyList<Guid> scopePath, bool volume, bool enterLocalFieldGraph = false)
     {
-        if (!ReferenceEquals(_document, this)) return _document.AddLocalFieldFluid(scopePath, volume);
+        if (!ReferenceEquals(_document, this)) return _document.AddLocalFieldFluid(scopePath, volume, enterLocalFieldGraph);
         if (IsReadOnly) return null;
         if (scopePath.Count > 0) NavigateToNode(scopePath, Guid.Empty, frameSelection: false);
         else if (_graphPath.Count > 0) NavigateToGraph(0);
@@ -111,19 +111,21 @@ public sealed partial class GraphWorkspaceViewModel
         var y = Nodes.Count == 0 ? 80 : Nodes.Min(node => node.Y);
         var node = volume ? LiberaFx.Services.Gpu.GpuParticleEditorService.CreateFluid3D(this, x, y)
             : LiberaFx.Services.Gpu.GpuParticleEditorService.CreateFluid(this, x, y);
-        ShowLocalFieldOverview();
+        if (enterLocalFieldGraph) EnterLocalFieldGraph(scopePath);
+        else ShowLocalFieldOverview();
         return node;
     }
 
-    // Adds a Flow Map Field (a Local Field from a texture) to a scope's graph and selects it for the Inspector.
-    public GraphNodeViewModel? AddLocalFieldFlowMap(IReadOnlyList<Guid> scopePath)
+    // Adds a Flow Map Field (a Local Field from a texture) to a scope's graph and selects it for the Inspector (or stays in graph).
+    public GraphNodeViewModel? AddLocalFieldFlowMap(IReadOnlyList<Guid> scopePath, bool enterLocalFieldGraph = false)
     {
-        if (!ReferenceEquals(_document, this)) return _document.AddLocalFieldFlowMap(scopePath);
+        if (!ReferenceEquals(_document, this)) return _document.AddLocalFieldFlowMap(scopePath, enterLocalFieldGraph);
         if (IsReadOnly) return null;
         EnterScopeGraph(scopePath);
         var x = Nodes.Count == 0 ? 80 : Nodes.Max(node => node.X) + 260;
         var y = Nodes.Count == 0 ? 80 : Nodes.Min(node => node.Y);
         var node = CreateNode(FlowMapFieldSchema.Kind, x, y);
+        if (enterLocalFieldGraph) EnterLocalFieldGraph(scopePath);
         SelectNode(node);
         return node;
     }
