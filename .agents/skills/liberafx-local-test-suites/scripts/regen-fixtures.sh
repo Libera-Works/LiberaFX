@@ -1,14 +1,35 @@
 #!/usr/bin/env bash
-# Regenerate every compiler fixture the engine suites consume into one folder.
+# Regenerate every compiler fixture the engine suites and the native ctest consume into one folder.
 # Usage: regen-fixtures.sh <out-dir>
 # Env: LIBERAFX_TEST_BIN (folder with CommentImageSmokeTests.exe), LIBERAFX_DATA_ROOT, LIBERAFX_PREVIEW_NATIVE_LIBRARY.
+# <out-dir> is also the native ctest's LIBERAFX_RUNTIME_FIXTURE_ROOT: batch, fallback, int32, debugger and render-graph
+# are written the way .github/workflows/build.yml writes them. Each step's full output is kept in <out-dir>/_logs.
+# Exits 1 and names every failed step when any generator or tool (the converter build included) fails.
 set -u
 S=${1:?output directory}
 B=${LIBERAFX_TEST_BIN:?set LIBERAFX_TEST_BIN}/CommentImageSmokeTests.exe
 : "${LIBERAFX_DATA_ROOT:?set an isolated LIBERAFX_DATA_ROOT}"
+if [ ! -f "$B" ]; then echo "regen-fixtures: $B does not exist; build Tests/CommentImageSmokeTests.csproj first." >&2; exit 2; fi
 rm -rf -- "${S:?}"
-mkdir -p "$S"
-run() { echo "== $*"; timeout 900 "$B" "$@" 2>&1 | grep -v "^\s*at System\.\|^\s*at Avalonia" | tail -n 2; }
+mkdir -p "$S/_logs"
+FAILED=()
+STEP=0
+# check <label> <command...>: runs one step, keeps its output in _logs, prints its last lines, records a failure.
+check() {
+  local label=$1; shift
+  STEP=$((STEP + 1))
+  local log
+  log="$S/_logs/$(printf '%02d' "$STEP")-$(printf '%s' "$label" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-60).log"
+  echo "== $label"
+  "$@" > "$log" 2>&1
+  local status=$?
+  grep -v "^\s*at System\.\|^\s*at Avalonia" "$log" | tail -n 2
+  if [ "$status" -ne 0 ]; then
+    echo "!! FAILED (exit $status): $label (log: $log)" >&2
+    FAILED+=("$label (exit $status)")
+  fi
+}
+run() { check "$*" timeout 900 "$B" "$@"; }
 run --particle-sprite "$S/particle-sprite"
 run --real-rhi-fixtures "$S/rhi"
 run --cpu-particle-fixture "$S/cpu"
@@ -50,12 +71,24 @@ run --billboard-groups "$S/billboard"
 run --signal-timeline "$S/timeline"
 run --fireworks-fixtures "$S/fireworks"
 LIBERAFX_SKELETAL_FIXTURES="$S/skeletal" run --source-batch-contracts
+# Native ctest fixtures (Runtime/CMakeLists.txt), as build.yml writes them.
+run --particle-benchmark-fixtures "$S/batch"
+run --cpu-particle-fixture "$S/fallback"
+LIBERAFX_INT32_FIXTURE_DIR="$S/int32" run --int32
+run --debugger-fixtures "$S/debugger"
+run --render-graph "$S/render-graph"
 # Fixtures made by other tools (Godot smokes, Unity GPU checks).
-REPO=$(cd "$(dirname "$0")/../../../.." && pwd)
+# A Windows path in Git Bash (pwd -W): pwsh and dotnet get it as is, also with MSYS_NO_PATHCONV=1.
+REPO=$(cd "$(dirname "$0")/../../../.." && { pwd -W 2>/dev/null || pwd; })
 mkdir -p "$S/ribbon" "$S/clock"
-pwsh -NoProfile -File "$REPO/Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.ps1" -BasePackage "$S/spawnable/spawnable.adapter.lfxp" -OutputPackage "$S/ribbon/ribbon.lfxp" 2>&1 | tail -n 2
-pwsh -NoProfile -File "$REPO/Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.ps1" -BasePackage "$S/spawnable/spawnable.adapter.lfxp" -OutputPackage "$S/ribbon/camera-failure-plane.lfxp" -CameraFacing -IncludeModel 2>&1 | tail -n 2
-dotnet run --project "$REPO/Tools/Converter" -- convert "$REPO/Runtime/Integrations/Godot/Tests/clock.lfxproj" "$S/clock/clock.lfxp" 2>&1 | tail -n 2
-dotnet run --project "$REPO/Gpu/LiberaGpu.Core.Tests" -- --export "$S/gpu-core" 2>&1 | tail -n 2
-dotnet run --project "$REPO/Gpu/LiberaGpu.Core.Tests" -- --export-fluid "$S/gpu-fluid" 2>&1 | tail -n 2
+check "ribbon fixture" pwsh -NoProfile -File "$REPO/Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.ps1" -BasePackage "$S/spawnable/spawnable.adapter.lfxp" -OutputPackage "$S/ribbon/ribbon.lfxp"
+check "camera-failure-plane fixture" pwsh -NoProfile -File "$REPO/Runtime/Integrations/Godot/Tests/CreateRibbonSmokeFixture.ps1" -BasePackage "$S/spawnable/spawnable.adapter.lfxp" -OutputPackage "$S/ribbon/camera-failure-plane.lfxp" -CameraFacing -IncludeModel
+check "converter: clock" dotnet run --project "$REPO/Tools/Converter" -- convert "$REPO/Runtime/Integrations/Godot/Tests/clock.lfxproj" "$S/clock/clock.lfxp"
+check "gpu-core export" dotnet run --project "$REPO/Gpu/LiberaGpu.Core.Tests" -- --export "$S/gpu-core"
+check "gpu-fluid export" dotnet run --project "$REPO/Gpu/LiberaGpu.Core.Tests" -- --export-fluid "$S/gpu-fluid"
+if [ "${#FAILED[@]}" -ne 0 ]; then
+  echo "regen-fixtures: ${#FAILED[@]} step(s) failed; the fixtures in $S are incomplete:" >&2
+  printf '  - %s\n' "${FAILED[@]}" >&2
+  exit 1
+fi
 echo "Fixtures written to $S"

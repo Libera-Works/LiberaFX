@@ -15,7 +15,8 @@ Use isolated projects under the test workspace **`G:\libera_agent_test_work_spac
 
 ## Pieces and order
 
-1. **Native runtime.** The release build that only produces `liberafx_native.dll` has tests off. For ctest targets, configure `Runtime/` once with `-DLIBERAFX_BUILD_TESTS=ON`. Example target: `liberafx_live_package_tests <fixtures>/live`.
+1. **Native runtime.** The release build that only produces `liberafx_native.dll` has tests off. For ctest targets, configure `Runtime/` once with `-DLIBERAFX_BUILD_TESTS=ON -DLIBERAFX_RUNTIME_FIXTURE_ROOT=<regen-fixtures.sh output>`; without the fixture root the fixture-bound tests skip (exit 77). Example target: `liberafx_live_package_tests <fixtures>/live`.
+   - Native tests check with `LIBERAFX_CHECK(...)` from `Runtime/tests/TestCheck.h`, never `assert`: a Release build defines `NDEBUG`, which drops `assert` and every call written inside it.
 2. **.NET test binary.**
    - Build with `dotnet build Tests/CommentImageSmokeTests.csproj -c Release -o <bin>`.
    - Run with `<bin>/CommentImageSmokeTests.exe --<switch> [args]`. Each switch is one suite; list them with `grep -o '"--[a-z0-9-]*"' Tests/Program.cs`.
@@ -27,6 +28,8 @@ Use isolated projects under the test workspace **`G:\libera_agent_test_work_spac
 4. **Fixtures.**
    - Engine tests consume fixtures produced by the compiler.
    - Regenerate them after any compiler, package or schema change: `scripts/regen-fixtures.sh <out>`.
+     - It also writes the native ctest folders (`batch`, `fallback`, `int32`, `debugger`, `render-graph`) the way `.github/workflows/build.yml` does, so `<out>` is the ctest fixture root.
+     - Every step's full output is in `<out>/_logs`. The script exits 1 and lists the failed steps when any generator, the converter or another tool fails; never use a partial folder.
    - A package format change (for example a new scope table) also breaks:
      - the hand-built packages in native tests (`CpuParticleTests.cpp` and `ScopedTerminationTests.cpp` append the scope tables and trim them with `resize(size() - N)`);
      - the saved Unreal demo map that `Libera.Editor.ModelDraw.SavedScenePlay` loads. Move the old saved assets aside, then re-save them by running `Libera.Editor.ModelDraw.CubePackage` with `-Extra "-LiberaModelDrawSaveDemo"`.
