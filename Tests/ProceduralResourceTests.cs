@@ -95,7 +95,9 @@ internal static class ProceduralResourceTests
         {
             window.Show(); workspace.Open(graph, material.Id); Dispatcher.UIThread.RunJobs();
             var flow = workspace.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "FlowPanel");
-            flow.Children.OfType<Button>().Single(b => Equals(b.Content, "6. " + LocalizationService.Shared.Get("Procedural.Pixel.ComposeVector4")))
+            var targetTitle = "6. " + LocalizationService.Shared.Get("Procedural.Pixel.ComposeVector4");
+            flow.Children.OfType<Button>().Single(b =>
+                    Avalonia.Automation.AutomationProperties.GetName(b) == targetTitle || Equals(b.Content, targetTitle))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
             var inspector = workspace.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "NodeInspector");

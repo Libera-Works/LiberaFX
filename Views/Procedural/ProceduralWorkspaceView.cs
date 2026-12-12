@@ -59,6 +59,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         var inspectorScroll = new ScrollViewer { Content = _inspector };
         Grid.SetRow(inspectorScroll, 1); inspectorBody.Children.Add(inspectorScroll);
         var inspector = new Border { Child = inspectorBody, BorderThickness = new Thickness(1, 0, 0, 0) };
+        inspector.Classes.Add("editor-inspector");
         inspector.Bind(Border.BorderBrushProperty, inspector.GetResourceObservable("EffectBorderBrush"));
         Grid.SetColumn(inspector, 2); body.Children.Add(inspector);
         grid.Children.Add(body);
@@ -97,10 +98,71 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         _observedNode = null; IsVisible = false;
     }
     private readonly List<Button> _cards = [];
+    private readonly HashSet<Guid> _expandedStages = [];
+    private readonly Dictionary<Guid, StagePreviewSlot> _stagePreviewSlots = new();
+    private static readonly Guid BaseStageId = Guid.Empty;
     private int _dragSourceIndex = -1;
     private int _dragTargetIndex = -1;
     private Point _dragStart;
     private bool _dragActive;
+
+    private sealed record StagePreviewSlot(int StageIndex, Image? TextureImage, ProceduralMeshPreviewView? MeshPreview, TextBlock Status);
+
+    private string StageDescription(string key)
+    {
+        var text = T(key);
+        return text == "Procedural." + key ? "" : text;
+    }
+
+    private static bool IsDescendantOf(object? source, Control ancestor)
+    {
+        for (var current = source as Visual; current is not null; current = Avalonia.VisualTree.VisualExtensions.GetVisualParent(current))
+            if (ReferenceEquals(current, ancestor)) return true;
+        return false;
+    }
+
+    private string StageSummary(ProceduralRecipe r, int index)
+    {
+        if (index == -1)
+        {
+            if (Model)
+            {
+                var shape = T("Shape." + ProceduralResourceSchema.ShapeNames[r.Shape]);
+                var desc = StageDescription("ShapeDesc");
+                return string.IsNullOrEmpty(desc) ? $"{shape} · {r.SegmentsU}×{r.SegmentsV}" : $"{shape} · {r.SegmentsU}×{r.SegmentsV}\n{desc}";
+            }
+            var res = $"{r.Resolution}×{r.Resolution}";
+            if (ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial")
+                res += $" · {(r.Blend == "alpha" ? T("Alpha") : T("Additive"))}";
+            var resDesc = StageDescription("ResolutionDesc");
+            return string.IsNullOrEmpty(resDesc) ? res : $"{res}\n{resDesc}";
+        }
+        if (index == -2) return T("Hint");
+        if (Model)
+            return StageDescription("ModifierDesc." + ProceduralResourceSchema.ModifierNames[r.Modifiers[index].Kind]);
+        var op = r.Operations[index];
+        var inputCount = ProceduralResourceSchema.PixelInputCount(op.Kind);
+        var inputs = inputCount > 0
+            ? string.Join(", ", Enumerable.Range(0, inputCount).Select(c =>
+            {
+                var reg = ProceduralResourceSchema.PixelInput(op, c);
+                return reg == 0 ? T("Pixel.UV") : $"#{reg}";
+            }))
+            : "";
+        var opDesc = StageDescription("PixelDesc." + ProceduralResourceSchema.PixelNames[op.Kind]);
+        if (string.IsNullOrEmpty(inputs)) return opDesc;
+        return string.IsNullOrEmpty(opDesc) ? inputs : $"{inputs} · {opDesc}";
+    }
+
+    private IReadOnlyList<string> StageBadges(ProceduralRecipe r, int index)
+    {
+        if (!Model || index < 0) return [];
+        var flags = r.Modifiers[index].Flags;
+        var list = new List<string>(2);
+        if ((flags & 1) == 0) list.Add(T("DisabledTag"));
+        if ((flags & 16) != 0) list.Add(T("AnimatedTag"));
+        return list;
+    }
 
     private void AddFlowCardStyles()
     {
@@ -125,16 +187,137 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         }
     }
 
-    private void Card(string text, int index)
+    private void Card(string text, int index, Guid? stageId = null, string? subtitle = null, IReadOnlyList<string>? badges = null)
     {
         if (_flow.Children.Count > 0) _flow.Children.Add(new TextBlock { Text = "↓", HorizontalAlignment = HorizontalAlignment.Center });
-        var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 64,
-            Padding = new Thickness(16), BorderThickness = new Thickness(_selected == index ? 2 : 1),
+        var button = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 48,
+            Padding = new Thickness(12, 10), BorderThickness = new Thickness(_selected == index ? 2 : 1),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
         button.Classes.Add("flow-card");
         if (_selected == index) button.Classes.Add("selected");
+        Avalonia.Automation.AutomationProperties.SetName(button, text);
         button.Bind(BackgroundProperty, button.GetResourceObservable("EffectSurfaceBrush"));
         button.Bind(BorderBrushProperty, button.GetResourceObservable(_selected == index ? "EffectSelectionBorderBrush" : "EffectBorderBrush"));
+
+        var canPreview = index >= 0 || (index == -1 && Model);
+        var previewKey = stageId ?? BaseStageId;
+        var isExpanded = canPreview && _expandedStages.Contains(previewKey);
+        Button? arrowButton = null;
+
+        var content = new StackPanel { Spacing = 4 };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        var titleRow = new WrapPanel { Orientation = Orientation.Horizontal };
+        titleRow.Children.Add(new TextBlock
+        {
+            Text = text,
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        if (badges is { Count: > 0 })
+        {
+            foreach (var badgeText in badges)
+            {
+                var badge = new Border
+                {
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(5, 1),
+                    Margin = new Thickness(6, 0, 0, 0),
+                    BorderThickness = new Thickness(1),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock { Text = badgeText, FontSize = 10.5 }
+                };
+                badge.Bind(Border.BackgroundProperty, badge.GetResourceObservable("EffectWindowBackgroundBrush"));
+                badge.Bind(Border.BorderBrushProperty, badge.GetResourceObservable("EffectBorderBrush"));
+                titleRow.Children.Add(badge);
+            }
+        }
+        header.Children.Add(titleRow);
+
+        if (canPreview)
+        {
+            var arrowIcon = new Avalonia.Controls.Shapes.Path
+            {
+                Width = 9,
+                Height = 9,
+                Stretch = Avalonia.Media.Stretch.Uniform,
+                Data = Avalonia.Media.Geometry.Parse(isExpanded ? "M 1 3 L 9 3 L 5 8 Z" : "M 3 1 L 8 5 L 3 9 Z")
+            };
+            arrowIcon.Bind(Avalonia.Controls.Shapes.Shape.FillProperty, arrowIcon.GetResourceObservable("EffectMutedForegroundBrush"));
+            arrowButton = new Button
+            {
+                Content = arrowIcon,
+                Width = 22,
+                Height = 22,
+                MinWidth = 22,
+                MinHeight = 22,
+                Padding = new Thickness(0),
+                Background = Avalonia.Media.Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            ToolTip.SetTip(arrowButton, T("PreviewToggle"));
+            arrowButton.Click += (_, _) =>
+            {
+                if (!_expandedStages.Add(previewKey)) _expandedStages.Remove(previewKey);
+                Refresh(restoreFocus: true);
+            };
+            Grid.SetColumn(arrowButton, 1);
+            header.Children.Add(arrowButton);
+        }
+        content.Children.Add(header);
+
+        if (!string.IsNullOrEmpty(subtitle))
+        {
+            var sub = new TextBlock
+            {
+                Text = subtitle,
+                FontSize = 11.5,
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap
+            };
+            sub.Bind(TextBlock.ForegroundProperty, sub.GetResourceObservable("EffectMutedForegroundBrush"));
+            content.Children.Add(sub);
+        }
+
+        if (isExpanded)
+        {
+            var status = new TextBlock { FontSize = 11, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false };
+            status.Bind(TextBlock.ForegroundProperty, status.GetResourceObservable("EffectMutedForegroundBrush"));
+            var previewBox = new Border
+            {
+                CornerRadius = new CornerRadius(4),
+                ClipToBounds = true,
+                BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+            previewBox.Bind(Border.BorderBrushProperty, previewBox.GetResourceObservable("EffectBorderBrush"));
+
+            if (Model)
+            {
+                var meshView = new ProceduralMeshPreviewView { Height = 136, HorizontalAlignment = HorizontalAlignment.Stretch };
+                previewBox.Child = meshView;
+                _stagePreviewSlots[previewKey] = new StagePreviewSlot(index, null, meshView, status);
+            }
+            else
+            {
+                var checker = new Controls.ColorSwatch { Color = Avalonia.Media.Colors.Transparent };
+                var solid = new Border { Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#181A20")) };
+                var showChecker = _previewCheckerToggle.IsChecked != false;
+                checker.IsVisible = showChecker;
+                solid.IsVisible = !showChecker;
+                var img = new Image { Stretch = Avalonia.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+                previewBox.HorizontalAlignment = HorizontalAlignment.Left;
+                previewBox.Width = 128;
+                previewBox.Height = 128;
+                previewBox.Child = new Grid { Children = { solid, checker, img } };
+                _stagePreviewSlots[previewKey] = new StagePreviewSlot(index, img, null, status);
+            }
+            content.Children.Add(previewBox);
+            content.Children.Add(status);
+        }
+
+        button.Content = content;
         button.Click += (_, _) =>
         {
             _selected = index;
@@ -143,6 +326,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         };
         button.AddHandler(PointerPressedEvent, (_, e) =>
         {
+            if (arrowButton is not null && IsDescendantOf(e.Source, arrowButton)) return;
             if (!e.GetCurrentPoint(button).Properties.IsLeftButtonPressed) return;
             if (index >= 0)
             {
@@ -155,6 +339,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         button.AddHandler(PointerMovedEvent, (_, e) =>
         {
+            if (arrowButton is not null && IsDescendantOf(e.Source, arrowButton)) return;
             if (index < 0 || _dragSourceIndex != index) return;
             var pos = e.GetPosition(_flow);
             if (!_dragActive && Math.Abs(pos.Y - _dragStart.Y) > 6)
@@ -180,6 +365,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         button.AddHandler(PointerReleasedEvent, (_, e) =>
         {
+            if (arrowButton is not null && IsDescendantOf(e.Source, arrowButton)) return;
             if (e.InitialPressMouseButton != Avalonia.Input.MouseButton.Left) return;
             if (index < 0)
             {
@@ -266,27 +452,28 @@ public sealed partial class ProceduralWorkspaceView : UserControl
     }
     private void Button(Panel parent, string key, Action action)
     {
-        var button = new Button { Content = T(key), Padding = new Thickness(7, 4), Margin = new Thickness(2) };
+        var button = new Button { Content = T(key), MinHeight = 26, Padding = new Thickness(10, 3), Margin = new Thickness(0) };
+        button.Classes.Add("editor-action");
         button.Click += (_, _) => action();
         parent.Children.Add(button);
     }
     private void Choice(Panel parent, string key, IEnumerable<string> names, int selected, Action<int> set)
     {
-        var box = new ComboBox { ItemsSource = names.ToArray(), SelectedIndex = selected, MinWidth = 180 };
+        var box = new ComboBox { ItemsSource = names.ToArray(), SelectedIndex = selected, HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26 };
         box.SelectionChanged += (_, _) => { if (!_refreshing && box.SelectedIndex >= 0) set(box.SelectedIndex); };
         parent.Children.Add(new TextBlock { Text = T(key) });
         parent.Children.Add(box);
     }
     private void ChoiceText(Panel parent, string label, IEnumerable<string> names, int selected, Action<int> set)
     {
-        var box = new ComboBox { ItemsSource = names.ToArray(), SelectedIndex = selected, MinWidth = 180 };
+        var box = new ComboBox { ItemsSource = names.ToArray(), SelectedIndex = selected, HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26 };
         box.SelectionChanged += (_, _) => { if (!_refreshing && box.SelectedIndex >= 0) set(box.SelectedIndex); };
         parent.Children.Add(new TextBlock { Text = label });
         parent.Children.Add(box);
     }
     private void Number(Panel parent, string label, float value, Action<float> set)
     {
-        var box = new TextBox { Text = value.ToString("G9", CultureInfo.InvariantCulture), MinWidth = 85 };
+        var box = new TextBox { Text = value.ToString("G9", CultureInfo.InvariantCulture), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26, Height = 26 };
         var committed = value;
         void Commit(bool live)
         {
@@ -314,8 +501,9 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         box.TextChanged += (_, _) => Commit(live: true);
         box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { Commit(live: false); e.Handled = true; } };
         box.LostFocus += (_, _) => Commit(live: false);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(new TextBlock { Text = label, MinWidth = 130, VerticalAlignment = VerticalAlignment.Center });
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("120,*"), ColumnSpacing = 8 };
+        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis });
+        Grid.SetColumn(box, 1);
         row.Children.Add(box);
         parent.Children.Add(row);
     }
@@ -346,6 +534,8 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             _palette.IsEnabled = _inspector.IsEnabled = !_workspace.IsReadOnly;
             _breadcrumb.Text = T(ProceduralResourceSchema.Name(_node.Definition.Kind)!) + " / " + T("Flow");
             _cards.Clear();
+            ClearStageBitmaps();
+            _stagePreviewSlots.Clear();
             _flow.Children.Clear(); _palette.Children.Clear(); _inspector.Children.Clear();
             _toolbar.Children.Clear();
             if (!UseDocumentNavigation)
@@ -361,13 +551,23 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 var kind = i;
                 if (!Model && ProceduralResourceSchema.IsMaterialOnly((uint)kind) && ProceduralResourceSchema.Name(_node.Definition.Kind) != "ProceduralMaterial") continue;
                 if (!Model && !ProceduralResourceSchema.IsAuthorable((uint)kind)) continue;
-                var add = new Button { Content = T((Model ? "Modifier." : "Pixel.") + choices[i]), HorizontalAlignment = HorizontalAlignment.Stretch };
+                var add = new Button { Content = T((Model ? "Modifier." : "Pixel.") + choices[i]), HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26, Padding = new Thickness(8, 3) };
+                var tip = StageDescription((Model ? "ModifierDesc." : "PixelDesc.") + choices[i]);
+                if (!string.IsNullOrEmpty(tip)) ToolTip.SetTip(add, tip);
                 add.Click += (_, _) => { _selected = Model ? Recipe.Modifiers.Length : Recipe.Operations.Length; _selectedStage = null; Add(kind); };
                 _palette.Children.Add(add);
             }
-            Card(T(Model ? "Shape" : "Resolution"), -1);
+            Card(T(Model ? "Shape" : "Resolution"), -1, BaseStageId, StageSummary(r, -1));
             if (_selected == -1)
             {
+                _inspector.Children.Add(new TextBlock { Text = T(Model ? "Shape" : "Resolution"), FontSize = 17 });
+                var baseDesc = StageDescription(Model ? "ShapeDesc" : "ResolutionDesc");
+                if (!string.IsNullOrEmpty(baseDesc))
+                {
+                    var descBlock = new TextBlock { Text = baseDesc, FontSize = 11.5, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+                    descBlock.Bind(TextBlock.ForegroundProperty, descBlock.GetResourceObservable("EffectMutedForegroundBrush"));
+                    _inspector.Children.Add(descBlock);
+                }
             if (Model)
             {
                 var shapeIndices = Enumerable.Range(1, ProceduralResourceSchema.ShapeNames.Length - 1).ToArray();
@@ -407,10 +607,18 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 var names = Model ? ProceduralResourceSchema.ModifierNames : ProceduralResourceSchema.PixelNames;
                 var kind = Model ? r.Modifiers[index].Kind : (int)r.Operations[index].Kind;
                 var title = $"{index + 1}. {T((Model ? "Modifier." : "Pixel.") + names[kind])}";
-                Card(title, index);
+                var stageId = Model ? r.Modifiers[index].Id : r.Operations[index].Id;
+                Card(title, index, stageId, StageSummary(r, index), StageBadges(r, index));
                 if (_selected != index) continue;
                 var stage = _inspector;
                 stage.Children.Add(new TextBlock { Text = title, FontSize = 17 });
+                var stageDesc = StageDescription((Model ? "ModifierDesc." : "PixelDesc.") + names[kind]);
+                if (!string.IsNullOrEmpty(stageDesc))
+                {
+                    var descBlock = new TextBlock { Text = stageDesc, FontSize = 11.5, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+                    descBlock.Bind(TextBlock.ForegroundProperty, descBlock.GetResourceObservable("EffectMutedForegroundBrush"));
+                    stage.Children.Add(descBlock);
+                }
                 if (Model)
                 {
                     var m = r.Modifiers[index];
@@ -465,7 +673,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     });
                 }
             }
-            Card(T("Result"), -2);
+            Card(T("Result"), -2, subtitle: StageSummary(r, -2));
             if (_selected == -2)
             {
                 _inspector.Children.Add(new TextBlock { Text = T("Result"), FontSize = 17 });
