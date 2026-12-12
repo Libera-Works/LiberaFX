@@ -78,7 +78,7 @@ The editor has no renderer of its own, so it measures the CPU side by running th
 
 1. Open the **Preview** pane and find **Statistics and limits**.
 2. Set the seconds to run (2 s by default) and press **Measure**.
-3. Read the CPU time per frame (last, average, slowest), the CPU particles, their capacity and memory per system, and every counter that is not zero with its limit. A system's memory grows with its live particles, in steps of 64 up to the capacity, and is kept while the effect plays.
+3. Read the CPU time per frame (last, average, slowest), the CPU particles, their capacity and memory per system, and every counter that is not zero with its limit. A system's memory grows with its live particles, in steps of 64 up to the capacity, and is kept while the effect plays (a prepared playback holds the full capacity from the start).
 
 GPU particles, fluids and drawing cost are measured in the engines, below.
 

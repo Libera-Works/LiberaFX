@@ -869,7 +869,8 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
 - 2026-12-12: stage 4 done.
   - Storage: `ParticleStorage` columns are float (age and the real start time stay double until stage 5);
     `LiberaCpuParticleSnapshot` / `CpuParticleSnapshot` are float, 48 bytes. Slots grow lazily in chunks of 64
-    (columns ×1.5, capped at the capacity), never shrink, and a steady state allocates nothing; per-slot VMs exist only
+    (columns ×1.5, capped at the capacity), never shrink, and a steady state allocates nothing (a prepared pool host
+    reserves the full capacity of its root systems in `prepareForPoolReuse`, so its frames never allocate); per-slot VMs exist only
     for stages that stay in the interpreter (`LbCpuParticleSlots.cpp`). Statistics `cpuBytes` counts columns, active
     index table, slot VMs and batch scratch.
   - Memory, 2000-capacity system (engine-fountain-sim-1k): 258,000 B per instance before at any particle count;

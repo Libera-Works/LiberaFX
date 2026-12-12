@@ -284,6 +284,10 @@ Capacity means simultaneous effect playbacks, not the number of particles.
   reset clocks, inputs, matrices, particle identities and events, so configure
   it again. Returned hosts stay prepared; pools do not shrink until the world
   ends.
+- **Particle memory:** a prepared host holds the full **particle capacity** of
+  the effect's own CPU particle systems, so its playback frames never allocate
+  for particles. An ordinary host grows that memory as particles spawn. Lower a
+  system's capacity to make its prepared hosts smaller.
 
 Read a world's pools while testing:
 

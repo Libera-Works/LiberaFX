@@ -211,7 +211,7 @@ See [Animate particle textures](sprite-animation.md) for the full steps. The bui
 * Signals from the parent graph reach all particles; they cannot target one particle.
 * CPU particles cannot collide with the scene (Scene Depth is read by GPU particles only), and there is no Cone emitter shape yet.
 * **Particle capacity** and the queue sizes are fixed. Too many particles or messages stop the effect with an error instead of silently dropping them. Raise the capacity and play again.
-* Memory follows the particles that are alive, not the capacity: a playing effect takes more as it emits more, in steps of 64 particles, up to its capacity. It keeps that memory until it stops, so a steady effect allocates nothing.
+* Memory follows the particles that are alive, not the capacity: a playing effect takes more as it emits more, in steps of 64 particles, up to its capacity. It keeps that memory until it stops, so a steady effect allocates nothing. A [prepared playback](engine-integration.md#prepared-playback) holds the full capacity from the start instead.
 * An effect cannot be played backwards. To go back in time, restart it.
 * Particles are not sorted against each other for transparency.
 * Use an editor and engine SDK from the same release.

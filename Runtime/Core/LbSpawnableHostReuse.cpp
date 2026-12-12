@@ -123,6 +123,16 @@ Result SpawnableHost::prepareForPoolReuse() noexcept
     auto &host = *impl_;
     try
     {
+        // A prepared host's playback frames are allocation-free: its own CPU systems hold every slot now instead of
+        // growing them on the first spawns (child worlds still grow theirs as a spawn needs them).
+        if (host.cpuParticles)
+        {
+            const auto reserved = host.cpuParticles->reserveAllSlots();
+            if (reserved != Result::Ok)
+            {
+                return reserved;
+            }
+        }
         for (auto &state : host.templates)
         {
             // #153: a few slots now; a spawn past them makes more (child storage grows like the idle worlds).

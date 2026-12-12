@@ -249,6 +249,9 @@ public:
     // or, in a scope of Direct Draws only, any live item (it lasts until stopped).
     bool holdsIdle() const noexcept;
     std::size_t reservedCapacity() const noexcept;
+    // Allocates every system's particle slots up to its capacity now (they otherwise grow as spawning needs them),
+    // so later frames never grow them. Prepared pool hosts call it; InsufficientWork when memory runs out.
+    Result reserveAllSlots() noexcept;
     bool canEmit() const noexcept;
     bool hasPendingRoutes() const noexcept;
     void clear() noexcept;

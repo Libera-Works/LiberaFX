@@ -1,6 +1,7 @@
 // Lazy particle slots (#144 stage 4): a CPU particle system allocates its columns and per-slot VMs as spawning needs
 // them, up to the container's capacity, and never shrinks. A host with few particles therefore pays for a few chunks,
-// not for the full capacity; a steady state allocates nothing.
+// not for the full capacity; a steady state allocates nothing. A prepared pool host reserves every slot up front
+// (CpuParticleWorld::reserveAllSlots), so its playback frames do not allocate.
 #include "LbCpuParticlesInternal.h"
 
 namespace liberafx::cpu_particle_detail {
@@ -62,3 +63,15 @@ auto System::memoryBytes() const noexcept -> std::uint64_t
     return bytes;
 }
 } // namespace liberafx::cpu_particle_detail
+
+namespace liberafx {
+Result CpuParticleWorld::reserveAllSlots() noexcept
+{
+    for (auto& system : impl_->systems)
+    {
+        const auto result = system->reserveSlots(system->capacity);
+        if (result != Result::Ok) return result;
+    }
+    return Result::Ok;
+}
+} // namespace liberafx
