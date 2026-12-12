@@ -83,7 +83,8 @@ internal static partial class PointSetCompilationTests
                 [.. graph.Connections.Where(e => !(e.TargetNodeId == system.Id && e.TargetPortId == "emitterMatrix")),
                  new(transform.Id, system.Id, "emitterMatrix", "value")] });
             for (var lane = 0; lane < 3; ++lane)
-                Require(Math.Abs(moved[lane] - first[lane] - new[] { 10d, 2, -3 }[lane]) < 1e-8,
+                // #144: the VM computes in binary32, so the moved place matches to float precision.
+                Require(Math.Abs(moved[lane] - first[lane] - new[] { 10d, 2, -3 }[lane]) < 1e-5,
                     "Emitter Matrix must transform a deterministic mesh sample exactly once.");
             // A Location stored at Spawn (Particle Stage Output) and read in Update keeps each particle on the surface.
             var stuck = Evaluate(Stick(graph), onSurfaceAfterStep: true);
@@ -466,7 +467,7 @@ internal static partial class PointSetCompilationTests
             {
                 var trail = ParticleSamples.Create("CpuParticlePoints");
                 Reject(trail with { Nodes = trail.Nodes.Select(node => node.Name == "Sparks" ? node with { Name = "Embers" } : node).ToArray() },
-                    "not a CPU particle system of this effect");
+                    "not a particle system of this effect");
                 var echo = trail.Nodes.Single(node => node.Name == "Echo").Id.ToByteArray(true);
                 var sparks = trail.Nodes.Single(node => node.Name == "Sparks").Id.ToByteArray(true);
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(trail));

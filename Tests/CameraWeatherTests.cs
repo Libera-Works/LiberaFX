@@ -98,7 +98,8 @@ internal static partial class CameraWeatherTests
                 Require(evaluate(graph, bytes, 1, IntPtr.Zero, 0, output) == 0, "evaluate");
                 return (output[position..(position + 3)], output[sizeOffset]);
             }
-            static bool Close(double[] a, double[] b) => a.Zip(b).All(pair => Math.Abs(pair.First - pair.Second) < 1e-9);
+            // #144: VM values are binary32.
+            static bool Close(double[] a, double[] b) => a.Zip(b).All(pair => Math.Abs(pair.First - pair.Second) < 1e-5 * Math.Max(1, Math.Abs(pair.Second)));
             // Camera at (100, 0, 0): the box is centred at (100, 1, 0), 10 x 4 x 10. A particle at the origin draws at
             // (100, 0, 0) (100 is a whole number of boxes away); one at (3, 2.5, -4) at (103, 2.5, -4); y wraps at 3.
             Require(Close(Draw([0, 0, 0], [100, 0, 0]).Position, [100, 0, 0]), "The origin wraps to the camera's box.");

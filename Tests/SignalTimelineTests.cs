@@ -161,8 +161,11 @@ internal static class SignalTimelineTests
         using (var native = new EditorNativeHostSession(SpawnableGroupPackage.Compile(root, true), library))
         {
             native.Advance(0);
-            native.Advance(2d / 60);
-            Require(native.GameIoEvents.Count == 3, "Preview compilation did not include both track roles.");
+            // #144: a key becomes a Delay whose seconds are binary32; float(2/60) is 1.7 ns after 2/60, so the
+            // key on that exact frame boundary is due one step later (open question for stage 5 ticks).
+            native.Advance(2.5 / 60);
+            Require(native.GameIoEvents.Count == 3, "Preview compilation did not include both track roles: " +
+                string.Join(", ", native.GameIoEvents.Select(e => e.PortName)) + ".");
         }
         Require(JsonSerializer.Serialize(root) == before, "Signal lowering mutated source graph data.");
     }

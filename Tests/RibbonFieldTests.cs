@@ -83,7 +83,8 @@ internal static class RibbonFieldTests
                     if (Marshal.ReadInt64(tangentMemory) != 1) continue;
                     double Lane(int lane) => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(tangentMemory, 32 + lane * 8));
                     var unit = 1 / Math.Sqrt(3);
-                    Require(Math.Abs(Lane(0) - unit) < 1e-9 && Math.Abs(Lane(1) - unit) < 1e-9 && Math.Abs(Lane(2) - unit) < 1e-9,
+                    // #144: the VM computes in binary32.
+                    Require(Math.Abs(Lane(0) - unit) < 1e-6 && Math.Abs(Lane(1) - unit) < 1e-6 && Math.Abs(Lane(2) - unit) < 1e-6,
                         $"Tangent follows the ribbon: {Lane(0)} {Lane(1)} {Lane(2)}");
                     found = true;
                 }

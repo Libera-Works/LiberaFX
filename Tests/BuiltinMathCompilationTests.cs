@@ -22,7 +22,7 @@ public static class BuiltinMathCompilationTests
                 $"{definition.Kind} must compile to a matching instruction (one input per parameter, enum selectors included).");
             var bytes = program.ToBinary();
             definition.TypeId.TryWriteBytes(typeId, bigEndian: true, out _);
-            Require(bytes.AsSpan(16 + 24, 16).SequenceEqual(typeId),
+            Require(LfxbReader.Block(bytes, "TYPE")[..16].SequenceEqual(typeId),
                 $"{definition.Kind} UUID must use Guid byte layout.");
         }
 
@@ -34,7 +34,7 @@ public static class BuiltinMathCompilationTests
         Require(compiled.Inputs[0].Defaults[0] == 4.5 && compiled.Inputs[1].Defaults[0] == -2 &&
                 compiled.Inputs[2].Defaults[0] == 1, "Edited values and declared defaults must be lowered.");
         var binary = VfxProgram.Compile(new GraphSnapshot([edited], [])).ToBinary();
-        Require(BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(binary.AsSpan(16 + 80))) == 4.5,
+        Require(LfxbReader.Constant(binary, 0, 0)[0] == 4.5,
             "The edited default must be serialized.");
 
         var normalize = math.Single(item => item.Kind.Value == "NormalizeVector3");

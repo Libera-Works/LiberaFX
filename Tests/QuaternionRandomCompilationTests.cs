@@ -24,8 +24,9 @@ public static class QuaternionRandomCompilationTests
             var bytes = program.ToBinary();
             var uuid = new byte[16];
             definition.TypeId.TryWriteBytes(uuid, bigEndian: true, out _);
-            Require(bytes.AsSpan(40, 16).SequenceEqual(uuid), $"{definition.Kind}: UUID byte order changed.");
-            Require(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(56, 4)) == 1,
+            var type = LfxbReader.Block(bytes, "TYPE");
+            Require(type[..16].SequenceEqual(uuid), $"{definition.Kind}: UUID byte order changed.");
+            Require(BinaryPrimitives.ReadUInt32LittleEndian(type[16..]) == 1,
                 $"{definition.Kind}: callback ABI must stay at 1.");
         }
 
@@ -102,10 +103,9 @@ public static class QuaternionRandomCompilationTests
     {
         var rotated = program.CustomInstructions.Single(item =>
             item.TypeId == Definition("QuaternionRotateVector").TypeId);
-        var index = Array.FindIndex(program.TypedInstructions.ToArray(), item => item.NodeId == rotated.NodeId);
         var bytes = program.ToBinary();
-        var recordSize = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(12));
-        Require(BinaryPrimitives.ReadDoubleLittleEndian(bytes.AsSpan(16 + index * recordSize + 112)) == 1,
+        var index = LfxbReader.IndexOf(bytes, rotated.NodeId);
+        Require(index >= 0 && LfxbReader.Constant(bytes, index, 1).Take(3).SequenceEqual(new[] { 1.0, 2.0, -3.0 }),
             "Custom input defaults must survive serialization without branch-guard overlap.");
     }
 

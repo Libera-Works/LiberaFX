@@ -272,7 +272,8 @@ public static class PolymorphicMathTests
                             "Divide" => a / b,
                             _ => Math.Min(a, b)
                         };
-                        Require(Math.Abs(actual[lane] - expected) < 1e-9, $"Native broadcast lane {lane} failed.");
+                        // #144: the native VM computes in binary32.
+                        Require(Math.Abs(actual[lane] - expected) < 1e-6, $"Native broadcast lane {lane} failed.");
                     }
                 }
             }

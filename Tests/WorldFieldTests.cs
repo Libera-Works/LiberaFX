@@ -375,7 +375,8 @@ internal static partial class WorldFieldTests
         catch (InvalidOperationException error) when (error.Message.Contains("not in this effect's World Field graph", StringComparison.Ordinal)) { }
     }
 
-    private static bool Near(double value, double expected) => Math.Abs(value - expected) < 1e-9;
+    // #144: VM values are binary32.
+    private static bool Near(double value, double expected) => Math.Abs(value - expected) < 1e-6 * Math.Max(1, Math.Abs(expected));
 
     // W6-1: GPU particles read Fields of the effect's Field Graph like the CPU World Field node.
     private static void GpuReads()
