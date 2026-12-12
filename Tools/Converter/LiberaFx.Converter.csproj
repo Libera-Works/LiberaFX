@@ -78,6 +78,9 @@
     <Compile Include="..\..\Services\Compilation\PointAttributeCompilation.cs" Link="Services\PointAttributeCompilation.cs" />
     <Compile Include="..\..\Models\Graph\QuaternionRandomNodeCatalog.cs" Link="Models\QuaternionRandomNodeCatalog.cs" />
     <Compile Include="..\..\Models\Graph\GraphMatrixLowering.cs" Link="Models\GraphMatrixLowering.cs" />
+    <Compile Include="..\..\Models\Graph\GraphMatrixTypes.cs" Link="Models\GraphMatrixTypes.cs" />
+    <Compile Include="..\..\Models\Graph\GraphTypedMatrixLowering.cs" Link="Models\GraphTypedMatrixLowering.cs" />
+    <Compile Include="..\..\Services\Compilation\VmOperations.generated.cs" Link="Services\VmOperations.generated.cs" />
     <Compile Include="..\..\Models\Graph\GraphPolymorphism.cs" Link="Models\GraphPolymorphism.cs" />
     <Compile Include="..\..\Models\Graph\GraphTypeDiagnostics.cs" Link="Models\GraphTypeDiagnostics.cs" />
     <Compile Include="..\..\Models\Graph\GraphConversionRegistry.cs" Link="Models\GraphConversionRegistry.cs" />
