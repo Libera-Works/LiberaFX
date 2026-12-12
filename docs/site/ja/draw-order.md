@@ -131,8 +131,6 @@ AI クライアントは `libera_draw_order`、`libera_draw_order_move`、
   前後が入れ替わることがあります。
 - Global Order が 0 のときは、マテリアルの優先度をそのまま使います。
 - 不透明な描画は順番を使いません。
-- Unreal では、GPU パーティクルの Ribbon Draw はシーンの半透明描画の後に描かれ、
-  順番を使いません。
 
 エンジンごとの違いは[エンジンごとの違い](engine-differences.md)を参照してください。
 

@@ -13,7 +13,7 @@ title: GPU パーティクル制作
 - **Emission**：CPU Particle と共通のグラフです。[Emission](cpu-particles.md#emission-host-graph) を参照してください。
 - **Spawn / Update**：パーティクルごとの値を計算するカーネルです。カーネルの中では、**Particle Stage Input** が各パーティクルの値を、**Emitter State Input** が `DeltaTime`・`Time`・Emitter の位置と行列を出します。ノード検索（`Space` キー、または右クリックの **GPUノードを追加…**）で、計算ノード・**Ease**（31 種類のカーブ）・**Emitter Box / Sphere / Circle** を追加できます。つないでいない入力は既定値を使います。
 - **Topology**：パーティクルの ◆ トポロジーを一覧します。**グラフを編集** で [Topology グラフ](particle-topology.md)を開き、トレイル・チェーン・放射でパーティクルをつなぎます。
-- **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Metaball Renderer**・**GPU Ribbon Renderer** を追加できます（CPU Particle と同じ選択肢）。Sprite・Model・Metaball のカードの **グラフを編集** で、その [Render Graph](render-graph.md) が開きます。Model や Metaball のカードの **モデルとマテリアル** を押すとレンダラーが選ばれ、インスペクターで設定を選べます。Render Graph の色は、Model ではインスタンスごとのカスタムデータとして、Metaball では生成メッシュの頂点カラーとして渡ります。GPU Particle の **Material** ピンにつないだ Engine Material は、Model のマテリアルに置き換わります。その入力をグラフの値につなぐと、どのエンジンでも毎フレーム更新されます。Ribbon のカードは **インスペクター** を押して ◆ トポロジーを選びます。最初は何も選ばれていません。GPU パーティクルのリボンには、パーティクル上限 1〜65,536 が必要です。トレイルでは「上限 × トレイルの点数」が 2,097,152 以下、近傍・最短経路・伝搬・カスタムトポロジーでは上限 8,192 までです。
+- **描画**：**+ 描画 (Renderer) を追加** で **GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Metaball Renderer**・**GPU Ribbon Renderer** を追加できます（CPU Particle と同じ選択肢）。Sprite・Model・Metaball のカードの **グラフを編集** で、その [Render Graph](render-graph.md) が開きます。Model や Metaball のカードの **モデルとマテリアル** を押すとレンダラーが選ばれ、インスペクターで設定を選べます。Render Graph の色は、Model ではインスタンスごとのカスタムデータとして、Metaball では生成メッシュの頂点カラーとして渡ります。GPU Particle の **Material** ピンにつないだ Engine Material は、Model のマテリアルに置き換わります。その入力をグラフの値につなぐと、毎フレーム更新されます。Ribbon のカードは **インスペクター** を押して ◆ トポロジーを選びます。最初は何も選ばれていません。GPU パーティクルのリボンには、パーティクル上限 1〜65,536 が必要です。トレイルでは「上限 × トレイルの点数」が 2,097,152 以下、近傍・最短経路・伝搬・カスタムトポロジーでは上限 8,192 までです。
 - **ターゲット**：CPU Particle と同じく、描画のカードは Target カードの下に並びます。先頭が **ターゲット: フレームバッファー**（削除でき、ターゲットがなければ何も描きません）、続いて使っている Render Texture スロットです。**+ ターゲットを追加** でフレームバッファーや **Distortion** などのスロットの下にレンダラーを置きます。Target カードごとの **+ 描画 (Renderer) を追加** は、Render Texture の下では Sprite・Model・Ribbon、フレームバッファーの下ではさらに Metaball を出します。[レンダーターゲット](render-targets.md)を参照してください。
 
 Flow の先頭には、このパーティクルが読める Field を一覧する **Local Field** カードもあります。[Local Field](local-field.md) を参照してください。
@@ -178,7 +178,7 @@ GPU パーティクルの Flow（Update の後）にある **コンストレイ�
 
 ### 初期 Spawn 形状を選ぶ
 
-Spawn カードの **Spawn の放出形状** で、新しいパーティクルの出る場所を選びます。**Point（点）**・**Box（体積）**・**Sphere（体積）**・**Circle（XY 円周）** があります。Box は半分の大きさ、Sphere と Circle は半径で指定します。形状は Spawn で書く Position（書いていなければ Emitter の位置）にランダムなずれを加えます。大きさを変えたら Spawn カードの **形状寸法を適用** を押します。
+Spawn カードの **Spawn の放出形状** で、新しいパーティクルの出る場所を選びます。**Point（点）**・**Box（体積）**・**Sphere（均一な体積）**・**Circle（XY 円周）** があります。Box は半分の大きさ、Sphere と Circle は半径で指定します。形状は Spawn で書く Position（書いていなければ Emitter の位置）にランダムなずれを加えます。大きさを変えたら Spawn カードの **形状寸法を適用** を押します。
 
 **最大パーティクル数** はプログラム全体のパーティクル容量です。チェックマークで変更を適用します。
 パーティクルの保持数に関わる設定で、発生頻度ではありません。
@@ -200,7 +200,6 @@ Spawn カードの **Spawn の放出形状** で、新しいパーティクル�
 3. **Particle Stage Input** のピン（`Position`・`Velocity`・`Age`・カスタム属性・**Particle ID**）と
    **Emitter State Input** のピン（`DeltaTime`・`Time`・`Emitter Position`）から計算ノードへつなぎ、
    結果を **ステージ出力** のピン（`Position`・`Velocity`・`Color`・`Size`・`Rotation`・`Age`・`Lifetime`・カスタム属性）へつなぎます。
-   たとえば Update では Position と Velocity を読み、`Position + Velocity × DeltaTime` を計算して Position に書きます。
    ノードを選んでいないときは、**インスペクター** にステージの設定が出ます。Update では **Age 更新をノード化**（しなければ Age は自動で進みます）、
    **カスタム属性** の一覧（**+ カスタム属性を追加** で名前と型を付けて追加）、**Alive** です。
    生まれる数はここではなく [Emission](cpu-particles.md#emission-host-graph) グラフで決めます。

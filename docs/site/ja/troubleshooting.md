@@ -79,7 +79,6 @@ Spawnableなら、生成のSignalと寿命が必要です。[時刻と寿命の�
 素材を取得できる範囲はエンジンによって異なります。エンジン一覧が空でも、文書内の素材がないとは限りません。
 別エンジンの割り当て名を流用せず、[使うエンジンの手順](production-workflow.md)を確認してください。
 
-<span id="a-node-shows-unknown-node"></span>
 ## カメラを戻したとき、エフェクトが 1 フレーム遅れて見える
 
 2 フレーム続けてどのカメラにも描かれなかった描画カードは省かれます（シミュレーションは続きます）。戻った最初の 1 フレームは、
@@ -87,6 +86,7 @@ Spawnableなら、生成のSignalと寿命が必要です。[時刻と寿命の�
 `bSkipUnseenDraws`、Unity は **Skip Unseen Draws**、Godot は `skip_unseen_draws` です。各エンジンはカードごとの状態
 （`skipped (not visible)` を含む）を一覧できます。[エンジンが描かなかった描画](engine-integration.md#unseen-draws) を参照してください。
 
+<span id="a-node-shows-unknown-node"></span>
 ## ノードに「不明なノード」と出る
 
 このプロジェクトは、ここに入っていない定義のノードを使っています（別のマシンの独自ノードや、

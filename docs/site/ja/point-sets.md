@@ -147,7 +147,6 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 * `CpuPointSetTopology.lfxproj`：Attribute → Topology。球の点を近い点とつなぎ、その線に沿って火花が生まれます。
 * `CpuParticlePoints.lfxproj`：**パーティクルの点**（Particle Points）。あるシステムの生きているパーティクルを、別のシステムの Point Set にします。
 
-<a id="use-a-curve"></a>
 ## GPU パーティクルを元にする {#gpu-particles-as-a-source}
 
 **パーティクルの点**（Particle Points）には GPU パーティクルシステムも、**Topology Points** には GPU パーティクルが作るトポロジーも指定できます。Point Set は毎フレーム GPU が自分で書くので、CPU 側で必要にならない限り CPU へのコピーは起きません。
@@ -165,6 +164,7 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 * 元と読み手は同じ実行スコープ（同じエフェクト、または同じ Spawnable Group）に置きます。
 * GPU の元にはビューアーがなく、固定（Bake）もできません。GPU パーティクルはエンジンの中でだけ動くためです。
 
+<a id="use-a-curve"></a>
 ## 曲線を使う
 
 **Procedural Spline** は、エンジンなしで曲線を作ります。点は曲線の knot、プリミティブは knot の間のセグメントです。

@@ -332,10 +332,28 @@ For engine programmers: put Core into an in-house engine — build, frame loop, 
 </div>
 <div class="doc-card" markdown="1">
 
+[Libera Shader Language (.lsl)](shader-language.md)
+{: .doc-card-title}
+
+Portable `.lsl` intermediate shader syntax, `.shader.json` schema, `LIBERA_*` macros, validation rules, and backends.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Quality & Platform Limits](scalability.md)
 {: .doc-card-title}
 
 Scale effects per quality tier and set per-platform limits with profiles.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Limits & Costs](limits-and-costs.md)
+{: .doc-card-title}
+
+Default runtime budgets, limit IDs, profile overrides, and measured cost counters.
 {: .doc-card-desc}
 
 </div>

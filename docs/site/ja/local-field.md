@@ -116,6 +116,5 @@ Flow Map Field の再生にエンジン側の追加設定はいりません。
 ## 制限
 
 - フルイドと Flow Map Field を読めるのは **GPU パーティクルだけ**です（CPU で読むには GPU → CPU の読み戻しが必要になるため）。Local Field グラフの Field は CPU・GPU のどちらのパーティクルも読めます。
-- パーティクルから作る Field（スコープの粒の密度や速度を格子に集める）は予定で、まだ使えません。
 - ひとつの GPU パーティクルが読める **Fluid 3D は 1 つまで**です。
 - **Field Inside** は Flow Map Field を読めません。Flow Map は範囲全体を覆うためです。

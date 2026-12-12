@@ -332,10 +332,28 @@ SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フ
 </div>
 <div class="doc-card" markdown="1">
 
+[Libera 中間シェーダー言語 (.lsl)](shader-language.md)
+{: .doc-card-title}
+
+ポータブルな `.lsl` 中間シェーダーの仕様、`.shader.json` スキーマ、`LIBERA_*` マクロ、検証規則、バックエンド。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [品質とプラットフォームの上限](scalability.md)
 {: .doc-card-title}
 
 品質ティアごとにエフェクトを調整し、プロファイルでプラットフォームの上限を決めます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[制限とコスト](limits-and-costs.md)
+{: .doc-card-title}
+
+既定のランタイム上限、制限 ID、プロファイルでの上書き、計測コストの項目一覧。
 {: .doc-card-desc}
 
 </div>

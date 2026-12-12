@@ -114,6 +114,5 @@ No extra engine setup is needed to play a Flow Map Field.
 ## Limits
 
 - Fluids and Flow Map Fields are read by **GPU particles** only (a CPU read would need a GPU → CPU readback). The Local Field graph's Fields are read by CPU and GPU particles.
-- Particle-made Fields (gathering a scope's particle density or velocity into a grid) are planned, not available yet.
 - A GPU particle reads the fields of at most **one Fluid 3D**.
 - **Field Inside** cannot read a Flow Map Field; a flow map covers its whole rectangle.

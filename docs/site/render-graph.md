@@ -337,10 +337,7 @@ simulation logic; drawing should use **Render View** inside the Render Graph.
 Engines also report Cut when a view moves farther than its cut distance in one
 frame (10 m by default; **Camera Cut Distance** / `camera_cut_distance`).
 
-## Engine support
-
-All three engines evaluate Render Graphs for CPU and GPU Sprite and Model
-renderers.
+## Camera used for Render View
 
 | Engine | Camera used for Render View |
 |---|---|

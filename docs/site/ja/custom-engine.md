@@ -152,7 +152,7 @@ Core は描画コールを渡しません。渡すのは **データと規則** 
 ランタイムのシェーダーはすべて移植可能なモジュールです（`Runtime/Shared/Shaders/<Module>/<Module>.shader.json` と `.lsl`、約 30 個）。コンバーターの `shaders` コマンドが、**バックエンド**（`LiberaFx.Shaders.Backends`）を通して各エンジンの言語に変換します：Unreal の USF、Unity の HLSL/compute、Godot の GLSL。自分のエンジンでは、次のどちらかです。
 
 - 合う出力をそのまま使う（HLSL と GLSL の出力は、バインディングのマニフェスト `LiberaShaders.manifest.json` 付きのふつうのシェーダーコードです。Godot の GLSL は、カーネルごとの定数を宣言する C++ のヘッダーと、本文を持つ隣の `.cpp` の組で、`.cpp` はマニフェストの `sources` に載ります）。
-- バックエンドを書く：`IShaderBackend`（`LiberaFx.Shaders.Abstractions`）を実装し、`mycompany.myengine` のような id を付けて、`LiberaFxConverter shaders --plugins <dir>` で読み込みます。`docs/design/shader-sdk.md` を参照してください。
+- バックエンドを書く：`IShaderBackend`（`LiberaFx.Shaders.Abstractions`）を実装し、`mycompany.myengine` のような id を付けて、`LiberaFxConverter shaders --plugins <dir>` で読み込みます。[Libera 中間シェーダー言語 (.lsl)](shader-language.md) と `docs/design/shader-sdk.md` を参照してください。
 
 マテリアルは、生成されたヘルパーをインクルードします。Unity と Godot のスプライトマテリアルと同じやり方です（[エンジンのマテリアル](engine-integration.md#engine-materials)）。
 

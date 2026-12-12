@@ -163,6 +163,11 @@
           "ja": "独自エンジンへの組み込み"
         },
         {
+          "path": "shader-language.html",
+          "en": "Libera Shader Language (.lsl)",
+          "ja": "Libera 中間シェーダー言語 (.lsl)"
+        },
+        {
           "path": "scalability.html",
           "en": "Quality and platform limits",
           "ja": "品質とプラットフォームの上限"

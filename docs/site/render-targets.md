@@ -125,10 +125,7 @@ renderer card sets a strength.
   negative; a signed slot such as Distortion stores them as they are. With the
   option off, the material writes its colour (the Framebuffer behaviour). See
   [Procedural resources](procedural-resources.md#map-the-rgba-output).
-- **Engine Material:** whatever the material outputs. Godot and Unreal draw
-  Engine Materials into Render Texture targets (in Unreal: emissive to R, G, B,
-  opacity to A, unlit or translucent materials only); Unity does so as
-  described below.
+- **Engine Material:** whatever the material outputs. See [Engine differences](engine-differences.md) for how each engine handles Engine Materials in slots.
 - **Default sprite material:** the particle's colour (RGBA).
 
 ## Render target slots (project settings)
@@ -165,73 +162,9 @@ plus `"blend"` when the renderer overrides the slot's blend
 also lists the slot names its renderers use (`renderTargetSlots`). See
 [SDK and runtime reference](engine-integration.md#post-process).
 
-## Engine support
+## Engine setup
 
-**Unreal** draws into slots: CPU, GPU and Direct Sprite Renderers with a
-Procedural Material or the default sprite material, Model and Metaball
-Renderers (CPU, GPU, Direct), CPU and Direct Ribbons, and sprites with an
-Engine Material.
-Each view clears the slot, draws its renderers in `target.order` with the
-slot's blend (or each renderer's override, Multiply included) and depth test
-after translucency, then runs the slot's consumer (the Distortion composite
-bends the image). A renderer under a Render Texture target never draws into
-the screen, shadows or reflections. Meshes write their material's emissive
-colour to R, G, B and its opacity to A, so the material must be **unlit or
-translucent**; a lit opaque material (an engine mesh's default material, for
-example) draws nothing into the slot and the log says so once. The built-in
-metaball surface is unlit, so it draws its colour. Ribbons of a
-GPU particle are skipped under a Render Texture target for now (logged once).
-**InUse** slots keep each view's content while any renderer draws into them;
-when none does, the slot is cleared once and its consumer stops.
-
-**Godot** draws the same sprites into slots (CPU, GPU and Direct, Procedural
-Material or default sprite material) after transparency, with the slot's
-blend or the renderer's override, the depth test, and the renderers' order
-within the slot. **InUse** slots keep their content while any effect draws
-into them and are cleared once when none does. The Distortion composite needs
-the Forward+ renderer; on Mobile the slots are drawn but the composite is
-skipped with a warning.
-
-Godot also draws **Model**, **Metaball** and **Ribbon** renderers (CPU, GPU
-and Direct) and sprites with an **Engine Material** into slots. They draw with their own
-Godot materials through a *layer view*: for each camera and slot, Godot renders
-them on the slot's visibility layer, with the camera's view, on a black,
-transparent background, before the main view. The slot then gets that layer
-with the slot's blend (or the override of the first such renderer), at that
-renderer's place in the slot's order. Limits:
-
-- The renderers' own material blend combines them within the layer; the slot's
-  blend applies once, to the whole layer. Texels the layer does not touch
-  leave the slot as it is.
-- Use unshaded materials for slot data. Lit materials get the scene's lights
-  but no ambient light. The built-in metaball surface is lit, so without a
-  light it writes black (zero) into the slot: give a Metaball card a
-  material for slot data.
-- The depth test uses the main view's depth of the previous frame and needs
-  Forward+. Materials that turn off the depth test ignore it. Signed values
-  (a negative R or G) also need Forward+.
-- The slots use visibility layers 21 to 28 (layer 21 is the first slot). Keep
-  those layers out of your cameras' cull masks; Godot's default mask (layers
-  1 to 20) already does.
-- Each camera and slot with such renderers costs one more scene pass.
-
-**Unity** draws the same sprites into slots in the built-in pipeline and in
-URP (add `LiberaFxPostProcessFeature` to the URP renderer). Each camera gets
-its own slot textures; sprites draw after the transparents in `target.order`,
-with the slot's blend or the renderer's override, depth-tested against the
-camera depth texture, and the Distortion composite reads the camera's
-Distortion slot. **InUse** slots keep their content while something draws
-into them and start cleared after a frame without draws. Model, Ribbon and
-Metaball renderers and Engine Material sprites draw into the slot too, with
-their own material: the slot's blend is set on a copy of the material (the
-game's material is never changed) through its blend properties
-(`_BlendOp`, `_SrcBlend`, `_DstBlend` and their `_Libera`/alpha variants), so
-a shader with a fixed blend keeps its own, and Max needs a `_BlendOp`
-property. These draws test against a slot depth buffer filled from the camera
-depth (cleared when the slot does not depth-test) using the shader's own
-ZTest.
-
-See [Engine differences](engine-differences.md).
+See [Engine differences](engine-differences.md) for what differs between engines.
 
 ### Slots in Unity
 

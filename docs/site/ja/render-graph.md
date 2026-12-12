@@ -309,9 +309,7 @@ z がアスペクト、w がニアです。カットはカメラが飛んだフ�
 `camera_cut_distance`）より遠くへ動いたときもカットを報告します。
 
 <span id="engine-support"></span>
-## エンジン対応
-
-3 つのエンジンすべてが、CPU・GPU の Sprite と Model のレンダラーで Render Graph を評価します。
+## Render View に使うカメラ
 
 | エンジン | Render View に使うカメラ |
 |---|---|

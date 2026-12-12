@@ -134,8 +134,6 @@ Limits in this version:
   where they overlap.
 - Global Order 0 leaves a material's own priority as it is.
 - Opaque draws ignore the order.
-- In Unreal, a Ribbon Draw of GPU particles is drawn after the scene's
-  translucent draws and ignores the order.
 
 See [Engine differences](engine-differences.md) for what differs between engines.
 
