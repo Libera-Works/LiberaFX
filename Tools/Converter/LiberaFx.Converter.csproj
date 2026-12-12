@@ -111,7 +111,6 @@
     <Compile Include="..\..\Services\Compilation\PointSetCountBinding.cs" Link="Services\PointSetCountBinding.cs" />
     <Compile Include="..\..\Services\Compilation\ProceduralSplineKnots.cs" Link="Services\ProceduralSplineKnots.cs" />
     <Compile Include="..\..\Services\Compilation\CurveNodeLowering.cs" Link="Services\CurveNodeLowering.cs" />
-    <Compile Include="..\..\Services\Compilation\CpuParticleBinaryOptimizer.cs" Link="Services\CpuParticleBinaryOptimizer.cs" />
     <Compile Include="..\..\Models\Graph\GroupBoundarySchema.cs" Link="Models\GroupBoundarySchema.cs" />
     <Compile Include="..\..\Models\Graph\GroupBoundaryLowering.cs" Link="Models\GroupBoundaryLowering.cs" />
     <Compile Include="..\..\Models\Graph\RenderNodeSchema.cs" Link="Models\RenderNodeSchema.cs" />
