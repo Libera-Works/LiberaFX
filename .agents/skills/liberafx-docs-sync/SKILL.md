@@ -25,7 +25,7 @@ Map what changed to everything that describes it, and update all of them:
 | An MCP tool (added, changed, removed) | The tool's `[Description]` text; `Skills/liberafx-operator/SKILL.md`; `docs/site/mcp-guide.md` (EN + JA) |
 | Concepts an AI operator needs (layers, names between graphs, placement, rendering rules) | `Skills/liberafx-operator/SKILL.md` |
 | Engine-side behavior or setup | `engine-integration.md`, `production-workflow.md`, the adapter's `USAGE.txt` |
-| Something removed or replaced | Remove or rewrite every mention; do not leave "old" instructions that no longer work |
+| Something removed or replaced | Remove or rewrite every mention; do not leave "old" instructions that no longer work. Sweep with `liberafx-change-completeness` (old → new list, grep, delete the old UI and code) |
 | Release | Release notes per `liberafx-documentation` |
 
 Write EN and JA together. Keep the JA text natural Japanese, not a word-by-word

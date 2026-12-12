@@ -24,7 +24,7 @@ The worker never commits to `main` and never pushes `main`.
 ## 2. Worker rules
 
 - Branch from current `main`: `feat/<issue>-<short-name>` (for example `feat/ui-142-review`). One topic per branch; several commits are fine.
-- Follow the repository rules the reviewer will check (section 4). Read the matching skill first (`liberafx-editor-ui` for UI, `liberafx-docs-sync` for any user-visible change).
+- Follow the repository rules the reviewer will check (section 4). Read the matching skill first (`liberafx-editor-ui` for UI, `liberafx-docs-sync` for any user-visible change, `liberafx-change-completeness` before calling it done).
 - Run the tests that cover what you changed (`Tools/Select-Tests.ps1 -Base main -Run -Engines None`, see `liberafx-local-test-suites`). Update UI tests when you move or rename controls they look up by name or text.
 - Fix review findings with **new commits on the same branch** (no force-push, no history rewrite), then hand over again.
 - Do not rebase onto `main` yourself unless the reviewer asks; the reviewer rebases when landing.
@@ -51,6 +51,7 @@ Not done / unsure: <...>
 
 ## 4. Review checklist (what the worker must already satisfy)
 
+- Nothing old left behind (old UI, dead code, stale numbers, old names in docs): `liberafx-change-completeness`.
 - User-visible behaviour changed → docs EN **and** JA updated in the same branch (`liberafx-docs-sync`): the page text, not only the screenshots. Docs that now say the opposite of the new behaviour are a must-fix.
 - Every UI string goes through `LocalizationService` with EN and JA keys; no literal `"Move Up"`-style headers, no raw enum names in combo boxes.
 - Files stay under about 1000 lines (split by responsibility; generated files exempt).
