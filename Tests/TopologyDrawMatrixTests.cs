@@ -73,9 +73,9 @@ internal static class TopologyDrawMatrixTests
                     {
                         Check(particle(host, key, index, out var read));
                         var (x, y, z) = (read.x, read.y, read.z);
-                        read.x = placement[0] * x + placement[1] * y + placement[2] * z + placement[3];
-                        read.y = placement[4] * x + placement[5] * y + placement[6] * z + placement[7];
-                        read.z = placement[8] * x + placement[9] * y + placement[10] * z + placement[11];
+                        read.x = (float)(placement[0] * x + placement[1] * y + placement[2] * z + placement[3]);
+                        read.y = (float)(placement[4] * x + placement[5] * y + placement[6] * z + placement[7]);
+                        read.z = (float)(placement[8] * x + placement[9] * y + placement[10] * z + placement[11]);
                         // Particle k spawns at (k, 0, 0); Sparks are drawn at x + 100, Embers rotated a quarter turn
                         // about Z at x - 100; the Ribbon Draw lifts both by 50 in y.
                         var k = (double)read.id;
@@ -241,7 +241,7 @@ internal static class TopologyDrawMatrixTests
     private struct Value { public double X, Y, Z, W; public uint ComponentCount, Reserved; }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    private struct Snapshot { public ulong id; public double x, y, z, r, g, b, a, width, height; }
+    private struct Snapshot { public ulong id; public float x, y, z, r, g, b, a, width, height, reserved; }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     private struct Vertex { public float x, y, z, u, v, r, g, b, a; }

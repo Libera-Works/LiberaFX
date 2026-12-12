@@ -47,7 +47,7 @@ internal static partial class WorldFieldTests
             var releaseWorld = Export<ReleaseWorld>("libera_effect_world_release");
             var setShape = Export<SetExternalShape>("libera_effect_world_set_external_shape");
             var physics = Export<PhysicsEvents>("libera_effect_world_physics_events");
-            var memory = Marshal.AllocHGlobal(80 * 512);
+            var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size * 512);
             ulong Host(GraphSnapshot graph)
             {
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
@@ -61,7 +61,7 @@ internal static partial class WorldFieldTests
                 return Enumerable.Range(0, (int)alive).Select(index =>
                 {
                     Check(particle(host, key, (uint)index, memory));
-                    double Lane(int lane) => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8 + lane * 8));
+                    double Lane(int lane) => CpuParticleSnapshotLayout.Lane(memory, lane);
                     return (Lane(0), Lane(1), Lane(2));
                 }).ToArray();
             }

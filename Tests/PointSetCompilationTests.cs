@@ -125,7 +125,7 @@ internal static partial class PointSetCompilationTests
                     "The Procedural Spline's curve is read with its defaults (Catmull-Rom) and Closed.");
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(curveGraph));
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-                var memory = Marshal.AllocHGlobal(80);
+                var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
                 try
                 {
                     Check(advance(host, 0, 0));
@@ -135,9 +135,9 @@ internal static partial class PointSetCompilationTests
                     for (uint index = 0; index < alive; ++index)
                     {
                         Check(particle(host, id, index, memory));
-                        var x = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8));
-                        var y = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 16));
-                        var z = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 24));
+                        var x = CpuParticleSnapshotLayout.Lane(memory, 0);
+                        var y = CpuParticleSnapshotLayout.Lane(memory, 1);
+                        var z = CpuParticleSnapshotLayout.Lane(memory, 2);
                         Require(Math.Abs(Math.Sqrt(x * x + z * z) - 2) < .03 && Math.Abs(y) < 1e-6, $"Particle {index} at ({x}, {y}, {z}) is on the circle.");
                         ++quadrants[(x >= 0 ? 0 : 1) + (z >= 0 ? 0 : 2)];
                     }
@@ -168,7 +168,7 @@ internal static partial class PointSetCompilationTests
                     "The weighting is read through the Point Set Weight.");
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(weighted));
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-                var memory = Marshal.AllocHGlobal(80);
+                var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
                 try
                 {
                     Check(advance(host, 0, 0));
@@ -178,7 +178,7 @@ internal static partial class PointSetCompilationTests
                     for (uint index = 0; index < alive; ++index)
                     {
                         Check(particle(host, id, index, memory));
-                        lowest = Math.Min(lowest, BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 16)));
+                        lowest = Math.Min(lowest, CpuParticleSnapshotLayout.Lane(memory, 1));
                     }
                     Require(alive == 256 && lowest >= -1e-6, $"Every weighted sample is on the upper half ({alive} alive, lowest y {lowest}).");
                 }
@@ -197,7 +197,7 @@ internal static partial class PointSetCompilationTests
                 Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "A tagged Point Set is written in the scope table.");
                 var bytes = SpawnableGroupPackageBinary.Serialize(package);
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-                var memory = Marshal.AllocHGlobal(80);
+                var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
                 try
                 {
                     for (var step = 0; step <= 12; ++step) Check(advance(host, step * .05, step == 0 ? 0 : .05));
@@ -207,8 +207,8 @@ internal static partial class PointSetCompilationTests
                     for (uint index = 0; index < alive; ++index)
                     {
                         Check(particle(host, sparks, index, memory));
-                        var p = Enumerable.Range(0, 3).Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8 + lane * 8))).ToArray();
-                        var alpha = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 56));
+                        var p = Enumerable.Range(0, 3).Select(lane => CpuParticleSnapshotLayout.Lane(memory, lane)).ToArray();
+                        var alpha = CpuParticleSnapshotLayout.Lane(memory, 6);
                         var radius = Math.Sqrt(p.Sum(value => value * value));
                         if (Math.Abs(radius - 1) < .1) { shell += alpha; shellCount++; }
                         else if (radius < .4) { inner += alpha; innerCount++; }
@@ -235,7 +235,7 @@ internal static partial class PointSetCompilationTests
                 }
                 var carried = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Carry(graph)));
                 Check(create(carried, (ulong)carried.Length, 32, 64 * 1024 * 1024, 4096, 10000, out host));
-                memory = Marshal.AllocHGlobal(80);
+                memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
                 try
                 {
                     for (var step = 0; step <= 12; ++step) Check(advance(host, step * .05, step == 0 ? 0 : .05));
@@ -244,8 +244,8 @@ internal static partial class PointSetCompilationTests
                     for (uint index = 0; index < alive; ++index)
                     {
                         Check(particle(host, sparks, index, memory));
-                        var p = Enumerable.Range(0, 3).Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8 + lane * 8))).ToArray();
-                        var color = Enumerable.Range(0, 4).Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 32 + lane * 8))).ToArray();
+                        var p = Enumerable.Range(0, 3).Select(lane => CpuParticleSnapshotLayout.Lane(memory, lane)).ToArray();
+                        var color = Enumerable.Range(0, 4).Select(lane => CpuParticleSnapshotLayout.Lane(memory, 3 + lane)).ToArray();
                         var radius = Math.Sqrt(p.Sum(value => value * value));
                         if (Math.Abs(radius - 1) < .1 && color.All(value => value == 1)) white++;
                         else if (radius < .4 && color.All(value => value == 0)) clear++;
@@ -268,7 +268,7 @@ internal static partial class PointSetCompilationTests
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
                 var sparks = graph.Nodes.Single(node => node.Name == "Sparks").Id.ToByteArray(true);
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-                var snapshots = new byte[80 * 4096];
+                var snapshots = new byte[CpuParticleSnapshotLayout.Size * 4096];
                 try
                 {
                     for (var step = 0; step <= 10; ++step) Check(advance(host, step * .05, step == 0 ? 0 : .05));
@@ -293,7 +293,7 @@ internal static partial class PointSetCompilationTests
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
                 var sparks = graph.Nodes.Single(node => node.Name == "Sparks").Id.ToByteArray(true);
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-                var snapshots = new byte[80 * 4096];
+                var snapshots = new byte[CpuParticleSnapshotLayout.Size * 4096];
                 try
                 {
                     for (var step = 0; step <= 6; ++step) Check(advance(host, step * .05, step == 0 ? 0 : .05));
@@ -303,19 +303,19 @@ internal static partial class PointSetCompilationTests
                     Require(shellPoints > 100 && linePoints > shellPoints, $"Web Lines hold the strip points ({linePoints}) of the Shell's {shellPoints} points.");
                     for (var index = 0; index < linePoints; index++)
                     {
-                        var radius = Math.Sqrt(Enumerable.Range(0, 3).Sum(lane => Math.Pow(BitConverter.ToDouble(snapshots, index * 80 + 8 + lane * 8), 2)));
+                        var radius = Math.Sqrt(Enumerable.Range(0, 3).Sum(lane => Math.Pow(CpuParticleSnapshotLayout.Lane(snapshots, index, lane), 2)));
                         Require(Math.Abs(radius - 1) < 1e-3, $"Every line point is a Shell vertex ({radius}).");
                     }
                     Check(count(host, sparks, out var alive));
-                    var memory = Marshal.AllocHGlobal(80);
+                    var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
                     try
                     {
                         var away = 0;
                         for (uint index = 0; index < alive; ++index)
                         {
                             Check(particle(host, sparks, index, memory));
-                            var x = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8));
-                            var z = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 24));
+                            var x = CpuParticleSnapshotLayout.Lane(memory, 0);
+                            var z = CpuParticleSnapshotLayout.Lane(memory, 2);
                             if (x * x + z * z > 1e-6) away++;
                         }
                         Require(alive > 10 && away == alive, $"The sparks are born on the Web lines, not at the origin ({away} of {alive}).");
@@ -368,7 +368,7 @@ internal static partial class PointSetCompilationTests
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(engineGraph));
                 var id = system.Id.ToByteArray(true);
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-                var memory = Marshal.AllocHGlobal(80);
+                var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
                 try
                 {
                     Require(meshIdentities(host, null, 0, out var size, out var names) == 4 /* insufficient work */ && names == 1, "One mesh is needed.");
@@ -382,7 +382,7 @@ internal static partial class PointSetCompilationTests
                         for (uint index = 0; index < alive; ++index)
                         {
                             Check(particle(host, id, index, memory));
-                            highest = Math.Max(highest, BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 16)));
+                            highest = Math.Max(highest, CpuParticleSnapshotLayout.Lane(memory, 1));
                         }
                         return alive == 0 ? double.NaN : highest;
                     }
@@ -443,7 +443,7 @@ internal static partial class PointSetCompilationTests
                         for (uint index = 0; index < alive; ++index)
                         {
                             Check(particle(host, id, index, memory));
-                            meanX += BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8)) / alive;
+                            meanX += CpuParticleSnapshotLayout.Lane(memory, 0) / alive;
                         }
                         Require(alive == 256 && meanX > .05 && meanX < .2, $"The bone group favours the Hand_L edge (mean x {meanX:F3}).");
                     }
@@ -456,7 +456,7 @@ internal static partial class PointSetCompilationTests
                     for (var step = 0; step <= 3; ++step) Check(advance(host, step * .05, step == 0 ? 0 : .05));
                     Check(count(host, id, out var alive));
                     Check(particle(host, id, 0, memory));
-                    Require(alive > 0 && Math.Abs(BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 16))) < 2, "Without the mesh the particles start at the emitter.");
+                    Require(alive > 0 && Math.Abs(CpuParticleSnapshotLayout.Lane(memory, 1)) < 2, "Without the mesh the particles start at the emitter.");
                 }
                 finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
             }
@@ -472,7 +472,7 @@ internal static partial class PointSetCompilationTests
                 var sparks = trail.Nodes.Single(node => node.Name == "Sparks").Id.ToByteArray(true);
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(trail));
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-                var memory = Marshal.AllocHGlobal(80);
+                var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
                 try
                 {
                     for (var step = 0; step <= 10; ++step) Check(advance(host, step * .1, step == 0 ? 0 : .1));
@@ -482,7 +482,7 @@ internal static partial class PointSetCompilationTests
                     for (uint index = 0; index < echoCount; ++index)
                     {
                         Check(particle(host, echo, index, memory));
-                        if (BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 16)) > .2) raised++;
+                        if (CpuParticleSnapshotLayout.Lane(memory, 1) > .2) raised++;
                     }
                     Require(sparkCount > 50 && echoCount > 50 && raised > echoCount * .8,
                         $"Echo emits from the Sparks particles ({raised} of {echoCount} Echo particles above the origin, {sparkCount} sparks).");
@@ -502,7 +502,7 @@ internal static partial class PointSetCompilationTests
             {
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(source));
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-                var memory = Marshal.AllocHGlobal(80);
+                var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
                 try
                 {
                     Check(advance(host, 0, 0));
@@ -536,7 +536,7 @@ internal static partial class PointSetCompilationTests
                         "The surface normal must produce outward particle velocity.");
                     return firstPosition!;
                     double[] Position() => Enumerable.Range(0, 3).Select(lane =>
-                        BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8 + lane * 8))).ToArray();
+                        CpuParticleSnapshotLayout.Lane(memory, lane)).ToArray();
                 }
                 finally { Marshal.FreeHGlobal(memory); Check(release(host)); }
             }

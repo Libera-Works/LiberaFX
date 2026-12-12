@@ -98,7 +98,7 @@ internal static partial class WorldFieldTests
             var leafHost = Host(leaf);
             var pebbleHost = Host(pebble);
             Check(createWorld(8, 2, out var world));
-            var memory = Marshal.AllocHGlobal(80);
+            var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
             try
             {
                 // The Pebble's Draw Matrix sits at x = 4: its particles (1,0,0) and (2,0,0) are at world x = 5 and 6.
@@ -133,7 +133,7 @@ internal static partial class WorldFieldTests
                     {
                         Check(particle(host, key, index, memory));
                         if (Marshal.ReadInt64(memory) != id) continue;
-                        return Enumerable.Range(0, 4).Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 32 + lane * 8))).ToArray();
+                        return Enumerable.Range(0, 4).Select(lane => CpuParticleSnapshotLayout.Lane(memory, 3 + lane)).ToArray();
                     }
                     throw new InvalidOperationException($"{system} particle {id} is not alive ({alive} alive).");
                 }

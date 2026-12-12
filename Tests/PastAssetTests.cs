@@ -402,7 +402,7 @@ internal static class PastAssetTests
             for (uint index = 0; index < count; index++)
             {
                 Check(Fn<ScopedAt>("libera_spawnable_host_scoped_cpu_particle_at")(host, containerId, instance, systemId, index, out var particle), "particle");
-                if (!particle.Position.All(double.IsFinite)) { nonFinite++; continue; }
+                if (!particle.Position.All(float.IsFinite)) { nonFinite++; continue; }
                 for (var lane = 0; lane < 3; lane++)
                 {
                     min[lane] = Math.Min(min[lane], particle.Position[lane]);
@@ -455,14 +455,15 @@ internal static class PastAssetTests
             public byte Kind, Width, Color, Reserved;
             [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] Values;
         }
-        // LiberaCpuParticleSnapshot: id, position[3], color[4], size[2].
+        // LiberaCpuParticleSnapshot: id, float position[3], color[4], size[2], reserved (48 bytes).
         [StructLayout(LayoutKind.Sequential, Pack = 8)]
         private struct Snapshot
         {
             public ulong Id;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Position;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4)] public double[] Color;
-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 2)] public double[] Size;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public float[] Position;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4)] public float[] Color;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 2)] public float[] Size;
+            public float Reserved;
         }
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceHost(ulong host, double time, double delta);

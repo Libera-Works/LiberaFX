@@ -79,7 +79,7 @@ internal static partial class WorldFieldTests
         Require(SpawnableGroupPackage.Compile(gpuSpinner).CpuPrograms.Length > 0, "The fixture's GPU particle reads Spin next to the CPU Spinner.");
 
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
-        var memory = Marshal.AllocHGlobal(80);
+        var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         try
         {
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
@@ -106,7 +106,7 @@ internal static partial class WorldFieldTests
                 {
                     Check(particle(host, key, index, memory));
                     if (Marshal.ReadInt64(memory) != id) continue;
-                    return Enumerable.Range(0, 4).Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 32 + lane * 8))).ToArray();
+                    return Enumerable.Range(0, 4).Select(lane => CpuParticleSnapshotLayout.Lane(memory, 3 + lane)).ToArray();
                 }
                 throw new InvalidOperationException($"{system} particle {id} is not alive ({alive} alive).");
             }
@@ -117,7 +117,7 @@ internal static partial class WorldFieldTests
                 return Enumerable.Range(0, (int)alive).Select(index =>
                 {
                     Check(particle(host, key, (uint)index, memory));
-                    double Lane(int lane) => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8 + lane * 8));
+                    double Lane(int lane) => CpuParticleSnapshotLayout.Lane(memory, lane);
                     return (Lane(0), Lane(1), Lane(2));
                 }).ToArray();
             }

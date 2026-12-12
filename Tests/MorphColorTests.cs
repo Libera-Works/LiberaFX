@@ -152,7 +152,7 @@ public static class MorphColorTests
         var id = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle").Id.ToByteArray(true);
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
         Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-        var memory = Marshal.AllocHGlobal(80);
+        var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         var time = 0.0;
         const double step = 1.0 / 60;
         void Run(double seconds) { for (var end = time + seconds - 1e-9; time < end;) { time += step; Check(advance(host, time, step)); } }
@@ -163,7 +163,7 @@ public static class MorphColorTests
             for (uint index = 0; index < alive; index++)
             {
                 Check(particle(host, id, index, memory));
-                double Lane(int offset) => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, offset));
+                double Lane(int offset) => CpuParticleSnapshotLayout.Lane(memory, (offset - 8) / 8);
                 Check(timing(host, new byte[16], 0, id, index, out var age, out _));
                 result.Add(([Lane(8), Lane(16), Lane(24)], [Lane(32), Lane(40), Lane(48), Lane(56)], age));
             }

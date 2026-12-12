@@ -63,7 +63,7 @@ internal static partial class WorldFieldTests
             Check(create(crystalBytes, (ulong)crystalBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var crystalHost));
             Check(create(auraBytes, (ulong)auraBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var auraHost));
             Check(createWorld(8, 2, out var world));
-            var memory = Marshal.AllocHGlobal(80);
+            var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
             try
             {
                 Check(setOwner(auraHost, [1, 0, 0, 3, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
@@ -86,7 +86,7 @@ internal static partial class WorldFieldTests
                     {
                         Check(particle(host, key, index, memory));
                         if (Marshal.ReadInt64(memory) != id) continue;
-                        return Enumerable.Range(0, 4).Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 32 + lane * 8))).ToArray();
+                        return Enumerable.Range(0, 4).Select(lane => CpuParticleSnapshotLayout.Lane(memory, 3 + lane)).ToArray();
                     }
                     throw new InvalidOperationException($"{system} particle {id} is not alive ({alive} alive).");
                 }
@@ -238,16 +238,16 @@ internal static partial class WorldFieldTests
             var read = Export<FieldRead>("libera_spawnable_host_cpu_field_read");
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-            var snapshots = Marshal.AllocHGlobal(80 * 512);
+            var snapshots = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size * 512);
             try
             {
                 (ulong Id, double X, double Y, double Z)[] Captured()
                 {
                     Check(read(host, new byte[16], 0, (uint)index, 0, snapshots, 512, out var written));
-                    return Enumerable.Range(0, (int)written).Select(i => ((ulong)Marshal.ReadInt64(snapshots, i * 80),
-                        BitConverter.Int64BitsToDouble(Marshal.ReadInt64(snapshots, i * 80 + 8)),
-                        BitConverter.Int64BitsToDouble(Marshal.ReadInt64(snapshots, i * 80 + 16)),
-                        BitConverter.Int64BitsToDouble(Marshal.ReadInt64(snapshots, i * 80 + 24)))).ToArray();
+                    return Enumerable.Range(0, (int)written).Select(i => ((ulong)Marshal.ReadInt64(snapshots, i * CpuParticleSnapshotLayout.Size),
+                        CpuParticleSnapshotLayout.Lane(snapshots + i * CpuParticleSnapshotLayout.Size, 0),
+                        CpuParticleSnapshotLayout.Lane(snapshots + i * CpuParticleSnapshotLayout.Size, 1),
+                        CpuParticleSnapshotLayout.Lane(snapshots + i * CpuParticleSnapshotLayout.Size, 2))).ToArray();
                 }
                 Check(advance(host, 0, 0));
                 Require(Captured().Length == 0, "Nothing is captured at the start: the debris spawns 5 away.");

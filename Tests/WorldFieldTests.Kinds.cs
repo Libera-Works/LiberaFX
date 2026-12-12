@@ -106,7 +106,7 @@ internal static partial class WorldFieldTests
         Action<nint, ulong>? prepare = null)
     {
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
-        var memory = Marshal.AllocHGlobal(80);
+        var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         try
         {
             T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
@@ -138,7 +138,7 @@ internal static partial class WorldFieldTests
                 {
                     Check(particle(host, key, index, memory));
                     seen[Marshal.ReadInt64(memory)] = Enumerable.Range(0, 4)
-                        .Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 32 + lane * 8))).ToArray();
+                        .Select(lane => CpuParticleSnapshotLayout.Lane(memory, 3 + lane)).ToArray();
                 }
                 return (seen[1], seen[2]);
             }

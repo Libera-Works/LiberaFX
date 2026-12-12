@@ -33,7 +33,7 @@ internal static partial class PointSetCompilationTests
         var uniform = Spawn(engine, stage => Pick(stage, "uniform", 1));
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(uniform));
         Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-        var memory = Marshal.AllocHGlobal(80);
+        var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         try
         {
             Require(curveSlots(host, null, 0, null, 0, out var size, out var slots) == 4 && slots == 1, "The host lists one spline slot.");
@@ -65,7 +65,7 @@ internal static partial class PointSetCompilationTests
 
         // A fresh host with the spline sent before the first step.
         Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out host));
-        memory = Marshal.AllocHGlobal(80);
+        memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         try
         {
             var knots = new float[8 * 16];
@@ -90,7 +90,7 @@ internal static partial class PointSetCompilationTests
         Require(PointSetTable.Extract(external).Sets.Single().PointSlot == "Hits", "External Points read their slot.");
         bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(external));
         Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out host));
-        memory = Marshal.AllocHGlobal(80);
+        memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         try
         {
             Require(pointSlots(host, null, 0, out var size, out var slots) == 4 && slots == 1, "The host lists the Hits slot.");
@@ -141,8 +141,8 @@ internal static partial class PointSetCompilationTests
         for (uint index = 0; index < alive; ++index)
         {
             Check(particle(host, id, index, memory));
-            points[index] = new(BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8)),
-                BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 16)), BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 24)));
+            points[index] = new(CpuParticleSnapshotLayout.Lane(memory, 0),
+                CpuParticleSnapshotLayout.Lane(memory, 1), CpuParticleSnapshotLayout.Lane(memory, 2));
         }
         return points;
     }

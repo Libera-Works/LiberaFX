@@ -26,9 +26,10 @@ internal static partial class CameraWeatherTests
     private struct Snapshot
     {
         public ulong Id;
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Position;
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4)] public double[] Color;
-        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 2)] public double[] Size;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public float[] Position;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4)] public float[] Color;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 2)] public float[] Size;
+        public float Reserved;
     }
 
     public static void Run()
@@ -211,7 +212,7 @@ internal static partial class CameraWeatherTests
         for (uint index = 0; index < count; index++)
         {
             Require(native.At(host, container, 0, id, index, out var particle) == 0, "particle");
-            result[index] = particle.Position;
+            result[index] = Array.ConvertAll(particle.Position, value => (double)value);
         }
         return result;
     }

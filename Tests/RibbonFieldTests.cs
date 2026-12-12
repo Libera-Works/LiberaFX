@@ -32,7 +32,7 @@ internal static class RibbonFieldTests
             var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-            var memory = Marshal.AllocHGlobal(80);
+            var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
             try
             {
                 Check(advance(host, 0, 0));
@@ -45,7 +45,7 @@ internal static class RibbonFieldTests
                 {
                     Check(particle(host, sparks, index, memory));
                     var id = Marshal.ReadInt64(memory);
-                    double Lane(int lane) => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 32 + lane * 8));
+                    double Lane(int lane) => CpuParticleSnapshotLayout.Lane(memory, 3 + lane);
                     var (influence, inside, distance, along) = (Lane(0), Lane(1), Lane(2), Lane(3));
                     if (id == 1)
                     {
@@ -69,7 +69,7 @@ internal static class RibbonFieldTests
             var tangentGraph = Create(tangent: true);
             var tangentBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(tangentGraph));
             Check(create(tangentBytes, (ulong)tangentBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var tangentHost));
-            var tangentMemory = Marshal.AllocHGlobal(80);
+            var tangentMemory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
             try
             {
                 Check(advance(tangentHost, 0, 0));
@@ -81,7 +81,7 @@ internal static class RibbonFieldTests
                 {
                     Check(particle(tangentHost, key, index, tangentMemory));
                     if (Marshal.ReadInt64(tangentMemory) != 1) continue;
-                    double Lane(int lane) => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(tangentMemory, 32 + lane * 8));
+                    double Lane(int lane) => CpuParticleSnapshotLayout.Lane(tangentMemory, 3 + lane);
                     var unit = 1 / Math.Sqrt(3);
                     // #144: the VM computes in binary32.
                     Require(Math.Abs(Lane(0) - unit) < 1e-6 && Math.Abs(Lane(1) - unit) < 1e-6 && Math.Abs(Lane(2) - unit) < 1e-6,
@@ -111,7 +111,7 @@ internal static class RibbonFieldTests
             var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
             var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
             Check(Export<CreateHost>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-            var memory = Marshal.AllocHGlobal(80);
+            var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
             try
             {
                 for (var frame = 0; frame <= 60; ++frame) Check(advance(host, frame / 60d, frame == 0 ? 0 : 1 / 60d));
@@ -121,7 +121,7 @@ internal static class RibbonFieldTests
                 for (uint index = 0; index < alive; ++index)
                 {
                     Check(particle(host, sparks, index, memory));
-                    double Read(int offset) => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, offset));
+                    double Read(int offset) => CpuParticleSnapshotLayout.Lane(memory, (offset - 8) / 8);
                     var (x, z, alpha) = (Read(8), Read(24), Read(56));
                     var fromStream = Math.Sqrt(x * x + z * z);
                     if (fromStream < .2) near = Math.Max(near, alpha);

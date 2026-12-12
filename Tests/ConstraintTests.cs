@@ -181,7 +181,7 @@ public static class ConstraintTests
             var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
             var id = SystemId(graph);
             Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host), "create");
-            var memory = Marshal.AllocHGlobal(80);
+            var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
             var result = new List<Dictionary<ulong, double[]>>();
             try
             {
@@ -195,7 +195,7 @@ public static class ConstraintTests
                     {
                         Check(particle(host, id, index, memory));
                         positions[(ulong)Marshal.ReadInt64(memory)] = Enumerable.Range(0, 3)
-                            .Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8 + lane * 8))).ToArray();
+                            .Select(lane => CpuParticleSnapshotLayout.Lane(memory, lane)).ToArray();
                     }
                     result.Add(positions);
                 }

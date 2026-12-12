@@ -56,8 +56,6 @@ internal static class ParticleBenchmarkFixtures
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph, options: referenceOptions)));
             File.WriteAllBytes(Path.Combine(directory, "CpuFountain-aot-" + count + ".lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
-            File.WriteAllBytes(Path.Combine(directory, "CpuFountain-binary-" + count + ".lfxp"),
-                CpuParticleBinaryOptimizer.OptimizePackage(File.ReadAllBytes(Path.Combine(directory, "CpuFountain-" + count + ".lfxp"))));
             if (count is 1000 or 10000)
                 File.WriteAllBytes(Path.Combine(directory, "CpuMatrix-" + count + ".lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MatrixVariant(graph), options: referenceOptions)));
@@ -109,8 +107,6 @@ internal static class ParticleBenchmarkFixtures
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(shortLived, options: referenceOptions)));
                 File.WriteAllBytes(Path.Combine(directory, "CpuFountain-aot-retirement.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(shortLived)));
-                File.WriteAllBytes(Path.Combine(directory, "CpuFountain-binary-retirement.lfxp"),
-                    CpuParticleBinaryOptimizer.OptimizePackage(File.ReadAllBytes(Path.Combine(directory, "CpuFountain-retirement.lfxp"))));
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-math.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(MathVariant(graph), options: referenceOptions)));
                 File.WriteAllBytes(Path.Combine(directory, "CpuBatch-divide-zero.lfxp"),
@@ -122,6 +118,8 @@ internal static class ParticleBenchmarkFixtures
                         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(BirthVariant(graph, mode), options: referenceOptions)));
             }
         }
+        // The shipped CpuFountain sample (the engine comparison packages): the batch ctest compares it too (#144 stage 4).
+        EngineComparisonFixtures.Write(Path.Combine(directory, "comparison"));
     }
 
     private static GraphSnapshot BirthVariant(GraphSnapshot graph, string mode)
@@ -163,7 +161,8 @@ internal static class ParticleBenchmarkFixtures
                     { Parameters = [new("value", "float", JsonSerializer.SerializeToElement(0d))] }).ToList();
                 else Add("Divide", ("a", "float", 1d), ("b", "float", 0d));
             }
-            if (spawn && mode == "unsupported") Add("Sin", ("value", "float", .3));
+            // Nearby Particles reads the start-of-step neighbour index, which the batch plan does not cover (#144 stage 4).
+            if (spawn && mode == "unsupported") Add("CpuParticleNeighborScalar", ("radius", "float", .5));
             return stage with { ChildGraph = stage.ChildGraph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() } };
         }
         system = system with { ChildGraph = system.ChildGraph! with

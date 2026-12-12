@@ -53,7 +53,7 @@ internal static partial class PointSetCompilationTests
         {
             var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
             Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-            var memory = Marshal.AllocHGlobal(80);
+            var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
             try
             {
                 foreach (var (time, delta) in steps) Check(advance(host, time, delta));
@@ -64,9 +64,9 @@ internal static partial class PointSetCompilationTests
                 {
                     Check(particle(host, id, index, memory));
                     sparks[index] = new((ulong)Marshal.ReadInt64(memory, 0),
-                        BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8)),
-                        BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 16)),
-                        BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 24)));
+                        CpuParticleSnapshotLayout.Lane(memory, 0),
+                        CpuParticleSnapshotLayout.Lane(memory, 1),
+                        CpuParticleSnapshotLayout.Lane(memory, 2));
                 }
                 return sparks;
             }

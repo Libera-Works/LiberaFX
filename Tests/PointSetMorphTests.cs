@@ -52,7 +52,7 @@ internal static class PointSetMorphTests
             {
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(source));
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-                var memory = Marshal.AllocHGlobal(80);
+                var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
                 try
                 {
                     Check(advance(host, 0, 0));
@@ -65,7 +65,7 @@ internal static class PointSetMorphTests
                     {
                         Check(particle(host, id, index, memory));
                         result.Add(((ulong)Marshal.ReadInt64(memory, 0),
-                            Enumerable.Range(0, 3).Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 8 + lane * 8))).ToArray()));
+                            Enumerable.Range(0, 3).Select(lane => CpuParticleSnapshotLayout.Lane(memory, lane)).ToArray()));
                     }
                     return result;
                 }

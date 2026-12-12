@@ -48,7 +48,7 @@ internal static partial class PointSetCompilationTests
         var system = graph.Nodes.Single(node => node.Kind.Value == "CpuParticle");
         var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
         Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
-        var memory = Marshal.AllocHGlobal(80);
+        var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
         try
         {
             for (var step = 1; step <= 4; step++) Check(advance(host, step * .1, .1));
@@ -59,7 +59,7 @@ internal static partial class PointSetCompilationTests
             for (uint index = 0; index < alive; ++index)
             {
                 Check(particle(host, id, index, memory));
-                var c = Enumerable.Range(0, 4).Select(lane => BitConverter.Int64BitsToDouble(Marshal.ReadInt64(memory, 32 + lane * 8))).ToArray();
+                var c = Enumerable.Range(0, 4).Select(lane => CpuParticleSnapshotLayout.Lane(memory, 3 + lane)).ToArray();
                 Require(Math.Abs(c[0] - c[1]) < 1e-5 && Math.Abs(c[2] - 1) < 1e-5, $"Particle {index} has its point's colour ({string.Join(", ", c)}).");
                 red += c[0];
             }

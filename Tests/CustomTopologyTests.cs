@@ -124,7 +124,7 @@ public static partial class TopologyLayerTests
     private struct Snapshot
     {
         public ulong id;
-        public double x, y, z, r, g, b, a, width, height;
+        public float x, y, z, r, g, b, a, width, height, reserved; // LiberaCpuParticleSnapshot (48 bytes)
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -154,7 +154,7 @@ public static partial class TopologyLayerTests
         var destroy = Export<Destroy>("libera_ribbon_topology_destroy");
         // Four points on a line, one unit apart, born in order.
         var points = Enumerable.Range(0, 4).Select(index => new Snapshot
-            { id = (ulong)(index + 1), x = index, r = 1, g = 1, b = 1, a = 1, width = 0.1, height = 0.1 }).ToArray();
+            { id = (ulong)(index + 1), x = index, r = 1, g = 1, b = 1, a = 1, width = 0.1f, height = 0.1f }).ToArray();
         // Segments drawn: each 2-point strip is 4 vertices.
         int Segments(GraphSnapshot? rule)
         {
