@@ -18,6 +18,7 @@
   "Procedural.ProceduralMaterial": "Procedural Material",
   "Procedural.Flow": "Flow",
   "Procedural.Edit": "Edit procedural flow",
+  "Procedural.Name": "Name",
   "Procedural.Hint": "Double-click a producer to edit its ordered flow. Connect its output to Model Draw. Continuous stage values also accept numeric graph connections.",
   "Procedural.Invalid": "Cannot apply this change.",
   "Procedural.Shape": "Shape",

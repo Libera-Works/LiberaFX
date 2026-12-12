@@ -154,13 +154,25 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         return string.IsNullOrEmpty(opDesc) ? inputs : $"{inputs} · {opDesc}";
     }
 
+    private string StageLabel(int index, string kindKey, string? customName) =>
+        $"{index + 1}. {(string.IsNullOrWhiteSpace(customName) ? T(kindKey) : customName.Trim())}";
+
     private IReadOnlyList<string> StageBadges(ProceduralRecipe r, int index)
     {
-        if (!Model || index < 0) return [];
-        var flags = r.Modifiers[index].Flags;
-        var list = new List<string>(2);
-        if ((flags & 1) == 0) list.Add(T("DisabledTag"));
-        if ((flags & 16) != 0) list.Add(T("AnimatedTag"));
+        if (index < 0) return [];
+        var list = new List<string>(3);
+        if (Model)
+        {
+            var m = r.Modifiers[index];
+            if (!string.IsNullOrWhiteSpace(m.Name)) list.Add(T("Modifier." + ProceduralResourceSchema.ModifierNames[m.Kind]));
+            if ((m.Flags & 1) == 0) list.Add(T("DisabledTag"));
+            if ((m.Flags & 16) != 0) list.Add(T("AnimatedTag"));
+        }
+        else
+        {
+            var op = r.Operations[index];
+            if (!string.IsNullOrWhiteSpace(op.Name)) list.Add(T("Pixel." + ProceduralResourceSchema.PixelNames[op.Kind]));
+        }
         return list;
     }
 
@@ -507,6 +519,33 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         row.Children.Add(box);
         parent.Children.Add(row);
     }
+    private void TextField(Panel parent, string label, string? value, string placeholder, Action<string> set)
+    {
+        var committed = value ?? "";
+        var box = new TextBox
+        {
+            Text = committed,
+            PlaceholderText = placeholder,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            MinHeight = 26,
+            Height = 26
+        };
+        void Commit()
+        {
+            if (_refreshing || !IsVisible) return;
+            var next = (box.Text ?? "").Trim();
+            if (next == committed) return;
+            committed = next;
+            set(next);
+        }
+        box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { Commit(); e.Handled = true; } };
+        box.LostFocus += (_, _) => Commit();
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("120,*"), ColumnSpacing = 8 };
+        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis });
+        Grid.SetColumn(box, 1);
+        row.Children.Add(box);
+        parent.Children.Add(row);
+    }
     private void Refresh(bool restoreFocus = false)
     {
         if (_refreshing || !IsVisible) return;
@@ -606,7 +645,9 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 var slot = index;
                 var names = Model ? ProceduralResourceSchema.ModifierNames : ProceduralResourceSchema.PixelNames;
                 var kind = Model ? r.Modifiers[index].Kind : (int)r.Operations[index].Kind;
-                var title = $"{index + 1}. {T((Model ? "Modifier." : "Pixel.") + names[kind])}";
+                var kindKey = (Model ? "Modifier." : "Pixel.") + names[kind];
+                var customName = Model ? r.Modifiers[index].Name : r.Operations[index].Name;
+                var title = StageLabel(index, kindKey, customName);
                 var stageId = Model ? r.Modifiers[index].Id : r.Operations[index].Id;
                 Card(title, index, stageId, StageSummary(r, index), StageBadges(r, index));
                 if (_selected != index) continue;
@@ -619,6 +660,12 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     descBlock.Bind(TextBlock.ForegroundProperty, descBlock.GetResourceObservable("EffectMutedForegroundBrush"));
                     stage.Children.Add(descBlock);
                 }
+                TextField(stage, T("Name"), customName, T(kindKey), next =>
+                {
+                    var normalized = string.IsNullOrWhiteSpace(next) ? null : next;
+                    if (Model) Modify(slot, x => x with { Name = normalized });
+                    else Pixel(slot, x => x with { Name = normalized });
+                });
                 if (Model)
                 {
                     var m = r.Modifiers[index];
@@ -635,7 +682,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 {
                     var op = r.Operations[index];
                     var sources = new[] { T("Pixel.UV") }.Concat(r.Operations.Take(slot).Select((source, i) =>
-                        $"{i + 1}. {T("Pixel." + ProceduralResourceSchema.PixelNames[source.Kind])}")).ToArray();
+                        StageLabel(i, "Pixel." + ProceduralResourceSchema.PixelNames[source.Kind], source.Name))).ToArray();
                     for (var c = 0; c < ProceduralResourceSchema.PixelInputCount(op.Kind); ++c)
                     {
                         var component = c;
@@ -677,7 +724,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             if (_selected == -2)
             {
                 _inspector.Children.Add(new TextBlock { Text = T("Result"), FontSize = 17 });
-                if (!Model) Choice(_inspector, "Output", r.Operations.Select((op, i) => $"{i + 1}. {T("Pixel." + ProceduralResourceSchema.PixelNames[op.Kind])}"),
+                if (!Model) Choice(_inspector, "Output", r.Operations.Select((op, i) => StageLabel(i, "Pixel." + ProceduralResourceSchema.PixelNames[op.Kind], op.Name)),
                     (int)r.OutputRegister - 1, v => Save(Recipe with { OutputRegister = (uint)v + 1 }));
                 if (!Model && ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial") OutputChannelsEditor(r);
                 _inspector.Children.Add(new TextBlock { Text = T("Hint"), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
@@ -702,7 +749,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         if (r.OutputChannels is not { } channels) return;
         _inspector.Children.Add(new TextBlock { Text = T("OutputChannels.Help"), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
         var sources = new[] { T("OutputChannel.Constant") }.Concat(r.Operations.Select((op, i) =>
-            $"{i + 1}. {T("Pixel." + ProceduralResourceSchema.PixelNames[op.Kind])}")).ToArray();
+            StageLabel(i, "Pixel." + ProceduralResourceSchema.PixelNames[op.Kind], op.Name))).ToArray();
         for (var c = 0; c < 4; ++c)
         {
             var lane = c;

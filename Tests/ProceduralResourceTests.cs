@@ -110,6 +110,12 @@ internal static class ProceduralResourceTests
             Require(graph.History.Undo(), "Editing W must support Undo.");
             Require(ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters).Operations[^1].Values[1] == 5,
                 "Undo must restore W's previous source.");
+            var editedRecipe = ProceduralResourceSchema.Read(graph.GetNode(material.Id).BaseDefinition, graph.GetNode(material.Id).Parameters);
+            var renamedOps = (ProceduralPixelOperation[])editedRecipe.Operations.Clone();
+            renamedOps[0] = renamedOps[0] with { Name = "Base UV" };
+            graph.ApplyProceduralRecipe(graph.GetNode(material.Id), editedRecipe with { Operations = renamedOps });
+            Require(graph.GetNode(material.Id).Definition.InputPorts!.Any(p => p.GroupHeader == "1. Base UV"),
+                "Custom stage name must appear on node pin GroupHeader.");
         }
         finally { workspace.CloseWorkspace(); window.Close(); }
     }

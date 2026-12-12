@@ -6,6 +6,8 @@ namespace LiberaFx.Models.Graph;
 public sealed record ProceduralModifier
 {
     public Guid Id { get; init; } = Guid.NewGuid();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
     public int Kind { get; init; }
     public int Axis { get; init; } = 1;
     public uint Flags { get; init; } = 1;
@@ -17,6 +19,8 @@ public sealed record ProceduralModifier
 public sealed record ProceduralPixelOperation
 {
     public Guid Id { get; init; } = Guid.NewGuid();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
     public uint Kind { get; init; }
     public uint InputA { get; init; }
     public uint InputB { get; init; }
@@ -539,12 +543,16 @@ public static class ProceduralResourceSchema
             }
         }
         foreach (var (modifier, index) in recipe.Modifiers.Select((m, i) => (m, i)))
-            Add(modifier.Id, modifier.Values, $"{index + 1}. {ModifierNames[modifier.Kind]}",
+        {
+            var label = string.IsNullOrWhiteSpace(modifier.Name) ? ModifierNames[modifier.Kind] : modifier.Name.Trim();
+            Add(modifier.Id, modifier.Values, $"{index + 1}. {label}",
                 j => ModelParameterName((int)modifier.Kind, j), (modifier.Flags & 2) != 0 ? 4 : 3);
+        }
         foreach (var (op, index) in recipe.Operations.Select((op, i) => (op, i)))
         {
             if (SamplesTexture(op.Kind)) continue;
-            Add(op.Id, op.Values, $"{index + 1}. {PixelNames[op.Kind]}",
+            var label = string.IsNullOrWhiteSpace(op.Name) ? PixelNames[op.Kind] : op.Name.Trim();
+            Add(op.Id, op.Values, $"{index + 1}. {label}",
                 j => PixelParameterName((int)op.Kind, j), 3);
         }
         return definition with { InputPorts = ports, Parameters = values };

@@ -18,6 +18,7 @@
   "Procedural.ProceduralMaterial": "プロシージャルマテリアル",
   "Procedural.Flow": "フロー",
   "Procedural.Edit": "プロシージャルフローの編集",
+  "Procedural.Name": "名前",
   "Procedural.Hint": "処理は上から順に適用します。出力を Model Draw に接続してください。各処理の数値にはグラフから接続できます。",
   "Procedural.Invalid": "この変更を適用できません。",
   "Procedural.Shape": "基本形状",
