@@ -118,9 +118,9 @@ namespace LiberaFx.Unity
             if (count > 1000000)
                 throw new InvalidOperationException("CPU particle count exceeds the native system capacity limit.");
             var total = (int)count;
-            // Effect world is the host world under the coordinate basis; an unconnected Draw Matrix is identity
+            // Effect world is the host world under the coordinate basis, relative to O (#144 stage 5); an unconnected Draw Matrix is identity
             // (the owner's transform is applied only when the graph wires Owner Matrix).
-            var effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
+            var effectToWorld = host.EffectToHostMatrix();
             var drawMatrix = definition.drawRows != null
                 ? LiberaFxRenderScope.ReadDrawTransform(host, containerId == null, containerId, instanceId, definition.drawRows)
                 : Matrix4x4.identity;

@@ -151,9 +151,11 @@ namespace LiberaFx.Unity
                         return Native.libera_spawnable_host_set_game_property(Alive, pointer, lanes, (uint)values.Length);
                 }
 
+                // #144 stage 5: the owner's world transform, a 3x4 (12 lanes) or a 4x4 (16; row 3 ignored), host
+                // coordinates in double. The first one before the start fixes the instance origin O.
                 public NativeResult SetOwnerMatrix(double[] values)
                 {
-                    if (values == null || values.Length != 16) return NativeResult.InvalidArgument;
+                    if (values == null || (values.Length != 12 && values.Length != 16)) return NativeResult.InvalidArgument;
                     fixed (double* lanes = values)
                         return Native.libera_spawnable_host_set_owner_matrix(Alive, lanes);
                 }
@@ -165,7 +167,7 @@ namespace LiberaFx.Unity
                 public NativeResult SetCoordinateBasis(CoordinateBasis basis)
                 {
                     var result = Native.libera_spawnable_host_set_coordinate_basis(Alive, ref basis);
-                    if (result == NativeResult.Ok) CoordinateBasis = basis;
+                    if (result == NativeResult.Ok) { CoordinateBasis = basis; InvalidateOrigin(); }
                     return result;
                 }
                 public NativeResult SetTimeScale(double ratio) => Native.libera_spawnable_host_set_time_scale(Alive, ratio);

@@ -652,6 +652,18 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
+      },
+      "timeoutSeconds": 600,
+      "$comment": "#144 stage 5: the Engine Mesh effect at O = 0 and O = 1e6 gives the same particle bits; host.EffectToHostMatrix() places the far ones next to their owner. Writes large-world-verification.txt."
+    },
+    "LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism": {
+      "env": {},
+      "timeoutSeconds": 300,
+      "$comment": "#144: libera_math_determinism_check against the golden bits. Writes math-determinism-verification.txt."
+    },
     "LiberaFx.Unity.Editor.LiberaPointSetEngineSplineVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"

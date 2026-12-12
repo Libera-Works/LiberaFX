@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
                     throw new InvalidOperationException("Cannot read the World Fields of a Fluid 3D: " + fields + ".");
                 foreach (var volume in volumePrograms) volume.SetWorldFieldData(worldFieldWords, fieldWords);
             }
-            var effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
+            var effectToWorld = host.EffectToHostMatrix();
             var shown = owner && owner.gameObject.activeInHierarchy;
             foreach (var volume in volumePrograms)
                 volume.UpdateTransform(effectToWorld * ReadDrawTransform(host, rootScope, containerId, instanceId, volume.DrawRows),

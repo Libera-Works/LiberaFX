@@ -81,6 +81,14 @@ namespace LiberaFx.Unity
             if (!visible) { owned.SetActive(false); return; }
             if (matrix.m30 != 0 || matrix.m31 != 0 || matrix.m32 != 0 || matrix.m33 != 1)
                 throw new InvalidOperationException("Debug draw world Matrix must be affine.");
+            // #144 stage 5: effect values are relative to the instance origin O; O is added back in double.
+            var origin = new double[3];
+            if (host.GetHostOrigin(origin, out _) == NativeResult.Ok)
+            {
+                matrix.m03 = (float)(matrix.m03 + origin[0]);
+                matrix.m13 = (float)(matrix.m13 + origin[1]);
+                matrix.m23 = (float)(matrix.m23 + origin[2]);
+            }
             var x = (Vector3)matrix.GetColumn(0);
             var y = (Vector3)matrix.GetColumn(1);
             var z = (Vector3)matrix.GetColumn(2);

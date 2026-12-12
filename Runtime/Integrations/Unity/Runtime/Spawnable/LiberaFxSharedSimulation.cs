@@ -230,6 +230,25 @@ namespace LiberaFx.Unity
             result = found;
             return status == NativeResult.Ok;
         }
+        // #144 stage 5: the World Field origin F (Unity world, double). Effects exchange Field data relative to F; unset,
+        // it is the first effect's origin at the first advance. Moving it clears the lingering wind.
+        internal static bool SetFieldOrigin(double x, double y, double z)
+        {
+            var owner = Ensure();
+            if (owner.world == 0) return false;
+            double* p = stackalloc double[3];
+            p[0] = x; p[1] = y; p[2] = z;
+            return NativeOrigin.libera_effect_world_set_field_origin(owner.world, p, ref owner.basis) == NativeResult.Ok;
+        }
+        internal static bool GetFieldOrigin(out Vector3 position)
+        {
+            position = default;
+            if (!instance || instance.world == 0) return false;
+            double* p = stackalloc double[3];
+            if (NativeOrigin.libera_effect_world_get_field_origin(instance.world, ref instance.basis, p) != NativeResult.Ok) return false;
+            position = new Vector3((float)p[0], (float)p[1], (float)p[2]);
+            return true;
+        }
         private void OnDestroy()
         {
             if (world != 0) { PreparedNative.libera_effect_world_release(world); world = 0; }

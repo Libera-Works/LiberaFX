@@ -293,8 +293,8 @@ namespace LiberaFx.Unity
                 }
             }
             // Ribbon points are in effect world; effect world is the host world under the coordinate
-            // basis, never the owner's transform (an unconnected Draw Matrix is identity).
-            var effectToWorld = host.CoordinateBasis.EffectToHostMatrix();
+            // basis, relative to O (#144 stage 5), never the owner's rotation (an unconnected Draw Matrix is identity).
+            var effectToWorld = host.EffectToHostMatrix();
             // #128: a scope in another Render View faces the camera that draws that view.
             var viewCamera = LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, definition.camera);
             var determinant = effectToWorld.determinant;
@@ -311,7 +311,8 @@ namespace LiberaFx.Unity
             if (viewCamera && invertible)
             {
                 var inverse = effectToWorld.inverse;
-                var position = inverse.MultiplyPoint3x4(viewCamera.transform.position);
+                // #144 stage 5: relative to O first (exact for nearby floats), then the basis.
+                var position = inverse.MultiplyVector(viewCamera.transform.position - (Vector3)effectToWorld.GetColumn(3));
                 var back = inverse.MultiplyVector(-viewCamera.transform.forward).normalized;
                 if (definition.description.facing == 1 && !(back.sqrMagnitude > 0.5f))
                     throw new InvalidOperationException("Ribbon camera direction is invalid.");

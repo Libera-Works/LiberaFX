@@ -55,10 +55,11 @@ namespace LiberaFx.Unity
         // Effect world to Unity world when no host is attached (the coordinate basis given at creation).
         private Matrix4x4 creationEffectToHost = Matrix4x4.identity;
 
-        // Effect world is the host world under the coordinate basis; the owner's transform is never applied
-        // implicitly (an unconnected Emitter or Draw Matrix is identity, also in Spawnable scopes).
+        // Effect world is the host world under the coordinate basis, relative to the instance origin O (#144 stage 5:
+        // host.EffectToHostMatrix() = basis x Translate(O)); the owner's rotation and scale are never applied implicitly
+        // (an unconnected Emitter or Draw Matrix is identity at O, also in Spawnable scopes).
         private Matrix4x4 EffectToHost(NativeInstance.NativeSpawnableHostBase host) =>
-            host != null ? host.CoordinateBasis.EffectToHostMatrix() : creationEffectToHost;
+            host != null ? host.EffectToHostMatrix() : creationEffectToHost;
         private double previousLocalTime;
         // Local seconds of the current frame during which GPU emitters may still
         // create particles (host scopeEmissionEnd). Zero after Life Time/end.
@@ -409,13 +410,13 @@ namespace LiberaFx.Unity
                     }
                 }
             }
-            // Domain to world: the coordinate basis times the Draw Matrix (identity when unconnected). A scope
+            // Domain to world: the coordinate basis and O times the Draw Matrix (identity when unconnected). A scope
             // without a host (standalone fluid checks) keeps the fluid at the host world origin.
             if (host != null)
                 foreach (var fluid in fluidPrograms)
-                    fluid.UpdateTransform(host.CoordinateBasis.EffectToHostMatrix() *
+                    fluid.UpdateTransform(host.EffectToHostMatrix() *
                         ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows),
-                        host.CoordinateBasis.EffectToHostMatrix());
+                        host.EffectToHostMatrix());
             previousLocalTime = localTime;
         }
 

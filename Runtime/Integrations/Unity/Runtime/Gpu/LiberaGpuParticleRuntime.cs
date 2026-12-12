@@ -651,8 +651,13 @@ namespace LiberaFx.Unity
         internal static Matrix4x4 RenderView(Camera camera, Matrix4x4 effectWorldToWorld)
         {
             if (!camera) return Matrix4x4.identity;
-            var cameraToWorld = Matrix4x4.TRS(camera.transform.position, camera.transform.rotation, Vector3.one);
-            var view = effectWorldToWorld.inverse * cameraToWorld;
+            // #144 stage 5: effect world is relative to the origin O (the translation): subtract it from the camera
+            // first (two nearby floats subtract exactly), so a far effect does not lose its camera to cancellation.
+            var origin = (Vector3)effectWorldToWorld.GetColumn(3);
+            var linear = effectWorldToWorld;
+            linear.SetColumn(3, new Vector4(0, 0, 0, 1));
+            var cameraToWorld = Matrix4x4.TRS(camera.transform.position - origin, camera.transform.rotation, Vector3.one);
+            var view = linear.inverse * cameraToWorld;
             for (var column = 0; column < 3; ++column)
             {
                 var axis = (Vector3)view.GetColumn(column);
