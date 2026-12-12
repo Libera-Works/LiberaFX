@@ -26,6 +26,8 @@ CPU パーティクルの **生成（Spawn）** グラフで、**Particle Stage 
 
 **更新（Update）** では **Particle Stage Input → Target / Target Color / Home / Source Color** で覚えた値を読み出し、自由に計算に使えます。
 
+<a id="spring-back-home"></a>
+
 ## バネで Home に戻す
 
 更新に **Spring** を置き、**Acceleration** を **Integrate Motion → Acceleration** につなぎます（重力や World Field・Local Field の力と合わせるなら、先に **Add** で足します）。**Target** に何もつながないと、**Goal** で選んだ覚えた目標（既定は Home、または Target）へ引きます。別の点へ引くなら **Target** につなぎます。
