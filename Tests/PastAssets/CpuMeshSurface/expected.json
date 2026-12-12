@@ -109,13 +109,28 @@
       },
       {
         "time": 3,
-        "rootFinished": true,
+        "rootFinished": false,
         "instances": [],
         "particles": [
           {
             "scope": "root",
             "system": "Radial burst",
-            "count": 0
+            "count": 256,
+            "min": [
+              -9.935,
+              -16.6156,
+              -9.926
+            ],
+            "max": [
+              9.8009,
+              3.1996,
+              9.9284
+            ],
+            "mean": [
+              0.1626,
+              -6.1079,
+              0.2771
+            ]
           }
         ]
       }

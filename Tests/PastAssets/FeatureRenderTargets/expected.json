@@ -89,10 +89,10 @@
           {
             "scope": "root",
             "system": "Distortion sprites",
-            "count": 45,
+            "count": 46,
             "min": [
               0,
-              -7.0044,
+              -7.4089,
               0
             ],
             "max": [
@@ -102,7 +102,7 @@
             ],
             "mean": [
               0,
-              -1.7837,
+              -1.9059,
               0
             ]
           }
@@ -116,10 +116,10 @@
           {
             "scope": "root",
             "system": "Distortion sprites",
-            "count": 45,
+            "count": 46,
             "min": [
               0,
-              -7.0044,
+              -7.4089,
               0
             ],
             "max": [
@@ -129,7 +129,7 @@
             ],
             "mean": [
               0,
-              -1.7837,
+              -1.9059,
               0
             ]
           }
