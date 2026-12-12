@@ -1,15 +1,68 @@
 ---
 name: liberafx-issue-delivery
-description: Triage and deliver LIBERA FX GitHub issues or batches, track dependencies, define acceptance criteria, and decide whether an issue is ready to close.
+description: Work a LIBERA FX GitHub issue (or a batch) from reading it to closing it, calling the other repository skills at each step so nothing is missed — requirements, design decisions, implementation, leftovers, docs, tests, CI, landing and the closing comment. Use whenever asked to work on, continue, finish, triage or close an issue.
 ---
 
 # LIBERA FX issue delivery
 
-1. Read the issue and relevant comments and linked work before coding. Turn each agreed requirement into an observable outcome, and separate explicitly deferred scope from unresolved blockers. Reconcile the issue with the current implementation; a merged commit or closed label is not evidence that every requirement works.
-2. For batches, track each issue and its actual prerequisites in session todos. Identify shared contracts and files (CMake, test runners, graph mappings, and localization dictionaries) before parallel edits. Give each shared file one owner; integrate dependent changes in order rather than running competing builds against the same intermediates.
-3. Keep acceptance evidence per issue: what changed, what was checked, and what is pending. Build-only means build-only: do not infer permission to run tests or launch the editor or engine. Distinguish source review, build, automated behavior, and observed editor or engine behavior. Use `liberafx-engine-acceptance` when an engine-side result is material.
-4. Report partial delivery against each unmet criterion, with the missing prerequisite or evidence. Do not silently simplify the feature or substitute a successful build for UI, persistence, runtime, or engine acceptance.
-5. Treat commit, push, Issue close, and Project status changes separately; follow the user's authorization or the agreed workflow for each. Avoid auto-closing keywords while required work remains. When authorized, record the exact commit or run and concise evidence, then confirm the Issue and any requested Project update independently.
-6. Cadence: write → commit → write → commit → … → test once → push. Before each commit only check that the code compiles; run the impacted test suites (and engine checks) once before the push, fix failures in new commits, then push. Do not test after every commit.
-7. Integrate worker-agent branches (`worktree-agent-*` and similar) by rebasing them onto `main` and fast-forwarding (`git rebase main`, then `git merge --ff-only <branch>` on `main`); never create merge commits. Delete the branch and remove its worktree (`git worktree remove`, `git branch -d`) as soon as it is on `main`. Briefing, conflict and post-merge details: `liberafx-agent-integration`.
-8. Design conversations with the user belong in the issue. Post each proposal or decision as a Japanese comment: the trigger, the proposal, why, and new "決めること" checkboxes. When a later message changes the design, post a short superseding comment rather than editing the old one. Keep future and vision issues (post-RC) out of the active loop.
+This is the top-level procedure for an issue. Each phase names the skill that
+holds the details; read it at that phase. Do not skip a phase because the
+change looks small — skipped phases are where leftovers come from.
+
+## Phase 1 — Read and plan
+
+1. Read the issue, every comment and linked work (`gh issue view <n> --comments`). Reconcile it with the current code: a merged commit or a closed label is not evidence that a requirement works.
+2. Turn each agreed requirement into an observable outcome (a checkbox). Separate deferred scope from blockers.
+3. Open design questions belong in the issue: post a Japanese comment with the trigger, the proposal, why, and "決めること" checkboxes. A later change of mind gets a short superseding comment, not an edit. Do not start code that depends on an undecided point.
+4. Decide who does what. If part of it goes to another AI or worker, follow `liberafx-parallel-work` (reserved areas, branch rules, handover note). For batches, track each issue and its prerequisites in session todos and give every shared file (CMake, test runners, graph mappings, localization dictionaries) one owner.
+
+## Phase 2 — Implement
+
+Read the skill for the area before editing:
+
+| Area | Skill |
+| --- | --- |
+| Runtime feature across engines | `liberafx-cross-engine-feature` (engine policy in §0) |
+| Shaders / `.lsl` | `liberafx-shader-sdk` |
+| Editor UI | `liberafx-editor-ui` |
+| Effects, samples | `liberafx-game-effects` |
+| Large moves and splits | `liberafx-structural-refactoring` |
+| Engine-visible behaviour | `liberafx-engine-differences` |
+
+Cadence: write → commit → write → commit → … → test once → push. Before each commit only check that it compiles. Repository rules: no anonymous namespaces in Core (`<file>_detail`), `kLb` header constants, a new Core `.cpp` needs its Unreal wrapper, files under about 1000 lines, no names from anyone's past employers in public text.
+
+## Phase 3 — Leave nothing old behind
+
+Run `liberafx-change-completeness`: write the old → new list (names, labels EN/JA, keys, numbers, versions, terms), sweep the repository, delete old UI and code (do not hide them), rewrite or delete tests of the old way.
+
+## Phase 4 — Docs and descriptions
+
+Run `liberafx-docs-sync` (what to update: pages EN+JA, node help, MCP descriptions, operator skill, `USAGE.txt`, navigation) and write with `liberafx-documentation`. Update design-doc progress notes when the issue is a stage of a plan.
+
+## Phase 5 — Test
+
+1. Select and run the impacted suites with `liberafx-local-test-suites` (`Tools/Select-Tests.ps1`). Hand full suite and engine runs to a lighter-model sub-agent with exact commands, paths and the known-failure list; keep root-causing on the main model.
+2. Engine results that matter: `liberafx-engine-acceptance`. Build-only means build-only: do not infer permission to launch an engine or editor; ask before engine builds unless the session already allows them.
+3. Run the whole gate, not just until the first failure, so every failure shows at once. Fix failures in new commits, then rerun what they touch.
+
+## Phase 6 — Land and confirm CI
+
+1. Worker branches: rebase onto `main`, fast-forward (`git merge --ff-only`), never a merge commit; delete the branch and worktree once on `main` (`liberafx-agent-integration`, `liberafx-parallel-work`).
+2. Push, then **check the push CI** (`gh run list --branch main`) until every job is green, including the Documentation workflow. A red CI is part of this issue until fixed; jobs after a failing gate are skipped and hide more failures.
+
+## Phase 7 — Close or report
+
+1. When every checkbox is met with evidence, tick the boxes, post a Japanese completion comment (what changed, commits, what was tested where, what stays out of scope and where it went), then close the issue. Avoid auto-closing keywords while work remains.
+2. If not complete, report per unmet checkbox: what is missing (prerequisite, evidence or decision). Do not substitute a build for UI, runtime or engine acceptance, and do not silently simplify the feature. New follow-up work gets its own issue or new checkboxes, linked from the comment.
+3. Keep evidence per issue: what changed, what was checked (source review, build, automated test, observed editor/engine behaviour), what is pending.
+
+## Final checklist
+
+- [ ] Every requirement has a checkbox, and every checkbox has evidence.
+- [ ] Decisions are recorded in the issue.
+- [ ] Old UI, code, numbers and names swept (`liberafx-change-completeness`).
+- [ ] Docs EN+JA, node help, MCP descriptions, operator skill updated (`liberafx-docs-sync`).
+- [ ] Impacted suites and engine checks run; failures fixed.
+- [ ] Landed on `main` by fast-forward; branches and worktrees removed.
+- [ ] Push CI and Documentation workflow green.
+- [ ] Issue closed with a completion comment, or a per-checkbox status report posted.
