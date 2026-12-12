@@ -117,7 +117,7 @@ internal static class EditorDocumentationCapture
             try
             {
                 var tabs = settings.FindControl<TabControl>("SettingsTabs")!;
-                string[] names = ["appearance", "fonts", "shortcuts", "undo-history", "servers", "projects", "inspectors", "extensions"];
+                string[] names = ["appearance", "fonts", "shortcuts", "undo-history", "servers", "projects", "render-targets", "inspectors", "extensions"];
                 var pages = tabs.Items.OfType<TabItem>().Where(item => item.IsEnabled).ToArray();
                 if (pages.Length != names.Length)
                     throw new InvalidOperationException($"Settings has {pages.Length} pages; the capture names {names.Length}.");

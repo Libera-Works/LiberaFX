@@ -58,7 +58,7 @@ internal static class GpuDocumentationCapture
                 [new(source.Id, trail.Id, TopologyLayer.DrawPort), new(trail.Id, output.Id, TopologyLayer.DrawPort)])
         };
         var ribbon = Node(TopologyLayer.DrawKind, 720, 600, (TopologyLayer.DrawParameter, "Trail"),
-            ("assetPath", TopologyLayer.MigratedRibbonTexture)) with { Name = "GPU Ribbon Renderer" };
+            ("assetPath", TopologyLayer.MigratedRibbonTexture), (RendererBounds.ModeParameterId, RendererBounds.Fixed)) with { Name = "GPU Ribbon Renderer" };
         var child = withTopology.ChildGraph!;
         particle = withTopology with
         {

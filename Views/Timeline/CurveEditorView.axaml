@@ -140,8 +140,8 @@
                     </ScrollViewer>
                 </Grid>
             </Border>
-            <Grid Grid.Column="1" RowDefinitions="*,Auto">
-                <viewsTimeline:FCurveCanvas x:Name="CurveCanvas" MinHeight="130" />
+            <Grid Grid.Column="1" RowDefinitions="*,Auto" ClipToBounds="True">
+                <viewsTimeline:FCurveCanvas x:Name="CurveCanvas" ClipToBounds="True" />
                 <viewsTimeline:CurveColorBar Grid.Row="1" x:Name="ColorBar"
                                              Height="{Binding ColorBarHeight}"
                                              IsVisible="{Binding IsColorBarVisible}" />
