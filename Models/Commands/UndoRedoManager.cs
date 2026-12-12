@@ -23,6 +23,7 @@ public sealed partial class UndoRedoManager
     private HistoryNode? _current;
     private int _nextBranchNumber = 1;
     private Guid _timelineRevisionId;
+    private List<IUndoableCommand>? _compoundCommands;
 
     public bool CanUndo => _current?.Parent is not null;
 
@@ -65,6 +66,12 @@ public sealed partial class UndoRedoManager
     public void Execute(IUndoableCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
+        if (_compoundCommands is not null)
+        {
+            command.Execute();
+            _compoundCommands.Add(command);
+            return;
+        }
         var current = RequireCurrent();
         command.Execute();
 
@@ -85,6 +92,44 @@ public sealed partial class UndoRedoManager
         _timelineRevisionId = Guid.NewGuid();
         OnStateChanged();
         ActionPerformed?.Invoke(command.Description);
+        QueueColdCompression();
+    }
+
+    public void RunCompound(string description, Action action)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        ArgumentNullException.ThrowIfNull(action);
+        if (_compoundCommands is not null)
+        {
+            action();
+            return;
+        }
+        var commands = new List<IUndoableCommand>();
+        _compoundCommands = commands;
+        try
+        {
+            action();
+        }
+        catch
+        {
+            _compoundCommands = null;
+            for (var i = commands.Count - 1; i >= 0; i--)
+                commands[i].Undo();
+            throw;
+        }
+        _compoundCommands = null;
+        if (commands.Count == 0) return;
+        var composite = commands.Count == 1 ? commands[0] : new CompositeUndoableCommand(description, commands);
+        var current = RequireCurrent();
+        var branchName = current.Children.Count == 0 ? current.BranchName : CreateBranchName();
+        var node = new HistoryNode(Guid.NewGuid(), current, composite.Description, branchName, false, CaptureState());
+        current.Children.Add(node);
+        current.PreferredChildId = node.Id;
+        _nodesById.Add(node.Id, node);
+        _current = node;
+        _timelineRevisionId = Guid.NewGuid();
+        OnStateChanged();
+        ActionPerformed?.Invoke(composite.Description);
         QueueColdCompression();
     }
 

@@ -178,12 +178,7 @@ public sealed partial class DockFactory : Factory
         RememberLayout(rootDock);
         _paneHomes[spriteEditor.Id] = DocumentsDock;
         foreach (var pane in Tools.OfType<EditorWorkPaneViewModel>())
-        {
-            var home = pane.Id is "Content" or "Chat" or "LiveGame" or "LocalProjects" or "RevisionHistory" or "LayoutPresets"
-                ? (IDock)DocumentsDock
-                : _paneHomes[timeline.Id];
-            _paneHomes.TryAdd(pane.Id, home);
-        }
+            _paneHomes.TryAdd(pane.Id, _paneHomes[timeline.Id]);
         foreach (var inspector in _localizedTools.Select(entry => entry.Tool).OfType<NodePropertiesPaneViewModel>())
         {
             _paneHomes.TryAdd(inspector.Id, _paneHomes[properties.Id]);

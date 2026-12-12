@@ -494,12 +494,13 @@ public partial class GpuWorkspaceView : UserControl
         var entry = entries[index];
         if (canEdit)
         {
+            var text = LocalizationService.Shared;
             var menu = new ContextMenu();
-            var moveUp = new MenuItem { Header = "Move Up", IsEnabled = index > 0 };
+            var moveUp = new MenuItem { Header = text.Get("DrawOrder.MoveUp"), IsEnabled = index > 0 };
             moveUp.Click += (_, _) => Run(() => MoveGpuRenderer(vm, slot, entries, index, index - 1));
-            var moveDown = new MenuItem { Header = "Move Down", IsEnabled = index + 1 < entries.Count };
+            var moveDown = new MenuItem { Header = text.Get("DrawOrder.MoveDown"), IsEnabled = index + 1 < entries.Count };
             moveDown.Click += (_, _) => Run(() => MoveGpuRenderer(vm, slot, entries, index, index + 1));
-            var remove = new MenuItem { Header = LocalizationService.Shared.Get("Gpu.Remove") };
+            var remove = new MenuItem { Header = text.Get("Gpu.Remove") };
             remove.Click += (_, _) => Run(() => RemoveGpuRenderer(vm, entry));
             menu.Items.Add(moveUp);
             menu.Items.Add(moveDown);
@@ -591,18 +592,30 @@ public partial class GpuWorkspaceView : UserControl
         if (fromIndex == toIndex || toIndex < 0 || toIndex >= entries.Count) return;
         var moving = entries[fromIndex];
         var target = entries[toIndex];
-        if (moving.FlowId is { } movingFlow && target.FlowId is { } targetFlow)
+        var graph = ParticleGraph(vm);
+        var drawOrderIndex = toIndex;
+        if (slot is null && moving.NodeId is { } movingId)
         {
-            var targetFlowIndex = vm.State.Program.Flow.FindIndex(f => f.Id == targetFlow);
-            if (targetFlowIndex >= 0)
-                vm.Edit(new() { Action = "flow-move", NodeId = movingFlow, Input = targetFlowIndex });
+            var scopes = graph.DrawOrderScopes();
+            if (DrawOrder.Find(scopes, movingId) is var (scope, movingEntry))
+            {
+                var section = scope.Section(null, movingEntry.GroupIndex);
+                var currentInGroup = section.ToList().FindIndex(e => e.Renderer.Id == movingId);
+                if (currentInGroup >= 0)
+                    drawOrderIndex = Math.Clamp(currentInGroup + (toIndex - fromIndex), 0, Math.Max(0, section.Count - 1));
+            }
         }
-        if (moving.NodeId is { } nodeId)
+        graph.Document.History.RunCompound(LocalizationService.Shared.Get("Messages.History.DrawOrderMove"), () =>
         {
-            var graph = ParticleGraph(vm);
-            var group = slot is null ? 0 : (int?)null;
-            graph.MoveDrawOrderEntry(nodeId, slot, group, toIndex);
-        }
+            if (moving.FlowId is { } movingFlow && target.FlowId is { } targetFlow)
+            {
+                var targetFlowIndex = vm.State.Program.Flow.FindIndex(f => f.Id == targetFlow);
+                if (targetFlowIndex >= 0)
+                    vm.Edit(new() { Action = "flow-move", NodeId = movingFlow, Input = targetFlowIndex });
+            }
+            if (moving.NodeId is { } nodeId)
+                graph.MoveDrawOrderEntry(nodeId, slot, null, drawOrderIndex);
+        });
         BuildFlow();
     }
 

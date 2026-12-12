@@ -63,9 +63,11 @@ Debris
   Direct Draw。単独の Ribbon Draw は自分）の名前とカード名が出ます。
 - **リストの上ほど先に描かれます**（奥になります）。
 - 項目を**ドラッグ**すると順番が変わります。Framebuffer では別の Sort Group に
-  ドロップするとそのグループへ移ります。ドラッグで Target は変わりません。
-  Target は [Target カード](render-targets.md) で決まります。
-  ドラッグ 1 回が元に戻す 1 回分です。
+  ドロップするとそのグループへ移り、対応する別の Target セクションへドラッグして
+  Target を切り替えることもできます。レンダラーの **Inspector** からも
+  **Target**・**Sort Group**・**Sort Order** を直接確認・変更できます
+  （[レンダーターゲット](render-targets.md) も参照）。
+  ドラッグや Inspector での変更 1 回が元に戻す 1 回分です。
 - 項目を**クリック**するとノードを開きます。GPU パーティクルは Flow を開き、
   ほかはそのグラフでノードを選択します。
 - **新しいレンダラーは末尾に入ります**（Target の下の、自分の Sort Group

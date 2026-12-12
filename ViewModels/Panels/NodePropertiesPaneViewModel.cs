@@ -496,12 +496,15 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool CanEditRendererPlacement => ShowRendererPlacement && _graph is { IsReadOnly: false } && _node is { IsLocked: false };
     public bool IsRendererTargetFramebuffer => string.IsNullOrEmpty(RenderTargets.Slot(_node?.Parameters));
 
+    private int? _cachedRendererGroupIndex;
+    private decimal _cachedRendererSortOrder;
+    private string? _cachedRendererSlot;
+
     public IReadOnlyList<RendererPlacementOption> RendererTargetChoices => _rendererTargetChoices;
 
-    private IReadOnlyList<RendererPlacementOption> BuildRendererTargetChoices()
+    private IReadOnlyList<RendererPlacementOption> BuildRendererTargetChoices(RendererCard? card)
     {
         if (!ShowRendererPlacement || _node is null) return [];
-        var card = _node.Definition.RendererCards.Values.FirstOrDefault();
         var list = new List<RendererPlacementOption>();
         if (card is null || card.Accepts(RenderTargets.Framebuffer))
             list.Add(new("", LocalizationService.Shared.Get("DrawOrder.Framebuffer")));
@@ -535,29 +538,22 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
 
     public IReadOnlyList<RendererPlacementOption> RendererSortGroupChoices => _rendererSortGroupChoices;
 
-    private IReadOnlyList<RendererPlacementOption> BuildRendererSortGroupChoices()
+    private IReadOnlyList<RendererPlacementOption> BuildRendererSortGroupChoices(DrawOrderScope? scope)
     {
-        if (!ShowRendererPlacement || _node is null || _graph is null) return [];
-        var scopes = _graph.DrawOrderScopes();
-        if (DrawOrder.Find(scopes, _node.Id) is not var (scope, _)) return [];
+        if (!ShowRendererPlacement || scope is null) return [];
         return scope.Groups.Select((g, i) => new RendererPlacementOption(i.ToString(), g.Name)).ToArray();
     }
 
     public RendererPlacementOption? SelectedRendererSortGroup
     {
-        get
-        {
-            if (!ShowRendererPlacement || _node is null || _graph is null) return null;
-            var scopes = _graph.DrawOrderScopes();
-            if (DrawOrder.Find(scopes, _node.Id) is not var (_, entry) || entry.Slot is not null) return null;
-            return _rendererSortGroupChoices.FirstOrDefault(item => item.Value == entry.GroupIndex.ToString());
-        }
+        get => !ShowRendererPlacement || _cachedRendererSlot is not null || _cachedRendererGroupIndex is not { } idx
+            ? null
+            : _rendererSortGroupChoices.FirstOrDefault(item => item.Value == idx.ToString());
         set
         {
             if (_updatingRendererPlacement || !CanEditRendererPlacement || _node is null || _graph is null || value is null ||
                 !int.TryParse(value.Value, out var index)) return;
-            var scopes = _graph.DrawOrderScopes();
-            if (DrawOrder.Find(scopes, _node.Id) is var (_, entry) && (entry.Slot is not null || entry.GroupIndex == index)) return;
+            if (_cachedRendererSlot is not null || _cachedRendererGroupIndex == index) return;
             _graph.MoveDrawOrderEntry(_node.Id, index, int.MaxValue);
             RaiseRendererPlacementChanged();
         }
@@ -565,20 +561,13 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
 
     public decimal RendererSortOrder
     {
-        get
-        {
-            if (!ShowRendererPlacement || _node is null || _graph is null) return 0;
-            var scopes = _graph.DrawOrderScopes();
-            return DrawOrder.Find(scopes, _node.Id) is var (_, entry) ? entry.SortOrder : 0;
-        }
+        get => ShowRendererPlacement ? _cachedRendererSortOrder : 0;
         set
         {
             if (_updatingRendererPlacement || !CanEditRendererPlacement || _node is null || _graph is null) return;
-            var scopes = _graph.DrawOrderScopes();
-            if (DrawOrder.Find(scopes, _node.Id) is not var (_, entry)) return;
             var next = (int)value;
-            if (next == entry.SortOrder) return;
-            _graph.MoveDrawOrderEntry(_node.Id, entry.Slot, entry.GroupIndex, next);
+            if (next == _cachedRendererSortOrder) return;
+            _graph.MoveDrawOrderEntry(_node.Id, _cachedRendererSlot, _cachedRendererGroupIndex, next);
             RaiseRendererPlacementChanged();
         }
     }
@@ -592,14 +581,25 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             OnPropertyChanged(nameof(ShowRendererPlacement));
             OnPropertyChanged(nameof(CanEditRendererPlacement));
             OnPropertyChanged(nameof(IsRendererTargetFramebuffer));
-            var nextTargets = BuildRendererTargetChoices();
+            var show = ShowRendererPlacement;
+            var found = show && _node is not null && _graph is not null
+                ? DrawOrder.Find(_graph.DrawOrderScopes(), _node.Id)
+                : null;
+            var card = found is var (_, foundEntry)
+                ? _node!.Definition.Card(foundEntry.Context)
+                : _node?.Definition.RendererCards.Values.FirstOrDefault();
+            _cachedRendererSlot = found?.Entry.Slot;
+            _cachedRendererGroupIndex = found?.Entry.GroupIndex;
+            _cachedRendererSortOrder = found?.Entry.SortOrder ?? 0;
+
+            var nextTargets = show ? BuildRendererTargetChoices(card) : [];
             if (!_rendererTargetChoices.SequenceEqual(nextTargets))
             {
                 _rendererTargetChoices = nextTargets;
                 OnPropertyChanged(nameof(RendererTargetChoices));
             }
             OnPropertyChanged(nameof(SelectedRendererTarget));
-            var nextGroups = BuildRendererSortGroupChoices();
+            var nextGroups = show ? BuildRendererSortGroupChoices(found?.Scope) : [];
             if (!_rendererSortGroupChoices.SequenceEqual(nextGroups))
             {
                 _rendererSortGroupChoices = nextGroups;

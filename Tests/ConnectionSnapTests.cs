@@ -18,7 +18,7 @@ internal static class ConnectionSnapTests
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
             var source = graph.CreateNode(new("Transform"), 80, 80);
-            var target = graph.CreateNode(new("CpuParticle"), 440, 80);
+            var target = graph.CreateNode(new("CpuParticle"), 560, 80);
             var view = new GraphEditorView { DataContext = graph };
             var window = new Window { Width = 1100, Height = 650, Content = view };
             window.Show();

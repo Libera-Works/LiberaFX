@@ -16,5 +16,7 @@
   "DrawOrder.RemoveGroup": "Remove this Sort Group: its renderers move to the end of the first group",
   "DrawOrder.EmptySection": "Drop a renderer here.",
   "DrawOrder.EntryTip": "Drag to reorder; click to open the node",
+  "DrawOrder.MoveUp": "Move Up",
+  "DrawOrder.MoveDown": "Move Down",
   "DrawOrder.Summary.Empty": "No renderers yet"
 }

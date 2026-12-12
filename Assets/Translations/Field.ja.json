@@ -38,5 +38,11 @@
   "Field.Unit.Kelvin": "K",
   "Field.OutOfBounds.Clamp": "端の値を使う",
   "Field.OutOfBounds.Zero": "0",
-  "Field.OutOfBounds.Default": "既定値"
+  "Field.OutOfBounds.Default": "既定値",
+  "Field.SamplingLabel": "サンプリング",
+  "Field.TimeLabel": "時間",
+  "Field.Sampling.Linear": "線形補間 (Linear)",
+  "Field.Sampling.Nearest": "最近傍 (Nearest)",
+  "Field.SamplingTime.CurrentFrame": "現在のフレーム",
+  "Field.SamplingTime.PreviousFrame": "前のフレーム"
 }

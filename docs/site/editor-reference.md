@@ -255,8 +255,10 @@ their English names, independent of the interface language.
 
 Open **Window → History** to browse edits in the current session as a connected,
 branching tree. The highlighted path marks the active state. Select an earlier
-node to jump back to that point, or pin states you want to revisit. Editing after
-moving back starts a new branch without overwriting the original trail.
+node to jump back to that point, or pin states you want to revisit (entries
+start unpinned; pinned states appear in the jump bar above the tree so you can
+jump back to them in one click). Editing after moving back starts a new branch
+without overwriting the original trail.
 
 ### Revision history and graph diff
 
@@ -279,7 +281,7 @@ preview. The initial **0–120** range loops around the point where Launch expir
 and can hide the Burst. Scrub or step the playhead to inspect timing, then connect
 a supported engine viewer to see the rendered result. Use the timeline toolbar's
 **Zoom Out** / **Zoom In** buttons to adjust the visible time span and the clock
-toggle to switch ruler labels between frames and seconds.
+toggle to switch ruler and key time labels between seconds (the default) and frames.
 
 **Loop** replays the range. The box beside it sets how many passes to play:
 **0** loops forever, **N** stops on the last frame after N passes; the label next

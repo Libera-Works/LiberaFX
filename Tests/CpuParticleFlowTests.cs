@@ -182,9 +182,14 @@ internal static class CpuParticleFlowTests
                 "Adding a second Renderer must expose 2 distinctly named ProceduralMaterial input ports on the parent CpuParticle node.");
             graph.EnterGraph(cpuNode);
             Pump();
-            var removeRendererBtn = editor.GetVisualDescendants().OfType<Button>()
-                .Last(b => b.IsEffectivelyVisible && b.Content as string == text.Get("Cpu.Flow.RemoveRenderer"));
-            Invoke(removeRendererBtn);
+            var rendererCard = editor.GetVisualDescendants().OfType<Border>()
+                .Last(b => b.IsEffectivelyVisible && b.Classes.Contains("cpu-flow-stage") && b.DataContext is LiberaFx.Views.Graph.CpuParticleFlowStage { IsDraw: true });
+            rendererCard.RaiseEvent(new Avalonia.Input.ContextRequestedEventArgs());
+            Pump();
+            var removeRendererItem = rendererCard.ContextMenu!.Items.OfType<MenuItem>()
+                .Single(m => Equals(m.Header, text.Get("Cpu.Flow.RemoveRenderer")));
+            removeRendererItem.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            rendererCard.ContextMenu.Close();
             Pump();
             Require(graph.Nodes.Count(n => CpuParticleSchema.IsRenderer(n.Definition.Kind)) == 1,
                 "Clicking Remove must remove the extra Renderer.");

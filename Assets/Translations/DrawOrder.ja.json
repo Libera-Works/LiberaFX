@@ -16,5 +16,7 @@
   "DrawOrder.RemoveGroup": "この Sort Group を削除します。レンダラーは最初のグループの末尾に移ります",
   "DrawOrder.EmptySection": "ここにレンダラーをドロップします。",
   "DrawOrder.EntryTip": "ドラッグで並べ替え、クリックでノードを開きます",
+  "DrawOrder.MoveUp": "上に移動",
+  "DrawOrder.MoveDown": "下に移動",
   "DrawOrder.Summary.Empty": "レンダラーはまだありません"
 }

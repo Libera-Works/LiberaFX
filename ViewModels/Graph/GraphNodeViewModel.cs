@@ -419,17 +419,14 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                     while (end < ports.Count && !ports[end].HasGroupHeader &&
                            string.Equals(split[end].Prefix, prefix, StringComparison.Ordinal))
                         end++;
-                    if (end - index >= 1)
+                    for (var j = index; j < end; j++)
                     {
-                        for (var j = index; j < end; j++)
-                        {
-                            var p = ports[j];
-                            var param = InlineParameters.FirstOrDefault(item => item.Id == p.Id);
-                            items[j] = new GraphInputPortItem(p, param, j == index ? prefix : null, split[j].Label, IsGrouped: true);
-                        }
-                        index = end;
-                        continue;
+                        var p = ports[j];
+                        var param = InlineParameters.FirstOrDefault(item => item.Id == p.Id);
+                        items[j] = new GraphInputPortItem(p, param, j == index ? prefix : null, split[j].Label, IsGrouped: true);
                     }
+                    index = end;
+                    continue;
                 }
                 items[index] = new GraphInputPortItem(port, parameter);
                 index++;

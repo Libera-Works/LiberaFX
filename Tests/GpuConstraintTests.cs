@@ -71,13 +71,19 @@ public static class GpuConstraintTests
         var node = GpuParticleEditorService.Create(graph);
         var window = new Window { Width = 1200, Height = 900 };
         var view = new GpuWorkspaceView();
-        window.Content = view;
+        var inspector = view.FindControl<ScrollViewer>("GpuInspectorHost")!;
+        var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("*,420") };
+        layout.Children.Add(view);
+        Grid.SetColumn(inspector, 1);
+        layout.Children.Add(inspector);
+        window.Content = layout;
         window.Show();
         try
         {
             view.Open(graph, node.Id);
             Dispatcher.UIThread.RunJobs();
-            Button Find(string name) => view.GetLogicalDescendants().OfType<Button>().FirstOrDefault(b => b.Name == name)
+            Button Find(string name) => view.GetLogicalDescendants().Concat(inspector.GetLogicalDescendants())
+                .OfType<Button>().FirstOrDefault(b => b.Name == name)
                 ?? throw new InvalidOperationException($"The Constraints card shows {name}.");
             Find("ConstraintsAddButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
@@ -85,8 +91,8 @@ public static class GpuConstraintTests
             Require(state.Program.Constraints is not null && state.Program.Attributes.Any(a => a.Id == GpuConstraints.InvMassAttribute),
                 "Add Constraints sets the section and declares InvMass.");
             Require(view.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Name == "ConstraintsCost") &&
-                view.GetLogicalDescendants().OfType<TextBox>().Any(t => t.Name == "ConstraintsIterations"), "The card shows the settings and the cost.");
-            var iterations = view.GetLogicalDescendants().OfType<TextBox>().First(t => t.Name == "ConstraintsIterations");
+                inspector.GetLogicalDescendants().OfType<TextBox>().Any(t => t.Name == "ConstraintsIterations"), "The card shows the cost and the inspector shows the settings.");
+            var iterations = inspector.GetLogicalDescendants().OfType<TextBox>().First(t => t.Name == "ConstraintsIterations");
             iterations.Text = "12";
             iterations.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
             Dispatcher.UIThread.RunJobs();

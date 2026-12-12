@@ -38,5 +38,11 @@
   "Field.Unit.Kelvin": "K",
   "Field.OutOfBounds.Clamp": "Use the nearest edge value",
   "Field.OutOfBounds.Zero": "Zero",
-  "Field.OutOfBounds.Default": "Default value"
+  "Field.OutOfBounds.Default": "Default value",
+  "Field.SamplingLabel": "Sampling",
+  "Field.TimeLabel": "Time",
+  "Field.Sampling.Linear": "Linear",
+  "Field.Sampling.Nearest": "Nearest",
+  "Field.SamplingTime.CurrentFrame": "Current frame",
+  "Field.SamplingTime.PreviousFrame": "Previous frame"
 }

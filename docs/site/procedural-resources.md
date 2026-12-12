@@ -10,7 +10,7 @@ Build reusable model geometry, textures and materials inside the effect graph. C
 
 For a glowing particle, begin with a texture and material. For a ring, plane or other generated shape, begin with a model.
 
-![Procedural Model Flow with the step list and inspector](images/editor/procedural-model-flow-en.png)
+![Procedural Model Flow with ordered stage cards and the main Inspector](images/editor/procedural-model-flow-en.png)
 
 This editor capture shows how to select a step and edit its settings. It shows the authoring interface, not an engine-rendered result.
 
@@ -27,9 +27,14 @@ This editor capture shows how to select a step and edit its settings. It shows t
 1. In **Node List → Procedural**, add **Procedural Model**, **Procedural
    Texture** or **Procedural Material**. Double-click a producer to open its
    Flow workspace in the main window.
-2. In **Procedural Model**, choose a base shape, then add and arrange modifiers.
-   They run from top to bottom. Select a step to edit it in the inspector;
-   steps can be reordered, duplicated, and removed.
+2. In **Procedural Model** (as well as **Procedural Texture** and **Procedural Material**),
+   right-click a card or the flow canvas to add stages (inserting directly below the
+   selected card when one is selected). Stages run from top to bottom. Select a card
+   to edit its settings and optional custom **Name** in the editor's **Inspector**
+   (custom names also label the pin groups on the graph node), switch the Inspector
+   preview between **Result** and **Selected**, or click a card's expand arrow to
+   preview that stage inline. Steps can be reordered by dragging or via the context menu,
+   and removed with **Remove** or Delete.
 3. Add a **Direct Draw**, double-click it, add a **Direct Model Renderer** with
    **+ Add Renderer**, and connect the model output to the **Model** pin that
    appears on the Direct Draw node (the same pin also takes an **Engine Model**).

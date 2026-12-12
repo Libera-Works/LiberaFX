@@ -65,9 +65,11 @@ Debris
   Direct Draw; a standalone Ribbon Draw shows its own name) and its card.
 - **Higher in the list draws first** (behind).
 - **Drag** an entry to change its order. Under the Framebuffer, drop it into
-  another Sort Group to move it there. An entry never changes its Target by
-  dragging: the Target comes from its [Target card](render-targets.md).
-  Each drag is one undo step.
+  another Sort Group to move it there, or drag it into another compatible
+  Target section (when the renderer accepts that Target) to reassign its Target.
+  You can also change **Target**, **Sort Group**, and **Sort Order** directly in
+  the renderer's **Inspector** (see [Render Targets](render-targets.md)).
+  Each drag or Inspector change is one undo step.
 - **Click** an entry to open its node: a GPU Particle opens its Flow, other
   renderers select their node in its graph.
 - **New renderers go to the end** of their section (their Sort Group, or the

@@ -28,6 +28,7 @@ public sealed record CpuParticleFlowStage(GraphNodeViewModel? Node, string Title
     public string AddRendererText { get; init; } = "";
     public int SiblingIndex { get; init; }
     public int SiblingCount { get; init; }
+    public int GroupIndex { get; init; }
 }
 
 public partial class CpuParticleFlowView : UserControl
@@ -142,17 +143,31 @@ public partial class CpuParticleFlowView : UserControl
         var targets = RenderTargets.TargetOrder(draws.Select(draw => RenderTargets.Slot(draw.Parameters)));
         // No Targets: the place draws nothing, which is valid (a particle may only write Fields, for example).
         if (targets.Count == 0) items.Add(new(null, text.Get("RenderTarget.Flow.Empty"), "", "", !direct || items.Count > 0, false));
+        var scopes = graph.DrawOrderScopes();
+        var scope = DrawOrder.ScopeOfPath(scopes, particlePath);
         foreach (var slot in targets)
         {
+            int GroupOf(GraphNodeViewModel draw) =>
+                slot is null ? DrawOrder.GroupIndex(scope.Groups, DrawOrder.Group(draw.Parameters)) : 0;
             var slotDraws = draws.Where(draw => RenderTargets.Slot(draw.Parameters) == slot)
-                .OrderBy(draw => DrawOrder.Order(draw.Parameters))
+                .OrderBy(GroupOf)
+                .ThenBy(draw => DrawOrder.Order(draw.Parameters))
                 .ToArray();
+            var groupCounts = slotDraws.GroupBy(GroupOf).ToDictionary(g => g.Key, g => g.Count());
+            var groupOffsets = new Dictionary<int, int>();
             var children = slotDraws
-                .Select((draw, idx) => DrawStage(draw, number[draw], idx > 0) with
+                .Select((draw, idx) =>
                 {
-                    TargetSlot = slot,
-                    SiblingIndex = idx,
-                    SiblingCount = slotDraws.Length
+                    var groupIdx = GroupOf(draw);
+                    var posInGroup = groupOffsets.GetValueOrDefault(groupIdx);
+                    groupOffsets[groupIdx] = posInGroup + 1;
+                    return DrawStage(draw, number[draw], idx > 0) with
+                    {
+                        TargetSlot = slot,
+                        GroupIndex = groupIdx,
+                        SiblingIndex = posInGroup,
+                        SiblingCount = groupCounts[groupIdx]
+                    };
                 }).ToArray();
             var target = TargetStage(text, slot, !direct && items.Count > 0, !graph.IsReadOnly) with
             {
@@ -281,7 +296,7 @@ public partial class CpuParticleFlowView : UserControl
         }
         var dropY = e.GetPosition(list).Y;
         var cards = list.GetVisualDescendants().OfType<Border>()
-            .Where(b => b.Classes.Contains("cpu-flow-stage") && b.DataContext is CpuParticleFlowStage { IsDraw: true })
+            .Where(b => b.Classes.Contains("cpu-flow-stage") && b.DataContext is CpuParticleFlowStage s && s.IsDraw && s.GroupIndex == stage.GroupIndex)
             .ToArray();
         var targetIndex = stage.SiblingIndex;
         for (var i = 0; i < cards.Length; i++)
@@ -331,9 +346,10 @@ public partial class CpuParticleFlowView : UserControl
         }
         else if (stage.IsDraw && stage.Node is { } draw && graph.Nodes.Contains(draw))
         {
-            var moveUp = new MenuItem { Header = "Move Up", IsEnabled = stage.SiblingIndex > 0 };
+            var text = LocalizationService.Shared;
+            var moveUp = new MenuItem { Header = text.Get("DrawOrder.MoveUp"), IsEnabled = stage.SiblingIndex > 0 };
             moveUp.Click += (_, _) => MoveCpuRenderer(graph, draw, stage.TargetSlot, stage.SiblingIndex - 1);
-            var moveDown = new MenuItem { Header = "Move Down", IsEnabled = stage.SiblingIndex + 1 < stage.SiblingCount };
+            var moveDown = new MenuItem { Header = text.Get("DrawOrder.MoveDown"), IsEnabled = stage.SiblingIndex + 1 < stage.SiblingCount };
             moveDown.Click += (_, _) => MoveCpuRenderer(graph, draw, stage.TargetSlot, stage.SiblingIndex + 1);
             var remove = new MenuItem { Header = stage.RemoveText, IsEnabled = stage.CanRemove };
             remove.Click += (_, _) => graph.RunAuthoringAction(() => RemoveRenderer(graph, draw));
@@ -348,11 +364,8 @@ public partial class CpuParticleFlowView : UserControl
         e.Handled = true;
     }
 
-    private static void MoveCpuRenderer(GraphWorkspaceViewModel graph, GraphNodeViewModel draw, string? slot, int targetIndex)
-    {
-        var group = slot is null ? 0 : (int?)null;
-        graph.MoveDrawOrderEntry(draw.Id, slot, group, targetIndex);
-    }
+    private static void MoveCpuRenderer(GraphWorkspaceViewModel graph, GraphNodeViewModel draw, string? slot, int targetIndex) =>
+        graph.MoveDrawOrderEntry(draw.Id, slot, null, targetIndex);
 
     private void OnStageClick(object? sender, RoutedEventArgs e)
     {
