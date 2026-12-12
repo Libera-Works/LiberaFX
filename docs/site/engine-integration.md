@@ -217,7 +217,7 @@ non-resource filter if you load them with `FileAccess`.
 Every engine writes the effect's **Owner Matrix** before each update: Unreal
 from the owning actor's root component, Unity from the component's Transform,
 and Godot from the nearest `Node3D` ancestor of the player. Nothing else is
-placed at the owner: an unconnected Emitter or Draw Matrix is the effect's
+placed at the owner: an unconnected Emitter or Draw Matrix is the world
 origin, so wire Owner Matrix in the graph to follow the owner (see
 [Place the effect in the world](authoring.md#world-placement)). `SetOwnerMatrix`
 (Unity, Unreal) and `set_owner_matrix` (Godot) override the value.
@@ -225,8 +225,9 @@ origin, so wire Owner Matrix in the graph to follow the owner (see
 The first Owner Matrix also fixes the effect's origin: inside the effect every
 position is relative to where the owner was when the effect started, and the
 engine adds that origin back in double precision when it draws. An effect far
-from the world origin gives the same result as at the origin. Set the owner
-before the effect starts. See [Large worlds and long play](large-worlds.md).
+from the world origin gives the same result as at the origin. To choose the
+origin yourself, call `SetEffectOrigin` (Unreal, Unity) or `set_effect_origin`
+(Godot) before the effect plays. See [Large worlds and long play](large-worlds.md).
 
 ### Fields, physics and engine meshes
 

@@ -164,7 +164,9 @@ topologies use each system's own Draw Matrix.
 
 Large worlds (#144): positions inside an effect are relative to its origin O,
 the owner's position when the effect starts (world origin if nothing reads Owner
-Matrix). An unconnected Emitter/Draw Matrix is O. A far effect computes the same
+Matrix). An unconnected placement (Draw Matrix of fluids/Direct Draw/Ribbon Draw,
+a particle system with both Emitter and Draw unconnected, Spawn Input (Matrix))
+is always the world origin (T(-O) inside). A far effect computes the same
 bits as one at zero; engines add O back when drawing. For a world-space point
 from/to the game use a Game I/O property of type **World Position** (valueType 7,
 Float3: absolute outside, relative to O inside); plain Vector3 is unchanged.

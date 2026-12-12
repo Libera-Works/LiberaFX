@@ -920,9 +920,16 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - Origin: `O` per host in effect coordinates (double), fixed by `set_origin`, else the first Owner Matrix, else the
     start; shared by children, cleared on pool reuse. The Owner Matrix is a 3x4 (16 lanes still accepted); its
     translation and World ports cross with -O in and +O out in double (`NamedIo::setOrigin`). The reserved camera and
-    discontinuity matrices are World ports. Only effects that read Owner Matrix (or Post Process) get the owner as `O`;
-    the others keep `O = 0`, so an unconnected Emitter/Draw Matrix stays the world origin for them and is the owner's
-    start position for the others (documented in `docs/site/large-worlds.md` and `authoring.md`; open question below).
+    discontinuity matrices are World ports. Only effects that read Owner Matrix get the owner as `O` (rounded to
+    binary32, so `T(-O)` is exact in float); the others keep `O = 0`, and `set_origin` answers NotReady for them.
+  - Unconnected placements (user decision, #92): always the world identity. `WorldOriginLowering` (run inside
+    `OwnerMatrixLowering.Lower`, effects that read Owner Matrix only) wires the reserved World matrix property
+    `__LFX_WORLD_ORIGIN` (Core writes the identity, the World shift stores `T(-O)`) into: unconnected Draw Matrices of
+    Fluid 2D/3D, Direct Draw and Ribbon Draw; a CPU/GPU particle system's Draw Matrix when its Emitter Matrix is
+    unconnected too (with one of the two wired the other maps between the system's own spaces and stays identity);
+    unconnected Spawn Input (Matrix) pins. Routed into Graph/Spawnable Groups like Owner Matrix.
+  - Game-side origin: Unreal `SetEffectOrigin` / `ClearEffectOrigin` (Blueprint), Unity `SetEffectOrigin`, Godot
+    `set_effect_origin`; applied right after the host is created, before any owner is published.
   - World Position: property value type 7 (Float3), `GameIoPort.IsWorld`, LFIO flags bit 1.
   - World Field: frames carry `F` (EffectWorld: the first effect's `O`, or `set_field_origin`); each effect crosses
     with `T(O - F)` in double (CPU placements, GPU sources, fluid sources); GPU packs carry `O - F` at words 28..30,
@@ -938,8 +945,8 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - Tests: `liberafx_large_world_tests` (ticks, Render View origin, field origin round trip, far-origin bit equality
     for a still and a moving owner, the Emitter Matrix fountain, an Engine Mesh Point Set and an explicit origin,
     World Position round trip); `--world-fields` (exchange a million units away equals the exchange at zero);
-    `--signal-timeline` (a Delay started a day in fires on its frame); UE `Libera.Runtime.LargeWorld.FarOriginPlacement`;
+    `--signal-timeline` (a Delay started a day in fires on its frame); world-anchored (an Owner-Matrix effect with an
+    unconnected Emitter and Draw Matrix reads exactly `T(-O)`, `O + (-O) = 0`); UE `Libera.Runtime.LargeWorld.FarOriginPlacement`;
     Godot `far_origin_smoke`, `math_determinism_smoke`; Unity `LiberaFxLargeWorldVerification.Run` / `RunMathDeterminism`.
-  - Open: (1) whether an effect that reads no Owner Matrix should also take the owner as `O` (then an unconnected
-    matrix would no longer be the world origin, against #92); (2) no game-side API sets `O` before the start in the
-    engine components (`set_origin` is C ABI only); (3) no GPU far-origin placement test (GPU bounds are world-wide).
+  - Open: no GPU far-origin placement test (GPU bounds are world-wide). A world-anchored system in an effect whose O is
+    far computes its draw placement as `p - O` in float, so it is as coarse as world coordinates there.

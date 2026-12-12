@@ -17,8 +17,8 @@ title: 広いワールドと長時間プレイ
 からの相対値** で持ちます。O はワールド上の倍精度の点です。
 
 * **O はエフェクト開始時のオーナーの位置** です。エンジンが最初に送る Owner
-  Matrix の平行移動がそのまま O になります。Owner Matrix を読まないエフェクト
-  の O はワールド原点です。
+  Matrix の平行移動を単精度に丸めた値が O になります。Owner Matrix を読まない
+  エフェクトの O はワールド原点です。ゲームは開始前に別の O を選べます（後述）。
 * 再生中に **O は動きません**。オーナーが動くと、エフェクトには O から見た
   オーナーの動きが届きます。この値は小さく、正確なままです。
 * スポーンしたインスタンス（Spawnable Group）は、エフェクトの O を共有します。
@@ -29,9 +29,15 @@ title: 広いワールドと長時間プレイ
 オーナーがどこにいても同じなので、**遠い場所のエフェクトは、ワールド原点の同じ
 エフェクトとビット単位で同じパーティクル** になります。
 
-つないでいない **Emitter Matrix** や **Draw Matrix** はエフェクトの原点 O で
-す。Owner Matrix を読まないエフェクトではワールド原点、読むエフェクトでは開始
-時のオーナーの位置です。オーナーについて行かせるには、
+**つないでいない配置の行列は、O がどこでも常にワールド原点です。** 対象は、
+Fluid 2D・Fluid 3D・Direct Draw・Ribbon Draw のつないでいない Draw Matrix、
+Emitter Matrix と Draw Matrix の両方をつないでいないパーティクルシステム、つない
+でいない Spawn Input (Matrix) のピンです。エフェクト内ではこのワールドの単位行列
+は −O の平行移動で、単精度で正確に表せるため、エンジンが O を足し戻すとビット単位
+でワールド原点になります。パーティクルシステムで片方の行列だけをつないだ場合、もう
+片方はシステム自身の空間どうしをつなぐ行列で、そこでの単位行列のままです。Owner
+Matrix → Emitter Matrix で Draw Matrix をつながなければ、パーティクルは放出された
+場所に描かれます。オーナーについて行かせるには、
 [エフェクトをワールドに置く](authoring.md#world-placement) のとおり
 **Owner Matrix** をつなぎます。
 
@@ -76,6 +82,11 @@ Field のデータをやり取りします。数 m 離れた 2 つのエフェ�
 * O は最初の更新で決まり、変わりません。Owner Matrix を読まない遠くのエフェクト
   は O がワールド原点のままで、ワールド座標で計算します。原点から遠くで再生する
   エフェクトには Owner Matrix をつないでください。
+* O を自分で選ぶには（たとえばレベルの区画の固定点）、再生 **前** にコンポーネン
+  トを呼びます。Unreal は `SetEffectOrigin(WorldPosition)`（Blueprint から呼べま
+  す）、Unity は `SetEffectOrigin(Vector3)`、Godot は `set_effect_origin(Vector3)`
+  です。Owner Matrix を読むエフェクトに効き、以降の再生にも残り、
+  `ClearEffectOrigin` / `clear_effect_origin` で外せます。
 * **World Position** プロパティには絶対ワールド座標を送ります。
 
 ## 独自エンジン向け
@@ -85,7 +96,7 @@ C ABI で原点を扱えます。
 | 関数 | 用途 |
 | --- | --- |
 | `libera_spawnable_host_set_owner_matrix(host, m[12])` | オーナーのワールド変換。ホスト座標・倍精度の 3x4 行優先行列（平行移動は 3・7・11）。開始前の最初の呼び出しで O が決まります。 |
-| `libera_spawnable_host_set_origin(host, position[3])` | 開始前に O を明示的に決めます（ホスト座標）。O が決まった後は `LIBERA_BUSY`。 |
+| `libera_spawnable_host_set_origin(host, position[3])` | 開始前に O を明示的に決めます（ホスト座標）。O が決まった後は `LIBERA_BUSY`、Owner Matrix を読まないエフェクトでは `LIBERA_NOT_READY`（O はワールド原点のまま）。 |
 | `libera_spawnable_host_get_origin(host, effect[3], host[3], &fixed)` | エフェクト座標とホスト座標の O。 |
 | `libera_effect_world_set_field_origin` / `libera_effect_world_get_field_origin` | World Field の原点 F（ホスト座標）。 |
 

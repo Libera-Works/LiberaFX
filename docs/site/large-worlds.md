@@ -18,8 +18,9 @@ effect keeps its positions **relative to its own origin O**, a
 double-precision point in the world:
 
 * **O is the owner's position when the effect starts**: the translation of the
-  first Owner Matrix the engine sends. An effect that reads no Owner Matrix
-  starts with O at the world origin.
+  first Owner Matrix the engine sends, rounded to single precision. An effect
+  that reads no Owner Matrix starts with O at the world origin. The game can
+  choose another O before the start (see below).
 * **O never moves** while the effect plays. When the owner moves, the effect
   sees the owner's movement relative to O, which stays small and exact.
 * Spawned instances (Spawnable Groups) share their effect's O.
@@ -30,10 +31,16 @@ positions, Fields and the camera are all relative to O. Because the owner's path
 relative to O is the same wherever the owner is, **an effect at a far position
 gives the same particles, bit for bit, as the same effect at the world origin**.
 
-An unconnected **Emitter Matrix** or **Draw Matrix** is the effect's origin O:
-the world origin for an effect that reads no Owner Matrix, and the owner's start
-position for one that does. Wire **Owner Matrix** to follow the owner, as in
-[Place the effect in the world](authoring.md#world-placement).
+**An unconnected placement matrix is always the world origin**, wherever O is:
+an unconnected Draw Matrix of a Fluid 2D, Fluid 3D, Direct Draw or Ribbon Draw,
+a particle system whose Emitter and Draw Matrices are both unconnected, and an
+unconnected Spawn Input (Matrix) pin. Inside the effect this world identity is the
+translation by −O, exact in single precision, so the engine adding O back lands
+on the world origin bit for bit. When a particle system has one of its two
+matrices wired, the other one maps between the system's own spaces and stays
+the identity there: Owner Matrix → Emitter Matrix with the Draw Matrix unconnected
+draws the particles where they were emitted. Wire **Owner Matrix** to follow the
+owner, as in [Place the effect in the world](authoring.md#world-placement).
 
 ## World Position properties {#world-position-properties}
 
@@ -76,6 +83,12 @@ into seconds only where a node reads it:
 * O is fixed at the first update and never changes; a far effect that reads no
   Owner Matrix keeps O at the world origin and computes in world coordinates.
   Wire Owner Matrix for effects that play far from the origin.
+* To choose O yourself (for example a fixed point of a level section), call
+  the component **before** it plays: Unreal `SetEffectOrigin(WorldPosition)`
+  (Blueprint callable), Unity `SetEffectOrigin(Vector3)`, Godot
+  `set_effect_origin(Vector3)`. It applies to effects that read Owner Matrix,
+  stays for later plays and is removed with `ClearEffectOrigin` /
+  `clear_effect_origin`.
 * Send **World Position** properties as absolute world coordinates.
 
 ## For custom engines
@@ -85,7 +98,7 @@ The C ABI exposes the origin:
 | Function | Use |
 | --- | --- |
 | `libera_spawnable_host_set_owner_matrix(host, m[12])` | The owner's world transform, a 3x4 row-major matrix (translation at 3, 7, 11) in host coordinates and double precision. The first call before the start fixes O. |
-| `libera_spawnable_host_set_origin(host, position[3])` | Fixes O explicitly (host coordinates) before the start; `LIBERA_BUSY` once O is fixed. |
+| `libera_spawnable_host_set_origin(host, position[3])` | Fixes O explicitly (host coordinates) before the start; `LIBERA_BUSY` once O is fixed, `LIBERA_NOT_READY` for an effect that reads no Owner Matrix (its O stays at the world origin). |
 | `libera_spawnable_host_get_origin(host, effect[3], host[3], &fixed)` | O in effect coordinates and in host coordinates. |
 | `libera_effect_world_set_field_origin` / `libera_effect_world_get_field_origin` | The World Field origin F, host coordinates. |
 
