@@ -335,7 +335,7 @@ SDK 導入・Live Preview 接続・パッケージ書き出しまでの全体フ
 [Libera 中間シェーダー言語 (.lsl)](shader-language.md)
 {: .doc-card-title}
 
-ポータブルな `.lsl` 中間シェーダーの仕様、`.shader.json` スキーマ、`LIBERA_*` マクロ、検証規則、バックエンド。
+ポータブルな .lsl 中間シェーダーの仕様、.shader.json スキーマ、LIBERA_* マクロ、検証規則、バックエンド。
 {: .doc-card-desc}
 
 </div>

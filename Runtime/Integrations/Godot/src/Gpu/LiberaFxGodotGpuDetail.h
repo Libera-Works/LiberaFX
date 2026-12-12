@@ -78,7 +78,7 @@ namespace gpu_runtime_detail {
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 // Generated from the shader SDK module GpuRecordedReceipt. The generated headers only declare the texts (their
 // .cpp holds them), so these names are references, not copies.
-constexpr auto& kLbRecordedReceiptSource = liberafx::gpu::shaders::kLbRecordedReceipt;
+inline constexpr auto& kLbRecordedReceiptSource = liberafx::gpu::shaders::kLbRecordedReceipt;
 #endif
 
 using namespace godot;
@@ -91,18 +91,18 @@ static_assert(sizeof(float) == sizeof(std::uint32_t) && std::numeric_limits<floa
 // 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 VolumeFields, 5 WorldFieldData,
 // 6 Trace, 7 FieldMappings (rows 16-21 = the #128 Owner Discontinuity), 8..11 FlowMap0..3; 3-5 and 7 are readonly; 128-byte
 // push constants).
-constexpr auto& kLbComputeSource = liberafx::gpu::shaders::kLbGpuParticle;
-constexpr auto& kLbRenderGraphSource = liberafx::gpu::shaders::kLbGpuRenderGraph;
+inline constexpr auto& kLbComputeSource = liberafx::gpu::shaders::kLbGpuParticle;
+inline constexpr auto& kLbRenderGraphSource = liberafx::gpu::shaders::kLbGpuRenderGraph;
 constexpr auto kLbFlowMapBinding = 8;
 constexpr auto kLbPushConstantBytes = 128u;
 // gpu-render-graph parameters (std140 UBO): Capacity, OutputStride, Time, SizeScale, Rows[8] at 16,
 // QualityTier at 144 (#109, tier + 1, 0 = not provided), ViewProjection at 160 (#124, effect space), 176 bytes.
 constexpr auto kLbRenderParameterBytes = 176u;
-constexpr auto& kLbModelInstancesSource = liberafx::gpu::shaders::kLbGpuModelInstances;
+inline constexpr auto& kLbModelInstancesSource = liberafx::gpu::shaders::kLbGpuModelInstances;
 // gpu-model-instances' std140 Parameters: Capacity, OutputStride, Slots, MoreSlots, Rows[6].
 constexpr auto kLbModelParameterBytes = 144u;
 // gpu-sprite-instances' std140 Parameters: Capacity, OutputStride, Slots, MoreSlots, SpriteInfo, Rows[6].
-constexpr auto& kLbSpriteInstancesSource = liberafx::gpu::shaders::kLbGpuSpriteInstances;
+inline constexpr auto& kLbSpriteInstancesSource = liberafx::gpu::shaders::kLbGpuSpriteInstances;
 constexpr auto kLbSpriteParameterBytes = 160u;
 // Copies the GPU sprite channels 4-19 (four float4 per instance) into the RGBA32F texture the sprite
 // material include reads, sprites::kLbInstancesPerRow instances per row (LiberaFxGodotSprites.h).

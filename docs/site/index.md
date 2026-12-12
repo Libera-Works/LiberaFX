@@ -335,7 +335,7 @@ For engine programmers: put Core into an in-house engine — build, frame loop, 
 [Libera Shader Language (.lsl)](shader-language.md)
 {: .doc-card-title}
 
-Portable `.lsl` intermediate shader syntax, `.shader.json` schema, `LIBERA_*` macros, validation rules, and backends.
+Portable .lsl intermediate shader syntax, .shader.json schema, LIBERA_* macros, validation rules, and backends.
 {: .doc-card-desc}
 
 </div>
