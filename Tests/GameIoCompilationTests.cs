@@ -79,6 +79,7 @@ public static class GameIoCompilationTests
         RequireInvalidMessage(() => SpawnableGroupPackage.Compile(new GraphSnapshot([templateWithGameIo], [])),
             "Spawn Input/Output", "Named Game I/O inside a Spawnable template must be rejected with guidance.");
         VerifyMatrixPorts();
+        VerifyWorldPosition();
         VerifyOwnerMatrixAnywhere();
         VerifySpawnInputMatrixNested();
         VerifyInstancePorts();
@@ -210,6 +211,39 @@ public static class GameIoCompilationTests
             File.WriteAllBytes(Path.Combine(fixtureDirectory, "RootMatrixGameIo.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                     graph with { AutoDestroyWhenIdle = false })));
+        }
+    }
+
+    // #144 stage 5: a World Position property is a Float3 the runtime keeps relative to the instance origin. The fixture
+    // echoes it as World Position (absolute again) and as a plain Vector3 (the relative value inside the effect).
+    private static void VerifyWorldPosition()
+    {
+        var target = Node(GraphNodeKind.InputProperty, ("name", "target"), ("valueType", 7));
+        var echo = Node(GraphNodeKind.OutputProperty, ("name", "echo"), ("valueType", 7));
+        var relative = Node(GraphNodeKind.OutputProperty, ("name", "relative"), ("valueType", 2));
+        var graph = new GraphSnapshot([target, echo, relative],
+        [
+            new(target.Id, echo.Id, "value", "value"),
+            new(target.Id, relative.Id, "value", "value")
+        ]) { AutoDestroyWhenIdle = false };
+        GraphValidator.Validate(graph);
+        Require(GameIoSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.InputProperty),
+                target.Parameters).GetOutputPortType("value") == "FloatX3",
+            "A World Position property must show a Vector3 port.");
+        var program = VfxProgram.Compile(graph);
+        Require(program.GameIoPorts.Count == 3 && program.GameIoPorts.All(port => port.Width == 3) &&
+                program.GameIoPorts.Select(port => port.IsWorld).SequenceEqual([true, true, false]),
+            "World Position ports must be Float3 ports flagged World; a Vector3 property is not.");
+        var binary = program.ToBinary();
+        var lfio = binary.AsSpan(LfxbReader.TailOffset(binary)).IndexOf("LFIO"u8) + LfxbReader.TailOffset(binary);
+        Require(lfio >= LfxbReader.TailOffset(binary) && binary[lfio + 8 + 66] == 2,
+            "The LFIO flags byte must carry bit 1 (World) for a World Position port.");
+        var fixtureDirectory = Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_GAMEIO_FIXTURES");
+        if (!string.IsNullOrWhiteSpace(fixtureDirectory))
+        {
+            Directory.CreateDirectory(fixtureDirectory);
+            File.WriteAllBytes(Path.Combine(fixtureDirectory, "WorldPosition.lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
         }
     }
 

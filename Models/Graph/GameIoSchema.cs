@@ -15,8 +15,10 @@ public enum GameIoPortKind : byte
     PostProcess
 }
 
+/// <param name="IsWorld">#144 stage 5: a World Position (Float3) or a world transform (the reserved camera and
+/// discontinuity matrices). The runtime subtracts the instance origin on input and adds it back on output.</param>
 public sealed record GameIoPort(Guid NodeId, string Name, GameIoPortKind Kind, int Width, bool IsColor,
-    IReadOnlyList<Guid>? RuntimeNodeIds = null);
+    IReadOnlyList<Guid>? RuntimeNodeIds = null, bool IsWorld = false);
 
 public static class GameIoSchema
 {
@@ -266,7 +268,8 @@ public static class GameIoSchema
             if (node.Kind == CurrentCameraKind)
             {
                 var view = CameraView(node);
-                ports.Add(new(node.Id, CameraPropertyName(CurrentCameraProperty, view), GameIoPortKind.InputProperty, 16, false));
+                ports.Add(new(node.Id, CameraPropertyName(CurrentCameraProperty, view), GameIoPortKind.InputProperty, 16, false,
+                    IsWorld: true));
                 ports.Add(new(CameraValidNode(node).Id, CameraPropertyName(CurrentCameraValidProperty, view), GameIoPortKind.InputProperty, 1, false));
                 ports.Add(new(CameraAuxNode(node, "projection").Id, CameraPropertyName(CurrentCameraProjectionProperty, view), GameIoPortKind.InputProperty, 4, false));
                 ports.Add(new(CameraAuxNode(node, "cut").Id, CameraPropertyName(CurrentCameraCutProperty, view), GameIoPortKind.InputProperty, 1, false));
@@ -300,7 +303,11 @@ public static class GameIoSchema
                 "Matrix" => 16,
                 _ => 0
             };
-            ports.Add(new(node.Id, text, kind, width, type == "Color"));
+            // World Position (#144 stage 5) and the owner's transforms around a discontinuity are absolute.
+            var isWorld = kind is GameIoPortKind.InputProperty or GameIoPortKind.OutputProperty &&
+                (IsWorldPosition(definition, node.Parameters) ||
+                 type == "Matrix" && text is DiscontinuityPreviousProperty or DiscontinuityNextProperty);
+            ports.Add(new(node.Id, text, kind, width, type == "Color", IsWorld: isWorld));
         }
         if (ports.Count > 256)
             throw new InvalidDataException("An effect supports at most 256 Game I/O ports.");
@@ -323,8 +330,19 @@ public static class GameIoSchema
             4 => "Color",
             5 => "Matrix",
             6 => "Bool",
+            // World Position (#144 stage 5): a Float3 in absolute world coordinates at the game boundary.
+            7 => "FloatX3",
             _ => throw new InvalidDataException("A Property node has an unsupported value type.")
         };
+    }
+
+    /// <summary>#144 stage 5: the property is a World Position (value type 7): a Float3 the runtime keeps relative to
+    /// the instance origin, so the game reads and writes absolute world coordinates.</summary>
+    public static bool IsWorldPosition(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
+    {
+        var kind = SharedKind(definition.Kind);
+        if (kind != GraphNodeKind.InputProperty && kind != GraphNodeKind.OutputProperty) return false;
+        return ValueTypeValue(definition, nodeParameters) is { } value && value.TryGetInt32(out var selected) && selected == 7;
     }
 
     private static void ValidateLocations(GraphSnapshot graph, bool isRoot)

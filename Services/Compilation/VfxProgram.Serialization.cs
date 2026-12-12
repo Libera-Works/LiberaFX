@@ -160,7 +160,8 @@ public sealed partial class VfxProgram
                 runtimeNodeIds[row].TryWriteBytes(bytes.AsSpan(offset + row * 16), bigEndian: true, out _);
             bytes[offset + 64] = (byte)port.Kind;
             bytes[offset + 65] = checked((byte)port.Width);
-            bytes[offset + 66] = port.IsColor ? (byte)1 : (byte)0;
+            // Flags: bit 0 Color, bit 1 World (#144 stage 5).
+            bytes[offset + 66] = (byte)((port.IsColor ? 1 : 0) | (port.IsWorld ? 2 : 0));
             bytes[offset + 67] = checked((byte)runtimeNodeIds.Count);
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(offset + 68), checked((ushort)name.Length));
             name.CopyTo(bytes, offset + GameIoPortRecordSize);

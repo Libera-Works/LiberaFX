@@ -340,6 +340,7 @@
   "Editor.Node.SpawnOutputBool": "Group 出力（真偽値）",
   "Editor.Node.BoolToFloat": "真偽値からFloat",
   "Editor.Option.PropertyBool": "真偽値",
+  "Editor.Option.PropertyWorldPosition": "ワールド位置",
   "Editor.Node.CpuParticleInputBool": "パーティクル入力（真偽値）",
   "Editor.Node.CpuParticleOutputBool": "パーティクル出力（真偽値）",
   "Editor.Node.Color": "カラー",

@@ -10,6 +10,7 @@
     { "value": 3, "name": "Vector4", "displayNameKey": "Editor.Option.PropertyVector4" },
     { "value": 4, "name": "Color", "displayNameKey": "Editor.Option.PropertyColor" },
     { "value": 5, "name": "Matrix", "displayNameKey": "Editor.Option.PropertyMatrix" },
-    { "value": 6, "name": "Bool", "displayNameKey": "Editor.Option.PropertyBool" }
+    { "value": 6, "name": "Bool", "displayNameKey": "Editor.Option.PropertyBool" },
+    { "value": 7, "name": "WorldPosition", "displayNameKey": "Editor.Option.PropertyWorldPosition" }
   ]
 }
