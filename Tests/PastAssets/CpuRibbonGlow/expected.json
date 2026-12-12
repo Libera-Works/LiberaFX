@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 61829,
-    "packageSha256": "3fe8f17adc109fd33f652625be7251ecad54f389af092c1e8252387f4a7d50d2"
+    "packageBytes": 25891,
+    "packageSha256": "eda5884890e4dbcc090a60db51f854cdbae78c78d1c71b4ae09f16f337279666"
   },
   "play": {
     "step": "1/60",
@@ -151,7 +151,7 @@
             "count": 120,
             "min": [
               -5.441,
-              -7.2666,
+              -7.2667,
               -5.4763
             ],
             "max": [
@@ -175,7 +175,7 @@
           {
             "scope": "root",
             "system": "Ribbon stream",
-            "count": 144,
+            "count": 146,
             "min": [
               0,
               0,
@@ -183,12 +183,12 @@
             ],
             "max": [
               0,
-              5.7,
+              5.72,
               0
             ],
             "mean": [
               0,
-              3.4601,
+              3.4911,
               0
             ]
           },

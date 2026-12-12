@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 64996,
-    "packageSha256": "67ae615242b23d8967e9f6dfe139f1115baeb5edbd6c72ef771691ee098bdfc8"
+    "packageBytes": 26783,
+    "packageSha256": "751892cad8d9daced222374b5086ef0c72af3315b4928b12da4740a22d4ac8ab"
   },
   "play": {
     "step": "1/60",
@@ -128,7 +128,7 @@
           {
             "scope": "root",
             "system": "Echo",
-            "count": 192,
+            "count": 196,
             "min": [
               -0.6936,
               -9.2989,
@@ -140,9 +140,9 @@
               0.3668
             ],
             "mean": [
-              -0.546,
-              -5.6642,
-              0.2822
+              -0.5457,
+              -5.6266,
+              0.282
             ]
           },
           {

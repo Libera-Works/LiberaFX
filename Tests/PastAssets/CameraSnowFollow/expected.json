@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 84572,
-    "packageSha256": "d542887247a2997bf368d0b1de35470e6a4f7a13510dc5c03472ec48d9e70987"
+    "packageBytes": 23754,
+    "packageSha256": "f54955b6df7940e82e189e61f6e94decccd1f1bb29c08b14aa0c23a8bdd71cdd"
   },
   "play": {
     "step": "1/60",
@@ -90,7 +90,7 @@
             "system": "Snow",
             "count": 1500,
             "min": [
-              -14.5889,
+              -14.589,
               -5.5779,
               -14.9912
             ],

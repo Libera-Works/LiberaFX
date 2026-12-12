@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 61111,
-    "packageSha256": "d842223f302fb6e963d908ff4e9bcfd7f092f509889357aac3e2348f844fce9f"
+    "packageBytes": 22531,
+    "packageSha256": "20232e014b165ddd3fcb19420abcbb7a614616ee3317457d6fe7e1ec8d30aeb0"
   },
   "play": {
     "step": "1/60",
@@ -90,7 +90,7 @@
             "system": "Rain",
             "count": 6000,
             "min": [
-              -11.5749,
+              -11.5748,
               -28.9942,
               -11.9981
             ],
@@ -117,7 +117,7 @@
             "system": "Rain",
             "count": 6000,
             "min": [
-              -10.9749,
+              -10.9748,
               -39.9942,
               -11.9981
             ],

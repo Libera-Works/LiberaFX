@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 87854,
-    "packageSha256": "d327806a472bf04072101911a4fb1c3dc4093fa51caabc2f3ce005a76f95f0ed"
+    "packageBytes": 24942,
+    "packageSha256": "641749e1885b89f03d5305ff9947b145e6253d54ecfb15eff13f5ccfe9f4abe3"
   },
   "play": {
     "step": "1/60",
@@ -122,7 +122,7 @@
               0.039
             ],
             "max": [
-              10.4943,
+              10.4942,
               2.4383,
               11.976
             ],

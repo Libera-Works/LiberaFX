@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 30290,
-    "packageSha256": "2973b94bc1d4a9396416cf0303c7cb200af6ed85ee92e1b83dc454c90a3346a5"
+    "packageBytes": 13343,
+    "packageSha256": "585c3f5e06c93beb8a1ac3f536a1dd30ed069ccc4342c4e082325b935721205f"
   },
   "play": {
     "step": "1/60",
@@ -90,13 +90,13 @@
             "system": "Smoke",
             "count": 700,
             "min": [
-              2.0008,
+              2.0007,
               -1.4132,
               -1.4091
             ],
             "max": [
               3.186,
-              1.4136,
+              1.4137,
               1.409
             ],
             "mean": [
