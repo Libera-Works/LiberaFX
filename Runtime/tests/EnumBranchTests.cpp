@@ -1,5 +1,6 @@
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/LbFormatVersions.h"
+#include "ProgramFixture.h"
 
 #include <array>
 #include <cassert>
@@ -400,8 +401,10 @@ void checkValue(Instance& instance, const std::uint8_t* nodeId, double expected)
     assert(handle.componentCount == 1 && values[0] == expected);
 }
 
-auto loadSimple(const std::vector<std::uint8_t>& bytes, Program& program) -> Result
+// #144: the fixtures are built in the legacy record layout and translated to the typed program here.
+auto loadSimple(std::vector<std::uint8_t>& bytes, Program& program) -> Result
 {
+    bytes = runtime_test_fixture::translateLegacyProgram(bytes);
     return Program::load(bytes.data(), bytes.size(), program);
 }
 
@@ -415,14 +418,14 @@ void verifyInactiveDivideAndDefaults()
     auto instance = Instance{};
     assert(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
     assert(update(instance, 0) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(4), 9);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), 9);
     auto selector = ParameterHandle{};
-    assert(instance.bindParameter(bytes.data() + nodeOffset(0), 0, 0, selector) == Result::Ok);
+    assert(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, selector) == Result::Ok);
     assert(instance.setParameter(selector, 1) == Result::Ok);
     assert(update(instance, 1) == Result::DivideByZero);
     assert(instance.setParameter(selector, 99) == Result::Ok);
     assert(update(instance, 2) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(4), -7);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), -7);
 
     auto explicitBytes = makeValueProgram(false, true, true);
     auto explicitProgram = Program{};
@@ -432,10 +435,10 @@ void verifyInactiveDivideAndDefaults()
     auto explicitInstance = Instance{};
     assert(explicitInstance.initialize(explicitProgram, explicitWork.data(), explicitWork.size(),
         explicitDefaults.data(), explicitDefaults.size()) == Result::Ok);
-    assert(explicitInstance.bindParameter(explicitBytes.data() + nodeOffset(0), 0, 0, selector) == Result::Ok);
+    assert(explicitInstance.bindParameter(runtime_test_fixture::nodeIdAt(explicitBytes, 0), 0, 0, selector) == Result::Ok);
     assert(explicitInstance.setParameter(selector, 99) == Result::Ok);
     assert(update(explicitInstance, 0) == Result::Ok);
-    checkValue(explicitInstance, explicitBytes.data() + nodeOffset(4), 42);
+    checkValue(explicitInstance, runtime_test_fixture::nodeIdAt(explicitBytes, 4), 42);
 
     auto missingCaseBytes = makeValueProgram(false, false, false);
     auto metadata = missingCaseBytes.data() + nodeOffset(5);
@@ -449,10 +452,10 @@ void verifyInactiveDivideAndDefaults()
     auto missingCaseInstance = Instance{};
     assert(missingCaseInstance.initialize(missingCaseProgram, missingCaseWork.data(),
         missingCaseWork.size(), missingCaseDefaults.data(), missingCaseDefaults.size()) == Result::Ok);
-    assert(missingCaseInstance.bindParameter(missingCaseBytes.data() + nodeOffset(0), 0, 0, selector) == Result::Ok);
+    assert(missingCaseInstance.bindParameter(runtime_test_fixture::nodeIdAt(missingCaseBytes, 0), 0, 0, selector) == Result::Ok);
     assert(missingCaseInstance.setParameter(selector, 1) == Result::Ok);
     assert(update(missingCaseInstance, 0) == Result::Ok);
-    checkValue(missingCaseInstance, missingCaseBytes.data() + nodeOffset(4), 77);
+    checkValue(missingCaseInstance, runtime_test_fixture::nodeIdAt(missingCaseBytes, 4), 77);
 
     auto declaredDefaultBytes = makeValueProgram(false, false, false);
     auto declaredMetadata = declaredDefaultBytes.data() + nodeOffset(5);
@@ -464,10 +467,10 @@ void verifyInactiveDivideAndDefaults()
     auto declaredInstance = Instance{};
     assert(declaredInstance.initialize(declaredProgram, declaredWork.data(), declaredWork.size(),
         declaredDefaults.data(), declaredDefaults.size()) == Result::Ok);
-    assert(declaredInstance.bindParameter(declaredDefaultBytes.data() + nodeOffset(0), 0, 0, selector) == Result::Ok);
+    assert(declaredInstance.bindParameter(runtime_test_fixture::nodeIdAt(declaredDefaultBytes, 0), 0, 0, selector) == Result::Ok);
     assert(declaredInstance.setParameter(selector, 1) == Result::Ok);
     assert(update(declaredInstance, 0) == Result::Ok);
-    checkValue(declaredInstance, declaredDefaultBytes.data() + nodeOffset(4), 42);
+    checkValue(declaredInstance, runtime_test_fixture::nodeIdAt(declaredDefaultBytes, 4), 42);
 }
 
 void verifyBranchClockPausesAndResumes()
@@ -480,22 +483,22 @@ void verifyBranchClockPausesAndResumes()
     auto instance = Instance{};
     assert(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
     auto selector = ParameterHandle{};
-    assert(instance.bindParameter(bytes.data() + nodeOffset(0), 0, 0, selector) == Result::Ok);
+    assert(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, selector) == Result::Ok);
     assert(update(instance, 0) == Result::Ok);
     assert(update(instance, 1) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(4), 1);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), 1);
     assert(instance.setParameter(selector, 1) == Result::Ok);
     assert(update(instance, 2) == Result::Ok);
     assert(update(instance, 5) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(4), 42);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), 42);
     assert(instance.setParameter(selector, 0) == Result::Ok);
     assert(update(instance, 6) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(4), 2);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), 2);
     assert(update(instance, 6.5) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(4), 2.5);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), 2.5);
     assert(instance.setParameter(selector, 99) == Result::Ok);
     assert(update(instance, 7) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(4), -7);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 4), -7);
 }
 
 void verifyCallerOwnedStateIsPreserved()
@@ -505,13 +508,14 @@ void verifyCallerOwnedStateIsPreserved()
     std::memcpy(descriptor.typeId, stateNodeType.data(), stateNodeType.size());
     descriptor.abiVersion = 1;
     descriptor.execution = CustomExecution::Parameter;
-    descriptor.outputCount = (1) != 0 ? 1 : 0;
+    descriptor.outputCount = 1;
     descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
     descriptor.stateBytes = sizeof(std::uint32_t);
     descriptor.stateAlignment = 16;
     descriptor.function = stateCallback;
     alignas(64) auto bindings = std::array<CustomNodeBinding, 4>{};
     auto program = Program{};
+    bytes = runtime_test_fixture::translateLegacyProgram(bytes, &descriptor, 1);
     assert(Program::load(bytes.data(), bytes.size(), &descriptor, 1, bindings.data(), bindings.size(),
         program) == Result::Ok);
     alignas(64) auto work = std::array<double, 128>{};
@@ -519,18 +523,18 @@ void verifyCallerOwnedStateIsPreserved()
     auto instance = Instance{};
     assert(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
     assert(update(instance, 0) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(3), 42);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 3), 42);
     auto selector = ParameterHandle{};
-    assert(instance.bindParameter(bytes.data() + nodeOffset(0), 0, 0, selector) == Result::Ok);
+    assert(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, selector) == Result::Ok);
     assert(instance.setParameter(selector, 0) == Result::Ok);
     assert(update(instance, 1) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(3), 1);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 3), 1);
     assert(instance.setParameter(selector, 1) == Result::Ok);
     assert(update(instance, 2) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(3), 42);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 3), 42);
     assert(instance.setParameter(selector, 0) == Result::Ok);
     assert(update(instance, 3) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(3), 2);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 3), 2);
 }
 
 void verifySignalSuppressionAndPausedDelay()
@@ -546,6 +550,7 @@ void verifySignalSuppressionAndPausedDelay()
     auto signalBytes = makeSignalProgram(signalNodeType);
     alignas(64) auto signalBindings = std::array<CustomNodeBinding, 2>{};
     auto signalProgram = Program{};
+    signalBytes = runtime_test_fixture::translateLegacyProgram(signalBytes, &signalDescriptor, 1);
     assert(Program::load(signalBytes.data(), signalBytes.size(), &signalDescriptor, 1,
         signalBindings.data(), signalBindings.size(), signalProgram) == Result::Ok);
     alignas(64) auto signalWork = std::array<double, 128>{};
@@ -554,9 +559,9 @@ void verifySignalSuppressionAndPausedDelay()
     assert(signalInstance.initialize(signalProgram, signalWork.data(), signalWork.size(),
         signalDefaults.data(), signalDefaults.size()) == Result::Ok);
     auto signalHandle = SignalHandle{};
-    assert(signalInstance.bindSignal(signalBytes.data() + nodeOffset(1), signalHandle) == Result::Ok);
+    assert(signalInstance.bindSignal(runtime_test_fixture::nodeIdAt(signalBytes, 1), signalHandle) == Result::Ok);
     auto selector = ParameterHandle{};
-    assert(signalInstance.bindParameter(signalBytes.data() + nodeOffset(0), 0, 0, selector) == Result::Ok);
+    assert(signalInstance.bindParameter(runtime_test_fixture::nodeIdAt(signalBytes, 0), 0, 0, selector) == Result::Ok);
     assert(update(signalInstance, 0) == Result::Ok);
     assert(signalInstance.dispatchSignal(signalHandle, 0, 16) == Result::Ok && signalCalls == 0);
     assert(signalInstance.setParameter(selector, 0) == Result::Ok);
@@ -575,6 +580,7 @@ void verifySignalSuppressionAndPausedDelay()
     auto delayBytes = makeSignalProgram(delayNodeType);
     alignas(64) auto delayBindings = std::array<CustomNodeBinding, 2>{};
     auto delayProgram = Program{};
+    delayBytes = runtime_test_fixture::translateLegacyProgram(delayBytes, &delayDescriptor, 1);
     assert(Program::load(delayBytes.data(), delayBytes.size(), &delayDescriptor, 1,
         delayBindings.data(), delayBindings.size(), delayProgram) == Result::Ok);
     alignas(64) auto delayWork = std::array<double, 128>{};
@@ -585,8 +591,8 @@ void verifySignalSuppressionAndPausedDelay()
     auto deferred = std::array<liberafx::DeferredSignal, 2>{};
     assert(delayInstance.setDeferredSignalStorage(deferred.data(), deferred.size()) == Result::Ok);
     auto delayHandle = SignalHandle{};
-    assert(delayInstance.bindSignal(delayBytes.data() + nodeOffset(1), delayHandle) == Result::Ok);
-    assert(delayInstance.bindParameter(delayBytes.data() + nodeOffset(0), 0, 0, selector) == Result::Ok);
+    assert(delayInstance.bindSignal(runtime_test_fixture::nodeIdAt(delayBytes, 1), delayHandle) == Result::Ok);
+    assert(delayInstance.bindParameter(runtime_test_fixture::nodeIdAt(delayBytes, 0), 0, 0, selector) == Result::Ok);
     assert(delayInstance.setParameter(selector, 0) == Result::Ok);
     assert(update(delayInstance, 0) == Result::Ok);
     assert(delayInstance.dispatchSignal(delayHandle, 0, 16) == Result::Ok);
@@ -633,13 +639,13 @@ void verifyCurrentEnumParameter()
     auto instance = Instance{};
     assert(instance.initialize(program, work.data(), work.size(), defaults.data(), defaults.size()) == Result::Ok);
     auto handle = ParameterHandle{};
-    assert(instance.bindParameter(bytes.data() + nodeOffset(0), 0, 0, handle) == Result::Ok);
+    assert(instance.bindParameter(runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, handle) == Result::Ok);
     assert(instance.setParameterInt32(handle, -2147483647) == Result::Ok);
     auto value = double{};
     assert(instance.parameter(handle, value) == Result::Ok && value == -2147483647);
-    assert(Instance::validateParameter(program, bytes.data() + nodeOffset(0), 0, 0, true, 2147483647, 0) == Result::Ok);
+    assert(Instance::validateParameter(program, runtime_test_fixture::nodeIdAt(bytes, 0), 0, 0, true, 2147483647, 0) == Result::Ok);
     assert(update(instance, 0) == Result::Ok);
-    checkValue(instance, bytes.data() + nodeOffset(0), -2147483647);
+    checkValue(instance, runtime_test_fixture::nodeIdAt(bytes, 0), -2147483647);
 }
 
 int main()

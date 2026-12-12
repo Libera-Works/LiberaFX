@@ -707,7 +707,7 @@ void verifyCustom()
         descriptors[index].execution = liberafx::CustomExecution::Parameter;
         descriptors[index].inputCount = 1;
         descriptors[index].inputTypes[0] = 1;
-        descriptors[index].outputCount = (1) != 0 ? 1 : 0;
+        descriptors[index].outputCount = 1;
         descriptors[index].outputTypes[0] = static_cast<std::uint8_t>(1);
         descriptors[index].function = index == 0 ? customCopy : customIncrement;
         descriptors[index].context = index == 0 ? static_cast<void*>(&sourceCounters) :
@@ -912,7 +912,7 @@ void verifyCustomSignal()
         descriptors[index].inputTypes[0] = 1;
         descriptors[index].execution = index == 0 ? liberafx::CustomExecution::Parameter :
             liberafx::CustomExecution::Signal;
-        descriptors[index].outputCount = (index == 0 ? 1 : 0) != 0 ? 1 : 0;
+        descriptors[index].outputCount = index == 0 ? 1 : 0;
         descriptors[index].outputTypes[0] = static_cast<std::uint8_t>(index == 0 ? 1 : 0);
         descriptors[index].branchCount = index == 1 ? 2 : index == 2 ? 1 : 0;
         descriptors[index].function = index == 0 ? customCopy : index == 1 ? customBranch : customEnd;

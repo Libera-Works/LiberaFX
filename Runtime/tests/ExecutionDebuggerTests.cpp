@@ -56,7 +56,7 @@ int main()
     auto protocol = host::ExecutionDebugProtocol(0xd0aa6218672cf5abULL);
     auto command = host::ExecutionDebugProtocol::Command{};
     auto frame = host::ExecutionDebugProtocol::Frame{};
-    std::memcpy(command.data(), "LFD2", 4);
+    std::memcpy(command.data(), "LFD3", 4);
     assert(protocol.exchange(command, frame) && frame[5] == static_cast<unsigned>(Result::InvalidBinary));
     for (auto i = 0u; i < 8; ++i) command[8 + i] = static_cast<std::uint8_t>(0xd0aa6218672cf5abULL >> (i * 8));
     command[4] = 2;

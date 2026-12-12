@@ -1498,7 +1498,7 @@ auto pathTypingDescriptors() -> std::array<CustomNodeDescriptor, 4>
         const auto signal = operations[index] < 0x30;
         descriptor.execution = signal ? CustomExecution::Signal : CustomExecution::Parameter;
         descriptor.branchCount = signal ? 1 : 0;
-        descriptor.outputCount = (signal ? 0 : 1) != 0 ? 1 : 0;
+        descriptor.outputCount = signal ? 0 : 1;
         descriptor.outputTypes[0] = static_cast<std::uint8_t>(signal ? 0 : 1);
         descriptor.inputCount = operations[index] == 0x27 ? 2 : 1;
         for (auto input = 0u; input < descriptor.inputCount; ++input)

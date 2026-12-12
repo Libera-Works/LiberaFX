@@ -23,7 +23,8 @@ void require(bool condition, const std::string& message)
 {
     if (!condition) throw std::runtime_error(message);
 }
-auto near(double a, double b) -> bool { return std::abs(a - b) < 1e-9; }
+// #144: Render Graph programs compute in binary32, so values match to float precision.
+auto near(double a, double b) -> bool { return std::abs(a - b) <= 1e-6 * std::max(1.0, std::abs(b)); }
 auto read(const std::filesystem::path& path) -> std::vector<std::uint8_t>
 {
     auto file = std::ifstream(path, std::ios::binary);

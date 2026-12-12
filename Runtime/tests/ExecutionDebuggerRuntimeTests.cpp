@@ -1,6 +1,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
+#include "ProgramFixture.h"
 #include "liberafx/LbExecutionDebugger.h"
 #include "liberafx/host/LbSpawnableDebugJob.h"
 #include <cstdlib>
@@ -39,14 +40,22 @@ auto fixtureProgram(const char* root, const char* name) -> std::vector<std::uint
     return std::move(package.parentBytecode);
 }
 
-auto find(const std::vector<std::uint8_t>& bytes, std::uint8_t opcode) -> const std::uint8_t*
+// #144: a node is found by its VM operation in CODE; its id is its NODE record.
+auto find(const std::vector<std::uint8_t>& bytes, std::uint16_t op) -> const std::uint8_t*
 {
-    constexpr auto stride = std::size_t{256};
-    constexpr auto header = std::size_t{16};
     auto count = std::uint32_t{};
     for (auto index = 0u; index < 4; ++index) count |= std::uint32_t{bytes[8 + index]} << (index * 8);
+    const auto map = runtime_test_fixture::blockPayloadOffset(bytes, "SMAP");
+    const auto code = runtime_test_fixture::blockPayloadOffset(bytes, "CODE");
     for (auto index = 0u; index < count; ++index)
-        if (bytes[header + stride * index + 16] == opcode) return bytes.data() + header + stride * index;
+    {
+        auto offset = std::uint32_t{};
+        std::memcpy(&offset, bytes.data() + map + index * 16, 4);
+        if (offset == 0xffffffffu) continue;
+        auto current = std::uint16_t{};
+        std::memcpy(&current, bytes.data() + code + offset, 2);
+        if (current == op) return runtime_test_fixture::nodeIdAt(bytes, index);
+    }
     assert(false);
     return nullptr;
 }
@@ -58,7 +67,7 @@ void verify(const std::vector<std::uint8_t>& bytes, bool integer)
     auto instance = Instance{};
     alignas(16) double work[4096]{}, defaults[4096]{};
     assert(instance.initialize(program, work, 4096, defaults, 4096) == Result::Ok);
-    auto add = find(bytes, integer ? 49 : 3);
+    auto add = find(bytes, integer ? 5 : 1); // AddI32 : AddF1
     auto addId = ExecutionDebugger::NodeId{};
     std::memcpy(addId.data(), add, 16);
     auto breakpoints = std::array<ExecutionDebugger::NodeId, 1>{};
@@ -66,7 +75,7 @@ void verify(const std::vector<std::uint8_t>& bytes, bool integer)
     assert(debugger.breakpoint(addId, true) == Result::Ok && debugger.attach() == Result::Ok);
     assert(instance.setDebugHooks(debugger.hooks()) == Result::Ok);
     auto parameter = ParameterHandle{};
-    auto multiply = integer ? nullptr : find(bytes, 5);
+    auto multiply = integer ? nullptr : find(bytes, 11); // MultiplyF1
     if (multiply)
     {
         assert(instance.bindParameter(multiply, 1, 0, parameter) == Result::Ok);
@@ -120,8 +129,8 @@ void verifyGuarded(const std::vector<std::uint8_t>& bytes)
     auto instance = Instance{};
     alignas(64) double work[4096]{}, defaults[4096]{};
     assert(instance.initialize(program, work, 4096, defaults, 4096) == Result::Ok);
-    auto inactive = find(bytes, 6);
-    auto select = find(bytes, 44);
+    auto inactive = find(bytes, 19); // DivideF1
+    auto select = find(bytes, 107); // EnumSelect
     auto breakpoints = std::array<ExecutionDebugger::NodeId, 2>{};
     auto debugger = ExecutionDebugger(breakpoints.data(), breakpoints.size());
     for (auto id : {inactive, select})
@@ -201,7 +210,7 @@ void verifyAuthoredPackageVisits(const char* quality, const char* phase)
     if (phase) {
         struct PhaseObserver { const std::uint8_t* phaseId; int count = 0; };
         const auto instructions = fixtureProgram(phase, "PhasePreset.lfxp");
-        auto observed = PhaseObserver{find(instructions, 55)};
+        auto observed = PhaseObserver{find(instructions, 104) /* CurrentPhase */};
         run(fixture(phase, "PhasePreset.lfxp"), {&observed, [](void* data, const DebugNodeVisit& visit) noexcept {
             auto& observed = *static_cast<PhaseObserver*>(data);
             if (std::memcmp(visit.nodeId, observed.phaseId, 16) == 0) ++observed.count;

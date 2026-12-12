@@ -58,8 +58,10 @@ void verifyRootMatrix(const std::filesystem::path& folder)
     auto has = std::uint32_t{};
     require(libera_spawnable_host_next_game_io_event(host.value, &event, &has) == LIBERA_OK &&
         has && event.width == 16, "Root Matrix output was not published.");
+    // #144: the graph makes the local matrix affine (To Matrix 3x4), so the world output's last row is 0 0 0 1.
     for (auto index = 0u; index < 16; ++index)
-        require(event.values[index] == local[index], "Root Matrix output lost a runtime row.");
+        require(event.values[index] == (index < 12 ? local[index] : (index == 15 ? 1.0 : 0.0)),
+            "Root Matrix output lost a runtime row.");
 }
 }
 

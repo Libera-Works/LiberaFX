@@ -23,12 +23,12 @@ async Task Exchange(ExecutionDebugCommand expected, ExecutionDebugState state, G
 {
     var command = new byte[32];
     await client.ReadExactlyAsync(command, token);
-    Check(command.AsSpan(0, 4).SequenceEqual("LFD2"u8));
+    Check(command.AsSpan(0, 4).SequenceEqual("LFD3"u8));
     Check(command[4] == (byte)expected);
     Check(new Guid(command.AsSpan(16), bigEndian: true) == expectedId);
     Check(BinaryPrimitives.ReadUInt64LittleEndian(command.AsSpan(8)) == 0xd0aa6218672cf5abUL);
-    var frame = new byte[984];
-    "LFD2"u8.CopyTo(frame);
+    var frame = new byte[2456];
+    "LFD3"u8.CopyTo(frame);
     frame[4] = (byte)state;
     if (values)
     {

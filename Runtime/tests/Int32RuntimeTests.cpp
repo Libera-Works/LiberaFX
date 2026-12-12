@@ -5,6 +5,7 @@
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
+#include "ProgramFixture.h"
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -69,19 +70,31 @@ auto fixture(const char* name) -> std::vector<std::uint8_t>
     return std::move(package.parentBytecode);
 }
 
-auto nodeId(const std::vector<std::uint8_t>& bytes, std::uint8_t opcode,
-            std::size_t occurrence = 0) -> const std::uint8_t*
+// #144: nodes are found by their VM operation (CODE), ids come from the NODE block.
+enum Op : std::uint16_t {
+    kAddI32 = 5, kSubtractI32 = 10, kMultiplyI32 = 18, kDivideI32 = 26,
+    kMoveF1 = 71, kMoveI32 = 75, kFloatToInt32 = 91, kInt32ToFloat = 92
+};
+
+auto nodeIndex(const std::vector<std::uint8_t>& bytes, std::uint16_t op, std::size_t occurrence = 0) -> std::uint32_t
 {
-    assert(bytes.size() >= 16 && read16(bytes.data() + 4) == liberafx::formatVersions::kLbVfxProgram);
+    assert(bytes.size() >= 32 && read16(bytes.data() + 4) == liberafx::formatVersions::kLbVfxProgram);
     auto count = read32(bytes.data() + 8);
+    auto map = runtime_test_fixture::blockPayloadOffset(bytes, "SMAP");
+    auto code = runtime_test_fixture::blockPayloadOffset(bytes, "CODE");
     for (auto index = 0u; index < count; ++index)
     {
-        auto current = bytes.data() + 16 + index * 256;
-        if (current[16] != opcode) continue;
-        if (occurrence-- == 0) return current;
+        auto offset = read32(bytes.data() + map + index * 16);
+        if (offset == 0xffffffffu || read16(bytes.data() + code + offset) != op) continue;
+        if (occurrence-- == 0) return index;
     }
-    assert(false && "Compiler-generated fixture does not contain the requested opcode.");
-    return nullptr;
+    assert(false && "Compiler-generated fixture does not contain the requested operation.");
+    return 0;
+}
+
+auto nodeId(const std::vector<std::uint8_t>& bytes, std::uint16_t op, std::size_t occurrence = 0) -> const std::uint8_t*
+{
+    return runtime_test_fixture::nodeIdAt(bytes, nodeIndex(bytes, op, occurrence));
 }
 
 struct Loaded {
@@ -138,7 +151,7 @@ auto int32Output(Loaded& loaded, const std::uint8_t* instruction) -> std::int32_
     return value;
 }
 
-void verifyArithmetic(const char* filename, std::uint8_t opcode, std::int32_t expected)
+void verifyArithmetic(const char* filename, std::uint16_t opcode, std::int32_t expected)
 {
     auto bytes = fixture(filename);
     auto loaded = Loaded{};
@@ -149,14 +162,14 @@ void verifyArithmetic(const char* filename, std::uint8_t opcode, std::int32_t ex
     assert(int32Output(loaded, operation) == expected);
 }
 
-void verifyFailure(const char* filename, std::uint8_t opcode,
+void verifyFailure(const char* filename, std::uint16_t opcode,
                    std::int32_t left, std::int32_t right, liberafx::Result expected)
 {
     auto bytes = fixture(filename);
     auto loaded = Loaded{};
     initialize(loaded, bytes);
-    auto leftParameter = parameter(loaded, nodeId(bytes, 48, 0));
-    auto rightParameter = parameter(loaded, nodeId(bytes, 48, 1));
+    auto leftParameter = parameter(loaded, nodeId(bytes, kMoveI32, 0));
+    auto rightParameter = parameter(loaded, nodeId(bytes, kMoveI32, 1));
     auto operation = nodeId(bytes, opcode);
     assert(loaded.instance.setParameter(leftParameter, left) == liberafx::Result::Ok);
     assert(loaded.instance.setParameter(rightParameter, right) == liberafx::Result::Ok);
@@ -169,7 +182,7 @@ void verifyOverrides()
     auto bytes = fixture("Int32Add.lfxp");
     auto loaded = Loaded{};
     initialize(loaded, bytes);
-    auto left = parameter(loaded, nodeId(bytes, 48, 0));
+    auto left = parameter(loaded, nodeId(bytes, kMoveI32, 0));
     assert(loaded.instance.setParameter(left, 1.5) == liberafx::Result::InvalidValueType);
     assert(loaded.instance.setParameter(left, 2147483648.0) == liberafx::Result::InvalidValueType);
     assert(loaded.instance.setParameterInt32(left, std::numeric_limits<std::int32_t>::min()) ==
@@ -181,9 +194,9 @@ void verifyConversions()
     auto bytes = fixture("Conversions.lfxp");
     auto loaded = Loaded{};
     initialize(loaded, bytes);
-    auto source = nodeId(bytes, 1);
-    auto toInt = nodeId(bytes, 53);
-    auto toFloat = nodeId(bytes, 54);
+    auto source = nodeId(bytes, kMoveF1);
+    auto toInt = nodeId(bytes, kFloatToInt32);
+    auto toFloat = nodeId(bytes, kInt32ToFloat);
     auto sourceParameter = parameter(loaded, source);
 
     evaluate(loaded);
@@ -196,10 +209,11 @@ void verifyConversions()
     assert(loaded.instance.valueInt32(floatHandle, wrongTypedValue) ==
         liberafx::Result::InvalidValueType);
 
-    assert(loaded.instance.setParameter(sourceParameter, 2147483647.9) == liberafx::Result::Ok);
+    // #144: values are binary32; the largest float below 2^31 is 2147483520.
+    assert(loaded.instance.setParameter(sourceParameter, 2147483520.0) == liberafx::Result::Ok);
     evaluate(loaded);
     assert(loaded.instance.result() == liberafx::Result::Ok);
-    assert(int32Output(loaded, toInt) == std::numeric_limits<std::int32_t>::max());
+    assert(int32Output(loaded, toInt) == 2147483520);
 
     assert(loaded.instance.setParameter(sourceParameter, -2147483648.9) == liberafx::Result::Ok);
     evaluate(loaded);
@@ -218,8 +232,12 @@ void verifyMalformedMetadata()
 {
     auto bytes = fixture("Int32Add.lfxp");
     auto malformed = bytes;
-    auto table = malformed.size() - (8 + 3 * 8);
-    malformed[table + 8] = 1; // The first Int32 literal is falsely marked as Float.
+    // The first Int32 literal's value (VALS record: node u32, port, type, ...) is falsely typed Float.
+    auto literal = nodeIndex(bytes, kMoveI32);
+    auto values = runtime_test_fixture::blockPayloadOffset(bytes, "VALS");
+    auto record = values;
+    while (read32(malformed.data() + record) != literal) record += 12;
+    malformed[record + 5] = 1;
     auto program = liberafx::Program{};
     assert(liberafx::Program::load(malformed.data(), malformed.size(), program) ==
         liberafx::Result::InvalidBinary);
@@ -234,20 +252,20 @@ int main()
         std::cout << "LIBERAFX_INT32_FIXTURE_DIR must name compiler-produced Int32 fixtures.\n";
         return 77;
     }
-    verifyArithmetic("Int32Add.lfxp", 49, 17);
-    verifyArithmetic("Int32Subtract.lfxp", 50, 11);
-    verifyArithmetic("Int32Multiply.lfxp", 51, 42);
-    verifyArithmetic("Int32Divide.lfxp", 52, 4);
-    verifyArithmetic("GroupBoundary.lfxp", 51, -51);
+    verifyArithmetic("Int32Add.lfxp", kAddI32, 17);
+    verifyArithmetic("Int32Subtract.lfxp", kSubtractI32, 11);
+    verifyArithmetic("Int32Multiply.lfxp", kMultiplyI32, 42);
+    verifyArithmetic("Int32Divide.lfxp", kDivideI32, 4);
+    verifyArithmetic("GroupBoundary.lfxp", kMultiplyI32, -51);
 
-    verifyFailure("Int32Add.lfxp", 49, std::numeric_limits<std::int32_t>::max(), 1,
+    verifyFailure("Int32Add.lfxp", kAddI32, std::numeric_limits<std::int32_t>::max(), 1,
         liberafx::Result::ArithmeticOverflow);
-    verifyFailure("Int32Subtract.lfxp", 50, std::numeric_limits<std::int32_t>::min(), 1,
+    verifyFailure("Int32Subtract.lfxp", kSubtractI32, std::numeric_limits<std::int32_t>::min(), 1,
         liberafx::Result::ArithmeticOverflow);
-    verifyFailure("Int32Multiply.lfxp", 51, std::numeric_limits<std::int32_t>::max(), 2,
+    verifyFailure("Int32Multiply.lfxp", kMultiplyI32, std::numeric_limits<std::int32_t>::max(), 2,
         liberafx::Result::ArithmeticOverflow);
-    verifyFailure("Int32Divide.lfxp", 52, 1, 0, liberafx::Result::DivideByZero);
-    verifyFailure("Int32Divide.lfxp", 52, std::numeric_limits<std::int32_t>::min(), -1,
+    verifyFailure("Int32Divide.lfxp", kDivideI32, 1, 0, liberafx::Result::DivideByZero);
+    verifyFailure("Int32Divide.lfxp", kDivideI32, std::numeric_limits<std::int32_t>::min(), -1,
         liberafx::Result::ArithmeticOverflow);
 
     verifyOverrides();

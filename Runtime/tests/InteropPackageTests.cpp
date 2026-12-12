@@ -75,8 +75,8 @@ static void verifyPackageDebugger(const std::filesystem::path& path)
         until([&] { return ConnectNamedPipe(pipe, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED; });
         auto exchange = [&](uint8_t op) {
             auto command = std::array<uint8_t, 32>{};
-            auto frame = std::array<uint8_t, 984>{};
-            std::memcpy(command.data(), "LFD2", 4);
+            auto frame = std::array<uint8_t, 2456>{};
+            std::memcpy(command.data(), "LFD3", 4);
             command[4] = op;
             for (auto i = 0u; i < 8; ++i) command[8 + i] = static_cast<uint8_t>(hash >> (8 * i));
             auto count = DWORD{};
@@ -86,9 +86,9 @@ static void verifyPackageDebugger(const std::filesystem::path& path)
             return frame;
         };
         auto attached = exchange(1);
-        assert(attached[5] == 0 && attached[952] == static_cast<uint8_t>(generation));
-        assert(attached[960] == (child ? static_cast<uint8_t>(child->instanceId) : 0));
-        if (child) assert(std::memcmp(attached.data() + 968, child->containerId, 16) == 0);
+        assert(attached[5] == 0 && attached[2424] == static_cast<uint8_t>(generation));
+        assert(attached[2432] == (child ? static_cast<uint8_t>(child->instanceId) : 0));
+        if (child) assert(std::memcmp(attached.data() + 2440, child->containerId, 16) == 0);
         assert(exchange(4)[5] == 0);
         assert(libera_spawnable_debug_submit(host, 0, time, .01, nullptr, 0, nullptr, nullptr) == LIBERA_OK);
         until([&] { return exchange(0)[4] == 2; });

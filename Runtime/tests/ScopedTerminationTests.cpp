@@ -1087,7 +1087,7 @@ void poolBoundaryAndExpiry()
     auto descriptor = liberafx::CustomNodeDescriptor{};
     std::memcpy(descriptor.typeId, id(99).data(), 16);
     descriptor.abiVersion = 1;
-    descriptor.outputCount = (1) != 0 ? 1 : 0;
+    descriptor.outputCount = 1;
     descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
     descriptor.function = probe;
     descriptor.cleanup = cleanup;

@@ -1,17 +1,17 @@
 root
-  draw 0 sprite node=ecc4d33a target=0 group=0 order=0 blend=1 bounds=0
-  procedural 0 texture node=fbb2a1d6 resolution=256 inputs=9 constant=0 identity=0 bytes=540672
-  procedural 1 material node=f5c1de96 resolution=256 inputs=3 constant=0 identity=0 bytes=540672 texture0=fbb2a1d6
+  draw 0 sprite node=3ccfe80e target=0 group=0 order=0 blend=1 bounds=0
+  procedural 0 texture node=53ae5109 resolution=256 inputs=9 constant=0 identity=0 bytes=540672
+  procedural 1 material node=508e0892 resolution=256 inputs=3 constant=0 identity=0 bytes=540672 texture0=53ae5109
   gpu containers=0 programs=0 fluid2d=0 fluid3d=0 generated=0
-frame 0 t=0.0000 scopes=1 active=1200 ecc4d33a=1200
-frame 10 t=0.1667 scopes=1 active=1225 ecc4d33a=1225
-frame 20 t=0.3333 scopes=1 active=1250 ecc4d33a=1250
-frame 30 t=0.5000 scopes=1 active=1275 ecc4d33a=1275
-frame 40 t=0.6667 scopes=1 active=1300 ecc4d33a=1300
-frame 50 t=0.8333 scopes=1 active=1325 ecc4d33a=1325
-frame 60 t=1.0000 scopes=1 active=1350 ecc4d33a=1350
-frame 70 t=1.1667 scopes=1 active=1375 ecc4d33a=1375
-frame 80 t=1.3333 scopes=1 active=1400 ecc4d33a=1400
-frame 90 t=1.5000 scopes=1 active=1425 ecc4d33a=1425
-frame 100 t=1.6667 scopes=1 active=1450 ecc4d33a=1450
-frame 110 t=1.8333 scopes=1 active=1475 ecc4d33a=1475
+frame 0 t=0.0000 scopes=1 active=1200 3ccfe80e=1200
+frame 10 t=0.1667 scopes=1 active=1225 3ccfe80e=1225
+frame 20 t=0.3333 scopes=1 active=1250 3ccfe80e=1250
+frame 30 t=0.5000 scopes=1 active=1275 3ccfe80e=1275
+frame 40 t=0.6667 scopes=1 active=1300 3ccfe80e=1300
+frame 50 t=0.8333 scopes=1 active=1325 3ccfe80e=1325
+frame 60 t=1.0000 scopes=1 active=1350 3ccfe80e=1350
+frame 70 t=1.1667 scopes=1 active=1375 3ccfe80e=1375
+frame 80 t=1.3333 scopes=1 active=1400 3ccfe80e=1400
+frame 90 t=1.5000 scopes=1 active=1425 3ccfe80e=1425
+frame 100 t=1.6667 scopes=1 active=1450 3ccfe80e=1450
+frame 110 t=1.8333 scopes=1 active=1475 3ccfe80e=1475

@@ -1,8 +1,8 @@
 root
-  procedural 0 texture node=aaa2cc5d resolution=256 inputs=9 constant=0 identity=0 bytes=540672
-  procedural 1 material node=6c214bc4 resolution=256 inputs=3 constant=0 identity=0 bytes=540672 texture0=aaa2cc5d
+  procedural 0 texture node=52b20522 resolution=256 inputs=9 constant=0 identity=0 bytes=540672
+  procedural 1 material node=a3e125c2 resolution=256 inputs=3 constant=0 identity=0 bytes=540672 texture0=52b20522
   gpu containers=2 programs=1 fluid2d=1 fluid3d=0 generated=0
-  gpu program 0 node=0ef54781 capacity=2048 renderers sprite resources field2d field2d topology=0
+  gpu program 0 node=1c9519e3 capacity=2048 renderers sprite resources field2d field2d topology=0
 frame 0 t=0.0000 scopes=1 active=0
 frame 10 t=0.1667 scopes=1 active=0
 frame 20 t=0.3333 scopes=1 active=0

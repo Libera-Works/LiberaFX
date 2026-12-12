@@ -327,7 +327,7 @@ int main(int argc, char** argv)
     descriptors[1].typeId[15] = 78;
     descriptors[1].abiVersion = 1;
     descriptors[1].execution = liberafx::CustomExecution::Parameter;
-    descriptors[1].outputCount = (1) != 0 ? 1 : 0;
+    descriptors[1].outputCount = 1;
     descriptors[1].outputTypes[0] = static_cast<std::uint8_t>(1);
     descriptors[1].function = failEvaluation;
     descriptors[1].context = &evaluationContext;
