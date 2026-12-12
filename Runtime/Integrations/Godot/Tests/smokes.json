@@ -1636,7 +1636,7 @@
     "far_origin_smoke": {
       "files": [
         {"from": "draw-order/draw-order.lfxp", "to": "draw-order.lfxp"},
-        {"from": "bounds/bounds-cpu-auto.lfxp", "to": "bounds-cpu-auto.lfxp"},
+        {"from": "bounds/bounds-cpu-owner.lfxp", "to": "bounds-cpu-owner.lfxp"},
         {"from": "bounds/bounds-cpu-system.txt", "to": "bounds-cpu-system.txt"}
       ],
       "repoFiles": [],

@@ -59,7 +59,11 @@ public static class BoundsTests
         var cpu = RenderTargetTests.CpuSample(out var system, null, material: false);
         Write("bounds-cpu-fixed.lfxp", WithBounds(cpu, FixedBox), FixedBoxJson);
         Write("bounds-cpu-auto.lfxp", WithBounds(cpu, (RendererBounds.PaddingParameterId, "float", 2.0)), """{"mode":"auto","padding":2}""");
-        // The CPU system's node id, to read its particles back (bounds-cpu-auto.lfxp).
+        // #144 stage 5: the same effect drawn at its owner (Owner Matrix -> Draw Matrix), so its instance origin O is
+        // the owner position (engine far-origin smokes; an effect that reads no Owner Matrix stays at the world origin).
+        Write("bounds-cpu-owner.lfxp", WithBounds(WorldFieldTests.OwnerPlaced(cpu), (RendererBounds.PaddingParameterId, "float", 2.0)),
+            """{"mode":"auto","padding":2}""");
+        // The CPU system's node id, to read its particles back (bounds-cpu-auto.lfxp, bounds-cpu-owner.lfxp).
         File.WriteAllText(Path.Combine(directory, "bounds-cpu-system.txt"), system.Id.ToString("D"));
         Write("bounds-direct-fixed.lfxp", WithBounds(Bare(RenderTargetTests.DirectSample(out _, null), ring), FixedBox), FixedBoxJson);
         Write("bounds-gpu-fixed.lfxp", WithBounds(Bare(RenderTargetTests.GpuSample(out _, null), ring), FixedBox), FixedBoxJson);

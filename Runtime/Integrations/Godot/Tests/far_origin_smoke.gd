@@ -6,7 +6,7 @@ extends SceneTree
 #   - Draw placement: the draw-order fixture (two Direct Draw quads 1 m in front of and behind the owner, red and
 #     green) with its owner a million metres out, seen from 10 m away: both quads must cover the same pixels as the
 #     same scene at the world origin (Godot's single-precision camera allows a few pixels).
-#   - Particles: bounds-cpu-auto with its owner at (3, 0, -2) and at (1e6 + 3, 0, -2): the effect-relative particle
+#   - Particles: bounds-cpu-owner (bounds-cpu-auto drawn at its Owner Matrix) with its owner at (3, 0, -2) and at (1e6 + 3, 0, -2): the effect-relative particle
 #     values must be identical, get_effect_origin must report the owner position, and the Auto box (world) must sit a
 #     million metres out around origin + relative particle centres.
 # Needs a real window. LIBERAFX_PIXEL_ARTIFACTS keeps the captures.
@@ -130,10 +130,10 @@ func coverage(bytes: PackedByteArray, base: Vector3, label: String) -> Dictionar
 
 # --- Particles -------------------------------------------------------------------------------------------------------
 func particles() -> void:
-	var bytes := FileAccess.get_file_as_bytes("res://bounds-cpu-auto.lfxp")
+	var bytes := FileAccess.get_file_as_bytes("res://bounds-cpu-owner.lfxp")
 	var system := FileAccess.get_file_as_string("res://bounds-cpu-system.txt").strip_edges()
 	if bytes.is_empty() or system.is_empty():
-		check(false, "compiler fixtures res://bounds-cpu-auto.lfxp and bounds-cpu-system.txt exist")
+		check(false, "compiler fixtures res://bounds-cpu-owner.lfxp and bounds-cpu-system.txt exist")
 		return
 	var near := play(bytes, NEAR_OWNER)
 	var far := play(bytes, FAR + NEAR_OWNER)
@@ -175,7 +175,7 @@ func play(bytes: PackedByteArray, position: Vector3) -> Dictionary:
 	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 	owner.add_child(player)
 	if player.play_package(bytes) != 0 or not player.is_playing():
-		check(false, "bounds-cpu-auto.lfxp plays at " + str(position))
+		check(false, "bounds-cpu-owner.lfxp plays at " + str(position))
 		return {}
 	player.set_process(false)
 	return {"owner": owner, "player": player}
