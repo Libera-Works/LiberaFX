@@ -73,7 +73,9 @@ or Direct Draw inside a Spawnable Group does not automatically inherit a parent
 position or rotation.
 
 Nothing is placed at the game object implicitly. An unconnected **Emitter
-Matrix** or **Draw Matrix** is the world origin, also inside a Spawnable Group.
+Matrix** or **Draw Matrix** is the effect's origin, also inside a Spawnable
+Group: the world origin, or, in an effect that reads Owner Matrix, where the owner
+was when the effect started ([Large worlds](large-worlds.md#the-effect-origin)).
 To follow the actor, node or GameObject that plays the effect, wire
 **Owner Matrix**:
 

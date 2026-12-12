@@ -32,6 +32,8 @@ substep limit and drop the rest; warmup runs in 1/60 s chunks.
 | **Worker threads do not change results** (promised) | Running effects on multiple worker threads gives the same results as running them one by one. |
 | **Effect time does not rewind on a loop** (promised) | When the editor timeline loops, only the displayed time goes back; the effect keeps running. See [Timeline and transport](editor-reference.md#timeline-and-transport). |
 | **Instance seeds are stable** (promised) | Each spawned instance gets a stable seed, so a replay spawns the same random values. |
+| **Time does not drift** (promised) | Time is counted in exact ticks. A Delay, a timeline key or a Life Time that is a whole number of frames ends on that frame after any length of play, and ages and phase times stay exact. See [Long play](large-worlds.md#long-play). |
+| **Position does not change the result** (promised) | An effect far from the world origin gives the same CPU results as at the origin. See [Large worlds](large-worlds.md). |
 
 ## What is not promised
 

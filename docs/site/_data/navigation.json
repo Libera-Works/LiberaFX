@@ -188,6 +188,11 @@
           "ja": "時間と決定性"
         },
         {
+          "path": "large-worlds.html",
+          "en": "Large worlds and long play",
+          "ja": "広いワールドと長時間プレイ"
+        },
+        {
           "path": "batch-conversion.html",
           "en": "Batch conversion",
           "ja": "一括変換・ビルド連携"

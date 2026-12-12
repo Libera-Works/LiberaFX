@@ -64,7 +64,7 @@ their own headers, unchanged from the earlier layout; the stream ends exactly af
 | `TYPE` | custom and logical node types, 56 bytes each (below). |
 | `CURV` | F-Curve keys, 40 bytes each: four binary64 (time, value, in slope, out slope), interpolation byte (0 step, 1 linear, 2 cubic), seven zero bytes. Times increase strictly per curve; at most 10,000 keys per curve and 100,000 per program. |
 | `LFEB` | Enum branches, as before: enum value, Enum Select and guard records; sources are node indices. |
-| `LFIO` | Optional Game I/O ports, as before (a matrix port still names four Float4 row nodes in this stage). |
+| `LFIO` | Optional Game I/O ports, as before (a matrix port still names four Float4 row nodes in this stage). Flags byte 66 of a port record: bit 0 Color, bit 1 World (#144 stage 5: a World Position Float3, or a world transform Matrix such as the reserved camera and discontinuity matrices; the runtime subtracts the instance origin on input and adds it on output). |
 | `LFLE` | Logical events and every Signal route (custom Signal and logical nodes), sorted by source node and branch. |
 
 **Node record (`SMAP`)**

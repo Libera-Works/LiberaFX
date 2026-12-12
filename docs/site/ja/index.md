@@ -377,6 +377,15 @@ Unreal Engine・Unity・Godot 間の機能対応表と制約一覧。
 </div>
 <div class="doc-card" markdown="1">
 
+[広いワールドと長時間プレイ](large-worlds.md)
+{: .doc-card-title}
+
+ワールド原点から遠い場所や長時間プレイでのエフェクト：エフェクトの原点、World Position、正確な時間。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [一括変換・ビルド連携](batch-conversion.md)
 {: .doc-card-title}
 

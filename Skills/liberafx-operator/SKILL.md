@@ -162,6 +162,16 @@ Spawnable instance, use a **Spawn Input (Matrix)**. When an effect "does not
 move with the actor", check this wiring first. World Field reads/writes and
 topologies use each system's own Draw Matrix.
 
+Large worlds (#144): positions inside an effect are relative to its origin O,
+the owner's position when the effect starts (world origin if nothing reads Owner
+Matrix). An unconnected Emitter/Draw Matrix is O. A far effect computes the same
+bits as one at zero; engines add O back when drawing. For a world-space point
+from/to the game use a Game I/O property of type **World Position** (valueType 7,
+Float3: absolute outside, relative to O inside); plain Vector3 is unchanged.
+Time is exact (ticks): Delay / timeline keys / Life Time of whole frames end on
+that frame after any play length; absolute effect time read as float coarsens
+(~8 ms a day in), so prefer age / phase time.
+
 **Current Camera** reads a camera by **View**: Game (player camera, default),
 Menu (the menu camera set on the component / player) or any name the game
 supplies (`SetCameraView` / `set_camera_view`). One Current Camera per view.

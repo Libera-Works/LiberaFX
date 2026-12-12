@@ -70,8 +70,9 @@ Signal の入力は独立した複数の到着を受け取れます。
 回転は自動ではかかりません。
 
 ゲーム側のオブジェクトの位置に暗黙に置かれることはありません。**Emitter 行列**
-（Emitter Matrix）と **描画行列**（Draw Matrix）は、つながないとワールド原点です
-（Spawnable Group の中でも同じです）。エフェクトを再生するアクター・ノード・GameObject
+（Emitter Matrix）と **描画行列**（Draw Matrix）は、つながないとエフェクトの原点です
+（Spawnable Group の中でも同じです）。ワールド原点、または親の行列を読むエフェクトでは
+開始時の所有者の位置です（[広いワールド](large-worlds.md#the-effect-origin)）。エフェクトを再生するアクター・ノード・GameObject
 に追従させるには **親の行列**（Owner Matrix）をつなぎます。
 
 - CPU / GPU パーティクル：**親の行列 → Emitter 行列**。パーティクルはワールド

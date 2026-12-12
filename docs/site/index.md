@@ -377,6 +377,15 @@ What repeats bit for bit, what does not, and how time reaches an effect.
 </div>
 <div class="doc-card" markdown="1">
 
+[Large Worlds and Long Play](large-worlds.md)
+{: .doc-card-title}
+
+Effects far from the world origin and after hours of play: the effect origin, World Position and exact time.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [Batch Conversion](batch-conversion.md)
 {: .doc-card-title}
 

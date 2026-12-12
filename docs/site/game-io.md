@@ -26,7 +26,7 @@ The nodes are in the **Game I/O** group of the Node List. Each one has a **Name*
 
 | Node | Direction | Use it for |
 | --- | --- | --- |
-| **Input Property** | game → effect | A value the game sets. **Type** is Float, Vector2, Vector3, Vector4, Color, Matrix or Bool. Its **Value** pin feeds the graph. |
+| **Input Property** | game → effect | A value the game sets. **Type** is Float, Vector2, Vector3, Vector4, Color, Matrix, Bool or World Position. Its **Value** pin feeds the graph. |
 | **Input Signal** | game → effect | An event the game fires. Its **Then** pin starts graph work, for example a Spawnable Group's **Spawn**. |
 | **Output Property** | effect → game | A value the game receives. The game is told when it changes. |
 | **Output Signal** | effect → game | An event the game receives each time a Signal reaches the node. |
@@ -38,7 +38,8 @@ The nodes are in the **Game I/O** group of the Node List. Each one has a **Name*
 * Put Game I/O nodes **directly in the root Effect Graph**. The editor refuses them inside a Graph Group or a Spawnable Group ("Game I/O nodes must be placed directly in the root graph."). To pass a value into a Spawnable Group use a **Spawn Input** ([Groups](groups.md)); to talk to one spawned instance use [Instance Game I/O](#talk-to-one-spawned-instance).
 * Every Game I/O node needs a name: 1–128 bytes of UTF-8, no control characters, no leading or trailing space. Names are unique across all Game I/O nodes of the effect, inputs and outputs together. `OwnerMatrix` is reserved when the effect uses Owner Matrix.
 * An effect has at most 256 Game I/O ports.
-* An Input Property starts at its type's default (0, false, or white for Color) and keeps the last value the game set. The game must send exactly the number of values the type has: 1 for Float and Bool, 2, 3 or 4 for the vectors, 4 for Color and 16 for Matrix. Values must be finite numbers.
+* An Input Property starts at its type's default (0, false, or white for Color) and keeps the last value the game set. The game must send exactly the number of values the type has: 1 for Float and Bool, 2, 3 or 4 for the vectors, 4 for Color, 16 for Matrix and 3 for World Position. Values must be finite numbers.
+* **World Position** is a point in world coordinates. The game sends and receives absolute positions; inside the effect the value is relative to the effect's origin, so it stays precise far from the world origin. See [Large worlds and long play](large-worlds.md#world-position-properties).
 * Game I/O is part of the compiled `.lfxp` package (**File → Export VFX...** or the converter). Export again after renaming a port; the engine only knows the names that were exported.
 
 ## 1. Add inputs and outputs (5 minutes)
