@@ -754,9 +754,9 @@ math/noise/acceleration outputs contribute force, source nodes alone do not.
 Noise is evaluated per cell on the GPU; density and temperature masks do not
 require normal playback readback. Vorticity is a separate neighborhood force.
 
-Current engine acceptance targets remain Windows D3D11/SM5 (Unreal 5.7),
-Unity 7000-series D3D11 Built-in fallback, and Godot 4.7.2 Vulkan Mobile/Forward+.
-UE 5.8/5.9 are separate tracked compatibility work, not proven by UE 5.7 runs.
+Current engine acceptance targets are Windows UE 5.9 (D3D12; UE 5.8 is packaged
+at release), Unity 6.3 LTS and 7.0, and Godot 4.8 Forward+/Mobile (minimum 4.7).
+Earlier D3D11/UE 5.7 and Godot 4.7.2 runs are past results.
 
 Particle materials: CPU Draw accepts one Material input. Procedural Material supports standard CPU/GPU particle values, CPU named values and FlipbookUV. Legacy CPU Flipbook is removed without conversion. See source SDK docs/particle-material.md for limits and verified hosts.
 

@@ -43,10 +43,10 @@ do not delete through a development junction.
 | Engine | Release build | Checked before release |
 | --- | --- | --- |
 | Unreal Engine | UE 5.8 and UE 5.9 (prebuilt Win64 plugin per version, or the source plugin) | UE 5.9 on Windows with D3D12; the UE 5.8 plugin is compiled for the release |
-| Unity | Package minimum Unity 6000.0 | Unity 7.0 alpha on Windows with D3D11, built-in pipeline and URP |
+| Unity | Unity 6.3 LTS and Unity 7.0 (package minimum 6000.0) | Unity 6.3 on Windows |
 | Godot | Godot 4.7 | Godot 4.8 on Windows with Forward+ and Mobile |
 
-Unity 6 versions (not rechecked for this release), macOS and Linux rendering, packaged games, other
+macOS and Linux rendering, packaged games, other
 graphics backends and console SDKs are not verified. LIBERA FX supports the two
 latest Unreal Engine versions, currently UE 5.8 and UE 5.9. The source plugin may
 still keep code paths for older versions such as UE 5.7, but they are not built
@@ -54,6 +54,17 @@ or tested, and there is no guarantee that they compile. GPU particles and fluids
 Compatibility renderer and headless runs reject them. See the
 [release notes](release-notes.md) for each release's exact checks; engine
 compilation or import tests alone are not visual acceptance.
+
+### Support and verification
+
+- **Supported:** Unreal Engine 5.8 and 5.9 (the latest two), Unity 6.3 LTS and
+  7.0, Godot 4.7 and later.
+- **Tested by the maintainers on real GPUs:** UE 5.9 with D3D12, Unity 6.3, and
+  Godot 4.8 with Forward+ and Mobile, all on Windows x64.
+- **Verified by CI:** builds and CPU/runtime tests. CI has no GPU, so it does not
+  check rendering.
+- **Not yet verified:** exported players on non-Windows platforms, consoles and
+  mobile.
 
 ### Engine differences
 
@@ -394,7 +405,7 @@ any shared external context satisfy the corresponding contract.
 Windows tests covered fresh versus reused/shared particle state, child lifetime
 and Signal order, callback state/cleanup and thread affinity, and memory checks.
 Actual engine checks used Unity 7000.0.0a16/D3D11 with an isolated unlit SRP,
-Godot 4.7.2/OpenGL and Unreal 5.7. Procedural mesh and nested CPU effects used
+Godot 4.7.2/OpenGL and Unreal 5.7 (a past check; UE 5.7 is no longer supported). Procedural mesh and nested CPU effects used
 prepared storage and shared frames. Unity/Godot also verified visible particles,
 Stop clearing and replay; Unreal verified task/scene integration, without a
 cooked-player or framebuffer-equivalence claim for this path.

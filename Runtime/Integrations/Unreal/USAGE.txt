@@ -23,8 +23,10 @@ Scope
   and parameters, explicit game-thread signals, and live editor communication.
   Spawnable playback creates bound mesh/sprite renderers and delegates GPU
   compute and GPU sprite/model instances to the separate LiberaGpuRuntime module.
-  Source targets UE 5.7 and later. UHT and the Win64 Development Editor build
-  succeeded using the local UE 5.7.4 SDK and MyProject28 linked installation.
+  Supported: the latest two Unreal versions, currently UE 5.8 and 5.9 (developed
+  and tested on 5.9; 5.8 is packaged at release). Past result: UHT and the Win64
+  Development Editor build succeeded using the local UE 5.7.4 SDK and MyProject28
+  linked installation (UE 5.7 is no longer supported).
   Engine task/render snapshot and independent recorder automation passed locally.
   Live MCP-to-UE scalar (20) and Vector4 ([11,22,33,44]) results, profile reception,
   and the editor profiler's live rows, native values and start/stop were verified.
@@ -182,16 +184,17 @@ Graph-authored ModelDraw Cube verification
   against the running effect clock. The original Cube demo is preserved.
 
 Engine version compatibility
-  Keep one shared plugin source for UE 5.7, 5.8 and 5.9. Use engine version
+  Keep one shared plugin source for UE 5.8 and 5.9. Use engine version
   guards only where APIs differ; do not maintain a separate source fork per SDK.
   Build DLLs separately for each engine version. Do not copy Binaries or
   Intermediate between versions or build different versions through one link.
-  Use UE 5.7 for routine checks. Repeat the Clang compilation, MSVC linking and
+  Use UE 5.9 for routine checks. Repeat the Clang compilation, MSVC linking and
   affected automation on every supported version at feature/release milestones,
   or earlier when a change touches a version-specific engine API.
-  The current compatibility changes passed UE 5.7.4 Clang compilation, MSVC
-  Editor linking and the isolated preview scene/grid regression. Full UE 5.8
-  and 5.9 verification is pending; source targeting alone is not tested support.
+  Past result (UE 5.7.4, no longer a supported version): Clang compilation, MSVC
+  Editor linking and the isolated preview scene/grid regression passed. Older
+  version guards stay as best effort with no guarantee; UE 5.7 and earlier are
+  not built or tested.
 
 Import and use
   Export compiled effects as `.lfxp` packages. The package importer validates
@@ -706,9 +709,9 @@ math/noise/acceleration outputs contribute force, source nodes alone do not.
 Noise is evaluated per cell on the GPU; density and temperature masks do not
 require normal playback readback. Vorticity is a separate neighborhood force.
 
-Current engine acceptance targets remain Windows D3D11/SM5 (Unreal 5.7),
-Unity 7000-series D3D11 Built-in fallback, and Godot 4.7.2 Vulkan Mobile/Forward+.
-UE 5.8/5.9 are separate tracked compatibility work, not proven by UE 5.7 runs.
+Current engine acceptance targets are Windows UE 5.9 (D3D12; UE 5.8 is packaged
+at release), Unity 6.3 LTS and 7.0, and Godot 4.8 Forward+/Mobile (minimum 4.7).
+Earlier D3D11/UE 5.7 and Godot 4.7.2 runs are past results.
 
 Particle material custom links
 -----------------------------

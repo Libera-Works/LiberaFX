@@ -45,12 +45,13 @@ simulation for those components, rather than treating them as independent jobs.
 ## Loading and memory
 
 Prepare capacity during level/resource loading.
-The default reservation is **256 simultaneous playbacks per package/options
-pool**, with four preparation workers. Explicit capacities and saved component
+A pool prepares **16 hosts** by default and grows in chunks up to the profile's
+`preparedHostPool` (default 1024, hard cap 65536) within `preparedPoolMemoryMiB`
+(#153), with four preparation workers. Explicit capacities and saved component
 settings are preserved; change existing saved values when increasing them.
 
-Acquiring a prepared host does
-not grow its pool; exhaustion returns `InsufficientWork`. Returning a playback
+Acquiring from a fixed-size
+`NativePreparedHostPool` does not grow it; exhaustion returns `InsufficientWork`. Returning a playback
 resets clocks, inputs, matrices/basis, quality, IDs, emission and events while
 retaining simulation storage. Configure each new lease before advancing it.
 
