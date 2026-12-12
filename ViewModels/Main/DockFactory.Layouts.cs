@@ -573,7 +573,9 @@ public sealed partial class DockFactory
             var home = tool switch
             {
                 NodePropertiesPaneViewModel => _paneHomes.GetValueOrDefault("Properties"),
-                SpriteEditorPaneViewModel or EditorWorkPaneViewModel => _paneHomes.GetValueOrDefault("Timeline"),
+                SpriteEditorPaneViewModel => DocumentsDock,
+                EditorWorkPaneViewModel work when work.Id is "Content" or "Chat" or "LiveGame" or "LocalProjects" or "RevisionHistory" or "LayoutPresets" => DocumentsDock,
+                EditorWorkPaneViewModel => _paneHomes.GetValueOrDefault("Timeline"),
                 _ => null
             };
             _paneHomes.TryAdd(tool.Id, home ?? fallback);

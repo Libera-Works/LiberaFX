@@ -270,6 +270,17 @@ public static partial class DrawOrderTests
         Rejected(() => DrawOrderEdits.Move(graph.CreateSnapshot(), Entry(graph, "Chunks").Renderer.Id, 5, 0), "Sort Group", "A move into a missing group");
         var summary = graph.DrawOrderSummary();
         Require(summary == "Effect: Default (2) | Debris: Default (0) · Heavy (1)", "The Draw Order card summary: " + summary);
+
+        // #142: cross-Target drag moves a compatible renderer into a Render Texture slot and back to Framebuffer.
+        var smokeId = Entry(graph, "Smoke").Renderer.Id;
+        Require(graph.MoveDrawOrderEntry(smokeId, Slot, null, 0) &&
+            RenderTargets.Slot(Entry(graph, "Smoke").Renderer.Parameters) == Slot &&
+            Stack(graph).SequenceEqual(["Sparks"]) && graph.DrawOrderScopes()[0].Section(Slot, null).Select(e => (e.Owner ?? e.Renderer).Name).SequenceEqual(["Smoke"]),
+            "MoveToTarget moves Smoke into the Distortion slot.");
+        Require(graph.MoveDrawOrderEntry(smokeId, null, 0, 1) &&
+            RenderTargets.Slot(Entry(graph, "Smoke").Renderer.Parameters) is null &&
+            Stack(graph).SequenceEqual(["Sparks", "Smoke"]),
+            "MoveToTarget moves Smoke back to the Framebuffer.");
     }
 
     private static void AppendRule()
