@@ -33,14 +33,23 @@ typedef uint64_t LiberaGeneratorInstance;
 typedef uint64_t LiberaSpawnableHostHandle;
 typedef uint64_t LiberaSpawnableHostPoolHandle;
 /* maxActivePerTemplate and memoryBudgetBytesPerTemplate are the per-host limits libera_spawnable_host_create takes;
-   0 keeps the C++ defaults (32 and 4 MiB). */
+   0 keeps the C++ defaults (32 and 4 MiB). #153: capacity is the hosts prepared up front (0 = 16); the pool grows in
+   growthChunk steps (0 = capacity) up to maximumCapacity (0 = 1024; below capacity = never grows) and
+   memoryBudgetBytes (0 = none; estimated bytes of all prepared hosts). */
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostPoolOptions {
     uint32_t capacity, preparationWorkers, eventCapacity, instructionBudget;
     uint32_t maxActivePerTemplate, reserved;
     uint64_t memoryBudgetBytesPerTemplate;
+    uint32_t maximumCapacity, growthChunk;
+    uint64_t memoryBudgetBytes;
 } LiberaSpawnableHostPoolOptions;
-typedef struct LIBERA_INTEROP_ALIGN(4) LiberaSpawnableHostPoolStats {
+/* #153: capacity = hosts prepared now; growths = growth steps taken; exhausted = acquires refused at
+   maximumCapacity or the budget; preparing = hosts a background step is preparing; bytes are estimates
+   (SpawnableHost::reservedBytes), the shared package not included. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSpawnableHostPoolStats {
     uint32_t capacity, active, available, preparationWorkers;
+    uint32_t maximumCapacity, growths, exhausted, preparing;
+    uint64_t bytesPerHost, reservedBytes, memoryBudgetBytes;
 } LiberaSpawnableHostPoolStats;
 /* Explicit journal opt-in. Version must be 1, reserved must be zero.
    Capacities are per CPU system and per host respectively; zero is allowed
@@ -52,8 +61,9 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaCpuTopologyJournalOptions {
 /* Preparation only: bounded workers initialize independent Core instances.
    Hierarchies and Core procedural mesh emitters are supported; project callbacks
    require explicit reuse policies. Worker/preparation permissions are separate.
-   NULL options use 256 instances, 4 preparation workers, 128 events, budget 10000.
-   Acquire never grows the pool. Return hosts with libera_spawnable_host_release.
+   NULL options prepare 16 instances (growing to 1024), 4 preparation workers, 128 events, budget 10000.
+   An acquire that finds no free host waits for (or makes) the next chunk; past the limits it returns
+   INSUFFICIENT_WORK. Return hosts with libera_spawnable_host_release.
    All pool/host calls after preparation belong to the creating owner thread. */
 LIBERA_INTEROP_API int32_t LIBERA_INTEROP_CALL libera_spawnable_host_pool_create(
     const uint8_t* bytes, uint64_t byteCount, const LiberaSpawnableHostPoolOptions* options,

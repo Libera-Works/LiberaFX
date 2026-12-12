@@ -115,7 +115,7 @@ Result beforeNode(void* context,const DebugNodeVisit&) noexcept {
 }
 void contracts() {
     auto pool=std::unique_ptr<SpawnableHostPool>{}, other=std::unique_ptr<SpawnableHostPool>{};
-    auto options=SpawnableHostPoolOptions{}; options.capacity=2;
+    auto options=SpawnableHostPoolOptions{}; options.capacity=2; options.maximumCapacity=2; // #153: never grows
     check(SpawnableHostPool::create(basic(),options,pool));
     check(SpawnableHostPool::create(basic(),options,other));
     auto a=SpawnableHostLease{}, b=SpawnableHostLease{}, c=SpawnableHostLease{}, foreign=SpawnableHostLease{};
@@ -149,6 +149,50 @@ void contracts() {
     auto nested=basic(); nested.templates.emplace_back(); options.capacity=1;
     require(SpawnableHostPool::create(nested, options, other) != Result::Ok, "Malformed template was silently pooled.");
 }
+// #153: a pool grows in chunks while every host is in use, stops at maximumCapacity and its memory budget, and counts
+// the refused acquires.
+void growth() {
+    auto options=SpawnableHostPoolOptions{}; options.capacity=2; options.growthChunk=2; options.maximumCapacity=6;
+    auto pool=std::unique_ptr<SpawnableHostPool>{}; check(SpawnableHostPool::create(basic(),options,pool));
+    require(pool->stats().capacity==2 && pool->stats().maximumCapacity==6 && pool->stats().bytesPerHost>0,
+        "Pool did not start at its initial capacity.");
+    std::array<SpawnableHostLease,7> leases{}; std::array<SpawnableHost*,7> hosts{};
+    for (auto i=0u;i<6;++i) check(pool->acquire(leases[i],hosts[i]));
+    for (auto i=0u;i<6;++i) for (auto j=i+1;j<6;++j) require(hosts[i]!=hosts[j],"A grown pool handed out one host twice.");
+    require(pool->acquire(leases[6],hosts[6])==Result::InsufficientWork && !hosts[6],"Pool grew past its maximum.");
+    auto stats=pool->stats();
+    require(stats.capacity==6 && stats.active==6 && stats.growths>=2 && stats.exhausted==1 && !stats.preparing,
+        "Growth statistics are wrong.");
+    require(stats.reservedBytes>=6*stats.bytesPerHost/2,"Reserved bytes do not cover the prepared hosts.");
+    for (auto i=0u;i<6;++i) check(pool->release(leases[i]));
+    require(pool->stats().available==6 && pool->stats().active==0,"Grown pool lost hosts on return.");
+    // The budget caps the initial reservation and growth: room for three hosts.
+    auto budgeted=options; budgeted.capacity=2; budgeted.maximumCapacity=64;
+    budgeted.memoryBudgetBytes=static_cast<std::size_t>(3*stats.bytesPerHost+stats.bytesPerHost/2);
+    auto limited=std::unique_ptr<SpawnableHostPool>{}; check(SpawnableHostPool::create(basic(),budgeted,limited));
+    for (auto i=0u;i<3;++i) check(limited->acquire(leases[i],hosts[i]));
+    require(limited->acquire(leases[3],hosts[3])==Result::InsufficientWork,"Pool grew past its memory budget.");
+    require(limited->stats().capacity==3 && limited->stats().exhausted==1,"Budget exhaustion was not counted.");
+    for (auto i=0u;i<3;++i) check(limited->release(leases[i]));
+    budgeted.memoryBudgetBytes=1;
+    require(SpawnableHostPool::create(basic(),budgeted,limited)==Result::InsufficientWork,
+        "A pool prepared a host its budget cannot hold.");
+    // A shared budget spans pools: the second pool gets what the first left.
+    auto shared=std::make_shared<SpawnableHostPoolBudget>();
+    shared->limitBytes=3*stats.bytesPerHost+stats.bytesPerHost/2;
+    auto first=options, second=options; first.capacity=2; first.maximumCapacity=2; first.sharedBudget=shared;
+    second.capacity=4; second.maximumCapacity=4; second.sharedBudget=shared;
+    auto a=std::unique_ptr<SpawnableHostPool>{}, b=std::unique_ptr<SpawnableHostPool>{};
+    check(SpawnableHostPool::create(basic(),first,a)); check(SpawnableHostPool::create(basic(),second,b));
+    require(b->stats().capacity==1,"A shared budget was not shared.");
+    b.reset(); a.reset();
+    require(shared->reservedBytes.load()==0,"Pools left bytes in a shared budget.");
+    // reserve() prepares ahead on the owner thread.
+    auto ahead=options; ahead.capacity=1; ahead.maximumCapacity=8;
+    auto reserved=std::unique_ptr<SpawnableHostPool>{}; check(SpawnableHostPool::create(basic(),ahead,reserved));
+    check(reserved->reserve(5)); require(reserved->stats().capacity==5,"reserve() did not prepare hosts.");
+    require(reserved->reserve(9)==Result::InsufficientWork && reserved->stats().capacity==8,"reserve() passed the maximum.");
+}
 void compare(SpawnableHost& actual,SpawnableHost& expected,const std::array<std::uint8_t,16>& system) {
     std::size_t a=0,b=0; check(actual.cpuParticleCount(system.data(),a)); check(expected.cpuParticleCount(system.data(),b));
     require(a==b,"Recycled host changed particle count.");
@@ -176,7 +220,7 @@ void compare(SpawnableHost& actual,SpawnableHost& expected,const std::array<std:
 void fixture(const char* path,bool batching) {
     const auto package=load(path); require(package.cpuPrograms.size()>24,"Expected a CPU fixture.");
     auto id=std::array<std::uint8_t,16>{}; std::copy_n(package.cpuPrograms.data()+8,16,id.data());
-    auto options=SpawnableHostPoolOptions{}; options.capacity=4; options.host.cpuParticleBatching=batching;
+    auto options=SpawnableHostPoolOptions{}; options.capacity=4; options.maximumCapacity=4; options.host.cpuParticleBatching=batching;
     auto pool=std::unique_ptr<SpawnableHostPool>{}; check(SpawnableHostPool::create(package,options,pool),"pool create");
     std::array<SpawnableHostLease,4> preparedLeases{};
     std::array<SpawnableHost*,4> preparedHosts{};
@@ -277,7 +321,7 @@ static void sharedAllocationCheck(const char* path)
     const auto bytes=std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream),{});
     auto package=SpawnablePackage{}; check(loadSpawnablePackage(bytes.data(),bytes.size(),package));
     auto pool=std::unique_ptr<SpawnableHostPool>{}; auto options=SpawnableHostPoolOptions{};
-    options.capacity=4; options.preparationWorkers=2;
+    options.capacity=4; options.maximumCapacity=4; options.preparationWorkers=2;
     check(SpawnableHostPool::create(package,options,pool));
     auto world=std::unique_ptr<EffectWorld>{}; auto worldOptions=EffectWorldOptions{};
     worldOptions.minimumParallelWork=0; check(EffectWorld::create(worldOptions,world));
@@ -298,6 +342,7 @@ void hierarchicalAllocationCheck(const char *path)
     using namespace liberafx::pool_tests;
     auto options = SpawnableHostPoolOptions{};
     options.capacity = 2;
+    options.maximumCapacity = 2;
     auto pool = std::unique_ptr<SpawnableHostPool>{};
     check(SpawnableHostPool::create(load(path), options, pool));
     for (auto cycle = 0; cycle < 3; ++cycle)
@@ -324,6 +369,7 @@ int main(int argc,char** argv) {
     try {
         liberafx::pool_tests::instanceCleanup();
         liberafx::pool_tests::contracts();
+        liberafx::pool_tests::growth();
         fieldFrameRecycling();
         for (auto index=1;index<argc;++index) {
             if (std::strcmp(argv[index], "--hierarchy") == 0)

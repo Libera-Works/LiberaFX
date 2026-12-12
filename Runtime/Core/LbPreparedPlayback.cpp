@@ -16,6 +16,17 @@ struct PreparedPlaybackCache::Impl final
     };
     std::vector<Entry> entries;
     std::thread::id owner = std::this_thread::get_id();
+    std::size_t maximumCapacity = 0, growthChunk = 0;
+    std::shared_ptr<SpawnableHostPoolBudget> budget = std::make_shared<SpawnableHostPoolBudget>();
+    // The request as this cache prepares it: its growth limits applied, its shared budget attached.
+    SpawnableHostPoolOptions effective(const SpawnableHostPoolOptions &options) const
+    {
+        auto out = options;
+        if (maximumCapacity) out.maximumCapacity = maximumCapacity;
+        if (growthChunk) out.growthChunk = growthChunk;
+        out.sharedBudget = budget;
+        return out;
+    }
     static bool sameHost(const SpawnableHostOptions &a, const SpawnableHostOptions &b) noexcept
     {
         if (a.eventCapacity != b.eventCapacity || a.instructionBudget != b.instructionBudget ||
@@ -64,6 +75,9 @@ struct PreparedPlaybackCache::Impl final
         return entry.bytes.size() == size && std::equal(entry.bytes.begin(), entry.bytes.end(), bytes) &&
                entry.options.capacity == options.capacity &&
                entry.options.preparationWorkers == options.preparationWorkers &&
+               entry.options.maximumCapacity == options.maximumCapacity &&
+               entry.options.growthChunk == options.growthChunk &&
+               entry.options.memoryBudgetBytes == options.memoryBudgetBytes &&
                sameHost(entry.options.host, options.host) &&
                sameRegistry(entry, options.registry, options.registryCount);
     }
@@ -73,8 +87,11 @@ PreparedPlaybackCache::PreparedPlaybackCache() : impl_(std::make_unique<Impl>())
 }
 PreparedPlaybackCache::~PreparedPlaybackCache() = default;
 Result PreparedPlaybackCache::prepare(const std::uint8_t *bytes, std::size_t size,
-                                      const SpawnableHostPoolOptions &options) noexcept
+                                      const SpawnableHostPoolOptions &requested) noexcept
 {
+    auto options = SpawnableHostPoolOptions{};
+    try { options = impl_->effective(requested); }
+    catch (...) { return Result::InsufficientWork; }
     if (impl_->owner != std::this_thread::get_id())
     {
         return Result::Busy;
@@ -126,8 +143,11 @@ Result PreparedPlaybackCache::prepare(const std::uint8_t *bytes, std::size_t siz
     }
 }
 Result PreparedPlaybackCache::acquire(const std::uint8_t *bytes, std::size_t size,
-                                      const SpawnableHostPoolOptions &options, PlaybackHost &out) noexcept
+                                      const SpawnableHostPoolOptions &requested, PlaybackHost &out) noexcept
 {
+    auto options = SpawnableHostPoolOptions{};
+    try { options = impl_->effective(requested); }
+    catch (...) { return Result::InsufficientWork; }
     if (impl_->owner != std::this_thread::get_id())
     {
         return Result::Busy;
@@ -196,5 +216,38 @@ Result PreparedPlaybackCache::acquireCompatible(const std::uint8_t *bytes, std::
         return result;
     }
     return matched ? Result::InsufficientWork : Result::NotReady;
+}
+void PreparedPlaybackCache::setLimits(std::size_t maximumCapacity, std::size_t growthChunk,
+                                      std::uint64_t memoryBudgetBytes) noexcept
+{
+    if (impl_->owner != std::this_thread::get_id())
+    {
+        return;
+    }
+    impl_->maximumCapacity = std::min(maximumCapacity, kLbMaxPreparedHosts);
+    impl_->growthChunk = std::min(growthChunk, kLbMaxPreparedHosts);
+    impl_->budget->limitBytes = memoryBudgetBytes;
+}
+PreparedPlaybackStats PreparedPlaybackCache::stats() const noexcept
+{
+    auto out = PreparedPlaybackStats{};
+    if (impl_->owner != std::this_thread::get_id())
+    {
+        return out;
+    }
+    for (const auto &entry : impl_->entries)
+    {
+        const auto pool = entry.pool->stats();
+        ++out.pools;
+        out.hosts += pool.capacity;
+        out.active += pool.active;
+        out.available += pool.available;
+        out.preparing += pool.preparing;
+        out.growths += pool.growths;
+        out.exhausted += pool.exhausted;
+        out.reservedBytes += pool.reservedBytes;
+    }
+    out.memoryBudgetBytes = impl_->budget->limitBytes;
+    return out;
 }
 } // namespace liberafx::host

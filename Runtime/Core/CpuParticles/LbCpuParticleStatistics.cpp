@@ -1,5 +1,6 @@
 // #128 limits and costs (docs/design/limits-and-costs.md): what one CPU particle world costs and what it dropped.
 #include "LbCpuParticlesInternal.h"
+#include "LbCpuParticleBatchPlan.h"
 
 namespace liberafx {
 using namespace cpu_particle_detail;
@@ -33,5 +34,29 @@ void CpuParticleWorld::collectStatistics(std::vector<SystemStatistics>& out, boo
         found->capacity += system.capacity;
         found->bytes += bytes;
     }
+}
+std::uint64_t CpuParticleWorld::reservedBytes() const noexcept
+{
+    auto bytes = std::uint64_t{sizeof(*this) + sizeof(*impl_)};
+    for (const auto& pointer : impl_->systems)
+    {
+        const auto& system = *pointer;
+        bytes += sizeof(system) + system.memoryBytes() + system.incoming.capacity() * sizeof(Inbound) +
+                 (system.pending.capacity() + system.delivery.capacity()) * sizeof(Outbound) +
+                 system.events.capacity() * sizeof(CpuParticleEvent) +
+                 system.descriptors.capacity() * sizeof(CustomNodeDescriptor) +
+                 system.callbacks.capacity() * sizeof(system.callbacks.front());
+        // The stage programs: their bytecode, and about as much again for the parsed program.
+        for (const auto& stage : system.stages)
+            bytes += 2 * stage.bytes.capacity() + stage.bindings.capacity() * sizeof(CustomNodeBinding) +
+                     stage.io.capacity() * sizeof(stage.io.front());
+        for (const auto* plan : {&system.spawnBatch, &system.updateBatch})
+            bytes += plan->uniforms.capacity() * sizeof(BatchUniform) + plan->values.capacity() * sizeof(BatchStep) +
+                     plan->commands.capacity() * sizeof(BatchCommand) + plan->inputs.capacity() * 4 +
+                     plan->inputTypes.capacity() + plan->callConstants.capacity() * sizeof(float);
+        for (const auto* shared : {system.sharedSpawn.get(), system.sharedUpdate.get()})
+            if (shared) bytes += sizeof(*shared);
+    }
+    return bytes;
 }
 } // namespace liberafx

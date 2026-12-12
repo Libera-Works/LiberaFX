@@ -130,6 +130,10 @@ public:
     static Result create(SpawnablePackage package, const SpawnableHostOptions& options,
                          const CustomNodeDescriptor* registry, std::size_t registryCount,
                          std::unique_ptr<SpawnableHost>& out);
+    // #153: hosts made from one shared package keep a reference instead of a copy (prepared pools use this).
+    static Result create(std::shared_ptr<const SpawnablePackage> package, const SpawnableHostOptions& options,
+                         const CustomNodeDescriptor* registry, std::size_t registryCount,
+                         std::unique_ptr<SpawnableHost>& out);
     ~SpawnableHost();
     SpawnableHost(const SpawnableHost&) = delete;
     SpawnableHost& operator=(const SpawnableHost&) = delete;
@@ -265,6 +269,9 @@ public:
     /// engine's last report and every counter (drops, truncations, skips; ended scopes included). systems, when
     /// given, is replaced by one entry per CPU Particle system (merged over scopes). Owner thread, between advances.
     Result statistics(EffectStatistics& out, std::vector<SystemStatistics>* systems = nullptr) const;
+    /// #153 Estimated bytes this host holds now (host state, queues, child storage, idle and live CPU worlds), not
+    /// counting the package it shares with the other hosts of its pool. Prepared pools budget with it.
+    std::uint64_t reservedBytes() const noexcept;
     /// #128 the engine's numbers of the last frame (GPU capacity and bytes, GPU time, vertices, render bytes).
     /// Replaces the previous report.
     void reportEngineStatistics(const EngineStatistics& values) noexcept;

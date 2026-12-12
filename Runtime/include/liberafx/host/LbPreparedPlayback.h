@@ -21,6 +21,12 @@ struct PreparedHostDeleter
 };
 using PlaybackHost = std::unique_ptr<SpawnableHost, PreparedHostDeleter>;
 
+// #153: what one cache holds, summed over its pools.
+struct PreparedPlaybackStats final {
+    std::size_t pools = 0, hosts = 0, active = 0, available = 0, preparing = 0, growths = 0, exhausted = 0;
+    std::uint64_t reservedBytes = 0, memoryBudgetBytes = 0;
+};
+
 // Engine-world-owned, bounded loading cache. Compare the actual package bytes,
 // not a filename, asset address or collision-prone hash. Changed assets get a
 // new preparation; existing leases retain the matching old pool until returned.
@@ -43,5 +49,9 @@ class LIBERA_RUNTIME_CORE_API PreparedPlaybackCache final
     Result acquireCompatible(const std::uint8_t *, std::size_t, const SpawnableHostOptions &, PlaybackHost &out,
                              const CustomNodeDescriptor *registry = nullptr, std::size_t registryCount = 0) noexcept;
     void clear() noexcept;
+    // #153: limits for pools prepared from now on. maximumCapacity/growthChunk 0 keep each request's own values;
+    // memoryBudgetBytes (0 = none) is one budget all pools of this cache share, existing ones included.
+    void setLimits(std::size_t maximumCapacity, std::size_t growthChunk, std::uint64_t memoryBudgetBytes) noexcept;
+    PreparedPlaybackStats stats() const noexcept;
 };
 } // namespace liberafx::host

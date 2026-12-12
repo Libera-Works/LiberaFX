@@ -1,5 +1,6 @@
 #include "liberafx/LbSpawnableHostPool.h"
 #include "LbSpawnableHostInternal.h"
+#include <algorithm>
 #include <atomic>
 #include <thread>
 
@@ -140,7 +141,7 @@ Result SpawnableHost::resetForPoolReuse() noexcept
             }
         }
         state->instances.clear();
-        if (!state->data->cpuPrograms.empty() && state->idleCpuWorlds.size() != host.options.maxActivePerTemplate)
+        if (!state->data->cpuPrograms.empty() && state->idleCpuWorlds.size() != state->preparedCpuWorlds)
         {
             return Result::InsufficientWork;
         }
@@ -194,16 +195,142 @@ Result SpawnableHost::resetForPoolReuse() noexcept
     return Result::Ok;
 }
 
+// #153: the pool starts with options.capacity hosts and grows in chunks (see LbSpawnableHostPool.h).
 struct SpawnableHostPool::Impl final {
     struct Slot final {
         std::unique_ptr<SpawnableHost> host;
-        std::uint64_t generation=0;
+        std::uint64_t generation=0, bytes=0;
         bool active=false, quarantined=false;
     };
     std::vector<Slot> slots;
     std::vector<std::uint32_t> free;
-    std::size_t active=0, workers=1;
+    std::size_t active=0, workers=1, maximum=0, chunk=0, growths=0, exhausted=0;
+    std::uint64_t bytesPerHost=0, reservedBytes=0;
+    bool parallelPreparation=true, growthFailed=false;
     std::thread::id owner=std::this_thread::get_id();
+    std::shared_ptr<const SpawnablePackage> package;
+    SpawnableHostPoolOptions options;
+    std::vector<CustomNodeDescriptor> registry;
+    // Background growth: one thread prepares `staging` hosts into `staged`, then sets `grown`; the owner adopts them.
+    std::thread grower;
+    std::atomic<bool> grown{false};
+    std::vector<std::unique_ptr<SpawnableHost>> staged;
+    Result stagedResult=Result::Ok;
+    std::size_t staging=0;
+    ~Impl() {
+        if (grower.joinable()) grower.join();
+        if (options.sharedBudget) options.sharedBudget->reservedBytes.fetch_sub(reservedBytes);
+    }
+    void account(std::uint64_t added, std::uint64_t removed) noexcept {
+        reservedBytes+=added; reservedBytes-=removed;
+        if (options.sharedBudget) {
+            options.sharedBudget->reservedBytes.fetch_add(added);
+            options.sharedBudget->reservedBytes.fetch_sub(removed);
+        }
+    }
+    static std::uint64_t left(std::uint64_t limit, std::uint64_t used) noexcept { return used<limit ? limit-used : 0; }
+
+    // Hosts the limits still allow beyond those prepared and being prepared.
+    std::size_t room() const noexcept {
+        const auto held=slots.size()+staging;
+        auto count=held<maximum ? maximum-held : 0;
+        const auto pending=staging*bytesPerHost;
+        if (options.memoryBudgetBytes && bytesPerHost)
+            count=std::min<std::size_t>(count,static_cast<std::size_t>(
+                left(options.memoryBudgetBytes,reservedBytes+pending)/bytesPerHost));
+        if (options.sharedBudget && options.sharedBudget->limitBytes && bytesPerHost)
+            count=std::min<std::size_t>(count,static_cast<std::size_t>(
+                left(options.sharedBudget->limitBytes,options.sharedBudget->reservedBytes.load()+pending)/bytesPerHost));
+        return count;
+    }
+    Result prepareOne(std::unique_ptr<SpawnableHost>& out) const noexcept {
+        try {
+            auto result=SpawnableHost::create(package,options.host,registry.data(),registry.size(),out);
+            if (result==Result::Ok) result=out->prepareForPoolReuse();
+            if (result!=Result::Ok) out.reset();
+            return result;
+        } catch (const std::bad_alloc&) { out.reset(); return Result::InsufficientWork; }
+        catch (...) { out.reset(); return Result::NotReady; }
+    }
+    // Prepares `count` hosts with up to `lanes` threads (the caller included). Hosts made before a failure stay.
+    Result prepareHosts(std::size_t count, std::size_t lanes, std::vector<std::unique_ptr<SpawnableHost>>& out) const noexcept {
+        try { out.clear(); out.resize(count); }
+        catch (...) { return Result::InsufficientWork; }
+        auto cursor=std::atomic<std::size_t>{0};
+        auto failure=std::atomic<Result>{Result::Ok};
+        const auto prepare=[&]() noexcept {
+            while (failure.load(std::memory_order_relaxed)==Result::Ok) {
+                const auto index=cursor.fetch_add(1,std::memory_order_relaxed);
+                if (index>=count) break;
+                const auto result=prepareOne(out[index]);
+                if (result!=Result::Ok) {
+                    auto expected=Result::Ok;
+                    failure.compare_exchange_strong(expected,result,std::memory_order_relaxed);
+                }
+            }
+        };
+        std::vector<std::thread> threads;
+        try {
+            threads.reserve(lanes ? lanes-1 : 0);
+            for (auto lane=std::size_t{1};lane<lanes && lane<count;++lane) threads.emplace_back(prepare);
+        } catch (...) {} // fewer lanes; the caller still prepares every host
+        prepare();
+        for (auto& thread : threads) thread.join();
+        out.erase(std::remove(out.begin(),out.end(),nullptr),out.end());
+        return failure.load();
+    }
+    // Takes prepared hosts into the pool. Allocates (slots and the free list grow).
+    Result adopt(std::vector<std::unique_ptr<SpawnableHost>>& hosts) noexcept {
+        try {
+            slots.reserve(slots.size()+hosts.size());
+            free.reserve(slots.capacity());
+        } catch (...) { return Result::InsufficientWork; }
+        const auto base=slots.size();
+        for (auto& host : hosts) {
+            host->impl_->retainForPool=true;
+            auto slot=Slot{};
+            slot.bytes=host->reservedBytes();
+            slot.host=std::move(host);
+            account(slot.bytes,0);
+            slots.push_back(std::move(slot));
+        }
+        // The free list is a stack: the first new host is handed out first.
+        for (auto index=hosts.size();index>0;--index) free.push_back(static_cast<std::uint32_t>(base+index-1));
+        hosts.clear();
+        return Result::Ok;
+    }
+    void finishBackgroundGrowth(bool wait) noexcept {
+        if (!grower.joinable() || (!wait && !grown.load(std::memory_order_acquire))) return;
+        grower.join();
+        grown.store(false,std::memory_order_relaxed);
+        staging=0;
+        if (!staged.empty()) { ++growths; (void)adopt(staged); }
+        if (stagedResult!=Result::Ok) growthFailed=true;
+        staged.clear();
+    }
+    void startBackgroundGrowth() noexcept {
+        if (!parallelPreparation || growthFailed || grower.joinable() || free.size()>=std::max<std::size_t>(1,chunk/4))
+            return;
+        const auto count=std::min(chunk,room());
+        if (!count) return;
+        staging=count;
+        try {
+            grower=std::thread([this]() noexcept {
+                stagedResult=prepareHosts(staging,1,staged);
+                grown.store(true,std::memory_order_release);
+            });
+        } catch (...) { staging=0; }
+    }
+    // Owner-thread growth by up to `count` hosts. Ok when at least one host was added.
+    Result growNow(std::size_t count) noexcept {
+        count=std::min(count,room());
+        if (!count) return Result::InsufficientWork;
+        auto hosts=std::vector<std::unique_ptr<SpawnableHost>>{};
+        const auto result=prepareHosts(count,parallelPreparation ? workers : 1,hosts);
+        if (hosts.empty()) { growthFailed=true; return result==Result::Ok ? Result::InsufficientWork : result; }
+        ++growths;
+        return adopt(hosts);
+    }
 };
 SpawnableHostPool::SpawnableHostPool(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
 SpawnableHostPool::~SpawnableHostPool()=default;
@@ -212,7 +339,8 @@ Result SpawnableHostPool::create(const SpawnablePackage& package, const Spawnabl
     std::unique_ptr<SpawnableHostPool>& out) noexcept
 {
     out.reset();
-    if (!options.capacity || options.capacity>1024 || !options.preparationWorkers || options.preparationWorkers>16)
+    if (!options.capacity || options.capacity>kLbMaxPreparedHosts || options.maximumCapacity>kLbMaxPreparedHosts ||
+        options.growthChunk>kLbMaxPreparedHosts || !options.preparationWorkers || options.preparationWorkers>16)
         return Result::InvalidArgument;
     if (options.registryCount && !options.registry)
     {
@@ -220,62 +348,32 @@ Result SpawnableHostPool::create(const SpawnablePackage& package, const Spawnabl
     }
     try {
         auto impl=std::make_unique<Impl>();
-        impl->slots.resize(options.capacity); impl->free.reserve(options.capacity);
-        auto status =
-            SpawnableHost::create(package, options.host, options.registry, options.registryCount, impl->slots[0].host);
+        impl->package=std::make_shared<const SpawnablePackage>(package);
+        impl->options=options;
+        if (options.registryCount) impl->registry.assign(options.registry,options.registry+options.registryCount);
+        impl->options.registry=nullptr; impl->options.registryCount=0;
+        impl->maximum=std::max(options.capacity,options.maximumCapacity);
+        impl->chunk=options.growthChunk ? options.growthChunk : options.capacity;
+        auto first=std::unique_ptr<SpawnableHost>{};
+        auto status=SpawnableHost::create(impl->package,options.host,impl->registry.data(),impl->registry.size(),first);
         if (status!=Result::Ok) return status;
-        if (!impl->slots[0].host->supportsPoolReuse()) return Result::UnsupportedBinary;
-        status = impl->slots[0].host->prepareForPoolReuse();
-        if (status != Result::Ok)
-        {
-            return status;
-        }
+        if (!first->supportsPoolReuse()) return Result::UnsupportedBinary;
+        status=first->prepareForPoolReuse();
+        if (status!=Result::Ok) return status;
+        impl->bytesPerHost=std::max<std::uint64_t>(1,first->reservedBytes());
+        impl->parallelPreparation=first->supportsParallelPreparation();
         const auto hardware=std::max(1u,std::thread::hardware_concurrency());
         impl->workers=std::min({options.capacity,options.preparationWorkers,static_cast<std::size_t>(hardware)});
-        if (!impl->slots[0].host->supportsParallelPreparation())
-        {
-            impl->workers = 1;
-        }
-        auto cursor=std::atomic<std::size_t>{1};
-        auto failure=std::atomic<Result>{Result::Ok};
-        const auto prepare=[&]() noexcept {
-            while (failure.load(std::memory_order_relaxed)==Result::Ok) {
-                const auto index=cursor.fetch_add(1,std::memory_order_relaxed);
-                if (index>=options.capacity) break;
-                auto result=Result::Ok;
-                try
-                {
-                    result = SpawnableHost::create(package, options.host, options.registry, options.registryCount,
-                                                   impl->slots[index].host);
-                    if (result == Result::Ok)
-                    {
-                        result = impl->slots[index].host->prepareForPoolReuse();
-                    }
-                }
-                catch (const std::bad_alloc&) { result=Result::InsufficientWork; }
-                catch (...) { result=Result::NotReady; }
-                if (result!=Result::Ok) {
-                    auto expected=Result::Ok;
-                    failure.compare_exchange_strong(expected,result,std::memory_order_relaxed);
-                }
-            }
-        };
-        std::vector<std::thread> threads;
-        threads.reserve(impl->workers-1);
-        try {
-            for (auto worker=std::size_t{1};worker<impl->workers;++worker) threads.emplace_back(prepare);
-        } catch (...) {
-            failure.store(Result::InsufficientWork,std::memory_order_relaxed);
-            for (auto& thread : threads) thread.join();
-            return Result::InsufficientWork;
-        }
-        prepare();
-        for (auto& thread : threads) thread.join();
-        if (failure.load()!=Result::Ok) return failure.load();
-        for (auto index=options.capacity;index>0;--index) {
-            impl->slots[index-1].host->impl_->retainForPool=true;
-            impl->free.push_back(static_cast<std::uint32_t>(index-1));
-        }
+        if (!impl->parallelPreparation) impl->workers=1;
+        // The budget caps the initial reservation too; not even one host fitting is a failure.
+        auto capacity=std::min(options.capacity,impl->room());
+        if (!capacity) return Result::InsufficientWork;
+        auto hosts=std::vector<std::unique_ptr<SpawnableHost>>{};
+        status=impl->prepareHosts(capacity-1,impl->workers,hosts);
+        if (status!=Result::Ok) return status;
+        hosts.insert(hosts.begin(),std::move(first));
+        status=impl->adopt(hosts);
+        if (status!=Result::Ok) return status;
         out.reset(new SpawnableHostPool(std::move(impl)));
         return Result::Ok;
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
@@ -284,13 +382,20 @@ Result SpawnableHostPool::create(const SpawnablePackage& package, const Spawnabl
 Result SpawnableHostPool::acquire(SpawnableHostLease& lease, SpawnableHost*& host) noexcept
 {
     lease={}; host=nullptr;
-    if (impl_->owner!=std::this_thread::get_id()) return Result::Busy;
-    if (impl_->free.empty()) return Result::InsufficientWork;
-    const auto index=impl_->free.back();
-    auto& slot=impl_->slots[index];
-    impl_->free.pop_back(); slot.active=true; ++impl_->active;
+    auto& pool=*impl_;
+    if (pool.owner!=std::this_thread::get_id()) return Result::Busy;
+    pool.finishBackgroundGrowth(false);
+    if (pool.free.empty()) pool.finishBackgroundGrowth(true);
+    if (pool.free.empty() && (pool.growthFailed || pool.growNow(pool.chunk)!=Result::Ok || pool.free.empty())) {
+        ++pool.exhausted;
+        return Result::InsufficientWork;
+    }
+    const auto index=pool.free.back();
+    auto& slot=pool.slots[index];
+    pool.free.pop_back(); slot.active=true; ++pool.active;
     slot.generation=slot.host->debugGeneration();
     lease={index,slot.generation}; host=slot.host.get();
+    pool.startBackgroundGrowth();
     return Result::Ok;
 }
 Result SpawnableHostPool::lookup(const SpawnableHostLease& lease, SpawnableHost*& host) const noexcept
@@ -311,12 +416,31 @@ Result SpawnableHostPool::release(const SpawnableHostLease& lease) noexcept
     if (status==Result::Busy) return status;
     auto& slot=impl_->slots[lease.slot];
     slot.active=false; --impl_->active;
+    // Idle CPU worlds a playback added stay with the host: re-measure it.
+    const auto bytes=host->reservedBytes();
+    impl_->account(bytes,slot.bytes); slot.bytes=bytes;
     if (status==Result::Ok) impl_->free.push_back(lease.slot);
     else slot.quarantined=true;
+    impl_->finishBackgroundGrowth(false);
     return status;
+}
+Result SpawnableHostPool::reserve(std::size_t count) noexcept
+{
+    auto& pool=*impl_;
+    if (pool.owner!=std::this_thread::get_id()) return Result::Busy;
+    pool.finishBackgroundGrowth(true);
+    if (count<=pool.slots.size()) return Result::Ok;
+    if (pool.growNow(count-pool.slots.size())!=Result::Ok) return Result::InsufficientWork;
+    return pool.slots.size()>=count ? Result::Ok : Result::InsufficientWork;
 }
 SpawnableHostPoolStats SpawnableHostPool::stats() const noexcept
 {
-    return {impl_->slots.size(),impl_->active,impl_->free.size(),impl_->workers};
+    const auto& pool=*impl_;
+    auto out=SpawnableHostPoolStats{};
+    out.capacity=pool.slots.size(); out.active=pool.active; out.available=pool.free.size();
+    out.preparationWorkers=pool.workers; out.maximumCapacity=pool.maximum; out.growths=pool.growths;
+    out.exhausted=pool.exhausted; out.preparing=pool.staging; out.bytesPerHost=pool.bytesPerHost;
+    out.reservedBytes=pool.reservedBytes; out.memoryBudgetBytes=pool.options.memoryBudgetBytes;
+    return out;
 }
 }

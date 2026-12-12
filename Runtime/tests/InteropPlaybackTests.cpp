@@ -35,14 +35,38 @@ int main(int argc, char** argv)
     require(file.good());
     const auto bytes = std::vector<uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 
+    // #153: a default cache grows its pools in chunks and reports them.
+    {
+        auto growing = LiberaPreparedCacheHandle{};
+        require(libera_prepared_cache_create(&growing) == LIBERA_OK && growing);
+        require(libera_prepared_cache_prepare(growing, bytes.data(), bytes.size(), 2, 1, nullptr) == LIBERA_OK);
+        LiberaSpawnableHostHandle hosts[5]{};
+        for (auto& host : hosts)
+            require(libera_prepared_cache_acquire(growing, bytes.data(), bytes.size(), 2, 1, nullptr, &host) == LIBERA_OK);
+        auto stats = LiberaPreparedCacheStats{};
+        stats.structSize = sizeof(stats);
+        require(libera_prepared_cache_stats(growing, &stats) == LIBERA_OK);
+        require(stats.pools == 1 && stats.hosts >= 5 && stats.active == 5 && stats.growths >= 1 && stats.reservedBytes > 0 &&
+            !stats.exhausted && !stats.memoryBudgetBytes);
+        for (auto host : hosts) require(libera_spawnable_host_release(host) == LIBERA_OK);
+        // A budget smaller than one host prepares nothing.
+        require(libera_prepared_cache_set_limits(growing, 0, 0, 1) == LIBERA_OK);
+        auto other = LiberaSpawnableHostOptions{};
+        other.structSize = sizeof(other);
+        other.eventCapacity = 64;
+        require(libera_prepared_cache_prepare(growing, bytes.data(), bytes.size(), 2, 1, &other) == LIBERA_INSUFFICIENT_WORK);
+        require(libera_prepared_cache_release(growing) == LIBERA_OK);
+    }
+
     auto cache = LiberaPreparedCacheHandle{};
     require(libera_prepared_cache_create(&cache) == LIBERA_OK && cache);
+    require(libera_prepared_cache_set_limits(cache, 2, 0, 0) == LIBERA_OK); // pools stop at two hosts
     require(libera_prepared_cache_prepare(cache, bytes.data(), bytes.size(), 2, 1, nullptr) == LIBERA_OK);
     auto first = LiberaSpawnableHostHandle{}, second = LiberaSpawnableHostHandle{}, third = LiberaSpawnableHostHandle{};
     require(libera_prepared_cache_acquire(cache, bytes.data(), bytes.size(), 2, 1, nullptr, &first) == LIBERA_OK);
     require(libera_prepared_cache_acquire(cache, bytes.data(), bytes.size(), 2, 1, nullptr, &second) == LIBERA_OK);
     require(first && second && first != second);
-    // The pool never grows during play.
+    // At its maximum the pool refuses instead of growing.
     require(libera_prepared_cache_acquire(cache, bytes.data(), bytes.size(), 2, 1, nullptr, &third) != LIBERA_OK && !third);
     require(libera_spawnable_host_advance(first, 1 / 60.0, 1 / 60.0) == LIBERA_OK);
     require(libera_spawnable_host_release(first) == LIBERA_OK);

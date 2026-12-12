@@ -328,6 +328,16 @@ auto SpawnableHost::Impl::initialize() -> Result {
       templates.begin(), templates.end(), [](const auto &state) {
         return !state->data->parentContainerId.has_value();
       });
+  // #153: the child game event ring exists only when a template can raise an output signal.
+  for (const auto &state : templates) {
+    for (auto index = std::size_t{}; index < state->program.gameIoPortCount() && childGameEvents.empty(); ++index) {
+      auto port = ProgramGameIoPort{};
+      if (state->program.gameIoPort(index, port) &&
+          port.kind == static_cast<std::uint8_t>(NamedIoKind::OutputSignal)) {
+        childGameEvents.resize(options.eventCapacity);
+      }
+    }
+  }
   spawnContexts.resize(templates.size());
   signalInputs.resize(signalInputCount);
   parentDescriptors.resize(1 + rootSpawnCount + signalInputs.size());

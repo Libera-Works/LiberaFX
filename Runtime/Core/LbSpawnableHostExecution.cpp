@@ -229,7 +229,9 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
     failure = result;
     return result;
   }
-  auto evaluated = std::vector<OwnerNotice>{};
+  auto evaluatedLease = ScratchLease<OwnerNotice>(scratchEvaluated);
+  auto idsLease = ScratchLease<GeneratorInstanceId>(scratchInstanceIds);
+  auto &evaluated = evaluatedLease.value;
   for (auto round = 0u; round < 128; ++round) {
     auto foundPending = false;
     for (auto depth = std::uint8_t{1}; depth <= 12; ++depth) {
@@ -238,7 +240,8 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
       if (state.depth != depth) {
         continue;
       }
-      auto instanceIds = std::vector<GeneratorInstanceId>{};
+      auto &instanceIds = idsLease.value;
+      instanceIds.clear();
       instanceIds.reserve(state.instances.size());
       for (const auto &instance : state.instances) {
         instanceIds.push_back(instance.id);
@@ -398,9 +401,17 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
     if (!state.data->cpuPrograms.empty()) {
         if (retainForPool)
         {
+            // #153: preparation made only a few; grow the bank in steps (allocates on this spawn only).
             if (state.idleCpuWorlds.empty())
             {
-                return Result::InsufficientWork;
+                result = prepareIdleCpuWorlds(
+                    state, std::min(options.maxActivePerTemplate, state.preparedCpuWorlds + kLbIdleWorldGrowth));
+                if (result == Result::Ok && state.idleCpuWorlds.empty()) result = Result::InsufficientWork;
+            }
+            if (result != Result::Ok || state.idleCpuWorlds.empty())
+            {
+                state.instances.pop_back();
+                return result != Result::Ok ? result : Result::InsufficientWork;
             }
             instance->cpuParticles = std::move(state.idleCpuWorlds.back());
             state.idleCpuWorlds.pop_back();
@@ -715,8 +726,11 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           return fail(controlResult);
         }
       }
-      while (eventCount < events.size() &&
-             childGameCount < childGameEvents.size()) {
+      // #153: a host whose templates raise no output signal has no child game event ring.
+      const auto childGameFull = [&] {
+        return !childGameEvents.empty() && childGameCount == childGameEvents.size();
+      };
+      while (eventCount < events.size() && !childGameFull()) {
         auto signal = GeneratorSignalEvent{};
         if (!state.pool->popSignalEvent(signal)) {
           break;
@@ -764,8 +778,7 @@ auto SpawnableHost::Impl::pump(double at) -> Result {
           }
         }
       }
-      if ((eventCount == events.size() ||
-           childGameCount == childGameEvents.size()) &&
+      if ((eventCount == events.size() || childGameFull()) &&
           (state.pool->pendingEventCount() ||
            state.pool->pendingSignalEventCount())) {
         return fail(Result::QueueRejected);

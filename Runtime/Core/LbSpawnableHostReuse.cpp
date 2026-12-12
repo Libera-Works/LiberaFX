@@ -80,6 +80,40 @@ Result SpawnableHost::Impl::recycleCpuWorld(TemplateState &state, InstanceInfo &
     state.idleCpuWorlds.push_back(std::move(instance.cpuParticles));
     return Result::Ok;
 }
+Result SpawnableHost::Impl::prepareIdleCpuWorlds(TemplateState &state, std::size_t target) noexcept
+{
+    // The bank was reserved to maxActivePerTemplate, so neither growth nor a return reallocates it.
+    try
+    {
+        while (state.preparedCpuWorlds < target)
+        {
+            auto world = std::unique_ptr<CpuParticleWorld>{};
+            auto result = CpuParticleWorld::create(state.data->cpuPrograms.data(), state.data->cpuPrograms.size(),
+                                                   projectDescriptors.data(), projectDescriptors.size(), world,
+                                                   options.cpuParticleBatching);
+            if (result != Result::Ok)
+            {
+                return result;
+            }
+            world->usePointSetMeshes(&pointSetMeshes);
+            if (options.cpuTopologyJournal)
+            {
+                result = world->enableAllLifecycleJournals(options.cpuTopologyJournalCapacityPerSystem);
+                if (result != Result::Ok)
+                {
+                    return result;
+                }
+            }
+            state.idleCpuWorlds.push_back(std::move(world));
+            ++state.preparedCpuWorlds;
+        }
+        return Result::Ok;
+    }
+    catch (...)
+    {
+        return Result::InsufficientWork;
+    }
+}
 Result SpawnableHost::prepareForPoolReuse() noexcept
 {
     if (!supportsPoolReuse())
@@ -91,7 +125,8 @@ Result SpawnableHost::prepareForPoolReuse() noexcept
     {
         for (auto &state : host.templates)
         {
-            auto result = state->pool->prepareStorage();
+            // #153: a few slots now; a spawn past them makes more (child storage grows like the idle worlds).
+            auto result = state->pool->prepareStorage(Impl::kLbPreparedWorldsPerTemplate);
             if (result != Result::Ok)
             {
                 return result;
@@ -102,26 +137,11 @@ Result SpawnableHost::prepareForPoolReuse() noexcept
             {
                 continue;
             }
-            for (auto index = state->idleCpuWorlds.size(); index < host.options.maxActivePerTemplate; ++index)
+            result = host.prepareIdleCpuWorlds(
+                *state, std::min(host.options.maxActivePerTemplate, Impl::kLbPreparedWorldsPerTemplate));
+            if (result != Result::Ok)
             {
-                auto world = std::unique_ptr<CpuParticleWorld>{};
-                result = CpuParticleWorld::create(state->data->cpuPrograms.data(), state->data->cpuPrograms.size(),
-                                                  host.projectDescriptors.data(), host.projectDescriptors.size(), world,
-                                                  host.options.cpuParticleBatching);
-                if (result != Result::Ok)
-                {
-                    return result;
-                }
-                world->usePointSetMeshes(&host.pointSetMeshes);
-                if (host.options.cpuTopologyJournal)
-                {
-                    result = world->enableAllLifecycleJournals(host.options.cpuTopologyJournalCapacityPerSystem);
-                    if (result != Result::Ok)
-                    {
-                        return result;
-                    }
-                }
-                state->idleCpuWorlds.push_back(std::move(world));
+                return result;
             }
         }
         // #128: returning a scope merges its per-system drop counts into retiredSystems. Reserve one entry per

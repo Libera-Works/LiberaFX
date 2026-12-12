@@ -178,9 +178,13 @@ auto SpawnableHost::Impl::notifyOwnerDestroy(double at) -> Result {
       rootForced) {
     return Result::Ok;
   }
+  auto pendingLease = ScratchLease<OwnerNotice>(scratchPending);
+  auto tagsLease = ScratchLease<std::uint64_t>(scratchOwnerTags);
   for (auto round = 0u; round < 128; ++round) {
-    auto pending = std::vector<OwnerNotice>{};
-    auto ownerTags = std::vector<std::uint64_t>{};
+    auto &pending = pendingLease.value;
+    auto &ownerTags = tagsLease.value;
+    pending.clear();
+    ownerTags.clear();
     if (rootEnding) {
       ownerTags.push_back(0);
     }

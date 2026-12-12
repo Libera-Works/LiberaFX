@@ -18,7 +18,9 @@ typedef uint64_t LiberaPreparedCacheHandle;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_create(LiberaPreparedCacheHandle* outCache);
 /* Hosts already acquired stay valid: each keeps its own pool until released. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_release(LiberaPreparedCacheHandle cache);
-/* capacity 0 = 256, preparationWorkers 0 = 4 (bounded, including the caller); host NULL = defaults. */
+/* capacity 0 = 16 hosts prepared now, preparationWorkers 0 = 4 (bounded, including the caller); host NULL =
+   defaults. #153: the pool grows in chunks while every host is in use, up to libera_prepared_cache_set_limits'
+   maximum (default 1024) and memory budget; past them acquire returns INSUFFICIENT_WORK. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_prepare(LiberaPreparedCacheHandle cache,
     const uint8_t* bytes, uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers,
     const LiberaSpawnableHostOptions* host);
@@ -34,6 +36,21 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquir
     LiberaSpawnableHostHandle* outHost);
 /* Drops pools no acquired host uses. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_clear(LiberaPreparedCacheHandle cache);
+
+/* #153: limits for pools prepared after this call. maximumCapacity and growthChunk 0 keep the defaults (1024; a chunk
+   = the capacity asked for). memoryBudgetBytes is one budget all of this cache's pools share (0 = none): set it from
+   the platform profile's preparedPoolMemoryMiB. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_limits(LiberaPreparedCacheHandle cache,
+    uint32_t maximumCapacity, uint32_t growthChunk, uint64_t memoryBudgetBytes);
+
+/* #153: summed over the cache's pools. hosts = prepared hosts (in use + idle); bytes are estimates and leave out the
+   packages the hosts share. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPreparedCacheStats {
+    uint32_t structSize, pools;
+    uint64_t hosts, active, available, preparing, growths, exhausted, reservedBytes, memoryBudgetBytes;
+} LiberaPreparedCacheStats;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_stats(LiberaPreparedCacheHandle cache,
+    LiberaPreparedCacheStats* outStats);
 
 /* An engine job system for libera_effect_world_create_ex. Return 1 when the job was accepted (it must run exactly
    once, on any thread, before the world's advance returns: Core waits for it), 0 when it was not and never will be

@@ -108,6 +108,19 @@ struct AlignedBuffer final {
   }
 };
 
+// #153: borrows a host-owned scratch vector for one call, so per-frame scratch keeps its capacity instead of
+// allocating every frame. A nested call finds the home empty and allocates its own; the larger one is kept.
+template <class T> struct ScratchLease final {
+  std::vector<T> &home;
+  std::vector<T> value;
+  explicit ScratchLease(std::vector<T> &owner) noexcept : home(owner), value(std::move(owner)) { value.clear(); }
+  ~ScratchLease() {
+    if (value.capacity() >= home.capacity()) home = std::move(value);
+  }
+  ScratchLease(const ScratchLease &) = delete;
+  ScratchLease &operator=(const ScratchLease &) = delete;
+};
+
 struct CurveStore final {
   struct Item final {
     std::array<std::uint8_t, 16> nodeId{};
@@ -221,6 +234,9 @@ struct SpawnableHost::Impl final {
     std::unique_ptr<GeneratorPool> pool;
     std::vector<InstanceInfo> instances;
     std::vector<std::unique_ptr<CpuParticleWorld>> idleCpuWorlds;
+    // #153: CPU worlds this prepared host made for the template (idle or in use). Preparation makes a few; a spawn
+    // that finds none idle makes kLbIdleWorldGrowth more, up to maxActivePerTemplate.
+    std::size_t preparedCpuWorlds = 0;
     struct ParameterOverride final {
       std::array<std::uint8_t, 16> nodeId{};
       std::uint32_t inputSlot = 0;
@@ -273,13 +289,19 @@ struct SpawnableHost::Impl final {
   };
 
   spawnable_host_detail::CurveStore rootCurveOverrides;
-  SpawnablePackage packageData;
+  // #153: one immutable package shared by every host of a prepared pool (a copy per host cost its full size).
+  std::shared_ptr<const SpawnablePackage> sharedPackage;
+  const SpawnablePackage &packageData;
   SpawnableHostOptions options;
   std::vector<CustomNodeDescriptor> projectDescriptors;
   bool executionDebugAttached = false;
   bool callbackReuseSafe = true, callbackWorkerSafe = true, callbackPreparationSafe = true;
   void configureExecutionSafety() noexcept;
   Result recycleCpuWorld(TemplateState &state, InstanceInfo &instance) noexcept;
+  // #153 (LbSpawnableHostReuse.cpp): idle CPU worlds made up front per template, and per growth step after that.
+  static constexpr std::size_t kLbPreparedWorldsPerTemplate = 2;
+  static constexpr std::size_t kLbIdleWorldGrowth = 4;
+  Result prepareIdleCpuWorlds(TemplateState &state, std::size_t target) noexcept;
   std::vector<std::unique_ptr<TemplateState>> templates;
   CpuParticleWorld::Drops retiredDrops{}; // #109: drops of instances that already ended
   // #128 statistics (LbSpawnableHostStatistics.cpp): counts of ended scopes, the engine's report, advance timing.
@@ -322,6 +344,10 @@ struct SpawnableHost::Impl final {
   std::size_t childGameHead = 0;
   std::size_t childGameCount = 0;
   std::vector<OwnerNotice> ownerNotices;
+  // #153: per-frame scratch of evaluateFrame and notifyOwnerDestroy (ScratchLease).
+  std::vector<OwnerNotice> scratchEvaluated, scratchPending;
+  std::vector<std::uint64_t> scratchOwnerTags;
+  std::vector<GeneratorInstanceId> scratchInstanceIds;
   std::vector<RetiredCpuEvent> retiredCpuEvents;
   std::vector<ScheduledRoute> scheduledRoutes;
   double time = -1;
@@ -466,10 +492,14 @@ struct SpawnableHost::Impl final {
     return false;
   }
 
-  Impl(SpawnablePackage value, const SpawnableHostOptions &configuration)
-      : packageData(std::move(value)), options(configuration),
-        events(configuration.eventCapacity),
-        childGameEvents(configuration.eventCapacity) {}
+  // #153: a package without child templates only ever queues the root's ForceTerminated, so its host event ring
+  // stays small; the child game event ring is sized in initialize, only when a template has an output signal.
+  static constexpr std::size_t kLbRootOnlyEventCapacity = 4;
+  Impl(std::shared_ptr<const SpawnablePackage> value, const SpawnableHostOptions &configuration)
+      : sharedPackage(std::move(value)), packageData(*sharedPackage), options(configuration),
+        events(sharedPackage->templates.empty()
+                   ? std::min(configuration.eventCapacity, kLbRootOnlyEventCapacity)
+                   : configuration.eventCapacity) {}
 
   auto findTemplate(const std::uint8_t id[16]) noexcept -> TemplateState * {
     for (auto &state : templates) {

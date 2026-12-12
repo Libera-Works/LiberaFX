@@ -40,7 +40,7 @@ void fixture(const char* path) {
     limited.reserved=0;
     check(libera_spawnable_host_pool_create(bytes.data(),bytes.size(),&limited,&limitedPool));
     check(libera_spawnable_host_pool_release(limitedPool));
-    auto options=LiberaSpawnableHostPoolOptions{3,2,128,10000};
+    auto options=LiberaSpawnableHostPoolOptions{3,2,128,10000,0,0,0,3}; // #153: maximumCapacity 3, never grows
     LiberaSpawnableHostPoolHandle pool=0; check(libera_spawnable_host_pool_create(bytes.data(),bytes.size(),&options,&pool));
     LiberaSpawnableHostPoolStats stats{}; check(libera_spawnable_host_pool_stats(pool,&stats));
     require(stats.capacity==3 && stats.active==0 && stats.available==3 && stats.preparationWorkers<=2,"Invalid pool ABI stats.");

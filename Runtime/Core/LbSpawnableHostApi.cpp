@@ -761,7 +761,21 @@ auto SpawnableHost::create(SpawnablePackage package,
                            std::size_t registryCount,
                            std::unique_ptr<SpawnableHost> &out) -> Result {
   out.reset();
-  if (registryCount != 0 && registry == nullptr) {
+  try {
+    return create(std::make_shared<const SpawnablePackage>(std::move(package)), options, registry, registryCount,
+                  out);
+  } catch (const std::bad_alloc &) {
+    return Result::InsufficientWork;
+  }
+}
+
+auto SpawnableHost::create(std::shared_ptr<const SpawnablePackage> package,
+                           const SpawnableHostOptions &options,
+                           const CustomNodeDescriptor *registry,
+                           std::size_t registryCount,
+                           std::unique_ptr<SpawnableHost> &out) -> Result {
+  out.reset();
+  if ((registryCount != 0 && registry == nullptr) || !package) {
     return Result::InvalidArgument;
   }
   try {

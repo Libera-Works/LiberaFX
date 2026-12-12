@@ -85,9 +85,10 @@ public:
     Result finalize(GeneratorInstanceId id) noexcept;
     Result stop(GeneratorInstanceId id) noexcept;
     Result reset() noexcept;
-    // Loading-time slabs for every configured slot. Playback never grows this
-    // prepared pool; reset emits no events and restarts lease-local IDs/seeds.
-    Result prepareStorage() noexcept;
+    // Loading-time slabs; reset emits no events and restarts lease-local IDs/seeds.
+    // #153: prepares up to `slots` instance slots now (at most maxActive). A spawn that finds none free still makes
+    // one within the memory budget; the slot list was reserved to maxActive, so that never reallocates it.
+    Result prepareStorage(std::size_t slots = SIZE_MAX) noexcept;
     Result resetForPoolReuse() noexcept;
     // Force is distinct from Stop/Destroy. Owner-thread, job boundary only;
     // Busy never frees running work. No lifecycle callback or Stop event runs.
@@ -145,6 +146,8 @@ public:
     std::size_t pendingEventCount() const noexcept;
     std::size_t pendingSignalEventCount() const noexcept;
     std::size_t activeCount() const noexcept;
+    /// #153 Bytes committed against memoryBudgetBytes (the pool's base plus every prepared slot).
+    std::size_t reservedBytes() const noexcept;
 
 private:
     struct Impl;

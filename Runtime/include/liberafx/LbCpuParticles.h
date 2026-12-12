@@ -208,6 +208,8 @@ public:
     /// #128 Adds this world's systems to `out`, merged by system id: one scope, live particles, capacity and storage
     /// bytes (live = true), and the drop counts. live = false adds only the drop counts (a scope that ended).
     void collectStatistics(std::vector<SystemStatistics>& out, bool live = true) const;
+    /// #153 Estimated bytes the world holds now: particle storage, VMs, batch plans and event/signal queues.
+    [[nodiscard]] std::uint64_t reservedBytes() const noexcept;
     // At a serialized step boundary, report whether any system has committed
     // undrained lifecycle history. A partial or failed journal is an error;
     // pending is false on every error.

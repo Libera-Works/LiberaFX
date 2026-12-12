@@ -68,6 +68,29 @@ auto SpawnableHost::statistics(EffectStatistics& out, std::vector<SystemStatisti
     }
 }
 
+std::uint64_t SpawnableHost::reservedBytes() const noexcept
+{
+    const auto& host = *impl_;
+    auto bytes = std::uint64_t{sizeof(SpawnableHost) + sizeof(Impl)};
+    bytes += host.events.capacity() * sizeof(SpawnableHostEvent) +
+             host.pendingForceEvents.capacity() * sizeof(SpawnableHostEvent) +
+             host.childGameEvents.capacity() * sizeof(NamedIoEvent);
+    bytes += host.parentProgram.workBytes() + host.parentProgram.parameterValueCount() * sizeof(double);
+    if (host.cpuParticles) bytes += host.cpuParticles->reservedBytes();
+    for (const auto& state : host.templates)
+    {
+        if (!state) continue;
+        bytes += sizeof(*state) + state->instances.capacity() * sizeof(state->instances.front()) +
+                 state->idleCpuWorlds.capacity() * sizeof(state->idleCpuWorlds.front());
+        if (state->pool) bytes += state->pool->reservedBytes();
+        for (const auto& world : state->idleCpuWorlds)
+            if (world) bytes += world->reservedBytes();
+        for (const auto& instance : state->instances)
+            if (instance.cpuParticles) bytes += instance.cpuParticles->reservedBytes();
+    }
+    return bytes;
+}
+
 void SpawnableHost::reportEngineStatistics(const EngineStatistics& values) noexcept
 {
     impl_->engineStatistics = values;

@@ -193,6 +193,42 @@ LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_clear(LiberaPreparedCache
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_limits(LiberaPreparedCacheHandle cache,
+    uint32_t maximumCapacity, uint32_t growthChunk, uint64_t memoryBudgetBytes)
+{
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        const auto result = ownedCache(cache, owner);
+        if (result != LIBERA_OK) return result;
+        owner->cache->setLimits(maximumCapacity, growthChunk, memoryBudgetBytes);
+        return LIBERA_OK;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_stats(LiberaPreparedCacheHandle cache,
+    LiberaPreparedCacheStats* outStats)
+{
+    if (!outStats || outStats->structSize < sizeof(LiberaPreparedCacheStats)) return LIBERA_INVALID_ARGUMENT;
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        const auto result = ownedCache(cache, owner);
+        if (result != LIBERA_OK) return result;
+        const auto stats = owner->cache->stats();
+        *outStats = {};
+        outStats->structSize = sizeof(LiberaPreparedCacheStats);
+        outStats->pools = static_cast<uint32_t>(stats.pools);
+        outStats->hosts = stats.hosts;
+        outStats->active = stats.active;
+        outStats->available = stats.available;
+        outStats->preparing = stats.preparing;
+        outStats->growths = stats.growths;
+        outStats->exhausted = stats.exhausted;
+        outStats->reservedBytes = stats.reservedBytes;
+        outStats->memoryBudgetBytes = stats.memoryBudgetBytes;
+        return LIBERA_OK;
+    });
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_effect_world_create_ex(const LiberaEffectWorldOptions* configuration,
     LiberaEffectWorldHandle* outWorld)
 {

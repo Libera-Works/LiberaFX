@@ -138,10 +138,6 @@ auto GeneratorPool::spawnTagged(double time, const GeneratorCapture *captures,
         }
         if (!slot)
         {
-            if (impl_->preparedStorage)
-            {
-                return Result::InsufficientWork;
-            }
             if (impl_->slotCost > impl_->budget - impl_->committed)
             {
                 return Result::InsufficientWork;
@@ -455,7 +451,7 @@ auto GeneratorPool::processSpawns(std::size_t maxCommands,
     return Result::Ok;
 }
 
-auto GeneratorPool::prepareStorage() noexcept -> Result
+auto GeneratorPool::prepareStorage(std::size_t count) noexcept -> Result
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     if (impl_->executing || impl_->active)
@@ -464,7 +460,7 @@ auto GeneratorPool::prepareStorage() noexcept -> Result
     }
     try
     {
-        while (impl_->slots.size() < impl_->maxActive)
+        while (impl_->slots.size() < std::min(count, impl_->maxActive))
         {
             if (impl_->slotCost > impl_->budget - impl_->committed)
             {
@@ -602,6 +598,11 @@ auto GeneratorPool::activeCount() const noexcept -> std::size_t
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     return impl_->active;
+}
+auto GeneratorPool::reservedBytes() const noexcept -> std::size_t
+{
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    return impl_->committed;
 }
 
 } // namespace liberafx
