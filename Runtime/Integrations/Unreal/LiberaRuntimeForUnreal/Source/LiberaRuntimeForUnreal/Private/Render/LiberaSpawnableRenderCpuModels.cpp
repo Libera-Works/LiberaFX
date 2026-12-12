@@ -124,7 +124,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     if (!actor || !batch.ModelEvaluator) return Fail(TEXT("A CPU model batch lost its actor or evaluator."));
     // Simulation space -> host world: the authored Draw Matrix. Unconnected means identity, the host world
     // origin under the effect basis; the owner actor's transform is never applied implicitly.
-    auto drawWorld = Owner.EffectToHostMatrix();
+    // #144 stage 5: effect values are relative to the instance origin O; EffectToWorld adds it (double).
+    auto drawWorld = Owner.EffectToWorldMatrix();
     if (!system.DrawRows.IsEmpty())
     {
         for (auto row = 0; row < 4; ++row)
@@ -138,10 +139,10 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
                 return Fail(TEXT("Could not read CPU Draw Matrix."));
             for (auto column = 0; column < 4; ++column) drawWorld.M[column][row] = value[column];
         }
-        drawWorld = drawWorld * Owner.EffectToHostMatrix();
+        drawWorld = drawWorld * Owner.EffectToWorldMatrix();
     }
     const auto basis = Owner.EffectCoordinateBasis();
-    const auto effectDraw = drawWorld * Owner.EffectToHostMatrix().Inverse();
+    const auto effectDraw = drawWorld * Owner.EffectToWorldMatrix().Inverse();
     double context[16];
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) context[row * 4 + column] = effectDraw.M[column][row];
@@ -179,6 +180,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         return Fail(TEXT("CPU model Render Graph evaluation failed."));
     batch.Transforms.Reset(count);
     batch.Colors.Reset(count);
+    const auto hostOrigin = Owner.EffectOriginHost();
     const auto* slots = system.ModelSlots;
     for (auto index = 0; index < count; ++index)
     {
@@ -195,6 +197,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         auto matrix = FMatrix::Identity;
         for (auto r = 0; r < 4; ++r)
             for (auto c = 0; c < 4; ++c) matrix.M[c][r] = host[r * 4 + c];
+        matrix.SetOrigin(matrix.GetOrigin() + hostOrigin); // #144 stage 5: relative to O -> host world, in double
         batch.Transforms.Add(FTransform(matrix));
         batch.Colors.Add(FLinearColor(row[slots[5]], row[slots[5] + 1], row[slots[5] + 2], row[slots[5] + 3]));
     }

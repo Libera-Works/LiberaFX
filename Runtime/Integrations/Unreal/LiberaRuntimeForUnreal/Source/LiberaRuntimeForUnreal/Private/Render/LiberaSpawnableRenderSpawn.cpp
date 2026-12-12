@@ -77,6 +77,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
         runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
+        runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(fluid.NodeId);
         instance->GpuRuntimeIsFluid.Add(true);
@@ -100,6 +101,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
         runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
+        runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(volume.NodeId);
         instance->GpuRuntimeIsFluid.Add(true);
@@ -125,7 +127,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         auto renderer = TUniquePtr<FLiberaRibbonRenderer>{};
         auto error = FString{};
         // Effect world -> host world: the effect basis only.
-        const auto transform = FTransform(Owner.EffectToHostMatrix());
+        const auto transform = FTransform(Owner.EffectToWorldMatrix()); // #144 stage 5: relative to O
         auto* texture = plane.Texture.Get();
         if (instance->Procedural &&
             (!plane.Definition.proceduralMaterial.IsEmpty() || !plane.Definition.proceduralTexture.IsEmpty()))
@@ -214,6 +216,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
         runtime->SetRenderViewToken(instance->Definition->RenderViewToken.PrimIDValue); // #128
+        runtime->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin()); // #144 stage 5
         instance->Gpu.Add(MoveTemp(runtime));
         instance->GpuRuntimeNodeIds.Add(instance->Definition->GpuNodeIds[gpuIndex]);
         instance->GpuRuntimeIsFluid.Add(false);

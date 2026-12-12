@@ -386,10 +386,11 @@ bool ULiberaGpuEffectRuntime::VerifyFluid2DPresentation(const FMatrix44f& localT
         [state, localToWorld, visible, &matches](FRHICommandListImmediate&)
         {
             matches = state->bFluidVisible == visible;
+            // #144 stage 5: the presentation is relative to the instance origin; compare in the host world.
             for (auto row = 0; row < 4; ++row)
                 for (auto column = 0; column < 4; ++column)
-                    matches &= FMath::IsNearlyEqual(
-                        state->FluidLocalToWorld.M[row][column], localToWorld.M[row][column]);
+                    matches &= FMath::IsNearlyEqual(double(state->FluidLocalToWorld.M[row][column]) +
+                        (column == 3 && row < 3 ? state->HostOrigin[row] : 0.0), double(localToWorld.M[row][column]), 1e-3);
         });
     FlushRenderingCommands();
     return matches;

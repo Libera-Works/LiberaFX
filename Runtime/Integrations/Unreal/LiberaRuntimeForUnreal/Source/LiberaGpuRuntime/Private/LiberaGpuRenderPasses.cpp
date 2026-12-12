@@ -29,7 +29,7 @@ void BindFlowMapTexture(FLiberaGpuInterpreterCS::FParameters& parameters, int32 
 #undef LIBERA_GPU_BIND_FLOWMAP_TEXTURE
 
 FMatrix44f LiberaGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& origin,
-    const liberafx::CoordinateBasis* basis)
+    const liberafx::CoordinateBasis* basis, const FVector* effectOrigin)
 {
     const auto right = inverseView.GetUnitAxis(EAxis::X);
     const auto up = inverseView.GetUnitAxis(EAxis::Y);
@@ -42,7 +42,9 @@ FMatrix44f LiberaGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& 
         const double host[16]{right.X, up.X, forward.X, origin.X, right.Y, up.Y, forward.Y, origin.Y,
             right.Z, up.Z, forward.Z, origin.Z, 0, 0, 0, 1};
         double converted[16]{};
-        if (liberafx::renderViewFromHost(*basis, host, converted) == liberafx::Result::Ok)
+        const double relative[3]{effectOrigin ? effectOrigin->X : 0, effectOrigin ? effectOrigin->Y : 0,
+            effectOrigin ? effectOrigin->Z : 0};
+        if (liberafx::renderViewFromHost(*basis, host, converted, relative) == liberafx::Result::Ok)
             FMemory::Memcpy(camera, converted, sizeof(camera));
     }
     auto matrix = FMatrix44f::Identity;

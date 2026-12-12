@@ -142,9 +142,10 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, con
 {
     FLiberaGpuRenderView render;
     render.Step = &step;
-    render.View = LiberaGpuRenderViewMatrix(inverseView, origin, bHasRenderBasis ? &RenderBasis : nullptr);
+    render.View = LiberaGpuRenderViewMatrix(inverseView, origin, bHasRenderBasis ? &RenderBasis : nullptr, &EffectOrigin);
     render.Draw = EffectToHost.Inverse() * DrawTransform;
     render.EffectToHost = EffectToHost;
+    render.HostOrigin = HostOrigin;
     render.UnitsPerMetre = UnitsPerMetre;
     render.SizeScale = step.SizeScale;
     render.Time = time;

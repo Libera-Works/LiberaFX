@@ -71,6 +71,9 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaInstances)
         SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, LiberaExtra)
         SHADER_PARAMETER(uint32, LiberaExtraVectors)
+        // #144 stage 5: the instance origin O as a double-float (high + low); the instance rows are relative to it.
+        SHADER_PARAMETER(FVector3f, LiberaOriginHigh)
+        SHADER_PARAMETER(FVector3f, LiberaOriginLow)
         SHADER_PARAMETER_STRUCT_INCLUDE(FGPUSceneWriterParameters, GPUSceneWriterParameters)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
@@ -232,6 +235,9 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
         write->LiberaInstances = graph.CreateSRV(instances);
         write->LiberaExtra = graph.CreateSRV(extra ? extra : instances);
         write->LiberaExtraVectors = extra ? 4u : 0u;
+        const auto origin = FDFVector3(state->HostOrigin);
+        write->LiberaOriginHigh = origin.High;
+        write->LiberaOriginLow = origin.Low;
         PRAGMA_DISABLE_DEPRECATION_WARNINGS
         write->GPUSceneWriterParameters = params.GPUWriteParams;
         PRAGMA_ENABLE_DEPRECATION_WARNINGS
@@ -275,6 +281,7 @@ FLiberaRenderTargetGpuSource ULiberaGpuEffectRuntime::GetRenderTargetSpriteSourc
         output.Count = uint32(count * parts);
         output.CustomStride = 4;
         output.Capacity = uint32(count);
+        output.Origin = state->HostOrigin;
         return true;
     };
 }

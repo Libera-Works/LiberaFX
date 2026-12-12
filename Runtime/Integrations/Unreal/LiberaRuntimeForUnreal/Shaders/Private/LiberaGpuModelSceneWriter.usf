@@ -17,6 +17,9 @@ StructuredBuffer<float4> LiberaInstances;
 // Sprites: four float4 per instance, custom data channels 4-19. Ignored when LiberaExtraVectors is 0.
 StructuredBuffer<float4> LiberaExtra;
 uint LiberaExtraVectors;
+// #144 stage 5: the instance origin O (double-float); the rows are relative to it.
+float3 LiberaOriginHigh;
+float3 LiberaOriginLow;
 
 [numthreads(64, 1, 1)]
 void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV_GroupIndex)
@@ -45,8 +48,10 @@ void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV
     LocalToWorld[2] = Row2;
     LocalToWorld[3] = float4(0.0f, 0.0f, 0.0f, 1.0f);
     LocalToWorld = transpose(LocalToWorld);
+    // World = O + relative: the low part joins the small relative translation, the high part stays exact.
+    LocalToWorld[3].xyz += LiberaOriginLow;
     InitializeInstanceSceneDataWS(InstanceId, LiberaPrimitiveId, LocalInstanceId, LiberaPayloadDataFlags,
-        LiberaCustomDataCount, 0.0f, DFFromTileOffset(LWCPromote(LocalToWorld)));
+        LiberaCustomDataCount, 0.0f, MakeDFMatrix(LiberaOriginHigh, LocalToWorld));
     if (LiberaCustomDataCount >= 4u)
     {
         const FInstancePayloadDataOffsets PayloadOffsets = GetInstancePayloadDataOffsets(LiberaPrimitiveId,

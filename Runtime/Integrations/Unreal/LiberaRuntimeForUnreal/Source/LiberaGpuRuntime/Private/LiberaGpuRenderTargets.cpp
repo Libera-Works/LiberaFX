@@ -152,6 +152,7 @@ FRDGTextureRef AddLiberaRenderTargetSlotPasses(FRDGBuilder& Graph, const FSceneV
             draw.Count = gpu.Count;
             draw.CustomStride = gpu.CustomStride;
             draw.Capacity = gpu.Capacity;
+            draw.Origin = gpu.Origin;
         }
         else
         {

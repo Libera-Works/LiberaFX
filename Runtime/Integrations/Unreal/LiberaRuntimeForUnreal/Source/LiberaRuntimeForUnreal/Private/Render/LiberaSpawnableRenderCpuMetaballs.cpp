@@ -98,7 +98,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
         return Fail(TEXT("A CPU metaball batch lost its actor, evaluator or material."));
 
     // Simulation space -> host world: the authored Draw Matrix (identity when unconnected) under the effect basis.
-    auto drawWorld = Owner.EffectToHostMatrix();
+    // #144 stage 5: effect values are relative to the instance origin O; EffectToWorld adds it (double).
+    auto drawWorld = Owner.EffectToWorldMatrix();
     if (!system.DrawRows.IsEmpty())
     {
         for (auto row = 0; row < 4; ++row)
@@ -112,11 +113,11 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
                 return Fail(TEXT("Could not read CPU Metaball Draw Matrix."));
             for (auto column = 0; column < 4; ++column) drawWorld.M[column][row] = value[column];
         }
-        drawWorld = drawWorld * Owner.EffectToHostMatrix();
+        drawWorld = drawWorld * Owner.EffectToWorldMatrix();
     }
 
     const auto basis = Owner.EffectCoordinateBasis();
-    const auto effectDraw = drawWorld * Owner.EffectToHostMatrix().Inverse();
+    const auto effectDraw = drawWorld * Owner.EffectToWorldMatrix().Inverse();
     double context[16];
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) context[row * 4 + column] = effectDraw.M[column][row];
@@ -232,7 +233,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuMetaball(FInstance& instance, 
     if (visible)
     {
         batch.MetaballPrimitive->SetLocalBounds(FBoxSphereBounds(box));
-        batch.MetaballPrimitive->SetGeometry(batch.MetaballVertices, batch.MetaballIndices, batch.MetaballFence, FTransform::Identity);
+        // #144 stage 5: vertices are relative to the instance origin O; the primitive sits at O (double).
+        batch.MetaballPrimitive->SetGeometry(batch.MetaballVertices, batch.MetaballIndices, batch.MetaballFence,
+            FTransform(Owner.EffectOriginHost()));
     }
     batch.MetaballPrimitive->SetVisible(visible);
     return true;

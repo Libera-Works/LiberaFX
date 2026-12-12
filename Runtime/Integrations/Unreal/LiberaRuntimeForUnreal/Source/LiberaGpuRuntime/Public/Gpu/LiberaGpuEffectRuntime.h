@@ -128,6 +128,10 @@ public:
     // Effect coordinate basis used by Render Graphs: the view is converted into effect space and
     // the outputs back to Unreal space. Without it, effect space is Unreal world space.
     bool SetRenderBasis(const liberafx::CoordinateBasis& basis);
+    // #144 stage 5: the instance origin O of the effect this runtime draws for, in host (Unreal world) and effect
+    // coordinates. Every effect value, Draw Matrix and EffectToHost row is relative to O; the passes that place
+    // results in the world add O in double (camera-relative: O + PreViewTranslation, or a double-float origin).
+    bool SetEffectOrigin(const FVector& hostOrigin, const FVector& effectOrigin);
     // #92: each topology draw's own Draw Matrix (effect space, column vectors; one per GetTopologyDraws()
     // entry). Topologies are built in effect world: this times the system's Draw Matrix.
     bool SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms);
@@ -318,5 +322,7 @@ private:
     bool bHasRenderBasis = false;
     liberafx::CoordinateBasis RenderBasis{};
     FMatrix44f RenderEffectToHost = FMatrix44f::Identity;
+    FVector HostOrigin = FVector::ZeroVector;
+    FVector EffectOrigin = FVector::ZeroVector;
     TMap<FString, TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>> GeneratedTextureSources;
 };

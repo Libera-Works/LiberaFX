@@ -23,6 +23,9 @@ public:
     bool Configure(const std::vector<liberafx::draw::Draw>& draws, AActor& actor, FReadValue read,
         FResolveModel resolve, int64 sequence, FString& error);
     bool Update(int64 sequence, FString& error);
+    // #144 stage 5: debug matrices are relative to the effect's instance origin O (effect coordinates, as the debug
+    // world matrix itself); Update adds it back.
+    void SetOrigin(const FVector& origin) { effectOrigin = origin; }
     void Clear();
     int32 Count() const { return entries.Num(); }
 private:
@@ -44,4 +47,5 @@ private:
     liberafx::DebugDrawQueue queue;
     int64 programSequence = -1;
     FReadValue readValue;
+    FVector effectOrigin = FVector::ZeroVector;
 };

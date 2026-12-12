@@ -36,6 +36,8 @@ struct FLiberaRenderTargetGpuInstances
     uint32 CustomStride = 4;
     // Particles per composition part: the particle index of instance i is i % Capacity.
     uint32 Capacity = 0;
+    // #144 stage 5: the rows are relative to this host world point (the effect's instance origin O).
+    FVector Origin = FVector::ZeroVector;
 };
 
 /** Render thread: builds a GPU sprite renderer's instances for the view (its Render Graph for that camera). False when

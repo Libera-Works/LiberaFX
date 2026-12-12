@@ -115,7 +115,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             auto& plane = instance->Ribbons[planeIndex];
             // Ribbon geometry is in effect world (its Draw Matrix, if any, is applied natively): the
             // effect basis maps it to host world, without the owner actor's transform.
-            const auto transform = FTransform(Owner.EffectToHostMatrix());
+            const auto transform = FTransform(Owner.EffectToWorldMatrix()); // #144 stage 5: relative to O
             // The effect's camera override, the player camera or the editor viewport, with its projection (#124).
             auto ribbonCamera = FLiberaRibbonCamera{};
             auto cameraRotation = FQuat::Identity;
@@ -191,6 +191,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         if (instance->Debug)
         {
             auto error = FString{};
+            instance->Debug->SetOrigin(Owner.EffectOrigin());
             if (!instance->Debug->Update(1, error)) return Fail(error);
         }
         if (instance->CpuDraws.Num() != instance->Definition->CpuParticles.Num())
@@ -255,6 +256,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             {
                 return Fail(TEXT("An owned GPU runtime was destroyed externally."));
             }
+            // #144 stage 5: unchanged for a host's life; a pooled host that is reused gets its new origin here.
+            gpu->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin());
             if (const auto* materials = instance->Definition->GpuProceduralMaterials.Find(instance->GpuRuntimeNodeIds[gpuIndex]))
             {
                 for (const auto& material : *materials)

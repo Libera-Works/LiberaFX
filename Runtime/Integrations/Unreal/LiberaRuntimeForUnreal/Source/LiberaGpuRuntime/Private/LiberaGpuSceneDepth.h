@@ -41,4 +41,6 @@ void LiberaCaptureSceneDepth(FRDGBuilder& graph, const FSceneView& view, FRDGTex
 
 // The four field-mapping rows of a SceneDepth slot: effect space to view rows, then
 // (P00, P11, depth scale, 1 / width). All zero (no depth, nothing collides) when invalid.
-void LiberaSceneDepthMapping(const FLiberaGpuSceneDepth& capture, const FMatrix44f& effectToWorld, FVector4f* rows);
+// #144 stage 5: effectToWorld is relative to the instance origin hostOrigin (host world), added in double.
+void LiberaSceneDepthMapping(const FLiberaGpuSceneDepth& capture, const FMatrix44f& effectToWorld, const FVector& hostOrigin,
+    FVector4f* rows);

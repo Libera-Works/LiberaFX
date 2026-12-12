@@ -208,12 +208,13 @@ private:
 public:
 
     // The domain box, ray marched by its far side (premultiplied over the scene colour).
-    void AddVolumePass(FRDGBuilder& graph, const FSceneView& view, FRDGTextureRef target, FIntRect rect,
-        const TCHAR* profileName) const
+    // #144 stage 5: DomainToHost is relative to the instance origin hostOrigin (host world, double).
+    void AddVolumePass(FRDGBuilder& graph, const FSceneView& view, const FVector& hostOrigin, FRDGTextureRef target,
+        FIntRect rect, const TCHAR* profileName) const
     {
         AddVolumePass(graph, FMatrix44f(view.ViewMatrices.GetTranslatedWorldToClip()),
-            view.ViewMatrices.GetPreViewTranslation(), view.ViewMatrices.GetViewOrigin(), view.GetFeatureLevel(),
-            target, rect, profileName);
+            hostOrigin + view.ViewMatrices.GetPreViewTranslation(), view.ViewMatrices.GetViewOrigin() - hostOrigin,
+            view.GetFeatureLevel(), target, rect, profileName);
     }
 
     // translatedViewProjection takes host positions plus preViewTranslation (UE row-vector form).

@@ -223,7 +223,8 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     // The generated shader applies matrices to row vectors (LIBERA_TRANSFORM = mul(v, M)), as Unreal uploads them.
     parameters->VS.LiberaGpuTopologyDrawSimToHost = LiberaGpuTopologySimToHost(render).GetTransposed();
     parameters->VS.LiberaGpuTopologyDrawViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedWorldToClip());
-    const auto translation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
+    // #144 stage 5: host positions are relative to O; O + PreViewTranslation in double, rounded once.
+    const auto translation = FVector3f(render.HostOrigin + view.ViewMatrices.GetPreViewTranslation());
     const auto camera = FVector3f(view.ViewMatrices.GetViewOrigin() + view.ViewMatrices.GetPreViewTranslation());
     parameters->VS.LiberaGpuTopologyDrawPreViewTranslation = FVector4f(translation.X, translation.Y, translation.Z, 0);
     // Perspective: the camera position (w 1). Orthographic (#124): the direction toward the viewer, -Forward (w 0).

@@ -358,6 +358,12 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     liberafx::CoordinateBasis RenderBasis{};
     FMatrix44f EffectToHost = FMatrix44f::Identity;
     float UnitsPerMetre = 1;
+    // #144 stage 5: the instance origin O (ULiberaGpuEffectRuntime::SetEffectOrigin), render thread copy. EffectToHost
+    // and every host-space GPU position are relative to HostOrigin.
+    FVector HostOrigin = FVector::ZeroVector;
+    FVector EffectOrigin = FVector::ZeroVector;
+    // Host-relative to translated world (camera-relative), computed in double then rounded once.
+    FVector3f TranslatedOrigin(const FVector& preViewTranslation) const { return FVector3f(HostOrigin + preViewTranslation); }
     // #109: the tier + 1 of the last simulated frame (render thread), read by Render Graph dispatches.
     uint32 QualityTier = 0;
     // #128: the Render View token of the scope this program draws for (LiberaRenderViewTokens.h); 0 = every view.

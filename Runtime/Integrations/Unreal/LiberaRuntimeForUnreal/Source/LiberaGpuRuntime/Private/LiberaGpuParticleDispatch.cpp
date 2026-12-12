@@ -253,7 +253,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
                 if (textureIndex < Textures.Num() && Textures[textureIndex].bSceneDepth)
                 {
                     texture = SceneDepth.IsValid() ? SceneDepth.Texture->GetRHI() : nullptr;
-                    LiberaSceneDepthMapping(SceneDepth, DrawTransform, &fieldMappings[textureIndex * 4]);
+                    LiberaSceneDepthMapping(SceneDepth, DrawTransform, HostOrigin, &fieldMappings[textureIndex * 4]);
                 }
                 if (!texture)
                 {

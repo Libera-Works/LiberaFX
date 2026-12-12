@@ -292,7 +292,8 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
         {
             return;
         }
-        const auto canonicalRoot = FTransform(Impl->Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale());
+        // #144 stage 5: ribbon geometry is relative to the instance origin O.
+        const auto canonicalRoot = FTransform(Impl->Owner.EffectToWorldMatrix() * rootTransform.ToMatrixWithScale());
         const auto transformChanged = !instance->bHasPresentationRootTransform ||
             !instance->PresentationRootTransform.Equals(rootTransform);
         const auto ownerMatrix = FMatrix44f((Impl->Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale()).GetTransposed());

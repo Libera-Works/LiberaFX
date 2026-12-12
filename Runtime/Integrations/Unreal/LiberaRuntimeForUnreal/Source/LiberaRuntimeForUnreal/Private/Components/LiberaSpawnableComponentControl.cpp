@@ -81,6 +81,27 @@ FMatrix ULiberaSpawnableComponent::EffectToHostMatrix() const
     return matrix;
 }
 
+FMatrix ULiberaSpawnableComponent::EffectToWorldMatrix() const
+{
+    auto matrix = EffectToHostMatrix();
+    matrix.SetOrigin(EffectOriginHost());
+    return matrix;
+}
+
+FVector ULiberaSpawnableComponent::EffectOriginHost() const
+{
+    double host[3]{};
+    if (!NativeHost || NativeHost->hostOrigin(host) != liberafx::Result::Ok) return FVector::ZeroVector;
+    return FVector(host[0], host[1], host[2]);
+}
+
+FVector ULiberaSpawnableComponent::EffectOrigin() const
+{
+    double effect[3]{};
+    if (!NativeHost || NativeHost->origin(effect) != liberafx::Result::Ok) return FVector::ZeroVector;
+    return FVector(effect[0], effect[1], effect[2]);
+}
+
 auto ULiberaSpawnableComponent::SetGameBoolProperty(const FString& name, bool value) -> ELiberaRuntimeResult
 {
     return SetGameProperty(name, TArray<double>{value ? 1.0 : 0.0});
@@ -90,7 +111,8 @@ auto ULiberaSpawnableComponent::SetOwnerMatrix(const TArray<double>& values) -> 
 {
     check(IsInGameThread());
     if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
-    if (values.Num() != 16) return Report(ELiberaRuntimeResult::InvalidArgument);
+    // #144 stage 5: a 3x4 (12 lanes) or a 4x4 whose last row is (0, 0, 0, 1).
+    if (values.Num() != 12 && values.Num() != 16) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
     return Report(ToLiberaResult(NativeHost->setOwnerMatrix(values.GetData(), values.Num())));
 }

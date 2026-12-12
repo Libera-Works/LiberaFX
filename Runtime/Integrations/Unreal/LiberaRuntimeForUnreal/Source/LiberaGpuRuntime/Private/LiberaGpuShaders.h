@@ -338,6 +338,8 @@ struct FLiberaGpuRenderView
     FMatrix44f View = FMatrix44f::Identity;
     FMatrix44f Draw = FMatrix44f::Identity;
     FMatrix44f EffectToHost = FMatrix44f::Identity;
+    // #144 stage 5: EffectToHost is relative to the instance origin O; this is O in host world (double).
+    FVector HostOrigin = FVector::ZeroVector;
     float UnitsPerMetre = 1;
     float SizeScale = 1;
     float Time = 0;
@@ -354,8 +356,9 @@ FVector4f LiberaGpuRenderProjection(const FVector4d& hostProjection, const liber
     float unitsPerMetre);
 
 /// Host camera (Unreal view) to the Render View matrix in effect space: columns Right, Up, Forward, Position.
+/// #144 stage 5: effectOrigin (effect coordinates, may be null) makes the Position column relative to the instance origin.
 FMatrix44f LiberaGpuRenderViewMatrix(const FMatrix& inverseView, const FVector& origin,
-    const liberafx::CoordinateBasis* basis);
+    const liberafx::CoordinateBasis* basis, const FVector* effectOrigin = nullptr);
 
 /// Default Sprite Render Graph (GpuRenderKernel.DefaultSprite) for the built-in diagnostic draws.
 const FLiberaGpuFlowStep& LiberaGpuDiagnosticSpriteStep();

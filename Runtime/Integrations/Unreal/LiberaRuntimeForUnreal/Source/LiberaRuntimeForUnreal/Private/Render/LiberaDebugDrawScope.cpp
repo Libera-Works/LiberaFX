@@ -149,6 +149,8 @@ bool FLiberaDebugDrawScope::Update(int64 sequence, FString& error)
                 for (auto lane = 0; lane < 4; ++lane) command.world[row * 4 + lane] = static_cast<float>(value[lane]);
             }
         }
+        for (auto row = 0; row < 3; ++row)
+            command.world[row * 4 + 3] = static_cast<float>(double(command.world[row * 4 + 3]) + effectOrigin[row]);
         auto transform = FTransform{};
         if (!liberafx::DebugDrawQueue::valid(command) || (command.visible && !makeTransform(command, transform)) ||
             queue.append(command) != liberafx::RenderResult::Ok) return fail();

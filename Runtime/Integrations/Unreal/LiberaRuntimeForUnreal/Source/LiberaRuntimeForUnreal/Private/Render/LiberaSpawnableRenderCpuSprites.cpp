@@ -46,7 +46,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReadRenderGraphView(double view[16], do
     const double host[16]{right.X, up.X, forward.X, location.X, right.Y, up.Y, forward.Y, location.Y,
         right.Z, up.Z, forward.Z, location.Z, 0, 0, 0, 1};
     const double lens[4]{hostProjection.X, hostProjection.Y, hostProjection.Z, hostProjection.W};
-    return liberafx::renderViewFromHost(basis, host, view) == liberafx::Result::Ok &&
+    // #144 stage 5: the Render View is relative to the instance origin, like the particles it faces.
+    const auto origin = Owner.EffectOrigin();
+    return liberafx::renderViewFromHost(basis, host, view, &origin.X) == liberafx::Result::Ok &&
         liberafx::renderProjectionFromHost(basis, lens, projection) == liberafx::Result::Ok;
 }
 
@@ -161,7 +163,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     }
     // Simulation space -> host world: the authored Draw Matrix. Unconnected means identity, the host world
     // origin under the effect basis; the owner actor's transform is never applied implicitly.
-    auto drawWorld = Owner.EffectToHostMatrix();
+    // #144 stage 5: effect values are relative to the instance origin O; EffectToWorld adds it (double).
+    auto drawWorld = Owner.EffectToWorldMatrix();
     if (!system.DrawRows.IsEmpty())
     {
         for (auto row = 0; row < 4; ++row)
@@ -175,11 +178,12 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
                 return Fail(TEXT("Could not read CPU Draw Matrix."));
             for (auto column = 0; column < 4; ++column) drawWorld.M[column][row] = value[column];
         }
-        drawWorld = drawWorld * Owner.EffectToHostMatrix();
+        drawWorld = drawWorld * Owner.EffectToWorldMatrix();
     }
     const auto basis = Owner.EffectCoordinateBasis();
+    const auto effectOrigin = Owner.EffectOrigin();
     // Simulation space -> effect world: draw scale, host draw transform, back to the effect basis.
-    const auto effectDraw = FScaleMatrix(FVector(system.DrawScale)) * drawWorld * Owner.EffectToHostMatrix().Inverse();
+    const auto effectDraw = FScaleMatrix(FVector(system.DrawScale)) * drawWorld * Owner.EffectToWorldMatrix().Inverse();
     double context[16];
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) context[row * 4 + column] = effectDraw.M[column][row];
@@ -236,7 +240,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     }
     if (count > 0 && (evaluator.evaluate(particles.GetData(), static_cast<std::size_t>(count),
             customStride ? custom.GetData() : nullptr, static_cast<std::size_t>(customStride), outputs.GetData()) != liberafx::Result::Ok ||
-        liberafx::convertRenderOutputsToHost(program, basis, outputs.GetData(), static_cast<std::size_t>(count)) != liberafx::Result::Ok))
+        liberafx::convertRenderOutputsToHost(program, basis, outputs.GetData(), static_cast<std::size_t>(count),
+            &effectOrigin.X) != liberafx::Result::Ok))
         return Fail(TEXT("CPU Sprite Render Graph evaluation failed."));
     const auto parts = system.HasSpriteAnimation ? static_cast<int32>(system.SpriteAnimation.partCount()) : 1;
     batch.Matrices.Reset(count * parts);

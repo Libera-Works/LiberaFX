@@ -32,14 +32,17 @@ void LiberaCaptureSceneDepth(FRDGBuilder& graph, const FSceneView& view, FRDGTex
     capture.P11 = float(projection.M[1][1]);
 }
 
-void LiberaSceneDepthMapping(const FLiberaGpuSceneDepth& capture, const FMatrix44f& effectToWorld, FVector4f* rows)
+void LiberaSceneDepthMapping(const FLiberaGpuSceneDepth& capture, const FMatrix44f& effectToWorld, const FVector& hostOrigin,
+    FVector4f* rows)
 {
     for (auto row = 0; row < 4; ++row) rows[row] = FVector4f(0, 0, 0, 0);
     if (!capture.IsValid()) return;
     const auto width = capture.Texture->GetDesc().Extent.X;
     if (width <= 0) return;
     // Column convention: effect -> world (draw transform) -> view.
-    const auto effectToView = capture.WorldToView * FMatrix(effectToWorld);
+    auto effectToHost = FMatrix(effectToWorld);
+    for (auto row = 0; row < 3; ++row) effectToHost.M[row][3] += hostOrigin[row];
+    const auto effectToView = capture.WorldToView * effectToHost;
     for (auto row = 0; row < 3; ++row)
         rows[row] = FVector4f(float(effectToView.M[row][0]), float(effectToView.M[row][1]), float(effectToView.M[row][2]), float(effectToView.M[row][3]));
     rows[3] = FVector4f(capture.P00, capture.P11, 1.0f, 1.0f / float(width));

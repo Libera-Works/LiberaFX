@@ -101,7 +101,7 @@ public:
         if (!LiberaRenderViews::Draws(view, token)) return output;
         if (State->Volume)
         {
-            State->Volume->AddVolumePass(graph, view, output.Texture, output.ViewRect, *State->ProfileName);
+            State->Volume->AddVolumePass(graph, view, State->HostOrigin, output.Texture, output.ViewRect, *State->ProfileName);
             return output;
         }
         auto consumer = TSharedPtr<const FLiberaGpuParticleConsumerLease, ESPMode::ThreadSafe>{};
@@ -132,7 +132,8 @@ public:
             auto parameters = graph.AllocParameters<FLiberaFluidPlanePassParameters>();
             parameters->Shader.LiberaFluid2DSurfaceViewProjection = FMatrix44f(view.ViewMatrices.GetTranslatedWorldToClip());
             parameters->Shader.LiberaFluid2DSurfaceModelToWorld = State->FluidLocalToWorld;
-            parameters->Shader.LiberaFluid2DSurfacePreViewTranslation = FVector3f(view.ViewMatrices.GetPreViewTranslation());
+            // #144 stage 5: the plane is relative to O; O + PreViewTranslation in double, rounded once.
+            parameters->Shader.LiberaFluid2DSurfacePreViewTranslation = State->TranslatedOrigin(view.ViewMatrices.GetPreViewTranslation());
             parameters->Shader.LiberaFluid2DSurfaceDomainSize = FVector2f(State->FluidSettings.domainWidth * State->FluidSizeScale,
                 State->FluidSettings.domainHeight * State->FluidSizeScale);
             parameters->Shader.LiberaFluid2DSurfaceDye = graph.RegisterExternalTexture(State->FluidOutput.GetReference());
@@ -691,6 +692,8 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->Flow = Effect->GetFlow();
         state->Constraints = Effect->GetConstraints();
         state->DrawTransform = DrawTransform;
+        state->HostOrigin = HostOrigin;
+        state->EffectOrigin = EffectOrigin;
         if (bHasRenderBasis)
         {
             state->bHasRenderBasis = true;

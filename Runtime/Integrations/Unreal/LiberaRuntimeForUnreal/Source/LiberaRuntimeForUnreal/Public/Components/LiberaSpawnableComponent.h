@@ -257,7 +257,15 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Coordinates", meta = (ClampMin = "0.000000001"))
     double HostUnitsPerMetre = 100;
 
+    // Effect axes and units to host axes and units (no translation). #144 stage 5: effect values are relative to the
+    // instance origin O, so this maps relative values and directions; EffectToWorldMatrix places them.
     FMatrix EffectToHostMatrix() const;
+    // EffectToHostMatrix followed by the translation O (host coordinates, double): effect values to the host world.
+    FMatrix EffectToWorldMatrix() const;
+    // The instance origin O in host coordinates (zero until the host fixes it).
+    FVector EffectOriginHost() const;
+    // O in effect coordinates (metres, effect axes), for Core conversions that take an effect origin.
+    FVector EffectOrigin() const;
     liberafx::CoordinateBasis EffectCoordinateBasis() const;
     virtual ~ULiberaSpawnableComponent() override;
 
