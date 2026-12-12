@@ -215,6 +215,8 @@ public sealed partial class GraphWorkspaceViewModel
         else if (IsLocalFieldLayer && _graphPath.Count > 0)
         {
             Breadcrumbs.Add(new GraphBreadcrumb(localization.Get("Layers.LocalField"), 0, Models.Appearance.EditorIcon.Group, IsLocalField: true));
+            if (_graphPath.Count == 1 && LocalFieldScopeTree().Children.Count == 0)
+                return;
             var scopeName = _graphPath.Count == 1
                 ? localization.Get("LocalField.RootScope")
                 : null;

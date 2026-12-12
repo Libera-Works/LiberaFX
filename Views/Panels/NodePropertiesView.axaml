@@ -114,13 +114,14 @@
             </StackPanel>
         </Border>
         <StackPanel IsVisible="{Binding HasInspectorTarget}" Spacing="6">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <Grid ColumnDefinitions="124,*,Auto" ColumnSpacing="14">
                 <TextBlock Classes="editor-label" Text="{DynamicResource Text.Editor.Name}" />
                 <TextBox Grid.Column="1" Text="{Binding InspectorNodeName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          Height="26" MinHeight="26" Padding="6,3"
                          VerticalAlignment="Center" VerticalContentAlignment="Center"
                          IsReadOnly="{Binding IsInspectingContainingSpawnable}" />
                 <viewsControls:IconButton Grid.Column="2" Classes="editor-tool" Icon="{Binding NodeLockIcon}"
+                                  Width="24" Height="24" MinWidth="24" MinHeight="24" Padding="0"
                                   IsEnabled="{Binding CanToggleNodeLock}"
                                   Command="{Binding ToggleNodeLockCommand}"
                                   ToolTip.Tip="{Binding NodeLockHint}"
