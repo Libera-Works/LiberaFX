@@ -836,3 +836,32 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - `Assets/Vm/Operations.json` (70 operations) → `Tools/Write-VmOperations.py` → `LbVmOperations.generated.h` (`LbVmType`, `LbVmOp`, `kLbVmOperations` with input/output types and result offsets). `LbVmReference` evaluates any operation by id; Int32 overflow and division by zero are errors.
   - `LbMathDeterminism` (golden digests: 4096 inputs per function, 256 per operation, from splitmix64) and the C ABI `libera_math_determinism_check` (`LbInteropMath.h`).
   - Tests: `liberafx_deterministic_math_tests`, `liberafx_typed_math_tests`, `liberafx_vm_operations_generated`; feature `vm-typed-math` in `Tools/test-features.json`. Golden bits are equal for MSVC x64 and clang-cl 22 with AVX2+FMA, and in the Unreal module: `Libera.Runtime.MathDeterminism` (in `LiberaRuntimeCore`, so it runs the code built with that module's `FPSemantics = Precise`) passes on UE 5.9 with MSVC x64 (2026-12-12; `FPSemantics` exists in UE 5.8 and 5.9). Not yet run: ARM64, gcc.
+- 2026-12-12: stages 2 and 3 done together (compiler and interpreter land as one format change).
+  - Format: `Runtime/BYTECODE.md` (32-byte header, `NODE`/`SMAP`/`CODE`/`CNST`/`VALS`/`PMAP`/`TYPE`/`CURV`, then `LFEB`,
+    optional `LFIO`, `LFLE`). An instruction is a 4-byte header plus 4 bytes per operand: a binary Float op is 16 bytes,
+    a Move 12 (old records: 256 bytes). `LFTY` is gone; parameter types come from `PMAP`. Version stays 1; no old reader.
+  - Interpreter: `Program::load` validates every block and builds into a local (a failed load leaves the caller's
+    program alone); values are f32/i32 words, `switch` dispatch over `LbVmOp`; matrix ops via `LbTypedMath`,
+    transcendentals via `LbDeterministicMath`; `LbBuiltinMatrixNodes` removed (VM operations now).
+  - Custom node ABI v2 in C++ (`CustomNodeDescriptor`/`CustomNodeInvocation`, `CustomValueSlot`) and C
+    (`LiberaVmType`, `LiberaValueSlot`, `functionBatch`); `LiberaValueType` gains the three matrix types.
+  - Debugger: `LFD3` frames (2456 bytes, operands of up to 16 doubles).
+  - Fixed on the way: guarded Signal nodes advance their branch clocks again; pool reuse clears only the value area.
+  - CPU particles run in the interpreter only: the batch path is disabled until stage 4, and the batch ctest compares
+    interpreter with interpreter. The CPU lifetime-colour fusion computes in float, bit-identical to its graph.
+  - Native tests: 113/113 ctest with asserts enabled (`CMAKE_CXX_FLAGS_RELEASE` without `/DNDEBUG`; about half the test
+    files compile their asserts out in a normal Release build).
+  - Engines: Unreal (native node validation, example nodes, value type enum, debugger test) and Unity (value type
+    enum, debugger verification) are ported but not compiled or run; Godot needs no change.
+  - Deferred: batch path, float particle storage and the binary optimizer (stage 4); Ease and Quaternion custom nodes
+    still compute in double internally and round their outputs.
+  - Behaviour changes seen in tests: rate spawning lands on exact counts (the minimal adapter logs and seven past-asset
+    summaries were re-recorded; a few CPU samples keep 2-4 more particles at t = 2-3 s). A Signal timeline key exactly
+    on a frame boundary can fire one step later, because its Delay seconds are binary32 (`float(2/60)` is 1.7 ns after
+    `2/60`). Open question for stage 5: convert key times to ticks at lowering, or compare elapsed time as float.
+  - .NET: 119 smoke suites pass (full `run-dotnet-suites.sh`), including `--past-assets`.
+  - Speed (quick run, 1 host, 10k particles, machine busy with another build): CpuFountain interpreter 7.8 ms against
+    10.5 ms before; automatic mode is the same 7.8 ms because the batch path is off (0.38 ms before, stage 4).
+    CpuMatrix 15.0 ms against 54.0 ms (41.5 ms quiet) before.
+  - `liberafx_math_backend_benchmarks` still builds 96-byte version-2 records and fails to load; it already failed
+    before #144 and needs a typed-bytecode fixture (stage 4).
