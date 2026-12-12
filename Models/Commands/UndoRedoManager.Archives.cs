@@ -170,7 +170,7 @@ public sealed partial class UndoRedoManager
 
     public int EnforceMemoryBudget(long? budgetBytesOverride = null)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) return 0;
         return EnforceMemoryBudgetCore(budgetBytesOverride ?? UndoHistoryPreferences.MemoryBudgetBytes, notify: true);
     }
 

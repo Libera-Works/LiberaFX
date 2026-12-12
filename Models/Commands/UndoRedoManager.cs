@@ -53,7 +53,7 @@ public sealed partial class UndoRedoManager : IDisposable
         Action<GraphSnapshot> validateState,
         Action<Action>? scheduleCompressionResult = null)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) return;
         ArgumentNullException.ThrowIfNull(captureState);
         ArgumentNullException.ThrowIfNull(restoreState);
         ArgumentNullException.ThrowIfNull(validateState);
@@ -76,7 +76,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
     public void Execute(IUndoableCommand command)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) return;
         ArgumentNullException.ThrowIfNull(command);
         if (_compoundCommands is not null)
         {
@@ -109,7 +109,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
     public void RunCompound(string description, Action action)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) return;
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
         ArgumentNullException.ThrowIfNull(action);
         if (_compoundCommands is not null)
@@ -149,7 +149,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
     public bool Undo()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) return false;
         var current = RequireCurrent();
         if (current.Parent is not { } parent)
         {
@@ -171,7 +171,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
     public bool Redo()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) return false;
         var current = RequireCurrent();
         var child = current.Children.FirstOrDefault(
             item => item.Id == current.PreferredChildId) ?? current.Children.LastOrDefault();
@@ -195,7 +195,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
     public bool NavigateTo(Guid nodeId)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) return false;
         if (!_nodesById.TryGetValue(nodeId, out var target))
         {
             return false;
@@ -221,7 +221,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
     public void SetPinned(Guid nodeId, bool isPinned)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) return;
         if (!_nodesById.TryGetValue(nodeId, out var node))
         {
             throw new KeyNotFoundException($"History entry '{nodeId}' was not found.");
@@ -240,7 +240,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
     public bool DeleteNode(Guid nodeId)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) return false;
         if (!_nodesById.TryGetValue(nodeId, out var node) || node.Parent is null)
         {
             return false;
@@ -298,7 +298,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
     public void LoadSnapshot(UndoRedoHistorySnapshot snapshot)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) return;
         ArgumentNullException.ThrowIfNull(snapshot);
         if (_captureState is null)
         {
@@ -414,7 +414,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
     public void Clear()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_disposed) return;
         CancelCompression();
         ResetToCurrentState();
         OnStateChanged();

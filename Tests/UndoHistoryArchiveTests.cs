@@ -300,6 +300,16 @@ internal static class UndoHistoryArchiveTests
             FlushUiThread();
             Require(workspace.History.IsDisposed && docToken.IsCancellationRequested,
                 "Closing/disposing a document must dispose UndoRedoManager and cancel compression.");
+            Require(!workspace.History.Undo()
+                && !workspace.History.Redo()
+                && !workspace.History.NavigateTo(Guid.NewGuid())
+                && !workspace.History.DeleteNode(Guid.NewGuid())
+                && workspace.History.EnforceMemoryBudget() == 0,
+                "Disposed UndoRedoManager operations must safely no-op and return false/0.");
+            workspace.History.SetPinned(Guid.NewGuid(), true);
+            workspace.History.Execute(new Change(() => { }));
+            workspace.History.RunCompound("noop", () => { });
+            workspace.History.Clear();
 
             // 3. Compression failure keeps states uncompressed and usable.
             var failCurrent = State(0);
