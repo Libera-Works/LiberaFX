@@ -29,6 +29,10 @@ public sealed partial class ProceduralWorkspaceView : UserControl
 
     private readonly StackPanel _inspector = new() { Name = "NodeInspector", Spacing = 6, Margin = new Thickness(12) };
     private readonly ScrollViewer _flowScroll;
+    private readonly Grid _inspectorHost;
+    private readonly Border _localInspectorContainer;
+    private readonly ColumnDefinition _inspectorColumn;
+    private LiberaFx.ViewModels.Graph.ActiveGraphProvider? _inspectorProvider;
     private readonly TextBlock _breadcrumb = new() { FontSize = 17, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _toolbar = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8) };
     private int _selected = -1;
@@ -47,24 +51,27 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         _toolbar.Children.Add(_breadcrumb);
         var header = new Border { Child = _toolbar, BorderThickness = new Thickness(0, 0, 0, 1) };
         header.Classes.Add("editor-bar"); grid.Children.Add(header);
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,280") };
+        _inspectorColumn = new ColumnDefinition(280, GridUnitType.Pixel);
+        var body = new Grid { ColumnDefinitions = { new ColumnDefinition(1, GridUnitType.Star), _inspectorColumn } };
         Grid.SetRow(body, 1);
         _flow.Background = Avalonia.Media.Brushes.Transparent;
         _flowScroll = new ScrollViewer { Content = _flow, Name = "FlowScroll" };
         Grid.SetColumn(_flowScroll, 0); body.Children.Add(_flowScroll);
-        var inspectorBody = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-        inspectorBody.Children.Add(CreateTexturePreview());
+        _inspectorHost = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+        _inspectorHost.Classes.Add("editor-inspector");
+        _inspectorHost.Children.Add(CreateTexturePreview());
         var inspectorScroll = new ScrollViewer { Content = _inspector };
-        Grid.SetRow(inspectorScroll, 1); inspectorBody.Children.Add(inspectorScroll);
-        var inspector = new Border { Child = inspectorBody, BorderThickness = new Thickness(1, 0, 0, 0) };
-        inspector.Classes.Add("editor-inspector");
-        inspector.Bind(Border.BorderBrushProperty, inspector.GetResourceObservable("EffectBorderBrush"));
-        Grid.SetColumn(inspector, 1); body.Children.Add(inspector);
+        Grid.SetRow(inspectorScroll, 1); _inspectorHost.Children.Add(inspectorScroll);
+        _localInspectorContainer = new Border { Child = _inspectorHost, BorderThickness = new Thickness(1, 0, 0, 0) };
+        _localInspectorContainer.Bind(Border.BorderBrushProperty, _localInspectorContainer.GetResourceObservable("EffectBorderBrush"));
+        Grid.SetColumn(_localInspectorContainer, 1); body.Children.Add(_localInspectorContainer);
         grid.Children.Add(body);
         _status.Margin = new Thickness(10, 5);
         Grid.SetRow(_status, 2); grid.Children.Add(_status);
         Content = grid;
         this.Bind(BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectWindowBackgroundBrush"));
+        AttachedToVisualTree += (_, _) => SyncExternalInspector(IsVisible);
+        PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) SyncExternalInspector(IsVisible); };
         DetachedFromVisualTree += (_, _) => CloseWorkspace();
         KeyDown += (_, e) =>
         {
@@ -86,14 +93,48 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         LocalizationService.Shared.LanguageChanged += LanguageChanged;
         _workspace.Nodes.CollectionChanged += NodesChanged;
         Refresh(); Focus();
+        SyncExternalInspector(true);
     }
     public void CloseWorkspace()
     {
+        SyncExternalInspector(false);
         ClearTexturePreview();
         LocalizationService.Shared.LanguageChanged -= LanguageChanged;
         if (_workspace is not null) _workspace.Nodes.CollectionChanged -= NodesChanged;
         if (_observedNode is not null) _observedNode.PropertyChanged -= NodeChanged;
         _observedNode = null; IsVisible = false;
+    }
+
+    private void SyncExternalInspector(bool attach)
+    {
+        if (attach && TopLevel.GetTopLevel(this)?.DataContext is LiberaFx.ViewModels.Main.MainViewModel main)
+            _inspectorProvider = main.ActiveGraphProvider;
+        if (_inspectorProvider is null)
+        {
+            _localInspectorContainer.Child ??= _inspectorHost;
+            _localInspectorContainer.IsVisible = true;
+            _inspectorColumn.Width = new GridLength(280, GridUnitType.Pixel);
+            return;
+        }
+        if (attach && IsVisible && _nodeId != Guid.Empty)
+        {
+            _localInspectorContainer.Child = null;
+            _localInspectorContainer.IsVisible = false;
+            _inspectorColumn.Width = new GridLength(0, GridUnitType.Pixel);
+            _inspectorProvider.ActiveGpuContainerId = _nodeId;
+            _inspectorProvider.ActiveGpuInspector = _inspectorHost;
+        }
+        else
+        {
+            if (ReferenceEquals(_inspectorProvider.ActiveGpuInspector, _inspectorHost))
+            {
+                _inspectorProvider.ActiveGpuInspector = null;
+                _inspectorProvider.ActiveGpuContainerId = null;
+            }
+            _localInspectorContainer.Child ??= _inspectorHost;
+            _localInspectorContainer.IsVisible = true;
+            _inspectorColumn.Width = new GridLength(280, GridUnitType.Pixel);
+        }
     }
     private readonly List<Button> _cards = [];
     private readonly HashSet<Guid> _expandedStages = [];
