@@ -306,14 +306,17 @@
         "Runtime/Core/LbTypedRotation.cpp",
         "Runtime/Core/LbVmReference.cpp",
         "Runtime/tests/DeterministicMathTests.cpp",
-        "Runtime/tests/TypedMathTests.cpp"
+        "Runtime/tests/TypedMathTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Tests/LiberaMathDeterminismTests.cpp"
       ],
       "dependsOn": [],
       "tests": {
-        "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests", "liberafx_vm_operations_generated"]
+        "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests", "liberafx_vm_operations_generated"],
+        "unreal": ["Libera.Runtime.MathDeterminism"]
       },
       "smoke": {
-        "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests"]
+        "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests"],
+        "unreal": ["Libera.Runtime.MathDeterminism"]
       }
     },
     {

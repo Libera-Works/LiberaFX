@@ -153,7 +153,7 @@ Stage 6 below adds one: engine GPU timestamps around the simulate dispatch, with
 
 ## Engine comparison
 
-Status 2026-12-12: the harnesses and the Unity visual check are done. **No timing results yet.** The machine was not idle: Unreal 5.7 was being removed and 5.9 installed. The Unreal half waits for the plugin port to Unreal 5.9 (targets 5.8 and 5.9, tests on 5.9). The GPU half (VFX Graph and Niagara GPU against a LIBERA FX GPU fountain) is not started.
+Status 2026-12-12: the harnesses and the Unity visual check are done. **No timing results yet.** The machine was not idle: Unreal 5.7 was being removed and 5.9 installed. The plugin was ported to Unreal 5.9 on 2026-12-12 (targets 5.8 and 5.9, tests on 5.9); the Unreal half has not been measured yet. The GPU half (VFX Graph and Niagara GPU against a LIBERA FX GPU fountain) is not started.
 
 ### What is compared
 
@@ -820,4 +820,4 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
   - `LbTypedMath` (`LbTypedMath.h`, `LbTypedMath.cpp`, `LbTypedRotation.cpp`, `LbTypedMathInternal.h`).
   - `Assets/Vm/Operations.json` (70 operations) → `Tools/Write-VmOperations.py` → `LbVmOperations.generated.h` (`LbVmType`, `LbVmOp`, `kLbVmOperations` with input/output types and result offsets). `LbVmReference` evaluates any operation by id; Int32 overflow and division by zero are errors.
   - `LbMathDeterminism` (golden digests: 4096 inputs per function, 256 per operation, from splitmix64) and the C ABI `libera_math_determinism_check` (`LbInteropMath.h`).
-  - Tests: `liberafx_deterministic_math_tests`, `liberafx_typed_math_tests`, `liberafx_vm_operations_generated`; feature `vm-typed-math` in `Tools/test-features.json`. Golden bits are equal for MSVC x64 and clang-cl 22 with AVX2+FMA. Not yet run: ARM64, gcc, and the Unreal module build (engine runs need the user's go-ahead).
+  - Tests: `liberafx_deterministic_math_tests`, `liberafx_typed_math_tests`, `liberafx_vm_operations_generated`; feature `vm-typed-math` in `Tools/test-features.json`. Golden bits are equal for MSVC x64 and clang-cl 22 with AVX2+FMA, and in the Unreal module: `Libera.Runtime.MathDeterminism` (in `LiberaRuntimeCore`, so it runs the code built with that module's `FPSemantics = Precise`) passes on UE 5.9 with MSVC x64 (2026-12-12; `FPSemantics` exists in UE 5.8 and 5.9). Not yet run: ARM64, gcc.
