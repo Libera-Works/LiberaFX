@@ -316,6 +316,8 @@ void fixture(const char *path)
     const auto package = load(path);
     auto options = SpawnableHostPoolOptions{};
     options.capacity = 4;
+    // #153: a fixed pool, so every returned host is counted (a default pool grows when all four are in use).
+    options.maximumCapacity = 4;
     auto pool = std::unique_ptr<SpawnableHostPool>{};
     check(SpawnableHostPool::create(package, options, pool));
     auto settings = EffectWorldOptions{};

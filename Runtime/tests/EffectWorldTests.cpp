@@ -98,6 +98,8 @@ void fixture(const char *path, JobScheduler scheduler = {})
     std::copy_n(package.cpuPrograms.data() + 8, 16, system.data());
     auto options = SpawnableHostPoolOptions{};
     options.capacity = 8;
+    // #153: pools grow past their first capacity by default; cap it so the ninth acquire exhausts the pool.
+    options.maximumCapacity = 8;
     options.preparationWorkers = 3;
     auto cache = host::PreparedPlaybackCache{};
     check(cache.prepare(bytes.data(), bytes.size(), options));
