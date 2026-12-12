@@ -546,11 +546,13 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         return Result::Ok;
     }
     if (operation == 0x49) {
-        if (particleData.life[particle]==0) return Result::DivideByZero;
-        const auto ratio=particleData.age[particle]/particleData.life[particle];
+        // The same float steps as the graph it replaces (Age / Lifetime, Clamp 0..1, 1 - x), so both agree bit for bit.
+        const auto age=static_cast<float>(particleData.age[particle]), life=static_cast<float>(particleData.life[particle]);
+        if (life==0) return Result::DivideByZero;
+        const auto ratio=age/life;
         if (!std::isfinite(ratio)) return Result::NonFinite;
         call.outputs[0]=call.inputs[0]; call.outputs[1]=call.inputs[4]; call.outputs[2]=call.inputs[8];
-        call.outputs[3]=1-std::max(0.0,std::min(ratio,1.0));
+        call.outputs[3]=1.0f-std::max(0.0f,std::min(ratio,1.0f));
         return Result::Ok;
     }
     if (operation >= 0x5c && operation <= 0x5f) {
@@ -958,8 +960,8 @@ auto emitterDescriptors() noexcept -> const std::array<CustomNodeDescriptor, 2>&
             descriptor.inputCount = static_cast<std::uint8_t>(index + 1);
             descriptor.inputTypes[0] = 1;
             descriptor.inputTypes[1] = index == 1 ? 1 : 0;
-            descriptor.outputCount = (1) != 0 ? 1 : 0;
-    descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
+            descriptor.outputCount = 1;
+            descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
             descriptor.stateBytes = sizeof(EmitterState);
             descriptor.initialize = initializeEmitter;
             descriptor.function = index == 0 ? rate : burst;

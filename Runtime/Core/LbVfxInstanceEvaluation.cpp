@@ -310,8 +310,9 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
     for (auto index = std::uint32_t{0}; index < program_->nodeCount_; ++index)
     {
         const auto node = readNode(bytes, program_->nodeMapOffset_, index);
-        if (node.kind == NodeKind::Alias || node.kind == NodeKind::CustomSignal) continue;
-        if (pureRefresh && (!dirty[index] || node.kind == NodeKind::Logical)) continue;
+        if (pureRefresh && (!dirty[index] || node.kind == NodeKind::Logical || node.kind == NodeKind::Alias ||
+                            node.kind == NodeKind::CustomSignal))
+            continue;
         if (node.guard != kLbNoInput)
         {
             if (pureRefresh)
@@ -320,12 +321,15 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
             }
             else
             {
+                // Every guarded node advances its branch clocks, Signal nodes too: a deferred Signal in a paused
+                // branch waits on that clock.
                 auto active = false;
                 auto clockStatus = updateBranchClocks(node.guard, active);
                 if (clockStatus != Result::Ok) return clockStatus;
                 if (!active) continue;
             }
         }
+        if (node.kind == NodeKind::Alias || node.kind == NodeKind::CustomSignal) continue;
         const auto instruction = code + node.code;
         const auto header = readInstruction(instruction);
         // Little-endian hosts only (every supported target); operands are 4-byte words.

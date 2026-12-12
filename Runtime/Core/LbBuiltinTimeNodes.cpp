@@ -27,7 +27,7 @@ template <unsigned kind> auto makeHostTimeDescriptor() noexcept -> CustomNodeDes
         0x9a, 0x65, 0x4f, 0x4a, 0xa4, 0x52, 0x49, static_cast<std::uint8_t>(0xe6 + kind)};
     std::copy(id.begin(), id.end(), descriptor.typeId);
     descriptor.abiVersion = 1;
-    descriptor.outputCount = (1) != 0 ? 1 : 0;
+    descriptor.outputCount = 1;
     descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
     descriptor.function = evaluateHostTime<kind>;
     return descriptor;
@@ -72,7 +72,7 @@ template <bool normalized> auto makeLifetimeDescriptor() noexcept -> CustomNodeD
     descriptor.abiVersion = 1;
     descriptor.inputCount = 1;
     descriptor.inputTypes[0] = 1;
-    descriptor.outputCount = (1) != 0 ? 1 : 0;
+    descriptor.outputCount = 1;
     descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
     descriptor.stateBytes = sizeof(CapturedLifetime);
     descriptor.function = evaluateLifetime<normalized>;
@@ -133,7 +133,7 @@ auto makeQualityDescriptor(std::uint8_t suffix, std::uint8_t inputs, CustomNodeF
         descriptor.inputTypes[1] = 1;
     }
     if (inputs == 1) descriptor.inputTypes[0] = 4;
-    descriptor.outputCount = (1) != 0 ? 1 : 0;
+    descriptor.outputCount = 1;
     descriptor.outputTypes[0] = static_cast<std::uint8_t>(1);
     descriptor.function = function;
     return descriptor;

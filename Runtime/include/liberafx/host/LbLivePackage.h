@@ -19,10 +19,10 @@ inline auto validateLiveRestart(const std::uint8_t* bytes, std::size_t count) no
         (package.onStartNodeId && !package.templates.empty()) || package.onDestroyNodeId ||
         !package.destroyRoutes.empty() || !package.signalRoutes.empty() || !package.gameIoPorts.empty())
         return Result::UnsupportedBinary;
-    // V3 programs with custom nodes (the built-in matrix and vector composers a Direct Draw's Draw Matrix
-    // uses) need binding storage; built-ins resolve without a registry.
+    // Programs with custom nodes need binding storage; built-ins resolve without a registry. Matrix nodes are VM
+    // operations since #144, so a Direct Draw's Draw Matrix needs no custom node.
     const auto& code = package.parentBytecode;
-    if (code.size() < 16) return Result::InvalidBinary;
+    if (code.size() < 32) return Result::InvalidBinary;
     auto nodes = std::uint32_t{};
     for (auto index = 0u; index < 4; ++index) nodes |= std::uint32_t{code[8 + index]} << (index * 8);
     if (nodes > 10000) return Result::InvalidBinary;
