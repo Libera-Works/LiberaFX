@@ -169,7 +169,9 @@ namespace LiberaFx.Unity.Editor
                 if (High(pixel.r) && Low(pixel.g) && Low(pixel.b)) red++;
                 else if (Low(pixel.r) && High(pixel.g) && Low(pixel.b)) green++;
                 else if (Low(pixel.r) && Low(pixel.g) && High(pixel.b)) blue++;
-                else if (High(pixel.r) && High(pixel.g) && Low(pixel.b)) yellow++;
+                // Yellow needs both channels near full: the edge where the green Far quad blends over the red Near
+                // one is about (0.73, 0.73, 0) after sRGB encoding and must not count as a Minimap quad.
+                else if (pixel.r > 0.9f && pixel.g > 0.9f && Low(pixel.b)) yellow++;
             }
             return (red, green, blue, yellow);
         }
