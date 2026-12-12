@@ -134,9 +134,10 @@ PackedFloat64Array LiberaEffectPlayer::_test_read_cpu_particles(const String& sy
                 std::min(batch.size(), count - first), written) != Result::Ok) break;
         for (auto index = std::size_t{}; index < written; ++index) {
             const auto& particle = batch[index];
-            for (const auto value : {static_cast<double>(particle.id), particle.position[0], particle.position[1],
-                     particle.position[2], particle.color[0], particle.color[1], particle.color[2], particle.color[3],
-                     particle.size[0], particle.size[1]}) values.push_back(value);
+            values.push_back(static_cast<double>(particle.id));
+            for (const auto value : {particle.position[0], particle.position[1], particle.position[2], particle.color[0],
+                     particle.color[1], particle.color[2], particle.color[3], particle.size[0], particle.size[1]})
+                values.push_back(value);
         }
     }
     return values;

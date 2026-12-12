@@ -99,19 +99,21 @@ namespace LiberaFx.Unity
         public uint offset, width, space;
     }
 
-    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 80)]
+    // Float fields since #144 stage 4 (the particle storage is float).
+    [StructLayout(LayoutKind.Explicit, Pack = 8, Size = 48)]
     internal struct NativeCpuParticleSnapshot
     {
         [FieldOffset(0)] public ulong Id;
-        [FieldOffset(8)] public double PositionX;
-        [FieldOffset(16)] public double PositionY;
-        [FieldOffset(24)] public double PositionZ;
-        [FieldOffset(32)] public double ColorR;
-        [FieldOffset(40)] public double ColorG;
-        [FieldOffset(48)] public double ColorB;
-        [FieldOffset(56)] public double ColorA;
-        [FieldOffset(64)] public double SizeX;
-        [FieldOffset(72)] public double SizeY;
+        [FieldOffset(8)] public float PositionX;
+        [FieldOffset(12)] public float PositionY;
+        [FieldOffset(16)] public float PositionZ;
+        [FieldOffset(20)] public float ColorR;
+        [FieldOffset(24)] public float ColorG;
+        [FieldOffset(28)] public float ColorB;
+        [FieldOffset(32)] public float ColorA;
+        [FieldOffset(36)] public float SizeX;
+        [FieldOffset(40)] public float SizeY;
+        [FieldOffset(44)] public float Reserved;
     }
 
     // Caller-owned copy in CPU simulation space. UUIDs use the same byte
@@ -301,7 +303,7 @@ namespace LiberaFx.Unity
                 Marshal.SizeOf<AtlasFrame>() != 20 ||
                 Marshal.SizeOf<SpriteVertex>() != 36 ||
                 Marshal.SizeOf<CpuParticleEvent>() != 88 ||
-                Marshal.SizeOf<NativeCpuParticleSnapshot>() != 80 ||
+                Marshal.SizeOf<NativeCpuParticleSnapshot>() != 48 ||
                 Marshal.SizeOf<CpuTopologyNode>() != 104 ||
                 Marshal.SizeOf<CpuTopologyJournalOptions>() != 16 ||
                 Marshal.OffsetOf<CpuTopologyJournalOptions>(nameof(CpuTopologyJournalOptions.EventCapacityPerSystem)).ToInt32() != 4 ||
@@ -326,14 +328,14 @@ namespace LiberaFx.Unity
                 Marshal.OffsetOf<NativeCpuParticleMaterialValues>(nameof(NativeCpuParticleMaterialValues.custom0)).ToInt32() != 32 ||
                 Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.Id)).ToInt32() != 0 ||
                 Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.PositionX)).ToInt32() != 8 ||
-                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.PositionY)).ToInt32() != 16 ||
-                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.PositionZ)).ToInt32() != 24 ||
-                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.ColorR)).ToInt32() != 32 ||
-                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.ColorG)).ToInt32() != 40 ||
-                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.ColorB)).ToInt32() != 48 ||
-                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.ColorA)).ToInt32() != 56 ||
-                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.SizeX)).ToInt32() != 64 ||
-                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.SizeY)).ToInt32() != 72 ||
+                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.PositionY)).ToInt32() != 12 ||
+                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.PositionZ)).ToInt32() != 16 ||
+                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.ColorR)).ToInt32() != 20 ||
+                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.ColorG)).ToInt32() != 24 ||
+                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.ColorB)).ToInt32() != 28 ||
+                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.ColorA)).ToInt32() != 32 ||
+                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.SizeX)).ToInt32() != 36 ||
+                Marshal.OffsetOf<NativeCpuParticleSnapshot>(nameof(NativeCpuParticleSnapshot.SizeY)).ToInt32() != 40 ||
                 Marshal.OffsetOf<NativeValue>(nameof(NativeValue.X)).ToInt32() != 0 ||
                 Marshal.OffsetOf<NativeValue>(nameof(NativeValue.Y)).ToInt32() != 8 ||
                 Marshal.OffsetOf<NativeValue>(nameof(NativeValue.Z)).ToInt32() != 16 ||
