@@ -950,5 +950,10 @@ Each stage keeps main green and lands as its own commits. Engine builds and runs
     `--signal-timeline` (a Delay started a day in fires on its frame); world-anchored (an Owner-Matrix effect with an
     unconnected Emitter and Draw Matrix reads exactly `T(-O)`, `O + (-O) = 0`); UE `Libera.Runtime.LargeWorld.FarOriginPlacement`;
     Godot `far_origin_smoke`, `math_determinism_smoke`; Unity `LiberaFxLargeWorldVerification.Run` / `RunMathDeterminism`.
+  - Engine clocks: engines sum float frame deltas, so a host time lands off the tick grid. "Earlier" is judged in ticks
+    (a summed time just below the stored grid time with a zero delta is accepted), and per-frame deltas, as
+    differences of tick-grid times, may be a tick above the authored step: fluid substep counts ignore a relative
+    excess below 1e-6 (`kLbFluid2DStepTolerance` / `kLbFluid3DStepTolerance`, C# `StepTolerance`), which keeps Unity's
+    1/60 f frames at one Fluid 3D substep like before.
   - Open: no GPU far-origin placement test (GPU bounds are world-wide). A world-anchored system in an effect whose O is
     far computes its draw placement as `p - O` in float, so it is as coarse as world coordinates there.

@@ -43,6 +43,9 @@ auto verifyFluidContract(const char* fixture) -> void
     auto frame = Fluid2DFrame{};
     requireFluid(makeFluid2DFrame(settings, 0, frame) && frame.substeps == 0,
         "Zero delta must not dispatch the fluid source.");
+    // #144 stage 5: a tick-grid frame delta one tick (1/705,600,000 s) above the maximum step is one substep.
+    requireFluid(makeFluid2DFrame(settings, maximumStableFluid2DStep(settings) + 1.0 / 705600000.0, frame) &&
+        frame.substeps == 1, "A delta one tick above the maximum step adds a substep.");
     requireFluid(makeFluid2DFrame(settings, 2, frame) && frame.substeps == settings.maximumSubsteps &&
         frame.stepDelta <= settings.maximumStep &&
         std::abs(frame.discardedDelta + frame.stepDelta * frame.substeps - 2) < 0.000001,

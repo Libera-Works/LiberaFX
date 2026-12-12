@@ -210,6 +210,9 @@ public static class Fluid2DCompiler
         return passes.AsReadOnly();
     }
 
+    // Matches kLbFluid2DStepTolerance / kLbFluid3DStepTolerance (liberafx/gpu/LbFluid2D.h, LbFluid3D.h).
+    private const double StepTolerance = 1e-6;
+
     public static Fluid2DFrame Frame(Fluid2DSettings settings, double delta)
     {
         Validate(settings);
@@ -223,7 +226,8 @@ public static class Fluid2DCompiler
         }
         var maximumStep = MaximumStableStep(settings);
         var duration = Math.Min(delta, maximumStep * settings.MaximumSubsteps);
-        var substeps = (uint)Math.Clamp(Math.Ceiling(duration / maximumStep), 1, settings.MaximumSubsteps);
+        // #144 stage 5: a delta a tick above the maximum step (tick-grid frame times) does not add a substep.
+        var substeps = (uint)Math.Clamp(Math.Ceiling(duration / maximumStep - StepTolerance), 1, settings.MaximumSubsteps);
         return new(substeps, (float)(duration / substeps), delta - duration);
     }
 

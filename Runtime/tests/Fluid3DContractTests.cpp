@@ -88,6 +88,9 @@ auto verifyFluid3DContract(const char* fixture) -> void
     requireFluid3D(makeFluid3DFrame(settings, 2, frame) && frame.substeps == settings.maximumSubsteps &&
         std::abs(frame.discardedDelta + frame.stepDelta * frame.substeps - 2) < 0.000001, "3D fluid frame budget.");
     requireFluid3D(!makeFluid3DFrame(settings, -1, frame), "Negative delta accepted.");
+    // #144 stage 5: a tick-grid frame delta one tick (1/705,600,000 s) above the maximum step is one substep.
+    requireFluid3D(makeFluid3DFrame(settings, maximumStableFluid3DStep(settings) + 1.0 / 705600000.0, frame) &&
+        frame.substeps == 1, "A delta one tick above the maximum step adds a substep.");
     if (fixture == nullptr || *fixture == '\0') return;
 
     auto stream = std::ifstream(fixture, std::ios::binary);

@@ -176,6 +176,10 @@ inline auto maximumStableFluid3DStep(const Fluid3DSettings& s) noexcept -> doubl
         s.height / static_cast<double>(s.domainHeight) + s.depth / static_cast<double>(s.domainDepth))));
 }
 
+// #144 stage 5: frame deltas are differences of tick-grid times, so one equal to the maximum step can come out a tick
+// (about 1.4 ns) above it; a relative excess below this does not add a substep.
+inline constexpr double kLbFluid3DStepTolerance = 1e-6;
+
 inline auto makeFluid3DFrame(const Fluid3DSettings& settings, double delta, Fluid3DFrame& out) noexcept -> bool
 {
     if (!validFluid3DSettings(settings) || !std::isfinite(delta) || delta < 0) return false;
@@ -184,7 +188,7 @@ inline auto makeFluid3DFrame(const Fluid3DSettings& settings, double delta, Flui
     {
         const auto step = maximumStableFluid3DStep(settings);
         const auto duration = std::min(delta, step * settings.maximumSubsteps);
-        frame.substeps = static_cast<std::uint32_t>(std::clamp(std::ceil(duration / step), 1.0,
+        frame.substeps = static_cast<std::uint32_t>(std::clamp(std::ceil(duration / step - kLbFluid3DStepTolerance), 1.0,
             static_cast<double>(settings.maximumSubsteps)));
         frame.stepDelta = static_cast<float>(duration / frame.substeps);
         frame.discardedDelta = delta - duration;

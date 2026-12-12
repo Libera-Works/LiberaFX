@@ -232,6 +232,10 @@ inline auto maximumStableFluid2DStep(const Fluid2DSettings& settings) noexcept -
         settings.height / static_cast<double>(settings.domainHeight))));
 }
 
+// #144 stage 5: frame deltas are differences of tick-grid times, so one equal to the maximum step can come out a tick
+// (about 1.4 ns) above it; a relative excess below this does not add a substep.
+inline constexpr double kLbFluid2DStepTolerance = 1e-6;
+
 inline auto makeFluid2DFrame(const Fluid2DSettings& settings, double delta, Fluid2DFrame& out) noexcept -> bool
 {
     if (!validFluid2DSettings(settings) || !std::isfinite(delta) || delta < 0)
@@ -243,7 +247,7 @@ inline auto makeFluid2DFrame(const Fluid2DSettings& settings, double delta, Flui
     {
         const auto step = maximumStableFluid2DStep(settings);
         const auto duration = std::min(delta, step * settings.maximumSubsteps);
-        frame.substeps = static_cast<std::uint32_t>(std::clamp(std::ceil(duration / step),
+        frame.substeps = static_cast<std::uint32_t>(std::clamp(std::ceil(duration / step - kLbFluid2DStepTolerance),
             1.0, static_cast<double>(settings.maximumSubsteps)));
         frame.stepDelta = static_cast<float>(duration / frame.substeps);
         frame.discardedDelta = delta - duration;
