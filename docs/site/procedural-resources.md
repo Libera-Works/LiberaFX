@@ -67,6 +67,32 @@ shows the whole texture; play the effect in an engine to see the animation.
 The grid **Flipbook UV** operation is separate: it steps a uniform grid from a
 phase you connect and does not read the renderer.
 
+## Soften where particles meet the scene {#soft-particles}
+
+Smoke, fog and fire drawn as flat sprites show a hard line where they cut into
+the ground or a wall, and pop when the camera flies through them. Two Procedural
+Material operations fade them, as soft particles and camera fade do in other
+engines:
+
+* **Depth Fade (soft particle)** is 0 where the scene is right behind the pixel
+  and rises to 1 when the scene is **Fade distance** metres behind it.
+* **Camera Fade** is 0 closer to the camera than **Fade start** metres and rises
+  to 1 over **Fade length** metres.
+
+Multiply the alpha by them: **TextureSample** → **AlphaMask** with
+Depth Fade × Camera Fade (**Multiply**) as its second input. The smoke and
+fireball layers of the reference effects (**ReferenceSmoke**, **ReferenceFire**,
+**ReferenceExplosion**) do this with a 0.6 m depth fade and a camera fade from
+0.3 m over 0.7 m.
+
+* Both values are scalars; distances are metres in every engine.
+* The editor's local preview has no scene, so both are 1 there (nothing fades);
+  so are texture bakes and passes that draw into a [render target](render-targets.md).
+* Each engine reads its camera depth texture. Where it cannot, Depth Fade is 1
+  (no fade), never a guess: see [Engine differences](engine-differences.md#soft-particles).
+* The built-in sprite material has no fade setting yet (#169): use a Procedural
+  Material for soft sprites.
+
 ## Map the RGBA output
 
 A Procedural Material normally writes its colour: the **Output** operation's

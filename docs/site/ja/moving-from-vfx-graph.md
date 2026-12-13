@@ -90,7 +90,7 @@ title: Unity VFX Graph から移る
 | Output Point / Line | ↔ 別のやり方 | 細い Size で **Particle Facing（速度の向き）** のスプライト。 |
 | Output Decal | ✓ あり | **CPU Decal Renderer**（パーティクルごとに 1 枚）または Direct Draw の **Direct Decal Renderer**。URP の Decal Projector で描く。[デカールのレンダラー](decal-renderer.md)を参照。GPU パーティクルの Decal カードはまだない。 |
 | Sort | ✓ あり | CPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。GPU のレンダラーはまだ。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
-| Soft Particle / Camera Fade | ✗ なし | 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。 |
+| Soft Particle / Camera Fade | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。組み込みのスプライトのマテリアルにはまだフェードの設定がない（#169）。 |
 | Shader Graph outputs | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
 | Distortion output | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[レンダーターゲット](render-targets.md)）。 |
 | Bounds (manual or recorded) | ✓ あり | [描画順](draw-order.md#bounds) のカードの Bounds。 |
@@ -114,7 +114,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 * CPU パーティクルはまだシーンの深度と衝突できない（#167）。平面・球・箱は Field なしで、シーンの深度は GPU パーティクルの Scene Depth の Field で。
 * Effect Graph だけではできない。Scene Depth の Field でカメラに映る面の位置が取れる（「その先」参照）。
 * 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。
-* 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。
+* 組み込みのスプライトのマテリアルには、ソフトパーティクルとカメラのフェードの設定がまだない（#169）。[Procedural Material](procedural-resources.md#soft-particles) の **深度フェード** / **カメラフェード** を使う。
 * GPU の Sprite / Model レンダラーは、まだ粒を並べ替えない（#168）。CPU のレンダラーは並べ替えられる（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
 * パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
 * Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。

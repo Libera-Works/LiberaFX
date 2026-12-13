@@ -635,6 +635,12 @@ and refreshes the graph context before the next shared message.
   material to the renderer's Material pin. Flipbook/sprite animation is read
   by the material from system channels; do not try to wire textures straight
   into a renderer.
+- **Soft particles** (#169): in a Procedural Material, **Depth Fade** (pixel
+  kind 48, Fade distance m) and **Camera Fade** (kind 49, Fade start / Fade
+  length m) give 0..1; multiply alpha by them (TextureSample → AlphaMask with
+  Depth Fade × Camera Fade). The editor preview shows 1 (no scene); engines read
+  their depth texture (Unity URP needs Depth Texture on). The built-in sprite
+  material has no fade setting yet.
 - **Post Process Screen** (`PostProcessScreen`, #112) changes the whole screen
   while the effect plays. Put it at the top of the Effect Graph only (not in
   groups, particles or spawned groups; at most 16). Its Float inputs are

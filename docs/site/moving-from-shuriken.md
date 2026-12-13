@@ -94,7 +94,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Material, Trail Material | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
 | Sort Mode | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). GPU renderers: not yet. Order between renderers and effects: [Draw order](draw-order.md). |
 | Sorting Fudge, Order in Layer | ✓ Same idea | **Draw Stack** order and Sort Groups on the [Draw order](draw-order.md) card. |
-| Soft Particles (shader) | ✗ Missing | No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it. |
+| Soft Particles (shader) | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. The built-in sprite material has no fade setting yet (#169). |
 | GPU instancing | ✓ Same idea | Each renderer draws all its particles in one batch; no scene object per particle. |
 
 ## Not there yet
@@ -104,7 +104,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 * CPU particles cannot collide with the scene depth yet (#167). Planes, spheres and boxes need no Field; GPU particles collide with the scene depth through a Scene Depth Field.
 * Not in the Effect Graph alone; wind and force zones across effects are [World Fields](fields.md) (see Beyond).
 * No light renderer yet (#150).
-* No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it.
+* The built-in sprite material has no soft-particle or camera fade setting yet (#169); use **Depth Fade** / **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles).
 * GPU Sprite / Model renderers do not sort their particles yet (#168); CPU renderers do ([Draw smoke back to front](cpu-particles.md#sort-particles)).
 * Per particle: not yet (#152). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.
 
