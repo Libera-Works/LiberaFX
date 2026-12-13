@@ -203,6 +203,24 @@ Position に（速度で向ける Facing を使うなら Facing の Position に
 有効なパーティクル（`Radius > 0`・`Weight > 0`）を Marching Cubes で 1 つの滑らかな
 3D メッシュとして生成します。寄与するパーティクルの色は、表面の頂点カラーとして滑らかにブレンドされます。
 
+<a id="decal-contract"></a>
+
+## Decal の契約
+
+**CPU Decal Renderer**・**Direct Decal Renderer** が使います（[デカールのレンダラー](decal-renderer.md)）。
+
+| 出力 | 型 | 空間 | 既定値 |
+|---|---|---|---|
+| Position | Vector3 | Position | パーティクルの Position |
+| X Axis | Vector3 | Direction | (1, 0, 0) |
+| Y Axis | Vector3 | Direction | (0, 1, 0) |
+| Z Axis | Vector3 | Direction | (0, 0, 1) |
+| Size | Vector3 | — | (1, 0.5, 1) |
+| Color | Color | — | パーティクルの Color |
+
+パーティクルごとに箱を 1 つ置きます。中心・軸・大きさ（メートルで幅・投影の深さ・長さ）です。デカールは −Y Axis の
+向きに、箱の中の面へ投影します。Color はデカールの色に掛かり、アルファで薄くなります。
+
 <a id="ribbon-contract-direct-draw"></a>
 
 ## Ribbon の契約（Direct Draw）

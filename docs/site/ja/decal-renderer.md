@@ -1,0 +1,69 @@
+---
+title: デカールのレンダラー
+---
+
+[ホーム](index.md) · [エディタリファレンス](editor-reference.md)
+
+# デカールのレンダラー
+
+> **対象:** エフェクトアーティスト・デザイナー — 焦げ跡・足跡・魔法陣・飛び散りを地面や壁に描きます。
+
+**デカールのレンダラー**（Decal renderer）は、箱の中にある面へマテリアルを投影します。地面・壁・小物など、形を問わず貼り付きます。Sprite や Model と同じレンダラーカードで、置ける場所は 2 つです。
+
+* CPU パーティクルの **CPU Decal Renderer**：生きているパーティクルごとに 1 枚のデカールを描きます。たとえば火花が落ちた場所ごとの焦げ跡です。[CPU パーティクル](cpu-particles.md)を見てください。
+* [Direct Draw](direct-draw.md) の **Direct Decal Renderer**：1 枚のデカールを描きます。たとえば爆発の下の焦げ跡や、魔法陣の下の光です。
+
+描くのはエンジン自身のデカールです。Unreal Engine は Deferred Decal、Unity は URP の Decal Projector、Godot は Decal を使います。GPU パーティクルには Decal のカードはまだありません。
+
+<details class="page-toc" markdown="1">
+<summary>このページの内容</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## 地面にデカールを置く
+
+1. **Direct Draw** を置き、**Direct Decal Renderer** のカードを付けます（+ Add Renderer）。
+2. カードの Render Graph で **Size**（メートル）を決めます。箱の幅・奥行き（投影の深さ）・長さです。地面の跡なら、覆う凹凸より少しだけ深い箱にします。たとえば `[4, 1, 4]` です。
+3. 置く場所は **Draw Matrix** をつないで決めます。つながないとエフェクトの原点に描きます。
+4. Direct Draw のそのカードの Material ピンに **Engine Material** をつなぎます。つながないとエンジンの既定の見た目になります（下記）。
+5. 消していくには Render Graph の **Color** のアルファを下げます。たとえばパーティクルの年齢で下げます。
+
+参照サンプルの **ReferenceExplosion**（6 秒で消える焦げ跡）と **ReferenceMagicCircle**（魔法陣の下の光）が Direct Decal Renderer を使っています。
+
+## 箱
+
+Render Graph（[Decal の契約](render-graph.md#decal-contract)）が、パーティクルごとに箱を 1 つ置きます。
+
+| 出力 | 型 | 既定 | 意味 |
+| --- | --- | --- | --- |
+| Position | 位置 | パーティクルの位置 | 箱の中心。 |
+| X Axis・Y Axis・Z Axis | 方向 | X・Y・Z | 箱の軸。デカールは **−Y Axis** の向きに投影します。Y Axis が貼り付く面の法線なので、既定の箱は地面に寝ています。 |
+| Size | Vector3 | `[1, 0.5, 1]` | 幅（X）・投影の深さ（Y）・長さ（Z）。単位はメートル。 |
+| Color | 色 | パーティクルの色 | デカールの色を掛けます。アルファで薄くなります。 |
+
+デカールは箱の中のすべての面に貼り付きます。下の階の床や上の天井まで届かないよう、箱は必要な深さだけにしてください。
+
+## 設定
+
+| 設定 | 既定 | 意味 |
+| --- | --- | --- |
+| 最大の角度（Max angle） | 180 | 面の法線が箱の Y Axis からこの角度（度）より離れていると、そこには貼りません。180 なら箱の中のすべてに貼ります。60 くらいにすると、地面のデカールが壁に貼り付きません。0 より大きく 180 以下にします。 |
+
+## マテリアル
+
+Material ピンには、エンジンのデカール用に作った **Engine Material** をつなぎます。Unreal Engine は Deferred Decal のマテリアル、Unity は URP の Decal シェーダー（たとえば **Shader Graphs/Decal**）のマテリアル、Godot は StandardMaterial3D です（Godot のデカールはその albedo・normal・emission のテクスチャを使います）。**Procedural Material** ではデカールを描けません。コンパイラーが拒否します。パーティクルのマテリアルリンクも同じです。
+
+マテリアルがないとき、Unreal Engine は既定のデカールのマテリアル、Godot はやわらかい白い円を描きます。Unity は URP の **Shader Graphs/Decal** シェーダーのマテリアルを使います（ビルドに入っていないときは何も描かず、警告を出します）。
+
+デカールはシーンにだけ描きます。[Render Texture のターゲット](render-targets.md)には描けません。
+
+## エンジン
+
+エンジンによってはない設定があります。[エンジンの違い](engine-differences.md#notes)を見てください。Unity のビルトインのレンダーパイプラインにはデカールがありません。そこでは Decal のレンダラーは何も描かず、警告を 1 回だけ出します。
+
+## コスト
+
+デカール 1 枚がエンジンのデカール 1 つです。CPU Decal Renderer は 65,536 パーティクルまでで、数百枚くらいが目安です。画面の多くを覆う大きな箱がいちばん重くなります。

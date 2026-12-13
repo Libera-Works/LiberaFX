@@ -86,7 +86,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Mesh Renderer | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
 | Ribbon Renderer | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
 | Light Renderer | ✗ Missing | No light renderer yet (#150). |
-| Decal Renderer | ✗ Missing | No decal renderer yet (#171). |
+| Decal Renderer | ✓ Same idea | **CPU Decal Renderer** (one decal per particle) or **Direct Decal Renderer** in a Direct Draw; see [Decal renderer](decal-renderer.md). GPU particles have no Decal card yet. |
 | Component Renderer | ✗ Missing | No per-particle scene objects; call game code with Game I/O script actions. |
 | Sort mode (view depth, distance) | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). GPU renderers: not yet. Order between renderers and effects: [Draw order](draw-order.md). |
 | Camera Offset | ✓ Same idea | **Camera Offset** standard module in the Render Graph. |
@@ -112,7 +112,6 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 
 * CPU particles cannot collide with the scene depth yet (#167). Planes, spheres and boxes need no Field; GPU particles collide with the scene depth through a Scene Depth Field.
 * No per-particle scene objects; call game code with Game I/O script actions.
-* No decal renderer yet (#171).
 * Fixed Step does not cover GPU particles and fluids yet, and drawing is not interpolated between steps (#147).
 * Not in the Effect Graph alone; [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md) and World Fields cover grid simulations (see Beyond).
 * No light renderer yet (#150).
@@ -130,10 +129,10 @@ Bundled samples build the classic effects with the Effect Graph only. Open them 
 | `ReferenceFire.lfxproj` | Fire: flames, embers and smoke above them (looping). |
 | `ReferenceSmoke.lfxproj` | Smoke: alpha-blended puffs that grow as they rise. |
 | `ReferenceSparks.lfxproj` | Sparks: velocity-aligned streaks under gravity. |
-| `ReferenceExplosion.lfxproj` | Explosion (one shot): flash, fireball, debris sparks, smoke and a shock ring. |
+| `ReferenceExplosion.lfxproj` | Explosion (one shot): flash, fireball, debris sparks, smoke, a shock ring and a scorch mark decal. |
 | `ReferenceHitImpact.lfxproj` | Hit impact (one shot): flash, sparks and a ring. |
 | `ReferenceMuzzleFlash.lfxproj` | Muzzle flash (one shot): core, cone along +Z and smoke. |
-| `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles and rising motes. |
+| `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles, a glow decal on the ground and rising motes. |
 | `ReferenceRainSnow.lfxproj` | Rain and snow: a box of rain streaks and drifting snow. |
 | `ReferencePortal.lfxproj` | Portal: an upright turning rim and swirl, with motes pulled into the centre. |
 | `ReferenceTrail.lfxproj` | Trail: a glowing head circles and bobs, leaving a 3 m trail with a world-pinned texture, a head glow and sparks. |

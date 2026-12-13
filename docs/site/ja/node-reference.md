@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 385 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 386 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -50,7 +50,7 @@ title: 標準ノード図鑑
   - [インスタンス別ゲームI/O (4)](#family-6)
   - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
-  - [描画 (9)](#family-14)
+  - [描画 (10)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (12)](#family-group-emitters)
   - [CPU パーティクル (63)](#family-group-cpu-particles)
@@ -2615,6 +2615,17 @@ title: 標準ノード図鑑
 
 <span id="family-14"></span>
 ### 描画
+
+<span id="node-cpuparticledecalrenderer"></span>
+#### CPU Decal Renderer
+
+`CpuParticleDecalRenderer` — 生きている CPU パーティクル（Direct Draw では 1 点）ごとに、デカールの箱をシーンに投影して貼ります。焦げ跡、地面の魔法陣、着弾の跡などに使います。Render Graph が箱を置きます。Position が中心、Y Axis が投影する面の法線（既定では地面へ下向きに投影）、X / Z Axis が貼る面の向き、Size（メートル）が幅（X）・投影の深さ（Y）・長さ（Z）、Color が色（アルファで薄くなる）です。Material には、各エンジンのデカール用のマテリアルを Engine Material でつなぎます（Unreal：Deferred Decal ドメイン、Unity：URP のデカールのシェーダー、Godot：Decal がアルベド・法線・エミッションのテクスチャを使う StandardMaterial3D）。Max angle で貼る面の傾きを制限します（180 ならすべての面）。エンジン自身のデカールで描くので、ライティングや制限はエンジンに従います（エンジンの違いを参照）。
+
+- **入力:** Material `material`: `Material`
+- **出力:** なし
+- **使える場所:** パーティクル直下
+- **設定と既定値:**
+  - 最大の角度 `maxAngle` (`float`): `180`
 
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer

@@ -1,0 +1,69 @@
+---
+title: Decal renderer
+---
+
+[Home](index.md) · [Editor reference](editor-reference.md)
+
+# Decal renderer
+
+> **Audience:** Effect Artists & Designers — put scorch marks, footprints, magic circles and splats on the ground and walls.
+
+A **Decal renderer** projects a material onto the surfaces inside a box: the ground, walls and props, whatever their shape. It is a renderer card, like Sprite and Model, in two places:
+
+* **CPU Decal Renderer** in a CPU particle: one decal for each live particle, for example a scorch mark where each spark lands. See [CPU particles](cpu-particles.md).
+* **Direct Decal Renderer** in a [Direct Draw](direct-draw.md): one decal, for example the scorch mark under an explosion or the glow under a magic circle.
+
+The engine draws the decal with its own decals: a deferred decal in Unreal Engine, a URP Decal Projector in Unity and a Decal in Godot. GPU particles have no Decal card yet.
+
+<details class="page-toc" markdown="1">
+<summary>On this page</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## Put a decal on the ground
+
+1. Add a **Direct Draw** and give it a **Direct Decal Renderer** card (+ Add Renderer).
+2. Open the card's Render Graph and set **Size** (metres): width, depth and length of the box. A flat mark on the ground needs a box a little deeper than the bumps it covers, for example `[4, 1, 4]`.
+3. Wire a **Draw Matrix** to place it, or leave it unconnected to draw at the effect's origin.
+4. Connect an **Engine Material** to the Direct Draw's Material pin for the card, or leave it empty for the engine's default decal look (below).
+5. Fade it out with the Render Graph's **Color** alpha, for example by the particle's age.
+
+The reference samples **ReferenceExplosion** (a scorch mark that fades over 6 seconds) and **ReferenceMagicCircle** (a glow under the circle) use a Direct Decal Renderer.
+
+## The box
+
+The Render Graph ([Decal contract](render-graph.md#decal-contract)) places one box for each particle:
+
+| Output | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| Position | Position | the particle's position | Centre of the box. |
+| X Axis, Y Axis, Z Axis | Direction | X, Y, Z | The box's axes. The decal projects along **−Y Axis**: Y Axis is the normal of the surface it lands on, so the default box lies on the ground. |
+| Size | Vector3 | `[1, 0.5, 1]` | Width (X), projection depth (Y) and length (Z) in metres. |
+| Color | Color | the particle's color | Tints the decal. Its alpha fades it out. |
+
+The decal covers every surface inside the box. Make the box only as deep as needed, so it does not reach a floor below or a ceiling above.
+
+## Settings
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Max angle | 180 | Surfaces whose normal is further than this many degrees from the box's Y Axis get no decal. 180 projects on everything in the box; around 60 keeps a ground decal off walls. Must be more than 0 and at most 180. |
+
+## Material
+
+The Material pin takes an **Engine Material** made for the engine's decals: a Deferred Decal material in Unreal Engine, a material with a URP Decal shader (for example **Shader Graphs/Decal**) in Unity, or a StandardMaterial3D whose albedo, normal and emission textures the Godot decal uses. A **Procedural Material** cannot draw a decal; the compiler rejects it, and particle material links too.
+
+Without a material, Unreal Engine uses its default decal material, Godot a soft white disc, and Unity a material with URP's **Shader Graphs/Decal** shader (when the build includes it; otherwise it draws nothing and logs a warning).
+
+A decal draws into the scene only, not into a [Render Texture target](render-targets.md).
+
+## Engines
+
+Some settings do not exist in every engine; see [Engine differences](engine-differences.md#notes). The Unity built-in render pipeline has no decals: a Decal renderer draws nothing there and logs a warning once.
+
+## Cost
+
+Every decal is one engine decal, so a CPU Decal Renderer is limited to 65,536 particles, and a few hundred decals is a sensible budget. Large boxes that overlap a lot of the screen cost the most.

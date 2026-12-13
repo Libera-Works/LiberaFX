@@ -117,10 +117,10 @@ Bundled samples build the classic effects with the Effect Graph only. Open them 
 | `ReferenceFire.lfxproj` | Fire: flames, embers and smoke above them (looping). |
 | `ReferenceSmoke.lfxproj` | Smoke: alpha-blended puffs that grow as they rise. |
 | `ReferenceSparks.lfxproj` | Sparks: velocity-aligned streaks under gravity. |
-| `ReferenceExplosion.lfxproj` | Explosion (one shot): flash, fireball, debris sparks, smoke and a shock ring. |
+| `ReferenceExplosion.lfxproj` | Explosion (one shot): flash, fireball, debris sparks, smoke, a shock ring and a scorch mark decal. |
 | `ReferenceHitImpact.lfxproj` | Hit impact (one shot): flash, sparks and a ring. |
 | `ReferenceMuzzleFlash.lfxproj` | Muzzle flash (one shot): core, cone along +Z and smoke. |
-| `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles and rising motes. |
+| `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles, a glow decal on the ground and rising motes. |
 | `ReferenceRainSnow.lfxproj` | Rain and snow: a box of rain streaks and drifting snow. |
 | `ReferencePortal.lfxproj` | Portal: an upright turning rim and swirl, with motes pulled into the centre. |
 | `ReferenceTrail.lfxproj` | Trail: a glowing head circles and bobs, leaving a 3 m trail with a world-pinned texture, a head glow and sparks. |

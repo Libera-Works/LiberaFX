@@ -621,8 +621,12 @@ and refreshes the graph context before the next shared message.
   effects that must match across frame rates (gameplay-visible, cutscenes), with
   a rate at or above the display rate. See time-and-determinism.md#fixed-step.
 - CPU and GPU particles draw through **renderer cards** in their Flow (sprite,
-  model, metaball, ribbon; the available cards come from the node definitions). Use
-  **Direct Draw** to draw without particles (sprite, model, metaball or ribbon card). A
+  model, metaball, ribbon, decal on CPU; the available cards come from the node definitions). Use
+  **Direct Draw** to draw without particles (sprite, model, metaball, ribbon or decal card). A
+  **Decal** card (CPU Decal Renderer / Direct Decal Renderer) projects a box per particle
+  along its −Y Axis onto the scene (Render Graph: position, xAxis, yAxis, zAxis, size in
+  metres width/depth/length, color whose alpha fades it); setting `maxAngle` (0, 180]; its
+  Material pin takes an Engine Material only, and it draws into the Framebuffer only. A
   Direct Draw has no lifetime: it lasts as long as its scope and never keeps
   the effect from ending (use a Spawnable Group with Lifetime to time it).
 - **Textures go through materials only.** Renderers have no texture pins.
@@ -653,7 +657,7 @@ and refreshes the graph context before the next shared message.
   renderer node's hidden `renderTarget` parameter (`''` = Framebuffer, or a
   slot name) with `libera_graph_set_parameter`; in the UI use a Target card's
   **+ Add Renderer** or **+ Add Target**. Sprite, Model, Metaball and Ribbon
-  cards take both targets. An unknown slot fails to
+  cards take both targets; Decal cards take the Framebuffer only. An unknown slot fails to
   compile. Slots blend Add, Max, Alpha or Multiply and clear `EveryFrame`
   (default) or `InUse` (kept while drawn into, cleared once when nothing
   draws). Engines: Unreal and Unity (built-in; URP with the Libera

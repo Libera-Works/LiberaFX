@@ -207,6 +207,22 @@ Active particles (`Radius > 0`, `Weight > 0`) are surfaced as a fused Marching C
 triangle mesh. Colors from contributing particles blend smoothly onto the surface
 as vertex colors.
 
+## Decal contract
+
+Used by **CPU Decal Renderer** and **Direct Decal Renderer** ([Decal renderer](decal-renderer.md)).
+
+| Output | Type | Space | Default |
+|---|---|---|---|
+| Position | Vector3 | Position | Particle Position |
+| X Axis | Vector3 | Direction | (1, 0, 0) |
+| Y Axis | Vector3 | Direction | (0, 1, 0) |
+| Z Axis | Vector3 | Direction | (0, 0, 1) |
+| Size | Vector3 | — | (1, 0.5, 1) |
+| Color | Color | — | Particle Color |
+
+Each particle places a box: its centre, its axes and its size in metres (width, projection depth, length). The
+decal projects along −Y Axis onto the surfaces inside the box. Color tints the decal and its alpha fades it.
+
 ## Ribbon contract (Direct Draw)
 
 A Direct Draw's Ribbon card evaluates its Render Graph for each point of its

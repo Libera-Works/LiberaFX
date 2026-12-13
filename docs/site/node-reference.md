@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 385 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 386 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -50,7 +50,7 @@ This reference covers 385 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (9)](#family-14)
+  - [Rendering (10)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (12)](#family-group-emitters)
   - [CPU Particles (63)](#family-group-cpu-particles)
@@ -2615,6 +2615,17 @@ This reference covers 385 built-in authoring definitions. Some typed variants ar
 
 <span id="family-14"></span>
 ### Rendering
+
+<span id="node-cpuparticledecalrenderer"></span>
+#### CPU Decal Renderer
+
+`CpuParticleDecalRenderer` — Projects a decal box at every live CPU particle (or a Direct Draw point) onto the scene: scorch marks, ground magic circles, impact marks. The Render Graph places each box: Position is its center, Y Axis the surface normal it projects along (down onto the ground by default), X / Z Axis its footprint, Size (metres) its width (X), projection depth (Y) and length (Z), Color its tint (alpha fades it). Wire an Engine Material that is a decal material in each engine (Unreal: Deferred Decal domain; Unity: a URP decal shader; Godot: a StandardMaterial3D whose albedo, normal and emission textures the Decal uses). Max angle limits the surfaces it lands on (180 = every surface). Drawn by the engine's own decals, so they follow its lighting and limits (see Engine differences).
+
+- **Inputs:** Material `material`: `Material`
+- **Outputs:** None
+- **Usable in:** particle level
+- **Settings and defaults:**
+  - Max angle `maxAngle` (`float`): `180`
 
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer

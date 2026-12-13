@@ -81,7 +81,7 @@ title: Godot のパーティクルから移る
 | Trails (ribbon / tube) | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 筒の形はまだない（#149 の続き）。 |
 | Draw Order (View Depth, Lifetime) | ✓ あり | CPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。GPU のレンダラーはまだ。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
 | Proximity Fade / Distance Fade | ✗ なし | 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。 |
-| Decal node | ✗ なし | デカールのレンダラーはまだない（#171）。 |
+| Decal node | ✓ あり | Direct Draw の **Direct Decal Renderer**。パーティクルごとに 1 枚なら **CPU Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。 |
 | Lights in particles | ✗ なし | ライトのレンダラーはまだない（#150）。 |
 | Materials | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
 | Screen-reading (distortion) shaders | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[レンダーターゲット](render-targets.md)）。 |
@@ -91,7 +91,6 @@ title: Godot のパーティクルから移る
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
 * CPU パーティクルはまだシーンの深度と衝突できない（#167）。平面・球・箱は Field なしで、シーンの深度は GPU パーティクルの Scene Depth の Field で。
-* デカールのレンダラーはまだない（#171）。
 * 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。
 * ライトのレンダラーはまだない（#150）。
 * 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。
@@ -108,10 +107,10 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceFire.lfxproj` | 炎：炎・火の粉・上の煙（ループ）。 |
 | `ReferenceSmoke.lfxproj` | 煙：上がりながら大きくなるアルファブレンドの煙。 |
 | `ReferenceSparks.lfxproj` | 火花：重力で落ちる、速度の向きに伸びた筋。 |
-| `ReferenceExplosion.lfxproj` | 爆発（1 回）：閃光・火球・破片の火花・煙・衝撃波のリング。 |
+| `ReferenceExplosion.lfxproj` | 爆発（1 回）：閃光・火球・破片の火花・煙・衝撃波のリング・焦げ跡のデカール。 |
 | `ReferenceHitImpact.lfxproj` | ヒット（1 回）：閃光・火花・リング。 |
 | `ReferenceMuzzleFlash.lfxproj` | マズルフラッシュ（1 回）：コア・+Z へのコーン・煙。 |
-| `ReferenceMagicCircle.lfxproj` | 魔法陣：回る 2 つの Direct Draw の円と、上がる光の粒。 |
+| `ReferenceMagicCircle.lfxproj` | 魔法陣：回る 2 つの Direct Draw の円、地面の光のデカール、上がる光の粒。 |
 | `ReferenceRainSnow.lfxproj` | 雨と雪：箱の中の雨の筋と、漂う雪。 |
 | `ReferencePortal.lfxproj` | ポータル：立てて回るリングと渦、中心へ吸い込まれる粒。 |
 | `ReferenceTrail.lfxproj` | 軌跡：光る頭が回りながら上下し、テクスチャがワールドに固定された 3 m の軌跡と、頭の光と火花を残す。 |

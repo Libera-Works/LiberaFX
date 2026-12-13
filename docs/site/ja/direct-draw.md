@@ -4,7 +4,7 @@ title: Direct Draw
 
 [トップ](index.md) · [Render Graph](render-graph.md) · [プロシージャル素材](procedural-resources.md)
 
-# Direct Draw：スプライト・モデル・メタボール・リボンを 1 つ描く
+# Direct Draw：スプライト・モデル・メタボール・リボン・デカールを 1 つ描く
 
 > **対象：** エフェクトアーティスト・デザイナー向け — パーティクル放出なしで、**Draw Matrix** の位置に 1 つだけ描きます。
 
@@ -27,6 +27,7 @@ Direct Draw は **レンダラーカード** を持ちます。CPU パーティ�
 | **Direct Sprite Renderer** | 平らな四角形（既定ではカメラの方を向く） | **Material** |
 | **Direct Model Renderer** | モデル（**エンジンモデル (Engine Model)** または **プロシージャルモデル**） | **Model**・**Material** |
 | **Direct Metaball Renderer** | Marching Cubes による 3D メタボールメッシュ | **Material** |
+| **Direct Decal Renderer** | 箱の中の地面や壁に投影するデカール（[デカールのレンダラー](decal-renderer.md)） | **Material** |
 | **Direct Ribbon Renderer** | 点の列を通るリボン | **Points** |
 
 カードごとに [Render Graph](render-graph.md) があり、どこに、どの大きさで、どの色で描くかを決めます。1 つの Direct Draw に複数のカードを入れられます。たとえば、同じ場所にモデルと光のスプライトを重ねられます。

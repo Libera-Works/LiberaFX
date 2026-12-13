@@ -4,7 +4,7 @@ title: Direct Draw
 
 [Home](index.md) · [Render Graph](render-graph.md) · [Procedural resources](procedural-resources.md)
 
-# Direct Draw: draw one sprite, model, metaball or ribbon
+# Direct Draw: draw one sprite, model, metaball, ribbon or decal
 
 > **Audience:** Effect Artists & Designers — place a single item at a **Draw Matrix** without a particle emitter.
 
@@ -27,6 +27,7 @@ A Direct Draw holds **renderer cards**, the same renderers a CPU Particle uses:
 | **Direct Sprite Renderer** | A flat quad (camera-facing by default) | **Material** |
 | **Direct Model Renderer** | A model: an **Engine Model** or a **Procedural Model** | **Model**, **Material** |
 | **Direct Metaball Renderer** | A fused 3D Marching Cubes metaball surface | **Material** |
+| **Direct Decal Renderer** | A decal projected onto the ground and walls in a box ([Decal renderer](decal-renderer.md)) | **Material** |
 | **Direct Ribbon Renderer** | A ribbon through a list of points | **Points** |
 
 Every card has its own [Render Graph](render-graph.md), which decides where, how big and in what colour the item is drawn. One Direct Draw can hold several cards, for example a model and a glow sprite at the same place.

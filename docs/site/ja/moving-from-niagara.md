@@ -86,7 +86,7 @@ title: Niagara から移る
 | Mesh Renderer | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
 | Ribbon Renderer | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
 | Light Renderer | ✗ なし | ライトのレンダラーはまだない（#150）。 |
-| Decal Renderer | ✗ なし | デカールのレンダラーはまだない（#171）。 |
+| Decal Renderer | ✓ あり | **CPU Decal Renderer**（パーティクルごとに 1 枚）または Direct Draw の **Direct Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。GPU パーティクルの Decal カードはまだない。 |
 | Component Renderer | ✗ なし | パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。 |
 | Sort mode (view depth, distance) | ✓ あり | CPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。GPU のレンダラーはまだ。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
 | Camera Offset | ✓ あり | Render Graph の **Camera Offset** 標準モジュール。 |
@@ -112,7 +112,6 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 
 * CPU パーティクルはまだシーンの深度と衝突できない（#167）。平面・球・箱は Field なしで、シーンの深度は GPU パーティクルの Scene Depth の Field で。
 * パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。
-* デカールのレンダラーはまだない（#171）。
 * 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。
 * Effect Graph だけではできない。グリッドのシミュレーションは [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md) と World Field（「その先」参照）。
 * ライトのレンダラーはまだない（#150）。
@@ -130,10 +129,10 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceFire.lfxproj` | 炎：炎・火の粉・上の煙（ループ）。 |
 | `ReferenceSmoke.lfxproj` | 煙：上がりながら大きくなるアルファブレンドの煙。 |
 | `ReferenceSparks.lfxproj` | 火花：重力で落ちる、速度の向きに伸びた筋。 |
-| `ReferenceExplosion.lfxproj` | 爆発（1 回）：閃光・火球・破片の火花・煙・衝撃波のリング。 |
+| `ReferenceExplosion.lfxproj` | 爆発（1 回）：閃光・火球・破片の火花・煙・衝撃波のリング・焦げ跡のデカール。 |
 | `ReferenceHitImpact.lfxproj` | ヒット（1 回）：閃光・火花・リング。 |
 | `ReferenceMuzzleFlash.lfxproj` | マズルフラッシュ（1 回）：コア・+Z へのコーン・煙。 |
-| `ReferenceMagicCircle.lfxproj` | 魔法陣：回る 2 つの Direct Draw の円と、上がる光の粒。 |
+| `ReferenceMagicCircle.lfxproj` | 魔法陣：回る 2 つの Direct Draw の円、地面の光のデカール、上がる光の粒。 |
 | `ReferenceRainSnow.lfxproj` | 雨と雪：箱の中の雨の筋と、漂う雪。 |
 | `ReferencePortal.lfxproj` | ポータル：立てて回るリングと渦、中心へ吸い込まれる粒。 |
 | `ReferenceTrail.lfxproj` | 軌跡：光る頭が回りながら上下し、テクスチャがワールドに固定された 3 m の軌跡と、頭の光と火花を残す。 |

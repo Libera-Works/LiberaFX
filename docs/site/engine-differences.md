@@ -31,6 +31,7 @@ checked in all three engines.
 | [Effect statistics](limits-and-costs.md#read-the-numbers-in-an-engine): GPU slots, instances, vertices, fluid drops | △ | △ | ? |
 | [Render views](render-graph.md#render-view): each scope draws only into the cameras that draw its view | ? | ? | △ |
 | [Large worlds](large-worlds.md): drawing far from the world origin, camera-relative in double | ✓ | △ | △ |
+| [Decal renderer](decal-renderer.md): Max angle, color tint and material | △ | △ | △ |
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
@@ -145,6 +146,16 @@ checked in all three engines.
   are the same everywhere, an engine texture is therefore upside down in
   Unreal and Godot compared with Unity. Procedural Textures read the same in
   every engine.
+* **Decal renderer (all engines):** built in every engine but not yet run
+  there. Unreal Engine has no Max angle: a decal projects on every surface in
+  its box. Unity draws decals with URP only (a URP Decal Renderer Feature on
+  the renderer); the built-in pipeline draws nothing and logs a warning once.
+  Unity cannot tint a decal by Color: only Color's alpha reaches the decal
+  (its fade), and the Engine Material's inputs are not set per decal. Unity
+  fades a decal out between 90 % of Max angle and Max angle. Godot cannot
+  tell surfaces facing away from the box, so a Max angle of 90 or more
+  projects on every surface in the box; Godot takes a StandardMaterial3D's
+  albedo, normal and emission textures and its albedo color, not its shader.
 
 ## Units {#units}
 

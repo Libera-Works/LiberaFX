@@ -23,6 +23,8 @@ namespace LiberaFx.Unity
         private readonly LiberaFxRenderGraph renderGraph;
         private readonly int positionSlot, xSlot, ySlot, zSlot, sizeSlot, colorSlot;
         private readonly LiberaFxMetaballMaterialInstance material;
+        // Without an Engine Material: a material with URP's Shader Graphs/Decal shader, owned by this renderer.
+        private Material defaultMaterial;
         private readonly List<Component> projectors = new List<Component>();
         private readonly PropertyInfo materialProperty, sizeProperty, pivotProperty, fadeProperty, startAngleProperty, endAngleProperty;
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
@@ -46,6 +48,15 @@ namespace LiberaFx.Unity
                 colorSlot = renderGraph.Require("color", 4);
                 if (definition.metaballMaterial?.engineMaterial)
                     material = new LiberaFxMetaballMaterialInstance(definition.metaballMaterial, proceduralResources, resolveGenerated);
+                else if (ProjectorType != null)
+                {
+                    var shader = Shader.Find("Shader Graphs/Decal");
+                    if (shader && shader.isSupported)
+                        defaultMaterial = new Material(shader) { name = "Libera FX Default Decal", hideFlags = HideFlags.DontSave };
+                    else
+                        Debug.LogWarning("LIBERA FX: " + definition.nodeId + " has no decal material and URP's Shader Graphs/Decal " +
+                            "shader is not in the build; connect an Engine Material with a URP decal shader.");
+                }
                 if (ProjectorType != null)
                 {
                     materialProperty = ProjectorType.GetProperty("material");
@@ -153,7 +164,7 @@ namespace LiberaFx.Unity
                 gameObject.transform.SetParent(parent, false);
                 var projector = gameObject.AddComponent(ProjectorType);
                 pivotProperty?.SetValue(projector, Vector3.zero);
-                var decalMaterial = material?.material;
+                var decalMaterial = material != null ? material.material : defaultMaterial;
                 if (decalMaterial) materialProperty?.SetValue(projector, decalMaterial);
                 projectors.Add(projector);
             }
@@ -173,6 +184,12 @@ namespace LiberaFx.Unity
             projectors.Clear();
             renderGraph?.Dispose();
             material?.Dispose();
+            if (defaultMaterial)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(defaultMaterial);
+                else UnityEngine.Object.DestroyImmediate(defaultMaterial);
+            }
+            defaultMaterial = null;
         }
     }
 }

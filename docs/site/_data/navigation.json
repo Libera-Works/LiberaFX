@@ -118,6 +118,11 @@
           "ja": "帯・軌跡を作る"
         },
         {
+          "path": "decal-renderer.html",
+          "en": "Decals on the ground and walls",
+          "ja": "地面や壁にデカールを貼る"
+        },
+        {
           "path": "particle-topology.html",
           "en": "Particle topology & ribbons",
           "ja": "Topology・リボン"

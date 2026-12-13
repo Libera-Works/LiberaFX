@@ -102,7 +102,7 @@ public static class DirectDrawSchema
 
     public static bool IsRibbonCard(GraphNodeKind kind) => CpuParticleSchema.IsRibbonRenderer(kind);
 
-    /// <summary>Only renderers (Sprite, Model, Ribbon), their Material inputs and comments live in a Direct Draw.</summary>
+    /// <summary>Only renderers (Sprite, Model, Metaball, Ribbon, Decal), their Material inputs and comments live in a Direct Draw.</summary>
     public static void Validate(GraphNodeSnapshot node)
     {
         if (node.ChildGraph is not { } child)

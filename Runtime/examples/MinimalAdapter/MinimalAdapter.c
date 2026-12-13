@@ -311,7 +311,7 @@ static void logDraws(const Adapter* adapter, uint32_t frame)
         for (d = 0; d < scope->draws->count; ++d) {
             const LiberaDrawInfo* draw = &scope->draws->info[d];
             uint32_t count = 0;
-            if (draw->kind > LIBERA_DRAW_METABALL) continue; /* particle draws only */
+            if (draw->kind > LIBERA_DRAW_METABALL && draw->kind != LIBERA_DRAW_DECAL) continue; /* particle draws only */
             if (scope->root)
                 libera_spawnable_host_cpu_particle_count(adapter->host, draw->nodeId, &count);
             else
