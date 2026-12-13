@@ -1,5 +1,6 @@
 #include "ProgramFixture.h"
 #include "CustomInvocationFixture.h"
+#include "CustomNodeProgramFixture.h"
 #include "liberafx/LbVfxRuntime.h"
 #include "liberafx/LbSpawnablePackage.h"
 #include "liberafx/math/LbMatrixMath.h"
@@ -122,10 +123,11 @@ int main(int argc, char** argv)
     for (auto i = std::size_t{}; i < count; ++i)
     {
         if (registry[i].execution != CustomExecution::Parameter) continue;
-        // The fixture is a one-output, four-input record; the Collide nodes (#167, 7-8 inputs, 3 outputs) have their
-        // own tests (liberafx_collide_node_tests, --collide-shapes).
-        if (registry[i].inputCount > 4 || registry[i].outputCount != 1) continue;
-        auto bytes = fixture(registry[i]);
+        // Every Parameter node in its real shape (the Collide nodes have 7-8 inputs and 3 outputs, #143), each input
+        // a default of 1 (input 2 of nodes 53 and 54 is 2).
+        auto special = registry[i].typeId[15] == 53 || registry[i].typeId[15] == 54;
+        auto bytes = runtime_test_fixture::customNodeProgram(
+            registry[i], [special](unsigned input, unsigned word) { return special && input == 2 && word == 0 ? 2.0 : 1.0; });
         auto binding = CustomNodeBinding{};
         auto program = Program{};
         LIBERAFX_CHECK(Program::load(bytes.data(), bytes.size(), nullptr, 0, &binding, 1, program) == Result::Ok);
