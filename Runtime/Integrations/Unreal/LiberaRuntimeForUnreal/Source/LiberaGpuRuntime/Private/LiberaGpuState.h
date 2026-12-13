@@ -332,7 +332,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TArray<FLiberaGpuKernelPacket> Kernels;
     TArray<FLiberaGpuFlowStep> Flow;
     TArray<FLiberaGpuRenderTexture> Textures;
-    // W6-2: Ribbon Draws of this program's particles, built on the GPU after each step.
+    // W6-2: Ribbon renderers of this program's particles, built on the GPU after each step.
     TArray<FLiberaGpuTopology> Topologies;
     // W6-3: World Field source through GPU readback; null when the program is not one.
     TUniquePtr<FLiberaGpuFieldReadback> FieldReadback;

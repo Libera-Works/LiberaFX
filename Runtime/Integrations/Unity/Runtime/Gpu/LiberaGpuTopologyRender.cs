@@ -4,7 +4,7 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     /// <summary>
-    /// #128: a GPU Ribbon Draw's own Render Graph (Resources/LiberaGpuTopologyRender.compute, shader SDK module
+    /// #128: a GPU Ribbon Renderer's own Render Graph (Resources/LiberaGpuTopologyRender.compute, shader SDK module
     /// GpuTopologyRender). After the topology build and before the draw arguments, Evaluate runs the Ribbon contract's
     /// Render-stage packet once per built point (a point is a particle with Position, Size = (width, width) and Color
     /// in effect world; render uniform 24 is its strip tangent) and Frame writes Position, Width, Color and the packed

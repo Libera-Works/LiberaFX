@@ -37,7 +37,7 @@ FString RibbonId(const liberafx::draw::Id& id)
 }
 }
 
-// #139: Core described the Ribbon Draw (liberafx::draw::describeRender, ribbon_adapter::validate); this keeps what
+// #139: Core described the Ribbon renderer (liberafx::draw::describeRender, ribbon_adapter::validate); this keeps what
 // Unreal binds: the texture or host material, its textures and the material parameter inputs.
 bool FLiberaRibbonRenderer::Prepare(const liberafx::draw::Draw& node, FLiberaRibbonDefinition& output, FString& error)
 {
@@ -217,7 +217,7 @@ bool FLiberaRibbonRenderer::Update(double time, const FTransform& worldTransform
     {
         lastTopologyFallback_ = fallback;
         if (fallback != LIBERA_TOPOLOGY_FALLBACK_NONE)
-            UE_LOG(LogTemp, Warning, TEXT("Libera Ribbon Draw %s: ComputeOnly topology runs on the CPU (reason %u: %s)."),
+            UE_LOG(LogTemp, Warning, TEXT("Libera Ribbon renderer %s: ComputeOnly topology runs on the CPU (reason %u: %s)."),
                 *definition_.nodeId.ToString(), fallback, UTF8_TO_TCHAR(libera_topology_fallback_name(fallback)));
     }
     if (result != LIBERA_OK)

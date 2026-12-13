@@ -48,7 +48,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `gpu-work-budget` | 一時的な制限 | GPU プログラム 1 つ、スコープ 1 つにつき 256 MiB |
 | `render-scope-draws` | 一時的な制限 | レンダースコープあたり 128 描画 |
 | `gpu-programs-per-scope` | 一時的な制限 | スコープあたり 16 GPU プログラム |
-| `gpu-ribbon-draws` | 一時的な制限 | GPU パーティクル 1 つにつき 8 Ribbon Draw |
+| `gpu-ribbon-draws` | 一時的な制限 | GPU パーティクル 1 つにつき 8 リボンレンダラー |
 | `post-process-screens` | 一時的な制限 | エフェクトあたり 16 Post Process Screen |
 | `procedural-resources` | 一時的な制限 | スコープあたり 64 プロシージャルリソース |
 | `composite-field-steps` | 一時的な制限 | Composite の連結は 8 段まで |

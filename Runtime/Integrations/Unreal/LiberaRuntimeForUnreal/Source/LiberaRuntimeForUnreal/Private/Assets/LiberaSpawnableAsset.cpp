@@ -208,7 +208,7 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
         auto cpuVersion = double{};
         if (cpuParticles->Num() > 128 ||
             (!cpuParticles->IsEmpty() && (!root->TryGetNumberField(TEXT("cpuParticleVersion"), cpuVersion) ||
-                cpuVersion != 2)))
+                cpuVersion != 1)))
         {
             return false;
         }
@@ -303,7 +303,7 @@ bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& bytes,
     return true;
 }
 
-// The engine resources of a scope's GPU work: textures of its programs and Ribbon Draws, the Engine Materials of its
+// The engine resources of a scope's GPU work: textures of its programs and Ribbon renderers, the Engine Materials of its
 // sprites and metaballs, and its models with their materials and textures (built-in identities ship with the plugin).
 bool ReadLiberaPackageResourceGpuKeys(const std::vector<std::uint8_t>& containers, const std::vector<std::uint8_t>& programs,
     const std::vector<std::uint8_t>& renderConfiguration, TArray<FLiberaPackageResourceOverride>& keys)

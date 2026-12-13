@@ -41,7 +41,7 @@ void PackageGpuRenderer::submitRenderTargets()
     auto* root = Object::cast_to<Node3D>(ObjectDB::get_instance(impl_->rootId));
     auto* server = RenderingServer::get_singleton();
     auto live = std::vector<std::string>{};
-    // #132: models, metaballs, Engine Material sprites and Ribbon Draws under a Render Texture target draw through the
+    // #132: models, metaballs, Engine Material sprites and Ribbon renderers under a Render Texture target draw through the
     // slot's layer view while the effect lives; their nodes already sit on the slot's layer (hideSkippedDraw,
     // attachTopologies).
     auto layer = [&](const std::string& key, const render_targets::Target& target) {

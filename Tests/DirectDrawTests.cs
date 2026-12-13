@@ -114,13 +114,13 @@ public static class DirectDrawTests
         var modelGraph = Sample(out var modelDraw, "model");
         var modelRender = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(modelGraph).RootRenderConfiguration)!;
         var cpu = modelRender["cpuParticles"]!.AsArray().Single()!;
-        Require((int)modelRender["cpuParticleVersion"]! == 2 && (string)cpu["kind"]! == "model" &&
+        Require((int)modelRender["cpuParticleVersion"]! == 1 && (string)cpu["kind"]! == "model" &&
             (string)cpu["model"]!["assetPath"]! == Cube && (string)cpu["model"]!["kind"]! == "model" &&
             cpu["drawMatrixRowNodeIds"]!.AsArray().Count == 4 && ((string)cpu["renderGraph"]!).Length > 0,
             "The model card packages its model and Render Graph: " + modelRender.ToJsonString());
         Require((string)cpu["nodeId"]! == modelDraw.Id.ToString("D"), "The model draws the Direct Draw's particle.");
 
-        // A ribbon card: a Points pin on the node; lowered to a Ribbon Draw with the Draw Matrix and a Render Graph.
+        // A ribbon card: a Points pin on the node; lowered to a Ribbon renderer with the Draw Matrix and a Render Graph.
         var ribbonGraph = Sample(out var ribbonDraw, "ribbon");
         var ribbonCard = ribbonDraw.ChildGraph!.Nodes.Single();
         var ribbonEffective = SpawnableGroupSchema.Effective(GraphNodeDefinition.Find(ribbonDraw.Kind)!, ribbonDraw.ChildGraph);
@@ -130,7 +130,7 @@ public static class DirectDrawTests
         var ribbonLowered = DirectDrawSchema.Lower(ribbonGraph);
         Require(ribbonLowered.Nodes.All(node => node.Id != ribbonDraw.Id) && ribbonLowered.Nodes.Any(node => node.Id == ribbonCard.Id) &&
             ribbonLowered.Connections.Count(edge => edge.TargetNodeId == ribbonCard.Id) == 2,
-            "A ribbon-only Direct Draw becomes a Ribbon Draw with its points and Draw Matrix.");
+            "A ribbon-only Direct Draw becomes a Ribbon renderer with its points and Draw Matrix.");
         var ribbonRender = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(ribbonGraph).RootRenderConfiguration)!;
         var ribbonNode = ribbonRender["cpuParticles"]!.AsArray().Single(node => (string)node!["kind"]! == "ribbon")!;
         Require(((string)ribbonNode["renderGraph"]!).Length > 0 && ribbonNode["drawMatrixRowNodeIds"]!.AsArray().Count == 4,

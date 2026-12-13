@@ -50,7 +50,7 @@ func run() -> void:
 	for frame in 40:
 		await process_frame
 	# #92: mean built point (effect world) per fixture: gpu-chain-placed is gpu-chain drawn at (1000, 0, 0)
-	# by the system's Draw Matrix and lifted (0, 0, 500) by the Ribbon Draw's own.
+	# by the system's Draw Matrix and lifted (0, 0, 500) by the Ribbon renderer's own.
 	var means := {}
 	for i in players.size():
 		var name: String = names[i]
@@ -92,7 +92,7 @@ func run() -> void:
 		var offset: Vector3 = means["gpu-chain-placed"] - means["gpu-chain"]
 		print("OBS: gpu-chain-placed - gpu-chain mean point: ", offset)
 		if not check(absf(offset.x - 1000) < 100 and absf(offset.y) < 100 and absf(offset.z - 500) < 100,
-				"The placed GPU Chain is built in effect world (system Draw Matrix x Ribbon Draw Matrix): " + str(offset)):
+				"The placed GPU Chain is built in effect world (system Draw Matrix x Ribbon renderer Matrix): " + str(offset)):
 			return
 	print("PASS: Godot builds every GPU topology rule like Unreal")
 	quit(0)

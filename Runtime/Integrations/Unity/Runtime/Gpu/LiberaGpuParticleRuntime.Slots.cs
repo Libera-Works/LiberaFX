@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
     // scene. A sprite with a Procedural or default material draws through LiberaFxRenderTargetSprites (PrepareSlotSprites,
     // LiberaGpuParticleRuntime.Sprite.cs); a model, a metaball or an Engine Material sprite draws with its own material
     // through LiberaFxRenderTargetMeshDraw: the slot pass asks for this camera's Render Graph and instances (or surface)
-    // when it prepares the slot, then records the indirect draw into the slot texture. Ribbon Draws under a slot have
+    // when it prepares the slot, then records the indirect draw into the slot texture. Ribbon renderers under a slot have
     // their own slot draws (LiberaGpuParticleRuntime.Topology.cs).
     public sealed partial class LiberaGpuParticleRuntime
     {

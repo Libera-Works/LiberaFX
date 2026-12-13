@@ -183,10 +183,10 @@ Constraint Solver で粒をつなぎ、ロープ・鎖・布にします。固�
 </div>
 <div class="doc-card" markdown="1">
 
-[帯・軌跡を作る](ribbon-draw.md)
+[帯・軌跡を作る](ribbon-renderer.md)
 {: .doc-card-title}
 
-Ribbon Draw でロープ・ビーム・剣の軌跡・トレイルを描きます。
+リボンレンダラーでロープ・ビーム・剣の軌跡・トレイルを描きます。
 {: .doc-card-desc}
 
 </div>

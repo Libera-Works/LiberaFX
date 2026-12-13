@@ -2,7 +2,7 @@
 title: Particle Topology & Ribbons
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [Ribbons and trails](ribbon-draw.md)
+[Home](index.md) · [CPU particles](cpu-particles.md) · [Ribbons and trails](ribbon-renderer.md)
 
 # Particle Topology & Ribbons
 
@@ -10,7 +10,7 @@ title: Particle Topology & Ribbons
 
 A **topology** joins points into lines. Every CPU and GPU particle has its own **Topology Graph**: it joins the particle's points into a Trail, Chain or Radial and names the result. The particle's **Ribbon** renderer draws it by that name.
 
-To compare the rules, open the bundled `CpuTopologyRibbons.lfxproj` sample. It places five CPU particle systems side by side (Chain, Trail, Spatial, Shortest Path and Propagation), each drawn by its own Ribbon Draw through the World Topology graph.
+To compare the rules, open the bundled `CpuTopologyRibbons.lfxproj` sample. It places five CPU particle systems side by side (Chain, Trail, Spatial, Shortest Path and Propagation), each drawn by its own Ribbon renderer through the World Topology graph.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -29,7 +29,7 @@ To compare the rules, open the bundled `CpuTopologyRibbons.lfxproj` sample. It p
 5. Name the Topology Output (**Topology name**), for example `Wake`. Select a node to edit its settings in the Inspector.
 6. Back in the particle's Flow, the Topology card lists ◆ Wake. Choose **+ Add Renderer → CPU Ribbon Renderer** (GPU: **GPU Ribbon Renderer**), select the new card and pick **◆ Wake** under **Topology** in the Inspector. See [Draw particles as a ribbon](cpu-particles.md#draw-particles-as-a-ribbon).
 
-You can also draw a ◆ name with a standalone [Ribbon Draw](ribbon-draw.md) in the Effect Graph (**Add Node ▸ Topology ▸ ◆ Wake**).
+You can also draw a ◆ name with a Direct Draw with a [Direct Ribbon Renderer](ribbon-renderer.md) in the Effect Graph (**Add Node ▸ Topology ▸ ◆ Wake** adds one).
 
 A particle can have several Topology Outputs; each is one ◆ name. ◆ names are shared by the whole file (every particle's Topology Graph and the World Topology graph), so each name must be unique.
 
@@ -73,7 +73,7 @@ instead, with the **Topology Backend** setting of the runtime (it is not part of
 
 * **Parent** (default): follow the particle type. CPU particles build their topology on the CPU, GPU particles on the GPU.
 * **ComputeOnly**: CPU particle topologies run the same compute kernels as GPU particles. The particles stay on the
-  CPU; each update sends them to the GPU and reads the built lines back in the same frame, so the Ribbon Draw shows
+  CPU; each update sends them to the GPU and reads the built lines back in the same frame, so the Ribbon renderer shows
   the same lines as with Parent, with no frame of delay.
 
 GPU particles always build their topology on the GPU, whichever value is set. Where to set it in each engine:
@@ -104,8 +104,8 @@ The **World Topology** graph (a card on the file's overview) builds topologies f
 | Source | Notes |
 | --- | --- |
 | A **Ribbon Point List** or **Ribbon Point History** with that **Source name** | Already a line: connect the Source straight to the Topology Output (no rule, no Filter). |
-| A CPU or GPU Particle with that **Source name** | Needs a rule in between. The particle system must be in the same graph as the Ribbon Draw that draws the ◆ name. |
-| A [World Field](fields.md) with that name | The field must have **Remember what comes in** on, needs a rule in between, and the Ribbon Draw needs a CPU particle system beside it (Fields run with the CPU particles). |
+| A CPU or GPU Particle with that **Source name** | Needs a rule in between. The particle system must be in the same graph as the Ribbon renderer that draws the ◆ name. |
+| A [World Field](fields.md) with that name | The field must have **Remember what comes in** on, needs a rule in between, and the Ribbon renderer needs a CPU particle system beside it (Fields run with the CPU particles). |
 | A [Point Set](point-sets.md) with that name | Needs a rule in between. If a Field and a Point Set have the same name, rename one of them. |
 
 The bundled `CpuTopologyRibbons.lfxproj` (particles), `CpuPointSetFieldTopology.lfxproj` (a remembering Field) and `CpuPointSetTopology.lfxproj` (a Point Set) samples show these Sources. **Topology Points** in the Attribute Graph turn a ◆ topology back into a Point Set; see [Point Sets](point-sets.md).

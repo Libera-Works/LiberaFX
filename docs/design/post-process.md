@@ -269,7 +269,7 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
     texture read back and upright, scene distorted, nothing drawn into the scene).
 - [ ] R4 shock-wave sample; Ribbon and Model under Render Texture targets in each engine; Engine Materials into
   Render Texture targets in each engine.
-  Godot done (#132): Model and Ribbon renderers (CPU, Direct, GPU, GPU Ribbon Draws) and Engine Material sprites
+  Godot done (#132): Model and Ribbon renderers (CPU, Direct, GPU, GPU Ribbon Renderers) and Engine Material sprites
   draw through a layer view per camera and slot (`LiberaFxGodotRenderTargetLayers`, main thread;
   `LiberaFxGodotRenderTargetLayerPass`, render thread). Their RenderingServer instances sit on the slot's visibility
   layer (bit 20 + slot index, outside Godot's default 20-layer cull mask); before each frame a RenderingServer
@@ -307,7 +307,7 @@ by the slot's blend (Add and Max are order independent; Alpha follows draw order
   the hardware depth test against scene depth (a point-sampled copy when the slot is scaled), interleaved with sprite
   draws in `target.order`. In Use: each (slot, view key) keeps its pooled texture while draws exist and drops it when
   none, so the slot clears once and the consumer stops (views without a view state behave as Every Frame);
-  `SetLiberaRenderTargetSlots` replaces the slot list (tests). GPU Ribbon Draws (global-shader topology pass) are
+  `SetLiberaRenderTargetSlots` replaces the slot list (tests). GPU Ribbon Renderers (global-shader topology pass) are
   still skipped with one log line. Test: `Libera.Runtime.RenderTargets` (the `--render-target-fixtures` mesh
   fixtures, host bindings to an unlit material, the Direct / GPU metaball fixtures with the built-in unlit surface,
   and an In Use run).

@@ -77,7 +77,7 @@ struct Definition {
     std::array<Id, 4> drawRows{};
     bool hasDrawRows = false;
     // #92 particle / Field topologies: the producer CPU system's Draw Matrix rows (sourceDrawRows, when
-    // connected) map its simulation space to effect world; the Ribbon Draw's own Draw Matrix (drawRows,
+    // connected) map its simulation space to effect world; the Ribbon renderer's own Draw Matrix (drawRows,
     // when connected) applies on top. Positions go through drawRows x sourceDrawRows
     // before the rule runs, so strips, distances and Trail history are in effect world.
     std::array<Id, 4> sourceDrawRows{};

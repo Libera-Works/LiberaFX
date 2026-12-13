@@ -341,7 +341,7 @@ auto PackageRenderRenderer::readModel(const draw::Model& model, const draw::Id& 
     return Result::Ok;
 }
 
-// A Ribbon Draw: its place, its texture (bound, generated or a procedural plane's stand-in), Core's ribbon
+// A Ribbon renderer: its place, its texture (bound, generated or a procedural plane's stand-in), Core's ribbon
 // definition, and its host material (slot 0) with the textures and material inputs it sets.
 auto PackageRenderRenderer::readRibbon(const draw::Draw& described, const godot::String& view,
     const TextureBindings& textureBindings, const MaterialBindings& materialBindings,

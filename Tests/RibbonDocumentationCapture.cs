@@ -14,9 +14,9 @@ using LiberaFx.Views.Graph;
 using LiberaFx.Views.Panels;
 
 /// <summary>
-/// Pages screenshots for Ribbon Draw (ribbon-renderer-plan), English and Japanese:
-/// a CPU particle's Ribbon renderer with its ◆ topology picked in the Inspector, and a
-/// Ribbon Point List wired straight into a Ribbon Draw (a rope with fixed ends).
+/// Pages screenshots for the Ribbon renderers (ribbon-renderer-plan, #155), English and Japanese:
+/// a CPU particle's CPU Ribbon Renderer with its ◆ topology picked in the Inspector, and a
+/// Ribbon Point List wired into a Direct Draw's Direct Ribbon Renderer (a rope with fixed ends).
 /// </summary>
 internal static class RibbonDocumentationCapture
 {
@@ -80,7 +80,7 @@ internal static class RibbonDocumentationCapture
         Shoot(directory, $"ribbon-renderer-{language}.png", workspace, requireFlow: true);
     }
 
-    // A rope: two fixed ends and a sagging middle point, wired straight into a Ribbon Draw.
+    // A rope: two fixed ends and a sagging middle point, wired into a Direct Draw's Direct Ribbon Renderer.
     private static void CaptureRope(string directory, string language)
     {
         var ends = new[] { new[] { -2.0, 1.5, 0.0 }, new[] { 0.0, 0.2, 0.0 }, new[] { 2.0, 1.5, 0.0 } };
@@ -90,19 +90,21 @@ internal static class RibbonDocumentationCapture
         var list = new GraphNodeSnapshot(Guid.NewGuid(), listDefinition.Kind, "Rope", 420, 160, listDefinition.PortType, listDefinition.PortCategory,
             Parameters: [new NodeParameterSnapshot("pointCount", "int", JsonSerializer.SerializeToElement(3)),
                 new NodeParameterSnapshot("pointData", "string", JsonSerializer.SerializeToElement(JsonSerializer.Serialize(points)))]);
-        var draw = Node(RibbonRendererSchema.CpuKind, 820, 160, ("assetPath", RibbonRendererSchema.WhiteTexture)) with { Name = "Rope Draw" };
+        var draw = Node(RibbonRendererSchema.CpuKind, 820, 160, ("assetPath", RibbonRendererSchema.WhiteTexture)) with { Name = "Direct Ribbon Renderer" };
         var vector = GraphNodeDefinition.Find(GraphNodeKind.FloatX3)!;
         var inputs = ends.Select((end, index) => new GraphNodeSnapshot(Guid.NewGuid(), vector.Kind, names[index], 80, 40 + index * 160,
             vector.PortType, vector.PortCategory, Parameters: [new NodeParameterSnapshot("value", "vector3", JsonSerializer.SerializeToElement(end))])).ToArray();
-        var graph = new GraphSnapshot([.. inputs, list, draw],
+        var graph = LiberaFx.Tests.RibbonTestGraphs.Direct(new GraphSnapshot([.. inputs, list, draw],
             [.. inputs.Select((input, index) => new GraphConnectionSnapshot(input.Id, list.Id, $"position{index}")),
-                new GraphConnectionSnapshot(list.Id, draw.Id, TopologyLayer.DrawPort)]);
+                new GraphConnectionSnapshot(list.Id, draw.Id, TopologyLayer.DrawPort)]));
+        var direct = graph.Nodes.Single(node => node.Kind == DirectDrawSchema.Kind) with { Name = "Rope Draw", X = 820, Y = 160 };
+        graph = graph with { Nodes = graph.Nodes.Select(node => node.Id == direct.Id ? direct : node).ToArray() };
         GraphValidator.ValidateDocument(graph);
-        _ = SpawnableGroupPackage.Compile(LiberaFx.Tests.RibbonTestGraphs.Direct(graph));
+        _ = SpawnableGroupPackage.Compile(graph);
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         workspace.InitializeFromSnapshot(graph);
         workspace.EnterLayer(GraphLayer.Effect);
-        workspace.SelectNode(workspace.Nodes.Single(node => node.Id == draw.Id));
+        workspace.SelectNode(workspace.Nodes.Single(node => node.Id == direct.Id));
         Shoot(directory, $"ribbon-point-list-{language}.png", workspace, requireFlow: false);
     }
 
@@ -116,7 +118,7 @@ internal static class RibbonDocumentationCapture
         content.Children.Add(editor);
         Grid.SetColumn(inspector, 1);
         content.Children.Add(inspector);
-        var window = new Window { Title = "LIBERA FX - Ribbon Draw", Width = 1440, Height = 840, Content = content };
+        var window = new Window { Title = "LIBERA FX - Ribbon renderer", Width = 1440, Height = 840, Content = content };
         window.Show();
         try
         {

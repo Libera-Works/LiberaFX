@@ -120,7 +120,7 @@ public:
         // Sprite and model steps draw through engine instancing (LiberaGpuModelRenderer.cpp), not here.
         if (particles && consumer->Selector == 0)
         {
-            // W6-2: Ribbon Draws of these particles, from the points the last step built.
+            // W6-2: Ribbon renderers of these particles, from the points the last step built.
             static const FLiberaGpuFlowStep topologyStep{};
             for (const auto& topology : State->Topologies)
                 if (!topology.Draw.bPublishOnly) // #140: built only for Topology Points, never drawn

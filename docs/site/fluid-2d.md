@@ -71,7 +71,7 @@ Higher grid resolutions use more GPU memory per playing instance (about 144 byte
 
 ## Connect outputs to drawing
 
-In the fluid's **Display** settings, choose a draw in the same scope, its texture input and an output, then bind it. Ordinary **Ribbon Draw** textures use `ColorOutput`. A material can also take `DyeOutput` or `FieldOutput` if it is made to read that data.
+In the fluid's **Display** settings, choose a draw in the same scope, its texture input and an output, then bind it. Ordinary **Ribbon renderer** textures use `ColorOutput`. A material can also take `DyeOutput` or `FieldOutput` if it is made to read that data.
 
 When a draw uses the fluid's color, the fluid's own plane is hidden automatically (set **Output plane** to On to keep it). Hiding the plane does not stop the simulation.
 

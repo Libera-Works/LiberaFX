@@ -16,7 +16,7 @@ inline constexpr std::uint16_t kLbVfxProgram = 1;
 // CPU particle package payload.
 inline constexpr std::uint32_t kLbCpuParticlePackage = 1;
 // CPU particle render configuration JSON ("cpuParticleVersion").
-inline constexpr std::uint32_t kLbCpuParticleRenderConfiguration = 2; // 2: Ribbon renderers in cpuParticles[] (#155)
+inline constexpr std::uint32_t kLbCpuParticleRenderConfiguration = 1;
 // GPU executable payload JSON ({"version":…,"programs":[…]}) carried in LFXP.
 inline constexpr std::uint32_t kLbGpuExecutablePayload = 1;
 // LGPK GPU register packet header.

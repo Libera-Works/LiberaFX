@@ -19,8 +19,8 @@ Status: implemented in Core, the C ABI and the three engines (see Progress at th
 ## Core guarantees the meaning
 
 **ComputeOnly gives the same strips as Parent for the same particles.** Same strips, same order, same points
-(position, width, colour), same splits. Ribbon Draw and every later stage (Width/Tint, the Render Graph, Profile,
-geometry) run on that result unchanged, so a Ribbon Draw looks the same under both settings.
+(position, width, colour), same splits. Ribbon renderer and every later stage (Width/Tint, the Render Graph, Profile,
+geometry) run on that result unchanged, so a Ribbon renderer looks the same under both settings.
 
 How Core keeps that promise:
 
@@ -63,7 +63,7 @@ Limits of "the same":
   of #88.
 - **Topology Points (#103) inside the simulation stay on the CPU.** Point Sets read a topology's strips while the
   CPU particle simulation steps (`LbCpuParticlePointSets.cpp`), where no engine dispatch is possible. The option
-  applies to the topologies the engines draw (Ribbon Draw, through the ribbon adapter).
+  applies to the topologies the engines draw (Ribbon renderer, through the ribbon adapter).
 
 ### Limits where ComputeOnly uses the CPU
 
@@ -93,20 +93,20 @@ The adapter keeps the last reason and counts updates per backend (`libera_ribbon
   the host option
   (`SpawnableHostOptions::topologyBackend`, C `LiberaSpawnableHostOptions::topologyBackend`) when the host is
   created. Changing it applies to hosts created afterwards.
-- **The executor.** Each Ribbon Draw of a CPU particle (or Field) topology gets an executor from its engine when the
+- **The executor.** Each Ribbon renderer of a CPU particle (or Field) topology gets an executor from its engine when the
   host's option is ComputeOnly and the engine can run compute. The executor owns the GPU buffers of that draw
   (Particles, History, Meta, Points, Segments, Counters, PointRows), keeps History and Meta between updates when the
   frame asks (`keepState`), zeroes Counters before the first dispatch, runs the dispatch list
   (`ceil(capacity / 64)` groups each, rule word per dispatch) and reads Counters and the used Points back.
 - **Timing: the same frame, no latency.** The executor waits for its readback inside the update, so the strips of
-  frame N are drawn in frame N, as on the CPU. The cost is a GPU round trip per Ribbon Draw and update; nothing is a
+  frame N are drawn in frame N, as on the CPU. The cost is a GPU round trip per Ribbon renderer and update; nothing is a
   frame late. (A one-frame-late, non-blocking mode would change what is drawn, so it is not offered.)
 - **Thread.** The update and the executor run on the engine's owner thread (game thread / main thread). Unreal
   (`FLiberaGpuTopologyCompute`) enqueues the RDG passes and waits for the render thread; Godot
   (`TopologyCompute`) uses a local RenderingDevice on the main thread (`submit`/`sync`), so the Compatibility
   renderer has none and reports `NO_COMPUTE`; Unity (`LiberaFxTopologyCompute`) dispatches `LiberaGpuTopology.compute`
   and reads back with `ComputeBuffer.GetData`.
-- **Diagnostics.** Unreal and Godot log a warning, Unity a `Debug.LogWarning`, once each time a Ribbon Draw's
+- **Diagnostics.** Unreal and Godot log a warning, Unity a `Debug.LogWarning`, once each time a Ribbon renderer's
   fallback reason changes. Unreal `ULiberaSpawnableComponent::GetTopologyBackendInUse` / `GetTopologyRibbons`, Godot
   `LiberaEffectPlayer.get_topology_ribbons()` and Unity `LiberaFxSpawnableComponent.TopologyBackendInUse` report
   what is used.

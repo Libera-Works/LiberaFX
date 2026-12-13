@@ -40,7 +40,7 @@ internal static class GpuPointSetSourceTests
             chain.GetProperty("primitives").GetInt32() == 64 && draws.Length == 1 && draws[chain.GetProperty("topology").GetInt32()].GetProperty("publishOnly").GetBoolean() &&
             draws[0].GetProperty("rule").GetString() == "chain", "Swarm Lines come from a publish-only chain draw (never drawn).");
         Require(FindProgram(json, "pointSetPublishes", skip: 1) is null, "Copy only reads.");
-        Require(TopologyLayer.ParticleRoute.Decode(graph.Nodes.First()) is null, "The sample has no Ribbon Draw: the topology is built only to publish.");
+        Require(TopologyLayer.ParticleRoute.Decode(graph.Nodes.First()) is null, "The sample has no Ribbon renderer: the topology is built only to publish.");
 
         // GPU sources reject the CPU-only rules.
         Expect(() => SpawnableGroupPackage.Compile(PointSetCompilationTests.Weighted(graph, "Position", "y", .1, .1)), "Point Set Weight runs on the CPU");

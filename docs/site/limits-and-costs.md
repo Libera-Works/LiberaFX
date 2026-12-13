@@ -48,7 +48,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `gpu-work-budget` | temporary limit | 256 MiB per GPU program and per scope |
 | `render-scope-draws` | temporary limit | 128 draws per render scope |
 | `gpu-programs-per-scope` | temporary limit | 16 GPU programs per scope |
-| `gpu-ribbon-draws` | temporary limit | 8 Ribbon Draws per GPU Particle |
+| `gpu-ribbon-draws` | temporary limit | 8 Ribbon renderers per GPU Particle |
 | `post-process-screens` | temporary limit | 16 Post Process Screens per effect |
 | `procedural-resources` | temporary limit | 64 procedural resources per scope |
 | `composite-field-steps` | temporary limit | 8 chained Composites |

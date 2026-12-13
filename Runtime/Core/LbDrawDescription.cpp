@@ -523,8 +523,6 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
             return finish(reader.fail("cpuParticleVersion", "bad version"));
         if (version > formatVersions::kLbCpuParticleRenderConfiguration)
             return finish(reader.fail("cpuParticleVersion", "newer than this runtime", Result::UnsupportedBinary));
-        if (version < formatVersions::kLbCpuParticleRenderConfiguration)
-            return finish(reader.fail("cpuParticleVersion", "older than this runtime: export the effect again"));
         if (root.has("renderView"))
         {
             result.renderView = std::string(root["renderView"].string());

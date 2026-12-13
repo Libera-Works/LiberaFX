@@ -39,7 +39,7 @@ auto config(const std::string& target, const std::string& bounds = "", const std
     if (!target.empty()) ribbon += ",\"target\":" + target;
     if (!bounds.empty()) ribbon += ",\"bounds\":" + bounds;
     ribbon += "}";
-    auto root = std::string("{\"type\":\"render_config\",\"renderView\":\"Minimap\",\"cpuParticleVersion\":2,") +
+    auto root = std::string("{\"type\":\"render_config\",\"renderView\":\"Minimap\",\"cpuParticleVersion\":1,") +
         "\"cpuParticles\":[" + ribbon + "]";
     if (!groups.empty()) root += ",\"sortGroups\":" + groups;
     return root + "}";
@@ -113,8 +113,7 @@ void rules()
     auto error = DescribeError{};
     require(describe("{\"type\":\"render_config\",\"cpuParticleVersion\":3}", description, &error) ==
         Result::UnsupportedBinary);
-    // #155: version 1 (ribbons in nodes[]) is not read; a ribbon in nodes[] is rejected.
-    rejects("{\"type\":\"render_config\",\"cpuParticleVersion\":1}");
+    // #155: a ribbon in nodes[] is rejected (prerelease: no reader for the old place).
     {
         auto moved = config("");
         moved.replace(moved.find("\"cpuParticles\":["), 16, "\"nodes\":[");

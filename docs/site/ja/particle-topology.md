@@ -2,7 +2,7 @@
 title: パーティクル Topology・リボン
 ---
 
-[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [帯・軌跡を作る](ribbon-draw.md)
+[ホーム](index.md) · [CPU パーティクル](cpu-particles.md) · [帯・軌跡を作る](ribbon-renderer.md)
 
 # パーティクル Topology・リボン
 
@@ -10,7 +10,7 @@ title: パーティクル Topology・リボン
 
 **Topology** は点をつないで線にする決まりです。CPU / GPU パーティクルにはそれぞれ **Topology Graph** があり、そのパーティクルの点をトレイル・チェーン・放射でつないで、結果に名前を付けます。パーティクルの **Ribbon** 描画が、その名前で描きます。
 
-つなぎ方を見比べるには、同梱サンプル `CpuTopologyRibbons.lfxproj` を開きます。Chain・Trail・Spatial・Shortest Path・Propagation の 5 つの CPU パーティクルが横に並び、それぞれ World Topology グラフを通して自分の Ribbon Draw で描かれます。
+つなぎ方を見比べるには、同梱サンプル `CpuTopologyRibbons.lfxproj` を開きます。Chain・Trail・Spatial・Shortest Path・Propagation の 5 つの CPU パーティクルが横に並び、それぞれ World Topology グラフを通して自分の リボンレンダラー で描かれます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -29,7 +29,7 @@ title: パーティクル Topology・リボン
 5. Topology の出力に名前（**Topology 名**）を付けます（例：`Wake`）。ノードを選ぶと Inspector で設定を編集できます。
 6. パーティクルの Flow に戻ると、Topology カードに ◆ Wake が出ます。**+ 描画 (Renderer) を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**） を選び、新しいカードを選んでインスペクターの **トポロジー** で **◆ Wake** を選びます。[パーティクルをリボンで描く](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
 
-Effect Graph に単独の [リボン描画](ribbon-draw.md)を置いて（**ノード追加 ▸ Topology ▸ ◆ Wake**）、◆ 名前を描くこともできます。
+Effect Graph に[Direct Ribbon Renderer](ribbon-renderer.md) を持つ Direct Draw を置いて（**ノード追加 ▸ Topology ▸ ◆ Wake** で置けます）、◆ 名前を描くこともできます。
 
 1 つのパーティクルに Topology の出力をいくつも置けます。1 つが 1 つの ◆ 名前です。◆ 名前はファイル全体（すべてのパーティクルの Topology Graph と World Topology グラフ）で共通なので、重複しない名前にします。
 
@@ -71,7 +71,7 @@ Effect Graph に単独の [リボン描画](ribbon-draw.md)を置いて（**ノ�
 CPU パーティクルのトポロジーは、ふだんは CPU で作られます。ゲーム側は、ランタイムの **Topology Backend** 設定で、これを GPU の compute shader に作らせることもできます（エフェクトには含まれない、実行時の設定です）。
 
 * **Parent**（既定）：パーティクルの種類に従います。CPU パーティクルは CPU で、GPU パーティクルは GPU でトポロジーを作ります。
-* **ComputeOnly**：CPU パーティクルのトポロジーも、GPU パーティクルと同じ compute カーネルで作ります。粒は CPU のままで、更新のたびに GPU へ送り、できた線を同じフレームのうちに読み戻します。Ribbon Draw には Parent のときと同じ線が、1 フレームの遅れもなく描かれます。
+* **ComputeOnly**：CPU パーティクルのトポロジーも、GPU パーティクルと同じ compute カーネルで作ります。粒は CPU のままで、更新のたびに GPU へ送り、できた線を同じフレームのうちに読み戻します。リボンレンダラー には Parent のときと同じ線が、1 フレームの遅れもなく描かれます。
 
 GPU パーティクルは、どちらの値でも GPU でトポロジーを作ります。各エンジンでの設定場所は [トポロジーのバックエンド](engine-integration.md#topology-backend) を見てください。
 
@@ -97,8 +97,8 @@ ComputeOnly でも、GPU では同じ線にならない場合は CPU で作り�
 | ソース | 補足 |
 | --- | --- |
 | その **ソース名** を持つ **リボン点リスト** / **リボン点履歴** | すでに線なので、ソースを Topology の出力に直接つなぎます（つなぎ方も除去も入れません）。 |
-| その **ソース名** を持つ CPU / GPU パーティクル | 間につなぎ方が必要です。パーティクルシステムは、その ◆ 名前を描くリボン描画と同じグラフに置きます。 |
-| その名前の [World Field](fields.md) | Field の **入ったものを覚える** をオンにし、間につなぎ方を入れます。リボン描画の隣に CPU パーティクルシステムが必要です（Field は CPU パーティクルと一緒に動くため）。 |
+| その **ソース名** を持つ CPU / GPU パーティクル | 間につなぎ方が必要です。パーティクルシステムは、その ◆ 名前を描くリボンレンダラーと同じグラフに置きます。 |
+| その名前の [World Field](fields.md) | Field の **入ったものを覚える** をオンにし、間につなぎ方を入れます。リボンレンダラーの隣に CPU パーティクルシステムが必要です（Field は CPU パーティクルと一緒に動くため）。 |
 | その名前の [Point Set](point-sets.md) | 間につなぎ方が必要です。Field と Point Set が同じ名前のときは、どちらかの名前を変えます。 |
 
 同梱サンプルの `CpuTopologyRibbons.lfxproj`（パーティクル）、`CpuPointSetFieldTopology.lfxproj`（覚える Field）、`CpuPointSetTopology.lfxproj`（Point Set）で、それぞれのソースを確かめられます。Attribute Graph の **Topology Points** を使うと、◆ トポロジーを Point Set に戻せます。[Point Set](point-sets.md) を参照してください。

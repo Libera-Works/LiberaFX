@@ -14,7 +14,7 @@ namespace LiberaFx.Unity
         private byte reportedDrops;
         private ulong reportedVisibilitySkips;
 
-        /// <summary>#88 (diagnostics and tests): the Ribbon Draws' generated vertices (position, UV, color as floats) and
+        /// <summary>#88 (diagnostics and tests): the Ribbon renderers' generated vertices (position, UV, color as floats) and
         /// where their topologies were built (backend, updates on compute and on the CPU, last fallback reason).</summary>
         internal LiberaFxTopologyStatus TopologyRibbons(List<float> vertices)
         {

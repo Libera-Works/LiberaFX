@@ -31,7 +31,9 @@ internal static class ParticleSamplesTests
             else if (name.StartsWith("Cpu", StringComparison.Ordinal) && name != "CpuMetaball")
             {
                 using var render = JsonDocument.Parse(package.RootRenderConfiguration);
-                var cpuDraw = render.RootElement.GetProperty("cpuParticles")[0];
+                // #155: a sample's Direct Ribbon Renderer shares cpuParticles[]; the glow sprite is the first other entry.
+                var cpuDraw = render.RootElement.GetProperty("cpuParticles").EnumerateArray().First(draw =>
+                    !(draw.TryGetProperty("kind", out var kind) && kind.GetString() == "ribbon"));
                 if (cpuDraw.GetProperty("material").GetString() != "builtin:procedural-material" ||
                     cpuDraw.GetProperty("proceduralMaterial").GetGuid() == Guid.Empty)
                     throw new InvalidOperationException(name + " requires its procedural glow material.");

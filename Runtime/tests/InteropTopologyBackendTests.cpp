@@ -1,5 +1,5 @@
 // #88 Topology backend through the C ABI (docs/design/topology-backend.md): a package's CPU particle topologies drawn
-// by Ribbon Draws give the same geometry with a ComputeOnly host (the emulated GPU topology kernels as the engine's
+// by Ribbon renderers give the same geometry with a ComputeOnly host (the emulated GPU topology kernels as the engine's
 // executor) as with a Parent host; ComputeOnly without an executor builds on the CPU and says so.
 #include "liberafx/LbInteropAdapters.h"
 #include "liberafx/LbInteropCustomNodes.h"

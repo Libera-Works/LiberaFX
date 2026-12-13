@@ -38,7 +38,7 @@ using MatrixRows = std::array<Id, 4>;
 
 inline constexpr std::uint32_t kLbMaxScopeContainers = 16;     // GPU containers (programs and fluids) per scope
 inline constexpr std::uint32_t kLbMaxResources = 4;            // resource slots per program (kLbGpuMaxFlowResources)
-inline constexpr std::uint32_t kLbMaxTopologyDraws = 8;        // Ribbon Draws of one program's particles
+inline constexpr std::uint32_t kLbMaxTopologyDraws = 8;        // Ribbon renderers of one program's particles
 inline constexpr std::uint32_t kLbMaxParticleFields = 256;
 inline constexpr std::uint32_t kLbMaxPointSetPublishes = 8; // #140 Point Sets a program publishes
 inline constexpr std::uint32_t kLbNoTopologyDraw = 0xffffffffu;
@@ -159,7 +159,7 @@ struct CustomTopology final {
     std::vector<std::array<float, 4>> inputs;
 };
 
-// A Ribbon Draw of the program's particles, built on the GPU.
+// A Ribbon renderer of the program's particles, built on the GPU.
 struct TopologyDraw final {
     Id nodeId{};
     TopologyRule rule = TopologyRule::Chain;
@@ -177,7 +177,7 @@ struct TopologyDraw final {
     bool publishOnly = false;
     std::string texture; // "builtin:white" or an engine texture identity
     std::optional<CustomTopology> custom;     // rule Custom
-    std::optional<RenderProgram> renderGraph; // the Ribbon Draw's own Render Graph; absent = the default graph
+    std::optional<RenderProgram> renderGraph; // the Ribbon renderer's own Render Graph; absent = the default graph
     std::optional<MatrixRows> drawMatrix;     // its own Draw Matrix rows, on top of the system's
     draw::Target target;
     std::optional<draw::Bounds> bounds;
@@ -282,7 +282,7 @@ struct GeneratedDrawBinding final {
     std::int32_t slot = 0, association = 2, index = -1;
     std::string name;
     GeneratedOutput output = GeneratedOutput::Color;
-    bool mainTexture = false; // a Ribbon Draw's main texture (ColorOutput)
+    bool mainTexture = false; // a Ribbon renderer's main texture (ColorOutput)
 };
 
 enum class ProducerKind : std::uint32_t { Fluid2D = 0, Fluid3D = 1 };

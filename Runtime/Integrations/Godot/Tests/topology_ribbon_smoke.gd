@@ -1,12 +1,12 @@
 extends SceneTree
 
-# CPU Topology ribbons (#82 W8-2): Ribbon Draw of particles (W3-2) and of what a Field captured
+# CPU Topology ribbons (#82 W8-2): Ribbon renderer of particles (W3-2) and of what a Field captured
 # (W4) in Godot. Same expectations as Unreal's Libera.Runtime.TopologyRibbon and AkiraField:
 # the CPU fountain alone draws no ribbon; its Trail and Chain do; the AkiraField tethers draw
 # what the core swallowed. Fixtures: dotnet run --project Tests -- --topology-fixtures <dir>;
 # copy plain/trail/chain/akira/akira-plain/spatial/shortest-path/propagation/sequential/merged/chain-placed/
 # point-set-topology/point-set-topology-plain .lfxp next to this script.
-# chain-placed (#92): the Chain of a fountain placed by its Draw Matrix and lifted by the Ribbon Draw's own.
+# chain-placed (#92): the Chain of a fountain placed by its Draw Matrix and lifted by the Ribbon renderer's own.
 
 
 func _initialize() -> void:
@@ -27,7 +27,7 @@ func run() -> void:
 	camera.position = Vector3(0, 1, 10)
 	camera.make_current()
 	# 5.. topology-ops-restore T1: the restored rules and a Merge (Spatial + Chain, filtered).
-	# 11, 12 (#103): a Point Set topology (sphere points joined by Spatial), without and with its Ribbon Draw.
+	# 11, 12 (#103): a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.
 	var names := ["plain", "trail", "chain", "akira-plain", "akira", "spatial", "shortest-path", "propagation", "sequential", "merged", "chain-placed",
 			"point-set-topology-plain", "point-set-topology"]
 	var players: Array = []
@@ -56,7 +56,7 @@ func run() -> void:
 		if not check(stats.get("cpu_particle_active_records", 0) > 2, names[i] + " has live particles"):
 			return
 		vertices.append(stats.get("ribbon_vertices", 0))
-	if not check(vertices[0] == 0 and vertices[3] == 0, "Effects without Ribbon Draw draw no ribbon"):
+	if not check(vertices[0] == 0 and vertices[3] == 0, "Effects without Ribbon renderer draw no ribbon"):
 		return
 	if not check(vertices[1] > 0, "The Trail ribbon draws geometry"):
 		return
@@ -76,7 +76,7 @@ func run() -> void:
 	for player in players:
 		player.stop()
 		player.free()
-	print("PASS: Godot draws particle and Field topologies with Ribbon Draw")
+	print("PASS: Godot draws particle and Field topologies with Ribbon renderer")
 	quit(0)
 
 

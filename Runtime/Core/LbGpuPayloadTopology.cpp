@@ -1,4 +1,4 @@
-// #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): a program's topology draws (GPU Ribbon Draws with their Custom
+// #139 GPU payloads (liberafx/gpu/LbGpuPayload.h): a program's topology draws (GPU Ribbon Renderers with their Custom
 // Topology and Ribbon Render Graph packets), World Field source and Particle Field rows.
 #include "LbGpuPayloadDetail.h"
 #include "liberafx/LbGpuPointSetSource.h"

@@ -790,7 +790,7 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
         resourceOwner.material->set_shader_parameter("draw_matrix", placedDraw);
         resourceOwner.material->set_shader_parameter("draw_is_world", true);
     }
-    // #92: topologies are built in effect world (each Ribbon Draw's own Draw Matrix x this system's)
+    // #92: topologies are built in effect world (each Ribbon renderer's own Draw Matrix x this system's)
     // and drawn under the coordinate basis only.
     for (auto index = std::size_t{}; index < resourceOwner.topologies.size() && index < emitter.topologyDraws.size(); ++index)
     {

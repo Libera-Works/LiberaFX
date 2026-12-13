@@ -1,7 +1,7 @@
 // GPU particles as Topology sources in Godot (#82 W8-4), as Unreal's LiberaGpuTopology and Unity's
-// LiberaGpuTopology: the program's Ribbon Draws of its particles (GpuProgramDelivery.topologyDraws).
+// LiberaGpuTopology: the program's Ribbon renderers of its particles (GpuProgramDelivery.topologyDraws).
 // After each simulation step the generated GpuTopology kernels (Trail, Neighbors, Seed, Relax,
-// Build, Args) build the strips' points and segments on the GPU; a Ribbon Draw with its own Render
+// Build, Args) build the strips' points and segments on the GPU; a Ribbon renderer with its own Render
 // Graph (#128) then runs GpuTopologyRender (Evaluate, Frame) on the built points before Args;
 // GpuTopologyPublish copies them into an RGBA32F image
 // that a spatial material (the shared GpuTopologyStrip math) draws. The CPU reads nothing back.
@@ -57,11 +57,11 @@ struct GpuTopologyDraw {
     std::uint32_t customStride = 0, customLinkTo = 0, customWidth = 0, customColor = 0, customRegisters = 0;
     bool customWrap = false;
     std::vector<std::array<float, 4>> customInputs;
-    // #128: the Ribbon Draw's own Render Graph (renderGraph, a Render-stage packet with the Ribbon row: position 0-2,
+    // #128: the Ribbon renderer's own Render Graph (renderGraph, a Render-stage packet with the Ribbon row: position 0-2,
     // size 3-4, color 5-8, normal 9-11) evaluated per built point by GpuTopologyRender; empty = the default graph.
     godot::PackedByteArray renderPacket;
     std::uint32_t renderRegisters = 0;
-    // #92: the Ribbon Draw's own Draw Matrix rows (FloatX4 values in the program's scope) when connected;
+    // #92: the Ribbon renderer's own Draw Matrix rows (FloatX4 values in the program's scope) when connected;
     // it applies on top of the system's Draw Matrix.
     std::array<std::array<std::uint8_t, 16>, 4> drawRows{};
     bool hasDrawRows = false;
@@ -110,7 +110,7 @@ struct GpuTopologyResources {
     // per metre, since the shader widens the strip after topology_sim_to_host (#162).
     float widthScale = 2.0f;
     bool reset = true;
-    // #92: rows 0..2 of simulation space -> effect world (the Ribbon Draw's Draw Matrix x the system's),
+    // #92: rows 0..2 of simulation space -> effect world (the Ribbon renderer's Draw Matrix x the system's),
     // uploaded to the PointRows buffer (binding 6) before each build; topologies live in effect world.
     godot::RID pointRows;
     std::array<float, 12> pointsToEffect{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};

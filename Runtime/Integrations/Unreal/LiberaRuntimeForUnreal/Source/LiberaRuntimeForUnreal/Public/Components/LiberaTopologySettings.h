@@ -31,7 +31,7 @@ class LIBERARUNTIMEFORUNREAL_API ULiberaTopologySettings final : public UDevelop
     GENERATED_BODY()
 
 public:
-    /** Where CPU particle topologies (Ribbon Draws of CPU particles and Fields) are built. */
+    /** Where CPU particle topologies (Ribbon renderers of CPU particles and Fields) are built. */
     UPROPERTY(Config, EditAnywhere, Category = "Topology")
     ELiberaTopologyBackend TopologyBackend = ELiberaTopologyBackend::Parent;
 };

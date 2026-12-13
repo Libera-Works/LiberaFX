@@ -1,19 +1,19 @@
 ---
-title: Ribbon Draw
+title: Ribbon renderer
 ---
 
 [Home](index.md) · [Editor reference](editor-reference.md)
 
-# Ribbon Draw
+# Ribbon renderer
 
 > **Audience:** Effect Artists & Designers — draw ropes, beams, sword arcs, and trails from point lists, histories, or topologies.
 
-**Ribbon Draw** turns an ordered line of points into a textured ribbon: a rope, a beam, a sword arc or a trail. It gets its points in one of two ways:
+A **Ribbon renderer** turns an ordered line of points into a textured ribbon: a rope, a beam, a sword arc or a trail. It is a renderer card, like Sprite and Model, in one of three places:
 
-* **Wire** a **Ribbon Point List** (points you place) or a **Ribbon Point History** (the path of a moving point) into its **Points** input.
-* **Pick a ◆ topology** in its **Topology** setting, for example a particle Trail built in a [Topology Graph](particle-topology.md).
+* **CPU Ribbon Renderer** in a CPU particle and **GPU Ribbon Renderer** in a GPU particle: they draw a ◆ topology, for example the particle's Trail built in its [Topology Graph](particle-topology.md); see [CPU particles](cpu-particles.md#draw-particles-as-a-ribbon).
+* **Direct Ribbon Renderer** in a [Direct Draw](direct-draw.md): it draws the **Ribbon Point List** (points you place) or **Ribbon Point History** (the path of a moving point) wired to the Direct Draw's **Points** pin for the card, or a ◆ topology picked in its **Topology** setting. **Add Node ▸ Topology ▸ ◆ name** adds a Direct Draw whose Direct Ribbon Renderer draws that topology.
 
-To draw a particle system as a ribbon, add a **CPU / GPU Ribbon Renderer** to the particle instead; see [CPU particles](cpu-particles.md#draw-particles-as-a-ribbon). A **Direct Draw** can also have a **Direct Ribbon Renderer** card: it draws the point list wired to the Direct Draw's Points pin, and its Render Graph places each point. A CPU Ribbon Renderer has a Render Graph too: it runs for each strip point and can change its position, width and color or twist the ribbon with a Normal ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). To face the camera, a target point or lie along the ground while following the path, use the **Orientation** presets or a **Ribbon Facing** node in that Render Graph; a connected Normal always wins over Camera facing / Fixed up below ([Ribbon orientation](render-graph.md#ribbon-orientation)). All three cards use the settings below.
+Every card has a Render Graph: it runs for each strip point and can change its position, width and color or twist the ribbon with a Normal ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). To face the camera, a target point or lie along the ground while following the path, use the **Orientation** presets or a **Ribbon Facing** node in that Render Graph; a connected Normal always wins over Camera facing / Fixed up below ([Ribbon orientation](render-graph.md#ribbon-orientation)). All three cards use the settings below.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -27,13 +27,13 @@ To draw a particle system as a ribbon, add a **CPU / GPU Ribbon Renderer** to th
 
 A rope with both ends fixed and a moving middle is a typical example:
 
-1. Add **Ribbon Point List** and **Ribbon Draw**.
+1. Add **Ribbon Point List** and a **Direct Draw**, and give the Direct Draw a **Direct Ribbon Renderer** card (+ Add Renderer).
 2. Use **+** / **-** on the Point List to set the number of **Position** pins (2–64).
 3. Connect a position to each pin. Keep the first and last fixed and animate the ones in between.
-4. Connect the Point List's output to the Draw's **Points**. Leave **Topology** at **(none)**.
-5. Set a **Texture**, or connect a **Procedural Material** to the Draw's **Procedural Material** input.
+4. Connect the Point List's output to the Direct Draw's **Points** pin for the card. Leave the card's **Topology** at **(none)**.
+5. Set the card's **Texture**, or connect a **Procedural Material** to the Direct Draw's Material pin for the card.
 
-[![A rope: three positions into a Ribbon Point List, wired into a Ribbon Draw](images/editor/ribbon-point-list-en.png)](images/editor/ribbon-point-list-en.png)
+[![A rope: three positions into a Ribbon Point List, wired into a Direct Draw's Direct Ribbon Renderer](images/editor/ribbon-point-list-en.png)](images/editor/ribbon-point-list-en.png)
 
 An unconnected Position pin uses its default: `[0,0,0]`, `[1,0,0]`, then `[index,0,0]`, with width 1 and white.
 
@@ -41,7 +41,7 @@ Give the Point List a **Source name** to use it in the World Topology graph inst
 
 ## Draw the path of a moving point
 
-1. Add **Ribbon Point History** and **Ribbon Draw**, and wire History into **Points**.
+1. Add **Ribbon Point History** and a **Direct Draw** with a **Direct Ribbon Renderer**, and wire History into the Direct Draw's **Points** pin for the card.
 2. Connect an animated position to History's **Position**. You can also connect **Width** and **Color**.
 3. Set **Capacity** (how many samples to keep, 2–4096, default 64) and **Maximum age (seconds)** (how long each sample lives, default 1).
 
@@ -49,7 +49,7 @@ The trail appears once the point has been in at least two different places. It i
 
 ## Draw a ◆ topology
 
-Pick a name under **Topology** in the Inspector, or add one directly with **Add Node ▸ Topology ▸ ◆ name**. The list shows every ◆ topology in the file: particle topologies and those built in the World Topology graph. While a topology is picked, the **Points** input is hidden; choose **(none)** to wire points again. A Draw cannot have both a topology and a Points wire.
+Select the card and pick a name under **Topology** in the Inspector, or add a Direct Draw that draws it with **Add Node ▸ Topology ▸ ◆ name**. The list shows every ◆ topology in the file: particle topologies and those built in the World Topology graph. While a topology is picked, the Direct Draw's **Points** pin for the card is hidden; choose **(none)** to wire points again. A card cannot have both a topology and a Points wire. A CPU or GPU Ribbon Renderer without a topology draws nothing.
 
 Each point's width and color come from the topology (for particles, from their size and color); **Width multiplier** and **Tint** multiply them.
 
@@ -58,9 +58,9 @@ Each point's width and color come from the topology (for particles, from their s
 | Setting | Default | Meaning |
 |---|---|---|
 | Topology | (none) | A ◆ topology to draw instead of the Points wire. |
-| Texture | empty | The ribbon's texture. You can connect a Procedural Material instead. With neither, the build stops with "Ribbon Draw requires a texture" (GPU particle ribbons use white). |
-| Width multiplier | 1 | Multiplies every point's width. Can also be wired. |
-| Tint | `[1,1,1,1]` | Multiplies every point's color (RGBA). Can also be wired. |
+| Texture | empty | The ribbon's texture. You can connect a Procedural Material instead. With neither, the build stops with "Ribbon renderer requires a texture" (GPU particle ribbons use white). |
+| Width multiplier | 1 | Multiplies every point's width. On a Direct Ribbon Renderer it can also be wired to the Direct Draw's pin for the card. |
+| Tint | `[1,1,1,1]` | Multiplies every point's color (RGBA). On a Direct Ribbon Renderer it can also be wired. |
 | Camera facing | on | The ribbon turns to face the camera. Turn it off to use **Fixed up**. |
 | Cross ribbon (2 planes) | off | Adds a second plane at right angles, so the ribbon looks solid from the side. |
 | Fixed up | `[0,1,0]` | The direction the ribbon's width follows when Camera facing is off. |
@@ -70,15 +70,15 @@ Each point's width and color come from the topology (for particles, from their s
 | Head ratio / Tail ratio | 0.25 / 0.25 | 3-Slice (Ratio): the head and the tail as a fraction of the ribbon's length (0–1 each, 1 or less together). |
 | Head U end (3-Slice) | 0.25 | 3-Slice: the head uses the texture from U 0 to this value. |
 | Tail U width (3-Slice) | 0.25 | 3-Slice: the tail uses the last part of the texture, from U 1 − this value to 1. Head U end and Tail U width add up to 1 or less. |
-| Additive (GPU particles) | off | Blends a GPU particle's ribbon additively. |
+| Additive | off | GPU Ribbon Renderer only: blends the ribbon additively. |
 
 Width is the full width, in the same units as the positions. Colors are linear RGBA.
 
-The **Draw Matrix** input places a ribbon wired to a Point List or History (its points are in the matrix's space), moves a ◆ topology ribbon on top of its particle system's own Draw Matrix, and is the context of a Direct Ribbon Renderer's Render Graph. Unconnected, it is the world origin; see [Place the effect in the world](authoring.md#world-placement).
+A Direct Ribbon Renderer uses the Direct Draw's **Draw Matrix**: it places a ribbon wired to a Point List or History (its points are in the matrix's space), moves a ◆ topology ribbon on top of its particle system's own Draw Matrix, and is the context of the card's Render Graph. Unconnected, it is the world origin; see [Place the effect in the world](authoring.md#world-placement).
 
 ## Ribbons of GPU particles
 
-A GPU particle's ribbon is built and drawn by the GPU program with a fixed shader: a texture (white when empty) blended as alpha, or additively with **Additive (GPU particles)**. Width multiplier and Tint are constants there: do not wire them, and do not connect a Procedural Material or set an engine material. The build reports these cases. Its Render Graph (for example an **Orientation** preset or **Ribbon Facing**) runs on the GPU for each strip point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)).
+A GPU particle's ribbon is built and drawn by the GPU program with a fixed shader: a texture (white when empty) blended as alpha, or additively with **Additive** (GPU Ribbon Renderer). Width multiplier and Tint are constants there: do not wire them (a Direct Ribbon Renderer that draws a GPU particle topology), and do not connect a Procedural Material or set an engine material. The build reports these cases. Its Render Graph (for example an **Orientation** preset or **Ribbon Facing**) runs on the GPU for each strip point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)).
 
 ## UV modes
 

@@ -136,7 +136,7 @@ checked in all three engines.
   by the centre of a draw's bounds, so a sorted draw's bounds are a box around
   the owner that contains the renderer's bounds (Unity shifts it 1 mm per
   stack place toward each camera): culling stays correct but is looser when
-  particles move far from the owner. In Unreal a Ribbon Draw of GPU particles
+  particles move far from the owner. In Unreal a Ribbon renderer of GPU particles
   draws after the scene's translucency, outside the order.
 * **Point Texture with an engine texture:** each engine sends the image's
   rows in the order its own UVs use (Unreal and Godot: top row at v = 0;

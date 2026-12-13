@@ -12,11 +12,11 @@ title: 標準ノード図鑑
 
 追加された10種類の演算と使用例は[スカラー演算の使い方](scalar-math-nodes.md)を参照してください。更新後のランタイム・SDK が必要です。
 
-[CPU パーティクル](cpu-particles.md)と[Ribbon Draw](ribbon-draw.md)には、専用の制作手順と対応範囲の説明があります。
+[CPU パーティクル](cpu-particles.md)と[リボンレンダラー](ribbon-renderer.md)には、専用の制作手順と対応範囲の説明があります。
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 374 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 375 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -50,7 +50,7 @@ title: 標準ノード図鑑
   - [インスタンス別ゲームI/O (4)](#family-6)
   - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
-  - [描画 (8)](#family-14)
+  - [描画 (9)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (12)](#family-group-emitters)
   - [CPU パーティクル (61)](#family-group-cpu-particles)
@@ -2636,6 +2636,32 @@ title: 標準ノード図鑑
 - **出力:** なし
 - **使える場所:** パーティクル直下
 
+<span id="node-cpuparticleribbonrenderer"></span>
+#### CPU Ribbon Renderer
+
+`CpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・UV を調整でき、各点の位置は Render Graph で決まります。見た目はマテリアルで決まります。
+
+- **入力:** 点 `points`: `RibbonPoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
+- **出力:** 定義上の既定ピン: `RenderInstance`
+- **使える場所:** パーティクル直下
+- **設定と既定値:**
+  - トポロジー `topology` (`string`): `""`
+  - テクスチャ `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
+  - 幅の倍率 `width` (`float`): `1`
+  - 乗算色 `tint` (`vector4`): `[1, 1, 1, 1]`
+  - カメラ向き `cameraFacing` (`bool`): `true`
+  - クロスリボン（2面） `crossRibbon` (`bool`): `false`
+  - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
+  - UV モード `uvMode` (`RibbonUvMode`): 引き伸ばし (0) — 選択肢: 引き伸ばし / タイル / 3 スライス (長さ) / 3 スライス (比率)
+  - 繰り返し長 `repeatLength` (`float`): `1`
+  - 先端の長さ `headLength` (`float`): `1`
+  - 末端の長さ `tailLength` (`float`): `1`
+  - 先端の比率 (0-1) `headRatio` (`float`): `0.25`
+  - 末端の比率 (0-1) `tailRatio` (`float`): `0.25`
+  - 先端の U 終端 (3 スライス) `headU` (`float`): `0.25`
+  - 末端の U 幅 (3 スライス) `tailU` (`float`): `0.25`
+
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
 
@@ -2694,14 +2720,14 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Texture `assetPath` (`string`): `""`
 
-<span id="node-ribbondraw"></span>
-#### リボン描画
+<span id="node-gpuparticleribbonrenderer"></span>
+#### GPU Ribbon Renderer
 
-`RibbonDraw` — 接続された点リスト・位置履歴、または名前付きの Topology（◆ 名前）から、幅・色・向き・シングル/クロス・UV を調整できる帯を描画します。見た目はマテリアルで決まります。
+`GpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・UV を調整でき、各点の位置は Render Graph で決まります。見た目はマテリアルで決まります。
 
 - **入力:** 点 `points`: `RibbonPoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
-- **使える場所:** Effect Graph、Spawnable Group、パーティクル直下
+- **使える場所:** パーティクル直下
 - **設定と既定値:**
   - トポロジー `topology` (`string`): `""`
   - テクスチャ `assetPath` (`string`): `""`
@@ -2719,7 +2745,7 @@ title: 標準ノード図鑑
   - 末端の比率 (0-1) `tailRatio` (`float`): `0.25`
   - 先端の U 終端 (3 スライス) `headU` (`float`): `0.25`
   - 末端の U 幅 (3 スライス) `tailU` (`float`): `0.25`
-  - 加算（GPU パーティクル） `additive` (`bool`): `false`
+  - 加算 `additive` (`bool`): `false`
 
 <span id="family-group-ribbon"></span>
 ### リボン
@@ -2727,7 +2753,7 @@ title: 標準ノード図鑑
 <span id="node-ribbonpointhistory"></span>
 #### リボン点履歴
 
-`RibbonPointHistory` — 位置・幅・色を時間ごとに記録し、点数と保持時間を制限した軌跡をリボン描画に渡します。
+`RibbonPointHistory` — 位置・幅・色を時間ごとに記録し、点数と保持時間を制限した軌跡を Direct Ribbon Renderer や名前付きの Topology に渡します。
 
 - **入力:** 位置 `position`: `FloatX3`, 幅 `width`: `Float`, 色 `color`: `FloatX4`
 - **出力:** 定義上の既定ピン: `RibbonPoints`
@@ -2743,7 +2769,7 @@ title: 標準ノード図鑑
 <span id="node-ribbonpointlist"></span>
 #### リボン点リスト
 
-`RibbonPointList` — 位置の順序付きリストをリボン描画に渡します。ノード上またはインスペクターで Position ピン（2〜64）を増減して動的に接続できます。
+`RibbonPointList` — 位置の順序付きリストを Direct Ribbon Renderer（Direct Draw の Points ピンにつなぐ）や名前付きの Topology に渡します。ノード上またはインスペクターで Position ピン（2〜64）を増減して動的に接続できます。
 
 - **入力:** Position 0–63 `position0..63`: `FloatX3`（動的 2〜64、既定 2）
 - **出力:** 定義上の既定ピン: `RibbonPoints`
@@ -4336,7 +4362,7 @@ title: 標準ノード図鑑
 <span id="node-renderribbonfacing"></span>
 #### Ribbon Facing（リボンの向き）
 
-`RenderRibbonFacing` — リボンの各点の面の法線を作り、Ribbon の Render Output の Normal につなぎます。帯の接線（Tangent）は保ったまま、面をカメラ（描画中のビューの位置。平行投影では -Forward）、対象の位置（Target）、固定の軸（Axis）の方へ向けます。方向は、接線に直交する面に写してから使います。Axis を (0, 1, 0) にすると、リボンは地面に沿って平らになります。Twist（ラジアン）で、法線を接線のまわりに回せます。方向が接線と平行な点では、ひとつ前の点の幅の向きを引き継ぎます。方向が 0 のときは、Ribbon Draw 自身の向きになります。Width Direction は Tangent × Normal です。使えるのは Ribbon の Render Graph（CPU のリボン）だけです。Position と Tangent をつながないときは、リボンの点の値を読みます。
+`RenderRibbonFacing` — リボンの各点の面の法線を作り、Ribbon の Render Output の Normal につなぎます。帯の接線（Tangent）は保ったまま、面をカメラ（描画中のビューの位置。平行投影では -Forward）、対象の位置（Target）、固定の軸（Axis）の方へ向けます。方向は、接線に直交する面に写してから使います。Axis を (0, 1, 0) にすると、リボンは地面に沿って平らになります。Twist（ラジアン）で、法線を接線のまわりに回せます。方向が接線と平行な点では、ひとつ前の点の幅の向きを引き継ぎます。方向が 0 のときは、Ribbon のレンダラー自身の向きになります。Width Direction は Tangent × Normal です。使えるのは Ribbon のレンダラーの Render Graph だけです。Position と Tangent をつながないときは、リボンの点の値を読みます。
 
 - **入力:** 位置 `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Target `target`: `FloatX3`, Axis `axis`: `FloatX3`, Twist `twist`: `Float`
 - **出力:** Normal `normal`: `FloatX3`, Width Direction（幅の向き） `side`: `FloatX3`
@@ -4420,7 +4446,7 @@ title: 標準ノード図鑑
 <span id="node-topologyoutput"></span>
 #### Topology の出力
 
-`TopologyOutput` — Topology に名前を付けます。Effect Graph の Ribbon Draw でこの名前を選ぶと描かれます（ノード追加 ▸ Topology ▸ ◆ 名前）。例: ソース「Sword」→ Topology の出力「Trail」。
+`TopologyOutput` — Topology に名前を付けます。Ribbon のレンダラーでこの名前を選ぶと描かれます（Effect Graph では、ノード追加 ▸ Topology ▸ ◆ 名前 で Direct Ribbon Renderer を持つ Direct Draw を追加します）。例: ソース「Sword」→ Topology の出力「Trail」。
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `TopologyOutput`

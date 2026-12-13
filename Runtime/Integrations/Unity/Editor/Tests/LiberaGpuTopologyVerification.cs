@@ -78,7 +78,7 @@ namespace LiberaFx.Unity.Editor
             {
                 var report = "";
                 // #92: mean built point (effect world) per fixture: gpu-chain-placed is gpu-chain drawn at
-                // (1000, 0, 0) by the system's Draw Matrix and lifted (0, 0, 500) by the Ribbon Draw's own.
+                // (1000, 0, 0) by the system's Draw Matrix and lifted (0, 0, 500) by the Ribbon renderer's own.
                 var means = new Vector3[effects.Length];
                 for (var i = 0; i < effects.Length; ++i)
                 {
@@ -110,7 +110,7 @@ namespace LiberaFx.Unity.Editor
                     var offset = means[placed] - means[chain];
                     report += $"gpu-chain-placed - gpu-chain mean point: {offset}\n";
                     Require(Math.Abs(offset.x - 1000) < 100 && Math.Abs(offset.y) < 100 && Math.Abs(offset.z - 500) < 100,
-                        "The placed GPU Chain is built in effect world (system Draw Matrix x Ribbon Draw Matrix): " + report);
+                        "The placed GPU Chain is built in effect world (system Draw Matrix x Ribbon renderer Matrix): " + report);
                 }
                 File.WriteAllText(ResultPath, report + "PASS: Unity builds every GPU topology rule like Unreal\n");
                 Finish(null);

@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    // GPU particles as Topology sources (#82 W6-2 / W8-4), as Unreal's LiberaGpuTopology: one Ribbon Draw of the
+    // GPU particles as Topology sources (#82 W6-2 / W8-4), as Unreal's LiberaGpuTopology: one Ribbon renderer of the
     // program's particles (GpuProgramDelivery.TopologyDraws), read and checked by Core (libera_gpu_payload_topology).
     internal sealed class LiberaGpuTopologyDrawPayload
     {
@@ -23,12 +23,12 @@ namespace LiberaFx.Unity
         public float radius, maxDistance, blendWeight, filterLength;
         // Custom Topology (rule 7): the rule graph (CustomTopologyCompilation.GpuProgram).
         public LiberaGpuTopologyCustomPayload custom;
-        // #92: the Ribbon Draw's own Draw Matrix rows (FloatX4 values in the program's scope) when connected; it
+        // #92: the Ribbon renderer's own Draw Matrix rows (FloatX4 values in the program's scope) when connected; it
         // applies on top of the system's Draw Matrix. Null: identity.
         internal byte[][] DrawRowBytes;
         // #130 / #133: its target, draw order and bounds.
         internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
-        // #128: the Ribbon Draw's own Render Graph (stride 12) when it is not the default; null: nothing to evaluate.
+        // #128: the Ribbon renderer's own Render Graph (stride 12) when it is not the default; null: nothing to evaluate.
         internal uint[] RenderWords;
         internal uint RenderRegisters;
 
@@ -96,7 +96,7 @@ namespace LiberaFx.Unity
         readonly ComputeShader customShader;
         readonly int rankKernel = -1, evaluateKernel = -1, customBuildKernel = -1;
         GraphicsBuffer instructions, registers, ranks, outputs;
-        // #128: the Ribbon Draw's Render Graph pass (null for the default graph).
+        // #128: the Ribbon renderer's Render Graph pass (null for the default graph).
         readonly LiberaGpuTopologyRenderPass renderPass;
         uint[] zeroCounters;
         readonly Material material;
@@ -104,13 +104,13 @@ namespace LiberaFx.Unity
         GraphicsBuffer history, meta, points, segments, counters, args, pointRows;
         readonly Vector4[] pointRowValues = new Vector4[3];
         int capacity;
-        // #92: the Ribbon Draw's own Draw Matrix (effect space; identity unconnected) and, per build,
+        // #92: the Ribbon renderer's own Draw Matrix (effect space; identity unconnected) and, per build,
         // simulation space -> effect world (OwnDraw x the system's Draw Matrix). Topologies live in effect world.
         internal Matrix4x4 OwnDraw = Matrix4x4.identity;
         internal Matrix4x4 PointsToEffect { get; private set; } = Matrix4x4.identity;
         bool built;
 
-        // Draw order and bounds of this Ribbon Draw (#130, #133) and the material it draws with.
+        // Draw order and bounds of this Ribbon renderer (#130, #133) and the material it draws with.
         internal LiberaFxDrawSort Sort => draw.sort ?? LiberaFxDrawSort.None;
         internal Material Material => material;
 
@@ -153,7 +153,7 @@ namespace LiberaFx.Unity
         internal uint SegmentCapacity => segments == null ? 0u : (uint)segments.count;
 
         /// <summary>
-        /// Records Trail / Neighbors / Seed / Relax (by rule), Build, the Ribbon Draw's Render Graph (#128) and Args after
+        /// Records Trail / Neighbors / Seed / Relax (by rule), Build, the Ribbon renderer's Render Graph (#128) and Args after
         /// the interpreter wrote particles this step. camera, effectToWorld and qualityTier (tier + 1) are the Render
         /// Graph's view and tier, as the sprite Render Graph takes them.
         /// </summary>

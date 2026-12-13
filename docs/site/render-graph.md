@@ -95,7 +95,7 @@ pins; on GPU, Rotation is built in and Orientation is a Float4 attribute named
 ## Orientation presets
 
 Select a renderer (a renderer card in a particle's Flow, a Direct Draw card, a
-Ribbon Draw) and the Inspector shows an **Orientation** card. Its buttons rewire
+Ribbon Renderer card) and the Inspector shows an **Orientation** card. Its buttons rewire
 the renderer's orientation pins of Render Output with ordinary nodes; the other
 pins and nodes stay as they are, nodes that fed only the replaced pins are
 removed, and the change is one undo step. Nothing is hidden: open the Render
@@ -111,7 +111,7 @@ Graph to see and edit what the preset built.
 | Ribbon (CPU) | **Face Camera** | `Ribbon Facing (Camera) → Normal` |
 | | **Face Target** | `Ribbon Facing (Target position, (0, 1, 0)) → Normal` |
 | | **Along Ground** | `Ribbon Facing (Fixed axis (0, 1, 0)) → Normal`: the ribbon lies flat along the ground |
-| | **Ribbon Draw facing** | Normal unconnected: every point uses the Ribbon Draw's **Camera facing** / **Fixed up** |
+| | **Ribbon renderer facing** | Normal unconnected: every point uses the Ribbon renderer's **Camera facing** / **Fixed up** |
 
 Target positions are in world effect space (they do not move with the owner);
 edit the Facing / Ribbon Facing node or wire a value into its Target pin.
@@ -121,7 +121,7 @@ pin, the nodes connected upstream (or "not connected" and the pin's default),
 the Render Particle, Render View and Render Context values they read, and for a
 ribbon what points without a Normal fall back to. A connected pin always wins:
 a renderer never replaces a connected Facing, Right / Up, model axis or ribbon
-Normal with its own camera facing. The renderer's own facing (the Ribbon Draw's
+Normal with its own camera facing. The renderer's own facing (the Ribbon renderer's
 **Camera facing** and **Fixed up**) applies only where the Normal is zero or not
 connected. MCP: `libera_render_graph_orientation` reads the same summary and
 `libera_render_graph_preset` applies a preset.
@@ -246,12 +246,12 @@ Fragile cases and what happens:
   of its own and keeps the previous point's, so the ribbon does not snap. The
   first point of a strip falls back to an axis perpendicular to the Tangent.
 * **Zero direction** (the target at the point, a zero Axis): the Normal is zero
-  and the point uses the Ribbon Draw's own facing (Camera facing / Fixed up).
+  and the point uses the Ribbon renderer's own facing (Camera facing / Fixed up).
 * **Flips between neighbouring points**: along every strip of a CPU ribbon, a
   width direction that would turn more than 90° from the previous point's is
   reversed. A Normal and its opposite describe the same surface, so the ribbon
   never folds into a bow tie, whether the Normal comes from the graph or from the
-  Ribbon Draw's facing.
+  Ribbon renderer's facing.
 * **Twist**: Ribbon Facing's Twist turns the Normal around the Tangent (constant
   or wired, for example from Normalized Age). Any other nonzero Normal output
   twists the ribbon too; twists of more than 90° between two neighbouring points
@@ -259,7 +259,7 @@ Fragile cases and what happens:
 
 GPU particle ribbons keep the same continuity for Normals from the Render Graph:
 one GPU thread walks each strip after the graph ran. Points whose Normal is zero
-use the Ribbon Draw's facing, built per point on the GPU; there a flip between
+use the Ribbon renderer's facing, built per point on the GPU; there a flip between
 neighbours is not corrected.
 
 ## Render targets

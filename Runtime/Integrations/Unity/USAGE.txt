@@ -54,7 +54,7 @@ and Texture references are the engine asset handles in this sample.
 
 Build the native plugin
 -----------------------
-RibbonDraw is wired into root and Spawnable render scopes, with a
+The Ribbon renderer (cpuParticles[] kind "ribbon") is wired into root and Spawnable render scopes, with a
 separate history for each instance and point source. The Unity adapter uses
 owned dynamic geometry and direct per-camera Graphics draws; it borrows the
 bound material and supplies its texture through a property block.
@@ -289,7 +289,7 @@ Future backends can consume the same keys without changing package formats.
 Unity can re-sort these Graphics calls. Package draw order (#130,
 docs/design/sort-order.md): every translucent Framebuffer renderer of a scope
 (CPU sprite/model/metaball, Direct Draw, Ribbon, GPU sprite/model/metaball,
-GPU Ribbon Draw) is given world bounds centred on the effect owner's position,
+GPU Ribbon Renderer) is given world bounds centred on the effect owner's position,
 shifted `order` x 1 mm toward each camera (computed per camera) and grown to
 contain the renderer's true box, so Unity's distance sort keeps the Draw Stack
 order; a Sort Group's non-zero Global Order draws with a material copy whose

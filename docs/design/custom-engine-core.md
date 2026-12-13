@@ -143,7 +143,7 @@ name is malformed JSON.
    `libera_gpu_payload_read_program` (a single delivery) replace its C# GPU program reader, manifest checks and
    hashing, and `libera_render_describe` replaces its render configuration reader; Unity only resolves identity
    strings into assets and rejects what it cannot draw. Godot moved onto `describeRender` 2026-12-11: `readDraws`
-   takes its descriptions (CPU Sprite / Model / Metaball renderers, Ribbon Draws, targets, Sort Groups, Render View,
+   takes its descriptions (CPU Sprite / Model / Metaball renderers, Ribbon renderers, targets, Sort Groups, Render View,
    bounds) and only resolves meshes, materials and textures, checks shader uniforms and rejects what Godot cannot
    draw; its GPU sprite materials and models reach the same resolvers as Core's types (`sprites::MaterialSource`,
    `draw::Model`), so Godot parses no render configuration JSON. Unreal reads

@@ -66,7 +66,7 @@ namespace LiberaFx.Unity
         private double gpuEmissionSeconds;
         private bool gpuEmissionOpen = true;
         private bool disposed;
-        // #88 (tests): the Ribbon Draws' vertices and where their topologies were built, summed.
+        // #88 (tests): the Ribbon renderers' vertices and where their topologies were built, summed.
         internal void CollectTopologyRibbons(List<float> vertices, ref LiberaFxTopologyStatus total)
         {
             foreach (var ribbon in ribbons)
@@ -377,7 +377,7 @@ namespace LiberaFx.Unity
                     ReadDrawTransform(host, rootScope, containerId, instanceId, gpuDrawTransforms[gpu].drawMatrixRowNodeBytes));
                 var prep = gpuDrawTransforms[gpu];
                 ReadDrivenModelInputs(host, gpu);
-                // #92: each Ribbon Draw of these particles applies its own Draw Matrix (when connected) on top.
+                // #92: each Ribbon renderer of these particles applies its own Draw Matrix (when connected) on top.
                 for (var index = 0; prep.topologyDraws != null && index < prep.topologyDraws.Length; ++index)
                     gpu.SetTopologyDrawMatrix(index, ReadDrawTransform(host, rootScope, containerId, instanceId,
                         prep.topologyDraws[index].DrawRowBytes));

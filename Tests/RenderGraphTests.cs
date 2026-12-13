@@ -299,7 +299,7 @@ internal static class RenderGraphTests
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == system.Id ? system : node).ToArray() };
     }
 
-    /// <summary>#127: a Ribbon Draw whose Render Graph writes a constant Normal (0, 1, 0).</summary>
+    /// <summary>#127: a Ribbon renderer whose Render Graph writes a constant Normal (0, 1, 0).</summary>
     internal static GraphNodeSnapshot TwistedRibbon()
     {
         var renderer = Definition(RibbonRendererSchema.CpuKindName);

@@ -106,7 +106,7 @@ struct SpawnableHostOptions final {
     // coordinator overloads below can capture, acknowledge or validate.
     bool cpuTopologyRequireCoordinator = false;
     std::size_t cpuTopologyMaxCoordinators = 128;
-    // #88: chosen when the host is created; read by the engines' Ribbon Draws (topologyBackend()).
+    // #88: chosen when the host is created; read by the engines' Ribbon renderers (topologyBackend()).
     TopologyBackend topologyBackend = TopologyBackend::Parent;
 };
 struct EffectTimeSnapshot final {

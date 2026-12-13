@@ -1,6 +1,6 @@
 // #92: particle topologies run in effect world. Each producer's simulation positions go through its
-// Draw Matrix (sourceDrawRows) and the Ribbon Draw's own Draw Matrix (drawRows) on top before the
-// rule runs, so two producers merged into one Ribbon Draw meet in effect world and a Trail keeps
+// Draw Matrix (sourceDrawRows) and the Ribbon renderer's own Draw Matrix (drawRows) on top before the
+// rule runs, so two producers merged into one Ribbon renderer meet in effect world and a Trail keeps
 // the effect-world positions it recorded.
 #include "liberafx/host/LbRibbonAdapter.h"
 #include <array>
@@ -104,9 +104,9 @@ int main()
     const auto read = matrices.read();
     const auto simulation = std::vector<std::array<float, 3>>{{0, 0, 0}, {1, 0, 0}};
     {
-        // A Merge of two producers with different Draw Matrices: one Ribbon Draw per branch, both in effect world.
+        // A Merge of two producers with different Draw Matrices: one Ribbon renderer per branch, both in effect world.
         // Producer A: translated by (10, 0, 0). Producer B: a quarter turn about Z then (0, 5, 0), and the
-        // Ribbon Draw's own Draw Matrix (scale 2) on top.
+        // Ribbon renderer's own Draw Matrix (scale 2) on top.
         matrices.set(10, translate(10, 0, 0));
         matrices.set(20, {0, -1, 0, 0, 1, 0, 0, 5, 0, 0, 1, 0, 0, 0, 0, 1});
         matrices.set(30, {2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1});

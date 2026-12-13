@@ -7,7 +7,7 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
 
-// #82 W3-1: Ribbon Draw draws a ◆ topology by name; the Topology Graph picks
+// #82 W3-1: Ribbon renderer draws a ◆ topology by name; the Topology Graph picks
 // Effect producers by Source name. Engines see the same package as before.
 public static partial class TopologyLayerTests
 {
@@ -149,7 +149,7 @@ public static partial class TopologyLayerTests
         return sample with { Nodes = nodes };
     }
 
-    // ribbon-renderer-plan: the graph's Ribbon Draw moved inside its particle as the particle's Ribbon renderer.
+    // ribbon-renderer-plan: a Ribbon renderer card inside its particle.
     private static GraphSnapshot AsRibbonRenderer(GraphSnapshot graph, string? topology = null)
     {
         if (graph.Nodes.SingleOrDefault(node => RibbonRendererSchema.Is(node.Kind)) is not { } draw) return graph; // already inside
@@ -388,7 +388,7 @@ public static partial class TopologyLayerTests
             new NodeParameterSnapshot("maxAge", "float", JsonSerializer.SerializeToElement(0.5)));
         var draws = GpuTopologyDraws(GpuParticles(trail), out var renderNodes);
         Require(renderNodes.EnumerateArray().All(node => !(node.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon")),
-            "A Ribbon Draw of GPU particles leaves the render configuration.");
+            "A Ribbon renderer of GPU particles leaves the render configuration.");
         var draw = draws.EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "trail" && draw.GetProperty("trailPoints").GetInt32() == 16 &&
                 draw.GetProperty("maxAge").GetDouble() == 0.5 && draw.GetProperty("additive").GetBoolean() &&
@@ -495,7 +495,7 @@ public static partial class TopologyLayerTests
         var output = graph.CreateNode(TopologyLayer.OutputKind);
         Require(graph.TryConnectNodes(graph.Nodes[0], chain, out _) && graph.TryConnectNodes(chain, output, out _), "Source → Chain → Output connect.");
         graph.SetParameter(output, TopologyLayer.OutputParameter, JsonSerializer.SerializeToElement("Beads"));
-        Require(graph.TopologyNames().Contains("Beads"), "Ribbon Draw ◆ lists the particle's topology.");
+        Require(graph.TopologyNames().Contains("Beads"), "Ribbon renderer ◆ lists the particle's topology.");
         graph.NavigateToGraph(1);
         Require(graph.IsCpuParticleOverview && graph.Nodes.Count == stages && graph.ParticleTopologyNames(cpu.Id).SequenceEqual(["Beads"]),
             "The CPU particle canvas hides the container and its Flow card lists ◆ Beads.");
@@ -547,7 +547,7 @@ public static partial class TopologyLayerTests
             var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
             File.AppendAllText(Path.Combine(directory, "gpu-topology.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
         }
-        // W4 (Libera.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon Draw.
+        // W4 (Libera.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon renderer.
         var akira = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");
         var tethers = akira.Nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind);
         // The plain copy is drawn at its owner (far away in the test); the AkiraField effect stays at the origin,
@@ -557,7 +557,7 @@ public static partial class TopologyLayerTests
         File.WriteAllBytes(Path.Combine(directory, "akira-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(plain))));
         File.WriteAllText(Path.Combine(directory, "akira.txt"),
             WorldFieldTable.Extract(akira).Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField).ToString());
-        // #103: a Point Set topology (sourceKind "pointSet") — the CpuPointSetTopology sample, and the same without its Ribbon Draw.
+        // #103: a Point Set topology (sourceKind "pointSet") — the CpuPointSetTopology sample, and the same without its Ribbon renderer.
         var web = LiberaFx.Services.Samples.ParticleSamples.Create("CpuPointSetTopology");
         var webDraw = web.Nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind);
         File.WriteAllBytes(Path.Combine(directory, "point-set-topology.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(web))));
@@ -565,7 +565,7 @@ public static partial class TopologyLayerTests
             SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(web with { Nodes = web.Nodes.Where(node => node.Id != webDraw.Id).ToArray() }))));
     }
 
-    // #92 fixtures: the producer drawn at (1000, 0, 0) by its Draw Matrix and the Ribbon Draw lifting it by
+    // #92 fixtures: the producer drawn at (1000, 0, 0) by its Draw Matrix and the Ribbon renderer lifting it by
     // (0, 0, 500) with its own: the topology is built (and its points read back) in effect world, offset by both.
     private static GraphSnapshot PlacedTopology(GraphSnapshot graph)
     {

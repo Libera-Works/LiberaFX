@@ -14,7 +14,7 @@ namespace liberafx::godot_adapter {
 
 class TopologyComputeDevice;
 
-// One per Ribbon Draw (it keeps the Trail history between updates). Main thread only.
+// One per Ribbon renderer (it keeps the Trail history between updates). Main thread only.
 class TopologyCompute final {
 public:
     TopologyCompute();

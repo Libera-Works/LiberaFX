@@ -3,7 +3,7 @@ Particle adapter resource ownership (internal implementation status)
 
 The experimental GPU Ribbon (ordered/Trail/Cross mesh producers, private
 LFGD/cooked carriers, presentation lanes and their specs) was removed in #82
-W6-2. GPU particles feed CPU Topology/Ribbon Draw through Field/Topology
+W6-2. GPU particles feed CPU Topology/Ribbon renderer through Field/Topology
 sources instead; GPU topology is planned for later W6 work.
 CPU Host/events/accepted clock remain at the root. Godot Raster, authored descriptor and general capability are missing.
 No package/metadata version was changed. No builds/execution occurred.

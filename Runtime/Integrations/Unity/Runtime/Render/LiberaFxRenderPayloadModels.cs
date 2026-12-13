@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    // A draw of a scope as Unity resolves it: a Ribbon Draw or preview Debug draw from Core's description
+    // A draw of a scope as Unity resolves it: a Ribbon renderer or preview Debug draw from Core's description
     // (LiberaFxRenderDescriptionRead.cs), or a model draw of a CPU or GPU Model renderer.
     [Serializable] internal sealed class LiberaFxRenderNodePayload
     {
@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
         public string text;
         public double size;
         [NonSerialized] internal LiberaFxGeneratedRenderTexturePayload[] generatedTextures;
-        // A Ribbon Draw: Core's ribbon description, and its target, draw order and bounds (#130, #133).
+        // A Ribbon renderer: Core's ribbon description, and its target, draw order and bounds (#130, #133).
         [NonSerialized] internal LiberaFxRibbonDescription ribbon;
         [NonSerialized] internal LiberaFxDrawSort sort;
     }

@@ -23,8 +23,8 @@ per-frame render data of cards that were not. The simulation never stops; whethe
   textures and the upload (Unreal render commands, Godot MultiMesh buffers and mesh surfaces, Unity buffers and meshes).
   GPU cards: the Render Graph kernel and the sprite / model instance kernels and the metaball surface build. Never the
   simulation, topologies, Field writes, readbacks or the published particle state other consumers read.
-- **Not covered (always built):** Ribbon Draw cards and particle ribbons (their trail history is sampled every frame),
-  GPU Ribbon Draws (topologies), Fluid surfaces, Debug draws, procedural model draws.
+- **Not covered (always built):** Ribbon renderer cards and particle ribbons (their trail history is sampled every frame),
+  GPU Ribbon Renderers (topologies), Fluid surfaces, Debug draws, procedural model draws.
 - **Debug switch:** each effect component has a switch (default on) that turns the skip off (always build). It is the
   per-card on/off path's runtime side: a skipped card is handled exactly like a card whose build is turned off for the
   frame (the editor's Mute / Solo removes the card at compile time instead).

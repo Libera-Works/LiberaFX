@@ -236,7 +236,7 @@ internal static partial class WorldFieldTests
                 topology.GetProperty("rule").GetString() == "radial" && topology.GetProperty("maxParticles").GetInt32() == 512 &&
                 topology.GetProperty("center").EnumerateArray().All(value => value.GetDouble() == 0) &&
                 topology.GetProperty("tailWidth").GetDouble() == .3,
-                "Ribbon Draw ◆Tethers draws the Field's captured particles with the Radial rule: " + ribbon);
+                "Ribbon renderer ◆Tethers draws the Field's captured particles with the Radial rule: " + ribbon);
         }
         // A Field that does not remember, or no rule, cannot be a Source.
         GraphSnapshot Edit(Func<GraphNodeSnapshot, GraphNodeSnapshot> field, bool dropRule = false)

@@ -185,7 +185,7 @@ A **Constraint Solver** at the end of the Update chain links particles by the or
 
 [![Ribbon renderer drawing ◆ Wake, with the topology picked in the Inspector](images/editor/ribbon-renderer-en.png)](images/editor/ribbon-renderer-en.png)
 
-You can add the renderer before you build the topology. It draws nothing until you pick one. GPU Particle has the same Ribbon renderer. To draw a line that is not made of particles, such as a rope with fixed ends, see [Ribbons and trails](ribbon-draw.md).
+You can add the renderer before you build the topology. It draws nothing until you pick one. GPU Particle has the same Ribbon renderer. To draw a line that is not made of particles, such as a rope with fixed ends, see [Ribbons and trails](ribbon-renderer.md).
 
 <a id="spawnable-ownership"></a>
 

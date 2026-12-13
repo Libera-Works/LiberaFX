@@ -149,7 +149,7 @@ Offsets are relative to the block. Surface sampling binary-searches the running 
 
 ## Editor
 
-- **Attribute layer:** a fourth graph layer next to Effect, Field and Topology, with its own root card ("Point Sets"). Nodes there create Point Sets (Procedural Model, Engine Mesh, Topology, Particle System), add or convert attributes, and define groups. The Effect Graph refers to a Point Set by name, as Ribbon Draw refers to a topology.
+- **Attribute layer:** a fourth graph layer next to Effect, Field and Topology, with its own root card ("Point Sets"). Nodes there create Point Sets (Procedural Model, Engine Mesh, Topology, Particle System), add or convert attributes, and define groups. The Effect Graph refers to a Point Set by name, as Ribbon renderer refers to a topology.
 - **Effect Graph nodes** (replacing the CPU mesh emitter nodes):
   - **Point Set Sample**, in Spawn: outputs a Location.
   - **Read Attribute**, in Spawn, Update or Render: takes a Location and an attribute name; the output is typed by the attribute.

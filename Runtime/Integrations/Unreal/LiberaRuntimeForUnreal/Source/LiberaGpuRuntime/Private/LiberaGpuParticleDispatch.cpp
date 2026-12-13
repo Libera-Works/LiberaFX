@@ -334,7 +334,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     if (!copySource)
     {
-        // #92: topologies are built in effect world: the Ribbon Draw's Draw Matrix x this system's.
+        // #92: topologies are built in effect world: the Ribbon renderer's Draw Matrix x this system's.
         const auto systemDraw = EffectToHost.Inverse() * DrawTransform;
         for (auto& topology : Topologies)
         {

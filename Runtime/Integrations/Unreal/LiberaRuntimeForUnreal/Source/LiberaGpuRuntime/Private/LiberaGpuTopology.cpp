@@ -214,7 +214,7 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
 {
     if (!topology.bBuilt || !topology.Points || !topology.Segments || !topology.Counters || !topology.Args) return;
     const auto& draw = topology.Draw;
-    // #128: a Ribbon Draw with a Render Graph draws this view's evaluated copy of the points.
+    // #128: a Ribbon renderer with a Render Graph draws this view's evaluated copy of the points.
     const auto rendered = AddLiberaGpuTopologyRenderPasses(graph, topology, render, profileName);
     auto parameters = graph.AllocParameters<FLiberaGpuTopologyDrawPassParameters>();
     parameters->VS.LiberaGpuTopologyDrawPoints = graph.CreateSRV(rendered ? rendered : graph.RegisterExternalBuffer(topology.Points));

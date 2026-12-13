@@ -97,7 +97,7 @@ namespace LiberaFx.Unity
             var topologyTextures = new Texture[topologyDraws.Length];
             for (var draw = 0u; draw < topologyDraws.Length; ++draw)
             {
-                // A Ribbon Draw under a Render Texture target draws into its slot (LiberaGpuParticleRuntime.Topology.cs).
+                // A Ribbon renderer under a Render Texture target draws into its slot (LiberaGpuParticleRuntime.Topology.cs).
                 var topology = TopologyDraw(payload, index, draw, renderView);
                 topologyDraws[draw] = topology;
                 // #140: a publish-only topology is built for Topology Points and never drawn: it samples no texture.
@@ -226,7 +226,7 @@ namespace LiberaFx.Unity
             return inputs;
         }
 
-        // A Ribbon Draw of the program's particles (GpuProgramDelivery.topologyDraws), built and drawn on the GPU.
+        // A Ribbon renderer of the program's particles (GpuProgramDelivery.topologyDraws), built and drawn on the GPU.
         private static unsafe LiberaGpuTopologyDrawPayload TopologyDraw(NativeGpuPayload payload, uint program, uint index,
             string renderView)
         {

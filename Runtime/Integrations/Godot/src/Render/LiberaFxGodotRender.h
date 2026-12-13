@@ -73,7 +73,7 @@ public:
         godot::String& gpuError) -> Result;
     auto updateValues(SpawnableHost& host, double effectTime) -> Result;
     auto renderStats() const -> godot::Dictionary;
-    // #88: the particle-topology Ribbon Draws (LiberaEffectPlayer::get_topology_ribbons).
+    // #88: the particle-topology Ribbon renderers (LiberaEffectPlayer::get_topology_ribbons).
     auto topologyRibbons() const -> godot::Dictionary;
     // #135: skip render data of draws outside the camera's frustum (false = always build, debugging); per-draw state.
     void setSkipUnseenDraws(bool skip) noexcept { skipUnseen_ = skip; }
@@ -101,9 +101,9 @@ private:
         std::array<std::uint8_t, 16> nodeId{};
         std::string assetIdentity;
         bool ribbon = false;
-        draw_order::Key sort; // A Ribbon Draw's place in the Draw Stack (sort-order.md).
-        bounds::Box bounds; // A Ribbon Draw's package bounds (bounds.md).
-        render_targets::Target target; // A Ribbon Draw under a Render Texture target draws through its layer (#132).
+        draw_order::Key sort; // A Ribbon renderer's place in the Draw Stack (sort-order.md).
+        bounds::Box bounds; // A Ribbon renderer's package bounds (bounds.md).
+        render_targets::Target target; // A Ribbon renderer under a Render Texture target draws through its layer (#132).
         std::string proceduralTexture;
         std::string proceduralMaterial;
         ribbon_adapter::Definition ribbonDefinition;
@@ -245,7 +245,7 @@ private:
                           const TextureBindings& textureBindings);
 
     // #139: a scope's render configuration through Core's draw::describeRender (LiberaFxGodotRenderConfig.cpp): its
-    // Ribbon Draws, CPU particle renderers and Render View, with Godot's resources resolved.
+    // Ribbon renderers, CPU particle renderers and Render View, with Godot's resources resolved.
     static auto readDraws(const std::vector<std::uint8_t>& bytes,
                           const MeshBindings& meshBindings,
                           const TextureBindings& textureBindings,

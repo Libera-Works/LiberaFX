@@ -7,7 +7,7 @@ Done in the editor, compiler and package (2026-12-11): `Models/Graph/RendererBou
 validation, payload), `Models/Graph/RendererParameters.cs` (the four parameters on every renderer definition; GPU-only
 definitions — every renderer card `gpuParticle` — offer Fixed only), `bounds` written next to `target` by every
 renderer entry (CPU particle and Direct Draw entries, Ribbon draws, GPU renderer bindings, GPU topology draws), docs
-`draw-order.md#bounds`, tests `--bounds`. A Ribbon Draw (CPU, GPU and Direct cards) defaults to Auto; drawing GPU
+`draw-order.md#bounds`, tests `--bounds`. A Ribbon renderer (CPU, GPU and Direct cards) defaults to Auto; drawing GPU
 particles it must be Fixed (compile error otherwise); one added to a GPU particle in the editor starts Fixed with no
 padding.
 

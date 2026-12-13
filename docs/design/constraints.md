@@ -17,7 +17,7 @@ Particles that keep structure: ropes, chains, cloth, soft blobs, hair, tethers. 
 | **Scheduling** | where in the step, substeps, iterations | after the Update stage, before render; substeps × iterations |
 | **Lifecycle** | create, break, partner died | links created lazily; broken for good; a dead partner unbinds |
 
-Topology describes *relations*; constraints are *conditions on relations*; the Solver *enforces* them. They stay independent: a constraint link is not a ribbon, and a ribbon does not imply a constraint. (A later stage lets a Topology rule supply links and lets Ribbon Draw draw constraint links.)
+Topology describes *relations*; constraints are *conditions on relations*; the Solver *enforces* them. They stay independent: a constraint link is not a ribbon, and a ribbon does not imply a constraint. (A later stage lets a Topology rule supply links and lets Ribbon renderer draw constraint links.)
 
 ## Element identity (the Topology element ID / state contract)
 
@@ -102,7 +102,7 @@ Notes:
 
 ## Later stages
 
-1. Topology-supplied links (Custom Topology "Link To", Nearest) using the identity contract above; Ribbon Draw of constraint links.
+1. Topology-supplied links (Custom Topology "Link To", Nearest) using the identity contract above; Ribbon renderer of constraint links.
 2. Pin to Home / Target (#99) with compliance; attachment to a Point Set location (#103).
 3. Collision: SDF (#111), Scene Depth, planes; self-separation via the shared neighbour search.
 4. Shape matching (soft bodies), angle constraints, tether (max distance only).

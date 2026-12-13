@@ -1,5 +1,5 @@
 // GPU Render Graph passes: the particles' (sprite, model and metaball renderers; gpu-render-graph) and a GPU ribbon's
-// (#128; gpu-topology-render: Evaluate runs the Ribbon Draw's packet once per built strip point, Frame keeps the
+// (#128; gpu-topology-render: Evaluate runs the Ribbon renderer's packet once per built strip point, Frame keeps the
 // Normal-twisted sides of each strip continuous and writes the points back before Args and Publish).
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuTopology.h"

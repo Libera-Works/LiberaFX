@@ -17,7 +17,7 @@ Topology backend (#88): Project Settings libera_fx/runtime/topology_backend
 choose where CPU particle topologies are built when play_package starts.
 ComputeOnly runs them on a local RenderingDevice (Forward+ / Mobile) and draws
 the same lines; Compatibility has no compute and stays on the CPU (NoCompute).
-get_topology_ribbons() reports what each Ribbon Draw used.
+get_topology_ribbons() reports what each Ribbon renderer used.
 
 Sprites draw through materials (source SDK docs/design/sprite-materials.md).
 CPU and GPU sprites are MultiMesh instances of a 1 m unit QuadMesh drawn with
@@ -223,7 +223,7 @@ Leaving the scene tree still stops playback. The root scope is named
 replacement started before the previous queued scope is freed receives a
 `LiberaFxRootScope_<n>` name to avoid ambiguous siblings.
 
-Ribbon Draw is supported in this package renderer for
+Ribbon renderer is supported in this package renderer for
 root and spawned-child scopes. Bind its compiled texture identity explicitly
 with set_texture_binding before playback; a missing or invalid texture rejects
 the package. Each draw owns one ArrayMesh and direct RenderingServer instance

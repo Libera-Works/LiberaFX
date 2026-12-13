@@ -116,7 +116,7 @@ struct EmitterConfig {
     // the FieldMappings rows 16-21 (Happened/Kind/Distance, Offset, Delta Matrix rows 0-3).
     bool hasDiscontinuity = false;
     std::array<NodeId, 6> discontinuityRows{};
-    // Ribbon Draws of these particles built on the GPU (#82 W8-4); at most 8.
+    // Ribbon renderers of these particles built on the GPU (#82 W8-4); at most 8.
     std::vector<GpuTopologyDraw> topologyDraws;
     NodeId nodeId{}; // The GPU program's node.
     // World Field source through GPU readback (#82 W8-5); no tags: not a source.

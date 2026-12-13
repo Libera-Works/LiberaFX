@@ -51,7 +51,7 @@ namespace LiberaFx.Unity
         public IntPtr run, user;
     }
 
-    /// <summary>Where a Ribbon Draw's particle topology was built (libera_ribbon_adapter_topology_status).</summary>
+    /// <summary>Where a Ribbon renderer's particle topology was built (libera_ribbon_adapter_topology_status).</summary>
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     public struct LiberaFxTopologyStatus
     {
@@ -89,7 +89,7 @@ namespace LiberaFx.Unity
     }
 
     /// <summary>
-    /// #88 ComputeOnly in Unity: runs the gpu-topology kernels Core lists for one Ribbon Draw's CPU particle topology
+    /// #88 ComputeOnly in Unity: runs the gpu-topology kernels Core lists for one Ribbon renderer's CPU particle topology
     /// (LiberaGpuTopology.compute) and reads the built points back in the same update. Main thread only.
     /// </summary>
     internal sealed unsafe class LiberaFxTopologyCompute : IDisposable

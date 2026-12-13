@@ -86,7 +86,7 @@ title: 用語集
 | スプライト / アトラス / セル | スプライトは平面の画像です。複数の絵を1枚に詰めたテクスチャがアトラスで、その中でフレームやパーツに使う四角い領域がセルです。 |
 | 描画（レンダリング） / プレビュー | 描画は、画面に見えるピクセルを作ることです。プレビューは公開や配布前の確認です。ビューアーが接続され、データが届いただけでは、エンジンが画面に描いたことにはなりません。 |
 | ドローコール / バッチ化 / インスタンシング | ドローコールは GPU への描画命令です。バッチ化は互換性のある描画処理をまとめること、インスタンシングは同じメッシュを位置などの対応する値だけ変えてまとめて描くことです。マテリアルや透明物の描画順によっては、まとめられません。 |
-| リボン / 点の履歴 | リボンは点列を結んだ帯状の形です。点の履歴は入力位置を時間に沿って記録するため、動かした位置の軌跡を作れます。[Ribbon Draw](ribbon-draw.md)が点列を描画用の三角形に変換します。 |
+| リボン / 点の履歴 | リボンは点列を結んだ帯状の形です。点の履歴は入力位置を時間に沿って記録するため、動かした位置の軌跡を作れます。[リボンレンダラー](ribbon-renderer.md)が点列を描画用の三角形に変換します。 |
 | Target・レンダーターゲットのスロット | レンダラーはどれも Target に描きます。目に見える画面の Framebuffer か、プロジェクトで名前を付けた画面バッファー（Distortion などのスロット）である Render Texture です。Render Texture はポストプロセスが読みます。[レンダーターゲット](render-targets.md)を参照してください。 |
 | Draw Order・Draw Stack | エフェクトのレンダラーカードを描く順番です。ドキュメントのカード画面にある Draw Order カードから Draw Stack を開き、スコープ（エフェクト本体と各 Spawnable Group）ごとのリストでレンダラーをドラッグして並べます。リストの上ほど先に（奥に）描かれます。[描画順](draw-order.md)を参照してください。 |
 | Sort Group・Global Order | Sort Group は、1 つのスコープのレンダラーをまとめて、ほかのエフェクトに対して一緒に並べる単位です。Global Order（−128 ～ 127）が大きいほど、距離に関係なく手前に描かれます。グループの中は Draw Stack の順番に従います。[描画順](draw-order.md)を参照してください。 |
@@ -100,7 +100,7 @@ title: 用語集
 | --- | --- |
 | Effect Graph / World Field / World Topology | ファイルにあるグラフです。ファイルを開くとカードが並びます。**World Field** は World Field を集めたり公開したりし、**World Topology** はそこから点と線を作り、**Effect Graph** はエフェクトのノードを編集してどう見せるかを決めます。カードの **グラフを編集** で開き、階層バーのファイル名で戻ります。パーティクル自身の **Topology Graph** は、その Flow から開きます。 |
 | Local Field / World Field | Field は、速度や密度のように意味と単位を持つ空間データです。**Local Field** は同じエフェクトの中だけで読む Field で、たとえば Fluid 2D の速度や Flow Map Field を Sample Field で読みます。スコープは自分と上位スコープの Local Field を読めます（[Local Field](local-field.md)）。**World Field** はタグを使って世界のすべてのエフェクトと共有する Field で、Collect Libera Particles、Primitive Field、Collect External Shapes（ゲーム側の形）で作り、World Field ノードで読みます。 |
-| Local Topology / World Topology | Topology は点とそのつながりの決まりです。**Local Topology** はこのエフェクト自身のパーティクルや点から作り、各パーティクルの **Topology Graph** で編集します。**World Topology** は World Field が世界から集めた点で作ります。どちらも Ribbon Draw などで描けます。 |
+| Local Topology / World Topology | Topology は点とそのつながりの決まりです。**Local Topology** はこのエフェクト自身のパーティクルや点から作り、各パーティクルの **Topology Graph** で編集します。**World Topology** は World Field が世界から集めた点で作ります。どちらも リボンレンダラーで描けます。 |
 | タグ | エフェクトやノードに付ける名前で、`Ki.Goku` のようにドットで親子をつなぎます。World Field はタグが合うものだけを集めます。 |
 | Actor Field | エフェクトが反応するゲームのキャラクター（や物）。付けた **Libera Field Source** がタグ付きの形をボーンごとに強さと 4 つの Channels つきで登録し、**Collect External Shapes** が粒を外へ押したり、まわりを回したりします。[Actor Field](fields.md#actor-field-characters-that-push-effects) を参照してください。 |
 | スコープ / 提供元 / 公開元 | スコープは、同じエフェクトのうち出力を直接受け渡せる範囲で、ルートか Spawnable Group です。子のスコープは上位スコープの Local Field も読めますが、兄弟や子のものは読めません。**提供元**は同じスコープに Local Field などを出す側（Fluid 2D など）、**公開元**はタグを付けて World Field に出す側です。 |

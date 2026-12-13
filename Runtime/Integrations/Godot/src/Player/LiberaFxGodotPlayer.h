@@ -321,7 +321,7 @@ public:
     // 1 ComputeOnly); applies to the next play.
     void set_topology_backend(int64_t backend) { topologyBackend_ = backend < -1 ? -1 : backend > 1 ? 1 : static_cast<int>(backend); }
     int64_t get_topology_backend() const { return topologyBackend_; }
-    // #88: the playing effect's particle-topology Ribbon Draws: backend, compute_updates, cpu_updates, fallback,
+    // #88: the playing effect's particle-topology Ribbon renderers: backend, compute_updates, cpu_updates, fallback,
     // fallback_name and vertices (their generated vertices as floats; diagnostics and tests).
     godot::Dictionary get_topology_ribbons() const;
     // #135: skip render data of draws outside the camera's view (false = always build, debugging).

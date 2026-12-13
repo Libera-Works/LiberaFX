@@ -169,7 +169,7 @@ namespace LiberaFx.Unity
             };
         }
 
-        // Draw texture slots fed by a fluid output of this scope (a Ribbon Draw's main texture, a model's Engine Material).
+        // Draw texture slots fed by a fluid output of this scope (a Ribbon renderer's main texture, a model's Engine Material).
         private static unsafe LiberaFxGeneratedRenderTexturePayload[] GeneratedDrawBindings(NativeGpuPayload payload)
         {
             var bindings = new LiberaFxGeneratedRenderTexturePayload[payload.Info.generatedDrawBindingCount];

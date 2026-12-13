@@ -156,7 +156,7 @@ internal static class McpAuthoringTransitionTests
             using (var compiled=await Call("libera_graph_compile_spawnable",new { }))
             {
                 using var render=JsonDocument.Parse(Convert.FromBase64String(compiled.RootElement.GetProperty("rootRenderConfigurationBase64").GetString()!));
-                Require(render.RootElement.GetProperty("cpuParticleVersion").GetInt32()==2 &&
+                Require(render.RootElement.GetProperty("cpuParticleVersion").GetInt32()==1 &&
                     render.RootElement.GetProperty("cpuParticles").EnumerateArray().Any(p =>
                         p.TryGetProperty("spriteAnimation", out var sa) && sa.ValueKind == JsonValueKind.Object &&
                         sa.GetProperty("partCount").GetInt32()==1),

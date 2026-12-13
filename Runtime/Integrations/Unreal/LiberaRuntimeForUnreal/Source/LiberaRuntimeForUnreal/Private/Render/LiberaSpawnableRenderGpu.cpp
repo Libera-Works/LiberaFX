@@ -233,7 +233,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
                 definition.GpuProceduralMaterials.FindOrAdd(id).Add(Text(renderer.flowId), IdText(*renderer.proceduralMaterial));
             if (!ReadGpuRenderer(renderer, gpuIndex, definition)) return false;
         }
-        // #112: a GPU Ribbon Draw under a Render Texture target is not drawn yet (its global-shader pass has no slot
+        // #112: a GPU Ribbon Renderer under a Render Texture target is not drawn yet (its global-shader pass has no slot
         // path, #132 remaining): the program does not get it. #140: a publish-only topology is never drawn, so it stays;
         // the pointSetPublishes entries follow the kept draws' new indices.
         auto kept = std::vector<lbgpu::TopologyDraw>{};
@@ -243,7 +243,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const std::vector<std::uint8_t>
             auto& draw = program.topologyDraws[index];
             auto targetSlot = FName{};
             if (!ReadRenderTarget(draw.target, targetSlot)) return false;
-            if (draw.publishOnly || !SkipRenderTarget(targetSlot, TEXT("A GPU Ribbon Draw")))
+            if (draw.publishOnly || !SkipRenderTarget(targetSlot, TEXT("A GPU Ribbon Renderer")))
             {
                 keptIndex[index] = static_cast<std::uint32_t>(kept.size());
                 kept.push_back(std::move(draw));

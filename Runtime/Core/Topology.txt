@@ -71,7 +71,7 @@ generation/identity scheme is needed before GPU integration.
 
 ## Particle ribbons
 
-Particle Trail and Chain ribbons are drawn by the Topology graph's Ribbon Draw
+Particle Trail and Chain ribbons are drawn by the Topology graph's Ribbon renderer
 through `libera_ribbon_topology_*` (see `LbRibbonDraw.h`). The former private
 CPU Ribbon owner, playback, queue and consumer APIs were removed in #82 W3-2.
 

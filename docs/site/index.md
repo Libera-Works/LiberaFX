@@ -183,10 +183,10 @@ Link particles into ropes, chains and cloth with the Constraint Solver; pin them
 </div>
 <div class="doc-card" markdown="1">
 
-[Ribbons & Trails](ribbon-draw.md)
+[Ribbons & Trails](ribbon-renderer.md)
 {: .doc-card-title}
 
-Draw ropes, beams, sword arcs and trails with Ribbon Draw.
+Draw ropes, beams, sword arcs and trails with Ribbon renderers.
 {: .doc-card-desc}
 
 </div>

@@ -60,7 +60,7 @@ Debris
 - **項目はレンダラーカード**で、ノードではありません。Sprite と Ribbon の
   レンダラーを持つパーティクルは 2 項目になり、離れた位置にも置けます。
   項目には、それを持つノード（CPU パーティクル、GPU パーティクル、
-  Direct Draw。単独の Ribbon Draw は自分）の名前とカード名が出ます。
+  Direct Draw）の名前とカード名が出ます。
 - **リストの上ほど先に描かれます**（奥になります）。
 - 項目を**ドラッグ**すると順番が変わります。Framebuffer では別の Sort Group に
   ドロップするとそのグループへ移り、対応する別の Target セクションへドラッグして
@@ -149,8 +149,8 @@ AI クライアントは `libera_draw_order`、`libera_draw_order_move`、
   （メートル。半サイズはどれも 0 より大きく）に余白を足した箱です。GPU の
   レンダラーは自動にできません（位置が CPU に届かないため）。オーナーの位置に
   半サイズ 5 m、余白 0 の固定で始まり、Inspector は固定とカメラの位置の
-  ボックスを出します。GPU パーティクルを描く Ribbon Draw も自動にはできず、
-  GPU パーティクルに追加した Ribbon は最初から固定です。
+  ボックスを出します。GPU Ribbon Renderer と、GPU パーティクルを描く Direct Ribbon Renderer も
+  自動にはできず、GPU Ribbon Renderer は最初から固定です。
 - **カメラの位置のボックス**（GPU も含むどのレンダラーでも）：同じ箱を、描く
   カメラの位置にバウンズの中心を足した点に、ワールドの軸のまま毎フレーム
   置き直します。[Camera Wrap](render-graph.md#camera-wrap-rain-snow-dust) でカメラの

@@ -17,7 +17,7 @@
 
 // #88 Topology backend (docs/design/topology-backend.md) on a real GPU: each CPU particle topology fixture plays
 // twice, once with Parent (CPU topology) and once with ComputeOnly (the GPU topology kernels, read back), and the
-// Ribbon Draws' vertices must be the same every frame. Fixtures: `CommentImageSmokeTests --topology-fixtures <dir>`.
+// Ribbon renderers' vertices must be the same every frame. Fixtures: `CommentImageSmokeTests --topology-fixtures <dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaTopologyComputeTest, "Libera.Runtime.TopologyCompute",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

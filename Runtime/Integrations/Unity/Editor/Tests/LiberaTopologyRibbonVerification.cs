@@ -7,7 +7,7 @@ using UnityEngine;
 namespace LiberaFx.Unity.Editor
 {
     /// <summary>
-    /// CPU Topology ribbons in Unity (#82 W8-2): Ribbon Draw of particles (W3-2) and of what a Field captured (W4).
+    /// CPU Topology ribbons in Unity (#82 W8-2): Ribbon renderer of particles (W3-2) and of what a Field captured (W4).
     /// The CPU fountain alone, with a Trail and with a Chain; the AkiraField sample with and without its tethers.
     /// Particles are identical (same seed), so the ribbon is the difference in uploaded vertices. Same expectations
     /// as Unreal's Libera.Runtime.TopologyRibbon and AkiraField.
@@ -21,9 +21,9 @@ namespace LiberaFx.Unity.Editor
         // 5.. topology-ops-restore T1: the restored rules and a Merge (Spatial + Chain, filtered).
         static readonly string[] Names = { "plain", "trail", "chain", "akira-plain", "akira",
             "spatial", "shortest-path", "propagation", "sequential", "merged",
-            // #92: the Chain of a fountain placed by its Draw Matrix and lifted by the Ribbon Draw's own.
+            // #92: the Chain of a fountain placed by its Draw Matrix and lifted by the Ribbon renderer's own.
             "chain-placed",
-            // #103: a Point Set topology (sphere points joined by Spatial), without and with its Ribbon Draw.
+            // #103: a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.
             "point-set-topology-plain", "point-set-topology" };
         static LiberaFxSpawnableComponent[] effects;
         static int startFrame;
@@ -98,7 +98,7 @@ namespace LiberaFx.Unity.Editor
                 Require(uploaded[9] > uploaded[2] && uploaded[9] > uploaded[5], "The Merge draws both branches: " + report);
                 Require(uploaded[10] == uploaded[2], "Placement moves the Chain, not its shape: " + report);
                 Require(uploaded[12] > uploaded[11], "The Point Set topology draws geometry: " + report);
-                File.WriteAllText(ResultPath, report + "PASS: Unity draws particle and Field topologies with Ribbon Draw\n");
+                File.WriteAllText(ResultPath, report + "PASS: Unity draws particle and Field topologies with Ribbon renderer\n");
                 Finish(null);
             }
             catch (Exception error) { Finish(error); }

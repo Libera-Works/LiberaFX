@@ -18,7 +18,7 @@ inline auto uvFinite(float value) -> bool
     return std::isfinite(value) && std::abs(value) <= FLT_MAX;
 }
 
-/* The package's uvMode names (Ribbon Draw plane "uvMode"). */
+/* The package's uvMode names (Ribbon renderer plane "uvMode"). */
 inline auto uvModeFromName(const char* name, std::uint32_t& mode) -> bool
 {
     const char* names[] = {"stretch", "tile", "threeSliceLength", "threeSliceRatio"};

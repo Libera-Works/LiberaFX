@@ -190,7 +190,7 @@ Update チェーンの最後に置く **Constraint Solver** は、粒を生ま�
 
 [![◆ Wake を描く Ribbon 描画。トポロジーはインスペクターで選ぶ](../images/editor/ribbon-renderer-ja.png)](../images/editor/ribbon-renderer-ja.png)
 
-トポロジーを作る前に描画を追加しても構いません。トポロジーを選ぶまでは何も描きません。GPU Particle にも同じ Ribbon 描画があります。両端を固定した縄のように、パーティクルではない線を描くときは[帯・軌跡を作る](ribbon-draw.md)を参照してください。
+トポロジーを作る前に描画を追加しても構いません。トポロジーを選ぶまでは何も描きません。GPU Particle にも同じ Ribbon 描画があります。両端を固定した縄のように、パーティクルではない線を描くときは[帯・軌跡を作る](ribbon-renderer.md)を参照してください。
 
 <a id="spawnable-ownership"></a>
 

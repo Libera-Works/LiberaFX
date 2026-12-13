@@ -263,7 +263,7 @@ LIBERAGPURUNTIME_API FLiberaGpuFieldSource LiberaGpuFieldSourceFrom(const std::o
 // A Core node id (compiler big-endian GUID bytes) as an FGuid.
 LIBERAGPURUNTIME_API FGuid LiberaGpuGuid(const liberafx::gpu_payload::Id& id);
 
-// W6-2: a Ribbon Draw of this program's particles. The runtime builds the Trail / Chain / Radial
+// W6-2: a Ribbon renderer of this program's particles. The runtime builds the Trail / Chain / Radial
 // strips from the particle buffer on the GPU (LiberaGpuTopologyBuild.usf) and draws them with one
 // indirect draw (LiberaGpuTopologyDraw.usf). Rule: 0 chain, 1 trail, 2 radial (LIBERA_RIBBON_TOPOLOGY_*).
 USTRUCT()
@@ -310,10 +310,10 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() uint32 CustomColor = 0;
     UPROPERTY() bool bCustomWrap = false;
     UPROPERTY() TArray<FVector4f> CustomInputs;
-    // #92: the Ribbon Draw's own Draw Matrix rows (four FloatX4 values in the program's scope) when connected;
+    // #92: the Ribbon renderer's own Draw Matrix rows (four FloatX4 values in the program's scope) when connected;
     // it applies on top of the system's Draw Matrix. Empty: identity.
     UPROPERTY() TArray<FGuid> DrawRows;
-    // #128: the Ribbon Draw's non-default Render Graph (Render-stage register packet, Ribbon contract, stride 12),
+    // #128: the Ribbon renderer's non-default Render Graph (Render-stage register packet, Ribbon contract, stride 12),
     // evaluated per built point by GpuTopologyRender. Empty: the default graph, the built points draw as they are.
     UPROPERTY() TArray<uint8> RenderPacket;
     // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.

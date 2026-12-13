@@ -4,11 +4,11 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    // W6-2 / W8-4: Ribbon Draws of this program's particles, built on the GPU after each step.
+    // W6-2 / W8-4: Ribbon renderers of this program's particles, built on the GPU after each step.
     public sealed partial class LiberaGpuParticleRuntime
     {
         readonly List<LiberaGpuTopology> topologies = new List<LiberaGpuTopology>();
-        // Ribbon Draws under a Render Texture target and their slot draws.
+        // Ribbon renderers under a Render Texture target and their slot draws.
         readonly Dictionary<LiberaGpuTopology, LiberaFxRenderTargetMeshDraw> topologySlots = new Dictionary<LiberaGpuTopology, LiberaFxRenderTargetMeshDraw>();
 
         /// <summary>The program's GPU topology draws (validated payloads) and their textures (null: white).</summary>
@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
                 {
                     var topology = new LiberaGpuTopology(draws[index], textures?[index]);
                     topologies.Add(topology);
-                    // A Ribbon Draw under a Render Texture target draws into its slot instead of the scene (#132).
+                    // A Ribbon renderer under a Render Texture target draws into its slot instead of the scene (#132).
                     if (!topology.PublishOnly && !string.IsNullOrEmpty(topology.Sort.slot))
                         topologySlots[topology] = new LiberaFxRenderTargetMeshDraw(topology.Sort, transform,
                             _ => IsConfigured && selectedFrame == null && topology.Built,
@@ -63,10 +63,10 @@ namespace LiberaFx.Unity
         void BuildTopologies(LiberaGpuParticleResources state, float time, Camera camera)
         {
             if (topologies.Count == 0) return;
-            // #128: a Ribbon Draw's Render Graph runs once per build, for the step's camera (else Camera.main), with the
+            // #128: a Ribbon renderer's Render Graph runs once per build, for the step's camera (else Camera.main), with the
             // sprite Render Graph's view in effect world and quality tier.
             var view = LiberaFxRenderViewFilter.CameraFor(drawSort.renderView, camera ? camera : Camera.main);
-            // #92: topologies are built in effect world: each Ribbon Draw's Draw Matrix x this system's.
+            // #92: topologies are built in effect world: each Ribbon renderer's Draw Matrix x this system's.
             foreach (var topology in topologies)
                 topology.Build(state.particles, program.capacity, time, drawRows, view, effectToWorld, qualityTier);
         }

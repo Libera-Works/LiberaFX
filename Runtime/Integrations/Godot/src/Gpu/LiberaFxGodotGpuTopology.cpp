@@ -261,7 +261,7 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
             for (auto relax = 0u; relax < draw.passes; ++relax) dispatch(Relax, relax);
         if (draw.custom()) recordCustom(device, list, pipelines, capacity, topology);
         else dispatch(Build, 0);
-        // #128: the Ribbon Draw's Render Graph rewrites the built points before the arguments and the image.
+        // #128: the Ribbon renderer's Render Graph rewrites the built points before the arguments and the image.
         if (draw.rendered()) recordTopologyRender(device, list, pipelines, frame, topology);
         dispatch(Args, 0);
         if (!draw.publishOnly) // #140: a publish-only topology is never drawn, so its image is never read

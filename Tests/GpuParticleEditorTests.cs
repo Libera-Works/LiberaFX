@@ -336,7 +336,9 @@ internal static class GpuParticleEditorTests
             foreach (var field in new[] { "authoring", "compilation", "playback" })
                 Check(!cpuTrail.GetProperty(field).GetBoolean() && !gpuTrail.GetProperty(field).GetBoolean(),
                     "MCP must not claim unsupported CPU or GPU Trail/Chain " + field);
+            // #155: the CPU Ribbon Renderer is the dedicated ribbon renderer; no other Ribbon/Trail/Chain renderer exists.
             Check(!GraphNodeDefinition.Core.Any(definition => definition.IsCpuRenderer &&
+                    definition.TypeName != LiberaFx.Models.Graph.RibbonRendererSchema.CpuKindName &&
                     new[] { "Ribbon", "Trail", "Chain" }.Any(name =>
                         definition.TypeName.Contains(name, StringComparison.OrdinalIgnoreCase))) &&
                 gpuCapabilities.RootElement.GetProperty("flowKinds").EnumerateArray().All(kind =>

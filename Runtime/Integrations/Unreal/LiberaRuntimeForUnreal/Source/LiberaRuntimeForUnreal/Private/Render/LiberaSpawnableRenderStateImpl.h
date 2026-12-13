@@ -577,7 +577,7 @@ struct FLiberaSpawnableRenderState::FImpl
 
     // #112 render targets (LiberaSpawnableRenderTargets.cpp): the renderer's Target slot (None = Framebuffer; a slot
     // the project does not define fails the load), whether a renderer kind under a Render Texture target is skipped
-    // for now (GPU Ribbon Draws; logged once), the world's handle for a slot, and the per-frame submissions of CPU and
+    // for now (GPU Ribbon Renderers; logged once), the world's handle for a slot, and the per-frame submissions of CPU and
     // GPU sprites.
     bool ReadRenderTarget(const liberafx::draw::Target& target, FName& slot, int8* blend = nullptr);
     // #130 / #133: a renderer's draw order and bounds, in the scope's Render View.

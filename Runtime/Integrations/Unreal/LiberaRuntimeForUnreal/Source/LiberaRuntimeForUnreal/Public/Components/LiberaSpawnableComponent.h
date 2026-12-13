@@ -610,7 +610,7 @@ public:
         int32& allocatedInstanceCapacity, uint64& submittedBytes) const;
     void UpdateOwnerPresentation();
     void GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const;
-    /** #88 (tests): the particle-topology Ribbon Draws' vertices as floats, and how many updates ran on compute / CPU. */
+    /** #88 (tests): the particle-topology Ribbon renderers' vertices as floats, and how many updates ran on compute / CPU. */
     void GetTopologyRibbons(TArray<float>& vertices, int64& computeUpdates, int64& cpuUpdates, int32& lastFallback) const;
     void GetNativePrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const;
     /** #135: render data builds and skips (draws not rendered last frame) summed over every renderer card. */

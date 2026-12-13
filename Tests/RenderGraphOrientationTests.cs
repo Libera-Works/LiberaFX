@@ -156,7 +156,7 @@ internal static class RenderGraphOrientationTests
     {
         var plain = RenderGraphOrientationSummary.Describe(Renderer(RibbonRendererSchema.CpuKindName))!;
         Require(plain.Slots.Single().Sources.Count == 0 && plain.RibbonFallback == RenderGraphOrientationSummary.CameraFallback,
-            "A default ribbon's Normal is not connected and the Ribbon Draw faces the camera.");
+            "A default ribbon's Normal is not connected and the Ribbon renderer faces the camera.");
         var faced = RenderGraphOrientationSummary.Describe(Preset(RibbonRendererSchema.CpuKindName, RenderGraphPresets.FaceCamera))!;
         Require(faced.Slots.Single().Sources.Contains("Ribbon Facing (Camera)") && faced.Reads.Contains("Render Particle.tangent") &&
                 faced.Reads.Contains("Render View.matrix"), "The summary names Ribbon Facing and what it reads.");

@@ -182,7 +182,7 @@ CPU と GPU のパーティクルは同じ値を読みます。Local Field は�
 
 ## フィールドから線を作る
 
-**World Topology** カードでは、World Field が集めたもの（たとえばフィールドが覚えたパーティクル）から点と線を作り、Ribbon Draw で描けます。[Topology・リボン](particle-topology.md)を参照してください。
+**World Topology** カードでは、World Field が集めたもの（たとえばフィールドが覚えたパーティクル）から点と線を作り、リボンレンダラーで描けます。[Topology・リボン](particle-topology.md)を参照してください。
 
 ## サンプル
 

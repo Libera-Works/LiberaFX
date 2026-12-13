@@ -80,7 +80,7 @@ This uses the same instance kernel, the same engine paths and the same material 
 - **Removed:**
   - GPU flow `resourceId` / the `billboardTexture` resource, including the unused one in model programs.
   - The CPU sprite `assetPath` texture and `builtin:white`.
-  - The old authoring nodes SpriteDraw, SpriteAnimation, SpriteComposition and ModelDraw (RibbonDraw stays).
+  - The old authoring nodes SpriteDraw, SpriteAnimation, SpriteComposition and ModelDraw (RibbonDraw stayed until #155 made it the Ribbon renderer cards).
   - Samples move to materials.
 
 ## Package and runtime

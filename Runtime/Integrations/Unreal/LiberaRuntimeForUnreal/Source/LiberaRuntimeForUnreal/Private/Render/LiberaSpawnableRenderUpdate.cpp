@@ -294,7 +294,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             double fieldDraw[16];
             for (auto row = 0; row < 4; ++row)
                 for (auto column = 0; column < 4; ++column) fieldDraw[row * 4 + column] = fieldMatrix.M[row][column];
-            // #92: GPU topologies are built in effect world; each Ribbon Draw's own Draw Matrix (when connected)
+            // #92: GPU topologies are built in effect world; each Ribbon renderer's own Draw Matrix (when connected)
             // applies on top of the system's, which the runtime takes from its draw transform.
             if (!instance->GpuRuntimeIsFluid[gpuIndex] && gpu->Effect && !gpu->Effect->GetTopologyDraws().IsEmpty())
             {

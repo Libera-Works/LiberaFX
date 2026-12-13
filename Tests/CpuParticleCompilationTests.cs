@@ -510,7 +510,7 @@ public static partial class CpuParticleCompilationTests
         var restored = SpawnableGroupPackageBinary.Deserialize(bytes);
         Require(restored.CpuPrograms.SequenceEqual(package.CpuPrograms), "CPU payload must survive package serialization.");
         using var scene = JsonDocument.Parse(restored.RootRenderConfiguration);
-        Require(scene.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 2 &&
+        Require(scene.RootElement.GetProperty("cpuParticleVersion").GetInt32() == 1 &&
             scene.RootElement.GetProperty("cpuParticles").GetArrayLength() == 1,
             "CPU batch scene metadata must be present.");
         var stageIds = graph.Nodes.Single(Cpu).ChildGraph!.Nodes
@@ -555,7 +555,7 @@ public static partial class CpuParticleCompilationTests
             {
                 var root = renderScene.RootElement;
                 var draws = root.GetProperty("cpuParticles");
-                Require(root.GetProperty("cpuParticleVersion").GetInt32() == 2 && draws.GetArrayLength() == 2,
+                Require(root.GetProperty("cpuParticleVersion").GetInt32() == 1 && draws.GetArrayLength() == 2,
                     "Both CPU Sprite renderers must be delivered.");
                 Require(draws[0].GetProperty("nodeId").GetGuid() == system.Id &&
                     draws[0].GetProperty("renderGraph").GetString()!.Length > 0 &&
@@ -772,7 +772,7 @@ public static partial class CpuParticleCompilationTests
         var package = SpawnableGroupPackage.Compile(MatrixFixture());
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
         var scene = render.RootElement;
-        Require(scene.GetProperty("cpuParticleVersion").GetInt32() == 2 &&
+        Require(scene.GetProperty("cpuParticleVersion").GetInt32() == 1 &&
             scene.GetProperty("cpuParticles")[0].GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4,
             "CPU Draw Matrix must automatically select the matching scene format and retain all four row bindings.");
         Span<byte> id = stackalloc byte[16];
@@ -811,7 +811,7 @@ public static partial class CpuParticleCompilationTests
         using (var render = JsonDocument.Parse(cpuPkg.RootRenderConfiguration))
         {
             var root = render.RootElement;
-            Require(root.GetProperty("cpuParticleVersion").GetInt32() == 2, "CPU particle materials use render configuration version 2.");
+            Require(root.GetProperty("cpuParticleVersion").GetInt32() == 1, "CPU particle materials use render configuration version 1.");
             var item = root.GetProperty("cpuParticles")[0];
             Require(item.GetProperty("proceduralMaterial").GetGuid() == procMat.Id, "CPU particle must emit proceduralMaterial.");
             Require(!item.TryGetProperty("materials", out _),

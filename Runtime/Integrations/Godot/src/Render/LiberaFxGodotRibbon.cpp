@@ -428,7 +428,7 @@ auto RibbonRenderer::update(godot::Node3D& scope, SpawnableHost& host, const std
     {
         lastTopologyFallback_ = fallback;
         if (fallback != LIBERA_TOPOLOGY_FALLBACK_NONE)
-            godot::UtilityFunctions::push_warning(godot::String("Libera Ribbon Draw: ComputeOnly topology runs on the CPU (") +
+            godot::UtilityFunctions::push_warning(godot::String("Libera Ribbon renderer: ComputeOnly topology runs on the CPU (") +
                 libera_topology_fallback_name(fallback) + ").");
     }
     if (result != LIBERA_OK)

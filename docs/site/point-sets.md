@@ -132,7 +132,7 @@ Open `Assets/Samples/CpuPointSetFieldTopology.lfxproj`. It chains all four graph
 
 1. **Attribute Graph:** a torus becomes the Point Set **Torus**, tagged `Libera.Seeds` (the **Tags…** button on its Point Set Output card). **Topology Points** turns the topology **Lattice** back into a Point Set, **Lattice Lines**.
 2. **World Field:** **Seeds** (**Collect Libera Particles**) collects the `Libera.Seeds` points within 3 units of the effect and, with **Remember what comes in**, keeps them.
-3. **World Topology:** a **Source** named **Seeds** feeds **Nearest neighbours** (Spatial), output as **◆ Lattice**. A **Ribbon Draw** at the root draws it.
+3. **World Topology:** a **Source** named **Seeds** feeds **Nearest neighbours** (Spatial), output as **◆ Lattice**. A **Direct Ribbon Renderer** in a Direct Draw at the root draws it.
 4. **Effect Graph:** the sparks' Point Set Sample reads **Lattice Lines**, so they are born along the lattice.
 
 [![The Attribute Graph of the route sample: the torus Point Set and Topology Points for Lattice](images/editor/point-set-route-attribute-en.png)](images/editor/point-set-route-attribute-en.png)

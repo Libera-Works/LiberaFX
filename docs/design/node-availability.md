@@ -30,7 +30,7 @@ Code: `Models/Graph/NodePlaces.cs` (format), `Models/Graph/NodeAvailability.cs` 
 | `particle` | A CPU/GPU Particle's, Fluid's or Direct Draw's own level: stages, renderers, Input Material/Model, Emission, Ribbon, Topology Graph |
 | `cpuStage` | A CPU particle Spawn or Update stage |
 | `gpuStage` | A GPU particle kernel. Reserved: GPU kernels use the GPU operation palette, no node definition is usable there yet |
-| `cpuRender` | A CPU Render Graph: CPU particle renderers, Direct Draw, Ribbon Draw |
+| `cpuRender` | A CPU Render Graph: CPU particle renderers, Direct Draw, Ribbon renderer |
 | `gpuRender` | A GPU Render Graph (GPU Sprite/Model/Metaball renderers) |
 | `customTopology` | A Custom Topology's per-point rule graph |
 | `pointAttributes` | A Point Attributes rule graph |

@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
 {
     /// <summary>
     /// A renderer under a Render Texture target that draws with its own material's shader (#132, post-process.md §5 R4):
-    /// models, ribbons and metaballs (CPU, Direct and GPU), GPU Ribbon Draws and Engine Material sprites. The slot pass
+    /// models, ribbons and metaballs (CPU, Direct and GPU), GPU Ribbon Renderers and Engine Material sprites. The slot pass
     /// (LiberaFxRenderTargetDraw) binds the slot texture with a slot-sized depth buffer (the scene depth when the slot
     /// depth-tests) and the camera's view and projection; record then issues the renderer's draw on the command buffer
     /// with Blended(material): a per-draw copy of the material whose blend properties carry the slot's blend (shared

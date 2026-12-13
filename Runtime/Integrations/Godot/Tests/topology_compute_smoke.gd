@@ -2,7 +2,7 @@ extends SceneTree
 
 # Topology backend (#88, docs/design/topology-backend.md): each CPU particle topology fixture plays twice, with
 # topology_backend Parent (the CPU) and ComputeOnly (the gpu-topology kernels on a local RenderingDevice), and the
-# Ribbon Draws' vertices must match every frame. Same as Unreal's Libera.Runtime.TopologyCompute. The fixtures' fountain
+# Ribbon renderers' vertices must match every frame. Same as Unreal's Libera.Runtime.TopologyCompute. The fixtures' fountain
 # needs Forward+ or Mobile (procedural textures); the NoCompute fallback (Compatibility) is covered by
 # liberafx_interop_topology_backend_tests and handled below when a device has no compute.
 # Fixtures: dotnet run --project Tests -- --topology-fixtures <dir>.

@@ -27,7 +27,7 @@ namespace liberafx::godot_adapter {
 // All methods and destruction must run on Godot's owner thread.
 class RibbonRenderer final {
 public:
-    // A Ribbon Draw as Core describes it (draw::Draw::ribbon), checked for Godot.
+    // A Ribbon renderer as Core describes it (draw::Draw::ribbon), checked for Godot.
     static auto prepare(const ribbon_adapter::Definition& described, const godot::Ref<godot::Texture2D>& texture,
                         ribbon_adapter::Definition& definition, godot::String& error) -> bool;
     static auto create(godot::Node3D& scope, const ribbon_adapter::Definition& definition,

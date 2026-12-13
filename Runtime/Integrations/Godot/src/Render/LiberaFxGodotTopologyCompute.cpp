@@ -25,7 +25,7 @@ public:
     RenderingDevice* device = nullptr;
     RID shaders[5], pipelines[5];
 
-    // Shared while any Ribbon Draw holds it (freed with the last one, never at static teardown); a device that
+    // Shared while any Ribbon renderer holds it (freed with the last one, never at static teardown); a device that
     // could not be made is not tried again.
     static auto shared() -> std::shared_ptr<TopologyComputeDevice>
     {

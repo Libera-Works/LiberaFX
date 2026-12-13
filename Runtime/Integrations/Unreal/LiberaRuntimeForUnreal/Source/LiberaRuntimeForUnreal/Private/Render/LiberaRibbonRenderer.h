@@ -49,7 +49,7 @@ struct FLiberaRibbonDefinition
     TArray<TPair<FName, FString>> hostTextures;
     TArray<FLiberaRibbonMaterialInput> materialInputs;
     FGuid nodeId;
-    // #130 / #133: the Ribbon Draw's draw order and bounds (read by the render state).
+    // #130 / #133: the Ribbon renderer's draw order and bounds (read by the render state).
     FLiberaDrawPlacement placement;
 };
 
@@ -58,7 +58,7 @@ struct FLiberaRibbonDefinition
 class FLiberaRibbonRenderer final
 {
 public:
-    // A Ribbon Draw from Core's draw description (kind Ribbon).
+    // A Ribbon renderer from Core's draw description (kind Ribbon).
     static bool Prepare(const liberafx::draw::Draw& node, FLiberaRibbonDefinition& output, FString& error);
     static bool Create(ULiberaSpawnableComponent& owner, const FLiberaRibbonDefinition& definition,
         UTexture* texture, UMaterialInterface* material, const FTransform& worldTransform,

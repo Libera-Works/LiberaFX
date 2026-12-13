@@ -15,8 +15,8 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 
-// Ribbon Draw of particles (#82 W3-2) in a real Unreal world: the CPU fountain
-// alone, with a Trail and with a Chain of its particles drawn by Ribbon Draw.
+// Ribbon renderer of particles (#82 W3-2) in a real Unreal world: the CPU fountain
+// alone, with a Trail and with a Chain of its particles drawn by Ribbon renderer.
 // The particles are identical (same seed), so the ribbon's geometry is the
 // difference in submitted bytes. Fixtures: `CommentImageSmokeTests --topology-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaTopologyRibbonTest, "Libera.Runtime.TopologyRibbon",
@@ -64,7 +64,7 @@ bool FLiberaTopologyRibbonTest::RunTest(const FString &)
     // Draw's own Draw Matrix; the topology is built in effect world and drawn under the coordinate basis only.
     const TCHAR *names[] = {TEXT("plain"), TEXT("trail"), TEXT("chain"), TEXT("spatial"), TEXT("shortest-path"),
                             TEXT("propagation"), TEXT("sequential"), TEXT("merged"), TEXT("chain-placed"),
-                            // #103: a Point Set topology (sphere points joined by Spatial), without and with its Ribbon Draw.
+                            // #103: a Point Set topology (sphere points joined by Spatial), without and with its Ribbon renderer.
                             TEXT("point-set-topology-plain"), TEXT("point-set-topology")};
     constexpr auto count = static_cast<int32>(UE_ARRAY_COUNT(names));
     ULiberaSpawnableComponent *effects[count] = {};

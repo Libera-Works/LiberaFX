@@ -9,7 +9,7 @@ namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// Topology backend (#88, docs/design/topology-backend.md): each CPU particle topology fixture plays twice, with
-    /// Parent (the CPU) and ComputeOnly (LiberaGpuTopology.compute, read back), and the Ribbon Draws' vertices must
+    /// Parent (the CPU) and ComputeOnly (LiberaGpuTopology.compute, read back), and the Ribbon renderers' vertices must
     /// match every frame. Same as Unreal's Libera.Runtime.TopologyCompute and Godot's topology_compute_smoke.
     /// Fixtures: dotnet run --project Tests -- --topology-fixtures DIR; set LIBERAFX_UNITY_TOPOLOGY_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaTopologyComputeVerification.Run in a dedicated project (no -quit); it exits the Editor.

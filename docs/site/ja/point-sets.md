@@ -132,7 +132,7 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 
 1. **Attribute Graph**：トーラスを Point Set「**Torus**」にし、`Libera.Seeds` タグを付けます（Point Set Output カードの **タグ…** ボタン）。**Topology Points** がトポロジー「**Lattice**」を Point Set「**Lattice Lines**」に戻します。
 2. **World Field**：**Seeds**（**Collect Libera Particles**）がエフェクトから 3 以内の `Libera.Seeds` の点を集め、**入ったものを覚える** で保持します。
-3. **World Topology**：ソース「**Seeds**」を **Nearest neighbours**（Spatial）に通し、**◆ Lattice** として出力します。ルートの **リボン描画** がそれを描きます。
+3. **World Topology**：ソース「**Seeds**」を **Nearest neighbours**（Spatial）に通し、**◆ Lattice** として出力します。ルートの Direct Draw の **Direct Ribbon Renderer** がそれを描きます。
 4. **Effect Graph**：火花の Point Set Sample が **Lattice Lines** を読み、格子に沿って生まれます。
 
 [![ルートサンプルの Attribute Graph：トーラスの Point Set と Lattice の Topology Points](../images/editor/point-set-route-attribute-ja.png)](../images/editor/point-set-route-attribute-ja.png)

@@ -132,8 +132,9 @@ graph or assuming hidden behavior.
   with renderer cards. A GPU Particle has a Flow with kernels (see GPU
   particles below). Each particle can have its own **Topology Graph** (rules
   such as Chain, Trail, Spatial, Shortest Path, Propagation, Merge, Filter,
-  Custom) whose Topology Outputs are ◆ names a ribbon renderer or a standalone
-  **Ribbon Draw** can draw.
+  Custom) whose Topology Outputs are ◆ names a CPU/GPU Ribbon Renderer card or a
+  Direct Draw's **Direct Ribbon Renderer** card can draw (an effect-graph ribbon
+  is always a Direct Draw; there is no standalone ribbon node).
 - **Scopes and groups.** The root and each Spawnable Group are scopes. A Graph
   Group only organizes nodes; a **Spawnable Group** is a template whose Signals
   create independent runtime instances with their own time and lifetime.
@@ -170,7 +171,7 @@ topologies use each system's own Draw Matrix.
 
 Large worlds (#144): positions inside an effect are relative to its origin O,
 the owner's position when the effect starts (world origin if nothing reads Owner
-Matrix). An unconnected placement (Draw Matrix of fluids/Direct Draw/Ribbon Draw,
+Matrix). An unconnected placement (Draw Matrix of fluids/Direct Draw,
 a particle system with both Emitter and Draw unconnected, Spawn Input (Matrix))
 is always the world origin (T(-O) inside). A far effect computes the same
 bits as one at zero; engines add O back when drawing. For a world-space point
@@ -382,7 +383,7 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   such as `TopologyTrail` / `TopologyChain` / `TopologySpatial` /
   `TopologyCustom`, and `TopologyOutput`) and wire them through their
   `points` ports, top to bottom. The Topology Output's `name` is the ◆ name;
-  pick it on a CPU/GPU Ribbon Renderer card or a **Ribbon Draw**.
+  pick it on a CPU/GPU Ribbon Renderer card or a Direct Ribbon Renderer card.
   `libera_graph_particle_capabilities` lists the current node kinds.
 - Trail / Chain *drafts* and the topology "DAG" from early previews cannot
   compile, and the tools that write them are legacy. Use
@@ -553,7 +554,7 @@ and refreshes the graph context before the next shared message.
   Facing** (ribbon graphs only) keeps the strip Tangent (Render Particle
   `tangent`, ribbon graphs only) and turns the Normal toward the camera, a target
   or a fixed axis, plus Twist; **Facing** has a Target mode. A connected Normal
-  always wins over the Ribbon Draw's Camera facing / Fixed up. Samples:
+  always wins over the Ribbon renderer's Camera facing / Fixed up. Samples:
   `CpuRibbonFaceCamera`, `CpuRibbonFaceTarget`, `CpuRibbonAlongGround`.
 - **Render View**: each package scope (effect root, each Spawnable Group) names
   the view it draws into (default Game). Read/set it with `libera_render_view` /
@@ -641,7 +642,7 @@ and refreshes the graph context before the next shared message.
   default 0.5 CPU/Direct, 0 GPU) and, used only when Fixed, `boundsCenter` /
   `boundsExtent` (vector3 m, centre and half size > 0; default [0,0,0] /
   [5,5,5]), in the scope owner's space (not the Draw Matrix's). GPU renderers
-  offer Fixed only; a Ribbon Draw of GPU particles must be Fixed. Invalid
+  offer Fixed only; a GPU Ribbon Renderer (or a Direct Ribbon Renderer drawing GPU particles) must be Fixed. Invalid
   bounds fail to compile naming the renderer. Package: `bounds`
   `{mode:"auto",padding}` or `{mode:"fixed",padding,center,extent}` next to
   `target`. Unreal, Unity and Godot apply it. A Procedural Material's **RGBA output** (Result card) maps R, G,

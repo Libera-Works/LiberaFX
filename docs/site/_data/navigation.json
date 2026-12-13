@@ -113,7 +113,7 @@
           "ja": "ロープ・布（Constraint）"
         },
         {
-          "path": "ribbon-draw.html",
+          "path": "ribbon-renderer.html",
           "en": "Ribbons and trails",
           "ja": "帯・軌跡を作る"
         },

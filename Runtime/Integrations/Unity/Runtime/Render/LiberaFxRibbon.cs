@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity
 {
-    // A Ribbon Draw as Core describes it (libera_render_description_draw_ribbon). Core builds its strip
+    // A Ribbon renderer as Core describes it (libera_render_description_draw_ribbon). Core builds its strip
     // (libera_ribbon_adapter_*, liberafx/LbInteropAdapters.h): list, history, particle and Field topologies, the Render
     // Graph and the Draw Matrices. Unity keeps the facing (a camera-facing ribbon needs a camera) and where to make the
     // adapters from: the scope's render configuration and the draw's index in Core's description.
@@ -87,7 +87,7 @@ namespace LiberaFx.Unity
         internal string[] materialParameterPropertyNames = Array.Empty<string>();
 
         /// <summary>
-        /// A Ribbon Draw Core described (node.ribbon) with its Unity texture and material. Core checked the source, the
+        /// A Ribbon renderer Core described (node.ribbon) with its Unity texture and material. Core checked the source, the
         /// options, the topology, the points, the inputs and the Render Graph; Unity checks what it draws with and keeps
         /// the inputs that feed its material parameters.
         /// </summary>
@@ -342,7 +342,7 @@ namespace LiberaFx.Unity
             {
                 lastTopologyFallback = status.fallback;
                 if (status.fallback != 0)
-                    Debug.LogWarning("LIBERA FX Ribbon Draw: ComputeOnly topology runs on the CPU (" +
+                    Debug.LogWarning("LIBERA FX Ribbon renderer: ComputeOnly topology runs on the CPU (" +
                         NativeTopologyCompute.FallbackName(status.fallback) + ").", parent);
             }
             var read = NativeRibbonAdapter.libera_ribbon_adapter_geometry(adapter, out var nativeVertices, out var nativeIndices, out var counts);
@@ -399,7 +399,7 @@ namespace LiberaFx.Unity
             NativeInstance.Check(NativeTopologyCompute.libera_ribbon_adapter_set_topology_compute(adapter, ref executor));
         }
 
-        /// <summary>#88: where the last update built this Ribbon Draw's topology.</summary>
+        /// <summary>#88: where the last update built this Ribbon renderer's topology.</summary>
         internal LiberaFxTopologyStatus TopologyStatus
         {
             get

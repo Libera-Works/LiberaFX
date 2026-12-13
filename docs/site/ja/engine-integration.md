@@ -499,10 +499,10 @@ CPU パーティクルのトポロジーをどこで作るかは、エフェク�
 | エンジン | プロジェクトの設定 | エフェクトごと |
 | --- | --- | --- |
 | Unreal | **Project Settings > Plugins > Libera Topology > Topology Backend** | Libera Spawnable コンポーネントの **Topology Backend**（`Libera Runtime\|Performance`。Project Default、Parent、ComputeOnly）。`GetTopologyBackendInUse()` で再生中のホストの値がわかります。 |
-| Godot | `libera_fx/runtime/topology_backend`（Parent、ComputeOnly） | `LiberaEffectPlayer` の `topology_backend`（-1 でプロジェクトの設定に従う）。`get_topology_ribbons()` で各 Ribbon Draw がどちらで作られたかがわかります。 |
+| Godot | `libera_fx/runtime/topology_backend`（Parent、ComputeOnly） | `LiberaEffectPlayer` の `topology_backend`（-1 でプロジェクトの設定に従う）。`get_topology_ribbons()` で各 リボンレンダラー がどちらで作られたかがわかります。 |
 | Unity | `LiberaFxTopology.DefaultBackend`。エフェクトが再生される前に、起動時のコードで設定します | Spawnable コンポーネントの **Topology Backend**（スクリプトからは `TopologyBackend`）。`TopologyBackendInUse` で再生中のホストの値がわかります。 |
 
-変更は、そのあとで始めたエフェクトから効きます。ComputeOnly では、CPU パーティクルの Ribbon Draw ごとにトポロジーのカーネルをディスパッチし、同じフレームのうちに結果を待ちます。Ribbon Draw と更新ごとに GPU との往復が 1 回かかります。GPU では同じ線にならないときは CPU で作り、エンジンが理由を一度だけログに出します（Godot の Compatibility レンダラーには compute がないので、常に CPU です）。独自ホストでは `LiberaSpawnableHostOptions` の `topologyBackend` を渡し、リボンのアダプターごとに実行役を渡します（[独自エンジン](custom-engine.md#topology-backend)）。
+変更は、そのあとで始めたエフェクトから効きます。ComputeOnly では、CPU パーティクルの リボンレンダラー ごとにトポロジーのカーネルをディスパッチし、同じフレームのうちに結果を待ちます。リボンレンダラー と更新ごとに GPU との往復が 1 回かかります。GPU では同じ線にならないときは CPU で作り、エンジンが理由を一度だけログに出します（Godot の Compatibility レンダラーには compute がないので、常に CPU です）。独自ホストでは `LiberaSpawnableHostOptions` の `topologyBackend` を渡し、リボンのアダプターごとに実行役を渡します（[独自エンジン](custom-engine.md#topology-backend)）。
 
 ## 独自ホストでのリボンの頂点生成 {#ribbon-geometry-in-a-custom-host}
 
@@ -512,7 +512,7 @@ CPU パーティクルのトポロジーをどこで作るかは、エフェク�
 * ネイティブプラグインには `LIBERA_INTEROP_BUILD`、静的なホストには `LIBERA_RIBBON_STATIC` でビルドします。共有モジュールでは `LIBERA_RIBBON_API` をそのモジュールのエクスポート用マクロに定義します。
 * 点の履歴は、エフェクトのインスタンスと点の入力ごと（Spawnable の各インスタンスを含む）に持ちます。更新ごとに、スコープの描画の前に `liberafx::ribbon_adapter::HistoryScope::beginUpdate()`（`liberafx/host/LbRibbonAdapter.h`）を一度呼びます。時間が戻ると履歴は消えます。先へシークするときは `reset()` で明示的に消してください。
 * 幅と色には、保存した履歴ではなく、そのコピーに Draw の倍率を掛けます。
-* `1e-6` より近い点は 1 つにまとまり、異なる点が 2 つ未満なら何も描きません。U は Ribbon Draw の UV モードに従います（引き伸ばしは長さ方向に 0〜1、タイルは長さ ÷ 繰り返し長、または 3 スライス。[UV モード](ribbon-draw.md#uv-modes)を参照）。V は幅方向に 0〜1 です。
+* `1e-6` より近い点は 1 つにまとまり、異なる点が 2 つ未満なら何も描きません。U は リボンレンダラー の UV モードに従います（引き伸ばしは長さ方向に 0〜1、タイルは長さ ÷ 繰り返し長、または 3 スライス。[UV モード](ribbon-renderer.md#uv-modes)を参照）。V は幅方向に 0〜1 です。
 
 <span id="extend-an-effect"></span>
 

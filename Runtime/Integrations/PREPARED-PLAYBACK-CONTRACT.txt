@@ -8,7 +8,7 @@ No Runtime/Core/LbSpawnableHost* or LbCpu* implementation is changed here.
 
 The experimental GPU Ribbon (ordered/Trail/Cross mesh producers, private
 LFGD/cooked carriers, presentation lanes and their specs) was removed in #82
-W6-2. GPU particles feed CPU Topology/Ribbon Draw through Field/Topology
+W6-2. GPU particles feed CPU Topology/Ribbon renderer through Field/Topology
 sources instead; GPU topology is planned for later W6 work.
 Selected verification below remains a readback-gated oracle.
 

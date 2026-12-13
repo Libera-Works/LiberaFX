@@ -55,7 +55,7 @@ bool FLiberaSpawnableRenderState::FImpl::SkipRenderTarget(FName slot, const TCHA
     {
         logged.Add(key);
         UE_LOG(LogLiberaSpawnableRenderTargets, Log,
-            TEXT("%s under the render target slot '%s' is not drawn yet (GPU Ribbon Draws have no render target path); "
+            TEXT("%s under the render target slot '%s' is not drawn yet (GPU Ribbon Renderers have no render target path); "
                  "it is skipped and never drawn into the scene."), renderer, *slot.ToString());
     }
     return true;

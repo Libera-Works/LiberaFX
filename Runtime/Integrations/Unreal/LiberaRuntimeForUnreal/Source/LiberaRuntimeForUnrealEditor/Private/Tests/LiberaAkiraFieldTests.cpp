@@ -18,8 +18,8 @@
 
 // Field memory and the Field topology (#82 W4) in a real Unreal world: the
 // AkiraField sample swallows its debris; its Field "Swallowed" remembers what
-// came in, and Ribbon Draw ◆Tethers draws Radial lines from the center to it.
-// The same effect without its Ribbon Draw plays far away, so the tethers'
+// came in, and Ribbon renderer ◆Tethers draws Radial lines from the center to it.
+// The same effect without its Ribbon renderer plays far away, so the tethers'
 // geometry is the difference in submitted bytes.
 // Fixtures: `CommentImageSmokeTests --topology-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaAkiraFieldTest, "Libera.Runtime.AkiraField",

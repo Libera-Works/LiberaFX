@@ -12,11 +12,11 @@ See the [graph glossary](glossary.md#graphs) for pins, types, and defaults.
 
 See [scalar math recipes](scalar-math-nodes.md) for the ten new operations and examples. These require the updated runtime/SDK.
 
-See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for their dedicated workflows and support boundaries.
+See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md) for their dedicated workflows and support boundaries.
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 374 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 375 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -50,7 +50,7 @@ This reference covers 374 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (8)](#family-14)
+  - [Rendering (9)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (12)](#family-group-emitters)
   - [CPU Particles (61)](#family-group-cpu-particles)
@@ -2636,6 +2636,32 @@ This reference covers 374 built-in authoring definitions. Some typed variants ar
 - **Outputs:** None
 - **Usable in:** particle level
 
+<span id="node-cpuparticleribbonrenderer"></span>
+#### CPU Ribbon Renderer
+
+`CpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross and UV controls. Its Render Graph places each point; its look comes from its material.
+
+- **Inputs:** Points `points`: `RibbonPoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
+- **Outputs:** Implicit definition port: `RenderInstance`
+- **Usable in:** particle level
+- **Settings and defaults:**
+  - Topology `topology` (`string`): `""`
+  - Texture `assetPath` (`string`): `""`
+  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
+  - Width multiplier `width` (`float`): `1`
+  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
+  - Camera facing `cameraFacing` (`bool`): `true`
+  - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
+  - Fixed up `up` (`vector3`): `[0, 1, 0]`
+  - UV mode `uvMode` (`RibbonUvMode`): Stretch (0) — Options: Stretch / Tile / 3-Slice (Length) / 3-Slice (Ratio)
+  - Repeat length `repeatLength` (`float`): `1`
+  - Head length `headLength` (`float`): `1`
+  - Tail length `tailLength` (`float`): `1`
+  - Head ratio (0-1) `headRatio` (`float`): `0.25`
+  - Tail ratio (0-1) `tailRatio` (`float`): `0.25`
+  - Head U end (3-Slice) `headU` (`float`): `0.25`
+  - Tail U width (3-Slice) `tailU` (`float`): `0.25`
+
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
 
@@ -2694,14 +2720,14 @@ This reference covers 374 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Texture `assetPath` (`string`): `""`
 
-<span id="node-ribbondraw"></span>
-#### Ribbon Draw
+<span id="node-gpuparticleribbonrenderer"></span>
+#### GPU Ribbon Renderer
 
-`RibbonDraw` — Draws a ribbon from a connected point list or position history, or from a named topology (◆ name), with width, tint, facing, single/cross and UV controls. Its look comes from its material.
+`GpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross and UV controls. Its Render Graph places each point; its look comes from its material.
 
 - **Inputs:** Points `points`: `RibbonPoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
-- **Usable in:** Effect Graph, Spawnable Group, particle level
+- **Usable in:** particle level
 - **Settings and defaults:**
   - Topology `topology` (`string`): `""`
   - Texture `assetPath` (`string`): `""`
@@ -2719,7 +2745,7 @@ This reference covers 374 built-in authoring definitions. Some typed variants ar
   - Tail ratio (0-1) `tailRatio` (`float`): `0.25`
   - Head U end (3-Slice) `headU` (`float`): `0.25`
   - Tail U width (3-Slice) `tailU` (`float`): `0.25`
-  - Additive (GPU particles) `additive` (`bool`): `false`
+  - Additive `additive` (`bool`): `false`
 
 <span id="family-group-ribbon"></span>
 ### Ribbon
@@ -2727,7 +2753,7 @@ This reference covers 374 built-in authoring definitions. Some typed variants ar
 <span id="node-ribbonpointhistory"></span>
 #### Ribbon Point History
 
-`RibbonPointHistory` — Samples position, width and color over time to provide a capacity- and age-bounded trail to a Ribbon Draw.
+`RibbonPointHistory` — Samples position, width and color over time to provide a capacity- and age-bounded trail to a Direct Ribbon Renderer or a named topology.
 
 - **Inputs:** Position `position`: `FloatX3`, Width `width`: `Float`, Color `color`: `FloatX4`
 - **Outputs:** Implicit definition port: `RibbonPoints`
@@ -2743,7 +2769,7 @@ This reference covers 374 built-in authoring definitions. Some typed variants ar
 <span id="node-ribbonpointlist"></span>
 #### Ribbon Point List
 
-`RibbonPointList` — Provides an ordered list of positions for a Ribbon Draw; add or remove Position pins (2-64) on the node or inspector to connect them dynamically.
+`RibbonPointList` — Provides an ordered list of positions for a Direct Ribbon Renderer (wire it to the Direct Draw's Points pin) or a named topology; add or remove Position pins (2-64) on the node or inspector to connect them dynamically.
 
 - **Inputs:** Position 0–63 `position0..63`: `FloatX3` (dynamic 2–64, default 2)
 - **Outputs:** Implicit definition port: `RibbonPoints`
@@ -4336,7 +4362,7 @@ This reference covers 374 built-in authoring definitions. Some typed variants ar
 <span id="node-renderribbonfacing"></span>
 #### Ribbon Facing
 
-`RenderRibbonFacing` — A ribbon's surface Normal at each strip point, for the Ribbon Render Output's Normal. It keeps the strip's Tangent and turns the ribbon's face toward the Camera (the drawing view's position; -Forward under an orthographic view), a Target position, or a fixed Axis (Axis (0, 1, 0) lays the ribbon flat along the ground): the direction is projected onto the plane perpendicular to the Tangent. Twist (radians) then turns the Normal around the Tangent. When the direction is parallel to the Tangent, the point keeps the previous point's width direction; a zero direction falls back to the Ribbon Draw's own facing. Width Direction is Tangent x Normal. Only ribbon Render Graphs (CPU ribbons) can use it; unconnected Position and Tangent read the ribbon point.
+`RenderRibbonFacing` — A ribbon's surface Normal at each strip point, for the Ribbon Render Output's Normal. It keeps the strip's Tangent and turns the ribbon's face toward the Camera (the drawing view's position; -Forward under an orthographic view), a Target position, or a fixed Axis (Axis (0, 1, 0) lays the ribbon flat along the ground): the direction is projected onto the plane perpendicular to the Tangent. Twist (radians) then turns the Normal around the Tangent. When the direction is parallel to the Tangent, the point keeps the previous point's width direction; a zero direction falls back to the Ribbon renderer's own facing. Width Direction is Tangent x Normal. Only Ribbon renderers' Render Graphs can use it; unconnected Position and Tangent read the ribbon point.
 
 - **Inputs:** Position `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Target `target`: `FloatX3`, Axis `axis`: `FloatX3`, Twist `twist`: `Float`
 - **Outputs:** Normal `normal`: `FloatX3`, Width Direction `side`: `FloatX3`
@@ -4420,7 +4446,7 @@ This reference covers 374 built-in authoring definitions. Some typed variants ar
 <span id="node-topologyoutput"></span>
 #### Topology Output
 
-`TopologyOutput` — Names a topology. In the Effect Graph, a Ribbon Draw draws it when you pick this name (Add Node ▸ Topology ▸ ◆ name). Example: Source "Sword" → Topology Output "Trail".
+`TopologyOutput` — Names a topology. A Ribbon renderer draws it when you pick this name (in the Effect Graph: Add Node ▸ Topology ▸ ◆ name adds a Direct Draw with a Direct Ribbon Renderer). Example: Source "Sword" → Topology Output "Trail".
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `TopologyOutput`

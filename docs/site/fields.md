@@ -173,7 +173,7 @@ CPU and GPU particles read the same values. A Local Field does not collect exter
 
 ## Build lines from a field
 
-The **World Topology** card builds points and lines from what a World Field collected, for example the particles a field remembered, and a Ribbon Draw can draw them. See [Particle topology](particle-topology.md).
+The **World Topology** card builds points and lines from what a World Field collected, for example the particles a field remembered, and a Ribbon renderer can draw them. See [Particle topology](particle-topology.md).
 
 ## Samples
 

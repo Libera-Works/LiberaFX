@@ -62,7 +62,7 @@ Debris
 - **Entries are renderer cards**, not nodes: a particle with a Sprite and a
   Ribbon renderer has two entries, and they can sit apart. Each entry shows
   the name of the node that holds it (the CPU Particle, GPU Particle or
-  Direct Draw; a standalone Ribbon Draw shows its own name) and its card.
+  Direct Draw) and its card.
 - **Higher in the list draws first** (behind).
 - **Drag** an entry to change its order. Under the Framebuffer, drop it into
   another Sort Group to move it there, or drag it into another compatible
@@ -153,8 +153,8 @@ renderer card says how that box is found, in the Inspector under
   (metres, every half size above 0), grown by the padding. GPU renderers are
   never Auto (their positions never reach the CPU): they start Fixed with a
   5 m half size at the owner and no padding, and the Inspector offers Fixed
-  and Camera. A Ribbon Draw that draws GPU particles must not be Auto either; one added to a
-  GPU particle starts that way.
+  and Camera. A GPU Ribbon Renderer, and a Direct Ribbon Renderer that draws GPU particles, must
+  not be Auto either; a GPU Ribbon Renderer starts that way.
 - **Camera** (any renderer, GPU included): the same box, but centred at the
   drawing camera's position plus Bounds center, on world axes, re-placed every
   frame. Use it for renderers that draw around the camera with
