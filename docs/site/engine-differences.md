@@ -156,6 +156,8 @@ checked in all three engines.
   tell surfaces facing away from the box, so a Max angle of 90 or more
   projects on every surface in the box; Godot takes a StandardMaterial3D's
   albedo, normal and emission textures and its albedo color, not its shader.
+  A LIBERA FX screen-space decal that works the same everywhere is planned
+  (#173).
 
 ## Units {#units}
 

@@ -15,6 +15,8 @@ title: デカールのレンダラー
 
 描くのはエンジン自身のデカールです。Unreal Engine は Deferred Decal、Unity は URP の Decal Projector、Godot は Decal を使います。GPU パーティクルには Decal のカードはまだありません。
 
+今は各エンジン標準のデカールで描きます。LIBERA FX 自前のスクリーンスペースデカール（Unity のビルトインと GPU パーティクルでも描ける）とメッシュデカールは、今後方式として足します（#173）。
+
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
 

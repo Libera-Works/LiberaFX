@@ -15,6 +15,8 @@ A **Decal renderer** projects a material onto the surfaces inside a box: the gro
 
 The engine draws the decal with its own decals: a deferred decal in Unreal Engine, a URP Decal Projector in Unity and a Decal in Godot. GPU particles have no Decal card yet.
 
+Today the renderer uses each engine's own decal. More methods — a LIBERA FX screen-space decal (also for Unity's built-in pipeline and GPU particles) and mesh decals — are planned (#173).
+
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
 
