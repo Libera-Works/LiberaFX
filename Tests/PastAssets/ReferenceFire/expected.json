@@ -1,0 +1,299 @@
+{
+  "asset": "ReferenceFire",
+  "load": {
+    "problems": [],
+    "nodes": 152,
+    "connections": 186,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 3,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 6,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 52547,
+    "packageSha256": "aceb027d6c4ecd546651e9eecd5a1ebfc083fc49eb346085e3f0400c71a60a56"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 6,
+            "min": [
+              -0.1344,
+              0.1066,
+              0
+            ],
+            "max": [
+              0.2344,
+              0.9428,
+              0.0847
+            ],
+            "mean": [
+              0.0289,
+              0.44,
+              0.043
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 35,
+            "min": [
+              -0.2343,
+              -0.171,
+              0
+            ],
+            "max": [
+              0.2666,
+              0.8425,
+              0.0271
+            ],
+            "mean": [
+              0.0485,
+              0.3098,
+              0.0139
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke above the fire",
+            "count": 4,
+            "min": [
+              -0.0901,
+              0.7335,
+              0
+            ],
+            "max": [
+              0.1371,
+              1.2761,
+              0.0306
+            ],
+            "mean": [
+              0.0378,
+              0.9635,
+              0.0154
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 12,
+            "min": [
+              -0.2965,
+              -0.046,
+              0
+            ],
+            "max": [
+              0.3526,
+              1.933,
+              0.1732
+            ],
+            "mean": [
+              0.1231,
+              0.9065,
+              0.0902
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 69,
+            "min": [
+              -0.2397,
+              -0.189,
+              0
+            ],
+            "max": [
+              0.2839,
+              1.526,
+              0.0474
+            ],
+            "mean": [
+              0.065,
+              0.6373,
+              0.0257
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke above the fire",
+            "count": 8,
+            "min": [
+              -0.0732,
+              0.8029,
+              0
+            ],
+            "max": [
+              0.1995,
+              1.6783,
+              0.0689
+            ],
+            "mean": [
+              0.0484,
+              1.2386,
+              0.0353
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 22,
+            "min": [
+              -0.2727,
+              0.1249,
+              0
+            ],
+            "max": [
+              0.484,
+              3.35,
+              0.2941
+            ],
+            "mean": [
+              0.1615,
+              1.7049,
+              0.1593
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 68,
+            "min": [
+              -0.2465,
+              -0.181,
+              0
+            ],
+            "max": [
+              0.2823,
+              1.4292,
+              0.0474
+            ],
+            "mean": [
+              0.0171,
+              0.6614,
+              0.026
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke above the fire",
+            "count": 16,
+            "min": [
+              -0.1656,
+              0.921,
+              0
+            ],
+            "max": [
+              0.2605,
+              2.3712,
+              0.1348
+            ],
+            "mean": [
+              0.0992,
+              1.5973,
+              0.0713
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Embers",
+            "count": 22,
+            "min": [
+              -0.2087,
+              -0.2725,
+              0
+            ],
+            "max": [
+              0.5212,
+              3.4941,
+              0.2941
+            ],
+            "mean": [
+              0.1692,
+              1.7414,
+              0.1593
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Flames",
+            "count": 68,
+            "min": [
+              -0.2345,
+              -0.1626,
+              0
+            ],
+            "max": [
+              0.2665,
+              1.5613,
+              0.0474
+            ],
+            "mean": [
+              0.0522,
+              0.691,
+              0.026
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Smoke above the fire",
+            "count": 24,
+            "min": [
+              -0.1818,
+              0.9833,
+              0
+            ],
+            "max": [
+              0.3105,
+              2.9383,
+              0.1887
+            ],
+            "mean": [
+              0.1068,
+              1.9368,
+              0.1029
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

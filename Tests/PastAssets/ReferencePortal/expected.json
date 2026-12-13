@@ -1,0 +1,139 @@
+{
+  "asset": "ReferencePortal",
+  "load": {
+    "problems": [],
+    "nodes": 102,
+    "connections": 116,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 8,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 58402,
+    "packageSha256": "5f9eef15ba413813c2863b2716014fdf6769cf1b551aef05ebc6d2e247ba34ad"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drawn-in motes",
+            "count": 30,
+            "min": [
+              -1.564,
+              -0.1284,
+              0
+            ],
+            "max": [
+              1.7983,
+              3.2223,
+              0
+            ],
+            "mean": [
+              0.2175,
+              1.4919,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drawn-in motes",
+            "count": 60,
+            "min": [
+              -1.6814,
+              -0.0886,
+              0
+            ],
+            "max": [
+              1.6813,
+              3.1048,
+              0
+            ],
+            "mean": [
+              0.1771,
+              1.5141,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drawn-in motes",
+            "count": 68,
+            "min": [
+              -1.7093,
+              0.0012,
+              0
+            ],
+            "max": [
+              1.7612,
+              3.3478,
+              0
+            ],
+            "mean": [
+              0.0281,
+              1.574,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Drawn-in motes",
+            "count": 68,
+            "min": [
+              -1.7139,
+              -0.025,
+              0
+            ],
+            "max": [
+              1.4231,
+              3.3123,
+              0
+            ],
+            "mean": [
+              -0.0247,
+              1.6204,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

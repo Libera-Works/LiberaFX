@@ -1,0 +1,219 @@
+{
+  "asset": "ReferenceRainSnow",
+  "load": {
+    "problems": [],
+    "nodes": 102,
+    "connections": 124,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 36866,
+    "packageSha256": "8ff9cc367b2cfa69a35d16bae82835d6fec1162942bf48614d76a097752d6c62"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 600,
+            "min": [
+              -7.9435,
+              2.563,
+              -7.9328
+            ],
+            "max": [
+              8.1803,
+              8.0913,
+              7.9745
+            ],
+            "mean": [
+              0.3518,
+              5.3271,
+              0.0256
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 80,
+            "min": [
+              -7.7699,
+              5.5428,
+              -7.5854
+            ],
+            "max": [
+              8.0258,
+              6.0684,
+              7.4506
+            ],
+            "mean": [
+              1.2069,
+              5.8025,
+              0.3992
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 1080,
+            "min": [
+              -7.9544,
+              -1.858,
+              -7.9376
+            ],
+            "max": [
+              8.2973,
+              8.0989,
+              7.9962
+            ],
+            "mean": [
+              0.4494,
+              3.1205,
+              -0.1979
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 160,
+            "min": [
+              -7.5693,
+              5.1378,
+              -7.8801
+            ],
+            "max": [
+              8.2264,
+              6.0319,
+              7.9004
+            ],
+            "mean": [
+              0.6856,
+              5.5982,
+              0.3737
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 1080,
+            "min": [
+              -7.9469,
+              -1.859,
+              -7.9717
+            ],
+            "max": [
+              8.3197,
+              8.0958,
+              8.0177
+            ],
+            "mean": [
+              0.3133,
+              3.1196,
+              0.2143
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 319,
+            "min": [
+              -7.7446,
+              4.3279,
+              -7.8896
+            ],
+            "max": [
+              8.6276,
+              6.0774,
+              8.0305
+            ],
+            "mean": [
+              0.8139,
+              5.1921,
+              0.349
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 1080,
+            "min": [
+              -7.988,
+              -1.8514,
+              -7.9759
+            ],
+            "max": [
+              8.2411,
+              8.0725,
+              7.9795
+            ],
+            "mean": [
+              0.5105,
+              3.1195,
+              -0.048
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Snow",
+            "count": 479,
+            "min": [
+              -7.9205,
+              3.518,
+              -7.8493
+            ],
+            "max": [
+              9.0287,
+              6.0801,
+              8.1605
+            ],
+            "mean": [
+              0.769,
+              4.7889,
+              0.1798
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

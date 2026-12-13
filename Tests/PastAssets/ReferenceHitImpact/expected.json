@@ -1,0 +1,99 @@
+{
+  "asset": "ReferenceHitImpact",
+  "load": {
+    "problems": [],
+    "nodes": 129,
+    "connections": 154,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 7,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 57210,
+    "packageSha256": "cd730f0215c6a4f8ebc2639a2c88e1ac0c4216e3cd660faf238d8f5731f21793"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Contact flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Contact flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Contact flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": true,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Contact flash",
+            "count": 0
+          },
+          {
+            "scope": "root",
+            "system": "Impact sparks",
+            "count": 0
+          }
+        ]
+      }
+    ]
+  }
+}

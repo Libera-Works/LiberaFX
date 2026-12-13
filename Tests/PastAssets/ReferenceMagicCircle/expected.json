@@ -1,0 +1,139 @@
+{
+  "asset": "ReferenceMagicCircle",
+  "load": {
+    "problems": [],
+    "nodes": 96,
+    "connections": 108,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 8,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 57784,
+    "packageSha256": "d7ba7d26a1d2034e313308f24b3775497a9d79a0c10c1f4a0918deec7e264783"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rising motes",
+            "count": 20,
+            "min": [
+              -1.4792,
+              -1.4677,
+              0
+            ],
+            "max": [
+              1.5012,
+              1.8052,
+              0.0101
+            ],
+            "mean": [
+              0.3372,
+              -0.0688,
+              0.0049
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rising motes",
+            "count": 40,
+            "min": [
+              -1.4707,
+              -1.2739,
+              0
+            ],
+            "max": [
+              1.5096,
+              2.2478,
+              0.0209
+            ],
+            "mean": [
+              0.2101,
+              0.3359,
+              0.0104
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rising motes",
+            "count": 72,
+            "min": [
+              -1.4884,
+              -1.4159,
+              0.0004
+            ],
+            "max": [
+              1.5265,
+              2.8874,
+              0.0386
+            ],
+            "mean": [
+              0.3058,
+              0.5847,
+              0.0196
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rising motes",
+            "count": 71,
+            "min": [
+              -1.4979,
+              -1.3076,
+              0.0004
+            ],
+            "max": [
+              1.5243,
+              2.6563,
+              0.0383
+            ],
+            "mean": [
+              0.106,
+              0.6676,
+              0.0192
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

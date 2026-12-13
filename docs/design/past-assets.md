@@ -35,6 +35,9 @@ Added later (each frozen at the commit that added the sample):
   Camera Anchor, Owner Discontinuity reactions). In the past-asset run no camera or discontinuity is fed, so the
   anchors sit at the origin and nothing jumps; `--camera-weather` covers the fed behaviour.
 
+- 2026-12-13: `ReferenceFire`, `ReferenceSmoke`, `ReferenceSparks`, `ReferenceExplosion`, `ReferenceHitImpact`,
+  `ReferenceMuzzleFlash`, `ReferenceMagicCircle`, `ReferenceRainSnow` and `ReferencePortal` (#163; reference effects
+  built with the Effect Graph only, frozen at 58cbb205).
 ## What one run does
 
 For each folder, `--past-assets`:

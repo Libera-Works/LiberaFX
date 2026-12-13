@@ -1,0 +1,139 @@
+{
+  "asset": "ReferenceSparks",
+  "load": {
+    "problems": [],
+    "nodes": 52,
+    "connections": 62,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 1,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "proceduralResources": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 20443,
+    "packageSha256": "64a37f7349fc98e84d50cec26ef51ed8e3b4f5fe261fa6c82955e8a26795b61a"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 45,
+            "min": [
+              -0.0113,
+              0.0019,
+              -0.0048
+            ],
+            "max": [
+              0.3632,
+              0.6848,
+              0.4795
+            ],
+            "mean": [
+              0.189,
+              0.4936,
+              0.2411
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 90,
+            "min": [
+              0.002,
+              -1.076,
+              -0.0187
+            ],
+            "max": [
+              0.6788,
+              0.6886,
+              0.8825
+            ],
+            "mean": [
+              0.3621,
+              0.2085,
+              0.4665
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 93,
+            "min": [
+              -0.0042,
+              -1.2634,
+              -0.0077
+            ],
+            "max": [
+              0.7035,
+              0.6838,
+              0.8993
+            ],
+            "mean": [
+              0.371,
+              0.1613,
+              0.4779
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 93,
+            "min": [
+              -0.0156,
+              -1.2513,
+              0.0049
+            ],
+            "max": [
+              0.7078,
+              0.6884,
+              0.9028
+            ],
+            "mean": [
+              0.3723,
+              0.1628,
+              0.4781
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
