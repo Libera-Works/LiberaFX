@@ -388,7 +388,7 @@ namespace LiberaFx.Unity
         {
             if (layoutChecked) return;
             Check<NativeGpuPayloadInfo>(100); Check<NativeGpuProgramInfo>(360); Check<NativeGpuConstraints>(64);
-            Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(224);
+            Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(232);
             Check<NativeGpuTopologyInfo>(344); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(32); Check<NativeGpuFluid2DSettings>(572);
             Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(304);
