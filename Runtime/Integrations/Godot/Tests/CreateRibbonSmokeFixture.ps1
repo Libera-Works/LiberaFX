@@ -114,13 +114,14 @@ $oldEnd = $renderIndex + $oldSize
 if ($oldSize -le 0 -or $oldEnd -gt $package.Length) {
     throw 'Root render configuration has an invalid blob length.'
 }
-# The root scope's configuration gets the Ribbon draw; -IncludeModel keeps its Direct Draw model
-# (a CPU renderer), otherwise the Ribbon is the scope's only draw.
+# The root scope's configuration gets the Ribbon renderer. Since #155 a ribbon is read with the
+# other renderers in cpuParticles[] (Core rejects one in nodes[]). -IncludeModel keeps the scope's
+# Direct Draw model next to it; otherwise the Ribbon is the scope's only draw.
 $configuration = [System.Text.Encoding]::UTF8.GetString($package, $renderIndex, $oldSize) | ConvertFrom-Json
-$configuration.nodes = @($node)
-if (-not $IncludeModel) {
-    $configuration.cpuParticles = @()
-}
+$kept = if ($IncludeModel -and $configuration.cpuParticles) { @($configuration.cpuParticles) } else { @() }
+$configuration.nodes = @()
+$configuration | Add-Member -NotePropertyName cpuParticleVersion -NotePropertyValue 1 -Force
+$configuration | Add-Member -NotePropertyName cpuParticles -NotePropertyValue (@($kept) + @($node)) -Force
 $renderBytes = [System.Text.Encoding]::UTF8.GetBytes(
     (ConvertTo-Json -InputObject $configuration -Depth 32 -Compress))
 $newSize = $package.Length - $oldSize + $renderBytes.Length
