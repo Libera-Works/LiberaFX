@@ -84,6 +84,7 @@
     <Compile Include="..\..\Services\Compilation\VmOperations.generated.cs" Link="Services\VmOperations.generated.cs" />
     <Compile Include="..\..\Models\Graph\GraphPolymorphism.cs" Link="Models\GraphPolymorphism.cs" />
     <Compile Include="..\..\Models\Graph\QuaternionConstantLowering.cs" Link="Models\QuaternionConstantLowering.cs" />
+    <Compile Include="..\..\Models\Graph\ParticleRandomLowering.cs" Link="Models\ParticleRandomLowering.cs" />
     <Compile Include="..\..\Models\Graph\GraphTypeDiagnostics.cs" Link="Models\GraphTypeDiagnostics.cs" />
     <Compile Include="..\..\Models\Graph\GraphConversionRegistry.cs" Link="Models\GraphConversionRegistry.cs" />
     <Compile Include="..\..\Models\Graph\SpawnableGroupSchema.cs" Link="Models\SpawnableGroupSchema.cs" />
