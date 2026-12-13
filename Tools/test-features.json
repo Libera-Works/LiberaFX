@@ -373,6 +373,8 @@
         "Runtime/tests/VfxRuntimeTests.cpp",
         "Runtime/tests/Int32RuntimeTests.cpp",
         "Runtime/tests/ProgramFixture.h",
+        "Runtime/tests/CustomNodeProgramFixture.h",
+        "Runtime/tests/ProgramLayoutValidationTests.cpp",
         "Runtime/Integrations/Godot/Tests/smoke.gd",
         "Runtime/Integrations/Godot/Tests/clock.lfxproj",
         "Assets/Nodes/Comment.json",
@@ -384,12 +386,12 @@
       "dependsOn": ["graph-model", "format-versions"],
       "tests": {
         "dotnet": ["--effect-binary", "--int32", "--custom-node-compilation", "--time-contract"],
-        "ctest": ["liberafx_runtime_tests", "liberafx_int32_tests"],
+        "ctest": ["liberafx_runtime_tests", "liberafx_int32_tests", "liberafx_program_layout_validation_tests"],
         "godot": ["smoke"]
       },
       "smoke": {
         "dotnet": ["--effect-binary"],
-        "ctest": ["liberafx_runtime_tests"],
+        "ctest": ["liberafx_runtime_tests", "liberafx_program_layout_validation_tests"],
         "godot": ["smoke"]
       }
     },
