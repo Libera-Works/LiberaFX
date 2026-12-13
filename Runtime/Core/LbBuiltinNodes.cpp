@@ -53,6 +53,8 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         append(builtin_node_detail::qualityNodeDescriptors());
         // #166 noise nodes after them.
         append(noise_node_detail::noiseNodeDescriptors());
+        // #167 Collide Plane / Sphere / Box.
+        append(collide_node_detail::collideNodeDescriptors());
         return nodes;
     }();
     count = descriptors.size();

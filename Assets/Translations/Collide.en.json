@@ -1,0 +1,23 @@
+{
+  "Editor.NodeGroup.Collision": "Collision",
+  "Collide.Node.CollidePlane": "Collide Plane",
+  "Collide.Node.CollideSphere": "Collide Sphere",
+  "Collide.Node.CollideBox": "Collide Box",
+  "Collide.Help.CollidePlane": "Bounces a particle off an endless plane (a ground or a wall) without a Field. Wire the particle's Position after it moved and its Velocity; the plane is Point and Normal (the side Normal points to is free). Radius is the particle's radius in metres, Bounce how much of the speed into the surface comes back (0 stops, 1 keeps it), Friction how much of the sliding speed is lost (0 to 1). Gives the Position pushed out of the plane, the Velocity after the bounce and Hit (1 when touching this step, else 0). Kill on hit: multiply Life by 1 - Hit. Count hits: add Hit to a custom attribute. Spawn from hits: Hit → Emit Event with Event Points. The same as the GPU Collide Shape.",
+  "Collide.Help.CollideSphere": "Bounces a particle off a ball (Center, Sphere Radius) without a Field, or keeps it inside the ball when Inside is 1. Radius, Bounce, Friction and the outputs are as on Collide Plane. The same as the GPU Collide Shape.",
+  "Collide.Help.CollideBox": "Bounces a particle off an axis-aligned box (Center, Half Size, in the particle's space) without a Field, or keeps it inside the box when Inside is 1. A particle whose centre got inside a solid box leaves through the nearest face. Radius, Bounce, Friction and the outputs are as on Collide Plane. The same as the GPU Collide Shape.",
+  "Collide.Position": "Position",
+  "Collide.Velocity": "Velocity",
+  "Collide.Radius": "Radius (m)",
+  "Collide.Bounce": "Bounce (0-1)",
+  "Collide.Friction": "Friction (0-1)",
+  "Collide.Point": "Point",
+  "Collide.Normal": "Normal",
+  "Collide.Center": "Center",
+  "Collide.SphereRadius": "Sphere Radius (m)",
+  "Collide.HalfSize": "Half Size (m)",
+  "Collide.Inside": "Inside (0 or 1)",
+  "Collide.Out.Position": "Position",
+  "Collide.Out.Velocity": "Velocity",
+  "Collide.Out.Hit": "Hit"
+}

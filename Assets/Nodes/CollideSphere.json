@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "typeId": "5e1d0167-7a1d-4e2b-9c3f-000000000002",
+  "namespace": "LiberaFx",
+  "kind": "CollideSphere",
+  "name": "CollideSphere",
+  "displayNameKey": "Collide.Node.CollideSphere",
+  "descriptionKey": "Collide.Help.CollideSphere",
+  "group": "Collision",
+  "groupNameKey": "Editor.NodeGroup.Collision",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "places": {
+    "cpuStage": "usable"
+  },
+  "runtime": {
+    "kind": "custom",
+    "abiVersion": 1,
+    "execution": "parameter"
+  },
+  "inputPorts": [
+    {
+      "id": "position",
+      "name": "Position",
+      "displayNameKey": "Collide.Position",
+      "portType": "FloatX3",
+      "category": "Parameter"
+    },
+    {
+      "id": "velocity",
+      "name": "Velocity",
+      "displayNameKey": "Collide.Velocity",
+      "portType": "FloatX3",
+      "category": "Parameter"
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "displayNameKey": "Collide.Radius",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "bounce",
+      "name": "Bounce",
+      "displayNameKey": "Collide.Bounce",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "friction",
+      "name": "Friction",
+      "displayNameKey": "Collide.Friction",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "center",
+      "name": "Center",
+      "displayNameKey": "Collide.Center",
+      "portType": "FloatX3",
+      "category": "Parameter"
+    },
+    {
+      "id": "sphereRadius",
+      "name": "SphereRadius",
+      "displayNameKey": "Collide.SphereRadius",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "inside",
+      "name": "Inside",
+      "displayNameKey": "Collide.Inside",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Position",
+      "displayNameKey": "Collide.Out.Position",
+      "portType": "FloatX3",
+      "category": "Parameter"
+    },
+    {
+      "id": "velocity",
+      "name": "Velocity",
+      "displayNameKey": "Collide.Out.Velocity",
+      "portType": "FloatX3",
+      "category": "Parameter"
+    },
+    {
+      "id": "hit",
+      "name": "Hit",
+      "displayNameKey": "Collide.Out.Hit",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "position",
+      "name": "Position",
+      "displayNameKey": "Collide.Position",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "velocity",
+      "name": "Velocity",
+      "displayNameKey": "Collide.Velocity",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "radius",
+      "name": "Radius",
+      "displayNameKey": "Collide.Radius",
+      "type": "float",
+      "defaultValue": 0.05
+    },
+    {
+      "id": "bounce",
+      "name": "Bounce",
+      "displayNameKey": "Collide.Bounce",
+      "type": "float",
+      "defaultValue": 0.5
+    },
+    {
+      "id": "friction",
+      "name": "Friction",
+      "displayNameKey": "Collide.Friction",
+      "type": "float",
+      "defaultValue": 0.1
+    },
+    {
+      "id": "center",
+      "name": "Center",
+      "displayNameKey": "Collide.Center",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "sphereRadius",
+      "name": "SphereRadius",
+      "displayNameKey": "Collide.SphereRadius",
+      "type": "float",
+      "defaultValue": 1.0
+    },
+    {
+      "id": "inside",
+      "name": "Inside",
+      "displayNameKey": "Collide.Inside",
+      "type": "float",
+      "defaultValue": 0
+    }
+  ]
+}

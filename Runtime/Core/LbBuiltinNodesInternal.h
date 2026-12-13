@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/LbVfxRuntime.h"
+#include "Collision/LbCollideNodes.h"
 #include "Noise/LbNoiseNodes.h"
 #include "QuaternionRandom/LbQuaternionRandomNodes.h"
 #include <array>
@@ -27,7 +28,8 @@ constexpr auto kLbBuiltinNodeCount = kLbArithmeticNodeCount + kLbSignalNodeCount
                                   kLbLifetimeNodeCount + kLbHostTimeNodeCount + kLbDelayNodeCount + kLbForceNodeCount +
                                   kLbPhaseNodeCount + kLbQualityNodeCount + kLbScalarNodeCount +
                                   quaternion_random_node_detail::kLbQuaternionRandomNodeCount +
-                                  noise_node_detail::kLbNoiseNodeCount;
+                                  noise_node_detail::kLbNoiseNodeCount +
+                                  collide_node_detail::kLbCollideNodeCount;
 
 auto arithmeticNodeDescriptors() noexcept -> const ArithmeticNodeDescriptors&;
 auto signalNodeDescriptors() noexcept -> const SignalNodeDescriptors&;
