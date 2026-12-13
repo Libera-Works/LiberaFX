@@ -65,7 +65,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Color, Color Ramp, Initial Ramp | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |
 | Hue Variation | ↔ Different way | Random hue: **Random Float** into a colour **LerpVector4** in Spawn. |
 | Animation (Anim Speed, Offset) | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
-| Turbulence | ↔ Different way | GPU particles: **Curl Noise**, **Turbulence**, **Fbm** in the program. CPU particles: none yet (#166). |
+| Turbulence | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Collision + GPUParticlesCollision nodes | ✗ Missing | No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond). |
 | GPUParticlesAttractor (sphere, box) | ↔ Different way | GPU: **Spring / Arrive** ([Particle Goals](particle-goals.md)). CPU: build direction × strength into the acceleration; no module yet (#170). |
 | GPUParticlesAttractor (vector field) | ✗ Missing | Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond). |

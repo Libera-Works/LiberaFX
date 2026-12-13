@@ -64,7 +64,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Vortex Velocity / Force | ✓ Same idea | **Vortex Force** standard module. |
 | Acceleration Force / Linear Force | ✓ Same idea | Add any acceleration vector into **Integrate Motion**'s Acceleration. |
 | Point Attraction Force | ↔ Different way | GPU: **Spring / Arrive** ([Particle Goals](particle-goals.md)). CPU: build direction × strength into the acceleration; no module yet (#170). |
-| Curl Noise Force | ↔ Different way | GPU particles: **Curl Noise**, **Turbulence**, **Fbm** in the program. CPU particles: none yet (#166). |
+| Curl Noise Force | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Scale Color / Color from curve | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |
 | Scale Sprite Size / Scale Mesh Size | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |
 | Sprite Rotation Rate / Mesh Rotation | ↔ Different way | Write **Rotation** (roll, radians) or **Orientation** (quaternion) in Update; quaternion helpers are coming (#156). |

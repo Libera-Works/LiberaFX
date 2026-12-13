@@ -64,7 +64,7 @@ title: Niagara から移る
 | Vortex Velocity / Force | ✓ あり | 標準モジュール **渦フォース (Vortex Force)**。 |
 | Acceleration Force / Linear Force | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
 | Point Attraction Force | ↔ 別のやり方 | GPU：**Spring / Arrive**（[Goal](particle-goals.md)）。CPU：向き × 強さを加速度に作る。モジュールはまだない（#170）。 |
-| Curl Noise Force | ↔ 別のやり方 | GPU パーティクル：プログラムの **Curl Noise**・**Turbulence**・**Fbm**。CPU パーティクル：まだない（#166）。 |
+| Curl Noise Force | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカール ノイズ）、または Update の **カール ノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
 | Scale Color / Color from curve | ↔ 別のやり方 | Update で **年齢の正規化 (Normalize Age)**（または Age ÷ Life と **Saturate**）を **線形補間** / **LerpVector4** や **Fカーブ（スカラー）** へ。グラデーションのモジュールはまだない（#170）。 |
 | Scale Sprite Size / Scale Mesh Size | ↔ 別のやり方 | Update で **年齢の正規化 (Normalize Age)**（または Age ÷ Life と **Saturate**）を **線形補間** / **LerpVector4** や **Fカーブ（スカラー）** へ。グラデーションのモジュールはまだない（#170）。 |
 | Sprite Rotation Rate / Mesh Rotation | ↔ 別のやり方 | Update で **Rotation**（ロール、ラジアン）か **Orientation**（クォータニオン）を書く。クォータニオンの補助ノードは #156。 |

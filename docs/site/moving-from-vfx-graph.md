@@ -65,7 +65,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Gravity | ✓ Same idea | **Gravity Force** standard module, into **Integrate Motion**. |
 | Linear Drag | ✓ Same idea | **Drag** standard module. |
 | Force (constant) | ✓ Same idea | Add any acceleration vector into **Integrate Motion**'s Acceleration. |
-| Turbulence | ↔ Different way | GPU particles: **Curl Noise**, **Turbulence**, **Fbm** in the program. CPU particles: none yet (#166). |
+| Turbulence | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Vector Field Force | ✗ Missing | Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond). |
 | Conform to Sphere / Attractor | ↔ Different way | GPU: **Spring / Arrive** ([Particle Goals](particle-goals.md)). CPU: build direction × strength into the acceleration; no module yet (#170). |
 | Set Color over Life (gradient) | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |

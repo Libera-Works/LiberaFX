@@ -65,7 +65,7 @@ title: Godot のパーティクルから移る
 | Color, Color Ramp, Initial Ramp | ↔ 別のやり方 | Update で **年齢の正規化 (Normalize Age)**（または Age ÷ Life と **Saturate**）を **線形補間** / **LerpVector4** や **Fカーブ（スカラー）** へ。グラデーションのモジュールはまだない（#170）。 |
 | Hue Variation | ↔ 別のやり方 | 色相のばらつき：Spawn で **浮動小数点乱数** を色の **LerpVector4** へ。 |
 | Animation (Anim Speed, Offset) | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
-| Turbulence | ↔ 別のやり方 | GPU パーティクル：プログラムの **Curl Noise**・**Turbulence**・**Fbm**。CPU パーティクル：まだない（#166）。 |
+| Turbulence | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカール ノイズ）、または Update の **カール ノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
 | Collision + GPUParticlesCollision nodes | ✗ なし | Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。 |
 | GPUParticlesAttractor (sphere, box) | ↔ 別のやり方 | GPU：**Spring / Arrive**（[Goal](particle-goals.md)）。CPU：向き × 強さを加速度に作る。モジュールはまだない（#170）。 |
 | GPUParticlesAttractor (vector field) | ✗ なし | Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。 |

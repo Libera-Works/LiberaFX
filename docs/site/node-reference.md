@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 375 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 379 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -62,13 +62,14 @@ This reference covers 375 built-in authoring definitions. Some typed variants ar
   - [Custom Topology (3)](#family-group-custom-topology)
   - [Field (13)](#family-group-field)
   - [Flow (3)](#family-group-flow)
+  - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (10)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
-- [Standard Group Modules (25)](#standard-modules)
+- [Standard Group Modules (26)](#standard-modules)
 
 <span id="category-control"></span>
 ## Flow and lifecycle
@@ -4055,6 +4056,63 @@ This reference covers 375 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Out `out`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field
 
+<span id="family-group-noise"></span>
+### Noise
+
+<span id="node-curlnoise"></span>
+#### Curl Noise
+
+`CurlNoise` — A swirling, divergence-free 3D vector field (it never piles particles up): the curl of three Fbm potentials. Its typical length is about 0.5 and a component rarely goes past 1.2, whatever Octaves and Gain are, so multiply it by the speed you want. The same as the GPU curlnoise. The Noise Force module wraps it with strength, frequency and flow.
+
+- **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
+- **Outputs:** Value `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Settings and defaults:**
+  - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
+  - Seed (whole number) `seed` (`float`): `0`
+  - Octaves (1-8) `octaves` (`float`): `3`
+  - Gain (0-1) `gain` (`float`): `0.5`
+
+<span id="node-fbm"></span>
+#### Fbm
+
+`Fbm` — Fractal noise: Octaves layers of Gradient Noise, each twice the frequency and Gain times the strength of the one before, averaged to -1 to 1. The same as the GPU fbm.
+
+- **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
+- **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Settings and defaults:**
+  - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
+  - Seed (whole number) `seed` (`float`): `0`
+  - Octaves (1-8) `octaves` (`float`): `3`
+  - Gain (0-1) `gain` (`float`): `0.5`
+
+<span id="node-gradientnoise"></span>
+#### Gradient Noise
+
+`GradientNoise` — Smooth 3D gradient noise of Position, -1 to 1 (0 at whole-number positions). The same formula and hashes as the GPU gradientnoise3d, so CPU and GPU particles get the same value. Multiply Position to change the size of the pattern.
+
+- **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`
+- **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Settings and defaults:**
+  - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
+  - Seed (whole number) `seed` (`float`): `0`
+
+<span id="node-turbulence"></span>
+#### Turbulence
+
+`Turbulence` — Like Fbm but adds the absolute value of each layer, 0 to 1: billowy, always positive. The same as the GPU turbulence.
+
+- **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
+- **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Settings and defaults:**
+  - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
+  - Seed (whole number) `seed` (`float`): `0`
+  - Octaves (1-8) `octaves` (`float`): `3`
+  - Gain (0-1) `gain` (`float`): `0.5`
+
 <span id="family-group-point-attributes"></span>
 ### Point Attributes
 
@@ -4732,6 +4790,17 @@ Applies linear velocity damping: Velocity * max(0, 1 - Drag * Delta). Useful for
 Adds gravitational acceleration to Velocity: Velocity + Gravity * Delta.
 
 - **Inputs:** Velocity (Vector3), Gravity (Vector3), Delta (Float).
+- **Outputs:** Next Velocity (Vector3).
+- **Phase:** Update step (caller invoked)
+- **Units:** Velocity is position-units/second; acceleration is position-units/second²; delta time is seconds.
+- **State:** Stateless math only. Caller owns previous values, invocation cadence, and integration order.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Noise Force
+
+Pushes Velocity along curl noise that flows over time: Velocity + CurlNoise(Position * Frequency + Time * Flow Speed) * Strength * Delta. Curl noise swirls without piling particles up; its typical length is about 0.5, so Strength is about twice the typical acceleration (m/s²). The same noise as the GPU curlnoise.
+
+- **Inputs:** Position, Velocity, Strength, Frequency (1/m), Flow Speed, Octaves (1-8), Seed, Delta.
 - **Outputs:** Next Velocity (Vector3).
 - **Phase:** Update step (caller invoked)
 - **Units:** Velocity is position-units/second; acceleration is position-units/second²; delta time is seconds.

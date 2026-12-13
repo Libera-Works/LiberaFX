@@ -45,7 +45,9 @@ translation_url: /cpu-particles/
 
 ### 4. 更新：生きているパーティクルを動かす
 
-更新ステージは、生きているすべてのパーティクルにシミュレーションの各ステップで実行されます。最初のグラフでは **移動積分** で重力（Y に `-9.81`）をかけています。**移動積分** の前に **Gravity Force**・**Drag**・**Vortex Force**・**Radial Velocity** を足すと、計算ノードを自分で組まずに動きを作れます。
+更新ステージは、生きているすべてのパーティクルにシミュレーションの各ステップで実行されます。最初のグラフでは **移動積分** で重力（Y に `-9.81`）をかけています。**移動積分** の前に **Gravity Force**・**Drag**・**Vortex Force**・**Noise Force**・**Radial Velocity** を足すと、計算ノードを自分で組まずに動きを作れます。
+
+**Noise Force** は、時間とともに流れるカール ノイズに沿って速度を押します。パーティクルは渦を巻き、一か所に溜まりません。**Strength**（カール ノイズの長さはだいたい 0.5 なので、押す強さは Strength のおよそ半分の m/s²）、**Frequency**（1 m あたりの渦の細かさ）、**Flow Speed**（模様が流れる速さ）、**Octaves**（1〜8。増やすと細かい揺らぎが加わる）、**Seed** を設定します。ノイズを自分で組むときは、**ノイズ** グループの **グラディエント ノイズ**（-1〜1）・**FBM**（-1〜1）・**タービュランス**（0〜1）・**カール ノイズ**（ベクトル）を使います。入力は Position・Seed・Octaves・Gain です。GPU プログラムの `gradientnoise3d`・`fbm`・`turbulence`・`curlnoise` と同じ式・同じ数値なので、同じ位置なら CPU と GPU のパーティクルで同じ値になります。サンプル **ReferenceFire** と **ReferenceSmoke** は Update でカール ノイズを使っています。
 
 [![移動積分とインスペクターが表示された更新グラフ](../images/editor/cpu-particles-update-ja.png)](../images/editor/cpu-particles-update-ja.png)
 
@@ -110,7 +112,7 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 * **Emitter Box / Sphere / Circle**：箱の中・球の中・円周上のランダムな点。外向きの **Normal** も出るので、放射状の速度や向きにそのまま使えます。
 * **Emitter Input**：**Emitter Matrix**・**Delta Matrix**・**Effect Time**・**Seed**・**Rate**・**Capacity**。
 * **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **Procedural Model** 上の点。[プロシージャルメッシュから放出する](#emit-from-a-procedural-mesh-point-sets)を参照。
-* **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。Spawn の開始位置には **Sphere / Box / Torus / Cone Location** と **Mesh Shell** を使います。
+* **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Noise Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。Spawn の開始位置には **Sphere / Box / Torus / Cone Location** と **Mesh Shell** を使います。
 
 パーティクルはそれぞれ、CPU パーティクルの **シード** とパーティクル ID から作った自分の **シード** を持つので、同じグラフとシードなら再生のたびに同じ結果になります。Spawn や Update に置いた Random ノードはつなぐ必要がありません。つながっていない Seed はパーティクルのシードになり、Sample Index もノードごとに決まります（[シード付き乱数](quaternion-random.md#unconnected-seed)）。すべてのパーティクルで同じ値にしたいときは、Seed に定数をつなぎます。
 

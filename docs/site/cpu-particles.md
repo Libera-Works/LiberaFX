@@ -44,7 +44,9 @@ Spawn runs once when each particle is born. A new particle starts at the emitter
 
 ### 4. Update: move each living particle
 
-Update runs for every living particle on every simulation step. The default graph uses **Integrate Motion** with gravity (`-9.81` on Y). Add **Gravity Force**, **Drag**, **Vortex Force** or **Radial Velocity** before **Integrate Motion** to shape the motion without writing math by hand.
+Update runs for every living particle on every simulation step. The default graph uses **Integrate Motion** with gravity (`-9.81` on Y). Add **Gravity Force**, **Drag**, **Vortex Force**, **Noise Force** or **Radial Velocity** before **Integrate Motion** to shape the motion without writing math by hand.
+
+**Noise Force** pushes the velocity along curl noise that flows over time, so particles swirl without piling up. Set **Strength** (curl noise has a typical length of about 0.5, so the typical push is about half of Strength, in m/s²), **Frequency** (how many swirls per metre), **Flow Speed** (how fast the pattern moves), **Octaves** (1–8, more fine detail) and **Seed**. For your own noise, the **Noise** group has **Gradient Noise** (-1 to 1), **Fbm** (-1 to 1), **Turbulence** (0 to 1) and **Curl Noise** (a vector) with Position, Seed, Octaves and Gain inputs. They use the same formulas and numbers as the GPU program's `gradientnoise3d`, `fbm`, `turbulence` and `curlnoise`, so a CPU and a GPU particle at the same position get the same value. The **ReferenceFire** and **ReferenceSmoke** samples use Curl Noise in Update.
 
 [![Update graph with Integrate Motion and its Inspector](images/editor/cpu-particles-update-en.png)](images/editor/cpu-particles-update-en.png)
 
@@ -109,7 +111,7 @@ Use these nodes in Spawn and Update:
 * **Emitter Box / Sphere / Circle**: a random point in a box, inside a sphere or on a circle, with an outward **Normal** for radial velocity or orientation.
 * **Emitter Input**: the **Emitter Matrix**, **Delta Matrix**, **Effect Time**, **Seed**, **Rate** and **Capacity**.
 * **Point Set Sample** and **Read Point Attributes**: points on a **Procedural Model** named in the Attribute Graph. See [Emit from a procedural mesh](#emit-from-a-procedural-mesh-point-sets).
-* **Standard modules**: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, **Radial Velocity** and **Follow Emitter**, used with **Integrate Motion**; **Sphere / Box / Torus / Cone Location** and **Mesh Shell** for start positions in Spawn.
+* **Standard modules**: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, **Noise Force**, **Radial Velocity** and **Follow Emitter**, used with **Integrate Motion**; **Sphere / Box / Torus / Cone Location** and **Mesh Shell** for start positions in Spawn.
 
 Each particle has its own **Seed**, made from the CPU Particle's **Seed** and the particle's ID, so the same graph and seed give the same result each time it plays. A Random node placed in Spawn or Update needs no wiring: an unconnected Seed is the particle's Seed, and each node gets its own Sample Index (see [seeded random nodes](quaternion-random.md#unconnected-seed)). Connect a constant to Seed when every particle should get the same value.
 

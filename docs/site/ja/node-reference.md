@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 375 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 379 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -62,13 +62,14 @@ title: 標準ノード図鑑
   - [カスタムトポロジー (3)](#family-group-custom-topology)
   - [Field (13)](#family-group-field)
   - [Flow (3)](#family-group-flow)
+  - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (10)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
-- [標準 Group モジュール (25)](#standard-modules)
+- [標準 Group モジュール (26)](#standard-modules)
 
 <span id="category-control"></span>
 ## 実行フローと寿命
@@ -4055,6 +4056,63 @@ title: 標準ノード図鑑
 - **出力:** Out `out`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field
 
+<span id="family-group-noise"></span>
+### ノイズ
+
+<span id="node-curlnoise"></span>
+#### カール ノイズ
+
+`CurlNoise` — 渦を巻く 3D のベクトル場です。発散がないので、パーティクルが一か所に溜まりません（3 つの FBM のポテンシャルのカール）。Octaves と Gain にかかわらず長さはだいたい 0.5、成分が 1.2 を超えることはまれなので、ほしい速さを掛けて使います。GPU の curlnoise と同じです。強さ・周波数・流れをまとめたのが Noise Force モジュールです。
+
+- **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`, オクターブ（1〜8） `octaves`: `Float`, ゲイン（0〜1） `gain`: `Float`
+- **出力:** 値 `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **設定と既定値:**
+  - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
+  - シード（整数） `seed` (`float`): `0`
+  - オクターブ（1〜8） `octaves` (`float`): `3`
+  - ゲイン（0〜1） `gain` (`float`): `0.5`
+
+<span id="node-fbm"></span>
+#### FBM
+
+`Fbm` — フラクタル ノイズです。グラディエント ノイズを Octaves 枚重ね、1 枚ごとに周波数を 2 倍、強さを Gain 倍にして平均します（-1〜1）。GPU の fbm と同じです。
+
+- **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`, オクターブ（1〜8） `octaves`: `Float`, ゲイン（0〜1） `gain`: `Float`
+- **出力:** 値 `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **設定と既定値:**
+  - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
+  - シード（整数） `seed` (`float`): `0`
+  - オクターブ（1〜8） `octaves` (`float`): `3`
+  - ゲイン（0〜1） `gain` (`float`): `0.5`
+
+<span id="node-gradientnoise"></span>
+#### グラディエント ノイズ
+
+`GradientNoise` — Position のなめらかな 3D グラディエント ノイズです（-1〜1、整数の位置では 0）。GPU の gradientnoise3d と同じ式・同じハッシュなので、CPU と GPU のパーティクルで同じ値になります。模様の大きさは Position に掛ける数で変えます。
+
+- **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`
+- **出力:** 値 `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **設定と既定値:**
+  - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
+  - シード（整数） `seed` (`float`): `0`
+
+<span id="node-turbulence"></span>
+#### タービュランス
+
+`Turbulence` — FBM と同じ重ね方で、各層の絶対値を足します（0〜1）。もこもこした、いつも正の値です。GPU の turbulence と同じです。
+
+- **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`, オクターブ（1〜8） `octaves`: `Float`, ゲイン（0〜1） `gain`: `Float`
+- **出力:** 値 `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **設定と既定値:**
+  - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
+  - シード（整数） `seed` (`float`): `0`
+  - オクターブ（1〜8） `octaves` (`float`): `3`
+  - ゲイン（0〜1） `gain` (`float`): `0.5`
+
 <span id="family-group-point-attributes"></span>
 ### Point Attributes
 
@@ -4732,6 +4790,17 @@ title: 標準ノード図鑑
 速度に重力加速度を加算します（Velocity + Gravity × Delta）。
 
 - **入力:** Velocity (Vector3), Gravity (Vector3), Delta (Float)
+- **出力:** 次の速度（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速度は位置単位/秒、加速度は位置単位/秒²、delta time は秒です。
+- **状態:** ステートレスな算術のみ。前回値、呼び出し頻度、積分順序は呼び出し側が管理します。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### ノイズフォース (Noise Force)
+
+時間とともに流れるカール ノイズに沿って Velocity を押します：Velocity + CurlNoise(Position × Frequency + Time × Flow Speed) × Strength × Delta。カール ノイズは渦を巻き、パーティクルを一か所に溜めません。長さはだいたい 0.5 なので、Strength は典型的な加速度（m/s²）のおよそ 2 倍です。GPU の curlnoise と同じノイズです。
+
+- **入力:** Position, Velocity, Strength, Frequency (1/m), Flow Speed, Octaves (1〜8), Seed, Delta
 - **出力:** 次の速度（Vector3）。
 - **フェーズ:** 更新ステップ（呼び出し側が実行）
 - **単位:** 速度は位置単位/秒、加速度は位置単位/秒²、delta time は秒です。

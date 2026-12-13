@@ -272,7 +272,11 @@ active document as undoable edits and leaves existing nodes alone.
   modules, such as **World CPU Particle** / **World GPU Particle** (a particle
   whose Emitter Matrix is an input of the module: wire **Owner Matrix** to it).
   Modules are linked instances; inserting one never changes the standard
-  asset.
+  asset. For swirling CPU particle motion insert **Noise Force** in Update
+  (Velocity in and out, before Integrate Motion): flowing curl noise with
+  Strength, Frequency, Flow Speed, Octaves and Seed. The **Noise** node group
+  (Gradient Noise, Fbm, Turbulence, Curl Noise) gives the same values as the
+  GPU program's noise; Curl Noise has a typical length of about 0.5.
 
 Read the result afterwards and explain what was added in terms of the concepts
 above.
