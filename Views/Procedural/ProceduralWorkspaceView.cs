@@ -503,10 +503,27 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         return new MenuItem { Header = header, ItemsSource = children };
     }
 
+    private bool _needsLanguageRefresh;
+
     private void LanguageChanged(object? sender, EventArgs e)
     {
         _previewCheckerToggle.Content = T("PreviewCheckerboard");
+        if (!IsVisible)
+        {
+            _needsLanguageRefresh = true;
+            return;
+        }
         Refresh();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && IsVisible && _needsLanguageRefresh)
+        {
+            _needsLanguageRefresh = false;
+            Refresh();
+        }
     }
     private void NodesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {

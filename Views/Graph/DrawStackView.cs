@@ -88,13 +88,35 @@ public sealed class DrawStackView : UserControl
         {
             _graph.PropertyChanged -= OnGraphChanged;
             _graph.History.StateChanged -= OnHistoryChanged;
-            LocalizationService.Shared.LanguageChanged -= OnHistoryChanged;
+            LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
         }
         _graph = _attached ? DataContext as GraphWorkspaceViewModel : null;
         if (_graph is null) return;
         _graph.PropertyChanged += OnGraphChanged;
         _graph.History.StateChanged += OnHistoryChanged;
-        LocalizationService.Shared.LanguageChanged += OnHistoryChanged;
+        LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
+    }
+
+    private bool _needsLanguageRefresh;
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (!IsVisible)
+        {
+            _needsLanguageRefresh = true;
+            return;
+        }
+        QueueRefresh();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && IsVisible && _needsLanguageRefresh)
+        {
+            _needsLanguageRefresh = false;
+            QueueRefresh();
+        }
     }
 
     private void OnHistoryChanged(object? sender, EventArgs e)

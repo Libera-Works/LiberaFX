@@ -3330,9 +3330,9 @@
         "Tests/EditorAppearanceAudit.cs"
       ],
       "dependsOn": ["graph-editor"],
-      "ui": ["--window-layout", "--settings-fonts", "--language-startup"],
+      "ui": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch"],
       "tests": {
-        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--authoring-batch"]
+        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--authoring-batch"]
       },
       "smoke": {
         "dotnet": ["--window-layout"]

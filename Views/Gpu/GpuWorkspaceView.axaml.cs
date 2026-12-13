@@ -185,11 +185,29 @@ public partial class GpuWorkspaceView : UserControl
         LocalizationService.Shared.LanguageChanged -= OnAppearanceChanged;
         base.OnDetachedFromVisualTree(e);
     }
+    private bool _needsLanguageRefresh;
+
     private void OnAppearanceChanged(object? sender, EventArgs e)
     {
+        if (!IsVisible || Workspace is null)
+        {
+            _needsLanguageRefresh = true;
+            return;
+        }
         _grid?.InvalidateVisual();
         Refresh();
     }
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && IsVisible && _needsLanguageRefresh)
+        {
+            _needsLanguageRefresh = false;
+            _grid?.InvalidateVisual();
+            Refresh();
+        }
+    }
+
     public void Open(GraphWorkspaceViewModel graph, Guid container)
     {
         DisposeWorkspace();

@@ -157,7 +157,27 @@ public sealed partial class LayerFlowView : UserControl
 
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueRefresh();
     private void OnHistoryChanged(object? sender, EventArgs e) => QueueRefresh();
-    private void OnLanguageChanged(object? sender, EventArgs e) => QueueRefresh();
+    private bool _needsLanguageRefresh;
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (!IsVisible)
+        {
+            _needsLanguageRefresh = true;
+            return;
+        }
+        QueueRefresh();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && IsVisible && _needsLanguageRefresh)
+        {
+            _needsLanguageRefresh = false;
+            QueueRefresh();
+        }
+    }
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
     {

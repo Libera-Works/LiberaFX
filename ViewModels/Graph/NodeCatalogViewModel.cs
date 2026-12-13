@@ -21,7 +21,8 @@ public sealed class NodeCatalogViewModel : Tool
     private bool _lastIsReadOnly;
     private string _searchText = string.Empty;
 
-    public ObservableCollection<NodeCatalogGroupViewModel> Groups { get; } = [];
+    private IReadOnlyList<NodeCatalogGroupViewModel> _groupsList = [];
+    public IReadOnlyList<NodeCatalogGroupViewModel> Groups { get => _groupsList; private set => SetProperty(ref _groupsList, value); }
     public IRelayCommand RefreshCommand { get; }
     public string ProjectName => _definitions?.ProjectName ?? string.Empty;
     public string LoadWarnings => string.Join(Environment.NewLine,
@@ -190,17 +191,19 @@ public sealed class NodeCatalogViewModel : Tool
 
     private void RefreshGroups()
     {
-        var groups = GroupEntries(_entries, SearchText);
-        Groups.Clear();
-        foreach (var group in groups)
-        {
-            Groups.Add(group);
-        }
+        Groups = GroupEntries(_entries, SearchText);
     }
 }
 
 public sealed class NodeCatalogGroupViewModel(string name, IReadOnlyList<NodeCatalogEntryViewModel> nodes)
 {
+    private static readonly Lazy<HashSet<string>> DuplicateEnumNames = new(() =>
+        GraphEnumDefinition.All.Values
+            .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase));
+
     public string Name { get; } = name;
 
     public IReadOnlyList<NodeCatalogEntryViewModel> Nodes { get; } = nodes;
@@ -225,6 +228,13 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
     public const string PolymorphicPrefix = "liberafx-polymorphic:";
     public const string PresetPrefix = "liberafx-preset:";
     public NamedNodePreset? Preset { get; }
+    private static readonly Lazy<HashSet<string>> DuplicateEnumNames = new(() =>
+        GraphEnumDefinition.All.Values
+            .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase));
+
     public string Name { get; }
     public string OriginalName { get; }
 
@@ -267,8 +277,7 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
         Group = $"{source} / {LocalizationService.Shared.GetOrDefault(definition.GroupNameKey, definition.Group)}";
         if (GraphEnumBranchSchema.TryGetEnumDefinition(definition.Kind, out var enumeration))
         {
-            var fallback = GraphEnumDefinition.All.Values.Count(item =>
-                string.Equals(item.Name, enumeration.Name, StringComparison.OrdinalIgnoreCase)) > 1
+            var fallback = DuplicateEnumNames.Value.Contains(enumeration.Name)
                 ? enumeration.QualifiedName : enumeration.Name;
             var typeKey = $"EnumBranches.Type.{enumeration.TypeId:D}";
             var typeName = text.GetNodeLabel(typeKey, fallback);

@@ -433,7 +433,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     {
         RefreshBreadcrumbs();
         OnPropertyChanged(nameof(SelectedNodeType));
-        RefreshTypeDiagnostics();
+        if (TypeProblems.Count > 0) RefreshTypeDiagnostics();
         foreach (var node in Nodes)
         {
             node.RefreshLocalizedText();

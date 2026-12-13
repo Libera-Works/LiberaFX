@@ -472,7 +472,6 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
 
     public void RefreshLocalizedText()
     {
-        InspectorPluginService.Shared.RefreshLocalizedText();
         OnPropertyChanged(nameof(PluginStatus));
         OnPropertyChanged(nameof(GroupExposedDiagnostics));
         OnPropertyChanged(nameof(InspectorTitle));

@@ -126,7 +126,6 @@ public partial class GraphNodeView : UserControl
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
-        if (DataContext is GraphNodeViewModel node) node.RefreshLocalizedText();
         if (_imageStatusKey is { } key)
             ImageStatus.Text = LocalizationService.Shared.Get(key);
     }

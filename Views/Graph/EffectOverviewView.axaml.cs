@@ -42,7 +42,27 @@ public partial class EffectOverviewView : UserControl
         LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
     }
 
-    private void OnLanguageChanged(object? sender, EventArgs e) => Refresh();
+    private bool _needsLanguageRefresh;
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (!IsVisible)
+        {
+            _needsLanguageRefresh = true;
+            return;
+        }
+        Refresh();
+    }
+
+    protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && IsVisible && _needsLanguageRefresh)
+        {
+            _needsLanguageRefresh = false;
+            Refresh();
+        }
+    }
     private void OnStatsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)

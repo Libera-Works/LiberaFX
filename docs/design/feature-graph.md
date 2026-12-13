@@ -517,7 +517,7 @@ Application shell: main window, docking and layout presets, settings, themes, fo
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| UI | .NET | `--window-layout` (smoke), `--settings-fonts`, `--language-startup` |
+| UI | .NET | `--window-layout` (smoke), `--settings-fonts`, `--language-startup`, `--language-switch` |
 | Logic | .NET | `--authoring-batch` |
 
 #### Project Files and Revisions (`project-files`)

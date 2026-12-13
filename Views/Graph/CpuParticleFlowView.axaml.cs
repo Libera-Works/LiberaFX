@@ -90,7 +90,27 @@ public partial class CpuParticleFlowView : UserControl
         }
     }
 
-    private void OnLanguageChanged(object? sender, EventArgs e) => RefreshStages();
+    private bool _needsLanguageRefresh;
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (!IsVisible)
+        {
+            _needsLanguageRefresh = true;
+            return;
+        }
+        RefreshStages();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && IsVisible && _needsLanguageRefresh)
+        {
+            _needsLanguageRefresh = false;
+            RefreshStages();
+        }
+    }
     private void OnHistoryChanged(object? sender, EventArgs e) => RefreshStages();
     private void OnNodesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshStages();
     private void OnConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshStages();

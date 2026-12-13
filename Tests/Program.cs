@@ -573,6 +573,12 @@ internal static class Program
             LiberaFx.Tests.ViewSmokeTests.VerifyOutlinerView();
             return;
         }
+        if (args is ["--language-switch"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.LanguageSwitchTests.Run();
+            return;
+        }
         if (args is ["--graph-reroute"])
         {
             InitializeIsolatedUi();

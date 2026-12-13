@@ -15,11 +15,43 @@ public sealed class LocalizationService : ObservableObject
     private static readonly Uri TranslationsUri = new("avares://LiberaFx/Assets/Translations");
     private readonly Dictionary<string, Dictionary<string, string>> _translations = new(StringComparer.Ordinal);
     private readonly string _settingsPath;
-    private readonly ResourceDictionary _resources = new();
+    private readonly Application _application;
+    private readonly Dictionary<string, ResourceDictionary> _resourceDictionaries = new(StringComparer.Ordinal);
+    private ResourceDictionary? _activeResources;
     private bool _canSave = true;
     private EditorLanguage _selectedLanguage;
     private EditorLanguage _selectedNodeLanguage;
     private string _status = string.Empty;
+
+    internal sealed record LanguageSwitchTimings(double SaveMs, double ApplyResourcesMs, double NotifyHandlersMs);
+    internal LanguageSwitchTimings? LastSwitchTimings { get; private set; }
+    internal bool TrackSubscriberTimings { get; set; }
+    internal string LastSlowHandlersSummary { get; private set; } = string.Empty;
+
+    private void InvokeLanguageChanged()
+    {
+        var handler = LanguageChanged;
+        if (handler is null) return;
+        if (!TrackSubscriberTimings)
+        {
+            handler(this, EventArgs.Empty);
+            return;
+        }
+
+        var entries = new List<(string Name, double Ms)>();
+        foreach (var d in handler.GetInvocationList())
+        {
+            var sw = Stopwatch.StartNew();
+            ((EventHandler)d)(this, EventArgs.Empty);
+            var ms = sw.Elapsed.TotalMilliseconds;
+            if (ms >= 1.0)
+            {
+                entries.Add(($"{d.Method.DeclaringType?.Name}.{d.Method.Name}", ms));
+            }
+        }
+        LastSlowHandlersSummary = string.Join(", ",
+            entries.OrderByDescending(e => e.Ms).Take(8).Select(e => $"{e.Name}={e.Ms:F1}ms"));
+    }
 
     public static LocalizationService Shared { get; private set; } = null!;
     public IReadOnlyList<EditorLanguage> Languages { get; } =
@@ -53,11 +85,17 @@ public sealed class LocalizationService : ObservableObject
                 OnPropertyChanged(nameof(SelectedLanguage));
                 return;
             }
+            var totalWatch = Stopwatch.StartNew();
             _selectedLanguage = value;
+            var applyStart = totalWatch.Elapsed.TotalMilliseconds;
             ApplyResources();
+            var applyMs = totalWatch.Elapsed.TotalMilliseconds - applyStart;
             OnPropertyChanged();
             Status = string.Empty;
-            LanguageChanged?.Invoke(this, EventArgs.Empty);
+            var notifyStart = totalWatch.Elapsed.TotalMilliseconds;
+            InvokeLanguageChanged();
+            var notifyMs = totalWatch.Elapsed.TotalMilliseconds - notifyStart;
+            LastSwitchTimings = new(0, applyMs, notifyMs);
         }
     }
 
@@ -90,15 +128,20 @@ public sealed class LocalizationService : ObservableObject
                 Status = Get("Editor.LanguageSaveFailed");
                 return;
             }
+            var totalWatch = Stopwatch.StartNew();
             _selectedNodeLanguage = value;
             OnPropertyChanged();
             Status = string.Empty;
-            LanguageChanged?.Invoke(this, EventArgs.Empty);
+            var notifyStart = totalWatch.Elapsed.TotalMilliseconds;
+            InvokeLanguageChanged();
+            var notifyMs = totalWatch.Elapsed.TotalMilliseconds - notifyStart;
+            LastSwitchTimings = new(0, 0, notifyMs);
         }
     }
 
     private LocalizationService(Application application)
     {
+        _application = application;
         _settingsPath = Path.Combine(AppDataDirectory.Root, "LiberaFx", "language.json");
         foreach (var language in Languages)
         {
@@ -119,7 +162,6 @@ public sealed class LocalizationService : ObservableObject
         var settings = LoadLanguage();
         _selectedLanguage = Languages.Single(language => language.Id == settings.Language);
         _selectedNodeLanguage = Languages.Single(language => language.Id == (settings.NodeLanguage ?? "en"));
-        application.Resources.MergedDictionaries.Add(_resources);
         ApplyResources();
     }
 
@@ -202,8 +244,35 @@ public sealed class LocalizationService : ObservableObject
 
     private void ApplyResources()
     {
-        foreach (var key in _translations["en"].Keys)
-            _resources["Text." + key] = Get(key);
+        if (!_resourceDictionaries.TryGetValue(_selectedLanguage.Id, out var next))
+        {
+            next = new ResourceDictionary();
+            foreach (var key in _translations["en"].Keys)
+            {
+                next["Text." + key] = Get(key);
+            }
+            _resourceDictionaries[_selectedLanguage.Id] = next;
+        }
+
+        if (ReferenceEquals(_activeResources, next))
+        {
+            return;
+        }
+
+        var merged = _application.Resources.MergedDictionaries;
+        if (_activeResources is not null)
+        {
+            var index = merged.IndexOf(_activeResources);
+            if (index >= 0)
+            {
+                merged[index] = next;
+                _activeResources = next;
+                return;
+            }
+        }
+
+        merged.Add(next);
+        _activeResources = next;
     }
 
     private sealed record LanguageSettings(string Language, string? NodeLanguage = null);
