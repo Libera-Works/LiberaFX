@@ -1,0 +1,132 @@
+---
+title: Godot のパーティクルから移る
+---
+
+[トップ](index.md) · [CPU パーティクル](cpu-particles.md) · [Render Graph](render-graph.md)
+
+# Godot のパーティクルから移る
+
+> **対象：** Godot の GPUParticles3D / CPUParticles3D と ParticleProcessMaterial を使ってきたエフェクトアーティスト・デザイナー向け — 知っている機能が LIBERA FX のどこにあるかを、Effect Graph だけ（CPU / GPU パーティクル・Direct Draw・マテリアル・カーブ・Render Graph・Scalability）で引けます。
+
+表の印：**✓ あり**（同じ考え方の機能がある）、**↔ 別のやり方**（ノードを組み合わせて作る、または考え方が違う）、**✗ なし**（Effect Graph だけではまだできない。番号は対応する課題）。
+
+<details class="page-toc" markdown="1">
+<summary>このページの内容</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## 用語の対応
+
+| あなたの知っているもの | LIBERA FX |
+|---|---|
+| GPUParticles3D / CPUParticles3D ノード | Effect Graph の **GPU Particle** / **CPU Particle** ノード |
+| 複数のパーティクルノードを置いたシーン | 複数のパーティクルノードを持つ 1 つのエフェクト（`.lfxproj`） |
+| ParticleProcessMaterial（開始時の値） | **Spawn** ステージ |
+| ParticleProcessMaterial（毎フレーム） | **Update** ステージ |
+| Amount, Explosiveness | パーティクルの **Emission** グラフと **Capacity** |
+| Draw Passes とマテリアル | レンダラーのカード（それぞれ **Render Graph** つき） |
+
+1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。モジュールの多くは、数個のノードの組み合わせとして Spawn や Update に置きます。よく使う組み合わせは Graph Group にして再利用できます。
+
+## 機能の対応表
+
+### 放出
+
+| 機能 | 状態 | LIBERA FX では |
+|---|---|---|
+| Amount | ↔ 別のやり方 | パーティクルの **Capacity**（固定。超えるとエラーで止まる）。 |
+| Lifetime | ↔ 別のやり方 | **Spawn** ステージのノード：**浮動小数点乱数 / 3D ベクトル乱数**（パーティクルの Seed）を **パーティクルステージ出力**（Life・Size・Color・Rotation）へ。1 つのモジュールはまだない（#170）。 |
+| One Shot / Explosiveness | ✓ あり | Emission グラフの **Initial Burst**（開始時に 1 回）か、Signal を入れる **Burst**。 |
+| Preprocess | ✓ あり | CPU Particle の **ウォームアップ時間 (秒)**、ルートの **Effect Warmup**。 |
+| Speed Scale | ↔ 別のやり方 | ゲームが自分の時間でエフェクトを進める（一時停止・スローも従う）。グラフの中にエフェクトごとの速さの設定はない。 |
+| Randomness / Seed | ✓ あり | パーティクルの **Seed**。同じグラフと Seed なら同じ結果（[時間と決定性](time-and-determinism.md)）。 |
+| Fixed FPS / Interpolate | ✗ なし | 固定のシミュレーションステップはまだない（#147）。 |
+| Visibility AABB | ✓ あり | [描画順](draw-order.md#bounds) のカードの Bounds。 |
+| Local Coords | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter Matrix** に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
+| Emission Shape: Point, Sphere, Box, Ring | ✓ あり | Spawn の **Emitter Box / Sphere / Circle** と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
+| Emission Shape: Points / Directed Points (from mesh) | ✓ あり | [Point Set](point-sets.md)：Procedural Model・Engine Mesh・Skeletal Mesh の上で **Point Set Sample**（ボーンのグループ・セクション・重み）。 |
+| Sub Emitter (Constant, At End, At Collision) | ✗ なし | パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
+
+### ParticleProcessMaterial
+
+| 機能 | 状態 | LIBERA FX では |
+|---|---|---|
+| Direction, Spread, Initial Velocity | ↔ 別のやり方 | **3D ベクトル乱数** と基本の向きを **方向を変換**（Emitter Input の行列）で Velocity へ。外向きの速さは **放射初速 (Radial Velocity)**。コーン状の広がりはノードで作る（#170）。 |
+| Angle, Angular Velocity | ↔ 別のやり方 | Update で **Rotation**（ロール、ラジアン）か **Orientation**（クォータニオン）を書く。クォータニオンの補助ノードは #156。 |
+| Orbit Velocity, Radial / Tangential Accel | ↔ 別のやり方 | **渦フォース (Vortex Force)**（軸の周り）か **放射初速 (Radial Velocity)**（外向き）。 |
+| Linear Accel | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
+| Gravity | ✓ あり | 標準モジュール **重力 (Gravity Force)** を **移動積分** へ。 |
+| Damping | ✓ あり | 標準モジュール **ドラッグ (Drag)**。 |
+| Velocity Limit | ↔ 別のやり方 | **LengthVector3**・**最小値**・**NormalizeVector3** で作る。モジュールはまだない（#170）。 |
+| Scale, Scale Curve, Scale over Velocity | ↔ 別のやり方 | Update で **年齢の正規化 (Normalize Age)**（または Age ÷ Life と **Saturate**）を **線形補間** / **LerpVector4** や **Fカーブ（スカラー）** へ。グラデーションのモジュールはまだない（#170）。 |
+| Color, Color Ramp, Initial Ramp | ↔ 別のやり方 | Update で **年齢の正規化 (Normalize Age)**（または Age ÷ Life と **Saturate**）を **線形補間** / **LerpVector4** や **Fカーブ（スカラー）** へ。グラデーションのモジュールはまだない（#170）。 |
+| Hue Variation | ↔ 別のやり方 | 色相のばらつき：Spawn で **浮動小数点乱数** を色の **LerpVector4** へ。 |
+| Animation (Anim Speed, Offset) | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
+| Turbulence | ↔ 別のやり方 | GPU パーティクル：プログラムの **Curl Noise**・**Turbulence**・**Fbm**。CPU パーティクル：まだない（#166）。 |
+| Collision + GPUParticlesCollision nodes | ✗ なし | Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。 |
+| GPUParticlesAttractor (sphere, box) | ↔ 別のやり方 | GPU：**Spring / Arrive**（[Goal](particle-goals.md)）。CPU：向き × 強さを加速度に作る。モジュールはまだない（#170）。 |
+| GPUParticlesAttractor (vector field) | ✗ なし | Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。 |
+| Custom process shader / custom data | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU は 64 スロット、GPU は名前つき）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
+
+### 描画
+
+| 機能 | 状態 | LIBERA FX では |
+|---|---|---|
+| Draw Pass meshes (quad, mesh) | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
+| Particle billboard mode | ✓ あり | **CPU / GPU Sprite Renderer** のカードと、その [Render Graph](render-graph.md)。 |
+| Align Y to Velocity | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
+| Trails (ribbon / tube) | ✓ あり | パーティクルのトポロジーに沿う **CPU Ribbon Renderer**。[帯・軌跡を作る](ribbon-draw.md) を参照。リボンの機能追加は #149。 |
+| Draw Order (View Depth, Lifetime) | ✗ なし | 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
+| Proximity Fade / Distance Fade | ✗ なし | 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。 |
+| Decal node | ✗ なし | デカールのレンダラーはまだない（#171）。 |
+| Lights in particles | ✗ なし | ライトのレンダラーはまだない（#150）。 |
+| Materials | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
+| Screen-reading (distortion) shaders | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[レンダーターゲット](render-targets.md)）。 |
+
+## まだないもの
+
+Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
+
+* Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。
+* デカールのレンダラーはまだない（#171）。
+* 固定のシミュレーションステップはまだない（#147）。
+* ライトのレンダラーはまだない（#150）。
+* 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。
+* 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。
+* パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
+* Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。
+
+## 参考エフェクトを開く
+
+定番のエフェクトを Effect Graph だけで作ったサンプルが同梱されています。**File → Open** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology・Attribute のグラフを使っていません。
+
+| サンプル | 内容 |
+|---|---|
+| `ReferenceFire.lfxproj` | 炎：炎・火の粉・上の煙（ループ）。 |
+| `ReferenceSmoke.lfxproj` | 煙：上がりながら大きくなるアルファブレンドの煙。 |
+| `ReferenceSparks.lfxproj` | 火花：重力で落ちる、速度の向きに伸びた筋。 |
+| `ReferenceExplosion.lfxproj` | 爆発（1 回）：閃光・火球・破片の火花・煙・衝撃波のリング。 |
+| `ReferenceHitImpact.lfxproj` | ヒット（1 回）：閃光・火花・リング。 |
+| `ReferenceMuzzleFlash.lfxproj` | マズルフラッシュ（1 回）：コア・+Z へのコーン・煙。 |
+| `ReferenceMagicCircle.lfxproj` | 魔法陣：回る 2 つの Direct Draw の円と、上がる光の粒。 |
+| `ReferenceRainSnow.lfxproj` | 雨と雪：箱の中の雨の筋と、漂う雪。 |
+| `ReferencePortal.lfxproj` | ポータル：立てて回るリングと渦、中心へ吸い込まれる粒。 |
+
+軌跡（トレイル）は [帯・軌跡を作る](ribbon-draw.md) を参照してください。
+
+## その先：ほかのエンジンにないもの
+
+* [World Field](fields.md)：エフェクトをまたいで力・風・密度を共有します。Scene Depth の Field で、GPU パーティクルがカメラに映る物と衝突します。
+* [Topology](particle-topology.md)：パーティクルどうしのつながり（リボン・最短経路・伝わる波）。
+* [Point Attributes](point-sets.md)：形の上の点に、名前つきの値を持たせて放出に使います。
+* [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md)：煙・炎・水のグリッドのシミュレーション。
+* 1 つのエフェクトを Unreal・Unity・Godot で同じように再生します（違いは [エンジンごとの違い](engine-differences.md) にまとめています）。
+
+## 次に読む
+
+* [最初の噴水を作る](first-fountain.md)：Spawn・Update・レンダラーを 1 つずつ触ります。
+* [CPU パーティクル](cpu-particles.md)・[GPU パーティクル](gpu-particles.md)：ステージ・標準モジュール・上限。
+* [Render Graph](render-graph.md)：向き・色・サイズを描く直前に決めます。

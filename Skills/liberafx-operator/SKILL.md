@@ -251,6 +251,12 @@ active document as undoable edits and leaves existing nodes alone.
   topology/ribbon, Fluid 2D and Fluid 3D samples, including their World Field,
   World Topology and Attribute graphs. Read the tool description for the
   current style list; `CpuFountain` is the simple starter.
+  The `Reference*` styles (fire, smoke, sparks, explosion, hit impact, muzzle
+  flash, magic circle, rain and snow, portal) use the Effect Graph only and
+  show how modules from other tools are built from nodes. For a user coming
+  from Niagara, VFX Graph, Unity's Particle System or Godot, read
+  `moving-from-niagara.md`, `moving-from-vfx-graph.md`,
+  `moving-from-shuriken.md` or `moving-from-godot.md` with `libera_docs_read`.
 - `libera_create_game_effect`: editable game-effect prototypes (hit impact,
   slash, fire, magic circle, explosion, rain, snow, lightning and others).
 - `libera_create_effect_sample`: small render samples (color box, sprite,

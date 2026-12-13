@@ -28,6 +28,32 @@
       ]
     },
     {
+      "en": "Coming from another tool",
+      "ja": "ほかのツールから移る",
+      "items": [
+        {
+          "path": "moving-from-niagara.html",
+          "en": "Moving from Niagara",
+          "ja": "Niagara から移る"
+        },
+        {
+          "path": "moving-from-vfx-graph.html",
+          "en": "Moving from Unity VFX Graph",
+          "ja": "Unity VFX Graph から移る"
+        },
+        {
+          "path": "moving-from-shuriken.html",
+          "en": "Moving from Unity's Particle System",
+          "ja": "Unity の Particle System から移る"
+        },
+        {
+          "path": "moving-from-godot.html",
+          "en": "Moving from Godot particles",
+          "ja": "Godot のパーティクルから移る"
+        }
+      ]
+    },
+    {
       "en": "Create effects",
       "ja": "エフェクトを作る",
       "items": [

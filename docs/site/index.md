@@ -47,6 +47,47 @@ Hands-on tutorial: tune emission, velocity, gravity, size, and lifetime in minut
 </div>
 </div>
 
+## Coming from Another Tool
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[Moving from Niagara](moving-from-niagara.md)
+{: .doc-card-title}
+
+Where each Niagara module and renderer lives in the Effect Graph, and what is still missing.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Moving from Unity VFX Graph](moving-from-vfx-graph.md)
+{: .doc-card-title}
+
+Contexts, blocks and outputs mapped to Emission, Spawn, Update and renderer cards.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Moving from Unity's Particle System](moving-from-shuriken.md)
+{: .doc-card-title}
+
+Each Shuriken module mapped to Effect Graph nodes, with nine reference effects to open.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Moving from Godot particles](moving-from-godot.md)
+{: .doc-card-title}
+
+GPUParticles3D, CPUParticles3D and ParticleProcessMaterial settings mapped to LIBERA FX.
+{: .doc-card-desc}
+
+</div>
+</div>
+
 ## Create Effects (Artists & Designers)
 
 <div class="doc-card-grid" markdown="1">

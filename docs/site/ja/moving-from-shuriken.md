@@ -1,0 +1,141 @@
+---
+title: Unity の Particle System（Shuriken）から移る
+---
+
+[トップ](index.md) · [CPU パーティクル](cpu-particles.md) · [Render Graph](render-graph.md)
+
+# Unity の Particle System（Shuriken）から移る
+
+> **対象：** Unity の組み込み Particle System（Shuriken） を使ってきたエフェクトアーティスト・デザイナー向け — 知っている機能が LIBERA FX のどこにあるかを、Effect Graph だけ（CPU / GPU パーティクル・Direct Draw・マテリアル・カーブ・Render Graph・Scalability）で引けます。
+
+表の印：**✓ あり**（同じ考え方の機能がある）、**↔ 別のやり方**（ノードを組み合わせて作る、または考え方が違う）、**✗ なし**（Effect Graph だけではまだできない。番号は対応する課題）。
+
+<details class="page-toc" markdown="1">
+<summary>このページの内容</summary>
+
+* TOC
+{:toc}
+
+</details>
+
+## 用語の対応
+
+| あなたの知っているもの | LIBERA FX |
+|---|---|
+| Particle System component | エンジンの Spawnable コンポーネントが再生するエフェクト（`.lfxproj`） |
+| 1 つの Particle System | 1 つの **CPU Particle**（または **GPU Particle**）ノード |
+| 子の Particle System | 1 つの Effect Graph に複数のパーティクルノード |
+| Main モジュール（開始時の値） | **Spawn** ステージ |
+| Emission モジュール | パーティクルの **Emission** グラフ |
+| …over Lifetime のモジュール | **Update** ステージ |
+| Renderer モジュール | レンダラーのカード（それぞれ **Render Graph** つき） |
+
+1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。モジュールの多くは、数個のノードの組み合わせとして Spawn や Update に置きます。よく使う組み合わせは Graph Group にして再利用できます。
+
+## 機能の対応表
+
+### Main モジュール
+
+| 機能 | 状態 | LIBERA FX では |
+|---|---|---|
+| Duration, Looping | ↔ 別のやり方 | **寿命** つきの **Spawnable Group**、または Emitter Rate 0 と **アイドル時に自動終了**。 |
+| Prewarm | ✓ あり | CPU Particle の **ウォームアップ時間 (秒)**、ルートの **Effect Warmup**。 |
+| Start Delay | ✓ あり | パーティクルを始める Signal の前に **遅延**。 |
+| Start Lifetime / Speed / Size / Rotation / Color | ↔ 別のやり方 | **Spawn** ステージのノード：**浮動小数点乱数 / 3D ベクトル乱数**（パーティクルの Seed）を **パーティクルステージ出力**（Life・Size・Color・Rotation）へ。1 つのモジュールはまだない（#170）。 |
+| Gravity Modifier | ✓ あり | 標準モジュール **重力 (Gravity Force)** を **移動積分** へ。 |
+| Simulation Space (Local / World) | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter Matrix** に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
+| Simulation Speed | ↔ 別のやり方 | ゲームが自分の時間でエフェクトを進める（一時停止・スローも従う）。グラフの中にエフェクトごとの速さの設定はない。 |
+| Scaling Mode | ↔ 別のやり方 | **親の行列** のスケールが Draw / Emitter の行列に届く。 |
+| Max Particles | ✓ あり | パーティクルの **Capacity**（固定。超えるとエラーで止まる）。 |
+| Random seed | ✓ あり | パーティクルの **Seed**。同じグラフと Seed なら同じ結果（[時間と決定性](time-and-determinism.md)）。 |
+| Stop Action, Culling Mode | ↔ 別のやり方 | Bounds と [誰も見ない描画](scalability.md#unseen-draws)。 |
+
+### Emission と Shape
+
+| 機能 | 状態 | LIBERA FX では |
+|---|---|---|
+| Rate over Time | ✓ あり | パーティクルの [Emission](cpu-particles.md#emission-host-graph) グラフの **連続放出 Emitter**。 |
+| Rate over Distance | ↔ 別のやり方 | Emission グラフで **Emitter Context**（今と前の変換）から計算して作る。1 つのモジュールはまだない（#170）。 |
+| Bursts (cycles, interval, probability) | ↔ 別のやり方 | 繰り返す Signal（タイムラインのキー、**遅延**）を **Burst** に入れる。Burst 自体に回数・確率の設定はない。 |
+| Shape: Sphere, Cone, Donut, Box, Circle | ✓ あり | Spawn の **Emitter Box / Sphere / Circle** と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
+| Shape: Edge, Rectangle | ↔ 別のやり方 | 2 点の間を **浮動小数点乱数** か Particle ID で **線形補間**。 |
+| Shape: Mesh, Skinned Mesh Renderer | ✓ あり | [Point Set](point-sets.md)：Procedural Model・Engine Mesh・Skeletal Mesh の上で **Point Set Sample**（ボーンのグループ・セクション・重み）。 |
+
+### 寿命の間の変化
+
+| 機能 | 状態 | LIBERA FX では |
+|---|---|---|
+| Velocity over Lifetime (linear, orbital, radial) | ↔ 別のやり方 | **渦フォース (Vortex Force)**（軸の周り）か **放射初速 (Radial Velocity)**（外向き）。 |
+| Limit Velocity over Lifetime (Drag) | ✓ あり | 標準モジュール **ドラッグ (Drag)**。 |
+| Limit Velocity over Lifetime (speed limit) | ↔ 別のやり方 | **LengthVector3**・**最小値**・**NormalizeVector3** で作る。モジュールはまだない（#170）。 |
+| Inherit Velocity | ↔ 別のやり方 | **Emitter Input → Delta Matrix**、または標準モジュール **Emitter 追従 (Follow Emitter)**。 |
+| Force over Lifetime | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
+| Color over Lifetime | ↔ 別のやり方 | Update で **年齢の正規化 (Normalize Age)**（または Age ÷ Life と **Saturate**）を **線形補間** / **LerpVector4** や **Fカーブ（スカラー）** へ。グラデーションのモジュールはまだない（#170）。 |
+| Color by Speed / Size by Speed | ↔ 別のやり方 | Update で Velocity の **LengthVector3** を変換して Size や Color へ。 |
+| Size over Lifetime | ↔ 別のやり方 | Update で **年齢の正規化 (Normalize Age)**（または Age ÷ Life と **Saturate**）を **線形補間** / **LerpVector4** や **Fカーブ（スカラー）** へ。グラデーションのモジュールはまだない（#170）。 |
+| Rotation over Lifetime / by Speed | ↔ 別のやり方 | Update で **Rotation**（ロール、ラジアン）か **Orientation**（クォータニオン）を書く。クォータニオンの補助ノードは #156。 |
+| External Forces | ✗ なし | Effect Graph だけではできない。エフェクトをまたぐ風や力の範囲は [World Field](fields.md)（「その先」参照）。 |
+| Noise | ↔ 別のやり方 | GPU パーティクル：プログラムの **Curl Noise**・**Turbulence**・**Fbm**。CPU パーティクル：まだない（#166）。 |
+| Collision (Planes, World) | ✗ なし | Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。 |
+| Triggers | ↔ 別のやり方 | Update で **数値比較**（または **ステップ**）と **線形補間** を使い Life を今の Age（または 0）にする。消す範囲のモジュールはまだない（#170）。 |
+| Sub Emitters (Birth, Collision, Death) | ✗ なし | パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
+| Texture Sheet Animation | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
+| Custom Data | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU は 64 スロット、GPU は名前つき）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
+
+### 描画
+
+| 機能 | 状態 | LIBERA FX では |
+|---|---|---|
+| Lights module | ✗ なし | ライトのレンダラーはまだない（#150）。 |
+| Trails module | ✓ あり | パーティクルのトポロジーに沿う **CPU Ribbon Renderer**。[帯・軌跡を作る](ribbon-draw.md) を参照。リボンの機能追加は #149。 |
+| Render Mode: Billboard, Stretched Billboard | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
+| Render Mode: Horizontal / Vertical Billboard | ↔ 別のやり方 | Render Graph の **Facing (Axis)**（水平・垂直のビルボードなど）。 |
+| Render Mode: Mesh | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
+| Material, Trail Material | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
+| Sort Mode | ✗ なし | 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
+| Sorting Fudge, Order in Layer | ✓ あり | [描画順](draw-order.md) のカードの **Draw Stack** と Sort Group。 |
+| Soft Particles (shader) | ✗ なし | 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。 |
+| GPU instancing | ✓ あり | レンダラーごとに全パーティクルをまとめて描く。パーティクルごとのシーンオブジェクトは作らない。 |
+
+## まだないもの
+
+Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
+
+* Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。
+* Effect Graph だけではできない。エフェクトをまたぐ風や力の範囲は [World Field](fields.md)（「その先」参照）。
+* ライトのレンダラーはまだない（#150）。
+* 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。
+* 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。
+* パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
+
+## 参考エフェクトを開く
+
+定番のエフェクトを Effect Graph だけで作ったサンプルが同梱されています。**File → Open** で `Assets/Samples` から開き、Spawn・Update・レンダラーのカードを見比べてください。どのサンプルも Field・Topology・Attribute のグラフを使っていません。
+
+| サンプル | 内容 |
+|---|---|
+| `ReferenceFire.lfxproj` | 炎：炎・火の粉・上の煙（ループ）。 |
+| `ReferenceSmoke.lfxproj` | 煙：上がりながら大きくなるアルファブレンドの煙。 |
+| `ReferenceSparks.lfxproj` | 火花：重力で落ちる、速度の向きに伸びた筋。 |
+| `ReferenceExplosion.lfxproj` | 爆発（1 回）：閃光・火球・破片の火花・煙・衝撃波のリング。 |
+| `ReferenceHitImpact.lfxproj` | ヒット（1 回）：閃光・火花・リング。 |
+| `ReferenceMuzzleFlash.lfxproj` | マズルフラッシュ（1 回）：コア・+Z へのコーン・煙。 |
+| `ReferenceMagicCircle.lfxproj` | 魔法陣：回る 2 つの Direct Draw の円と、上がる光の粒。 |
+| `ReferenceRainSnow.lfxproj` | 雨と雪：箱の中の雨の筋と、漂う雪。 |
+| `ReferencePortal.lfxproj` | ポータル：立てて回るリングと渦、中心へ吸い込まれる粒。 |
+
+軌跡（トレイル）は [帯・軌跡を作る](ribbon-draw.md) を参照してください。
+
+## その先：ほかのエンジンにないもの
+
+* [World Field](fields.md)：エフェクトをまたいで力・風・密度を共有します。Scene Depth の Field で、GPU パーティクルがカメラに映る物と衝突します。
+* [Topology](particle-topology.md)：パーティクルどうしのつながり（リボン・最短経路・伝わる波）。
+* [Point Attributes](point-sets.md)：形の上の点に、名前つきの値を持たせて放出に使います。
+* [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md)：煙・炎・水のグリッドのシミュレーション。
+* 1 つのエフェクトを Unreal・Unity・Godot で同じように再生します（違いは [エンジンごとの違い](engine-differences.md) にまとめています）。
+
+## 次に読む
+
+* [最初の噴水を作る](first-fountain.md)：Spawn・Update・レンダラーを 1 つずつ触ります。
+* [CPU パーティクル](cpu-particles.md)・[GPU パーティクル](gpu-particles.md)：ステージ・標準モジュール・上限。
+* [Render Graph](render-graph.md)：向き・色・サイズを描く直前に決めます。

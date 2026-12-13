@@ -47,6 +47,47 @@ LIBERA FX は、**Unity・Unreal Engine・Godot** 向けに設計されたエン
 </div>
 </div>
 
+## ほかのツールから移る
+
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
+
+[Niagara から移る](moving-from-niagara.md)
+{: .doc-card-title}
+
+Niagara のモジュールとレンダラーが Effect Graph のどこにあるか、まだないものは何か。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Unity VFX Graph から移る](moving-from-vfx-graph.md)
+{: .doc-card-title}
+
+コンテキスト・ブロック・出力を、Emission・Spawn・Update・レンダラーのカードに対応づけます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Unity の Particle System から移る](moving-from-shuriken.md)
+{: .doc-card-title}
+
+Shuriken のモジュールごとの対応と、開いて見られる 9 つの参考エフェクト。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[Godot のパーティクルから移る](moving-from-godot.md)
+{: .doc-card-title}
+
+GPUParticles3D・CPUParticles3D・ParticleProcessMaterial の設定の対応。
+{: .doc-card-desc}
+
+</div>
+</div>
+
 ## エフェクトを作る（アーティスト・デザイナー向け）
 
 <div class="doc-card-grid" markdown="1">
