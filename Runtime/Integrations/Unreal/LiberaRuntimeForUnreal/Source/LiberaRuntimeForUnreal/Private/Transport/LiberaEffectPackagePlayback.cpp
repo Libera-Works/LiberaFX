@@ -277,6 +277,29 @@ auto ULiberaEffectComponent::SetGameProperty(const FString& name, const TArray<d
     return LastResult = PackagePlayback->SetGameProperty(name, values);
 }
 
+auto ULiberaEffectComponent::SetGameSpatialProperty(const FString& name, ELiberaSpatialValueKind kind,
+    const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    return LastResult = PackagePlayback->SetGameSpatialProperty(name, kind, values);
+}
+
+auto ULiberaEffectComponent::SetGameLocationProperty(const FString& name, FVector location) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    return LastResult = PackagePlayback->SetGameLocationProperty(name, location);
+}
+
+auto ULiberaEffectComponent::SetGameTransformProperty(const FString& name, const FTransform& transform)
+    -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
+    return LastResult = PackagePlayback->SetGameTransformProperty(name, transform);
+}
+
 auto ULiberaEffectComponent::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
 {
     check(IsInGameThread());

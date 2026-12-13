@@ -153,6 +153,20 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetGameProperty(const FString& name, const TArray<double>& values);
 
+    /** #162 a spatial Input Property in Unreal coordinates (cm, Z up), converted to the effect's metres and axes
+        like the Owner Matrix. 3 values for Position, Vector and Direction; 16 (row-major) for Transform. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetGameSpatialProperty(const FString& name, ELiberaSpatialValueKind kind,
+        const TArray<double>& values);
+
+    /** #162 a world location (cm) as a Position: the effect reads metres, Y up. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetGameLocationProperty(const FString& name, FVector location);
+
+    /** #162 a transform as a Transform: converted like the Owner Matrix. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetGameTransformProperty(const FString& name, const FTransform& transform);
+
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetOwnerMatrix(const TArray<double>& values);
 

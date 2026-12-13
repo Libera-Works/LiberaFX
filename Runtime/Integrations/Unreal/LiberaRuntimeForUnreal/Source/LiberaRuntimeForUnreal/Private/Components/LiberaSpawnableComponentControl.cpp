@@ -62,6 +62,36 @@ auto ULiberaSpawnableComponent::SetGameProperty(const FString& name, const TArra
     return Report(ToLiberaResult(NativeHost->setGameProperty(utf8Name.Get(), values.GetData(), values.Num())));
 }
 
+auto ULiberaSpawnableComponent::SetGameSpatialProperty(const FString& name, ELiberaSpatialValueKind kind,
+    const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    check(IsInGameThread());
+    if (!NativeHost) return Report(ELiberaRuntimeResult::NotReady);
+    const auto width = kind == ELiberaSpatialValueKind::Transform ? 16 : 3;
+    if (name.IsEmpty() || values.Num() != width) return Report(ELiberaRuntimeResult::InvalidArgument);
+    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
+    auto utf8Name = FTCHARToUTF8(*name);
+    return Report(ToLiberaResult(NativeHost->setGameSpatialProperty(utf8Name.Get(),
+        static_cast<liberafx::SpatialValueKind>(kind), values.GetData(), static_cast<std::size_t>(width))));
+}
+
+auto ULiberaSpawnableComponent::SetGameLocationProperty(const FString& name, FVector location) -> ELiberaRuntimeResult
+{
+    return SetGameSpatialProperty(name, ELiberaSpatialValueKind::Position, {location.X, location.Y, location.Z});
+}
+
+auto ULiberaSpawnableComponent::SetGameTransformProperty(const FString& name, const FTransform& transform)
+    -> ELiberaRuntimeResult
+{
+    // FMatrix composes row vectors; Core stores row-major for column vectors (translation in the last column).
+    const auto matrix = transform.ToMatrixWithScale();
+    auto values = TArray<double>{};
+    values.SetNumUninitialized(16);
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) values[row * 4 + column] = matrix.M[column][row];
+    return SetGameSpatialProperty(name, ELiberaSpatialValueKind::Transform, values);
+}
+
 liberafx::CoordinateBasis ULiberaSpawnableComponent::EffectCoordinateBasis() const
 {
     return NativeHost ? NativeHost->coordinateBasis() :

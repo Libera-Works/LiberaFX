@@ -248,7 +248,11 @@ namespace LiberaFx.Unity
             var valid = LiberaFxSkeletalPoseTarget.TryCapture(Binding, owner, Lease, out var snapshot);
             var values = new double[16];
             if (valid) snapshot.Matrix.CopyTo(values); // Per-frame, immutable after publication.
-            var result = host.SetGameProperty(MatrixName, values);
+            // #162: the pose is a Unity-space transform; Core turns it into effect space (metres, Y up) with the
+            // component's coordinate basis, like the Owner Matrix. An invalid pose stays all zeros.
+            var result = valid
+                ? host.SetGameSpatialProperty(MatrixName, SpatialValueKind.Transform, values)
+                : host.SetGameProperty(MatrixName, values);
             if (result != NativeResult.Ok) return result;
             return host.SetGameProperty(ValidityName, new[] { valid && snapshot.Valid ? 1d : 0d });
         }

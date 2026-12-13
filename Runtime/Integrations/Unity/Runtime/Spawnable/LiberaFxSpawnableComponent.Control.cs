@@ -140,6 +140,16 @@ namespace LiberaFx.Unity
             return result == NativeResult.Ok ? result : Report(result, "Game property update failed: " + result + ".");
         }
 
+        /// <summary>#162 a spatial Input Property in Unity coordinates, converted with the effect's coordinate basis
+        /// (like the Owner Matrix). 3 values for Position, Vector and Direction; 16 (row-major) for Transform.</summary>
+        public NativeResult SetGameSpatialProperty(string name, SpatialValueKind kind, double[] values)
+        {
+            var current = host;
+            if (current == null) return NativeResult.NotReady;
+            var result = current.SetGameSpatialProperty(name, kind, values);
+            return result == NativeResult.Ok ? result : Report(result, "Game property update failed: " + result + ".");
+        }
+
         public NativeResult SetOwnerMatrix(double[] values)
         {
             var current = host;

@@ -315,7 +315,12 @@ auto FLiberaSkeletalPoseRuntime::Publish(liberafx::SpawnableHost& host,
         }
         auto matrixName = LiberaSkeletalPoseDetail::Utf8(source.MatrixPort);
         auto validityName = LiberaSkeletalPoseDetail::Utf8(source.ValidityPort);
-        auto result = host.setGameProperty(matrixName.c_str(), matrix.data(), matrix.size());
+        // #162: the pose is an Unreal-space transform (cm, Z up); Core turns it into effect space (metres, Y up) with
+        // the host's coordinate basis, like the Owner Matrix. An invalid pose stays all zeros.
+        auto result = valid
+            ? host.setGameSpatialProperty(matrixName.c_str(), liberafx::SpatialValueKind::Transform, matrix.data(),
+                  matrix.size())
+            : host.setGameProperty(matrixName.c_str(), matrix.data(), matrix.size());
         if (result != liberafx::Result::Ok) return result;
         const auto validity = valid ? 1.0 : 0.0;
         result = host.setGameProperty(validityName.c_str(), &validity, 1);

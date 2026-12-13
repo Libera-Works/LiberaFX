@@ -25,6 +25,20 @@ enum class ELiberaRuntimeResult : uint8
     ArithmeticOverflow = 18
 };
 
+/** #162 how Core converts a Game I/O value from Unreal space (cm, Z up) into effect space (metres, Y up). */
+UENUM(BlueprintType)
+enum class ELiberaSpatialValueKind : uint8
+{
+    /** A point: axes turned, centimetres to metres. */
+    Position = 0,
+    /** A displacement or velocity: axes turned, centimetres to metres. */
+    Vector = 1,
+    /** A unit direction: axes turned, not scaled. */
+    Direction = 2,
+    /** A 4x4 transform (16 values, row-major, translation in the last column): axes turned, translation in metres. */
+    Transform = 5
+};
+
 UENUM(BlueprintType)
 enum class ELiberaValueType : uint8
 {

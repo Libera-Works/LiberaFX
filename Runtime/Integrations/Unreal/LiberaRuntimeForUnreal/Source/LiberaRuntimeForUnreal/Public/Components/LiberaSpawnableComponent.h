@@ -482,6 +482,21 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
     ELiberaRuntimeResult SetGameBoolProperty(const FString& name, bool value);
 
+    /** #162 a Game I/O value in Unreal space (cm, Z up), converted into the effect's space (metres, Y up) with this
+        component's coordinate basis, like the Owner Matrix. SetGameProperty passes values unchanged. Values: 3 for
+        Position, Vector and Direction; 16 (row-major) for Transform. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetGameSpatialProperty(const FString& name, ELiberaSpatialValueKind kind,
+        const TArray<double>& values);
+
+    /** #162 a world location (cm) as a Position (World Position, Spawn Input positions): converted to metres, Y up. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetGameLocationProperty(const FString& name, FVector location);
+
+    /** #162 a transform (location, rotation, scale) as a Transform (Spawn Input matrices): converted like Owner Matrix. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Game I/O")
+    ELiberaRuntimeResult SetGameTransformProperty(const FString& name, const FTransform& transform);
+
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime|Instance Game I/O")
     ELiberaRuntimeResult GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation);
 
