@@ -32,6 +32,7 @@ struct FState
     std::array<std::size_t, 1024> Indices{};
     // World Field glue: the effects' host coordinates (taken from the hosts that advance).
     liberafx::CoordinateBasis Basis = liberafx::CoordinateBasis::unreal();
+    bool bMixedBasisWarned = false; // #162: one world = one basis
     TArray<liberafx::FieldPhysicsEvent> LastPhysics;
     FState()
     {
@@ -111,6 +112,14 @@ class FWorlds
                 // World Field (#92): effect world is host world under the basis; each system is placed by
                 // its Draw Matrix (an effect that follows its actor wires Owner Matrix into it).
                 if (count == 0) state->Basis = next.Host->coordinateBasis();
+                else if (!state->bMixedBasisWarned &&
+                    !liberafx::sameCoordinateBasis(state->Basis, next.Host->coordinateBasis()))
+                {
+                    // #162: Fields, queries and physics events of the world use the first host's basis.
+                    state->bMixedBasisWarned = true;
+                    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: effects with different Effect Axes or Host Units Per Metre "
+                        "share one world; its Fields and physics use the first effect's. Give them the same basis."));
+                }
                 state->Indices[i] = count;
                 state->Frames[count++] = {next.Host, next.Time, next.Delta};
             }

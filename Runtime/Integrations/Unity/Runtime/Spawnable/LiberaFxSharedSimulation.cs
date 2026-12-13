@@ -32,6 +32,7 @@ namespace LiberaFx.Unity
         private bool running;
         // World Field glue: the effects' host coordinates (taken from the hosts that advance).
         private CoordinateBasis basis = CoordinateBasis.Unity;
+        private bool mixedBasisWarned; // #162: one world = one basis
         private readonly FieldPhysicsEvent[] physics = new FieldPhysicsEvent[256];
         private readonly List<Collider> overlapped = new List<Collider>();
         private readonly HashSet<Rigidbody> pushed = new HashSet<Rigidbody>();
@@ -137,6 +138,13 @@ namespace LiberaFx.Unity
                 var next = pending[i]; pending[i] = default;
                 if (!next.component || !next.component.SharedFrameIsCurrent(next.host)) continue;
                 if (valid == 0) basis = next.host.CoordinateBasis;
+                else if (!mixedBasisWarned && !basis.Equals(next.host.CoordinateBasis))
+                {
+                    // #162: Fields, queries and physics events of the world use the first effect's basis.
+                    mixedBasisWarned = true;
+                    Debug.LogWarning("LIBERA FX: effects with different coordinate bases share one world; its Fields and " +
+                        "physics use the first effect's. Give them the same basis.");
+                }
                 ready[valid] = next;
                 frames[valid++] = new SharedEffectFrame { host = next.host.RuntimeHandle, time = next.time, delta = next.delta };
             }

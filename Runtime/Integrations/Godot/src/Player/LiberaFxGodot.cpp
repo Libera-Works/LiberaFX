@@ -40,6 +40,12 @@ void LiberaSharedEffectWorld::_process(double)
         auto* host = player && player->is_inside_tree() ? player->shared_host(next.generation, next.revision) : nullptr;
         if (host) {
             if (count == 0) basis_ = player->coordinate_basis();
+            else if (!mixedBasisWarned_ && !sameCoordinateBasis(basis_, player->coordinate_basis())) {
+                // #162: Fields, queries and physics events of the world use the first effect's basis.
+                mixedBasisWarned_ = true;
+                godot::UtilityFunctions::push_warning("LIBERA FX: effects with different coordinate bases share one "
+                    "world; its Fields and physics use the first effect's. Give them the same basis.");
+            }
             frameIndices_[entry] = count; frames_[count++] = {host, next.time, next.delta};
         }
     }

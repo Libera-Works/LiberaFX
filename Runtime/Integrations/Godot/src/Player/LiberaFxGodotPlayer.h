@@ -81,6 +81,7 @@ class LiberaSharedEffectWorld final : public Node {
     std::vector<std::size_t> frameIndices_;
     // World Field glue (world-layers.md §8): the effects' coordinates, taken from the players that advance.
     CoordinateBasis basis_ = CoordinateBasis::godot();
+    bool mixedBasisWarned_ = false; // #162: one world = one basis
     std::vector<FieldPhysicsEvent> physics_;
     void applyPhysicsEvents();
 protected:

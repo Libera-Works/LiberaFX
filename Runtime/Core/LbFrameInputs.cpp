@@ -40,7 +40,7 @@ auto cameraPortWidth(const std::string& base) -> std::uint32_t
     return 0;
 }
 
-auto metresPerUnit(const SpawnableHost& host) -> double
+auto unitsPerMetre(const SpawnableHost& host) -> double
 {
     const auto units = host.coordinateBasis().unitsPerMetre;
     return units > 0 ? units : 1.0;
@@ -155,7 +155,7 @@ void FrameInputs::queue(const HostTransform& previous, const HostTransform& next
 
 // Once per frame: game reports, then owner jumps, then camera cuts, against the last frame. The first frame only
 // primes the detection.
-void FrameInputs::decide(double metres)
+void FrameInputs::decide(double unitsPerMetre)
 {
     if (decided_) return;
     decided_ = true;
@@ -170,7 +170,7 @@ void FrameInputs::decide(double metres)
         // A reattach wins over a teleport found in the same frame.
         if (settings.detectReattach && parent_ != lastParent_)
             queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Reattach));
-        else if (settings.teleportDistance > 0 && distance(owner_, lastOwner_) / metres > settings.teleportDistance)
+        else if (settings.teleportDistance > 0 && distance(owner_, lastOwner_) / unitsPerMetre > settings.teleportDistance)
             queue(lastOwner_, owner_, static_cast<std::int32_t>(DiscontinuityKind::Teleport));
     }
     for (auto& entry : views_)
@@ -178,7 +178,7 @@ void FrameInputs::decide(double metres)
         const auto valid = entry.sampled && entry.sample.valid;
         entry.cut = valid && (entry.sample.engineCut ||
             (settings.cameraCutDistance > 0 && entry.hasLast &&
-                distance(entry.sample.transform, entry.last) / metres > settings.cameraCutDistance));
+                distance(entry.sample.transform, entry.last) / unitsPerMetre > settings.cameraCutDistance));
         if (entry.cut && entry.hasLast && settings.cameraCutDiscontinuity && entry.name == kLbGameView && primed_)
             queue(entry.last, entry.sample.transform, static_cast<std::int32_t>(DiscontinuityKind::CameraCut));
         entry.hasLast = valid;
@@ -196,8 +196,8 @@ void FrameInputs::decide(double metres)
 
 auto FrameInputs::publish(SpawnableHost& host) -> Result
 {
-    const auto metres = metresPerUnit(host);
-    decide(metres);
+    const auto units = unitsPerMetre(host);
+    decide(units);
     auto base = std::string{}, viewName = std::string{};
     const char* flag = nullptr;
     const char* kind = nullptr;
@@ -238,7 +238,7 @@ auto FrameInputs::publish(SpawnableHost& host) -> Result
             if (valid)
             {
                 const auto& lens = entry->sample.projection;
-                values = {lens[0], lens[0] == 1 ? lens[1] / metres : lens[1], lens[2], lens[3] / metres};
+                values = {lens[0], lens[0] == 1 ? lens[1] / units : lens[1], lens[2], lens[3] / units};
             }
             result = host.setGameProperty(port.name.c_str(), values.data(), values.size());
         }

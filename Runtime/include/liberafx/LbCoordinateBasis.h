@@ -21,6 +21,12 @@ enum class SpatialValueKind : unsigned {
     AngularVector = 4, Transform = 5, CanonicalDrawTransform = 6
 };
 LIBERA_RUNTIME_CORE_API auto validCoordinateBasis(const CoordinateBasis& basis) noexcept -> bool;
+// #162: a shared effect world converts its Fields, queries and physics events with one basis; engines compare each
+// host's basis with it and warn when they differ (one world = one basis).
+inline auto sameCoordinateBasis(const CoordinateBasis& left, const CoordinateBasis& right) noexcept -> bool
+{
+    return left.axes == right.axes && left.unitsPerMetre == right.unitsPerMetre;
+}
 // Row-major, column-vector matrices. Transform converts by conjugation;
 // CanonicalDrawTransform converts a draw of canonical vertices by left multiplication.
 // Vector includes units (velocity/acceleration/displacement); Direction does not.
