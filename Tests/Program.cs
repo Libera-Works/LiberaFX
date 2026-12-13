@@ -338,6 +338,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.TopologyLayerTests.Run();
+            LiberaFx.Tests.ViewSmokeTests.VerifyParticleTopologyEditorView();
             return;
         }
         if (args is ["--morph-color"])
@@ -436,6 +437,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.LiberaTagTests.Run();
+            LiberaFx.Tests.ViewSmokeTests.VerifyTagPickerView();
             return;
         }
         if (args is ["--cpu-particles"])
@@ -571,6 +573,7 @@ internal static class Program
             GraphUxTests.Run();
             GraphRerouteTests.Run();
             LiberaFx.Tests.ViewSmokeTests.VerifyOutlinerView();
+            LiberaFx.Tests.ViewSmokeTests.VerifyHistoryView();
             return;
         }
         if (args is ["--language-switch"])
@@ -891,6 +894,7 @@ internal static class Program
             TimelineTests.Run();
             PlaybackLoopTests.Run();
             SignalTimelineTests.Run(args.Length == 2 ? args[1] : null);
+            LiberaFx.Tests.ViewSmokeTests.VerifyTimelineViews();
             PreviewSignalSendTests.Run();
             return;
         }

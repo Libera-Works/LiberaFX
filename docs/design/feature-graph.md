@@ -1343,8 +1343,8 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Views/Assets/EngineAssetsWindow*`, `Views/Assets/EngineAssetThumbnail.cs`, `Views/Assets/ProjectResourcesView*`, `Views/Assets/ResourceIdentityView*` | `--resource-workspace` |  |
 | `Views/Assets/LocalProjectsWindow*` | `--asset-render` |  |
 | `Views/Controls/CommentMarkupView.cs`, `Assets/Translations/Comments.*.json` | `--runtime-integration` |  |
-| `Views/Controls/IconButton.cs` | `--gpu-editor`, `--settings-fonts` |  |
-| `Views/Controls/EditorIconView.cs`, `Views/Controls/FontNameText.cs`, `Views/Controls/LocalizedOptionText.cs`, `Views/Controls/ColorSwatch.cs`, `Views/Controls/VectorComponentPanel.cs`, `Views/Controls/UeColorPickerView*`, `Views/Controls/UeColorWheel.cs` | `--gpu-editor`, `--settings-fonts` | *no UI test*: shared controls that no test constructs |
+| `Views/Controls/IconButton.cs`, `Views/Controls/EditorIconView.cs`, `Views/Controls/ColorSwatch.cs`, `Views/Controls/UeColorPickerView*`, `Views/Controls/UeColorWheel.cs` | `--gpu-editor`, `--settings-fonts`, `--window-layout` |  |
+| `Views/Controls/FontNameText.cs`, `Views/Controls/LocalizedOptionText.cs`, `Views/Controls/VectorComponentPanel.cs` | `--gpu-editor`, `--settings-fonts` | *no UI test*: shared controls that no test constructs directly |
 | `Views/Controls/ParameterEditorHost.cs` | `--inspector-plugins`, `--lifecycle-authoring-ui`, `--standard-modules-ui` |  |
 | `Views/Controls/ProfilerHistoryChart.cs`, `Views/Controls/ProfilerCostChart.cs`, `Views/Windows/PreviewProfilerWindow*`, `Assets/Translations/Profiler.*.json` | `--runtime-integration` | ProfilerCostChart has no test of its own |
 | `Views/Gpu/GpuWorkspaceView.Constraints.cs` | `--gpu-constraints` |  |
@@ -1361,24 +1361,24 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Views/Graph/InlineGraphHost.cs` | `--inline-groups-ui` | *no UI test* |
 | `Views/Graph/LayerFlowView*`, `Assets/Translations/Layers.*.json` | `--graph-layers` |  |
 | `Views/Graph/ParticleMaterialBindingsView.cs` | `--material-authoring` |  |
-| `Views/Graph/ParticleTopologyEditorView.cs`, `Assets/Translations/SpawnableRibbon.*.json` | `--topology`, `--custom-topology` | *no UI test* |
-| `Views/Graph/TagPickerView*` | `--tags` | *no UI test* |
-| `Views/Panels/HistoryView*`, `Assets/Translations/History.*.json`, `Assets/Translations/Messages.*.json` | `--history-archives` | *no UI test*: logic test of the undo history the pane shows |
+| `Views/Graph/ParticleTopologyEditorView.cs`, `Assets/Translations/SpawnableRibbon.*.json` | `--topology`, `--custom-topology` |  |
+| `Views/Graph/TagPickerView*` | `--tags` |  |
+| `Views/Panels/HistoryView*`, `Assets/Translations/History.*.json`, `Assets/Translations/Messages.*.json` | `--graph-ux`, `--history-archives` |  |
 | `Views/Panels/NodeCatalogView*` | `--standard-modules-ui`, `--conversion-registry` |  |
 | `Views/Panels/NodePropertiesView*` | `--spawnable-group`, `--standard-modules-ui`, `--lifecycle-authoring-ui` |  |
 | `Views/Panels/OutlinerView*` | `--graph-ux` |  |
-| `Views/Panels/PreviewPaneView*`, `Views/Windows/PreviewConnectionsWindow*` | `--preview-protocol` | *no UI test* |
+| `Views/Panels/PreviewPaneView*`, `Views/Windows/PreviewConnectionsWindow*` | `--window-layout`, `--preview-protocol` |  |
 | `Views/Panels/ProblemsWindow*` | `--graph-type-diagnostics` |  |
 | `Views/Panels/RevisionHistoryWindow.cs` | `--graph-revision-diff` |  |
 | `Views/PointSets/**` | `--point-set-viewer` |  |
 | `Views/Sprite/SpriteCellThumbnail.cs` | `--sprite-editor` | *no UI test* |
-| `Views/Timeline/CurveColorBar.cs`, `Views/Timeline/PlaybackTransport*` | `--signal-timeline` | *no UI test* |
+| `Views/Timeline/CurveColorBar.cs`, `Views/Timeline/PlaybackTransport*` | `--signal-timeline` |  |
 | `Views/Windows/ChatWindow*` | `--chat-adapters` |  |
 | `Views/Windows/GraphFileComparisonWindow.cs` | `--graph-file-comparison` |  |
 | `Views/Windows/GroupExposedEditorWindow*`, `Views/Windows/GroupUpdatesWindow*` | `--group-exposed-schema`, `--inline-groups-ui` |  |
 | `Views/Windows/LogWindow*`, `Assets/Translations/Logs.*.json` | `--runtime-integration` |  |
-| `Views/Windows/AboutWindow*`, `Views/Windows/StartupSetupWindow*`, `Views/Windows/UpdateWindow*` | `--window-layout` |  |
-| `Views/Windows/UnsavedChanges*`, `Views/Windows/SplashArtwork*`, `Views/HandlerFailure.cs`, `Views/Windows/ColorEditorWindow*`, `Views/Windows/HelpWindow*`, `Views/Windows/SplashWindow*` | `--window-layout`, `--settings-fonts` | *no UI test*: only the appearance audit (needs an output folder, not a selected suite) constructs these windows |
+| `Views/Windows/AboutWindow*`, `Views/Windows/ColorEditorWindow*`, `Views/Windows/HelpWindow*`, `Views/Windows/SplashArtwork*`, `Views/Windows/SplashWindow*`, `Views/Windows/StartupSetupWindow*`, `Views/Windows/UnsavedChanges*`, `Views/Windows/UpdateWindow*` | `--window-layout` |  |
+| `Views/HandlerFailure.cs` | `--window-layout`, `--settings-fonts` | *no UI test*: helper, not a UI control |
 
 ## Translation files
 

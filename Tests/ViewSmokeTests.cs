@@ -9,12 +9,16 @@ using Avalonia.VisualTree;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Crash;
+using LiberaFx.Services.Preview;
+using LiberaFx.Services.Samples;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
 using LiberaFx.ViewModels.Panels;
 using LiberaFx.Views.Controls;
+using LiberaFx.Views.Graph;
 using LiberaFx.Views.Panels;
+using LiberaFx.Views.Timeline;
 using LiberaFx.Views.Windows;
 
 namespace LiberaFx.Tests;
@@ -26,6 +30,11 @@ internal static class ViewSmokeTests
         VerifyAboutWindow();
         VerifyUpdateWindow();
         VerifyStartupSetupWindow();
+        VerifyColorEditorWindow();
+        VerifyHelpWindow();
+        VerifyUnsavedChangesWindow();
+        VerifySplashWindow();
+        VerifyPreviewViews();
     }
 
     public static void VerifyAboutWindow()
@@ -241,6 +250,245 @@ internal static class ViewSmokeTests
         {
             if (host.IsVisible) host.Close();
             main.DisposeStorageFiles();
+        }
+    }
+
+    public static void VerifyColorEditorWindow()
+    {
+        var first = new ColorEditorWindow(new RgbaColor(0.2, 0.4, 0.8, 1.0));
+        var second = new ColorEditorWindow(new RgbaColor(0.9, 0.3, 0.1, 1.0));
+        try
+        {
+            first.Show();
+            Dispatcher.UIThread.RunJobs();
+            Require(first.IsVisible, "ColorEditorWindow did not become visible.");
+            Require(first.FindControl<UeColorPickerView>("Picker") is not null
+                && first.GetVisualDescendants().OfType<UeColorWheel>().Any()
+                && first.FindControl<ColorSwatch>("CurrentSwatch") is not null,
+                "ColorEditorWindow did not construct UeColorPickerView, UeColorWheel, and ColorSwatch.");
+
+            var addFavorite = first.GetVisualDescendants().OfType<IconButton>().First(b => b.Icon.ToString() == "Add");
+            addFavorite.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+
+            var cancelButton = first.GetVisualDescendants().OfType<Button>()
+                .First(b => b.MinWidth == 80 && !b.IsDefault);
+            cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Require(!first.IsVisible, "ColorEditorWindow Cancel button did not close the window.");
+
+            second.Show();
+            Dispatcher.UIThread.RunJobs();
+            var acceptButton = second.GetVisualDescendants().OfType<Button>().First(b => b.IsDefault);
+            acceptButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Require(!second.IsVisible, "ColorEditorWindow OK button did not close the window.");
+        }
+        finally
+        {
+            if (first.IsVisible) first.Close();
+            if (second.IsVisible) second.Close();
+        }
+    }
+
+    public static void VerifyHelpWindow()
+    {
+        var help = new HelpWindow();
+        try
+        {
+            help.Show();
+            Dispatcher.UIThread.RunJobs();
+            Require(help.IsVisible, "HelpWindow did not become visible.");
+            var closeButton = help.GetVisualDescendants().OfType<IconButton>().Single();
+            closeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Require(!help.IsVisible, "HelpWindow Close button did not close the window.");
+        }
+        finally
+        {
+            if (help.IsVisible) help.Close();
+        }
+    }
+
+    public static void VerifyUnsavedChangesWindow()
+    {
+        var first = new UnsavedChangesWindow();
+        var second = new UnsavedChangesWindow();
+        try
+        {
+            first.Show();
+            Dispatcher.UIThread.RunJobs();
+            Require(first.IsVisible, "UnsavedChangesWindow did not become visible.");
+            var cancelButton = first.GetVisualDescendants().OfType<Button>().First(b => b.IsCancel);
+            cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Require(!first.IsVisible, "UnsavedChangesWindow Cancel button did not close the window.");
+
+            second.Show();
+            Dispatcher.UIThread.RunJobs();
+            var discardButton = second.GetVisualDescendants().OfType<Button>()
+                .First(b => !b.IsDefault && !b.IsCancel);
+            discardButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Require(!second.IsVisible, "UnsavedChangesWindow Discard button did not close the window.");
+            _ = UnsavedChangesChoice.Cancel;
+        }
+        finally
+        {
+            if (first.IsVisible) first.Close();
+            if (second.IsVisible) second.Close();
+        }
+    }
+
+    public static void VerifySplashWindow()
+    {
+        var splash = new SplashWindow();
+        try
+        {
+            splash.Show();
+            Dispatcher.UIThread.RunJobs();
+            Require(splash.IsVisible && splash.GetVisualDescendants().OfType<SplashArtwork>().Any(),
+                "SplashWindow did not display SplashArtwork.");
+        }
+        finally
+        {
+            if (splash.IsVisible) splash.Close();
+        }
+    }
+
+    public static void VerifyPreviewViews()
+    {
+        var main = new MainViewModel();
+        var pane = new PreviewPaneView { DataContext = new PreviewPaneViewModel(main) };
+        var paneHost = new Window { Width = 380, Height = 520, Content = pane };
+        var connections = new PreviewConnectionsWindow { DataContext = main };
+        var connHost = new Window { Width = 640, Height = 480, Content = connections };
+        try
+        {
+            paneHost.Show();
+            Dispatcher.UIThread.RunJobs();
+            var debugDrawCheck = pane.GetVisualDescendants().OfType<CheckBox>().First();
+            var initial = main.IncludePreviewDebugDraw;
+            debugDrawCheck.IsChecked = !initial;
+            Dispatcher.UIThread.RunJobs();
+            Require(main.IncludePreviewDebugDraw != initial, "PreviewPaneView checkbox did not update IncludePreviewDebugDraw.");
+
+            connHost.Show();
+            Dispatcher.UIThread.RunJobs();
+            var reconnect = connections.FindControl<IconButton>("ReconnectButton")!;
+            reconnect.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            if (connHost.IsVisible) connHost.Close();
+            if (paneHost.IsVisible) paneHost.Close();
+            main.DisposeStorageFiles();
+        }
+    }
+
+    public static void VerifyHistoryView()
+    {
+        var main = new MainViewModel();
+        var factory = (DockFactory)main.Layout!.Factory!;
+        var historyVm = factory.Tools.OfType<HistoryPaneViewModel>().First();
+        var view = new HistoryView { DataContext = historyVm };
+        var host = new Window { Width = 380, Height = 480, Content = view };
+        try
+        {
+            host.Show();
+            Dispatcher.UIThread.RunJobs();
+            var pinButton = view.GetVisualDescendants().OfType<IconButton>().First(b => b.Icon.ToString() == "Pin");
+            Require(pinButton.Command is not null && pinButton.Command.CanExecute(pinButton.CommandParameter),
+                "HistoryView pin button command was not executable.");
+            pinButton.Command!.Execute(pinButton.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+            Require(historyVm.HasPinnedEntries, "HistoryView pin button did not pin the current entry.");
+
+            var unpinButton = view.GetVisualDescendants().OfType<IconButton>().First(b => b.Icon.ToString() == "Close");
+            unpinButton.Command!.Execute(unpinButton.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+            Require(!historyVm.HasPinnedEntries, "HistoryView unpin button did not unpin the entry.");
+        }
+        finally
+        {
+            if (host.IsVisible) host.Close();
+            main.DisposeStorageFiles();
+        }
+    }
+
+    public static void VerifyTagPickerView()
+    {
+        var applied = new List<string>();
+        var vm = new TagPickerViewModel(LiberaTagRegistry.Empty, ["Fx.Fire"], tags =>
+        {
+            applied.Clear();
+            applied.AddRange(tags);
+        });
+        var view = new TagPickerView { DataContext = vm };
+        var host = new Window { Width = 340, Height = 440, Content = view };
+        try
+        {
+            host.Show();
+            Dispatcher.UIThread.RunJobs();
+            var textBoxes = view.GetVisualDescendants().OfType<TextBox>().ToArray();
+            Require(textBoxes.Length == 2, "TagPickerView expected search and add-tag TextBoxes.");
+            textBoxes[0].Text = "Fire";
+            Dispatcher.UIThread.RunJobs();
+            textBoxes[0].Text = string.Empty;
+            Dispatcher.UIThread.RunJobs();
+
+            var addButton = view.GetVisualDescendants().OfType<Button>().Last();
+            Require(addButton.Command is not null, "TagPickerView AddTag button command was null.");
+        }
+        finally
+        {
+            if (host.IsVisible) host.Close();
+        }
+    }
+
+    public static void VerifyParticleTopologyEditorView()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(ParticleSamples.CreateAuthored("CpuRibbonGlow"));
+        var cpuNode = graph.Nodes.First(n => ParticleTopology.IsContainer(n.Definition.Kind));
+        var view = new ParticleTopologyEditorView(graph, cpuNode.Id);
+        var host = new Window { Width = 420, Height = 360, Content = view };
+        try
+        {
+            host.Show();
+            Dispatcher.UIThread.RunJobs();
+            var topologyCombo = view.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(c => c.Name == "TopologyMode");
+            Require(topologyCombo is not null && topologyCombo.ItemCount > 0,
+                "ParticleTopologyEditorView did not render TopologyMode ComboBox.");
+        }
+        finally
+        {
+            if (host.IsVisible) host.Close();
+        }
+    }
+
+    public static void VerifyTimelineViews()
+    {
+        var playback = new EditorPlayback();
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var provider = new ActiveGraphProvider(graph);
+        var curveVm = new CurveEditorViewModel(provider, playback);
+        var transport = new PlaybackTransport { DataContext = playback, ShowFrameTools = true };
+        var colorBar = new CurveColorBar { DataContext = curveVm, Height = 16 };
+        var panel = new StackPanel { Children = { transport, colorBar } };
+        var host = new Window { Width = 800, Height = 200, Content = panel };
+        try
+        {
+            host.Show();
+            Dispatcher.UIThread.RunJobs();
+            var stopButton = transport.GetVisualDescendants().OfType<IconButton>().First(b => b.Icon.ToString() == "Stop");
+            stopButton.Command!.Execute(stopButton.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            if (host.IsVisible) host.Close();
         }
     }
 
