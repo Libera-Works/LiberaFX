@@ -16,13 +16,14 @@ public static class CpuParticleSchema
         Name(kind).StartsWith("CpuParticleOutput", StringComparison.Ordinal);
     public static bool IsInput(GraphNodeKind kind) => Name(kind).StartsWith("CpuParticleInput", StringComparison.Ordinal);
     public static bool IsOutput(GraphNodeKind kind) => Name(kind).StartsWith("CpuParticleOutput", StringComparison.Ordinal);
+    /// <summary>A renderer drawn once per particle (Sprite, Model, Metaball, project renderers); not the Ribbon renderers.</summary>
     public static bool IsRenderer(GraphNodeKind kind) =>
-        GraphNodeDefinition.Find(kind)?.IsCpuRenderer == true || Name(kind) == "CpuParticleSpriteDraw";
+        GraphNodeDefinition.Find(kind)?.IsCpuRenderer == true && !RibbonRendererSchema.Is(kind) || Name(kind) == "CpuParticleSpriteDraw";
     /// <summary>
-    /// A particle's Ribbon renderer: a Ribbon Draw inside the CPU / GPU particle that draws a ◆ topology
-    /// (empty until the user picks one). Compilation moves it next to the particle (TopologyLayer.Lower).
+    /// A Ribbon renderer card (CPU / GPU Ribbon Renderer, Direct Ribbon Renderer): it draws a ◆ topology (empty until the
+    /// user picks one) or a Direct Draw's Points (RibbonRendererSchema).
     /// </summary>
-    public static bool IsRibbonRenderer(GraphNodeKind kind) => kind == TopologyLayer.DrawKind;
+    public static bool IsRibbonRenderer(GraphNodeKind kind) => RibbonRendererSchema.Is(kind);
     public static bool IsStageOnly(GraphNodeKind kind) => Name(kind).StartsWith(Prefix, StringComparison.Ordinal) &&
         !HasChild(kind) && !IsRenderer(kind) && !IsRendererInput(kind);
     /// <summary>A renderer input pin node inside a particle or Direct Draw: Input Material or Input Model.</summary>
@@ -56,10 +57,9 @@ public static class CpuParticleSchema
             return boundary.Name;
         }
         definition = ParticleEmission.Effective(definition, child);
-        // A Direct Draw shows a Points pin for each Ribbon card.
+        // A Direct Draw shows a Points pin and the value inputs of each Ribbon card (RibbonRendererSchema.DirectPins).
         var ribbonPins = DirectDrawSchema.IsNode(definition.Kind)
-            ? (child?.Nodes.Where(node => IsRibbonRenderer(node.Kind)) ?? []).Select(node =>
-                new GraphInputPortDefinition(PortId(node.Id), $"{node.Name}: Points", "RibbonPoints", GraphPortCategory.Parameter))
+            ? (child?.Nodes.Where(node => IsRibbonRenderer(node.Kind)) ?? []).SelectMany(RibbonRendererSchema.DirectPins)
             : [];
         return definition with
         {

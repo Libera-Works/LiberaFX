@@ -38,11 +38,11 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.GpuDefault;
 }
 /// <summary>
-/// A Ribbon Draw of this program's particles (world-layers.md W6-2): the program builds the
+/// A Ribbon renderer of this program's particles (world-layers.md W6-2): the program builds the
 /// Trail / Chain / Radial strips from its particle buffer on the GPU and draws them with its fixed
 /// shader. Width is the particle's Size.x × Width; SizeScale converts it like the sprite renderer.
 /// UvMode is LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and UvParams the
-/// shader's Uv constant (RibbonDrawSchema.UvSettings.GpuParams).
+/// shader's Uv constant (RibbonRendererCompiler.UvSettings.GpuParams).
 /// </summary>
 public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, double MaxAge, double MaxSegment,
     double TailWidth, double TailAlpha, double MinDistance, int Subdivisions, double[] Center,
@@ -65,15 +65,15 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LiberaFx.Services.Compilation.CustomTopologyCompilation.GpuProgram? Custom { get; init; }
     /// <summary>
-    /// #92: the Ribbon Draw's own Draw Matrix rows (RibbonDrawSchema.BindDrawMatrices) when connected; it applies
+    /// #92: the Ribbon renderer's own Draw Matrix rows (RibbonRendererCompiler.BindDrawMatrices) when connected; it applies
     /// on top of the system's Draw Matrix before the topology is built (effect world). Null: identity.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid[]? DrawMatrixRowNodeIds { get; init; }
-    /// <summary>The Target this Ribbon Draw sits under (post-process.md §2.1).</summary>
+    /// <summary>The Target this Ribbon renderer sits under (post-process.md §2.1).</summary>
     public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
     /// <summary>
-    /// #128: the Ribbon Draw's Render Graph (Ribbon contract, stride 12: position 0, size 3, color 5, normal 9) as a
+    /// #128: the Ribbon renderer's Render Graph (Ribbon contract, stride 12: position 0, size 3, color 5, normal 9) as a
     /// Render-stage packet GpuTopologyRender runs per built point after the topology build; null for the default graph
     /// (nothing to evaluate).
     /// </summary>
@@ -109,7 +109,7 @@ public sealed record GpuProgramDelivery(
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, GeneratedGpuResourceReference>? GeneratedResources { get; init; }
-    /// <summary>W6-2: Ribbon Draws of this program's particles (Unreal; Unity and Godot in W8).</summary>
+    /// <summary>W6-2: Ribbon renderers of this program's particles (Unreal; Unity and Godot in W8).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<GpuTopologyDraw>? TopologyDraws { get; init; }
     /// <summary>W6-3: World Field source through GPU readback (Unreal; Unity and Godot in W8).</summary>
@@ -262,7 +262,7 @@ public static class GpuProgramDeliveryService
                     ? GraphNodeDefinition.All.FirstOrDefault(item => item.Kind == target.Kind) : null;
                 var parameter = definition is null ? null : RenderNodeSchema.Read(definition, target!.Parameters)
                     .FirstOrDefault(item => item.Id == consumer.ParameterId && item.Kind == "texture");
-                var main = consumer.ParameterId == "assetPath" && definition?.TypeName is "RibbonDraw";
+                var main = consumer.ParameterId == "assetPath" && definition is not null && RibbonRendererSchema.Is(definition.Kind);
                 if (definition is null || (!main && parameter is null) || (main && consumer.OutputId != "ColorOutput") || !slots.Add((consumer.TargetNodeId, consumer.ParameterId)) ||
                     consumer.OutputId is not ("DyeOutput" or "ColorOutput" or "FieldOutput"))
                 {
@@ -287,6 +287,9 @@ public static class GpuProgramDeliveryService
             if (node.Kind != GraphNodeKind.SpawnableGroup && !GpuParticleEditorService.IsGpu(node.Kind) &&
                 !CpuParticleSchema.HasChild(node.Kind) && node.ChildGraph is { } child)
                 foreach (var nested in ScopeNodes(child)) yield return nested;
+            // #155: a Ribbon renderer card draws in its container's scope (RibbonRendererSchema.Lift).
+            else if (RibbonRendererSchema.IsContainer(node.Kind) && node.ChildGraph is { } cards)
+                foreach (var card in cards.Nodes.Where(item => RibbonRendererSchema.Is(item.Kind))) yield return card;
         }
     }
 
@@ -298,7 +301,7 @@ public static class GpuProgramDeliveryService
             var definition = GraphNodeDefinition.All.FirstOrDefault(item => item.Kind == node.Kind);
             // Render nodes, and Engine Materials feeding a Direct Draw / particle renderer's Material pin.
             if (definition is null || !(RenderProgramBindings.IsRenderNode(node.Kind) || definition.TypeName == "EngineMaterial")) continue;
-            if (definition.TypeName is "RibbonDraw")
+            if (RibbonRendererSchema.Is(definition.Kind))
                 targets.Add(new(node.Id, node.Name, "assetPath", ""));
             foreach (var parameter in RenderNodeSchema.Read(definition, node.Parameters).Where(parameter => parameter.Kind == "texture"))
                 targets.Add(new(node.Id, node.Name, parameter.Id, parameter.Name));
@@ -398,12 +401,12 @@ public static class GpuProgramDeliveryService
 
         var states = containers
             .Select(node => (Node: node, State: StateForDelivery(graph, node))).ToArray();
-        // W6-2: Ribbon Draws of GPU particles, by system. Lower put each next to its system.
-        var topologyDraws = ScopeNodes(graph).Where(RibbonDrawSchema.IsGpuTopology)
+        // W6-2: Ribbon renderers of GPU particles, by system. Lower put each next to its system.
+        var topologyDraws = ScopeNodes(graph).Where(RibbonRendererCompiler.IsGpuTopology)
             .GroupBy(draw => TopologyLayer.ParticleRoute.Decode(draw)!.System).ToDictionary(group => group.Key, group => group.ToArray());
         foreach (var system in topologyDraws.Keys)
             if (!states.Any(item => item.Node.Id == system && !item.State.IsFluid))
-                throw new InvalidDataException($"Ribbon Draw '{topologyDraws[system][0].Name}' draws GPU particles of a system that is not in this scope.");
+                throw new InvalidDataException($"Ribbon renderer '{topologyDraws[system][0].Name}' draws GPU particles of a system that is not in this scope.");
         ulong ownedBytes = 0;
         foreach (var item in states)
         {
@@ -497,14 +500,14 @@ public static class GpuProgramDeliveryService
                 proceduralTexture, proceduralMaterial, drawMaterials, node.Parameters, resources);
             if (topologyDraws.TryGetValue(node.Id, out var draws))
             {
-                if (draws.Length > 8) throw new InvalidDataException($"GPU node '{node.Id:D}' supports at most 8 Ribbon Draws of its particles." + LimitRegistry.Cite("gpu-ribbon-draws"));
+                if (draws.Length > 8) throw new InvalidDataException($"GPU node '{node.Id:D}' supports at most 8 Ribbon renderers of its particles." + LimitRegistry.Cite("gpu-ribbon-draws"));
                 RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
                 var sizeScale = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite)
                     .Select(flow => state.RendererSettings.GetValueOrDefault(flow.Id)?.SizeScale).FirstOrDefault(scale => scale is not null)
                     ?? new GpuRendererSettings().SizeScale;
                 delivery = delivery with
                 {
-                    TopologyDraws = draws.Select(draw => RibbonDrawSchema.CreateGpuTopologyDraw(draw, flatIncoming, resources, sizeScale)).ToArray()
+                    TopologyDraws = draws.Select(draw => RibbonRendererCompiler.CreateGpuTopologyDraw(draw, flatIncoming, resources, sizeScale)).ToArray()
                 };
             }
             if (GpuFieldReadback.Tags(node) is { Count: > 0 } fieldTags)

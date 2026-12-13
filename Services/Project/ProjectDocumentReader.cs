@@ -62,13 +62,13 @@ public static class ProjectDocumentReader
         WarmupSettings.Validate(graph.WarmupTime, graph.WarmupFps);
         if (document.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);
-        graph = TopologyLayer.Migrate(ParticleEmission.Migrate(graph));
+        graph = ParticleEmission.Migrate(graph);
         if (document.History is { } savedHistory)
         {
             var migratedEntries = savedHistory.Entries.Select(e =>
             {
                 var state = e.State;
-                var migrated = TopologyLayer.Migrate(ParticleEmission.Migrate(state));
+                var migrated = ParticleEmission.Migrate(state);
                 return ReferenceEquals(state, migrated) ? e : e with { State = migrated };
             }).ToArray();
             var archiveIds = migratedEntries.Where(e => e.ArchiveId is not null).Select(e => e.ArchiveId!.Value).ToHashSet();

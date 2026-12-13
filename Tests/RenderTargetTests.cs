@@ -110,7 +110,7 @@ public static class RenderTargetTests
         RenderTargets.ResetCurrent();
         Directory.CreateDirectory(directory);
         void Write(string file, GraphSnapshot graph) => File.WriteAllBytes(Path.Combine(directory, file),
-            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
         Write("cpu-distortion.lfxp", CpuSample(out _));
         Write("gpu-distortion.lfxp", GpuSample(out _));
         Write("direct-distortion.lfxp", DirectSample(out _));
@@ -228,8 +228,8 @@ public static class RenderTargetTests
             RenderTargets.Card(RenderTargets.Framebuffer) is { Removable: true, PicksSlot: false } &&
             RenderTargets.Card(RenderTargets.RenderTexture) is { Removable: true, PicksSlot: true },
             "Target cards come from Assets/RenderTargets: Framebuffer and Render Texture (picks a slot), both removable.");
-        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", "RibbonDraw",
-                     "GpuParticleSpriteRenderer", "GpuParticleModelRenderer", "GpuParticleMetaballRenderer" })
+        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", RibbonRendererSchema.CpuKindName,
+                     "GpuParticleSpriteRenderer", "GpuParticleModelRenderer", "GpuParticleMetaballRenderer", RibbonRendererSchema.GpuKindName })
         {
             var definition = Definition(typeName);
             Require(definition.RendererCards!.Values.All(card => card.Accepts(RenderTargets.Framebuffer) && card.Accepts(RenderTargets.RenderTexture)),
@@ -259,7 +259,7 @@ public static class RenderTargetTests
                 Require(framebuffer.Any(def => def.TypeName.Contains("Metaball")), $"{context}: the Framebuffer offers a Metaball.");
         }
         var gpu = GpuWorkspaceView.OfferedRenderers(RenderTargets.RenderTexture).Select(def => def.TypeName).ToArray();
-        Require(gpu.Contains("GpuParticleSpriteRenderer") && gpu.Contains("GpuParticleModelRenderer") && gpu.Contains("RibbonDraw") &&
+        Require(gpu.Contains("GpuParticleSpriteRenderer") && gpu.Contains("GpuParticleModelRenderer") && gpu.Contains(RibbonRendererSchema.GpuKindName) &&
             gpu.Contains("GpuParticleMetaballRenderer") &&
             GpuWorkspaceView.OfferedRenderers(RenderTargets.Framebuffer).Any(def => def.TypeName.Contains("Metaball")),
             "GPU Target cards: Sprite / Model / Metaball / Ribbon under both targets: " + string.Join(", ", gpu));
@@ -292,7 +292,7 @@ public static class RenderTargetTests
 
     private static JsonElement Render(GraphSnapshot graph)
     {
-        using var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootRenderConfiguration);
+        using var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph)).RootRenderConfiguration);
         return scene.RootElement.Clone();
     }
 
@@ -359,14 +359,14 @@ public static class RenderTargetTests
 
     private static void Gpu()
     {
-        var package = SpawnableGroupPackage.Compile(GpuSample(out _));
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(GpuSample(out _)));
         using var payload = JsonDocument.Parse(package.RootGpuPrograms);
         var binding = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings").EnumerateArray().Single();
         RequireTarget(binding, Slot, "A GPU sprite binding under the Distortion target");
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
         Require(render.RootElement.GetProperty(RenderTargetCompilation.SlotsProperty)[0].GetString() == Slot, "GPU packages list their slot.");
 
-        using var plain = JsonDocument.Parse(SpawnableGroupPackage.Compile(GpuSample(out _, null)).RootGpuPrograms);
+        using var plain = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(GpuSample(out _, null))).RootGpuPrograms);
         RequireTarget(plain.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0], null,
             "A default GPU sprite binding");
     }
@@ -396,7 +396,7 @@ public static class RenderTargetTests
                 }
             }).ToArray()
         };
-        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(gpu).RootGpuPrograms);
+        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(gpu)).RootGpuPrograms);
         var binding = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings").EnumerateArray().Single();
         Require(binding.GetProperty("renderer").GetString() == "builtin:metaball", "The GPU metaball binding keeps its renderer under a slot.");
         RequireTarget(binding, Slot, "A GPU metaball binding under the Distortion target");
@@ -430,18 +430,18 @@ public static class RenderTargetTests
             Parameters = [.. (gpu.Parameters ?? []).Where(p => p.Id != GpuParticleEditorService.ParameterId),
                 new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))]
         };
-        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(new GraphSnapshot([gpuBare], []) { AutoDestroyWhenIdle = false }).RootGpuPrograms);
+        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(new GraphSnapshot([gpuBare], []) { AutoDestroyWhenIdle = false })).RootGpuPrograms);
         Require(payload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings").GetArrayLength() == 0,
             "A GPU particle without render steps compiles and draws nothing.");
     }
 
     private static void UnknownSlot()
     {
-        RequireRejected(() => SpawnableGroupPackage.Compile(CpuSample(out _, "Missing")), "which this project does not define",
+        RequireRejected(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(CpuSample(out _, "Missing"))), "which this project does not define",
             "A CPU renderer drawing into an unknown slot");
-        RequireRejected(() => SpawnableGroupPackage.Compile(GpuSample(out _, "Missing")), "which this project does not define",
+        RequireRejected(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(GpuSample(out _, "Missing"))), "which this project does not define",
             "A GPU renderer drawing into an unknown slot");
-        RequireRejected(() => SpawnableGroupPackage.Compile(DirectSample(out _, "Missing")), "which this project does not define",
+        RequireRejected(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(DirectSample(out _, "Missing"))), "which this project does not define",
             "A Direct Draw renderer drawing into an unknown slot");
         // Metaball cards take a Render Texture (#132): the slot reaches the payload like any renderer's.
         foreach (var metaball in GraphNodeDefinition.All.Where(def => def.TypeName.Contains("Metaball") && def.RendererCards is { Count: > 0 }))
@@ -455,7 +455,7 @@ public static class RenderTargetTests
         RenderTargets.Current = [RenderTargets.DefaultSlots[0] with { Name = "Other" }];
         try
         {
-            RequireRejected(() => SpawnableGroupPackage.Compile(CpuSample(out _)), "Known slots: Other", "A slot the project no longer defines");
+            RequireRejected(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(CpuSample(out _))), "Known slots: Other", "A slot the project no longer defines");
         }
         finally { RenderTargets.ResetCurrent(); }
     }

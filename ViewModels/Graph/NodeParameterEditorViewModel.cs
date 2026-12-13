@@ -96,8 +96,8 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         }
     }
 
-    // A Ribbon Draw's topology: none, or one of the document's ◆ topologies (World and particle Topology Graphs).
-    private bool IsTopologyChoice => _exposed is null && _node.Definition.Kind == TopologyLayer.DrawKind && Id == TopologyLayer.DrawParameter;
+    // A Ribbon renderer's topology: none, or one of the document's ◆ topologies (World and particle Topology Graphs).
+    private bool IsTopologyChoice => _exposed is null && RibbonRendererSchema.Is(_node.Definition.Kind) && Id == TopologyLayer.DrawParameter;
 
     // A Point Set Sample / Point Set Info's Point Set: one of the Attribute Graph's Point Set Outputs.
     private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSetSample" or "PointSetInfo" or "PointSetCount" or "PointSetCurveSample" or "PointSetCurveFollow" && Id == "pointSet" ||

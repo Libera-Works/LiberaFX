@@ -30,9 +30,9 @@ public static class DirectDrawTests
         GraphNodeSnapshot? points = null;
         if (card == "ribbon")
         {
-            var ribbon = RenderGraphSchema.WithDefault(Node("RibbonDraw", 720, 80) with
+            var ribbon = RenderGraphSchema.WithDefault(Node(RibbonRendererSchema.CpuKindName, 720, 80) with
             {
-                Parameters = [new("assetPath", "string", JsonSerializer.SerializeToElement(TopologyLayer.MigratedRibbonTexture)),
+                Parameters = [new("assetPath", "string", JsonSerializer.SerializeToElement(RibbonRendererSchema.WhiteTexture)),
                     new("cameraFacing", "bool", JsonSerializer.SerializeToElement(false))]
             });
             draw = draw with { ChildGraph = new([ribbon], []) };
@@ -76,8 +76,8 @@ public static class DirectDrawTests
         // Its cards are named "Direct ... Renderer" though they are the CPU particle renderers inside.
         Require(draw.ChildGraph!.Nodes.Any(node => node.Name == "Direct Sprite Renderer") &&
             DirectDrawSchema.Card(GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleModelDraw").Kind)?.Name == "Direct Model Renderer" &&
-            DirectDrawSchema.Card(TopologyLayer.DrawKind)?.Name == "Direct Ribbon Renderer" &&
-            GraphNodeDefinition.Find(TopologyLayer.DrawKind)!.Card(RendererCardContext.CpuParticle)?.Name == "CPU Ribbon Renderer",
+            DirectDrawSchema.Card(RibbonRendererSchema.CpuKind)?.Name == "Direct Ribbon Renderer" &&
+            GraphNodeDefinition.Find(RibbonRendererSchema.CpuKind)!.Card(RendererCardContext.CpuParticle)?.Name == "CPU Ribbon Renderer",
             "Renderer definitions name their cards for each place.");
         // A new CPU Particle's default renderer carries its card name, not the definition name.
         Require(CpuParticleSchema.CreateChild(GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticle").Kind)
@@ -114,7 +114,7 @@ public static class DirectDrawTests
         var modelGraph = Sample(out var modelDraw, "model");
         var modelRender = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(modelGraph).RootRenderConfiguration)!;
         var cpu = modelRender["cpuParticles"]!.AsArray().Single()!;
-        Require((int)modelRender["cpuParticleVersion"]! == 1 && (string)cpu["kind"]! == "model" &&
+        Require((int)modelRender["cpuParticleVersion"]! == 2 && (string)cpu["kind"]! == "model" &&
             (string)cpu["model"]!["assetPath"]! == Cube && (string)cpu["model"]!["kind"]! == "model" &&
             cpu["drawMatrixRowNodeIds"]!.AsArray().Count == 4 && ((string)cpu["renderGraph"]!).Length > 0,
             "The model card packages its model and Render Graph: " + modelRender.ToJsonString());
@@ -132,14 +132,14 @@ public static class DirectDrawTests
             ribbonLowered.Connections.Count(edge => edge.TargetNodeId == ribbonCard.Id) == 2,
             "A ribbon-only Direct Draw becomes a Ribbon Draw with its points and Draw Matrix.");
         var ribbonRender = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(ribbonGraph).RootRenderConfiguration)!;
-        var ribbonNode = ribbonRender["nodes"]!.AsArray().Single(node => (string)node!["kind"]! == "ribbon")!;
+        var ribbonNode = ribbonRender["cpuParticles"]!.AsArray().Single(node => (string)node!["kind"]! == "ribbon")!;
         Require(((string)ribbonNode["renderGraph"]!).Length > 0 && ribbonNode["drawMatrixRowNodeIds"]!.AsArray().Count == 4,
             "The ribbon packages its Render Graph and Draw Matrix rows: " + ribbonNode.ToJsonString());
         // The editor adds a Ribbon card inside a Direct Draw (the Add Renderer menu creates the node in its graph).
         var editor = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
         var direct = editor.CreateNode(DirectDrawSchema.Kind);
         var inside = editor.OpenInlineGraph(direct);
-        var added = inside.CreateNode(TopologyLayer.DrawKind);
+        var added = inside.CreateNode(RibbonRendererSchema.CpuKind);
         Require(inside.Nodes.Contains(added) && RenderGraphSchema.IsRenderer(added.Definition.Kind),
             "A Ribbon card can be added inside a Direct Draw.");
         DirectDrawLifecycleTests.Run();

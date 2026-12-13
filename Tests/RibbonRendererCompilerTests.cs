@@ -6,7 +6,7 @@ using LiberaFx.Services.Compilation;
 
 namespace LiberaFx.Tests;
 
-public static class RibbonDrawSchemaTests
+public static class RibbonRendererCompilerTests
 {
     private static GraphNodeSnapshot Node(string id, params NodeParameterSnapshot[] parameters)
     {
@@ -41,18 +41,18 @@ public static class RibbonDrawSchemaTests
 
     public static void Run()
     {
-        var parsed = RibbonDrawSchema.ParsePoints(
+        var parsed = RibbonRendererCompiler.ParsePoints(
             "[{\"position\":[0,0,0],\"width\":2,\"color\":[1,0,0,1]}," +
             "{\"position\":[2,0,0],\"width\":3,\"color\":[0,0,1,1]}]");
         Require(parsed.Length == 2 && parsed[1].Width == 3, "Point profiles must survive parsing.");
-        Reject(() => RibbonDrawSchema.ParsePoints(
+        Reject(() => RibbonRendererCompiler.ParsePoints(
             "[{\"position\":[0,0],\"width\":1,\"color\":[1,1,1,1]}]"));
-        Reject(() => RibbonDrawSchema.ParsePoints(
+        Reject(() => RibbonRendererCompiler.ParsePoints(
             "[{\"position\":[0,0,0],\"width\":-1,\"color\":[1,1,1,1]}," +
             "{\"position\":[1,0,0],\"width\":1,\"color\":[1,1,1,1]}]"));
 
-        var draw = Node(RibbonDrawSchema.DrawId, Parameter("assetPath", "string", "/Game/T_Ribbon"));
-        var list = Node(RibbonDrawSchema.ListId);
+        var draw = Node(RibbonRendererCompiler.CpuTypeId, Parameter("assetPath", "string", "/Game/T_Ribbon"));
+        var list = Node(RibbonRendererCompiler.ListId);
         var positionDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.FloatX3);
         var position = new GraphNodeSnapshot(Guid.NewGuid(), positionDefinition.Kind, "Position", 0, 0,
             positionDefinition.PortType, positionDefinition.PortCategory);
@@ -62,8 +62,8 @@ public static class RibbonDrawSchemaTests
         var bindings = edges.ToLookup(edge => edge.TargetNodeId);
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         var result = JsonSerializer.SerializeToElement(
-            RibbonDrawSchema.CreateDraw(draw, nodes, bindings), options);
-        Require(result.GetProperty("kind").GetString() == "ribbon" &&
+            RibbonRendererCompiler.CreateDraw(draw, nodes, bindings), options);
+        Require(result.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon" &&
             result.GetProperty("ribbon").GetProperty("sourceKind").GetString() == "list",
             "Draw metadata must preserve the list source.");
         Require(result.GetProperty("assetPath").GetString() == "/Game/T_Ribbon" &&
@@ -75,7 +75,7 @@ public static class RibbonDrawSchemaTests
         Require(input.GetProperty("sourceNodeId").GetGuid() == position.Id &&
             input.GetProperty("width").GetInt32() == 3, "Connected position must stay a VM binding.");
         var exported = SpawnableGroupPackageBinary.Deserialize(
-            EffectBinary.Compile(new GraphSnapshot(nodes.Values.ToArray(), edges)));
+            EffectBinary.Compile(RibbonTestGraphs.Direct(new GraphSnapshot(nodes.Values.ToArray(), edges))));
         var index = new AssetReferenceIndex([new ReferenceSource(
             new ReferenceResource("project:ribbon", ReferenceResourceKind.Project, "Ribbon", "project"),
             new GraphSnapshot(nodes.Values.ToArray(), edges))]);
@@ -86,20 +86,20 @@ public static class RibbonDrawSchemaTests
             "Point metadata must not become VM instructions or discard its numeric source.");
         using (var scene = JsonDocument.Parse(exported.RootRenderConfiguration))
         {
-            Require(scene.RootElement.GetProperty("nodes").EnumerateArray().Single()
+            Require(scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Single()
                     .GetProperty("kind").GetString() == "ribbon",
                 "Unified export must preserve the Ribbon draw.");
         }
 
-        var history = Node(RibbonDrawSchema.HistoryId);
+        var history = Node(RibbonRendererCompiler.HistoryId);
         nodes = new[] { draw, history, position }.ToDictionary(node => node.Id);
         edges = [new(history.Id, draw.Id, "points"), new(position.Id, history.Id, "position")];
-        result = JsonSerializer.SerializeToElement(RibbonDrawSchema.CreateDraw(draw,
+        result = JsonSerializer.SerializeToElement(RibbonRendererCompiler.CreateDraw(draw,
             nodes, edges.ToLookup(edge => edge.TargetNodeId)), options);
         Require(result.GetProperty("ribbon").GetProperty("capacity").GetInt32() == 64 &&
             result.GetProperty("ribbon").GetProperty("maxAge").GetDouble() == 1,
             "History defaults must reach metadata.");
-        Reject(() => RibbonDrawSchema.CreateDraw(draw, nodes,
+        Reject(() => RibbonRendererCompiler.CreateDraw(draw, nodes,
             Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
 
         var procTexDef = GraphNodeDefinition.All.Single(d => d.TypeName == "ProceduralTexture");
@@ -110,17 +110,17 @@ public static class RibbonDrawSchemaTests
         var procMat = new GraphNodeSnapshot(Guid.NewGuid(), procMatDef.Kind, "ProcMat", 0, 0,
             procMatDef.PortType, procMatDef.PortCategory);
 
-        var procDrawMat = Node(RibbonDrawSchema.DrawId);
+        var procDrawMat = Node(RibbonRendererCompiler.CpuTypeId);
         var procMatExport = SpawnableGroupPackageBinary.Deserialize(
-            EffectBinary.Compile(new GraphSnapshot(
+            EffectBinary.Compile(RibbonTestGraphs.Direct(new GraphSnapshot(
                 [procDrawMat, list, procMat, procTex],
                 [new(list.Id, procDrawMat.Id, "points"),
                  new(procMat.Id, procDrawMat.Id, "proceduralMaterial", "value"),
-                 new(procTex.Id, procMat.Id, "texture0", "value")])));
+                 new(procTex.Id, procMat.Id, "texture0", "value")]))));
         using (var scene = JsonDocument.Parse(procMatExport.RootRenderConfiguration))
         {
             var root = scene.RootElement;
-            var planeNode = root.GetProperty("nodes").EnumerateArray().Single();
+            var planeNode = root.GetProperty("cpuParticles").EnumerateArray().Single();
             var resourceIds = root.GetProperty("proceduralResources").EnumerateArray()
                 .Select(r => r.GetProperty("nodeId").GetGuid()).ToHashSet();
             Require(planeNode.GetProperty("assetPath").GetString() == "builtin:procedural-material" &&
@@ -140,17 +140,17 @@ public static class RibbonDrawSchemaTests
             .Single(p => p.Name == "Opacity").Id;
         var opacitySource = new GraphNodeSnapshot(Guid.NewGuid(), floatDef.Kind, "OpacitySrc", 0, 0,
             floatDef.PortType, floatDef.PortCategory);
-        var hostDraw = Node(RibbonDrawSchema.DrawId,
+        var hostDraw = Node(RibbonRendererCompiler.CpuTypeId,
             Parameter("assetPath", "string", "/Game/T_Ribbon"),
             Parameter("materialSchema", "string", hostSchema));
         var hostExport = SpawnableGroupPackageBinary.Deserialize(
-            EffectBinary.Compile(new GraphSnapshot(
+            EffectBinary.Compile(RibbonTestGraphs.Direct(new GraphSnapshot(
                 [hostDraw, list, opacitySource],
                 [new(list.Id, hostDraw.Id, "points"),
-                 new(opacitySource.Id, hostDraw.Id, opacityParamId)])));
+                 new(opacitySource.Id, hostDraw.Id, opacityParamId)]))));
         using (var scene = JsonDocument.Parse(hostExport.RootRenderConfiguration))
         {
-            var planeNode = scene.RootElement.GetProperty("nodes").EnumerateArray().Single();
+            var planeNode = scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Single();
             var matSlot = planeNode.GetProperty("materials").EnumerateArray().Single();
             var texEntry = planeNode.GetProperty("textures").EnumerateArray().Single();
             var matInput = planeNode.GetProperty("inputs").EnumerateArray()

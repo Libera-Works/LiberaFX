@@ -13,7 +13,7 @@ public sealed record RenderGraphOrientationSlot(string Id, string Name, IReadOnl
 public sealed record RenderGraphOrientationSummary(
     IReadOnlyList<RenderGraphOrientationSlot> Slots, IReadOnlyList<string> Reads, string? RibbonFallback)
 {
-    /// <summary>Ribbon fallbacks: the Ribbon Draw's own facing for points whose Normal is zero or unconnected.</summary>
+    /// <summary>Ribbon fallbacks: the Ribbon renderer's own facing for points whose Normal is zero or unconnected.</summary>
     public const string CameraFallback = "camera", FixedUpFallback = "fixedUp", CrossFallback = "crossRibbon";
 
     /// <summary>

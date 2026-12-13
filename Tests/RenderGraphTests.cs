@@ -181,27 +181,27 @@ internal static class RenderGraphTests
     private static void VerifyPackageEmbedding()
     {
         var graph = Effect();
-        var package = SpawnableGroupPackage.Compile(graph);
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
         var render = JsonNode.Parse(Encoding.UTF8.GetString(package.RootRenderConfiguration))!;
         var draw = render["cpuParticles"]!.AsArray().Single()!;
         Require(draw["billboard"] is null, "The hidden fixed billboard flag no longer exists.");
         var binary = Convert.FromBase64String(draw["renderGraph"]!.GetValue<string>());
         Require(BitConverter.ToUInt32(binary, 0) == RenderGraphCompilation.Magic, "Every CPU draw carries its compiled Render Graph.");
         // #127: Rotation and Orientation written by a stage take compiler-assigned channels.
-        SpawnableGroupPackage.Compile(RenderAttributeEffect());
+        SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(RenderAttributeEffect()));
 
         // #127 step 7: every CPU particle / Field / Point Set ribbon carries its Render Graph (with a Normal slot);
         // GPU ribbons evaluate any other graph on the GPU (#128).
-        var ribbon = Definition("RibbonDraw").RenderGraph!;
+        var ribbon = Definition(RibbonRendererSchema.CpuKindName).RenderGraph!;
         Require(string.Join(",", ribbon.Outputs.Select(item => item.Id)) == "position,size,color,normal" &&
                 ribbon.Find("normal")!.Space == RenderGraphSpace.Direction, "The ribbon contract adds a Normal direction.");
-        var topology = SpawnableGroupPackage.Compile(LiberaFx.Services.Samples.ParticleSamples.Create("CpuTopologyRibbons"));
-        var ribbons = JsonNode.Parse(Encoding.UTF8.GetString(topology.RootRenderConfiguration))!["nodes"]!.AsArray()
+        var topology = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(LiberaFx.Services.Samples.ParticleSamples.Create("CpuTopologyRibbons")));
+        var ribbons = JsonNode.Parse(Encoding.UTF8.GetString(topology.RootRenderConfiguration))!["cpuParticles"]!.AsArray()
             .Where(node => node?["kind"]?.GetValue<string>() == "ribbon" && node["ribbon"]?["topology"] is not null).ToArray();
         Require(ribbons.Length > 0 && ribbons.All(node => node!["renderGraph"]?.GetValue<string>() is { Length: > 0 }),
             "Particle topology ribbons carry a Render Graph.");
-        Require(RibbonDrawSchema.IsDefaultRenderGraph(Definition("RibbonDraw").Kind, RenderGraphSchema.CreateDefault(Definition("RibbonDraw").Kind)) &&
-                !RibbonDrawSchema.IsDefaultRenderGraph(Definition("RibbonDraw").Kind, TwistedRibbon().ChildGraph!),
+        Require(RibbonRendererCompiler.IsDefaultRenderGraph(Definition(RibbonRendererSchema.CpuKindName).Kind, RenderGraphSchema.CreateDefault(Definition(RibbonRendererSchema.CpuKindName).Kind)) &&
+                !RibbonRendererCompiler.IsDefaultRenderGraph(Definition(RibbonRendererSchema.CpuKindName).Kind, TwistedRibbon().ChildGraph!),
             "Only the default ribbon graph is pass-through (GPU ribbons skip evaluating it).");
     }
 
@@ -252,10 +252,10 @@ internal static class RenderGraphTests
         File.WriteAllBytes(Path.Combine(directory, "RibbonFacingTwist.lfrg"), RenderGraphCompilation.Compile(
             RenderGraphOrientationTests.RibbonFacing(RenderGraphOrientationLowering.RibbonAxis, [0, 0, 1], Math.PI / 2)).Binary);
         File.WriteAllBytes(Path.Combine(directory, "CpuRenderAttributes.lfxp"),
-            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RenderAttributeEffect())));
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(RenderAttributeEffect()))));
         var graph = Effect();
         File.WriteAllBytes(Path.Combine(directory, "CpuSpriteRenderGraph.lfxp"),
-            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
     }
 
     /// <summary>#124: a sprite whose colour is the Render View's Projection (mode, vertical size, aspect, near).</summary>
@@ -302,7 +302,7 @@ internal static class RenderGraphTests
     /// <summary>#127: a Ribbon Draw whose Render Graph writes a constant Normal (0, 1, 0).</summary>
     internal static GraphNodeSnapshot TwistedRibbon()
     {
-        var renderer = Definition("RibbonDraw");
+        var renderer = Definition(RibbonRendererSchema.CpuKindName);
         var graph = RenderGraphSchema.CreateDefault(renderer.Kind);
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var normal = Node("FloatX3", ("value", (object)new double[] { 0, 1, 0 }));

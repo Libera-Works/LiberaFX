@@ -260,7 +260,7 @@ public static class GraphTypedMatrixLowering
                     nodes.Add(node with
                     {
                         ChildGraph = node.ChildGraph is null || CpuParticleSchema.IsContainer(node.Kind) ||
-                            GraphNodeDefinition.Find(node.Kind) is { RenderGraph: not null, RendererTarget: "Cpu" or "Gpu" or "Both" or "Ribbon" }
+                            GraphNodeDefinition.Find(node.Kind) is { RenderGraph: not null, RendererTarget: "Cpu" or "Gpu" or "Both" }
                             ? node.ChildGraph : Rewrite(node.ChildGraph)
                     });
                     if (TypedKinds.Contains(kind))

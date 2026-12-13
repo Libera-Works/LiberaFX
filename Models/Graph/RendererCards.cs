@@ -28,11 +28,9 @@ public static class RendererCardContext
     public static IReadOnlyList<GraphNodeDefinition> Offered(IEnumerable<GraphNodeDefinition> available, string context,
         Func<RendererCard, string> label, string targetKind = RenderTargets.Framebuffer) =>
         available
-            .Concat(GraphNodeDefinition.Find(TopologyLayer.DrawKind) is { } ribbon ? [ribbon] : [])
-            .DistinctBy(definition => definition.Kind)
             .Where(definition => definition.Card(context)?.Accepts(targetKind) == true)
             .OrderBy(definition => definition.TypeName is "CpuParticleSpriteDraw" or "GpuParticleSpriteRenderer" ? 0 :
-                CpuParticleSchema.IsRibbonRenderer(definition.Kind) ? 3 : 2)
+                RibbonRendererSchema.Is(definition.Kind) ? 3 : 2)
             .ThenBy(definition => label(definition.Card(context)!), StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
 }

@@ -69,7 +69,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool IsSpawnableGroup => Definition.Kind == GraphNodeKind.SpawnableGroup;
     public bool IsSequence => SequenceSchema.IsSequence(Definition.Kind);
     public bool IsPreviewDebugDraw => Definition.Kind.Value is "DebugText" or "DebugModel";
-    public bool IsCpuSpriteDraw => Definition.IsCpuRenderer || Definition.TypeName == "CpuParticleSpriteDraw";
+    public bool IsCpuSpriteDraw => CpuParticleSchema.IsRenderer(Definition.Kind);
     public string CpuSpriteDrawSummary
     {
         get
@@ -788,11 +788,11 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 if (!NodeParameter.ValuesEqual(Value(oldParameters), Value(parameters)))
                     ClearAdvancedEditorErrors(id);
             }
-            // A Ribbon Draw shows Points only while it names no ◆ topology.
+            // A Ribbon renderer shows Points only while it names no ◆ topology.
             string? TopologyName(IReadOnlyList<NodeParameterSnapshot>? values) =>
                 values?.FirstOrDefault(item => item.Id == TopologyLayer.DrawParameter)?.Value is { ValueKind: JsonValueKind.String } name
                     ? name.GetString() : null;
-            var topologyChanged = _baseDefinition.Kind == TopologyLayer.DrawKind &&
+            var topologyChanged = RibbonRendererSchema.Is(_baseDefinition.Kind) &&
                 string.IsNullOrEmpty(TopologyName(oldParameters)) != string.IsNullOrEmpty(TopologyName(_parameters));
             if (!SchemaValuesEqual(oldSchema, SchemaValue(_parameters)) || IsAnyReroute || topologyChanged)
                 RefreshEffectiveDefinition();

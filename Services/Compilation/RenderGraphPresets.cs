@@ -43,7 +43,7 @@ public static class RenderGraphPresets
         new(FaceCamera, "Face Camera", "RenderGraph.Preset.FaceCamera"),
         new(FaceTarget, "Face Target", "RenderGraph.Preset.FaceTarget"),
         new(AlongGround, "Along Ground", "RenderGraph.Preset.AlongGround"),
-        new(DrawFacing, "Ribbon Draw facing", "RenderGraph.Preset.DrawFacing")
+        new(DrawFacing, "Renderer facing", "RenderGraph.Preset.DrawFacing")
     ];
 
     /// <summary>Default target of Target presets: 1 m above the effect origin.</summary>
@@ -55,7 +55,7 @@ public static class RenderGraphPresets
         if (definition?.RenderGraph is not { } contract) return null;
         if (contract.Find("right") is { PortType: "FloatX3" } && contract.Find("up") is { PortType: "FloatX3" }) return Shape.Sprite;
         if (contract.Find("xAxis") is not null && contract.Find("yAxis") is not null && contract.Find("zAxis") is not null) return Shape.Model;
-        if (definition.RendererTarget == "Ribbon" && contract.Find("normal") is { PortType: "FloatX3" }) return Shape.Ribbon;
+        if (contract.Strip && contract.Find("normal") is { PortType: "FloatX3" }) return Shape.Ribbon;
         return null;
     }
 
@@ -172,7 +172,7 @@ public static class RenderGraphPresets
                 break;
             }
             case DrawFacing:
-                break; // Normal unconnected: every point uses the Ribbon Draw's Camera facing / Fixed up.
+                break; // Normal unconnected: every point uses the Ribbon renderer's Camera facing / Fixed up.
         }
         return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
     }

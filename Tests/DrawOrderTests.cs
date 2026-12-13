@@ -93,7 +93,7 @@ public static partial class DrawOrderTests
 
     private static JsonElement Render(GraphSnapshot graph)
     {
-        using var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootRenderConfiguration);
+        using var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph)).RootRenderConfiguration);
         return scene.RootElement.Clone();
     }
 
@@ -162,7 +162,7 @@ public static partial class DrawOrderTests
             Nodes = gpuGraph.Nodes.Select(node => node.Id == gpu.Id ? WithRenderer(node, 0, "Water") : node).ToArray(),
             SortGroups = [new("Front", 0), new("Water", 4)]
         };
-        var package = SpawnableGroupPackage.Compile(gpuGraph);
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(gpuGraph));
         using var payload = JsonDocument.Parse(package.RootGpuPrograms);
         var binding = payload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("target");
         Require(binding.GetProperty("group").GetInt32() == 1 && binding.GetProperty("order").GetInt32() == 0,
@@ -204,18 +204,18 @@ public static partial class DrawOrderTests
         Require(scopes.Count == 2 && scopes[0].GroupId is null && scopes[0].Entries.Count == 2 &&
             scopes[1].GroupId == debris.Id && scopes[1].Entries.Single().Owner?.Id == chunks.Id && scopes[1].Groups.Count == 2,
             "The root and the Spawnable are separate scopes; the Spawnable's renderers are its own.");
-        var package = SpawnableGroupPackage.Compile(document);
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(document));
         using var render = JsonDocument.Parse(package.Templates.Single(item => item.ContainerId == debris.Id).RenderConfiguration);
         var target = Target(render.RootElement, chunks.Id);
         Require(target.GetProperty("group").GetInt32() == 1 && target.GetProperty("order").GetInt32() == 0 &&
             render.RootElement.GetProperty(DrawOrderLowering.GroupsProperty).GetRawText() ==
                 """[{"name":"Light","globalOrder":0},{"name":"Heavy","globalOrder":3}]""",
             "The Spawnable's package lists its own Sort Groups and its renderer indexes them: " + target.GetRawText());
-        using var plain = JsonDocument.Parse(SpawnableGroupPackage.Compile(Document(out var plainDebris, out _)).Templates
+        using var plain = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Document(out var plainDebris, out _))).Templates
             .Single(item => item.ContainerId == plainDebris.Id).RenderConfiguration);
         Require(plain.RootElement.GetProperty(DrawOrderLowering.GroupsProperty).GetRawText() == """[{"name":"Default","globalOrder":0}]""",
             "A Spawnable without Sort Groups has Default.");
-        Rejected(() => SpawnableGroupPackage.Compile(Document(out _, out _, "not json")), "Sort Group", "A broken sortGroups parameter");
+        Rejected(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Document(out _, out _, "not json"))), "Sort Group", "A broken sortGroups parameter");
     }
 
     private static GraphWorkspaceViewModel Workspace(GraphSnapshot graph, UndoRedoManager? history = null)
@@ -288,15 +288,18 @@ public static partial class DrawOrderTests
         var graph = Workspace(new GraphSnapshot([Particle("Old", 4)], []) { AutoDestroyWhenIdle = false });
         var particle = graph.CreateNode(GraphNodeDefinition.All.Single(d => d.TypeName == "CpuParticle").Kind, 400, 400);
         Require(DrawOrder.Order(Entry(graph, particle.Name).Renderer.Parameters) == 5, "A new CPU Particle's renderer gets max + 1 (5).");
-        var ribbon = graph.CreateNode(TopologyLayer.DrawKind, 600, 400);
-        Require(DrawOrder.Order(ribbon.Parameters) == 6, "A new standalone Ribbon Draw gets the next order (6).");
+        // #155: a Direct Draw with a Direct Ribbon Renderer card.
+        var direct = graph.CreateDirectRibbonNode([], out var cardId, 600, 400);
+        var inner = graph.Document.WorkspaceAtPath([direct.Id]);
+        var ribbon = inner.Nodes.Single(node => node.Id == cardId);
+        Require(DrawOrder.Order(ribbon.Parameters) == 6, "A new Direct Ribbon Renderer gets the next order (6).");
         var gpu = graph.CreateNode(GpuParticleEditorService.Kind, 800, 400);
         var gpuEntries = graph.DrawOrderScopes()[0].Entries.Where(entry => entry.Owner?.Id == gpu.Id).ToArray();
         Require(gpuEntries.Length == 1 && gpuEntries[0].SortOrder == 7, "A new GPU Particle's renderer goes to the end (7).");
-        graph.SetParameter(ribbon, RenderTargets.ParameterId, JsonSerializer.SerializeToElement(Slot));
-        graph.AppendToDrawOrder(ribbon);
-        Require(DrawOrder.Order(ribbon.Parameters) == 0, "Moved under a slot, the Ribbon Draw is first of that (empty) section.");
-        graph.AppendToDrawOrder(ribbon);
+        inner.SetParameter(ribbon, RenderTargets.ParameterId, JsonSerializer.SerializeToElement(Slot));
+        inner.AppendToDrawOrder(ribbon);
+        Require(DrawOrder.Order(ribbon.Parameters) == 0, "Moved under a slot, the Ribbon renderer is first of that (empty) section.");
+        inner.AppendToDrawOrder(ribbon);
         Require(DrawOrder.Order(ribbon.Parameters) == 0, "Appending again changes nothing.");
         Require(Stack(graph).Length == 3 && Stack(graph)[^1] == gpu.Name, "The Framebuffer stack ends with the newest renderer.");
     }
@@ -407,7 +410,7 @@ public static partial class DrawOrderTests
         Directory.CreateDirectory(directory);
         void Write(string file, int globalOrder)
         {
-            var package = SpawnableGroupPackage.Compile(Pair(globalOrder));
+            var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Pair(globalOrder)));
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
             Require(render.RootElement.GetProperty(DrawOrderLowering.GroupsProperty)[0].GetProperty("globalOrder").GetInt32() == globalOrder,
                 $"{file} lists its Sort Group with Global Order {globalOrder}.");

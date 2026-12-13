@@ -1,0 +1,275 @@
+{
+  "schemaVersion": 1,
+  "typeId": "864fea49-8719-4c36-a7d1-1f3000000005",
+  "namespace": "LiberaFx",
+  "kind": "GpuParticleRibbonRenderer",
+  "name": "GPU Ribbon Renderer",
+  "displayNameKey": "Particle.Ribbon.Gpu",
+  "descriptionKey": "Ribbon.RendererDescription",
+  "groupNameKey": "Assets.Rendering",
+  "group": "Rendering",
+  "portType": "RenderInstance",
+  "portCategory": "Parameter",
+  "places": {
+    "particle": "usable"
+  },
+  "rendererTarget": "Gpu",
+  "rendererCards": {
+    "gpuParticle": {
+      "name": "GPU Ribbon Renderer",
+      "displayNameKey": "Particle.Ribbon.Gpu",
+      "targets": [
+        "framebuffer",
+        "renderTexture"
+      ]
+    }
+  },
+  "inputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "displayNameKey": "Ribbon.Points",
+      "portType": "RibbonPoints"
+    },
+    {
+      "id": "proceduralMaterial",
+      "name": "Material",
+      "displayNameKey": "Ribbon.ProceduralMaterial",
+      "portType": "Material"
+    },
+    {
+      "id": "width",
+      "name": "Width multiplier",
+      "displayNameKey": "Ribbon.WidthMultiplier",
+      "portType": "Float"
+    },
+    {
+      "id": "tint",
+      "name": "Tint",
+      "displayNameKey": "Ribbon.Tint",
+      "portType": "FloatX4"
+    },
+    {
+      "id": "drawMatrix",
+      "name": "Draw Matrix",
+      "displayNameKey": "Ribbon.DrawMatrix",
+      "portType": "Matrix",
+      "category": "Parameter"
+    }
+  ],
+  "renderGraph": {
+    "strip": true,
+    "outputs": [
+      {
+        "id": "position",
+        "name": "Position",
+        "displayNameKey": "RenderGraph.Output.Position",
+        "portType": "FloatX3",
+        "space": "Position",
+        "default": {
+          "particle": "position"
+        }
+      },
+      {
+        "id": "size",
+        "name": "Size",
+        "displayNameKey": "RenderGraph.Output.RibbonSize",
+        "portType": "FloatX2",
+        "space": "Length",
+        "default": {
+          "particle": "size"
+        }
+      },
+      {
+        "id": "color",
+        "name": "Color",
+        "displayNameKey": "RenderGraph.Output.Color",
+        "portType": "Color",
+        "space": "None",
+        "default": {
+          "particle": "color"
+        }
+      },
+      {
+        "id": "normal",
+        "name": "Normal",
+        "displayNameKey": "RenderGraph.Output.RibbonNormal",
+        "portType": "FloatX3",
+        "space": "Direction",
+        "default": {
+          "value": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    ]
+  },
+  "parameters": [
+    {
+      "id": "topology",
+      "name": "Topology",
+      "displayNameKey": "Ribbon.Topology",
+      "type": "string",
+      "defaultValue": "",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          {
+            "value": "",
+            "name": "(none)",
+            "displayNameKey": "Ribbon.TopologyNone"
+          }
+        ]
+      }
+    },
+    {
+      "id": "particleTopology",
+      "name": "Particle topology (compiled)",
+      "type": "string",
+      "defaultValue": "",
+      "hidden": true
+    },
+    {
+      "id": "assetPath",
+      "name": "Texture",
+      "displayNameKey": "Ribbon.Texture",
+      "type": "string",
+      "defaultValue": ""
+    },
+    {
+      "id": "materialSchema",
+      "name": "Material schema",
+      "type": "string",
+      "defaultValue": "{\"version\":1,\"materials\":[],\"parameters\":[]}"
+    },
+    {
+      "id": "width",
+      "name": "Width multiplier",
+      "displayNameKey": "Ribbon.WidthMultiplier",
+      "type": "float",
+      "defaultValue": 1
+    },
+    {
+      "id": "tint",
+      "name": "Tint",
+      "displayNameKey": "Ribbon.Tint",
+      "type": "vector4",
+      "defaultValue": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "cameraFacing",
+      "name": "Camera facing",
+      "displayNameKey": "Ribbon.CameraFacing",
+      "type": "bool",
+      "defaultValue": true
+    },
+    {
+      "id": "crossRibbon",
+      "name": "Cross ribbon (2 planes)",
+      "displayNameKey": "Ribbon.CrossRibbon",
+      "type": "bool",
+      "defaultValue": false
+    },
+    {
+      "id": "up",
+      "name": "Fixed up",
+      "displayNameKey": "Ribbon.Up",
+      "type": "vector3",
+      "defaultValue": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "uvMode",
+      "name": "UV mode",
+      "displayNameKey": "Ribbon.UvMode",
+      "type": "enum:864fea49-8719-4c36-a7d1-1f3000000e01",
+      "defaultValue": 0
+    },
+    {
+      "id": "repeatLength",
+      "name": "Repeat length",
+      "displayNameKey": "Ribbon.RepeatLength",
+      "type": "float",
+      "defaultValue": 1,
+      "enabledWhen": {
+        "parameter": "uvMode",
+        "equals": 1
+      }
+    },
+    {
+      "id": "headLength",
+      "name": "Head length",
+      "displayNameKey": "Ribbon.HeadLength",
+      "type": "float",
+      "defaultValue": 1,
+      "enabledWhen": {
+        "parameter": "uvMode",
+        "equals": 2
+      }
+    },
+    {
+      "id": "tailLength",
+      "name": "Tail length",
+      "displayNameKey": "Ribbon.TailLength",
+      "type": "float",
+      "defaultValue": 1,
+      "enabledWhen": {
+        "parameter": "uvMode",
+        "equals": 2
+      }
+    },
+    {
+      "id": "headRatio",
+      "name": "Head ratio (0-1)",
+      "displayNameKey": "Ribbon.HeadRatio",
+      "type": "float",
+      "defaultValue": 0.25,
+      "enabledWhen": {
+        "parameter": "uvMode",
+        "equals": 3
+      }
+    },
+    {
+      "id": "tailRatio",
+      "name": "Tail ratio (0-1)",
+      "displayNameKey": "Ribbon.TailRatio",
+      "type": "float",
+      "defaultValue": 0.25,
+      "enabledWhen": {
+        "parameter": "uvMode",
+        "equals": 3
+      }
+    },
+    {
+      "id": "headU",
+      "name": "Head U end (3-Slice)",
+      "displayNameKey": "Ribbon.HeadU",
+      "type": "float",
+      "defaultValue": 0.25
+    },
+    {
+      "id": "tailU",
+      "name": "Tail U width (3-Slice)",
+      "displayNameKey": "Ribbon.TailU",
+      "type": "float",
+      "defaultValue": 0.25
+    },
+    {
+      "id": "additive",
+      "name": "Additive",
+      "displayNameKey": "Ribbon.Additive",
+      "type": "bool",
+      "defaultValue": false
+    }
+  ]
+}

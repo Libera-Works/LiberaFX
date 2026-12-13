@@ -8,8 +8,9 @@ namespace LiberaFx.Models.Graph;
 /// Compilation lowers it into a CPU Particle holding exactly one particle at the origin of the Draw Matrix, so
 /// every engine draws it with the CPU particle renderers, and a tagged effect publishes it to the World Field
 /// (Collect Libera Particles) like any other particle.
-/// A Ribbon card draws the point list wired to its Points pin on the Direct Draw. It is lowered to a Ribbon Draw
-/// next to the node, with the node's Draw Matrix; its Render Graph places each point.
+/// A Ribbon card (Direct Ribbon Renderer) draws the ◆ topology it names, or the point list wired to its Points pin on the
+/// Direct Draw, with the node's Draw Matrix; its Render Graph places each point. Compilation draws it from the Direct
+/// Draw's scope (RibbonRendererSchema.Lift).
 /// </summary>
 public static class DirectDrawSchema
 {
@@ -62,6 +63,20 @@ public static class DirectDrawSchema
         return new([draw, model, material], [new(model.Id, draw.Id, "model", "value"), new(material.Id, draw.Id, "material", "value")]);
     }
 
+    /// <summary>
+    /// A Direct Draw child with one Ribbon card (Direct Ribbon Renderer) that draws <paramref name="topology"/> (◆ name),
+    /// or, with an empty name, the point list wired to its Points pin (<see cref="RibbonRendererSchema.PointsPin"/>).
+    /// </summary>
+    public static GraphSnapshot CreateRibbonChild(string topology, out Guid card)
+    {
+        var definition = GraphNodeDefinition.Find(RibbonRendererSchema.CpuKind)!;
+        var ribbon = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80,
+            definition.PortType, definition.PortCategory, ChildGraph: RenderGraphSchema.CreateDefault(definition.Kind),
+            Parameters: topology.Length == 0 ? null : [new(TopologyLayer.DrawParameter, "string", JsonSerializer.SerializeToElement(topology))]);
+        card = ribbon.Id;
+        return new([ribbon], []);
+    }
+
     /// <summary>The outer Material pin of a Direct Draw child's first Sprite renderer.</summary>
     public static string? SpriteMaterialPin(GraphSnapshot child) =>
         child.Nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw") is { } sprite &&
@@ -81,15 +96,22 @@ public static class DirectDrawSchema
         var nodes = child.Nodes.ToDictionary(item => item.Id);
         if (!child.Connections.All(edge => nodes.TryGetValue(edge.SourceNodeId, out var source) &&
                 nodes.TryGetValue(edge.TargetNodeId, out var target) &&
-                CpuParticleSchema.IsRenderer(target.Kind) &&
+                (CpuParticleSchema.IsRenderer(target.Kind) &&
                 (CpuParticleSchema.Name(source.Kind) == "CpuParticleInputMaterial" && edge.TargetPortId == "material" ||
-                 CpuParticleSchema.Name(source.Kind) == "CpuParticleInputModel" && edge.TargetPortId == "model")))
+                 CpuParticleSchema.Name(source.Kind) == "CpuParticleInputModel" && edge.TargetPortId == "model") ||
+                 IsRibbonCard(target.Kind) && CpuParticleSchema.Name(source.Kind) == "CpuParticleInputMaterial" &&
+                 edge.TargetPortId == "proceduralMaterial")))
             throw new InvalidDataException($"Direct Draw '{node.Name}' connects only Material inputs to its renderers.");
     }
 
-    /// <summary>Replaces every Direct Draw with its one-particle CPU Particle. The node id, pins and renderers are kept.</summary>
+    /// <summary>
+    /// Replaces every Direct Draw with its one-particle CPU Particle. The node id, pins and renderers are kept; Ribbon
+    /// cards are drawn from the Direct Draw's scope (RibbonRendererSchema.Lift), and a Direct Draw left without
+    /// renderers draws nothing.
+    /// </summary>
     public static GraphSnapshot Lower(GraphSnapshot graph)
     {
+        graph = RibbonRendererSchema.Lift(graph);
         if (!Contains(graph)) return graph;
         var nodes = new List<GraphNodeSnapshot>();
         var edges = graph.Connections.ToList();
@@ -101,20 +123,8 @@ public static class DirectDrawSchema
                 continue;
             }
             Validate(node);
-            var child = node.ChildGraph!;
-            var matrix = edges.Where(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "drawMatrix").ToArray();
-            // Each Ribbon card becomes a Ribbon Draw beside the node: its Points pin and the Draw Matrix move to it.
-            foreach (var ribbon in child.Nodes.Where(item => IsRibbonCard(item.Kind)))
-            {
-                nodes.Add(ribbon with { X = node.X, Y = node.Y + 160 });
-                var port = CpuParticleSchema.PortId(ribbon.Id);
-                edges = edges.Select(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == port
-                    ? edge with { TargetNodeId = ribbon.Id, TargetPortId = "points" } : edge).ToList();
-                edges.AddRange(matrix.Select(edge => edge with { TargetNodeId = ribbon.Id }));
-            }
-            var rest = node with { ChildGraph = child with { Nodes = child.Nodes.Where(item => !IsRibbonCard(item.Kind)).ToArray() } };
-            if (rest.ChildGraph!.Nodes.Any(item => CpuParticleSchema.IsRenderer(item.Kind)))
-                nodes.Add(LowerNode(rest));
+            if (node.ChildGraph!.Nodes.Any(item => CpuParticleSchema.IsRenderer(item.Kind)))
+                nodes.Add(LowerNode(node));
             else
                 edges.RemoveAll(edge => edge.TargetNodeId == node.Id || edge.SourceNodeId == node.Id);
         }

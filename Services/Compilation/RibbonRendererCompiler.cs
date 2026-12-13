@@ -4,17 +4,23 @@ using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Services.Compilation;
 
-/// <summary>Metadata lowering only: none of these nodes is a numeric VM instruction.</summary>
-public static class RibbonDrawSchema
+/// <summary>
+/// #155: compiles the Ribbon renderers (CPU / GPU / Direct Ribbon Renderer, RibbonRendererSchema) after the topology
+/// lowering: a CPU draw for render_config.cpuParticles[] (kind "ribbon") or a GPU particles' topology draw for the GPU
+/// program. Metadata lowering only: none of these nodes, nor the Ribbon Point List / Point History, is a numeric VM
+/// instruction.
+/// </summary>
+public static class RibbonRendererCompiler
 {
-    public const string DrawId = "864fea49-8719-4c36-a7d1-1f3000000001";
+    public const string CpuTypeId = "864fea49-8719-4c36-a7d1-1f3000000004";
+    public const string GpuTypeId = "864fea49-8719-4c36-a7d1-1f3000000005";
     public const string ListId = "864fea49-8719-4c36-a7d1-1f3000000002";
     public const string HistoryId = "864fea49-8719-4c36-a7d1-1f3000000003";
 
     private static bool Is(GraphNodeKind kind, string id, string name) =>
         kind.Value == name || string.Equals(kind.Value, id, StringComparison.OrdinalIgnoreCase);
 
-    public static bool IsNode(GraphNodeKind kind) => Is(kind, DrawId, "RibbonDraw");
+    public static bool IsNode(GraphNodeKind kind) => RibbonRendererSchema.Is(kind);
     public static bool IsHelper(GraphNodeKind kind) =>
         Is(kind, ListId, "RibbonPointList") || Is(kind, HistoryId, "RibbonPointHistory");
     public static bool IsMetadata(GraphNodeKind kind) => IsNode(kind) || IsHelper(kind);
@@ -22,7 +28,7 @@ public static class RibbonDrawSchema
     public sealed record Point(double[] Position, double Width, double[] Color);
 
     /// <summary>
-    /// #89: a Ribbon Draw's U mapping (LiberaRibbonOptions, LbRibbonUv.h). Mode 0 Stretch, 1 Tile,
+    /// #89: a Ribbon renderer's U mapping (LiberaRibbonOptions, LbRibbonUv.h). Mode 0 Stretch, 1 Tile,
     /// 2 3-Slice (Length), 3 3-Slice (Ratio). Only the active mode's values are checked; the others
     /// are written as neutral values (repeat length 1, the rest 0) so a hidden stale value never fails.
     /// </summary>
@@ -50,7 +56,7 @@ public static class RibbonDrawSchema
         var mode = Parameter(node, "uvMode", definition).GetInt32();
         if (mode is < 0 or > 3)
         {
-            throw new InvalidDataException($"Ribbon Draw '{node.Name}' has an unknown UV mode {mode}.");
+            throw new InvalidDataException($"Ribbon renderer '{node.Name}' has an unknown UV mode {mode}.");
         }
         double Read(string id, int active, double neutral) =>
             mode == active || (active == 4 && mode >= 2) ? Number(Parameter(node, id, definition), id) : neutral;
@@ -64,19 +70,19 @@ public static class RibbonDrawSchema
         var tailU = Read("tailU", 4, 0);
         if (repeatLength <= 0)
         {
-            throw new InvalidDataException($"Ribbon Draw '{node.Name}': Tile needs a positive repeat length.");
+            throw new InvalidDataException($"Ribbon renderer '{node.Name}': Tile needs a positive repeat length.");
         }
         if (headLength < 0 || tailLength < 0)
         {
-            throw new InvalidDataException($"Ribbon Draw '{node.Name}': 3-Slice head and tail lengths must be 0 or more.");
+            throw new InvalidDataException($"Ribbon renderer '{node.Name}': 3-Slice head and tail lengths must be 0 or more.");
         }
         if (headRatio is < 0 or > 1 || tailRatio is < 0 or > 1 || headRatio + tailRatio > 1 + 1e-6)
         {
-            throw new InvalidDataException($"Ribbon Draw '{node.Name}': 3-Slice head and tail ratios must be 0..1 and add up to 1 or less.");
+            throw new InvalidDataException($"Ribbon renderer '{node.Name}': 3-Slice head and tail ratios must be 0..1 and add up to 1 or less.");
         }
         if (headU is < 0 or > 1 || tailU is < 0 or > 1 || headU + tailU > 1 + 1e-6)
         {
-            throw new InvalidDataException($"Ribbon Draw '{node.Name}': 3-Slice head and tail U must be 0..1 and add up to 1 or less.");
+            throw new InvalidDataException($"Ribbon renderer '{node.Name}': 3-Slice head and tail U must be 0..1 and add up to 1 or less.");
         }
         return new(mode, repeatLength, headLength, tailLength, headRatio, tailRatio, headU, tailU);
     }
@@ -174,7 +180,7 @@ public static class RibbonDrawSchema
 
     /// <summary>
     /// Call after graph/group lowering, with nodes and target-indexed connections from
-    /// the same instance scope. The caller adds the returned object to render_config.nodes.
+    /// the same instance scope. The caller adds the returned object to render_config.cpuParticles[].
     /// </summary>
     public static object CreateDraw(GraphNodeSnapshot node,
         IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes,
@@ -184,7 +190,7 @@ public static class RibbonDrawSchema
     {
         if (!IsNode(node.Kind))
         {
-            throw new InvalidDataException("Expected Ribbon Draw.");
+            throw new InvalidDataException("Expected a Ribbon renderer.");
         }
         var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind), node.Parameters);
         var scopes = instanceScopes ?? new Dictionary<Guid, IReadOnlyList<Guid>>();
@@ -202,12 +208,12 @@ public static class RibbonDrawSchema
             // #103: a Point Set topology reads the points of Point Set `particles.PointSet`.
             if (sources.Length != 0 ||
                 (particles.System != Guid.Empty ? 1 : 0) + (particles.Field >= 0 ? 1 : 0) + (particles.PointSet >= 0 ? 1 : 0) != 1)
-                throw new InvalidDataException("Ribbon Draw of particles requires a CPU particle system in the same graph.");
+                throw new InvalidDataException("Ribbon renderer of particles requires a CPU particle system in the same graph.");
         }
         else if (sources.Length != 1 || sources[0].SourcePortId is not null ||
             !nodes.TryGetValue(sources[0].SourceNodeId, out source) || !IsHelper(source.Kind))
         {
-            throw new InvalidDataException("Ribbon Draw requires one connected point source.");
+            throw new InvalidDataException("Ribbon renderer requires one connected point source.");
         }
         var isList = source is not null && Is(source.Kind, ListId, "RibbonPointList");
         var points = isList ? ResolveListPoints(source!) : Array.Empty<Point>();
@@ -317,7 +323,7 @@ public static class RibbonDrawSchema
         {
             if (proceduralMaterial is not null) path = "builtin:procedural-material";
             else if (proceduralTexture is not null) path = "builtin:procedural-texture";
-            else throw new InvalidDataException("Ribbon Draw requires a texture.");
+            else throw new InvalidDataException("Ribbon renderer requires a texture.");
         }
         if (!generatedTexture &&
             path is not ("builtin:procedural-material" or "builtin:procedural-texture") &&
@@ -387,15 +393,18 @@ public static class RibbonDrawSchema
         // particle (position, size = width, color); the Draw Matrix (BindDrawMatrices) is its context.
         string? renderGraph = null;
         Guid[]? drawMatrixRowNodeIds = null;
-        // The Ribbon Draw's own Draw Matrix (BindDrawMatrices), when connected: the Render Graph context of a
+        // The Ribbon renderer's own Draw Matrix (BindDrawMatrices), when connected: the Render Graph context of a
         // list / history ribbon; on a particle or Field topology it applies on top of the producer's (#92).
         var drawRows = CpuEmitterMatrixLowering.RowIds(node.Id, "draw");
         var hasDrawMatrix = nodes.ContainsKey(drawRows[0]);
-        // A plain list / history Ribbon Draw with a connected Draw Matrix gets the default Render Graph, whose
+        // A plain list / history Ribbon renderer with a connected Draw Matrix gets the default Render Graph, whose
         // world-space point position is the Draw Matrix x the point: the matrix places the ribbon.
         // #127: a ribbon of CPU particles, a Field or a Point Set evaluates its Render Graph per strip point (Position,
         // Size = (width, width), Color of the point in effect world; Width, Color and Normal replace it).
-        if (particles is null && (node.ChildGraph is not null || hasDrawMatrix) || particles is { Gpu: false })
+        // #155: every card holds a Render Graph; a list / history ribbon whose graph is the default pass-through and has
+        // no Draw Matrix draws its points as they are (no Render Graph to evaluate), as a plain point-list ribbon did.
+        var customGraph = node.ChildGraph is { } own && !IsDefaultRenderGraph(node.Kind, own);
+        if (particles is null && (customGraph || hasDrawMatrix) || particles is { Gpu: false })
             renderGraph = Convert.ToBase64String(RenderGraphCompilation.Compile(
                 node.ChildGraph is null ? node with { ChildGraph = DefaultRenderGraph(node) } : node,
                 resources).Binary);
@@ -416,7 +425,7 @@ public static class RibbonDrawSchema
     }
 
     /// <summary>
-    /// A Ribbon Draw's Draw Matrix becomes four FloatX4 row values (as for CPU particles) that engines read
+    /// A Ribbon renderer's Draw Matrix becomes four FloatX4 row values (as for CPU particles) that engines read
     /// for its Render Graph context. Run after Direct Draw lowering, before the render scope is compiled.
     /// </summary>
     public static GraphSnapshot BindDrawMatrices(GraphSnapshot graph)
@@ -430,13 +439,13 @@ public static class RibbonDrawSchema
         };
     }
 
-    /// <summary>W6-2: a Ribbon Draw of GPU particles. It is drawn by the GPU program, not the render configuration.</summary>
+    /// <summary>W6-2: a Ribbon renderer of GPU particles. It is drawn by the GPU program, not the render configuration.</summary>
     public static bool IsGpuTopology(GraphNodeSnapshot node) =>
         IsNode(node.Kind) && TopologyLayer.ParticleRoute.Decode(node) is { Gpu: true };
 
     /// <summary>#127: the default Render Graph of a ribbon without one, with node ids derived from the ribbon so
     /// the package stays byte-identical between compiles.</summary>
-    private static GraphSnapshot DefaultRenderGraph(GraphNodeSnapshot node)
+    public static GraphSnapshot DefaultRenderGraph(GraphNodeSnapshot node)
     {
         var graph = RenderGraphSchema.CreateDefault(node.Kind);
         var ids = graph.Nodes.Select((item, index) => (item.Id, Id: new Guid(System.Security.Cryptography.SHA256.HashData(
@@ -467,7 +476,7 @@ public static class RibbonDrawSchema
     }
 
     /// <summary>
-    /// The GPU program's copy of a Ribbon Draw of its particles (W6-2). The GPU builds and draws the
+    /// The GPU program's copy of a Ribbon renderer of its particles (W6-2). The GPU builds and draws the
     /// strips with its fixed shader: a texture and Alpha / Additive blending. Width and Tint are
     /// constants; engine materials, procedural materials and wired inputs are not supported there yet.
     /// </summary>
@@ -475,17 +484,17 @@ public static class RibbonDrawSchema
         IRenderResourceBindingContext? resources, double sizeScale)
     {
         var route = TopologyLayer.ParticleRoute.Decode(node) is { Gpu: true } decoded ? decoded
-            : throw new InvalidDataException("Expected a Ribbon Draw of GPU particles.");
+            : throw new InvalidDataException("Expected a Ribbon renderer of GPU particles.");
         var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind), node.Parameters);
         var wired = connections[node.Id].Select(edge => edge.TargetPortId).Where(port => port is "width" or "tint" or "proceduralMaterial" or "proceduralTexture").ToArray();
         // #128: a Render Graph other than the default runs on the GPU per built point (GpuTopologyRender); the
         // default one is a pass-through and is not evaluated.
         var renderGraph = node.ChildGraph is { } child && !IsDefaultRenderGraph(node.Kind, child) ? Gpu.GpuRenderGraph.CompileRibbon(node) : null;
         if (wired.Length != 0)
-            throw new InvalidDataException($"Ribbon Draw '{node.Name}' draws GPU particles: '{wired[0]}' must not be connected (the GPU topology uses the Width and Tint values and a texture).");
+            throw new InvalidDataException($"Ribbon renderer '{node.Name}' draws GPU particles: '{wired[0]}' must not be connected (the GPU topology uses the Width and Tint values and a texture).");
         if (RenderNodeSchema.ReadMaterials(definition, node.Parameters).Any(slot => !string.IsNullOrEmpty(slot.Path)) ||
             RenderNodeSchema.Read(definition, node.Parameters).Count != 0)
-            throw new InvalidDataException($"Ribbon Draw '{node.Name}' draws GPU particles, which use the GPU's fixed shader (texture, Alpha / Additive); remove the engine material.");
+            throw new InvalidDataException($"Ribbon renderer '{node.Name}' draws GPU particles, which use the GPU's fixed shader (texture, Alpha / Additive); remove the engine material.");
         var rawPath = Parameter(node, "assetPath", definition).GetString() ?? "";
         var texture = resources?.ResolvePath(node.Id, "assetPath", "texture", rawPath, []) ?? rawPath;
         if (string.IsNullOrWhiteSpace(texture)) texture = "builtin:white";
@@ -494,13 +503,14 @@ public static class RibbonDrawSchema
         var tint = Vector(Parameter(node, "tint", definition), 4, "tint");
         var uv = ReadUv(node, definition);
         if (width < 0 || !double.IsFinite(sizeScale) || sizeScale <= 0)
-            throw new InvalidDataException($"Ribbon Draw '{node.Name}' needs a width of 0 or more.");
+            throw new InvalidDataException($"Ribbon renderer '{node.Name}' needs a width of 0 or more.");
         var crossRibbon = Parameter(node, "crossRibbon", definition).GetBoolean();
         return new(node.Id, route.Rule, route.TrailPoints, route.MaxAge, route.MaxSegment, route.TailWidth, route.TailAlpha,
             route.MinDistance, route.Subdivisions, [route.CenterX, route.CenterY, route.CenterZ],
             width, tint, !crossRibbon && Parameter(node, "cameraFacing", definition).GetBoolean(), crossRibbon,
             Vector(Parameter(node, "up", definition), 3, "up"), uv.Mode, uv.GpuParams,
-            Parameter(node, "additive", definition).GetBoolean(), texture, sizeScale)
+            // The CPU card has no Additive (CPU ribbons blend through their material); its GPU draw is Alpha.
+            definition.Parameters.Any(item => item.Id == "additive") && Parameter(node, "additive", definition).GetBoolean(), texture, sizeScale)
         {
             Radius = route.Radius, MaxNeighbors = route.MaxNeighbors, MaxDistance = route.MaxDistance, Metric = route.Metric,
             Falloff = route.Falloff, Aggregate = route.Aggregate,
@@ -510,7 +520,7 @@ public static class RibbonDrawSchema
             Target = RenderTargets.Resolve(node),
             Bounds = RendererBounds.Resolve(node, gpu: true),
             RenderGraph = renderGraph,
-            // #92: the Ribbon Draw's own Draw Matrix (BindDrawMatrices made its rows when connected) on top.
+            // #92: the Ribbon renderer's own Draw Matrix (BindDrawMatrices made its rows when connected) on top.
             DrawMatrixRowNodeIds = connections[CpuEmitterMatrixLowering.RowIds(node.Id, "draw")[0]].Any()
                 ? CpuEmitterMatrixLowering.RowIds(node.Id, "draw") : null
         };

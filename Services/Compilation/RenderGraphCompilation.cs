@@ -111,7 +111,7 @@ public static class RenderGraphCompilation
             var type = RenderGraphContract.ParticleAttributeType(attribute)
                 ?? throw new InvalidDataException($"Unknown Render Particle attribute '{attribute}'.");
             // #128: only ribbon hosts know a point's strip direction.
-            if (attribute == "tangent" && GraphNodeDefinition.Find(renderer.Kind)?.RendererTarget != "Ribbon")
+            if (attribute == "tangent" && GraphNodeDefinition.Find(renderer.Kind)?.RenderGraph?.Strip != true)
                 throw new InvalidDataException(
                     $"'{renderer.Name}': Render Particle Tangent and Ribbon Facing are only available in a ribbon's Render Graph.");
             var index = RenderGraphContract.ParticleAttributes.ToList().FindIndex(item => item.Id == attribute);

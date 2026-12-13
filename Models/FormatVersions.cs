@@ -26,7 +26,7 @@ public static class FormatVersions
     /// <summary>CPU particle package payload.</summary>
     public const int CpuParticlePackage = 1;
     /// <summary>CPU particle render configuration JSON ("cpuParticleVersion").</summary>
-    public const int CpuParticleRenderConfiguration = 1;
+    public const int CpuParticleRenderConfiguration = 2; // 2: Ribbon renderers moved here from nodes[] (#155)
     /// <summary>GPU particle program metadata JSON (mirrors LiberaGpu.Core GpuExportMetadata.CurrentVersion).</summary>
     public const int GpuMetadata = 1;
     /// <summary>LGPK GPU register packet header (mirrors LiberaGpu.Core CompiledRegisterKernel.PacketVersion).</summary>

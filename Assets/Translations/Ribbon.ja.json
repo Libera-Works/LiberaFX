@@ -1,11 +1,10 @@
 {
-  "Ribbon.Draw": "リボン描画",
-  "Ribbon.DrawDescription": "接続された点リスト・位置履歴、または名前付きの Topology（◆ 名前）から、幅・色・向き・シングル/クロス・UV を調整できる帯を描画します。見た目はマテリアルで決まります。",
+  "Ribbon.RendererDescription": "名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・UV を調整でき、各点の位置は Render Graph で決まります。見た目はマテリアルで決まります。",
   "Ribbon.Group": "リボン",
   "Ribbon.List": "リボン点リスト",
-  "Ribbon.ListDescription": "位置の順序付きリストをリボン描画に渡します。ノード上またはインスペクターで Position ピン（2〜64）を増減して動的に接続できます。",
+  "Ribbon.ListDescription": "位置の順序付きリストを Direct Ribbon Renderer（Direct Draw の Points ピンにつなぐ）や名前付きの Topology に渡します。ノード上またはインスペクターで Position ピン（2〜64）を増減して動的に接続できます。",
   "Ribbon.History": "リボン点履歴",
-  "Ribbon.HistoryDescription": "位置・幅・色を時間ごとに記録し、点数と保持時間を制限した軌跡をリボン描画に渡します。",
+  "Ribbon.HistoryDescription": "位置・幅・色を時間ごとに記録し、点数と保持時間を制限した軌跡を Direct Ribbon Renderer や名前付きの Topology に渡します。",
   "Ribbon.Points": "点",
   "Ribbon.ProceduralTexture": "プロシージャルテクスチャ",
   "Ribbon.ProceduralMaterial": "プロシージャルマテリアル",
@@ -43,6 +42,6 @@
   "Ribbon.MaxAge": "最大保持時間（秒）",
   "Ribbon.Topology": "トポロジー",
   "Ribbon.SourceName": "ソース名",
-  "Ribbon.Additive": "加算（GPU パーティクル）",
+  "Ribbon.Additive": "加算",
   "Ribbon.TopologyNone": "（なし）"
 }

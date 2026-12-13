@@ -78,7 +78,7 @@
   "RenderGraph.Port.Tangent": "Tangent",
   "RenderGraph.Port.Twist": "Twist",
   "RenderGraph.Node.RibbonFacing": "Ribbon Facing（リボンの向き）",
-  "RenderGraph.Help.RibbonFacing": "リボンの各点の面の法線を作り、Ribbon の Render Output の Normal につなぎます。帯の接線（Tangent）は保ったまま、面をカメラ（描画中のビューの位置。平行投影では -Forward）、対象の位置（Target）、固定の軸（Axis）の方へ向けます。方向は、接線に直交する面に写してから使います。Axis を (0, 1, 0) にすると、リボンは地面に沿って平らになります。Twist（ラジアン）で、法線を接線のまわりに回せます。方向が接線と平行な点では、ひとつ前の点の幅の向きを引き継ぎます。方向が 0 のときは、Ribbon Draw 自身の向きになります。Width Direction は Tangent × Normal です。使えるのは Ribbon の Render Graph（CPU のリボン）だけです。Position と Tangent をつながないときは、リボンの点の値を読みます。",
+  "RenderGraph.Help.RibbonFacing": "リボンの各点の面の法線を作り、Ribbon の Render Output の Normal につなぎます。帯の接線（Tangent）は保ったまま、面をカメラ（描画中のビューの位置。平行投影では -Forward）、対象の位置（Target）、固定の軸（Axis）の方へ向けます。方向は、接線に直交する面に写してから使います。Axis を (0, 1, 0) にすると、リボンは地面に沿って平らになります。Twist（ラジアン）で、法線を接線のまわりに回せます。方向が接線と平行な点では、ひとつ前の点の幅の向きを引き継ぎます。方向が 0 のときは、Ribbon のレンダラー自身の向きになります。Width Direction は Tangent × Normal です。使えるのは Ribbon のレンダラーの Render Graph だけです。Position と Tangent をつながないときは、リボンの点の値を読みます。",
   "RenderGraph.Parameter.RibbonFacing": "向ける先",
   "RenderGraph.RibbonFacing.Camera": "カメラ",
   "RenderGraph.RibbonFacing.Target": "対象の位置",
@@ -95,12 +95,12 @@
   "RenderGraph.Preset.FaceCamera": "Face Camera（カメラを向く）",
   "RenderGraph.Preset.FaceTarget": "Face Target（対象を向く）",
   "RenderGraph.Preset.AlongGround": "Along Ground（地面に沿う）",
-  "RenderGraph.Preset.DrawFacing": "Ribbon Draw の向き",
+  "RenderGraph.Preset.DrawFacing": "レンダラーの向き",
   "RenderGraph.Summary.Title": "向きを決めているもの",
   "RenderGraph.Summary.Wired": "{0} ← {1}",
   "RenderGraph.Summary.Unwired": "{0}：つながっていません（ピンの既定値）",
   "RenderGraph.Summary.Reads": "読む値：{0}",
-  "RenderGraph.Summary.RibbonFallback.camera": "Normal が 0 の点（つながっていないときも）は、Ribbon Draw の「カメラ向き」でカメラを向きます。",
-  "RenderGraph.Summary.RibbonFallback.fixedUp": "Normal が 0 の点（つながっていないときも）は、Ribbon Draw の「固定上方向」を使います。",
-  "RenderGraph.Summary.RibbonFallback.crossRibbon": "Normal が 0 の点（つながっていないときも）は、Ribbon Draw の「固定上方向」を使います（クロスリボン）。"
+  "RenderGraph.Summary.RibbonFallback.camera": "Normal が 0 の点（つながっていないときも）は、Ribbon のレンダラーの「カメラ向き」でカメラを向きます。",
+  "RenderGraph.Summary.RibbonFallback.fixedUp": "Normal が 0 の点（つながっていないときも）は、Ribbon のレンダラーの「固定上方向」を使います。",
+  "RenderGraph.Summary.RibbonFallback.crossRibbon": "Normal が 0 の点（つながっていないときも）は、Ribbon のレンダラーの「固定上方向」を使います（クロスリボン）。"
 }

@@ -31,7 +31,7 @@ public sealed partial class LiberaFxMcpTools
                     TopologyLayer.FilterKind.Value, TopologyLayer.CustomKind.Value, TopologyLayer.OutputKind.Value
                 },
                 wiring = "Create the nodes with libera_graph_create_node or libera_graph_apply_plan and connect Source -> rules -> Topology Output through their '" + TopologyLayer.DrawPort + "' ports. The graph flows top to bottom. Set the Topology Output's '" + TopologyLayer.OutputParameter + "' parameter: that is the ◆ name.",
-                draw = "Draw a ◆ name with a CPU/GPU Ribbon Renderer card in the particle's Flow, or with a Ribbon Draw node (its '" + TopologyLayer.DrawParameter + "' parameter) in the Effect Graph. Read the node list for each rule's parameters."
+                draw = "Draw a ◆ name with a Ribbon renderer card: " + RibbonRendererSchema.CpuKindName + " in a CPU Particle, " + RibbonRendererSchema.GpuKindName + " in a GPU Particle, or a Direct Draw's Direct Ribbon Renderer (" + RibbonRendererSchema.CpuKindName + " in the Direct Draw) in the Effect Graph; set the card's '" + TopologyLayer.DrawParameter + "' parameter. Read the node list for each rule's parameters."
             },
             legacyDrafts = new
             {
@@ -256,7 +256,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_bind_renderer_topology", Destructive = false, OpenWorld = false)]
-    [Description("Legacy experimental CPU Sprite topology binding, which normal compilation does not support. Pass null to unbind a renderer back to an ordinary sprite. To draw lines, pick a ◆ name on a CPU/GPU Ribbon Renderer card or a Ribbon Draw (see libera_graph_particle_capabilities).")]
+    [Description("Legacy experimental CPU Sprite topology binding, which normal compilation does not support. Pass null to unbind a renderer back to an ordinary sprite. To draw lines, pick a ◆ name on a Ribbon renderer card (CPU / GPU / Direct Ribbon Renderer, see libera_graph_particle_capabilities).")]
     public static Task<string> BindRendererTopology(ActiveGraphProvider activeGraph,
         [Description("CpuParticleSpriteDraw renderer GUID.")] string rendererId,
         [Description("Topology GUID to bind, or null to unbind.")] string? topologyId = null,

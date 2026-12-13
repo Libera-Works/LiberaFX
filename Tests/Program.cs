@@ -515,7 +515,7 @@ internal static class Program
         if (args is ["--ribbon"])
         {
             InitializeIsolatedUi();
-            LiberaFx.Tests.RibbonDrawSchemaTests.Run();
+            LiberaFx.Tests.RibbonRendererCompilerTests.Run();
             return;
         }
         if (args is ["--quaternion-random"])

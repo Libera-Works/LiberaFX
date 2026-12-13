@@ -24,7 +24,7 @@ public static class GraphMatrixLowering
 
     /// <summary>A renderer (CPU, GPU, Ribbon) whose child graph is its Render Graph, compiled by RenderGraphCompilation.</summary>
     private static bool OwnsRenderGraph(GraphNodeKind kind) =>
-        GraphNodeDefinition.Find(kind) is { RenderGraph: not null, RendererTarget: "Cpu" or "Gpu" or "Both" or "Ribbon" };
+        GraphNodeDefinition.Find(kind) is { RenderGraph: not null, RendererTarget: "Cpu" or "Gpu" or "Both" };
     private static bool IsMatrixNode(GraphNodeSnapshot node) => IsMatrixNode(node.Kind) ||
         (node.Kind == GraphNodeKind.InputProperty || node.Kind == GraphNodeKind.OutputProperty) &&
         GameIoSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind),

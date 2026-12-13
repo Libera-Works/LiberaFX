@@ -42,7 +42,7 @@ public static class BoundsTests
         Directory.CreateDirectory(directory);
         void Write(string file, GraphSnapshot graph, string expected)
         {
-            var package = SpawnableGroupPackage.Compile(graph);
+            var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
             var text = System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration) +
                 System.Text.Encoding.UTF8.GetString(package.RootGpuPrograms ?? []);
             Require(text.Contains("\"bounds\":" + expected, StringComparison.Ordinal), $"{file} carries bounds {expected}.");
@@ -99,10 +99,10 @@ public static class BoundsTests
                     $"{label}: {id} defaults to {value} on every axis and is enabled unless Auto (Fixed or Camera).");
             }
         }
-        foreach (var typeName in new[] { "GpuParticleSpriteRenderer", "GpuParticleModelRenderer", "GpuParticleMetaballRenderer" })
+        foreach (var typeName in new[] { "GpuParticleSpriteRenderer", "GpuParticleModelRenderer", "GpuParticleMetaballRenderer", RibbonRendererSchema.GpuKindName })
             Require(RendererBounds.IsGpuOnly(GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == typeName).RendererCards),
                 typeName + " is a GPU renderer (Fixed only).");
-        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", "RibbonDraw" })
+        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", RibbonRendererSchema.CpuKindName })
             Require(!RendererBounds.IsGpuOnly(GraphNodeDefinition.All.Single(d => d.Namespace == "LiberaFx" && d.TypeName == typeName).RendererCards),
                 typeName + " is a CPU / Direct renderer (Auto by default).");
         Require(RendererBounds.GpuDefaults.Single(item => item.Id == RendererBounds.ModeParameterId).Value.GetString() == RendererBounds.Fixed,
@@ -136,7 +136,7 @@ public static class BoundsTests
 
     private static JsonElement Render(GraphSnapshot graph)
     {
-        using var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootRenderConfiguration);
+        using var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph)).RootRenderConfiguration);
         return scene.RootElement.Clone();
     }
 
@@ -170,7 +170,7 @@ public static class BoundsTests
 
     private static JsonElement GpuBinding(GraphSnapshot graph)
     {
-        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootGpuPrograms);
+        using var payload = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph)).RootGpuPrograms);
         return payload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].Clone();
     }
 
@@ -184,19 +184,19 @@ public static class BoundsTests
     private static void RibbonPackage()
     {
         var cpu = LiberaFx.Services.Samples.ParticleSamples.Create("CpuTopologyRibbons");
-        var ribbons = Render(cpu).GetProperty("nodes").EnumerateArray()
+        var ribbons = Render(cpu).GetProperty("cpuParticles").EnumerateArray()
             .Where(node => node.TryGetProperty("kind", out var kind) && kind.GetString() == "ribbon").ToArray();
         Require(ribbons.Length > 0, "The CPU topology sample draws ribbons.");
-        foreach (var ribbon in ribbons) RequireBounds(ribbon, AutoDefault, "A CPU Ribbon Draw");
+        foreach (var ribbon in ribbons) RequireBounds(ribbon, AutoDefault, "A Direct Ribbon Renderer");
 
         var rule = GraphNodeDefinition.Find(TopologyLayer.TrailKind)!;
         var trail = new GraphNodeSnapshot(Guid.NewGuid(), rule.Kind, rule.Name, 0, 0, rule.PortType, rule.PortCategory);
         var draw = TopologyLayerTests.GpuTopologyDraws(TopologyLayerTests.GpuParticles(trail), out _).EnumerateArray().Single();
-        // The helper sets only boundsMode Fixed: the Ribbon definition's padding (0.5) stays.
-        RequireBounds(draw, """{"mode":"fixed","padding":0.5,"center":[0,0,0],"extent":[5,5,5]}""", "A Ribbon Draw of GPU particles (Fixed)");
+        // #155: the GPU Ribbon Renderer is a GPU renderer: Fixed with the GPU padding (0) by default.
+        RequireBounds(draw, """{"mode":"fixed","padding":0,"center":[0,0,0],"extent":[5,5,5]}""", "A GPU Ribbon Renderer (Fixed)");
         RequireRejected(() => TopologyLayerTests.GpuTopologyDraws(
                 WithBounds(TopologyLayerTests.GpuParticles(trail), (RendererBounds.ModeParameterId, "string", RendererBounds.Auto)), out _),
-            "drawn by GPU particles", "An Auto Ribbon Draw of GPU particles");
+            "drawn by GPU particles", "An Auto GPU Ribbon Renderer");
     }
 
     private static void Validation()
@@ -218,9 +218,13 @@ public static class BoundsTests
 
     private static void Inspector()
     {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        graph.InitializeFromSnapshot(new GraphSnapshot([], []) { AutoDestroyWhenIdle = false });
-        var ribbon = graph.CreateNode(TopologyLayer.DrawKind, 400, 200);
+        // #155: a Direct Ribbon Renderer card inside its Direct Draw.
+        var root = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var definition = GraphNodeDefinition.Find(RibbonRendererSchema.CpuKind)!;
+        var card = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Direct Ribbon Renderer", 400, 200, definition.PortType, definition.PortCategory);
+        root.InitializeFromSnapshot(RibbonTestGraphs.Direct(new GraphSnapshot([card], [])) with { AutoDestroyWhenIdle = false });
+        var graph = root.Document.WorkspaceAtPath([root.Nodes.Single().Id]);
+        var ribbon = graph.Nodes.Single(node => node.Id == card.Id);
         NodeParameterEditorViewModel Editor(string id) => ribbon.InlineParameters.Single(parameter => parameter.Id == id);
         Require(Editor(RendererBounds.ModeParameterId).IsEnabled && Editor(RendererBounds.PaddingParameterId).IsEnabled &&
             !Editor(RendererBounds.CenterParameterId).IsEnabled && !Editor(RendererBounds.ExtentParameterId).IsEnabled,

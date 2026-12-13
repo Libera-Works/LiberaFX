@@ -394,7 +394,12 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return "Direct Draw cannot be placed inside a particle, kernel or another Direct Draw.";
         }
-        if (additions.Any(kind => CpuParticleSchema.IsStage(kind) ||
+        if (additions.Any(kind => kind == RibbonRendererSchema.GpuKind) &&
+            (owner is null || !Services.Gpu.GpuParticleEditorService.IsGpu(owner.Kind)))
+        {
+            return "The GPU Ribbon Renderer belongs directly inside a GPU Particle.";
+        }
+        if (additions.Any(kind => CpuParticleSchema.IsStage(kind) || kind == RibbonRendererSchema.CpuKind ||
                 CpuParticleSchema.IsRenderer(kind) || CpuParticleSchema.IsRendererInput(kind)) &&
             (owner is null || !CpuParticleSchema.IsContainer(owner.Kind) && !DirectDrawSchema.IsNode(owner.Kind)))
         {

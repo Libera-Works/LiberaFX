@@ -32,8 +32,8 @@ public static class RendererBounds
 
     /// <summary>
     /// A GPU renderer definition: one whose renderer cards are all GPU particle cards. Its positions stay on the GPU,
-    /// so it is Fixed or Camera. A renderer that also has CPU or Direct Draw cards (Ribbon Draw) defaults to Auto; drawn by
-    /// GPU particles it must be Fixed or Camera (a compile error otherwise).
+    /// so it is Fixed or Camera. The CPU Ribbon Renderer (CPU and Direct Draw cards) defaults to Auto; drawing
+    /// GPU particles' topology it must be Fixed or Camera (a compile error otherwise).
     /// </summary>
     public static bool IsGpuOnly(IReadOnlyDictionary<string, RendererCard> cards) =>
         cards.Count > 0 && cards.Keys.All(context => context == RendererCardContext.GpuParticle);

@@ -188,11 +188,11 @@
     {
       "id": "gpu-ribbon-draws",
       "class": "temporary",
-      "title": "Ribbon Draws per GPU Particle",
-      "value": "8 Ribbon Draws",
+      "title": "Ribbon renderers per GPU Particle",
+      "value": "8 Ribbon renderers",
       "behavior": "compileError",
-      "description": "A GPU Particle system feeds at most 8 Ribbon Draws.",
-      "fix": "Share one Ribbon Draw or split the system."
+      "description": "A GPU Particle system feeds at most 8 Ribbon renderers (its own GPU Ribbon Renderers and other Ribbon renderers that draw its topologies).",
+      "fix": "Share one Ribbon renderer or split the system."
     },
     {
       "id": "post-process-screens",

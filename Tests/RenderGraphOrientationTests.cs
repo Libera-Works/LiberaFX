@@ -40,9 +40,9 @@ internal static class RenderGraphOrientationTests
     }
 
     /// <summary>A ribbon whose Normal is Ribbon Facing with the given parameters (fixtures for the native ctest).</summary>
-    internal static GraphNodeSnapshot RibbonFacing(int mode, double[]? axis = null, double twist = 0)
+    internal static GraphNodeSnapshot RibbonFacing(int mode, double[]? axis = null, double twist = 0, string kind = RibbonRendererSchema.CpuKindName)
     {
-        var graph = RenderGraphPresets.Apply(Definition("RibbonDraw").Kind, null, RenderGraphPresets.FaceCamera);
+        var graph = RenderGraphPresets.Apply(Definition(kind).Kind, null, RenderGraphPresets.FaceCamera);
         var parameters = new List<NodeParameterSnapshot>
         {
             new("mode", "enum:4e7d6a10-5c1f-4b7e-9a10-000000000e02", JsonSerializer.SerializeToElement(mode)),
@@ -54,7 +54,7 @@ internal static class RenderGraphOrientationTests
             Nodes = graph.Nodes.Select(node => node.Kind.Value == RenderGraphOrientationLowering.RibbonFacingKind
                 ? node with { Parameters = parameters } : node).ToArray()
         };
-        return Renderer("RibbonDraw", graph);
+        return Renderer(kind, graph);
     }
 
     private static void VerifyRibbonFacing()
@@ -83,7 +83,7 @@ internal static class RenderGraphOrientationTests
             "Ribbon Facing outside a ribbon Render Graph is a compile error.");
         // #128: GPU particle ribbons evaluate their Render Graph per strip point (GpuTopologyRender).
         Require(GraphNodeDefinition.Find(facing.Kind)!.Places.IsUsable(NodePlace.GpuRender), "Ribbon Facing is usable in GPU Render Graphs (#128).");
-        Require(!RibbonDrawSchema.IsDefaultRenderGraph(Definition("RibbonDraw").Kind, RibbonFacing(0).ChildGraph!),
+        Require(!RibbonRendererCompiler.IsDefaultRenderGraph(Definition(RibbonRendererSchema.CpuKindName).Kind, RibbonFacing(0).ChildGraph!),
             "A Ribbon Facing graph is not the default ribbon graph (GPU ribbons evaluate it).");
         foreach (var mode in new[] { RenderGraphOrientationLowering.RibbonCamera, RenderGraphOrientationLowering.RibbonTarget, RenderGraphOrientationLowering.RibbonAxis })
         {
@@ -96,11 +96,13 @@ internal static class RenderGraphOrientationTests
         var rule = GraphNodeDefinition.Find(TopologyLayer.TrailKind)!;
         var trail = new GraphNodeSnapshot(Guid.NewGuid(), rule.Kind, rule.Name, 0, 0, rule.PortType, rule.PortCategory);
         var gpu = TopologyLayerTests.GpuParticles(trail);
-        var faced = gpu with { Nodes = [.. gpu.Nodes.Select(node => RibbonDrawSchema.IsNode(node.Kind)
-            ? node with { ChildGraph = RibbonFacing(RenderGraphOrientationLowering.RibbonCamera).ChildGraph } : node)] };
+        // The GPU particle's GPU Ribbon Renderer card (#155) gets the Ribbon Facing graph.
+        var faced = gpu with { Nodes = [.. gpu.Nodes.Select(node => node.ChildGraph is { } child && child.Nodes.Any(item => RibbonRendererCompiler.IsNode(item.Kind))
+            ? node with { ChildGraph = child with { Nodes = child.Nodes.Select(item => RibbonRendererCompiler.IsNode(item.Kind)
+                ? item with { ChildGraph = RibbonFacing(RenderGraphOrientationLowering.RibbonCamera, kind: RibbonRendererSchema.GpuKindName).ChildGraph } : item).ToArray() } } : node)] };
         var draw = TopologyLayerTests.GpuTopologyDraws(faced, out _).EnumerateArray().Single();
         Require(draw.GetProperty("renderGraph").GetProperty("stride").GetInt32() == GpuRenderKernel.RibbonStride,
-            "A Ribbon Draw of GPU particles with Ribbon Facing delivers its Render Graph packet.");
+            "A GPU Ribbon Renderer with Ribbon Facing delivers its Render Graph packet.");
         Require(!TopologyLayerTests.GpuTopologyDraws(gpu, out _).EnumerateArray().Single().TryGetProperty("renderGraph", out _),
             "The default ribbon graph delivers no packet (nothing to evaluate).");
     }
@@ -115,7 +117,7 @@ internal static class RenderGraphOrientationTests
 
     private static void VerifyPresets()
     {
-        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "GpuParticleSpriteRenderer", "CpuParticleModelDraw", "GpuParticleModelRenderer", "RibbonDraw" })
+        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "GpuParticleSpriteRenderer", "CpuParticleModelDraw", "GpuParticleModelRenderer", RibbonRendererSchema.CpuKindName })
         {
             var kind = Definition(typeName).Kind;
             var presets = RenderGraphPresets.For(kind);
@@ -140,7 +142,7 @@ internal static class RenderGraphOrientationTests
                     $"{typeName} {preset.Id}: Color stays connected.");
             }
         }
-        RequireInvalid(() => RenderGraphPresets.Apply(Definition("RibbonDraw").Kind, null, RenderGraphPresets.CameraBillboard),
+        RequireInvalid(() => RenderGraphPresets.Apply(Definition(RibbonRendererSchema.CpuKindName).Kind, null, RenderGraphPresets.CameraBillboard),
             "A sprite preset is not offered for ribbons.");
         Require(RenderGraphPresets.For(Definition("CpuParticleMetaballRenderer").Kind).Count == 0, "Metaballs have no orientation presets.");
         // The default sprite graph is the Camera Billboard preset (Facing Camera, roll by Rotation).
@@ -152,10 +154,10 @@ internal static class RenderGraphOrientationTests
 
     private static void VerifySummary()
     {
-        var plain = RenderGraphOrientationSummary.Describe(Renderer("RibbonDraw"))!;
+        var plain = RenderGraphOrientationSummary.Describe(Renderer(RibbonRendererSchema.CpuKindName))!;
         Require(plain.Slots.Single().Sources.Count == 0 && plain.RibbonFallback == RenderGraphOrientationSummary.CameraFallback,
             "A default ribbon's Normal is not connected and the Ribbon Draw faces the camera.");
-        var faced = RenderGraphOrientationSummary.Describe(Preset("RibbonDraw", RenderGraphPresets.FaceCamera))!;
+        var faced = RenderGraphOrientationSummary.Describe(Preset(RibbonRendererSchema.CpuKindName, RenderGraphPresets.FaceCamera))!;
         Require(faced.Slots.Single().Sources.Contains("Ribbon Facing (Camera)") && faced.Reads.Contains("Render Particle.tangent") &&
                 faced.Reads.Contains("Render View.matrix"), "The summary names Ribbon Facing and what it reads.");
         var sprite = RenderGraphOrientationSummary.Describe(Renderer("CpuParticleSpriteDraw"))!;
@@ -169,9 +171,11 @@ internal static class RenderGraphOrientationTests
 
     private static void VerifyWorkspacePreset()
     {
-        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var renderer = Renderer("RibbonDraw");
-        workspace.PasteDocument(new GraphSnapshot([renderer], []), 0, 0);
+        var root = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var renderer = Renderer(RibbonRendererSchema.CpuKindName);
+        root.PasteDocument(RibbonTestGraphs.Direct(new GraphSnapshot([renderer], [])), 0, 0);
+        // #155: the ribbon is a Direct Ribbon Renderer card inside its Direct Draw.
+        var workspace = root.Document.WorkspaceAtPath([root.Nodes.Single(item => DirectDrawSchema.IsNode(item.Definition.Kind)).Id]);
         var node = workspace.Nodes.Single(item => item.Definition.Kind == renderer.Kind);
         var before = node.ChildGraph;
         workspace.ApplyRenderGraphPreset(node, RenderGraphPresets.AlongGround);
@@ -189,11 +193,11 @@ internal static class RenderGraphOrientationTests
         foreach (var name in ParticleSamples.RibbonFacingNames)
         {
             var graph = ParticleSamples.Create(name);
-            var ribbon = graph.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Single(node => node.Kind == TopologyLayer.DrawKind);
+            var ribbon = graph.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Single(node => node.Kind == RibbonRendererSchema.CpuKind);
             var summary = RenderGraphOrientationSummary.Describe(ribbon)!;
             Require(summary.Slots.Single().Sources.Any(source => source.StartsWith("Ribbon Facing", StringComparison.Ordinal)),
                 name + " wires Ribbon Facing to the ribbon's Normal.");
-            var package = SpawnableGroupPackage.Compile(graph);
+            var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
             var sources = RenderGraphs(render.RootElement).SelectMany(InputSources).ToArray();
             Require(sources.Contains(RenderGraphInputSource.Particle), name + " compiles its ribbon Render Graph.");

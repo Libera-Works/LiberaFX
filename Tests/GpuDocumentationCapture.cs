@@ -57,8 +57,8 @@ internal static class GpuDocumentationCapture
             ChildGraph = new GraphSnapshot([source, trail, output],
                 [new(source.Id, trail.Id, TopologyLayer.DrawPort), new(trail.Id, output.Id, TopologyLayer.DrawPort)])
         };
-        var ribbon = Node(TopologyLayer.DrawKind, 720, 600, (TopologyLayer.DrawParameter, "Trail"),
-            ("assetPath", TopologyLayer.MigratedRibbonTexture), (RendererBounds.ModeParameterId, RendererBounds.Fixed)) with { Name = "GPU Ribbon Renderer" };
+        var ribbon = Node(RibbonRendererSchema.CpuKind, 720, 600, (TopologyLayer.DrawParameter, "Trail"),
+            ("assetPath", RibbonRendererSchema.WhiteTexture), (RendererBounds.ModeParameterId, RendererBounds.Fixed)) with { Name = "GPU Ribbon Renderer" };
         var child = withTopology.ChildGraph!;
         particle = withTopology with
         {
@@ -66,7 +66,7 @@ internal static class GpuDocumentationCapture
         };
         var graph = sample with { Nodes = sample.Nodes.Select(node => node.Id == particle.Id ? particle : node).ToArray() };
         GraphValidator.ValidateDocument(graph);
-        _ = SpawnableGroupPackage.Compile(graph);
+        _ = SpawnableGroupPackage.Compile(LiberaFx.Tests.RibbonTestGraphs.Direct(graph));
 
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         workspace.InitializeFromSnapshot(graph);

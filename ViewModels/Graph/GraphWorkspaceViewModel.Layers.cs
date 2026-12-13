@@ -333,12 +333,29 @@ public sealed partial class GraphWorkspaceViewModel
     public IReadOnlyList<string> PointSetNames() =>
         LiberaFx.Services.Compilation.PointSetTable.Names(IsAttributeLayer ? _document.CreateSnapshot() : _document._rootSnapshot);
 
+    /// <summary>#155: Add Node ▸ ◆ name: a Direct Draw whose Direct Ribbon Renderer card draws the topology.</summary>
     public GraphNodeViewModel CreateTopologyDrawNode(string name, double? x = null, double? y = null)
     {
         if (!TopologyNames().Contains(name, StringComparer.Ordinal))
             throw new InvalidOperationException($"Topology '{name}' is not in this effect's World Topology graph.");
-        return CreateNodeCore(TopologyLayer.DrawKind, x, y, false,
-            [new NodeParameterSnapshot(TopologyLayer.DrawParameter, "string", System.Text.Json.JsonSerializer.SerializeToElement(name))]);
+        return CreateDirectRibbonNode([new NodeParameterSnapshot(TopologyLayer.DrawParameter, "string",
+            System.Text.Json.JsonSerializer.SerializeToElement(name))], out _, x, y);
+    }
+
+    /// <summary>
+    /// #155: a Direct Draw with one Direct Ribbon Renderer card holding <paramref name="cardParameters"/> (its ◆ topology,
+    /// texture...); without a topology the card draws the point list wired to the Direct Draw's Points pin for it.
+    /// </summary>
+    public GraphNodeViewModel CreateDirectRibbonNode(IReadOnlyList<NodeParameterSnapshot> cardParameters, out Guid card,
+        double? x = null, double? y = null)
+    {
+        var child = DirectDrawSchema.CreateRibbonChild("", out card);
+        var id = card;
+        child = child with { Nodes = child.Nodes.Select(node => node.Id != id ? node : node with
+        {
+            Parameters = [.. (node.Parameters ?? []).Where(parameter => cardParameters.All(item => item.Id != parameter.Id)), .. cardParameters]
+        }).ToArray() };
+        return CreateNodeCore(DirectDrawSchema.Kind, x, y, false, childGraph: child);
     }
 
     /// <summary>Named entries of Add Node: ◇ Fields and ◆ topologies of this document.</summary>
@@ -487,7 +504,7 @@ public sealed record NamedNodePreset(string Kind, string Name)
     /// <summary>A built-in Procedural Material preset (Name = its id, e.g. builtin:distortion-ring).</summary>
     public const string Material = "material";
     public static readonly GraphNodeKind MaterialKind = new(ProceduralResourceSchema.MaterialId);
-    public GraphNodeKind NodeKind => Kind == Field ? GraphWorkspaceViewModel.WorldFieldReadKind : Kind == Material ? MaterialKind : TopologyLayer.DrawKind;
+    public GraphNodeKind NodeKind => Kind == Field ? GraphWorkspaceViewModel.WorldFieldReadKind : Kind == Material ? MaterialKind : DirectDrawSchema.Kind;
     public string Identifier => Kind + ":" + Name;
 
     public static NamedNodePreset? Parse(string identifier) =>

@@ -68,8 +68,8 @@ public static partial class CpuParticleCompilation
         // Point Sets: one table per scope, read by its CPU systems and packed for its GPU particles.
         var pointSetTable = options?.PointSets ?? PointSetTable.Empty;
         var gpuPointSets = Gpu.GpuPointSetBinding.Reads(graph);
-        // A Ribbon Draw of a Point Set topology reads the set through this scope's CPU world.
-        var topologyPointSets = graph.Nodes.Any(node => node.Kind == TopologyLayer.DrawKind && TopologyLayer.ParticleRoute.Decode(node)?.PointSet >= 0);
+        // A Ribbon renderer of a Point Set topology reads the set through this scope's CPU world.
+        var topologyPointSets = graph.Nodes.Any(node => RibbonRendererSchema.Is(node.Kind) && TopologyLayer.ParticleRoute.Decode(node)?.PointSet >= 0);
         // #101: an Emission graph's Point Set Count reads the counts the CPU world publishes, also for GPU systems.
         var countPointSets = GraphLayers.ContainsPointSets(graph) && ContainsPointSetCount(graph);
         var pointSets = gpuPointSets || topologyPointSets || countPointSets || pointSetTable.PublishesToWorldField ||

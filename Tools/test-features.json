@@ -2263,7 +2263,7 @@
       "summary": "Ribbon Draw from point lists, histories and topology: width profiles, frames, UVs and the engine ribbon renderers.",
       "paths": [
         "Models/Graph/CpuRibbonWidthProfile.cs",
-        "Services/Compilation/RibbonDrawSchema.cs",
+        "Services/Compilation/RibbonRendererCompiler.cs",
         "Runtime/Core/LbRibbonDraw.cpp",
         "Runtime/Core/LbRibbonProfile.cpp",
         "Runtime/Core/LbRibbonTopology.cpp",
@@ -2288,7 +2288,7 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRibbonRenderer.*",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotRibbon.*",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxRibbon.cs",
-        "Tests/RibbonDrawSchemaTests.cs",
+        "Tests/RibbonRendererCompilerTests.cs",
         "Runtime/tests/RibbonDrawTests.cpp",
         "Runtime/tests/RibbonProfileTests.cpp",
         "Runtime/tests/RibbonTopologyTests.cpp",

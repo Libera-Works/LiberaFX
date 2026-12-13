@@ -7,22 +7,22 @@ using LiberaFx.Services.Preview;
 namespace LiberaFx.Tests;
 
 // #92: particle topologies are built in effect world. Two CPU producers with different Draw Matrices meet
-// in one Merge; each lowered Ribbon Draw names its producer's Draw Matrix rows (sourceDrawMatrixRowNodeIds)
+// in one Merge; each lowered Ribbon renderer names its producer's Draw Matrix rows (sourceDrawMatrixRowNodeIds)
 // and its own (drawMatrixRowNodeIds, applied on top). Natively, the rows read back place each producer's
 // particles where its sprites are drawn and the Chain built from them lies there. GPU topology draws name
-// the Ribbon Draw's own rows; the program applies them on top of the system's Draw Matrix.
+// the Ribbon renderer's own rows; the program applies them on top of the system's Draw Matrix.
 internal static class TopologyDrawMatrixTests
 {
     public static void Run()
     {
         var graph = Merged(ownMatrix: true);
-        GraphValidator.ValidateDocument(graph);
-        var package = SpawnableGroupPackage.Compile(graph);
+        GraphValidator.ValidateDocument(RibbonTestGraphs.Direct(graph));
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
         JsonElement[] ribbons;
         using (var scene = JsonDocument.Parse(package.RootRenderConfiguration))
-            ribbons = scene.RootElement.GetProperty("nodes").EnumerateArray()
-                .Where(node => node.GetProperty("kind").GetString() == "ribbon").Select(node => node.Clone()).ToArray();
-        Require(ribbons.Length == 2, $"A Merge of two producers lowers to one Ribbon Draw per producer ({ribbons.Length}).");
+            ribbons = scene.RootElement.GetProperty("cpuParticles").EnumerateArray()
+                .Where(node => node.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon").Select(node => node.Clone()).ToArray();
+        Require(ribbons.Length == 2, $"A Merge of two producers lowers to one Ribbon renderer per producer ({ribbons.Length}).");
         var systems = graph.Nodes.Where(node => node.Kind.Value == "CpuParticle").ToDictionary(node => node.Id, node => node.Name);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
@@ -61,7 +61,7 @@ internal static class TopologyDrawMatrixTests
                     var name = systems[system];
                     Require(ribbon.GetProperty("sourceDrawMatrixRowNodeIds").GetArrayLength() == 4 &&
                             ribbon.GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4,
-                        $"{name}: the Ribbon Draw names its producer's Draw Matrix rows and its own.");
+                        $"{name}: the Ribbon renderer names its producer's Draw Matrix rows and its own.");
                     var source = Matrix(ribbon.GetProperty("sourceDrawMatrixRowNodeIds"));
                     var own = Matrix(ribbon.GetProperty("drawMatrixRowNodeIds"));
                     var placement = Multiply(own, source);
@@ -77,7 +77,7 @@ internal static class TopologyDrawMatrixTests
                         read.y = (float)(placement[4] * x + placement[5] * y + placement[6] * z + placement[7]);
                         read.z = (float)(placement[8] * x + placement[9] * y + placement[10] * z + placement[11]);
                         // Particle k spawns at (k, 0, 0); Sparks are drawn at x + 100, Embers rotated a quarter turn
-                        // about Z at x - 100; the Ribbon Draw lifts both by 50 in y.
+                        // about Z at x - 100; the Ribbon renderer lifts both by 50 in y.
                         var k = (double)read.id;
                         var expected = name == "Sparks" ? (100 + k, 50d, 0d) : (-100d, 50 + k, 0d);
                         Require(Near(read.x, expected.Item1) && Near(read.y, expected.Item2) && Near(read.z, expected.Item3),
@@ -95,43 +95,48 @@ internal static class TopologyDrawMatrixTests
         }
         finally { NativeLibrary.Free(library); }
 
-        // Unconnected Ribbon Draw Matrix: no own rows (identity); the producer rows remain.
-        using (var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(Merged(ownMatrix: false)).RootRenderConfiguration))
-            Require(scene.RootElement.GetProperty("nodes").EnumerateArray().Where(node => node.GetProperty("kind").GetString() == "ribbon")
+        // Unconnected Ribbon renderer Matrix: no own rows (identity); the producer rows remain.
+        using (var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Merged(ownMatrix: false))).RootRenderConfiguration))
+            Require(scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Where(node => node.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon")
                     .All(node => node.GetProperty("drawMatrixRowNodeIds").ValueKind == JsonValueKind.Null &&
                         node.GetProperty("sourceDrawMatrixRowNodeIds").GetArrayLength() == 4),
-                "Without its own Draw Matrix a Ribbon Draw places particles by their producer's only.");
+                "Without its own Draw Matrix a Ribbon renderer places particles by their producer's only.");
 
-        // GPU: the topology draw names the Ribbon Draw's own rows when connected.
+        // GPU: the topology draw names the Ribbon renderer's own rows when connected.
         var chain = Node(TopologyLayer.ChainKind);
         var gpu = TopologyLayerTests.GpuParticles(chain);
         Require(TopologyLayerTests.GpuTopologyDraws(gpu, out _).EnumerateArray().Single().TryGetProperty("drawMatrixRowNodeIds", out _) == false,
-            "An unconnected GPU Ribbon Draw Matrix is identity (no rows).");
-        var draw = gpu.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
+            "An unconnected GPU Ribbon renderer Matrix is identity (no rows).");
+        // A Direct Ribbon Renderer of the GPU topology takes the Direct Draw's Draw Matrix as its own.
+        var gpuSystem = gpu.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
+        var draw = Node(RibbonRendererSchema.CpuKind, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"),
+            Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
+        gpu = gpu with { Nodes = [.. gpu.Nodes.Select(node => node.Id != gpuSystem.Id ? node : node with
+            { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Where(item => !RibbonRendererSchema.Is(item.Kind)).ToArray() } }), draw] };
         var lift = Node("Transform", Parameter("position", "vector3", new[] { 0d, 50, 0 }));
         gpu = gpu with { Nodes = [.. gpu.Nodes, lift], Connections = [.. gpu.Connections, new(lift.Id, draw.Id, "drawMatrix", "value")] };
         Require(TopologyLayerTests.GpuTopologyDraws(gpu, out _).EnumerateArray().Single().GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4,
-            "A connected GPU Ribbon Draw Matrix reaches the program (applied on top of the system's).");
-        // A Ribbon Draw wired straight to a Point List: a connected Draw Matrix places it through the default
+            "A connected GPU Ribbon renderer Matrix reaches the program (applied on top of the system's).");
+        // A Ribbon renderer wired straight to a Point List: a connected Draw Matrix places it through the default
         // Render Graph (world position = Draw Matrix x point); unconnected, no Render Graph and no rows.
         foreach (var connected in new[] { false, true })
         {
             var list = Node("RibbonPointList");
-            var plain = Node(TopologyLayer.DrawKind, Parameter("assetPath", "string", "/Game/FX/T_Ribbon.T_Ribbon"));
+            var plain = Node(RibbonRendererSchema.CpuKind, Parameter("assetPath", "string", "/Game/FX/T_Ribbon.T_Ribbon"));
             var move = Node("Transform", Parameter("position", "vector3", new[] { 0d, 50, 0 }));
             var plainGraph = new GraphSnapshot([list, plain, move],
                 [new(list.Id, plain.Id, "points", null), .. connected ? new GraphConnectionSnapshot[] { new(move.Id, plain.Id, "drawMatrix", "value") } : []]);
-            using var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(plainGraph).RootRenderConfiguration);
-            var ribbon = scene.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("kind").GetString() == "ribbon");
+            using var scene = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(plainGraph)).RootRenderConfiguration);
+            var ribbon = scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Single(node => node.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon");
             Require(connected
                     ? ribbon.GetProperty("drawMatrixRowNodeIds").GetArrayLength() == 4 && ribbon.GetProperty("renderGraph").GetString()!.Length > 0
                     : ribbon.GetProperty("drawMatrixRowNodeIds").ValueKind == JsonValueKind.Null && ribbon.GetProperty("renderGraph").ValueKind == JsonValueKind.Null,
-                $"A Point List Ribbon Draw follows its Draw Matrix only when connected ({connected}).");
+                $"A Point List Ribbon renderer follows its Draw Matrix only when connected ({connected}).");
         }
         Console.WriteLine("Topology Draw Matrix: merged producers in effect world, own Draw Matrix on top, GPU rows passed.");
     }
 
-    // Sparks (x + 100) and Embers (quarter turn about Z, then x - 100) chained and merged into one Ribbon Draw,
+    // Sparks (x + 100) and Embers (quarter turn about Z, then x - 100) chained and merged into one Ribbon renderer,
     // lifted by its own Draw Matrix (0, 50, 0) when ownMatrix.
     private static GraphSnapshot Merged(bool ownMatrix)
     {
@@ -150,7 +155,7 @@ internal static class TopologyDrawMatrixTests
         var sparksDraw = Node("Transform", Parameter("position", "vector3", new[] { 100d, 0, 0 }));
         var embersDraw = Node("Transform", Parameter("position", "vector3", new[] { -100d, 0, 0 }),
             Parameter("rotation", "vector3", new[] { 0d, 0, 90 }));
-        var ribbon = Node(RibbonDrawSchema.DrawId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"));
+        var ribbon = Node(RibbonRendererCompiler.CpuTypeId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"));
         var a = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, "Sparks"));
         var b = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, "Embers"));
         var chainA = Node(TopologyLayer.ChainKind);
@@ -223,14 +228,14 @@ internal static class TopologyDrawMatrixTests
         var definition = Guid.TryParse(typeName, out var typeId)
             ? GraphNodeDefinition.All.Single(item => item.TypeId == typeId)
             : GraphNodeDefinition.All.Single(item => item.TypeName == typeName);
-        return new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
-            Parameters: parameters.Length == 0 ? null : parameters);
+        return Node(definition.Kind, parameters);
     }
     private static GraphNodeSnapshot Node(GraphNodeKind kind, params NodeParameterSnapshot[] parameters)
     {
         var definition = GraphNodeDefinition.Find(kind)!;
-        return new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+        var node = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
             Parameters: parameters.Length == 0 ? null : parameters);
+        return RibbonRendererSchema.Is(kind) ? node with { ChildGraph = RibbonRendererCompiler.DefaultRenderGraph(node) } : node;
     }
     private static NodeParameterSnapshot Text(string id, string value) => new(id, "string", JsonSerializer.SerializeToElement(value));
     private static NodeParameterSnapshot Parameter<T>(string id, string type, T value) => new(id, type, JsonSerializer.SerializeToElement(value));

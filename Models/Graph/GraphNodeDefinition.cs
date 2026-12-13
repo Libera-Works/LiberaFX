@@ -161,7 +161,8 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000001")] = "ProceduralModel",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000002")] = "ProceduralTexture",
         [Guid.Parse("89e9b18d-9ea2-48c0-bb26-a89000000003")] = "ProceduralMaterial",
-        [Guid.Parse("864fea49-8719-4c36-a7d1-1f3000000001")] = "RibbonDraw",
+        [Guid.Parse("864fea49-8719-4c36-a7d1-1f3000000004")] = "CpuParticleRibbonRenderer",
+        [Guid.Parse("864fea49-8719-4c36-a7d1-1f3000000005")] = "GpuParticleRibbonRenderer",
         [Guid.Parse("864fea49-8719-4c36-a7d1-1f3000000002")] = "RibbonPointList",
         [Guid.Parse("864fea49-8719-4c36-a7d1-1f3000000003")] = "RibbonPointHistory",
         [Guid.Parse("19aa71e5-b3c7-453d-860e-baad3b9d0fc4")] = "Float",
@@ -700,10 +701,9 @@ public sealed record GraphNodeDefinition(
                     { DisplayNameKey = port.DisplayNameKey, Advanced = port.Advanced });
             }
             // Topology: a Custom Topology, whose rule graph uses the Render Graph contract machinery.
-            // Ribbon: Ribbon Draw, whose Render Graph places each point (not a particle renderer list entry).
             // Attribute: Point Attributes (#106), whose value graph runs once per point of a Point Set.
-            if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both" or "Topology" or "Ribbon" or "Attribute"))
-                throw new InvalidDataException("RendererTarget must be Cpu, Gpu, Both, Topology, Ribbon or Attribute.");
+            if (node.RendererTarget is not (null or "Cpu" or "Gpu" or "Both" or "Topology" or "Attribute"))
+                throw new InvalidDataException("RendererTarget must be Cpu, Gpu, Both, Topology or Attribute.");
             if (outputs.Count == 0 && node.Runtime?.Execution != "signal" &&
                 node.RendererTarget is null &&
                 node.TypeId != Guid.Parse("57980d8e-701f-443c-91f6-8db56a09d2fc") &&
@@ -843,7 +843,7 @@ public sealed record GraphNodeDefinition(
         {
             if (node.RendererTarget is null)
                 throw new InvalidDataException("Only renderer definitions declare a Render Graph contract.");
-            renderGraph = RenderGraphContract.Parse(node.RenderGraph?.Outputs);
+            renderGraph = RenderGraphContract.Parse(node.RenderGraph?.Outputs) with { Strip = node.RenderGraph?.Strip == true };
         }
         var cards = new Dictionary<string, RendererCard>(StringComparer.Ordinal);
         foreach (var (context, card) in node.RendererCards ?? [])

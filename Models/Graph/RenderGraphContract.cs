@@ -38,6 +38,11 @@ public sealed record RenderGraphOutputDefinition(
 public sealed record RenderGraphContract(IReadOnlyList<RenderGraphOutputDefinition> Outputs)
 {
     public const int MaximumOutputs = 16;
+    /// <summary>
+    /// #155: the graph runs once per strip point of a ribbon (renderGraph "strip": true, the Ribbon renderers): it may
+    /// read the point's Tangent, and it offers the ribbon facing presets.
+    /// </summary>
+    public bool Strip { get; init; }
 
     public static readonly IReadOnlyList<(string Id, string PortType)> ParticleAttributes =
     [
@@ -126,6 +131,7 @@ public sealed record RenderGraphContract(IReadOnlyList<RenderGraphOutputDefiniti
 
     internal sealed class RenderGraphFile
     {
+        public bool Strip { get; set; }
         public List<RenderGraphOutputFile>? Outputs { get; set; }
     }
 

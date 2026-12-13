@@ -60,7 +60,7 @@ internal static class AssetAuthoringTests
     private static void VerifyRibbonMaterialAssignment()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "RibbonDraw");
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == RibbonRendererSchema.CpuKindName);
         var node = graph.CreateNode(definition.Kind);
         var texture = new EngineAsset("/Game/Textures/T_Ribbon", "Ribbon", "texture", "Unreal");
         var textureTargets = ResourceAssignment.Targets(node, texture);

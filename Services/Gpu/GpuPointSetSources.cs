@@ -161,7 +161,7 @@ public static class GpuPointSetSources
             }
             var route = JsonSerializer.Deserialize<TopologyLayer.ParticleRoute>(item.Route, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
             if (allDraws.Count >= 8)
-                throw new InvalidDataException($"GPU node '{node.Name}' supports at most 8 Ribbon Draws and Topology Points of its particles." + LimitRegistry.Cite("gpu-ribbon-draws"));
+                throw new InvalidDataException($"GPU node '{node.Name}' supports at most 8 Ribbon renderers and Topology Points of its particles." + LimitRegistry.Cite("gpu-ribbon-draws"));
             allDraws.Add(PublishDraw(node.Id, item.Set, route));
             var slots = TopologyPointCapacity(route, (int)capacity);
             var kept = Math.Min(slots, MaximumPoints);
@@ -171,7 +171,7 @@ public static class GpuPointSetSources
     }
 
     /// <summary>
-    /// A topology built only to publish Topology Points: the rule of the route, the defaults of a Ribbon Draw (Width 1,
+    /// A topology built only to publish Topology Points: the rule of the route, the defaults of a Ribbon renderer (Width 1,
     /// no texture), never drawn. Engines build its points in effect units (width = the rule's width, no size scale).
     /// </summary>
     private static GpuTopologyDraw PublishDraw(Guid system, int set, TopologyLayer.ParticleRoute route) =>

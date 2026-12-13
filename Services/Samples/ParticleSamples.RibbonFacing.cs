@@ -43,7 +43,7 @@ public static partial class ParticleSamples
             {
                 ChildGraph = node.ChildGraph! with
                 {
-                    Nodes = node.ChildGraph.Nodes.Select(child => child.Kind != TopologyLayer.DrawKind ? child : child with
+                    Nodes = node.ChildGraph.Nodes.Select(child => !RibbonRendererSchema.Is(child.Kind) ? child : child with
                     {
                         ChildGraph = RenderGraphPresets.Apply(child.Kind, child.ChildGraph, preset, RibbonFacingTarget)
                     }).ToArray()

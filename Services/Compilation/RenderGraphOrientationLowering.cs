@@ -126,7 +126,7 @@ public static class RenderGraphOrientationLowering
     // perpendicular to the strip's Tangent, is the ribbon's surface Normal (side = Tangent x Normal in the ribbon
     // generator). Degenerate cases stay with the generator, which sees the whole strip: a direction parallel to the
     // Tangent is passed on unprojected (no side of its own: the point keeps the previous point's side), and a zero
-    // direction gives a zero Normal (the Ribbon Draw's own facing). Twist turns the Normal around the Tangent.
+    // direction gives a zero Normal (the Ribbon renderer's own facing). Twist turns the Normal around the Tangent.
     private static Dictionary<string, Source> LowerRibbonFacing(GraphNodeSnapshot node, Builder b, Func<string, Source?> input)
     {
         Source Particle(string port) => new(b.Node(RenderGraphSchema.ParticleKind, "particle"), port);

@@ -233,20 +233,20 @@ public static partial class ParticleSamples
     public const string PointSetTopologyLines = "Web Lines";
 
     // Attribute → Topology → particles (#103): the sphere's points (Point Set "Shell") are joined to their nearest
-    // neighbours by a Spatial rule (topology "Web", drawn by a Ribbon Draw); Topology Points turn those lines back
+    // neighbours by a Spatial rule (topology "Web", drawn by a Direct Ribbon Renderer); Topology Points turn those lines back
     // into a Point Set ("Web Lines"), and the sparks are born evenly along them.
     // more: FieldWebLines adds its dust and its own guide in place of this guide.
     private static GraphSnapshot PointSetTopology(Action<Builder>? more = null)
     {
         var root = new Builder();
         root.System(false, 0, 120, 1.2, [.55, .85, 1, 1], pointSet: PointSetTopologyLines, name: "Sparks", size: .06);
-        root.Add("RibbonDraw", PointSetTopologyName, (TopologyLayer.DrawParameter, "string", PointSetTopologyName),
-            ("assetPath", "string", TopologyLayer.MigratedRibbonTexture), ("width", "float", .02d),
+        root.DirectRibbon(PointSetTopologyName, (TopologyLayer.DrawParameter, "string", PointSetTopologyName),
+            ("assetPath", "string", RibbonRendererSchema.WhiteTexture), ("width", "float", .02d),
             ("tint", "vector4", new[] { .35, .6, 1, .8 }));
         if (more is not null) more(root);
         else root.Comment("CpuPointSetTopology · Attribute Graph → Topology → CPU particles\n" +
-            "The Attribute Graph names a procedural sphere as the Point Set Shell. The Topology graph joins each Shell point to its nearest neighbours (Spatial) as the topology Web, which the Ribbon Draw draws. Topology Points turn Web back into the Point Set Web Lines, and the sparks are born evenly along those lines.\n" +
-            "Attribute Graph の球を Point Set「Shell」にします。Topology グラフが Shell の各点を近い点とつなぎ（Spatial）、トポロジー「Web」として Ribbon Draw が描きます。Topology Points が Web を Point Set「Web Lines」に戻し、火花はその線に沿って均等に生まれます。");
+            "The Attribute Graph names a procedural sphere as the Point Set Shell. The Topology graph joins each Shell point to its nearest neighbours (Spatial) as the topology Web, which the Direct Ribbon Renderer draws. Topology Points turn Web back into the Point Set Web Lines, and the sparks are born evenly along those lines.\n" +
+            "Attribute Graph の球を Point Set「Shell」にします。Topology グラフが Shell の各点を近い点とつなぎ（Spatial）、トポロジー「Web」として Direct Ribbon Renderer が描きます。Topology Points が Web を Point Set「Web Lines」に戻し、火花はその線に沿って均等に生まれます。");
         var attributes = new Builder();
         var mesh = attributes.Add("ProceduralModel", "Shell sphere", ("proceduralState", "proceduralState",
             ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 11, Size = [2, 2, 2], SegmentsU = 16, SegmentsV = 8 })));
@@ -272,18 +272,18 @@ public static partial class ParticleSamples
     public const string PointSetFieldTopologyLines = "Lattice Lines";
 
     // Attribute → Field → Topology → particles (#103): a torus's points, tagged Libera.Seeds, are remembered by the
-    // Field "Seeds"; the Topology graph joins what Seeds holds (Spatial, topology "Lattice", drawn by a Ribbon Draw);
+    // Field "Seeds"; the Topology graph joins what Seeds holds (Spatial, topology "Lattice", drawn by a Direct Ribbon Renderer);
     // Topology Points turn Lattice into the Point Set "Lattice Lines", and the sparks are born along it.
     private static GraphSnapshot PointSetFieldTopology()
     {
         var root = new Builder();
         root.System(false, 0, 140, 1.2, [1, .7, .35, 1], pointSet: PointSetFieldTopologyLines, name: "Sparks", size: .06);
-        root.Add("RibbonDraw", PointSetFieldTopologyName, (TopologyLayer.DrawParameter, "string", PointSetFieldTopologyName),
-            ("assetPath", "string", TopologyLayer.MigratedRibbonTexture), ("width", "float", .02d),
+        root.DirectRibbon(PointSetFieldTopologyName, (TopologyLayer.DrawParameter, "string", PointSetFieldTopologyName),
+            ("assetPath", "string", RibbonRendererSchema.WhiteTexture), ("width", "float", .02d),
             ("tint", "vector4", new[] { 1, .55, .25, .8 }));
         root.Comment("CpuPointSetFieldTopology · Attribute Graph → World Field → Topology → CPU particles\n" +
-            "The Attribute Graph names a procedural torus as the Point Set Torus and tags it Libera.Seeds. The World Field graph's Seeds remembers the Libera.Seeds points within 3 of the effect. The Topology graph joins what Seeds holds to its nearest neighbours as the topology Lattice, which the Ribbon Draw draws. Topology Points turn Lattice into the Point Set Lattice Lines, and the sparks are born along it.\n" +
-            "Attribute Graph のトーラスを Point Set「Torus」にして Libera.Seeds タグを付けます。World Field グラフの Seeds がエフェクトから 3 以内の Libera.Seeds の点を覚えます。Topology グラフが Seeds の中身を近い点とつなぎ、トポロジー「Lattice」として Ribbon Draw が描きます。Topology Points が Lattice を Point Set「Lattice Lines」にし、火花はそれに沿って生まれます。");
+            "The Attribute Graph names a procedural torus as the Point Set Torus and tags it Libera.Seeds. The World Field graph's Seeds remembers the Libera.Seeds points within 3 of the effect. The Topology graph joins what Seeds holds to its nearest neighbours as the topology Lattice, which the Direct Ribbon Renderer draws. Topology Points turn Lattice into the Point Set Lattice Lines, and the sparks are born along it.\n" +
+            "Attribute Graph のトーラスを Point Set「Torus」にして Libera.Seeds タグを付けます。World Field グラフの Seeds がエフェクトから 3 以内の Libera.Seeds の点を覚えます。Topology グラフが Seeds の中身を近い点とつなぎ、トポロジー「Lattice」として Direct Ribbon Renderer が描きます。Topology Points が Lattice を Point Set「Lattice Lines」にし、火花はそれに沿って生まれます。");
         var attributes = new Builder();
         var mesh = attributes.Add("ProceduralModel", "Seed torus", ("proceduralState", "proceduralState",
             ProceduralResourceSchema.Encode(new ProceduralRecipe { Shape = 7, Size = [2, .6f, 2], SegmentsU = 24, SegmentsV = 8 })));
@@ -319,7 +319,7 @@ public static partial class ParticleSamples
     }
 
     // #91: one CPU particle system per particle topology rule, side by side, each drawn by its own
-    // Ribbon Draw. Every system emits from the owner plus a sideways offset (Owner Matrix x Transform).
+    // Direct Ribbon Renderer. Every system emits from the owner plus a sideways offset (Owner Matrix x Transform).
     private static GraphSnapshot TopologyRibbons()
     {
         var root = new Builder();
@@ -344,8 +344,8 @@ public static partial class ParticleSamples
             root.Wire(offset, placed, "local", "value");
             root.Wire(placed, system, "emitterMatrix", "value");
             var ribbon = row.Name + " ribbon";
-            root.Add("RibbonDraw", ribbon, (TopologyLayer.DrawParameter, "string", ribbon),
-                ("assetPath", "string", TopologyLayer.MigratedRibbonTexture), ("width", "float", .05d),
+            root.DirectRibbon(ribbon, (TopologyLayer.DrawParameter, "string", ribbon),
+                ("assetPath", "string", RibbonRendererSchema.WhiteTexture), ("width", "float", .05d),
                 ("tint", "vector4", new[] { row.Color[0], row.Color[1], row.Color[2], .9 }));
             var source = topology.Add("TopologySource", row.Name, (TopologyLayer.SourceParameter, "string", row.Name));
             var rule = topology.Add(row.Rule, row.Name + " rule", row.Values);
@@ -355,7 +355,7 @@ public static partial class ParticleSamples
         }
         root.Comment("CpuTopologyRibbons · one particle topology rule per system\n" +
             "Left to right: Chain (birth order), Trail (each particle's past positions), Spatial (nearby particles), " +
-            "Shortest Path and Propagation. Open the World Topology graph to compare the rules; each Ribbon Draw names its topology.\n" +
+            "Shortest Path and Propagation. Open the World Topology graph to compare the rules; each Direct Ribbon Renderer names its topology.\n" +
             "Preview: 60 FPS, frames 0–600.\n" +
             "左から Chain・Trail・Spatial・Shortest Path・Propagation。World Topology グラフで規則を比べられます。");
         var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Topology, out var layer);
@@ -379,7 +379,7 @@ public static partial class ParticleSamples
         var debrisNode = root.Graph.Nodes.Single(node => node.Id == debris);
         var material = debrisNode.ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleInputMaterial");
         root.Wire(procMat, debris, CpuParticleSchema.PortId(material.Id), "value");
-        root.Add("RibbonDraw", "Tethers", (TopologyLayer.DrawParameter, "string", AkiraTopology), ("assetPath", "string", TopologyLayer.MigratedRibbonTexture),
+        root.DirectRibbon("Tethers", (TopologyLayer.DrawParameter, "string", AkiraTopology), ("assetPath", "string", RibbonRendererSchema.WhiteTexture),
             ("width", "float", .04d), ("tint", "vector4", new double[] { .6, .8, 1, .8 }));
         root.Comment("AkiraField · World Field memory + Field topology (W4)\n" +
             "Debris (tagged Libera.Debris) appears around the core. The World Field graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. " +
@@ -724,6 +724,13 @@ public static partial class ParticleSamples
         }
         public void Wire(Guid source, Guid target, string? input, string? output = null) =>
             _edges.Add(new(source, target, input, output));
+        // #155: a Direct Draw whose Direct Ribbon Renderer card has these values (its ◆ topology, texture, width...).
+        public Guid DirectRibbon(string name, params (string Id, string Type, object Value)[] values)
+        {
+            var card = new Builder();
+            card.Add(RibbonRendererSchema.CpuKindName, "Direct Ribbon Renderer", values);
+            return AddChild(DirectDrawSchema.KindName, name, card.Graph);
+        }
         public void Comment(string text) => Add("Comment", "Sample guide",
             ("text", "string", text), ("width", "float", 680d), ("height", "float", 220d));
 

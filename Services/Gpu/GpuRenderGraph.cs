@@ -45,7 +45,8 @@ public static class GpuRenderGraph
             _ => SpriteRendererKind
         };
 
-    public static bool IsRenderer(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.RendererTarget == "Gpu";
+    /// <summary>A GPU particle renderer drawn per particle (a flow step); not the GPU Ribbon Renderer, which draws a topology.</summary>
+    public static bool IsRenderer(GraphNodeKind kind) => GraphNodeDefinition.Find(kind)?.RendererTarget == "Gpu" && !RibbonRendererSchema.Is(kind);
 
     public static string? FlowId(GraphNodeSnapshot node) =>
         node.Parameters?.FirstOrDefault(p => p.Id == FlowIdParameter) is { Value.ValueKind: JsonValueKind.String } parameter
@@ -182,22 +183,23 @@ public static class GpuRenderGraph
     }
 
     /// <summary>
-    /// #128: a Ribbon Draw of GPU particles with its own Render Graph. The Ribbon contract (Position, Width = Size X,
+    /// #128: a Ribbon renderer of GPU particles with its own Render Graph. The Ribbon contract (Position, Width = Size X,
     /// Color, Normal) is evaluated per built strip point by GpuTopologyRender: a point is a particle with Position, Size
     /// (width, width) and Color in effect world, Tangent its strip direction (render uniform 24), the identity draw rows
-    /// and the frame's view. Every node must be usable in a GPU Render Graph.
+    /// and the frame's view. Every node must be usable in a GPU Render Graph (also for a CPU card whose ◆ topology is
+    /// built by GPU particles).
     /// </summary>
     public static GpuRenderProgram CompileRibbon(GraphNodeSnapshot ribbon)
     {
         if (ribbon.ChildGraph is { } child &&
             NodeAvailability.Problems(child, NodePlace.GpuRender, [ribbon.Id]).FirstOrDefault() is { } problem)
             throw NodeAvailability.NodeError(
-                $"Ribbon Draw '{ribbon.Name}' draws GPU particles: {NodeAvailability.Describe(problem)} Node {problem.Node.Id:D}.",
+                $"Ribbon renderer '{ribbon.Name}' draws GPU particles: {NodeAvailability.Describe(problem)} Node {problem.Node.Id:D}.",
                 problem.Node.Id, problem.Path);
         var lowered = RenderGraphCompilation.Lower(ribbon, requireUsable: false);
         if (lowered.Stride != GpuRenderKernel.RibbonStride || GpuRenderKernel.RibbonOutputs.Any(slot =>
                 lowered.Outputs.SingleOrDefault(output => output.Id == slot.Id) is not { } output || output.Offset != slot.Offset || output.Width != slot.Width))
-            throw new InvalidDataException($"Ribbon Draw '{ribbon.Name}': the Ribbon output row does not match the GPU ribbon layout.");
+            throw new InvalidDataException($"Ribbon renderer '{ribbon.Name}': the Ribbon output row does not match the GPU ribbon layout.");
         var kernel = new GpuRenderKernelBuilder(ribbon, ribbon: true).Build(lowered);
         var compiled = GpuRenderKernel.Compile(kernel, ParticleAbi.Attributes, ribbon: true);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,

@@ -41,7 +41,7 @@ internal static class ProceduralProgramBindings
         }
         var used = new HashSet<Guid>();
         foreach (var draw in nodes.Values.Where(n =>
-            RibbonDrawSchema.IsNode(n.Kind) ||
+            RibbonRendererCompiler.IsNode(n.Kind) ||
             CpuParticleSchema.IsContainer(n.Kind) ||
             GpuParticleEditorService.IsGpu(n.Kind)))
         {

@@ -46,7 +46,7 @@ internal static class RealRhiFixtures
             nodes.AddRange([draw, model, matrix]);
             edges.AddRange([new(matrix.Id, draw.Id, "drawMatrix", "value"), new(model.Id, draw.Id, modelPin, "value")]);
         }
-        var package = SpawnableGroupPackage.Compile(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false });
+        var package = SpawnableGroupPackage.Compile(LiberaFx.Tests.RibbonTestGraphs.Direct(new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false }));
         using (var json = JsonDocument.Parse(package.RootRenderConfiguration))
         {
             var paths = json.RootElement.GetProperty("cpuParticles").EnumerateArray()
@@ -66,19 +66,19 @@ internal static class RealRhiFixtures
 
     private static void WriteRibbon(string path)
     {
-        var draw = Node(RibbonDrawSchema.DrawId,
+        var draw = Node(RibbonRendererCompiler.CpuTypeId,
             Parameter("assetPath", "string", "/Game/FX/T_Ribbon"),
             Parameter("cameraFacing", "bool", false),
             Parameter("up", "vector3", new[] { 0d, 0, 1 }));
-        var list = Node(RibbonDrawSchema.ListId, Parameter("pointData", "string",
+        var list = Node(RibbonRendererCompiler.ListId, Parameter("pointData", "string",
             "[{\"position\":[0,0,0],\"width\":0.5,\"color\":[1,0,0,1]}," +
             "{\"position\":[2,0,0],\"width\":0.5,\"color\":[0,1,0,1]}]"));
-        var package = SpawnableGroupPackage.Compile(new GraphSnapshot([draw, list],
-            [new GraphConnectionSnapshot(list.Id, draw.Id, "points")]));
+        var package = SpawnableGroupPackage.Compile(LiberaFx.Tests.RibbonTestGraphs.Direct(new GraphSnapshot([draw, list],
+            [new GraphConnectionSnapshot(list.Id, draw.Id, "points")])));
         using (var json = JsonDocument.Parse(package.RootRenderConfiguration))
         {
-            var ribbon = json.RootElement.GetProperty("nodes").EnumerateArray().Single();
-            Require(ribbon.GetProperty("kind").GetString() == "ribbon" &&
+            var ribbon = json.RootElement.GetProperty("cpuParticles").EnumerateArray().Single();
+            Require(ribbon.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon" &&
                 ribbon.GetProperty("ribbon").GetProperty("facing").GetString() == "fixedUp" &&
                 ribbon.GetProperty("ribbon").GetProperty("points").GetArrayLength() == 2,
                 "Expected one fixed-up two-point Ribbon.");

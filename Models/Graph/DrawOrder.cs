@@ -20,7 +20,7 @@ public sealed record SortGroup(
 /// <summary>One renderer card in the Draw Stack.</summary>
 public sealed record DrawOrderEntry(
     GraphNodeSnapshot Renderer,
-    // The CPU Particle, GPU Particle or Direct Draw that holds the renderer; null for a standalone Ribbon Draw.
+    // The CPU Particle, GPU Particle or Direct Draw that holds the renderer; always set (a Ribbon renderer is a card too, #155).
     GraphNodeSnapshot? Owner,
     // The graph path of the graph holding the renderer.
     IReadOnlyList<Guid> GraphPath,

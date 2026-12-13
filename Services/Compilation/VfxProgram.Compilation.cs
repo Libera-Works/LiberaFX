@@ -12,7 +12,7 @@ public sealed partial class VfxProgram
     public static VfxProgram Compile(GraphSnapshot graph, out byte[] renderConfiguration,
         IRenderResourceBindingContext? resourceContext = null, VfxCompileOptions? options = null)
     {
-        graph = RibbonDrawSchema.BindDrawMatrices(DirectDrawSchema.Lower(GraphLayers.StripLayers(TopologyLayer.Lower(OwnerMatrixLowering.Lower(CameraFollowLowering.Lower(graph))))));
+        graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(GraphLayers.StripLayers(TopologyLayer.Lower(OwnerMatrixLowering.Lower(CameraFollowLowering.Lower(graph))))));
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
         CpuParticleSchema.ValidateContext(graph);
@@ -70,7 +70,7 @@ public sealed partial class VfxProgram
         bool lowerGpuEmission = true)
     {
         graph = CameraFollowLowering.Lower(EngineTextureWiring.Apply(graph));
-        graph = RibbonDrawSchema.BindDrawMatrices(DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph)));
+        graph = RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(OwnerMatrixLowering.Lower(graph)));
         ValidateForCompilation(graph);
         graph = RerouteLowering.Lower(graph);
         graph = CpuParticleCompilation.LowerEmitters(graph);
@@ -115,7 +115,7 @@ public sealed partial class VfxProgram
         var nodes = Flatten(graph)
             .Where(node => node.Kind != GraphNodeKind.Comment && node.Kind != GraphNodeKind.GraphGroup &&
                 !GpuParticleEditorService.IsGpu(node.Kind) && !FlowMapFieldSchema.Is(node.Kind) &&
-                !RibbonDrawSchema.IsMetadata(node.Kind) &&
+                !RibbonRendererCompiler.IsMetadata(node.Kind) &&
                 !ProceduralResourceSchema.IsMetadata(node.Kind) &&
                 GraphNodeDefinition.Find(node.Kind)?.TypeName is not ("EngineMaterial" or "EngineModel") &&
                 !RenderProgramBindings.IsRenderNode(node.Kind))

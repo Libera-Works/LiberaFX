@@ -317,16 +317,15 @@ public partial class GpuWorkspaceView : UserControl
         }
     }
 
-    // The GPU particle's graph as an editing workspace: its Ribbon renderers are ordinary Ribbon Draw nodes there.
+    // The GPU particle's graph as an editing workspace: its GPU Ribbon Renderers are nodes there.
     private static LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel ParticleGraph(GpuWorkspaceViewModel vm) =>
         vm.Graph.Document.WorkspaceAtPath([.. vm.Graph.GraphPath, vm.ContainerId]);
 
     private void AddRibbon(GpuWorkspaceViewModel vm, string? slot = null)
     {
         var graph = ParticleGraph(vm);
-        var count = graph.Nodes.Count(node => CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind));
-        var ribbon = graph.CreateNode(TopologyLayer.DrawKind, 720, 80 + count * 180);
-        ribbon.Name = GraphNodeDefinition.Find(TopologyLayer.DrawKind)?.Card(RendererCardContext.GpuParticle)?.Name ?? ribbon.Name;
+        var count = graph.Nodes.Count(node => RibbonRendererSchema.Is(node.Definition.Kind));
+        var ribbon = graph.CreateGpuRibbonRenderer(720, 80 + count * 180);
         // #133: GPU particles' positions stay on the GPU, so their Ribbon is a Fixed box (bounds.md §1).
         foreach (var (id, value) in RendererBounds.GpuDefaults) graph.SetParameter(ribbon, id, value);
         if (slot is not null)
@@ -359,7 +358,7 @@ public partial class GpuWorkspaceView : UserControl
         var text = LocalizationService.Shared;
         var cards = new List<(string? Slot, int SortOrder, Guid? NodeId, string? FlowId, Border Card)>();
         var ribbons = vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.ChildGraph?.Nodes
-            .Where(node => CpuParticleSchema.IsRibbonRenderer(node.Kind)).ToArray() ?? [];
+            .Where(node => RibbonRendererSchema.Is(node.Kind)).ToArray() ?? [];
         for (var i = 0; i < ribbons.Length; i++)
         {
             var ribbon = ribbons[i];
@@ -623,13 +622,13 @@ public partial class GpuWorkspaceView : UserControl
     {
         var graph = ParticleGraph(vm);
         var renderers = graph.Nodes.Where(node => RenderTargets.Slot(node.Parameters) == slot &&
-            (GpuRenderGraph.IsRenderer(node.Definition.Kind) || CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind))).ToArray();
+            (GpuRenderGraph.IsRenderer(node.Definition.Kind) || RibbonRendererSchema.Is(node.Definition.Kind))).ToArray();
         foreach (var flowId in renderers.Where(node => GpuRenderGraph.IsRenderer(node.Definition.Kind))
                      .Select(node => node.Parameters?.FirstOrDefault(p => p.Id == GpuRenderGraph.FlowIdParameter)?.Value.ToString())
                      .OfType<string>().ToArray())
             if (vm.State.Program.Flow.Any(flow => flow.Id == flowId)) vm.Edit(new() { Action = "flow-remove", NodeId = flowId });
         graph = ParticleGraph(vm);
-        foreach (var ribbon in graph.Nodes.Where(node => CpuParticleSchema.IsRibbonRenderer(node.Definition.Kind) &&
+        foreach (var ribbon in graph.Nodes.Where(node => RibbonRendererSchema.Is(node.Definition.Kind) &&
                      RenderTargets.Slot(node.Parameters) == slot).ToArray())
             graph.DeleteNode(ribbon);
         BuildFlow();
@@ -638,7 +637,7 @@ public partial class GpuWorkspaceView : UserControl
     // The GPU renderers a Target can take, from their gpuParticle cards (#121): Sprite, Model, Metaball, Ribbon.
     internal static IReadOnlyList<GraphNodeDefinition> OfferedRenderers(string targetKind) =>
         RendererCardContext.Offered(GraphNodeDefinition.All, RendererCardContext.GpuParticle, RendererCardLabel, targetKind)
-            .Where(def => def.Kind == TopologyLayer.DrawKind || GpuRendererOf(def) is not null).ToArray();
+            .Where(def => def.Kind == RibbonRendererSchema.GpuKind || GpuRendererOf(def) is not null).ToArray();
 
     private static string RendererCardLabel(RendererCard card) =>
         string.IsNullOrEmpty(card.DisplayNameKey) ? card.Name : LocalizationService.Shared.Get(card.DisplayNameKey);
@@ -650,10 +649,10 @@ public partial class GpuWorkspaceView : UserControl
         : def.Kind == GpuRenderGraph.ModelRendererKind ? GpuSpriteRenderer.Model
         : def.Kind == GpuRenderGraph.MetaballRendererKind ? GpuSpriteRenderer.Metaball : null;
 
-    /// <summary>Adds a GPU renderer under a Target: a render step (Sprite / Model / Metaball) or a Ribbon Draw.</summary>
+    /// <summary>Adds a GPU renderer under a Target: a render step (Sprite / Model / Metaball) or a GPU Ribbon Renderer.</summary>
     internal void AddRenderer(GpuWorkspaceViewModel vm, GraphNodeDefinition def, string? slot)
     {
-        if (def.Kind == TopologyLayer.DrawKind)
+        if (def.Kind == RibbonRendererSchema.GpuKind)
         {
             AddRibbon(vm, slot);
             return;

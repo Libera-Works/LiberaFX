@@ -81,8 +81,6 @@ public static class GraphValidator
                 ((node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphNodeKind.SpawnableGroup ||
                  CpuParticleSchema.HasChild(node.Kind) || GraphLayers.IsHidden(node.Kind)) != (node.ChildGraph is not null) &&
                     !(GpuParticleEditorService.IsGpu(node.Kind) && node.ChildGraph is not null) &&
-                    // A Ribbon Draw's Render Graph is optional (a Direct Draw Ribbon card has one).
-                    !(CpuParticleSchema.IsRibbonRenderer(node.Kind) && node.ChildGraph is null) &&
                     // #117: an unknown node keeps whatever child graph it was saved with.
                     !UnknownNodes.IsUnknown(definition)) ||
                 (node.GroupAsset is not null &&

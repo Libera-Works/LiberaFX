@@ -143,7 +143,6 @@ public sealed class NodeCatalogViewModel : Tool
         var projectName = definitions?.ProjectName ?? string.Empty;
         return (definitions?.AvailableDefinitions ?? GraphNodeDefinition.AuthoringCore)
             .Where(definition => !GraphPolymorphism.IsHiddenVariant(definition.Kind) &&
-                                 definition.Kind != TopologyLayer.DrawKind &&
                                  !IsConsolidatedCpuAttributeNode(definition.Kind))
             .Select(definition =>
             {
@@ -283,7 +282,7 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
     }
 
     // Add Node ▸ Field ▸ ◇ name (a World Field read preset to one Field) and
-    // Add Node ▸ Topology ▸ ◆ name (a Ribbon Draw of one topology) of this document.
+    // Add Node ▸ Topology ▸ ◆ name (a Direct Draw whose Direct Ribbon Renderer draws one topology) of this document.
     public NodeCatalogEntryViewModel(NamedNodePreset preset, bool canCreate = true, string? unavailableReason = null)
     {
         var text = LocalizationService.Shared;
@@ -313,7 +312,7 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
         Group = field ? text.GetOrDefault("Field.Group", "Field") : text.GetOrDefault("Topology.Group", "Topology");
         SearchTerms = field
             ? $"{preset.Name} field world {text.GetOrDefault("Editor.Node.CpuParticleWorldField", "World Field")}"
-            : $"{preset.Name} topology ribbon trail {text.GetOrDefault("Ribbon.Draw", "Ribbon Draw")}";
+            : $"{preset.Name} topology ribbon trail direct draw {text.GetOrDefault("DirectDraw.Renderer.Ribbon", "Direct Ribbon Renderer")}";
         Preset = preset;
         DragIdentifier = PresetPrefix + preset.Identifier;
     }

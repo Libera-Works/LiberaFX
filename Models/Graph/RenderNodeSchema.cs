@@ -28,9 +28,10 @@ public static class RenderNodeSchema
     public static bool IsModelDraw(GraphNodeDefinition definition) =>
         definition.TypeName is "EngineModel" or "GpuParticleModelRenderer";
 
-    public static bool IsRenderNode(GraphNodeDefinition definition) => IsModelDraw(definition) ||
+    // #155: the Ribbon renderers hold their own texture (assetPath) and material slots, like the old standalone draw.
+    public static bool IsRenderNode(GraphNodeDefinition definition) => IsModelDraw(definition) || RibbonRendererSchema.Is(definition.Kind) ||
         !definition.IsCpuRenderer && definition.RendererTarget != "Gpu" && definition.TypeName != "GpuParticle" && (definition.IsParticleRenderer ||
-        definition.TypeName is "EngineMaterial" or "EngineModel" or "RibbonDraw");
+        definition.TypeName is "EngineMaterial" or "EngineModel");
 
     public static int MaterialAssociation(RenderMaterialParameter parameter) =>
         parameter.Association == 0 && parameter.Index == -1 ? 2 : parameter.Association;
@@ -83,11 +84,11 @@ public static class RenderNodeSchema
         return encoded;
     }
 
-    // A Ribbon Draw draws either a wired Ribbon Point List / Point History (Points shown) or a named
+    // A Ribbon renderer draws either a wired Ribbon Point List / Point History (Points shown) or a named
     // ◆ topology (Points hidden): one source at a time.
     private static GraphNodeDefinition WithRibbonPointsInput(GraphNodeDefinition definition, IReadOnlyList<NodeParameterSnapshot>? parameters)
     {
-        if (definition.Kind != TopologyLayer.DrawKind || definition.InputPorts is not { } ports) return definition;
+        if (!RibbonRendererSchema.Is(definition.Kind) || definition.InputPorts is not { } ports) return definition;
         var named = parameters?.FirstOrDefault(parameter => parameter.Id == TopologyLayer.DrawParameter)?.Value is
             { ValueKind: JsonValueKind.String } value && value.GetString()?.Length > 0;
         if (!named) return definition;

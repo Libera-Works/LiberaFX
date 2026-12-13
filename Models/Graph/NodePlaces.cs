@@ -21,7 +21,7 @@ public enum NodePlace
     CpuStage,
     /// <summary>A GPU Particle's Spawn or Update kernel (reserved: kernels use the GPU operation palette).</summary>
     GpuStage,
-    /// <summary>The Render Graph of a CPU renderer (CPU Particle, Direct Draw, Ribbon Draw).</summary>
+    /// <summary>The Render Graph of a CPU renderer (CPU Particle, Direct Draw; also the Ribbon renderers).</summary>
     CpuRender,
     /// <summary>The Render Graph of a GPU renderer, compiled to a GPU register program.</summary>
     GpuRender,

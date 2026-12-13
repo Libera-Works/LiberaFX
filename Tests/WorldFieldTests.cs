@@ -27,9 +27,9 @@ internal static partial class WorldFieldTests
         var aura = OwnerPlaced(Aura());
         GraphValidator.ValidateDocument(crystal);
         GraphValidator.ValidateDocument(aura);
-        var crystalPackage = SpawnableGroupPackage.Compile(crystal);
-        var auraPackage = SpawnableGroupPackage.Compile(aura);
-        Require(SpawnableGroupPackage.Compile(crystal).CpuPrograms.SequenceEqual(crystalPackage.CpuPrograms), "World Field lowering is deterministic.");
+        var crystalPackage = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(crystal));
+        var auraPackage = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(aura));
+        Require(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(crystal)).CpuPrograms.SequenceEqual(crystalPackage.CpuPrograms), "World Field lowering is deterministic.");
         Require(BitConverter.ToUInt32(crystalPackage.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage && BitConverter.ToUInt32(auraPackage.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage,
             "Effects with Fields or tags carry the CPU package.");
 
@@ -37,10 +37,10 @@ internal static partial class WorldFieldTests
         var plain = GraphLayers.StripLayers(crystal);
         plain = plain with { Nodes = plain.Nodes.Select(node => node with { Parameters = GraphLayers.WithTags(node.Parameters, []) }).ToArray() };
         plain = ReplaceFieldRead(plain, null);
-        Require(BitConverter.ToUInt32(SpawnableGroupPackage.Compile(plain).CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "Effects without Fields use the same CPU package version.");
+        Require(BitConverter.ToUInt32(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(plain)).CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "Effects without Fields use the same CPU package version.");
 
-        Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(crystal, "Missing")), "not in this effect's World Field graph");
-        Expect(() => SpawnableGroupPackage.Compile(ReplaceFieldRead(GraphLayers.StripLayers(crystal), "Ki")), "World Field graph is empty");
+        Expect(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(ReplaceFieldRead(crystal, "Missing"))), "not in this effect's World Field graph");
+        Expect(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(ReplaceFieldRead(GraphLayers.StripLayers(crystal), "Ki"))), "World Field graph is empty");
         Expect(() => WorldFieldTable.Extract(WithField(crystal, Field("WorldFieldCollectParticles", "Untagged", []))), "choose at least one tag");
         Expect(() => WorldFieldTable.Extract(WithField(crystal, Field("WorldFieldCollectParticles", "Ki", ["Ki"]))), "unique");
         GpuReads();
@@ -105,7 +105,7 @@ internal static partial class WorldFieldTests
                 // see the same values bit for bit.
                 // An effect that reads no Owner Matrix always sits at the world origin, so the far Crystal is drawn at its
                 // owner, like the Aura.
-                var farCrystalBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(OwnerPlaced(crystal)));
+                var farCrystalBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(crystal))));
                 Check(create(farCrystalBytes, (ulong)farCrystalBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var farCrystal));
                 Check(create(auraBytes, (ulong)auraBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var farAura));
                 Check(createWorld(8, 2, out var farWorld));
@@ -136,7 +136,7 @@ internal static partial class WorldFieldTests
 
                 // #92: a GPU source's points are in its simulation space; its Draw Matrix places them. A spark at
                 // (0.5, 0, 0) drawn 3 along +X is 3.5 from the Crystal.
-                var sparkBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(GpuKi()));
+                var sparkBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(GpuKi())));
                 Check(create(sparkBytes, (ulong)sparkBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var sparkHost));
                 try
                 {
@@ -168,7 +168,7 @@ internal static partial class WorldFieldTests
                 // W6-1: a GPU-only Crystal (no CPU systems) still collects Ki and packs it for its GPU particles.
                 var gpuGraph = WithGpuReader(crystal);
                 gpuGraph = gpuGraph with { Nodes = gpuGraph.Nodes.Where(node => !CpuParticleSchema.IsContainer(node.Kind)).ToArray() };
-                var gpuBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(gpuGraph));
+                var gpuBytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(gpuGraph)));
                 Check(create(gpuBytes, (ulong)gpuBytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var gpuHost));
                 try
                 {
@@ -225,11 +225,11 @@ internal static partial class WorldFieldTests
         var table = WorldFieldTable.Extract(graph);
         var index = table.Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField);
         Require(index >= 0 && table.Fields[index].Memory && table.Fields[index].Forget == .3, "Swallowed remembers what comes in.");
-        var package = SpawnableGroupPackage.Compile(graph);
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
         Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "Field memory travels in the CPU package.");
         using (var scene = JsonDocument.Parse(package.RootRenderConfiguration))
         {
-            var ribbon = scene.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("kind").GetString() == "ribbon")
+            var ribbon = scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Single(node => node.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon")
                 .GetProperty("ribbon");
             var topology = ribbon.GetProperty("topology");
             Require(ribbon.GetProperty("sourceKind").GetString() == "field" && ribbon.GetProperty("field").GetInt32() == index &&
@@ -258,9 +258,9 @@ internal static partial class WorldFieldTests
             }
             return Visit(graph);
         }
-        Expect(() => SpawnableGroupPackage.Compile(Edit(node => node with { Parameters = [.. node.Parameters!.Where(p => p.Id != "memory")] })),
+        Expect(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Edit(node => node with { Parameters = [.. node.Parameters!.Where(p => p.Id != "memory")] }))),
             "does not remember");
-        Expect(() => SpawnableGroupPackage.Compile(Edit(node => node, dropRule: true)), "put a Trail, Chain or Radial");
+        Expect(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Edit(node => node, dropRule: true))), "put a Trail, Chain or Radial");
 
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
         try
@@ -330,7 +330,7 @@ internal static partial class WorldFieldTests
             foreach (var gpu in graph.Nodes.Where(node => node.Kind.Value == "GpuParticle"))
                 File.AppendAllText(Path.Combine(directory, "world-field-gpu.txt"), $"{name} {gpu.Id:D}" + Environment.NewLine);
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"),
-                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
             lines.Add($"{name} {name}.lfxp {graph.Nodes.Single(node => node.Name == system).Id:D}");
         }
         File.WriteAllLines(Path.Combine(directory, "world-field.txt"), lines);
@@ -340,9 +340,9 @@ internal static partial class WorldFieldTests
         // W6-3 (Libera.Runtime.GpuFieldReadback): a plain Crystal and a GPU-only effect tagged Ki.Spark whose
         // particles stay at its origin; the Crystal collects them through GPU readback.
         var crystal = OwnerPlaced(Crystal());
-        File.WriteAllBytes(Path.Combine(directory, "crystal-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(crystal)));
+        File.WriteAllBytes(Path.Combine(directory, "crystal-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(crystal))));
         var gpuKi = OwnerPlaced(GpuKi());
-        File.WriteAllBytes(Path.Combine(directory, "gpu-ki.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(gpuKi)));
+        File.WriteAllBytes(Path.Combine(directory, "gpu-ki.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(gpuKi))));
         // The GPU line names its GPU Particle node (Unity binds it by id).
         File.WriteAllLines(Path.Combine(directory, "gpu-field.txt"),
             [$"crystal crystal-plain.lfxp {crystal.Nodes.Single(node => node.Name == "Crystal").Id:D}",
@@ -351,8 +351,8 @@ internal static partial class WorldFieldTests
         // reading the shapes tagged Libera.Hand that a Libera Field Source registers.
         // #100: the Pebble also carries the Spinner (Push Around) and a GPU particle reading the same Field (field-actor.txt).
         var pebble = OwnerPlaced(SpinnerWithGpu());
-        File.WriteAllBytes(Path.Combine(directory, "gust.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(OwnerPlaced(Gust(("timeShape", 0d))))));
-        File.WriteAllBytes(Path.Combine(directory, "pebble.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(pebble)));
+        File.WriteAllBytes(Path.Combine(directory, "gust.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust(("timeShape", 0d)))))));
+        File.WriteAllBytes(Path.Combine(directory, "pebble.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(pebble))));
         File.WriteAllLines(Path.Combine(directory, "field-glue.txt"),
             [$"gust gust.lfxp {Guid.Empty:D}", $"pebble pebble.lfxp {pebble.Nodes.Single(node => node.Name == "Pebble").Id:D}"]);
         File.WriteAllLines(Path.Combine(directory, "field-actor.txt"),
@@ -361,7 +361,7 @@ internal static partial class WorldFieldTests
         // Fluid Field (Libera.Runtime.FluidField): a Fluid 2D tagged Libera.Ink and a Fluid 3D tagged Libera.Smoke,
         // both read by this effect's Flow (Collect Libera Fluids); each fluid's grid must come back from the GPU.
         var fluids = FluidFieldFixture();
-        File.WriteAllBytes(Path.Combine(directory, "fluid-fields.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(fluids)));
+        File.WriteAllBytes(Path.Combine(directory, "fluid-fields.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(fluids))));
         File.WriteAllLines(Path.Combine(directory, "fluid-field.txt"),
             [$"fluids fluid-fields.lfxp {fluids.Nodes.Single(node => node.Name == "Leaf").Id:D}"]);
     }
@@ -426,7 +426,7 @@ internal static partial class WorldFieldTests
         catch (GpuValidationException error) when (error.Diagnostics.Any(d => d.Message.Contains("worldField needs", StringComparison.Ordinal))) { }
 
         var graph = WithGpuReader(Crystal());
-        var package = SpawnableGroupPackage.Compile(graph);
+        var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
         Require(BitConverter.ToUInt32(package.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage, "GPU Field reads carry the CPU package (Field flags).");
         var gpu = GpuParticleEditorService.ReadState(graph.Nodes.Single(node => node.KindDomain == "GpuParticle")).Program;
         var compiled = GpuCompiler.Compile(gpu with { WorldFields = ["Pull", "Ki"] });
@@ -436,7 +436,7 @@ internal static partial class WorldFieldTests
             !GpuBackendCapabilities.Unity.Opcodes.Contains(GpuInstructionOpcode.WorldField), "World Field runs on Unreal first.");
         Require(GpuCompiler.Validate(gpu with { WorldFields = ["Pull"] }).Any(d => d.Code == "WorldFieldReference"),
             "A read of a Field outside the table is rejected.");
-        Expect(() => SpawnableGroupPackage.Compile(WithGpuReader(GraphLayers.StripLayers(Crystal()))), "World Field graph is empty");
+        Expect(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(WithGpuReader(GraphLayers.StripLayers(Crystal())))), "World Field graph is empty");
 
         // The GPU workspace adds a World Field node on the first Field of the Field Graph.
         var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
@@ -455,7 +455,7 @@ internal static partial class WorldFieldTests
 
         // A GPU-only effect still gets a CPU world (no systems) that collects and packs the Field.
         var gpuOnly = graph with { Nodes = graph.Nodes.Where(node => !CpuParticleSchema.IsContainer(node.Kind)).ToArray() };
-        var gpuOnlyPackage = SpawnableGroupPackage.Compile(gpuOnly);
+        var gpuOnlyPackage = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(gpuOnly));
         Require(BitConverter.ToUInt32(gpuOnlyPackage.CpuPrograms.AsSpan(0, 4)) == LiberaFx.Models.FormatVersions.CpuParticlePackage && BitConverter.ToInt32(gpuOnlyPackage.CpuPrograms.AsSpan(4, 4)) == 0,
             "A GPU-only effect carries a CPU package with no systems.");
     }
@@ -465,7 +465,7 @@ internal static partial class WorldFieldTests
     {
         static global::System.Text.Json.Nodes.JsonNode? Source(GraphSnapshot graph)
         {
-            var package = SpawnableGroupPackage.Compile(graph);
+            var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph));
             return global::System.Text.Json.Nodes.JsonNode.Parse(package.RootGpuPrograms)!["programs"]![0]!["delivery"]!["fieldSource"];
         }
         // The Aura effect is tagged Ki: its GPU particles publish Ki.
@@ -479,7 +479,7 @@ internal static partial class WorldFieldTests
         Require(Source(WithGpuSystem(Crystal(), [])) is null, "An untagged GPU system reads nothing back.");
         Require(Source(WithGpuSystem(Aura(), ["Libera.Debris"], write: false)) is null,
             "A tagged GPU system with Write to World Field off (the default) is not a source.");
-        Expect(() => SpawnableGroupPackage.Compile(WithGpuSystem(Aura(), [], cell: 0)), "Field readback cell");
+        Expect(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(WithGpuSystem(Aura(), [], cell: 0))), "Field readback cell");
 
         // The editor badge counts this document's GPU systems a collector would read back.
         var crystal = WithGpuSystem(Crystal(), ["Ki.Spark"]);

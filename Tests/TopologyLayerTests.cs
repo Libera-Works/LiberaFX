@@ -18,7 +18,6 @@ public static partial class TopologyLayerTests
         VerifyWorkspace();
         VerifyParticles();
         VerifyRestoredRules();
-        VerifyDraftMigration();
         VerifyGpuParticles();
         VerifyParticleRibbonRenderer();
         VerifyParticleTopologyGraph();
@@ -28,8 +27,8 @@ public static partial class TopologyLayerTests
 
     private static (GraphSnapshot Graph, GraphNodeSnapshot Draw, GraphNodeSnapshot List) Legacy()
     {
-        var draw = Node(RibbonDrawSchema.DrawId, Text("assetPath", "/Game/T_Ribbon"));
-        var list = Node(RibbonDrawSchema.ListId) with { Name = "Sword" };
+        var draw = Node(RibbonRendererCompiler.CpuTypeId, Text("assetPath", "/Game/T_Ribbon"));
+        var list = Node(RibbonRendererCompiler.ListId) with { Name = "Sword" };
         var position = Node(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.FloatX3).TypeId.ToString());
         return (new GraphSnapshot([draw, list, position],
             [new(list.Id, draw.Id, TopologyLayer.DrawPort), new(position.Id, list.Id, "position0")]), draw, list);
@@ -53,61 +52,72 @@ public static partial class TopologyLayerTests
     private static void VerifyLowering()
     {
         var original = Legacy();
-        var expected = EffectBinary.Compile(original.Graph);
+        var expected = EffectBinary.Compile(RibbonTestGraphs.Direct(original.Graph));
         var named = Named(from: original);
         Require(TopologyLayer.Names(named).SequenceEqual(["Trail"]) && TopologyLayer.Contains(named), "The document lists its ◆ topologies.");
-        Require(EffectBinary.Compile(named).AsSpan().SequenceEqual(expected), "A named topology compiles to the same package as the wired draw.");
+        Require(EffectBinary.Compile(RibbonTestGraphs.Direct(named)).AsSpan().SequenceEqual(expected), "A named topology compiles to the same package as the wired draw.");
         var lowered = TopologyLayer.Lower(named);
         Require(ReferenceEquals(TopologyLayer.Lower(GraphLayers.StripLayers(lowered)), GraphLayers.StripLayers(lowered)) ||
                 GraphSnapshot.ContentEquals(TopologyLayer.Lower(GraphLayers.StripLayers(lowered)), GraphLayers.StripLayers(lowered)),
             "Lowering twice (a nested compile) changes nothing.");
-        Reject(() => EffectBinary.Compile(Named(drawName: "Missing")), "not in this effect's World Topology graph");
-        Reject(() => EffectBinary.Compile(Named(sourceName: "Shield")), "has that Source name");
-        Reject(() => EffectBinary.Compile(Named(sourceName: "")), "needs a Source name");
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(Named(drawName: "Missing"))), "not in this effect's World Topology graph");
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(Named(sourceName: "Shield"))), "has that Source name");
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(Named(sourceName: ""))), "needs a Source name");
         var doubled = Named();
         var container = GraphLayers.Find(doubled, GraphLayer.Topology)!;
         var extra = Node(TopologyLayer.OutputKind, Text(TopologyLayer.OutputParameter, "Trail"));
         doubled = doubled with { Nodes = doubled.Nodes.Select(node => node.Id == container.Id
             ? node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, extra] } } : node).ToArray() };
-        Reject(() => EffectBinary.Compile(doubled), "Two Topology Outputs");
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(doubled)), "Two Topology Outputs");
         var both = Named();
-        var drawId = both.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind).Id;
+        var drawId = both.Nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind).Id;
         var listId = both.Nodes.Single(node => TopologyLayer.IsProducer(node.Kind)).Id;
-        Reject(() => EffectBinary.Compile(both with { Connections = [.. both.Connections, new(listId, drawId, TopologyLayer.DrawPort)] }),
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(both with { Connections = [.. both.Connections, new(listId, drawId, TopologyLayer.DrawPort)] })),
             "both names topology");
     }
 
-    // ribbon-renderer-plan: a Point List wired to a Ribbon Draw is first-class (a rope, a beam) and stays wired.
+    // ribbon-renderer-plan / #155: a Point List wired to a Direct Draw's Points pin for its Direct Ribbon Renderer is
+    // first-class (a rope, a beam) and stays wired.
     private static void VerifyMigration()
     {
         var (legacy, draw, list) = Legacy();
-        Require(ReferenceEquals(TopologyLayer.Migrate(legacy), legacy), "Opening keeps a Point List wired to its Ribbon Draw.");
-        Require(EffectBinary.Compile(legacy).Length > 0, "A wired Ribbon Draw compiles without a topology name.");
+        var card = draw with { Name = "Direct Ribbon Renderer", ChildGraph = RibbonRendererCompiler.DefaultRenderGraph(draw) };
+        var direct = Node(DirectDrawSchema.Kind) with { ChildGraph = new GraphSnapshot([card], []) };
+        var authored = new GraphSnapshot([.. legacy.Nodes.Where(node => node.Id != draw.Id), direct],
+            legacy.Connections.Select(edge => edge.TargetNodeId == draw.Id
+                ? edge with { TargetNodeId = direct.Id, TargetPortId = RibbonRendererSchema.PointsPin(card.Id) } : edge).ToArray());
+        Require(EffectBinary.Compile(RibbonTestGraphs.Direct(authored)).AsSpan().SequenceEqual(EffectBinary.Compile(RibbonTestGraphs.Direct(legacy))),
+            "A Direct Ribbon Renderer compiles as its card drawn from the Direct Draw's scope.");
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(legacy);
+        workspace.InitializeFromSnapshot(authored);
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
         stream.Position = 0;
         var loaded = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
-        Require(loaded.Graph.Connections.Any(edge => edge.SourceNodeId == list.Id && edge.TargetNodeId == draw.Id &&
-                    edge.TargetPortId == TopologyLayer.DrawPort) && TopologyLayer.Names(loaded.Graph).Count == 0,
-            "A wired Ribbon Draw saves and reloads wired, without a Topology Graph.");
-        Require(GraphNodeDefinition.Find(TopologyLayer.DrawKind)!.InputPorts!.Single(port => port.Id == TopologyLayer.DrawPort) is { Hidden: false },
-            "Ribbon Draw shows its Points input.");
+        Require(loaded.Graph.Connections.Any(edge => edge.SourceNodeId == list.Id && edge.TargetNodeId == direct.Id &&
+                    edge.TargetPortId == RibbonRendererSchema.PointsPin(card.Id)) && TopologyLayer.Names(loaded.Graph).Count == 0,
+            "A wired Direct Ribbon Renderer saves and reloads wired, without a Topology Graph.");
+        Require(GraphNodeDefinition.Find(RibbonRendererSchema.CpuKind)!.InputPorts!.Single(port => port.Id == TopologyLayer.DrawPort) is { Hidden: false },
+            "The Ribbon renderer shows its Points input.");
     }
 
     private static void VerifyWorkspace()
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(Named());
+        workspace.InitializeFromSnapshot(RibbonTestGraphs.Direct(Named()));
         Require(workspace.TopologyNames().SequenceEqual(["Trail"]), "The workspace lists the Topology Graph's names.");
         var entry = NodeCatalogViewModel.BuildEntries(workspace, null, null).Single(item => item.Preset?.Kind == NamedNodePreset.Topology);
-        Require(entry.Name == "◆ Trail" && entry.KindName == TopologyLayer.DrawKind.Value && entry.CanCreate, "Add Node shows ◆ Trail as a Ribbon Draw.");
+        Require(entry.Name == "◆ Trail" && entry.KindName == DirectDrawSchema.Kind.Value && entry.CanCreate,
+            "Add Node shows ◆ Trail as a Direct Draw with a Direct Ribbon Renderer.");
         Require(NamedNodePreset.Parse(entry.DragIdentifier[NodeCatalogEntryViewModel.PresetPrefix.Length..]) == entry.Preset, "Drag identifiers round-trip.");
         var created = workspace.CreatePresetNode(entry.Preset!);
-        Require(TopologyLayer.Text(workspace.CreateSnapshot().Nodes.Single(node => node.Id == created.Id), TopologyLayer.DrawParameter) == "Trail",
-            "◆ Trail places a Ribbon Draw of that topology.");
-        Require(!created.VisibleInputPorts.Any(port => port.Id == TopologyLayer.DrawPort), "The internal points port is hidden.");
+        var card = workspace.CreateSnapshot().Nodes.Single(node => node.Id == created.Id).ChildGraph!.Nodes
+            .Single(node => node.Kind == RibbonRendererSchema.CpuKind);
+        Require(TopologyLayer.Text(card, TopologyLayer.DrawParameter) == "Trail" && card.ChildGraph is not null &&
+                card.Name == "Direct Ribbon Renderer",
+            "◆ Trail places a Direct Draw whose Direct Ribbon Renderer draws that topology.");
+        Require(!created.VisibleInputPorts.Any(port => port.Id == RibbonRendererSchema.PointsPin(card.Id)),
+            "The card's Points pin is hidden while it names a topology.");
         try { workspace.CreateTopologyDrawNode("Missing"); throw new InvalidOperationException("An unknown topology was placed."); }
         catch (InvalidOperationException error) when (error.Message.Contains("not in this effect's World Topology graph", StringComparison.Ordinal)) { }
 
@@ -127,7 +137,7 @@ public static partial class TopologyLayerTests
         var nodes = sample.Nodes.Select(node => node.Id == system.Id
             ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != TopologyLayer.ProducerParameter), Text(TopologyLayer.ProducerParameter, sourceName)] }
             : node).ToList();
-        nodes.Add(Node(RibbonDrawSchema.DrawId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake")));
+        nodes.Add(Node(RibbonRendererCompiler.CpuTypeId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake")));
         var source = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, "Sparks"));
         var output = Node(TopologyLayer.OutputKind, Text(TopologyLayer.OutputParameter, "Wake"));
         var layer = GraphNodeDefinition.Find(GraphLayers.TopologyKind)!;
@@ -142,7 +152,7 @@ public static partial class TopologyLayerTests
     // ribbon-renderer-plan: the graph's Ribbon Draw moved inside its particle as the particle's Ribbon renderer.
     private static GraphSnapshot AsRibbonRenderer(GraphSnapshot graph, string? topology = null)
     {
-        var draw = graph.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
+        if (graph.Nodes.SingleOrDefault(node => RibbonRendererSchema.Is(node.Kind)) is not { } draw) return graph; // already inside
         if (topology is not null)
             draw = draw with { Parameters = [.. draw.Parameters!.Where(p => p.Id != TopologyLayer.DrawParameter), Text(TopologyLayer.DrawParameter, topology)] };
         var particle = graph.Nodes.First(node => GraphLayers.IsParticle(node.Kind));
@@ -166,37 +176,40 @@ public static partial class TopologyLayerTests
             "A CPU particle's Ribbon renderer draws its ◆ topology.");
         var empty = AsRibbonRenderer(outside, "");
         GraphValidator.ValidateDocument(empty);
-        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(empty));
+        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(RibbonTestGraphs.Direct(empty)));
         using (var scene = JsonDocument.Parse(package.RootRenderConfiguration))
-            Require(scene.RootElement.GetProperty("nodes").EnumerateArray().All(node => node.GetProperty("kind").GetString() != "ribbon"),
+            Require(!scene.RootElement.TryGetProperty("cpuParticles", out var drawn) ||
+                    drawn.EnumerateArray().All(node => !(node.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon")),
                 "A Ribbon renderer without a topology draws nothing (and compiles).");
         var gpu = AsRibbonRenderer(GpuParticles(Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(16)))));
         GraphValidator.ValidateDocument(gpu);
         Require(GpuTopologyDraws(gpu, out _).EnumerateArray().Single().GetProperty("rule").GetString() == "trail",
             "A GPU particle's Ribbon renderer builds its ◆ topology on the GPU.");
 
-        // Editor: the Flow views add a Ribbon renderer into the particle's own graph (CPU and GPU alike).
+        // Editor: the Flow views add a Ribbon renderer into the particle's own graph (the CPU or GPU Ribbon Renderer).
         foreach (var sample in new[] { "CpuFountain", "GpuCurlTurbulence" })
         {
             var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
             workspace.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create(sample));
             var particle = workspace.Nodes.First(node => GraphLayers.IsParticle(node.Definition.Kind));
             var inner = workspace.WorkspaceAtPath([particle.Id]);
-            var added = inner.CreateNode(TopologyLayer.DrawKind, 720, 80);
+            var gpuSample = sample.StartsWith("Gpu", StringComparison.Ordinal);
+            var added = gpuSample ? inner.CreateGpuRibbonRenderer(720, 80) : inner.CreateNode(RibbonRendererSchema.CpuKind, 720, 80);
+            var kind = gpuSample ? RibbonRendererSchema.GpuKind : RibbonRendererSchema.CpuKind;
             var saved = workspace.CreateSnapshot().Nodes.Single(node => node.Id == particle.Id);
-            Require(saved.ChildGraph!.Nodes.Any(node => node.Id == added.Id && node.Kind == TopologyLayer.DrawKind) &&
+            Require(saved.ChildGraph!.Nodes.Any(node => node.Id == added.Id && node.Kind == kind) &&
                     TopologyLayer.Text(saved.ChildGraph.Nodes.Single(node => node.Id == added.Id), TopologyLayer.DrawParameter) == "",
                 $"{sample}: a Ribbon renderer is added inside the particle with no topology.");
             GraphValidator.ValidateDocument(workspace.CreateSnapshot());
-            SpawnableGroupPackage.Compile(workspace.CreateSnapshot());
+            SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(workspace.CreateSnapshot()));
         }
     }
 
     private static JsonElement RibbonNode(GraphSnapshot graph)
     {
-        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(graph));
+        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(RibbonTestGraphs.Direct(graph)));
         using var scene = JsonDocument.Parse(package.RootRenderConfiguration);
-        return scene.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("kind").GetString() == "ribbon").Clone();
+        return scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Single(node => node.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon").Clone();
     }
 
     private static void VerifyParticles()
@@ -218,8 +231,8 @@ public static partial class TopologyLayerTests
         topology = RibbonNode(Particles(chain)).GetProperty("ribbon").GetProperty("topology");
         Require(topology.GetProperty("rule").GetString() == "chain" && topology.GetProperty("maxSegment").GetDouble() == 2.5,
             "The Chain settings reach the engine.");
-        Reject(() => EffectBinary.Compile(Particles(trail, withRule: false)), "put a Trail, Chain or Radial");
-        Reject(() => EffectBinary.Compile(Particles(trail, sourceName: "Other")), "has that Source name");
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(Particles(trail, withRule: false))), "put a Trail, Chain or Radial");
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(Particles(trail, sourceName: "Other"))), "has that Source name");
         // Point lists are already lines: a rule there is an error.
         var original = Legacy();
         var named = Named(from: original);
@@ -229,7 +242,7 @@ public static partial class TopologyLayerTests
         var source = graphNodes.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
         var ruled = container with { ChildGraph = new GraphSnapshot([source, chain, output],
             [new(source.Id, chain.Id, TopologyLayer.DrawPort), new(chain.Id, output.Id, TopologyLayer.DrawPort)]) };
-        Reject(() => EffectBinary.Compile(named with { Nodes = named.Nodes.Select(node => node.Id == container.Id ? ruled : node).ToArray() }),
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(named with { Nodes = named.Nodes.Select(node => node.Id == container.Id ? ruled : node).ToArray() })),
             "already lines");
     }
 
@@ -256,19 +269,19 @@ public static partial class TopologyLayerTests
         var sequential = RibbonNode(Particles(Node(TopologyLayer.SequentialKind))).GetProperty("ribbon").GetProperty("topology");
         Require(sequential.GetProperty("rule").GetString() == "sequential" && sequential.GetProperty("radius").GetDouble() == 0,
             "Sequential reaches the engine.");
-        Reject(() => EffectBinary.Compile(Particles(Node(TopologyLayer.SpatialKind, Number("maxNeighbors", 65)))), "1 to 64 neighbours");
-        Reject(() => EffectBinary.Compile(Particles(Node(TopologyLayer.PropagationKind, Number("passes", 5)))), "1 to 4 passes");
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(Particles(Node(TopologyLayer.SpatialKind, Number("maxNeighbors", 65))))), "1 to 64 neighbours");
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(Particles(Node(TopologyLayer.PropagationKind, Number("passes", 5))))), "1 to 4 passes");
 
         // Source -> Spatial -> Merge.a, Source -> Chain -> Merge.b, Merge -> Filter -> Output: two draws, both filtered.
         var merged = Merged(20, 12, out var With);
-        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(merged));
+        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(RibbonTestGraphs.Direct(merged)));
         using var scene = JsonDocument.Parse(package.RootRenderConfiguration);
-        var ribbons = scene.RootElement.GetProperty("nodes").EnumerateArray().Where(node => node.GetProperty("kind").GetString() == "ribbon")
+        var ribbons = scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Where(node => node.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon")
             .Select(node => node.GetProperty("ribbon").GetProperty("topology")).ToArray();
         Require(ribbons.Length == 2 && ribbons.Select(item => item.GetProperty("rule").GetString()).OrderBy(rule => rule).SequenceEqual(["chain", "spatial"]) &&
                 ribbons.All(item => item.GetProperty("filterLength").GetDouble() == 12), "A Merge draws each branch; the Filter applies to both.");
-        Require(EffectBinary.Compile(merged).AsSpan().SequenceEqual(EffectBinary.Compile(merged)), "Merged draws get deterministic ids.");
-        Reject(() => EffectBinary.Compile(With(false)), "needs both A and B");
+        Require(EffectBinary.Compile(RibbonTestGraphs.Direct(merged)).AsSpan().SequenceEqual(EffectBinary.Compile(RibbonTestGraphs.Direct(merged))), "Merged draws get deterministic ids.");
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(With(false))), "needs both A and B");
     }
 
     // CPU particles drawn as Spatial (A) merged with a Chain (B), then filtered; `broken(false)` leaves B unconnected.
@@ -340,12 +353,16 @@ public static partial class TopologyLayerTests
                 new NodeParameterSnapshot(LiberaFx.Services.Gpu.GpuParticleEditorService.ParameterId, "gpuState",
                     JsonSerializer.SerializeToElement(state, LiberaFx.Services.Gpu.GpuParticleEditorService.Json))] }
             : node).ToList();
-        var draw = Node(RibbonDrawSchema.DrawId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"),
+        // #155: the GPU particle's own GPU Ribbon Renderer card draws the topology.
+        var draw = Node(RibbonRendererCompiler.GpuTypeId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"),
             new NodeParameterSnapshot("additive", "bool", JsonSerializer.SerializeToElement(true)),
             new NodeParameterSnapshot("width", "float", JsonSerializer.SerializeToElement(2.0)),
-            // #133: a Ribbon Draw of GPU particles is a Fixed box (Auto is a compile error).
+            // #133: a Ribbon renderer of GPU particles is a Fixed box (Auto is a compile error).
             Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
-        nodes.Add(draw);
+        draw = draw with { ChildGraph = RibbonRendererCompiler.DefaultRenderGraph(draw) };
+        var index = nodes.FindIndex(node => node.Id == system.Id);
+        var child = nodes[index].ChildGraph ?? new GraphSnapshot([], []);
+        nodes[index] = nodes[index] with { ChildGraph = child with { Nodes = [.. child.Nodes, draw] } };
         var source = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, "Sparks"));
         var output = Node(TopologyLayer.OutputKind, Text(TopologyLayer.OutputParameter, "Wake"));
         var layer = GraphNodeDefinition.Find(GraphLayers.TopologyKind)!;
@@ -358,9 +375,9 @@ public static partial class TopologyLayerTests
 
     internal static JsonElement GpuTopologyDraws(GraphSnapshot graph, out JsonElement renderNodes)
     {
-        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(graph));
-        using var scene = JsonDocument.Parse(package.RootRenderConfiguration.Length == 0 ? "{\"nodes\":[]}"u8.ToArray() : package.RootRenderConfiguration);
-        renderNodes = scene.RootElement.GetProperty("nodes").Clone();
+        var package = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(RibbonTestGraphs.Direct(graph)));
+        using var scene = JsonDocument.Parse(package.RootRenderConfiguration.Length == 0 ? "{}"u8.ToArray() : package.RootRenderConfiguration);
+        renderNodes = scene.RootElement.TryGetProperty("cpuParticles", out var drawn) ? drawn.Clone() : JsonDocument.Parse("[]").RootElement.Clone();
         using var programs = JsonDocument.Parse(package.RootGpuPrograms);
         return programs.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("topologyDraws").Clone();
     }
@@ -370,7 +387,7 @@ public static partial class TopologyLayerTests
         var trail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(16)),
             new NodeParameterSnapshot("maxAge", "float", JsonSerializer.SerializeToElement(0.5)));
         var draws = GpuTopologyDraws(GpuParticles(trail), out var renderNodes);
-        Require(renderNodes.EnumerateArray().All(node => node.GetProperty("kind").GetString() != "ribbon"),
+        Require(renderNodes.EnumerateArray().All(node => !(node.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon")),
             "A Ribbon Draw of GPU particles leaves the render configuration.");
         var draw = draws.EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "trail" && draw.GetProperty("trailPoints").GetInt32() == 16 &&
@@ -406,14 +423,23 @@ public static partial class TopologyLayerTests
         draw = GpuTopologyDraws(GpuFiltered(Node(TopologyLayer.ChainKind), 0.75), out _).EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "chain" && draw.GetProperty("filterLength").GetDouble() == 0.75,
             "A Filter applies to a GPU draw.");
-        Reject(() => EffectBinary.Compile(GpuParticles(Node(TopologyLayer.SpatialKind), capacity: TopologyLayer.GpuNeighbourMaxCapacity + 1)),
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(GpuParticles(Node(TopologyLayer.SpatialKind), capacity: TopologyLayer.GpuNeighbourMaxCapacity + 1))),
             $"capacity of up to {TopologyLayer.GpuNeighbourMaxCapacity}");
         var longTrail = Node(TopologyLayer.TrailKind, new NodeParameterSnapshot("points", "int", JsonSerializer.SerializeToElement(64)));
-        Reject(() => EffectBinary.Compile(GpuParticles(longTrail, capacity: 65536)), "capacity × Trail points");
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(GpuParticles(longTrail, capacity: 65536))), "capacity × Trail points");
+        // A Direct Ribbon Renderer (CPU card) may draw a GPU particles' topology too: the GPU program builds it.
         var gpu = GpuParticles(trail);
-        var ribbonDraw = gpu.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
+        var system = gpu.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
+        var gpuCard = system.ChildGraph!.Nodes.Single(node => RibbonRendererSchema.Is(node.Kind));
+        var ribbonDraw = Node(RibbonRendererCompiler.CpuTypeId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"),
+            Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
+        var direct = gpu with { Nodes = [.. gpu.Nodes.Select(node => node.Id != system.Id ? node : node with
+            { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Where(item => item.Id != gpuCard.Id).ToArray() } }), ribbonDraw] };
+        draw = GpuTopologyDraws(direct, out _).EnumerateArray().Single();
+        Require(draw.GetProperty("rule").GetString() == "trail" && !draw.GetProperty("additive").GetBoolean(),
+            "A Direct Ribbon Renderer of GPU particles is built by the GPU program (Alpha: the CPU card has no Additive).");
         var value = Node(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.Float).TypeId.ToString());
-        Reject(() => EffectBinary.Compile(gpu with { Nodes = [.. gpu.Nodes, value], Connections = [.. gpu.Connections, new(value.Id, ribbonDraw.Id, "width")] }),
+        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(direct with { Nodes = [.. direct.Nodes, value], Connections = [.. direct.Connections, new(value.Id, ribbonDraw.Id, "width")] })),
             "must not be connected");
     }
 
@@ -484,50 +510,6 @@ public static partial class TopologyLayerTests
         Require(graph.CreateSnapshot().Nodes.Count == 0, "Undo walks back to an empty document.");
     }
 
-    private static void VerifyDraftMigration()
-    {
-        // An experimental CPU ribbon: a Trail draft on the system and a sprite renderer bound to it.
-        var fountain = LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain");
-        var system = fountain.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind));
-        var topologyId = Guid.Parse("8f0c1a52-2a8e-4b0e-9f5c-7d4f3a1b2c3d");
-        var draft = new ParticleTopologySettings(ParticleTopologySettingsKind.Trail, ParticleTopologyMode.Trail, ParticleRibbonMode.Cross, 2)
-        {
-            TopologyId = topologyId,
-            TrailSettings = CpuRibbonTrailSettings.Default with { MaxPoints = 20, MinDistance = 0.25 },
-        };
-        var definition = GraphNodeDefinition.Find(new GraphNodeKind("CpuParticleSpriteDraw"))!;
-        var bound = new GraphNodeSnapshot(Guid.Parse("2b6d9c1e-5f3a-4d7b-8e2c-1a9f0b3c4d5e"), definition.Kind, definition.Name, 0, 0,
-            definition.PortType, definition.PortCategory, Parameters: [new(ParticleTopology.RendererTopologyParameterId, "string",
-                JsonSerializer.SerializeToElement(topologyId.ToString("D")))]);
-        var legacy = fountain with { Nodes = fountain.Nodes.Select(node => node.Id != system.Id ? node : node with
-        {
-            Parameters = [.. (node.Parameters ?? []).Where(parameter => parameter.Id != TopologyLayer.ProducerParameter),
-                new NodeParameterSnapshot(ParticleTopology.ParameterId, ParticleTopology.ParameterType, ParticleTopology.Encode(draft))],
-            ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, bound] }
-        }).ToArray() };
-        Require(TopologyLayer.HasCpuDraft(legacy), "The test graph carries a draft.");
-        var migrated = TopologyLayer.Migrate(legacy);
-        Require(!TopologyLayer.HasCpuDraft(migrated), "Migration removes CPU topology drafts.");
-        Require(TopologyLayer.Migrate(migrated) == migrated || !TopologyLayer.HasCpuDraft(TopologyLayer.Migrate(migrated)), "Migration is idempotent.");
-        var newSystem = migrated.Nodes.Single(node => node.Id == system.Id);
-        var name = TopologyLayer.Text(newSystem, TopologyLayer.ProducerParameter);
-        Require(name.Length > 0 && newSystem.ChildGraph!.Nodes.All(node => node.Id != bound.Id),
-            "The system gets a Source name and loses its bound ribbon renderer.");
-        var draw = migrated.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
-        Require(TopologyLayer.Text(draw, TopologyLayer.DrawParameter) == name, "Ribbon Draw names the migrated topology.");
-        var layer = GraphLayers.Find(migrated, GraphLayer.Topology)!.ChildGraph!;
-        var rule = layer.Nodes.Single(node => node.Kind == TopologyLayer.TrailKind);
-        Require(rule.Parameters!.Single(parameter => parameter.Id == "points").Value.GetInt32() == 20 &&
-                rule.Parameters!.Single(parameter => parameter.Id == "minDistance").Value.GetDouble() == 0.25 &&
-                rule.Parameters!.Single(parameter => parameter.Id == "smoothing").Value.GetInt32() == 1,
-            "The Trail keeps the draft's points and spacing (Trail drafts never saved curve settings).");
-        var ribbon = RibbonNode(migrated).GetProperty("ribbon");
-        Require(ribbon.GetProperty("sourceKind").GetString() == "particles" && ribbon.GetProperty("sourceNodeId").GetGuid() == system.Id &&
-                ribbon.GetProperty("topology").GetProperty("trailPoints").GetInt32() == 20,
-            "The migrated effect draws the system's Trail with Ribbon Draw.");
-        SpawnableGroupPackage.Compile(migrated);
-    }
-
     /// <summary>Unreal fixtures (Libera.Runtime.TopologyRibbon / AkiraField / GpuTopology).</summary>
     public static void WriteFixtures(string directory)
     {
@@ -546,7 +528,7 @@ public static partial class TopologyLayerTests
                      ("propagation", Particles(Node(TopologyLayer.PropagationKind, Wide()))),
                      ("sequential", Particles(Node(TopologyLayer.SequentialKind))),
                      ("merged", Merged(1000, 1e6, out _)), ("chain-placed", PlacedTopology(Particles(chain))) })
-            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
         // W6-2 (Libera.Runtime.GpuTopology): GPU curl particles with a Trail, a Chain and a Radial built on the GPU.
         var radial = Node(TopologyLayer.RadialKind);
         // T2: the restored rules on the GPU (radius 1000 links every close particle; the Filter cuts long chain links).
@@ -560,27 +542,27 @@ public static partial class TopologyLayerTests
                      ("gpu-custom-nearest", GpuParticles(Custom(NearestRule(1000, "older")))),
                      ("gpu-chain-placed", PlacedTopology(GpuParticles(chain))) })
         {
-            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
             // Unity binds GPU programs by node id (W8-4).
             var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
             File.AppendAllText(Path.Combine(directory, "gpu-topology.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
         }
         // W4 (Libera.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon Draw.
         var akira = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");
-        var tethers = akira.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
+        var tethers = akira.Nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind);
         // The plain copy is drawn at its owner (far away in the test); the AkiraField effect stays at the origin,
         // where its Field (effect world, #92) sits.
         var plain = WorldFieldTests.OwnerPlaced(akira with { Nodes = akira.Nodes.Where(node => node.Id != tethers.Id).ToArray() });
-        File.WriteAllBytes(Path.Combine(directory, "akira.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(akira)));
-        File.WriteAllBytes(Path.Combine(directory, "akira-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(plain)));
+        File.WriteAllBytes(Path.Combine(directory, "akira.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(akira))));
+        File.WriteAllBytes(Path.Combine(directory, "akira-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(plain))));
         File.WriteAllText(Path.Combine(directory, "akira.txt"),
             WorldFieldTable.Extract(akira).Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField).ToString());
         // #103: a Point Set topology (sourceKind "pointSet") — the CpuPointSetTopology sample, and the same without its Ribbon Draw.
         var web = LiberaFx.Services.Samples.ParticleSamples.Create("CpuPointSetTopology");
-        var webDraw = web.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
-        File.WriteAllBytes(Path.Combine(directory, "point-set-topology.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(web)));
+        var webDraw = web.Nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind);
+        File.WriteAllBytes(Path.Combine(directory, "point-set-topology.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(web))));
         File.WriteAllBytes(Path.Combine(directory, "point-set-topology-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(
-            SpawnableGroupPackage.Compile(web with { Nodes = web.Nodes.Where(node => node.Id != webDraw.Id).ToArray() })));
+            SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(web with { Nodes = web.Nodes.Where(node => node.Id != webDraw.Id).ToArray() }))));
     }
 
     // #92 fixtures: the producer drawn at (1000, 0, 0) by its Draw Matrix and the Ribbon Draw lifting it by
@@ -590,7 +572,7 @@ public static partial class TopologyLayerTests
         var transform = GraphNodeDefinition.All.Single(item => item.TypeName == "Transform").Kind;
         NodeParameterSnapshot At(double x, double z) => new("position", "vector3", JsonSerializer.SerializeToElement(new[] { x, 0, z }));
         var system = graph.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind) || TopologyLayer.IsGpuParticleProducer(node.Kind));
-        var draw = graph.Nodes.Single(node => node.Kind == TopologyLayer.DrawKind);
+        var draw = graph.Nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind);
         var place = Node(transform, At(1000, 0));
         var lift = Node(transform, At(0, 500));
         return graph with
@@ -610,8 +592,10 @@ public static partial class TopologyLayerTests
     private static GraphNodeSnapshot Node(string typeId, params NodeParameterSnapshot[] parameters)
     {
         var definition = GraphNodeDefinition.All.Single(item => item.TypeId == Guid.Parse(typeId));
-        return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+        var node = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
             Parameters: parameters.Length == 0 ? null : parameters);
+        // A Ribbon renderer always holds its Render Graph (#155).
+        return RibbonRendererSchema.Is(definition.Kind) ? node with { ChildGraph = RibbonRendererCompiler.DefaultRenderGraph(node) } : node;
     }
 
     private static GraphNodeSnapshot Node(GraphNodeKind kind, params NodeParameterSnapshot[] parameters) =>

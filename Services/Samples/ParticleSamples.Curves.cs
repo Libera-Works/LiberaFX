@@ -119,8 +119,8 @@ public static partial class ParticleSamples
         var topologyGraph = new GraphSnapshot([source, .. ruleGraph.Nodes.Select(node => node with { Y = node.Y + 200 })],
             [new(source.Id, trail, TopologyLayer.DrawPort), .. ruleGraph.Connections]);
         var flow = new Builder();
-        flow.Add(TopologyLayer.DrawKind.Value, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", topology),
-            ("assetPath", "string", TopologyLayer.MigratedRibbonTexture), ("width", "float", width), ("additive", "bool", true));
+        flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", topology),
+            ("assetPath", "string", RibbonRendererSchema.WhiteTexture), ("width", "float", width));
         var ribbon = flow.Graph.Nodes.Single() with { X = 720, Y = 600 };
         var child = withTopology.ChildGraph!;
         var updated = withTopology with

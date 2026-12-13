@@ -406,9 +406,23 @@ public static partial class CpuParticleCompilation
             if (bindings.Length != 0)
                 draws![index]!["generatedTextures"] = JsonSerializer.SerializeToNode(bindings, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         }
-        // Sprites are quads drawn with a material; only version 1 is read (docs/design/format-versions.md).
+        // Only the current version is read (docs/design/format-versions.md). Ribbon renderers are already in
+        // cpuParticles[] (RenderProgramBindings); the particle renderers follow them.
         root["cpuParticleVersion"] = LiberaFx.Models.FormatVersions.CpuParticleRenderConfiguration;
-        root["cpuParticles"] = draws;
+        if (root["cpuParticles"] is System.Text.Json.Nodes.JsonArray ribbons)
+        {
+            foreach (var draw in draws!.AsArray().ToArray())
+            {
+                draws.AsArray().Remove(draw);
+                ribbons.Add(draw);
+            }
+            if (ribbons.Count > 128)
+                throw new InvalidDataException("A render scope supports at most 128 draws." + LimitRegistry.Cite("render-scope-draws"));
+        }
+        else
+        {
+            root["cpuParticles"] = draws;
+        }
         var result=JsonSerializer.SerializeToUtf8Bytes(root);
         if (result.Length>4*1024*1024) throw new InvalidDataException("CPU particle render configuration exceeds 4 MiB." + LimitRegistry.Cite("render-config-size"));
         return result;

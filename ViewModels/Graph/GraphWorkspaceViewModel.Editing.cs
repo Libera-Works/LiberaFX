@@ -635,8 +635,19 @@ public sealed partial class GraphWorkspaceViewModel
         ]);
     }
 
+    /// <summary>
+    /// The GPU Particle flow's + Ribbon: a GPU Ribbon Renderer card in this GPU particle graph. Like the other GPU
+    /// renderers it is not offered by Add Node (RenderGraphSchema.PlacementError); the flow card adds it.
+    /// </summary>
+    public GraphNodeViewModel CreateGpuRibbonRenderer(double x, double y)
+    {
+        if (_graphPath.Count == 0 || !Services.Gpu.GpuParticleEditorService.IsGpu(CurrentOwnerKind() ?? GraphNodeKind.Comment))
+            throw new InvalidOperationException("The GPU Ribbon Renderer belongs directly inside a GPU Particle.");
+        return CreateNodeCore(RibbonRendererSchema.GpuKind, x, y, false, validatePlacement: false);
+    }
+
     private GraphNodeViewModel CreateNodeCore(GraphNodeKind kind, double? x, double? y, bool isPolymorphic,
-        IReadOnlyList<NodeParameterSnapshot>? parameters = null)
+        IReadOnlyList<NodeParameterSnapshot>? parameters = null, GraphSnapshot? childGraph = null, bool validatePlacement = true)
     {
         if ((kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup ||
              CpuParticleSchema.HasChild(kind)) && _graphPath.Count >= MaxGraphDepth)
@@ -644,7 +655,7 @@ public sealed partial class GraphWorkspaceViewModel
             throw new InvalidOperationException("The graph hierarchy has reached its maximum depth.");
         }
 
-        ValidateSpawnPlacement([kind]);
+        if (validatePlacement) ValidateSpawnPlacement([kind]);
         var definition = AvailableNodeDefinitions.FirstOrDefault(item => item.Kind == kind)
             ?? throw new ArgumentException(LocalizationService.Shared.Get("Editor.NodeNotInProject"));
         var family = GraphPolymorphism.TryFamily(kind, out var selectedFamily) ? selectedFamily : null;
@@ -667,7 +678,8 @@ public sealed partial class GraphWorkspaceViewModel
             id: nodeId,
             parameters: GpuParticleEditorService.IsGpu(kind) ? GpuParticleEditorService.InitialParameters(nodeId, kind)
                 : AppendNewRenderer(definition, parameters),
-            isPolymorphic: isPolymorphic);
+            isPolymorphic: isPolymorphic,
+            childGraph: childGraph);
         // #130: new renderer cards go to the end of their Draw Stack section.
         AppendNewRenderers(node);
         ExecuteEdit(new AddGraphNodeCommand(this, node, Nodes.Count));

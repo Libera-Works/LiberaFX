@@ -108,7 +108,7 @@ internal static class Fluid2DAuthoringTests
                     root.GetProperty("fluidPrograms")[0].GetProperty("settings").GetProperty("height").GetInt32() == 40,
                     "Fluid mode must export current resource execution, never dormant particle kernels.");
             }
-            var package = SpawnableGroupPackage.Compile(authored);
+            var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(authored));
             Require(Encoding.UTF8.GetString(package.RootGpuPrograms).Contains("\"fluidPrograms\"", StringComparison.Ordinal),
                 "The whole-effect package must carry the executable fluid scope.");
             Require(ExportRefused(() => GpuParticleEditorService.Export(vm.State, "packets")) &&
@@ -297,16 +297,17 @@ internal static class Fluid2DAuthoringTests
             }
             if (mode is "generated-ribbon")
             {
-                var draw = scope.CreateNode(new("RibbonDraw"));
-                scope.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"));
+                // #155: a Direct Draw's Direct Ribbon Renderer draws the point list; the fluid feeds the card's texture.
+                var direct = scope.CreateDirectRibbonNode([new("assetPath", "string",
+                    JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"))], out var card);
                 var points = scope.CreateNode(new("RibbonPointList"));
                 scope.SetParameter(points, "pointData", JsonSerializer.SerializeToElement(
                     "[{\"position\":[-50,0,0],\"width\":100,\"color\":[1,1,1,1]},{\"position\":[50,0,0],\"width\":100,\"color\":[1,1,1,1]}]"));
-                Require(scope.TryConnectNodes(points, draw, out var error, targetPortId: "points"),
+                Require(scope.TryConnectNodes(points, direct, out var error, targetPortId: RibbonRendererSchema.PointsPin(card)),
                     error ?? "Cannot connect the generated Ribbon point source.");
                 GpuParticleEditorService.Apply(scope, fluid.Id, [new()
                 {
-                    Action = "fluid-consumer-bind", GeneratedConsumer = new(draw.Id, "assetPath", "ColorOutput")
+                    Action = "fluid-consumer-bind", GeneratedConsumer = new(card, "assetPath", "ColorOutput")
                 }], requireValid: true);
             }
             // A Direct Draw Model card whose Engine Material samples the generated texture.
@@ -356,7 +357,7 @@ internal static class Fluid2DAuthoringTests
                     Nodes = [.. snapshot.Nodes, .. generatedMaterial.Nodes],
                     Connections = [.. snapshot.Connections, .. generatedMaterial.Connections]
                 };
-            var compiled = SpawnableGroupPackage.Compile(snapshot);
+            var compiled = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(snapshot));
             if (generatedMaterial is not null)
             {
                 using var render = JsonDocument.Parse(compiled.RootRenderConfiguration);
@@ -388,25 +389,25 @@ internal static class Fluid2DAuthoringTests
             Require(graph.History.Undo() && GpuParticleEditorService.ReadState(graph.GetNode(producer.Id)).Fluid2D!.Forces is null && graph.History.Redo(),
                 "Force nodes must support Undo/Redo.");
             var before = graph.CreateSnapshot();
-            var draw = graph.CreateNode(new("RibbonDraw"));
-            graph.SetParameter(draw, "assetPath", JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"));
+            var directDraw = graph.CreateDirectRibbonNode([new("assetPath", "string",
+                JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"))], out var drawId);
             var drawPoints = graph.CreateNode(new("RibbonPointList"));
-            Require(graph.TryConnectNodes(drawPoints, draw, out _, targetPortId: "points"), "The generated Ribbon needs points.");
-            GpuParticleEditorService.Apply(graph, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(draw.Id, "assetPath") }], requireValid: true);
+            Require(graph.TryConnectNodes(drawPoints, directDraw, out _, targetPortId: RibbonRendererSchema.PointsPin(drawId)), "The generated Ribbon needs points.");
+            GpuParticleEditorService.Apply(graph, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(drawId, "assetPath") }], requireValid: true);
             var snapshot = graph.CreateSnapshot();
-            var package = SpawnableGroupPackage.Compile(snapshot);
+            var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(snapshot));
             using var payload = JsonDocument.Parse(package.RootGpuPrograms);
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
             Require(payload.RootElement.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuExecutablePayload &&
                 payload.RootElement.GetProperty("generatedDrawBindings")[0].GetProperty("outputId").GetString() == "ColorOutput" &&
                 !payload.RootElement.GetProperty("fluidPrograms")[0].GetProperty("automaticPlane").GetBoolean() &&
-                render.RootElement.GetProperty("nodes").EnumerateArray().Single(node => node.GetProperty("nodeId").GetGuid() == draw.Id)
+                render.RootElement.GetProperty("cpuParticles").EnumerateArray().Single(node => node.GetProperty("nodeId").GetGuid() == drawId)
                     .GetProperty("assetPath").GetString() == "builtin:generated-texture",
                 "Ordinary draws must carry explicit generated references and suppress the source renderer.");
             var replacementProducer = Guid.NewGuid();
             var replacementDraw = Guid.NewGuid();
             var source = snapshot.Nodes.Single(node => node.Id == producer.Id);
-            var mapped = GpuParticleEditorService.RemapReferences(source, new Dictionary<Guid, Guid> { [producer.Id] = replacementProducer, [draw.Id] = replacementDraw });
+            var mapped = GpuParticleEditorService.RemapReferences(source, new Dictionary<Guid, Guid> { [producer.Id] = replacementProducer, [drawId] = replacementDraw });
             var mappedState = GpuParticleEditorService.ReadState(source with { Id = replacementProducer, Parameters = mapped });
             Require(mappedState.GeneratedConsumers!.Single().TargetNodeId == replacementDraw, "Cloning a producer and draw must remap the consumer identity.");
             var detached = GpuParticleEditorService.ReadState(source with

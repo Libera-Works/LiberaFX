@@ -13,7 +13,7 @@ namespace LiberaFx.Services.Compilation;
 public static class RenderProgramBindings
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    public static bool IsRenderNode(GraphNodeKind kind) => PreviewDebugDraw.IsDebugNode(kind) || RibbonDrawSchema.IsNode(kind);
+    public static bool IsRenderNode(GraphNodeKind kind) => PreviewDebugDraw.IsDebugNode(kind) || RibbonRendererCompiler.IsNode(kind);
 
     internal static bool HasGpuDrawMatrix(GraphSnapshot graph)
     {
@@ -131,6 +131,8 @@ public static class RenderProgramBindings
             throw new NotSupportedException("Procedural resources require whole-effect package playback with updated SDK adapters.");
         }
         var renderNodes = new List<object>();
+        // #155: Ribbon renderers travel with the other CPU renderers (cpuParticles[], kind "ribbon").
+        var ribbonDraws = new List<object>();
         var gpuDrawTransforms = new List<object>();
         var gpuEmitterTransforms = new List<object>();
         var gpuBurstTriggers = new List<object>();
@@ -199,15 +201,15 @@ public static class RenderProgramBindings
             if (options?.HiddenPreviewNodeIds?.Contains(node.Id) == true) continue;
             var localPath = instanceScopes.GetValueOrDefault(node.Id) ?? Array.Empty<Guid>();
             var instancePath = resourceContext?.GetInstancePath(node.Id, localPath) ?? localPath;
-            // W6-2: a Ribbon Draw of GPU particles travels with the GPU program (GpuProgramDelivery.TopologyDraws).
-            if (RibbonDrawSchema.IsGpuTopology(node)) continue;
-            if (RibbonDrawSchema.IsNode(node.Kind))
+            // W6-2: a Ribbon renderer of GPU particles travels with the GPU program (GpuProgramDelivery.TopologyDraws).
+            if (RibbonRendererCompiler.IsGpuTopology(node)) continue;
+            if (RibbonRendererCompiler.IsNode(node.Kind))
             {
-                if (renderNodes.Count >= 128)
+                if (ribbonDraws.Count >= 128)
                 {
                     throw new InvalidDataException("A render scope supports at most 128 draws." + LimitRegistry.Cite("render-scope-draws"));
                 }
-                renderNodes.Add(RibbonDrawSchema.CreateDraw(node, nodes, connections, resourceContext, instancePath,
+                ribbonDraws.Add(RibbonRendererCompiler.CreateDraw(node, nodes, connections, resourceContext, instancePath,
                     generatedByNode[node.Id].Any(binding => binding.MainTexture), instanceScopes));
                 continue;
             }
@@ -224,6 +226,13 @@ public static class RenderProgramBindings
                     new { type = "render_config", programSequence, nodes = renderNodes }, JsonOptions)
                 : JsonSerializer.SerializeToUtf8Bytes(
                     new { type = "render_config", programSequence, nodes = renderNodes, gpuDrawTransforms }, JsonOptions);
+            if (ribbonDraws.Count != 0)
+            {
+                var document = JsonNode.Parse(bytes)!;
+                document["cpuParticleVersion"] = LiberaFx.Models.FormatVersions.CpuParticleRenderConfiguration;
+                document["cpuParticles"] = JsonSerializer.SerializeToNode(ribbonDraws, JsonOptions);
+                bytes = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
+            }
             if (gpuEmitterTransforms.Count != 0)
             {
                 var document = JsonNode.Parse(bytes)!;
@@ -258,7 +267,7 @@ public static class RenderProgramBindings
             if (generatedTextures.Count != 0)
             {
                 var document = JsonNode.Parse(bytes)!;
-                foreach (var draw in document["nodes"]!.AsArray())
+                foreach (var draw in document["nodes"]!.AsArray().Concat(document["cpuParticles"]?.AsArray() ?? []))
                 {
                     var id = draw!["nodeId"]!.GetValue<Guid>();
                     var bindings = generatedByNode[id].Select(binding => mappedGenerated[(binding.NodeId, binding.Slot, binding.Name, binding.MainTexture)]).ToArray();

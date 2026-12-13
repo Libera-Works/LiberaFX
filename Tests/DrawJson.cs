@@ -14,7 +14,7 @@ internal static class DrawJson
     /// <summary>The root program of a graph with Direct Draws or CPU Particles (they need the package path).</summary>
     public static VfxProgram Program(GraphSnapshot graph)
     {
-        var lowered = CpuParticleCompilation.LowerEmitters(RibbonDrawSchema.BindDrawMatrices(DirectDrawSchema.Lower(graph)));
+        var lowered = CpuParticleCompilation.LowerEmitters(RibbonRendererCompiler.BindDrawMatrices(DirectDrawSchema.Lower(graph)));
         var cpu = CpuParticleCompilation.Lower(lowered, null, null);
         return VfxProgram.CompileForPackage(cpu.Graph, cpu.SignalTypes);
     }
