@@ -570,6 +570,7 @@ internal static class Program
             InitializeIsolatedUi();
             GraphUxTests.Run();
             GraphRerouteTests.Run();
+            LiberaFx.Tests.ViewSmokeTests.VerifyOutlinerView();
             return;
         }
         if (args is ["--graph-reroute"])
@@ -1284,12 +1285,14 @@ internal static class Program
         if (args is ["--window-layout"])
         {
             LiberaFx.Tests.DockLayoutTests.Run();
+            LiberaFx.Tests.ViewSmokeTests.VerifyWindowLayoutViews();
             Console.WriteLine("Window menu, dock reopening, layout topology and preset persistence checks passed.");
             return;
         }
         if (args is ["--graph-type-diagnostics"])
         {
             LiberaFx.Tests.GraphTypeDiagnosticsTests.Run();
+            LiberaFx.Tests.ViewSmokeTests.VerifyProblemsWindow();
             Console.WriteLine("Graph type diagnostics checks passed.");
             return;
         }

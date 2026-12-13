@@ -124,9 +124,9 @@
     {"paths": ["Views/Panels/HistoryView*", "Assets/Translations/History.*.json", "Assets/Translations/Messages.*.json"], "tests": ["--history-archives"], "driven": false, "note": "logic test of the undo history the pane shows"},
     {"paths": ["Views/Panels/NodeCatalogView*"], "tests": ["--standard-modules-ui", "--conversion-registry"]},
     {"paths": ["Views/Panels/NodePropertiesView*"], "tests": ["--spawnable-group", "--standard-modules-ui", "--lifecycle-authoring-ui"]},
-    {"paths": ["Views/Panels/OutlinerView*"], "tests": ["--graph-ux"], "driven": false},
+    {"paths": ["Views/Panels/OutlinerView*"], "tests": ["--graph-ux"]},
     {"paths": ["Views/Panels/PreviewPaneView*", "Views/Windows/PreviewConnectionsWindow*"], "tests": ["--preview-protocol"], "driven": false},
-    {"paths": ["Views/Panels/ProblemsWindow*"], "tests": ["--graph-type-diagnostics"], "driven": false},
+    {"paths": ["Views/Panels/ProblemsWindow*"], "tests": ["--graph-type-diagnostics"]},
     {"paths": ["Views/Panels/RevisionHistoryWindow.cs"], "tests": ["--graph-revision-diff"]},
     {"paths": ["Views/PointSets/**"], "tests": ["--point-set-viewer"]},
     {"paths": ["Views/Sprite/SpriteCellThumbnail.cs"], "tests": ["--sprite-editor"], "driven": false},
@@ -135,7 +135,8 @@
     {"paths": ["Views/Windows/GraphFileComparisonWindow.cs"], "tests": ["--graph-file-comparison"]},
     {"paths": ["Views/Windows/GroupExposedEditorWindow*", "Views/Windows/GroupUpdatesWindow*"], "tests": ["--group-exposed-schema", "--inline-groups-ui"]},
     {"paths": ["Views/Windows/LogWindow*", "Assets/Translations/Logs.*.json"], "tests": ["--runtime-integration"]},
-    {"paths": ["Views/Windows/UpdateWindow*", "Views/Windows/UnsavedChanges*", "Views/Windows/SplashArtwork*", "Views/HandlerFailure.cs", "Views/Windows/ColorEditorWindow*", "Views/Windows/HelpWindow*", "Views/Windows/AboutWindow*", "Views/Windows/StartupSetupWindow*", "Views/Windows/SplashWindow*"], "tests": ["--window-layout", "--settings-fonts"], "driven": false, "note": "only the appearance audit (needs an output folder, not a selected suite) constructs these windows"}
+    {"paths": ["Views/Windows/AboutWindow*", "Views/Windows/StartupSetupWindow*", "Views/Windows/UpdateWindow*"], "tests": ["--window-layout"]},
+    {"paths": ["Views/Windows/UnsavedChanges*", "Views/Windows/SplashArtwork*", "Views/HandlerFailure.cs", "Views/Windows/ColorEditorWindow*", "Views/Windows/HelpWindow*", "Views/Windows/SplashWindow*"], "tests": ["--window-layout", "--settings-fonts"], "driven": false, "note": "only the appearance audit (needs an output folder, not a selected suite) constructs these windows"}
   ],
   "groups": [
     {"id": "core", "title": "Core: graph model, compiler, package and runtime host"},

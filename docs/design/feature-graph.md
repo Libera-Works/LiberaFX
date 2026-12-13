@@ -1366,9 +1366,9 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Views/Panels/HistoryView*`, `Assets/Translations/History.*.json`, `Assets/Translations/Messages.*.json` | `--history-archives` | *no UI test*: logic test of the undo history the pane shows |
 | `Views/Panels/NodeCatalogView*` | `--standard-modules-ui`, `--conversion-registry` |  |
 | `Views/Panels/NodePropertiesView*` | `--spawnable-group`, `--standard-modules-ui`, `--lifecycle-authoring-ui` |  |
-| `Views/Panels/OutlinerView*` | `--graph-ux` | *no UI test* |
+| `Views/Panels/OutlinerView*` | `--graph-ux` |  |
 | `Views/Panels/PreviewPaneView*`, `Views/Windows/PreviewConnectionsWindow*` | `--preview-protocol` | *no UI test* |
-| `Views/Panels/ProblemsWindow*` | `--graph-type-diagnostics` | *no UI test* |
+| `Views/Panels/ProblemsWindow*` | `--graph-type-diagnostics` |  |
 | `Views/Panels/RevisionHistoryWindow.cs` | `--graph-revision-diff` |  |
 | `Views/PointSets/**` | `--point-set-viewer` |  |
 | `Views/Sprite/SpriteCellThumbnail.cs` | `--sprite-editor` | *no UI test* |
@@ -1377,7 +1377,8 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Views/Windows/GraphFileComparisonWindow.cs` | `--graph-file-comparison` |  |
 | `Views/Windows/GroupExposedEditorWindow*`, `Views/Windows/GroupUpdatesWindow*` | `--group-exposed-schema`, `--inline-groups-ui` |  |
 | `Views/Windows/LogWindow*`, `Assets/Translations/Logs.*.json` | `--runtime-integration` |  |
-| `Views/Windows/UpdateWindow*`, `Views/Windows/UnsavedChanges*`, `Views/Windows/SplashArtwork*`, `Views/HandlerFailure.cs`, `Views/Windows/ColorEditorWindow*`, `Views/Windows/HelpWindow*`, `Views/Windows/AboutWindow*`, `Views/Windows/StartupSetupWindow*`, `Views/Windows/SplashWindow*` | `--window-layout`, `--settings-fonts` | *no UI test*: only the appearance audit (needs an output folder, not a selected suite) constructs these windows |
+| `Views/Windows/AboutWindow*`, `Views/Windows/StartupSetupWindow*`, `Views/Windows/UpdateWindow*` | `--window-layout` |  |
+| `Views/Windows/UnsavedChanges*`, `Views/Windows/SplashArtwork*`, `Views/HandlerFailure.cs`, `Views/Windows/ColorEditorWindow*`, `Views/Windows/HelpWindow*`, `Views/Windows/SplashWindow*` | `--window-layout`, `--settings-fonts` | *no UI test*: only the appearance audit (needs an output folder, not a selected suite) constructs these windows |
 
 ## Translation files
 
