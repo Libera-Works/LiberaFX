@@ -83,7 +83,7 @@ int main(int argc, char** argv)
 #endif
     auto count = std::size_t{};
     auto registry = builtinNodes(count);
-    LIBERAFX_CHECK(registry != nullptr && count == 98); // Includes the three real-time clock primitives, the two quality nodes (#109), Point Set Count (#101) and the four noise nodes (#166).
+    LIBERAFX_CHECK(registry != nullptr && count == 101); // Includes the three real-time clock primitives, the two quality nodes (#109), Point Set Count (#101), the four noise nodes (#166) and the three Collide nodes (#167).
     const std::uint8_t expectedPrefix[] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44};
     LIBERAFX_CHECK(std::memcmp(registry[0].typeId, expectedPrefix, sizeof(expectedPrefix)) == 0);
     if (argc >= 2)
@@ -122,6 +122,9 @@ int main(int argc, char** argv)
     for (auto i = std::size_t{}; i < count; ++i)
     {
         if (registry[i].execution != CustomExecution::Parameter) continue;
+        // The fixture is a one-output, four-input record; the Collide nodes (#167, 7-8 inputs, 3 outputs) have their
+        // own tests (liberafx_collide_node_tests, --collide-shapes).
+        if (registry[i].inputCount > 4 || registry[i].outputCount != 1) continue;
         auto bytes = fixture(registry[i]);
         auto binding = CustomNodeBinding{};
         auto program = Program{};
