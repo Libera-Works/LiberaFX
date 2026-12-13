@@ -528,6 +528,9 @@ internal static class EditorInterfaceTests
 
     private static void VerifyCatalogs()
     {
+        if (GraphEditorView.MenuSegments("Game I/O") is not ["Game I/O"] ||
+            GraphEditorView.MenuSegments("Matrices / Transforms") is not ["Matrices", "Transforms"])
+            throw new InvalidOperationException("The add-node menu must nest only at \" / \", keeping names such as Game I/O whole.");
         var catalogs = new Dictionary<string, Dictionary<string, string>>();
         foreach (var language in new[] { "en", "ja" })
         {

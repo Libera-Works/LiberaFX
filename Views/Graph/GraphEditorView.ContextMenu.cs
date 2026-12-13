@@ -37,6 +37,12 @@ public partial class GraphEditorView : UserControl
         try { await PasteAsync(); }
         catch (Exception error) { ReportHandlerFailure(error); }
     }
+    // Only " / " nests a submenu: a bare slash is part of a name such as "Game I/O".
+    internal static string[] MenuSegments(string groupName)
+    {
+        var segments = groupName.Split(" / ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return segments.Length == 0 ? [groupName] : segments;
+    }
     private void PopulateAddNodeMenu(GraphWorkspaceViewModel graph)
     {
         AddNodeMenu.Items.Clear();
@@ -46,8 +52,7 @@ public partial class GraphEditorView : UserControl
         {
             var creatableNodes = group.Nodes.Where(entry => entry.CanCreate).ToArray();
             if (creatableNodes.Length == 0) continue;
-            var segments = group.Name.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (segments.Length == 0) segments = [group.Name];
+            var segments = MenuSegments(group.Name);
             MenuItem? parent = null;
             foreach (var segment in segments)
             {
