@@ -2181,7 +2181,7 @@ This reference covers 375 built-in authoring definitions. Some typed variants ar
 <span id="node-randomfloat"></span>
 #### Random Float
 
-`RandomFloat` — Stateless Seed/SampleIndex sampling between Min and Max; reversed bounds swap. Both identifiers must be integers 0..4294967295, carried on Float pins.
+`RandomFloat` — Stateless Seed/SampleIndex sampling between Min and Max; reversed bounds swap. Both identifiers must be integers 0..4294967295, carried on Float pins. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value.
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`
 - **Outputs:** Value `value`: `Float`
@@ -2195,7 +2195,7 @@ This reference covers 375 built-in authoring definitions. Some typed variants ar
 <span id="node-randominsphere"></span>
 #### Random In Sphere
 
-`RandomInSphere` — Stateless point in the unit ball with volume-weighted cube-root radius. Seed/SampleIndex are unsigned 32-bit integer-valued Floats.
+`RandomInSphere` — Stateless point in the unit ball with volume-weighted cube-root radius. Seed/SampleIndex are unsigned 32-bit integer-valued Floats. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value.
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
 - **Outputs:** Point `value`: `FloatX3`
@@ -2207,7 +2207,7 @@ This reference covers 375 built-in authoring definitions. Some typed variants ar
 <span id="node-randomint"></span>
 #### Random Integer (Float)
 
-`RandomInt` — Integer-valued Float in inclusive Min..Max; reversed bounds swap. Bounds must be signed 32-bit integers. Rejection removes modulo mapping bias. Use Float To Int32 explicitly.
+`RandomInt` — Integer-valued Float in inclusive Min..Max; reversed bounds swap. Bounds must be signed 32-bit integers. Rejection removes modulo mapping bias. Use Float To Int32 explicitly. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value.
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`
 - **Outputs:** Integer (Float) `value`: `Float`
@@ -2221,7 +2221,7 @@ This reference covers 375 built-in authoring definitions. Some typed variants ar
 <span id="node-randomunitsphere"></span>
 #### Random Unit Sphere
 
-`RandomUnitSphere` — Stateless direction on the unit sphere, using equal-area Z/azimuth sampling. Seed/SampleIndex are unsigned 32-bit integer-valued Floats.
+`RandomUnitSphere` — Stateless direction on the unit sphere, using equal-area Z/azimuth sampling. Seed/SampleIndex are unsigned 32-bit integer-valued Floats. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value.
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
 - **Outputs:** Unit Direction `value`: `FloatX3`
@@ -2233,7 +2233,7 @@ This reference covers 375 built-in authoring definitions. Some typed variants ar
 <span id="node-randomvector3"></span>
 #### Random Vector3
 
-`RandomVector3` — Stateless XYZ box sampling with distinct component streams. Reversed Min/Max components swap independently. Seed/SampleIndex are unsigned 32-bit integer-valued Floats.
+`RandomVector3` — Stateless XYZ box sampling with distinct component streams. Reversed Min/Max components swap independently. Seed/SampleIndex are unsigned 32-bit integer-valued Floats. Unconnected, Seed is the particle's in a CPU stage or Render Graph, and a Sample Index of 0 is a number from the node's id, so each particle and each node gets its own value.
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`
 - **Outputs:** Vector `value`: `FloatX3`

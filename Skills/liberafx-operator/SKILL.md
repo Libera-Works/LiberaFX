@@ -348,6 +348,12 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Take parameter IDs, types, enum options and defaults from node definitions.
 - Preserve `sourcePortId` and `targetPortId`. A multi-output node's outputs are
   distinct pins; never approximate them by selecting a component.
+- Random nodes need no seed wiring. In CPU Spawn/Update and CPU Render Graphs
+  an unconnected Seed is the particle's own; a Sample Index left at 0 (Seed
+  unconnected) becomes a stable number from the node id. Do not wire Particle
+  Seed / Particle ID into Random nodes by habit. Type the same non-zero Sample
+  Index on two nodes to share a value per particle (Spawn and Update); connect a
+  constant Seed for one value for all particles.
 - Insert visible conversion nodes when port types differ. Do not assume
   implicit conversions; existing polymorphic scalar broadcast is a specific
   exception.

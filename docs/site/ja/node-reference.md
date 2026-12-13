@@ -2181,7 +2181,7 @@ title: 標準ノード図鑑
 <span id="node-randomfloat"></span>
 #### 浮動小数点乱数
 
-`RandomFloat` — シードとサンプル番号から状態を持たず最小値～最大値を生成します。逆順は交換します。識別子は Float ピン上の整数 0..4294967295 です。
+`RandomFloat` — シードとサンプル番号から状態を持たず最小値～最大値を生成します。逆順は交換します。識別子は Float ピン上の整数 0..4294967295 です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`
 - **出力:** Value `value`: `Float`
@@ -2195,7 +2195,7 @@ title: 標準ノード図鑑
 <span id="node-randominsphere"></span>
 #### 単位球内の乱数
 
-`RandomInSphere` — 半径に立方根を用い、体積を考慮して単位球内の点を生成します。シードと番号は符号なし32ビット整数値の Float です。
+`RandomInSphere` — 半径に立方根を用い、体積を考慮して単位球内の点を生成します。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
 - **出力:** Point `value`: `FloatX3`
@@ -2207,7 +2207,7 @@ title: 標準ノード図鑑
 <span id="node-randomint"></span>
 #### 整数乱数（Float）
 
-`RandomInt` — 両端を含む最小値～最大値の整数を Float で返します。逆順は交換。端点は符号付き32ビット整数。棄却法で剰余写像の偏りを除きます。Int32 へは明示変換してください。
+`RandomInt` — 両端を含む最小値～最大値の整数を Float で返します。逆順は交換。端点は符号付き32ビット整数。棄却法で剰余写像の偏りを除きます。Int32 へは明示変換してください。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`
 - **出力:** Integer (Float) `value`: `Float`
@@ -2221,7 +2221,7 @@ title: 標準ノード図鑑
 <span id="node-randomunitsphere"></span>
 #### 単位球面上の乱数
 
-`RandomUnitSphere` — Zと方位角の等面積標本化で単位球面上の方向を生成します。シードと番号は符号なし32ビット整数値の Float です。
+`RandomUnitSphere` — Zと方位角の等面積標本化で単位球面上の方向を生成します。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`
 - **出力:** Unit Direction `value`: `FloatX3`
@@ -2233,7 +2233,7 @@ title: 標準ノード図鑑
 <span id="node-randomvector3"></span>
 #### 3D ベクトル乱数
 
-`RandomVector3` — XYZごとに異なるストリームで直方体内の値を生成します。逆順の端点は成分ごとに交換。シードと番号は符号なし32ビット整数値の Float です。
+`RandomVector3` — XYZごとに異なるストリームで直方体内の値を生成します。逆順の端点は成分ごとに交換。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`
 - **出力:** Vector `value`: `FloatX3`

@@ -81,6 +81,16 @@ They accept **whole numbers (`0` to `4294967295`) on Float pins**. Fractional, n
 identifiers report an error rather than truncating or wrapping.
 Use **Int32 to Float** explicitly when starting with an Int32 value.
 
+<a id="unconnected-seed"></a>
+**Left unconnected**, the two pins fill themselves in, so a Random node works without wiring:
+
+* **Seed**: in a CPU Particle's **Spawn** and **Update** stages and in a CPU renderer's **Render Graph**, an unconnected Seed is the **particle's Seed**, so every particle gets its own value. The node shows **Particle Seed** in place of the number. Elsewhere (the Effect Graph, Emission, Spawnable Groups, Custom Topology, Point Attributes) the typed Seed is used.
+* **Sample Index**: when Seed is unconnected, a Sample Index left at **0** becomes a number made from the node's own id, so two Random nodes in one graph give unrelated values. The id is saved with the effect, so the value stays the same after saving, loading and on every engine. A typed number other than 0 is used as it is.
+
+A Random node whose **Seed is connected** is used exactly as wired: nothing is filled in. To give two nodes the same value per particle (for example a size picked in Spawn and read again in Update), type the **same non-zero Sample Index** on both. To give every particle one value, connect a constant to Seed.
+
+GPU particles work the same way: their shapes and Render Particle **Seed** come from each particle's own Seed. GPU programs have no Random nodes to wire.
+
 | Node | Other inputs/defaults | Output |
 |---|---|---|
 | Random Float | Min = 0, Max = 1 | Float range sample |
@@ -93,9 +103,9 @@ Reversed bounds are swapped (per component for Vector3), and equal bounds give t
 
 ### Reproducibility and limits
 
-The result depends only on **Seed** and **Sample Index**: there is no hidden random state, so the same inputs always give the same value, whatever the frame or evaluation order. Give each particle its stable ID as Sample Index; time passing alone does not give a new value. Do not connect a fractional Time directly as Sample Index.
+The result depends only on **Seed** and **Sample Index**: there is no hidden random state, so the same inputs always give the same value, whatever the frame or evaluation order. A particle keeps its Seed for its whole life, so an unconnected Random node in Update gives that particle the same value every step; time passing alone does not give a new value. Do not connect a fractional Time directly as Sample Index.
 
-Two Random nodes with the same Seed and Sample Index give related values. Use different Seeds for unrelated properties. Results can differ in the last bits between platforms.
+Two Random nodes with the same Seed and Sample Index give the same value. Leave Sample Index at 0 (or type different numbers) for unrelated properties. Results can differ in the last bits between platforms.
 
 ## Small authoring tasks
 
@@ -105,10 +115,10 @@ Two Random nodes with the same Seed and Sample Index give related values. Use di
   To Euler when the result feeds an Euler input, such as the **Transform**
   node's Rotation. Keep XYZW directly when
   rotating a direction; do not reconstruct low-level quaternion arithmetic.
-- In a CPU Particle's Spawn stage, connect **Particle ID** to Sample Index on
-  Random In Sphere and keep Seed fixed (a constant) to
-  reproduce each particle's starting position. A Random node only computes a
-  value; it does not create particles by itself.
+- In a CPU Particle's Spawn stage, place Random In Sphere, leave Seed and
+  Sample Index unconnected and connect its output to the particle's Position:
+  every particle starts at its own point, the same each time the effect plays.
+  A Random node only computes a value; it does not create particles by itself.
 
 ## Next steps
 

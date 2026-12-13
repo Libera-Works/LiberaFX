@@ -112,7 +112,7 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 * **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **Procedural Model** 上の点。[プロシージャルメッシュから放出する](#emit-from-a-procedural-mesh-point-sets)を参照。
 * **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。Spawn の開始位置には **Sphere / Box / Torus / Cone Location** と **Mesh Shell** を使います。
 
-ランダム値はパーティクルの **シード** とパーティクル ID から決まるので、同じグラフとシードなら再生のたびに同じ結果になります。**Particle ID** と **Seed** を Random ノードにつなぐと、再現できる乱数を自分で作れます。
+パーティクルはそれぞれ、CPU パーティクルの **シード** とパーティクル ID から作った自分の **シード** を持つので、同じグラフとシードなら再生のたびに同じ結果になります。Spawn や Update に置いた Random ノードはつなぐ必要がありません。つながっていない Seed はパーティクルのシードになり、Sample Index もノードごとに決まります（[シード付き乱数](quaternion-random.md#unconnected-seed)）。すべてのパーティクルで同じ値にしたいときは、Seed に定数をつなぎます。
 
 動く Emitter にパーティクルを追従させるには、**CPU パーティクル → Emitter Matrix** に変換をつなぎ、更新ステージで **Follow Emitter** モジュールを使います（**Emitter Input → Delta Matrix** を自分でつないでも構いません）。最初のステップや Emitter Matrix が未接続のときは動きません。
 

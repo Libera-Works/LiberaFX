@@ -111,7 +111,7 @@ Use these nodes in Spawn and Update:
 * **Point Set Sample** and **Read Point Attributes**: points on a **Procedural Model** named in the Attribute Graph. See [Emit from a procedural mesh](#emit-from-a-procedural-mesh-point-sets).
 * **Standard modules**: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, **Radial Velocity** and **Follow Emitter**, used with **Integrate Motion**; **Sphere / Box / Torus / Cone Location** and **Mesh Shell** for start positions in Spawn.
 
-Random values come from the particle's **Seed** and its particle ID, so the same graph and seed give the same result each time it plays. Connect **Particle ID** and **Seed** to the Random nodes to make your own repeatable random values.
+Each particle has its own **Seed**, made from the CPU Particle's **Seed** and the particle's ID, so the same graph and seed give the same result each time it plays. A Random node placed in Spawn or Update needs no wiring: an unconnected Seed is the particle's Seed, and each node gets its own Sample Index (see [seeded random nodes](quaternion-random.md#unconnected-seed)). Connect a constant to Seed when every particle should get the same value.
 
 To make particles follow a moving emitter, connect a transform to **CPU Particle → Emitter Matrix** and use the **Follow Emitter** module in Update (or connect **Emitter Input → Delta Matrix** yourself). On the first step, or with no Emitter Matrix, nothing moves.
 
