@@ -93,6 +93,14 @@ function Enter-EngineLock {
         catch [System.IO.IOException] {
             $holder = Read-EngineLock $path
             if ($holder -and [int]$holder.pid -eq $PID) { $script:Depth[$Name] = 1; return }
+            # A process started under Invoke-WithEngineLock inherits the owner's PID: share its lock
+            # instead of waiting on its own parent. Exit-EngineLock removes only a lock of this PID.
+            if ($holder -and $env:LIBERAFX_ENGINE_LOCK_OWNER -and [int]$holder.pid -eq [int]$env:LIBERAFX_ENGINE_LOCK_OWNER -and
+                (Test-EngineLockHolderAlive $holder)) {
+                $script:Depth[$Name] = 1
+                Write-Host "Engine lock '$Name' is held by parent process $($holder.pid); running under it."
+                return
+            }
             if ($null -ne $holder -and -not (Test-EngineLockHolderAlive $holder)) {
                 Write-Host "Engine lock '$Name': removing a stale lock of process $($holder.pid) ($($holder.purpose))."
                 Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -119,8 +127,10 @@ function Exit-EngineLock {
     if ($script:Depth[$Name] -gt 0) { return }
     $path = Get-EngineLockPath $Name
     $holder = Read-EngineLock $path
-    if ($holder -and [int]$holder.pid -eq $PID) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
-    Write-Host "Engine lock '$Name' released."
+    if ($holder -and [int]$holder.pid -eq $PID) {
+        Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        Write-Host "Engine lock '$Name' released."
+    }
 }
 
 Export-ModuleMember -Function Enter-EngineLock, Exit-EngineLock, Get-EngineLock, Get-EngineLockDirectory
