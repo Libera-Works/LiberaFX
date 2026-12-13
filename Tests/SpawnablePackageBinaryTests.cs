@@ -461,6 +461,18 @@ internal static class SpawnablePackageBinaryTests
         return SpawnableGroupPackage.Compile(graph.CreateSnapshot());
     }
 
+    // Every renderer card in the graph (child graphs included) gets this Fixed box centre.
+    private static GraphSnapshot WithRendererBoundsCenter(GraphSnapshot graph, double[] center)
+    {
+        var value = new NodeParameterSnapshot(RendererBounds.CenterParameterId, "vector3", JsonSerializer.SerializeToElement(center));
+        return graph with
+        {
+            Nodes = graph.Nodes.Select(node => GraphNodeDefinition.Find(node.Kind) is { RendererCards.Count: > 0 }
+                ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != value.Id), value] }
+                : node.ChildGraph is { } child ? node with { ChildGraph = WithRendererBoundsCenter(child, center) } : node).ToArray()
+        };
+    }
+
     private static (SpawnableGroupPackage Package, byte[] Identities) CreateGpuSpawnableFixture(
         bool includeDrawMatrix = false)
     {
@@ -482,7 +494,10 @@ internal static class SpawnablePackageBinaryTests
                 "The Godot GPU fixture could not connect its child Draw Matrix.");
         }
         graph.NavigateToGraph(0);
-        var package = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
+        // The Fixed box is in the scope owner's space, not the Draw Matrix's (bounds.md §1): the moved particles need
+        // a box around x = 250, or the engine culls them.
+        var snapshot = includeDrawMatrix ? WithRendererBoundsCenter(graph.CreateSnapshot(), [250d, 0, 0]) : graph.CreateSnapshot();
+        var package = SpawnableGroupPackage.Compile(snapshot);
         Require(package.OnStartNodeId == onStart.Id && package.RootGpuContainers.Count == 0 &&
             package.Templates.Single().GpuContainers.Select(node => node.Id).SequenceEqual([gpu.Id]),
             "GPU Spawnable fixture must start one finite GPU template and keep root GPU empty.");
