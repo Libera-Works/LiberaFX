@@ -277,6 +277,13 @@ active document as undoable edits and leaves existing nodes alone.
   Strength, Frequency, Flow Speed, Octaves and Seed. The **Noise** node group
   (Gradient Noise, Fbm, Turbulence, Curl Noise) gives the same values as the
   GPU program's noise; Curl Noise has a typical length of about 0.5.
+  To bounce particles without a Field (#167) add **Collide Plane**, **Collide
+  Sphere** or **Collide Box** in CPU Update after Integrate Motion (Position and
+  Velocity in and out; Radius, Bounce, Friction; Inside 1 keeps particles in a
+  sphere or box); **Hit** (0/1) can kill (Life × (1 − Hit)), be counted, or fire
+  Compare → Emit Event for Event Points. GPU programs use
+  `collideShape("plane|sphere|box[ inside]:position|velocity|hit", p, v,
+  float3(radius, bounce, friction), center, size)`, the same results.
 
 Read the result afterwards and explain what was added in terms of the concepts
 above.

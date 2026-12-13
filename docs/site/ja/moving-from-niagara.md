@@ -70,7 +70,7 @@ title: Niagara から移る
 | Sprite Rotation Rate / Mesh Rotation | ↔ 別のやり方 | Update で **Rotation**（ロール、ラジアン）か **Orientation**（クォータニオン）を書く。クォータニオンの補助ノードは #156。 |
 | Limit velocity | ↔ 別のやり方 | **LengthVector3**・**最小値**・**NormalizeVector3** で作る。モジュールはまだない（#170）。 |
 | Kill Particles in Volume | ↔ 別のやり方 | Update で **数値比較**（または **ステップ**）と **線形補間** を使い Life を今の Age（または 0）にする。消す範囲のモジュールはまだない（#170）。 |
-| Collision | ✗ なし | Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。 |
+| Collision | ✓ あり | CPU の Update で **平面に衝突**・**球に衝突**・**箱に衝突**（Field なし）、GPU の Update で **Collide Shape**。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。 |
 | Sub UV Animation | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
 | Dynamic Material Parameters / custom attributes | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU は 64 スロット、GPU は名前つき）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
 | Simulation stages, Grid 2D / 3D | ✗ なし | Effect Graph だけではできない。グリッドのシミュレーションは [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md) と World Field（「その先」参照）。 |
@@ -110,7 +110,7 @@ title: Niagara から移る
 
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
-* Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。
+* CPU パーティクルはまだシーンの深度と衝突できない（#167）。平面・球・箱は Field なしで、シーンの深度は GPU パーティクルの Scene Depth の Field で。
 * パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。
 * デカールのレンダラーはまだない（#171）。
 * 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。

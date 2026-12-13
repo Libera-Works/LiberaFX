@@ -49,6 +49,7 @@ flowchart LR
     morph_colors["Morph Colours"]
     constraints["Particle Constraints"]
     scalability["Scalability and Quality"]
+    collide_shapes["Collision without a Field"]
   end
   subgraph fields_group ["Fields and fluids"]
     world_field["World Field"]
@@ -174,6 +175,8 @@ flowchart LR
   point_sets --> shader_sdk
   event_points --> point_sets
   event_points --> cpu_particles
+  collide_shapes --> cpu_particles
+  collide_shapes --> event_points
   splines_curves --> point_sets
   topology --> runtime_host
   topology --> cpu_particles
@@ -556,7 +559,7 @@ Built-in sample effects and templates authored in code and shipped as .lfxproj s
 CPU particle emitters, update stages, custom attributes, modules and the native batch simulator.
 
 - Depends on: `runtime-host`, `builtin-nodes`, `world-field`, `point-sets`
-- Used by: `camera-weather`, `constraints`, `event-points`, `limits-and-costs`, `metaball`, `model-renderers`, `particle-goal`, `past-assets`, `render-targets`, `ribbon`, `samples`, `scalability`, `sprite-material`, `topology`
+- Used by: `camera-weather`, `collide-shapes`, `constraints`, `event-points`, `limits-and-costs`, `metaball`, `model-renderers`, `particle-goal`, `past-assets`, `render-targets`, `ribbon`, `samples`, `scalability`, `sprite-material`, `topology`
 - Files: `Models/Graph/CpuParticleNodeCatalog.cs`, `Models/Graph/CpuParticleSchema.cs`, `Models/Graph/ParticleEmission.cs`, `Services/Compilation/CpuParticleCompilation.cs`, `Services/Compilation/CpuParticleCompilation.Draws.cs`, `Services/Compilation/CpuParticleCompilation.AttributeStages.cs`, `Services/Compilation/CpuParticleCompilation.RenderAttributes.cs`, `Services/Compilation/ParticleEmissionLowering.cs`, `Services/Compilation/EmitterContextLowering.cs`, `Services/Assets/CpuParticleModuleLibrary.cs`, `Services/Assets/StandardGroupAssetLibrary.cs`, `Assets/Modules/**`, `Runtime/Core/CpuParticles/CpuParticles.cmake`, `Runtime/Core/CpuParticles/LbCpuParticleBatch.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleBatchKernels.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleBatchPlan.h`, `Runtime/Core/CpuParticles/LbCpuParticleSlots.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleNodes.cpp`, `Runtime/Core/CpuParticles/LbCpuParticlePackage.cpp`, `Runtime/Core/CpuParticles/LbCpuParticles.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleSimulation.cpp`, `Runtime/Core/CpuParticles/LbCpuParticlesInternal.h`, `Runtime/include/liberafx/LbCpuParticles.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleBatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleBatchKernels.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleSlots.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleNodes.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticlePackage.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticles.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleSimulation.cpp`, `ViewModels/Graph/GraphWorkspaceViewModel.CpuFlow.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Emission.cs`, `Views/Graph/CpuParticleFlowView*`, `Runtime/Integrations/Godot/src/Render/LiberaFxGodotCpuParticles.cpp`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxCpuParticleRenderInstance.cs`, `Tests/CpuParticleCompilationTests.cs`, `Tests/CpuParticleFlowTests.cs`, `Tests/EmissionGraphTests.cs`, `Tests/ParticleDynamicRateTests.cs`, `Tests/StandardModuleTests.cs`, `Tests/StandardModuleInterfaceTests.cs`, `Tests/ParticleBenchmarkFixtures.cs`, `Tests/EngineComparisonFixtures.cs`, `Runtime/tests/CpuParticleTests.cpp`, `Runtime/tests/CpuParticleBatchTests.cpp`, `Runtime/Integrations/Godot/Tests/cpu_render_submission_smoke.gd`, `Runtime/Integrations/Godot/Tests/sort_order_spike_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaSortOrderVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaSortOrderVerification.shader`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSortOrderSpikeTests.cpp`, `Assets/Nodes/CpuParticleDelta*.json`, `Assets/Nodes/CpuParticleEmitter*.json`, `Assets/Nodes/CpuParticleOutput*.json`, `Assets/Nodes/CpuParticleRead*.json`, `Assets/Nodes/Emitter*.json`, `Assets/Nodes/CpuParticle.json`, `Assets/Nodes/CpuParticleAge.json`, `Assets/Nodes/CpuParticleAttributesInput.json`, `Assets/Nodes/CpuParticleAttributesOutput.json`, `Assets/Nodes/CpuParticleBurst.json`, `Assets/Nodes/CpuParticleColor.json`, `Assets/Nodes/CpuParticleCustomRead.json`, `Assets/Nodes/CpuParticleCustomWrite.json`, `Assets/Nodes/CpuParticleId.json`, `Assets/Nodes/CpuParticleInputBool.json`, `Assets/Nodes/CpuParticleInputFloat.json`, `Assets/Nodes/CpuParticleInputSignal.json`, `Assets/Nodes/CpuParticleInputVector3.json`, `Assets/Nodes/CpuParticleInputVector4.json`, `Assets/Nodes/CpuParticleIntegrateMotion.json`, `Assets/Nodes/CpuParticleLife.json`, `Assets/Nodes/CpuParticleLocationRuntimeRead.json`, `Assets/Nodes/CpuParticleLocationRuntimeWrite.json`, `Assets/Nodes/CpuParticleMove.json`, `Assets/Nodes/CpuParticlePosition.json`, `Assets/Nodes/CpuParticleSeed.json`, `Assets/Nodes/CpuParticleSetAge.json`, `Assets/Nodes/CpuParticleSetColor.json`, `Assets/Nodes/CpuParticleSetLife.json`, `Assets/Nodes/CpuParticleSetPosition.json`, `Assets/Nodes/CpuParticleSetSize.json`, `Assets/Nodes/CpuParticleSetVelocity.json`, `Assets/Nodes/CpuParticleSize.json`, `Assets/Nodes/CpuParticleSpawn.json`, `Assets/Nodes/CpuParticleStageEvent.json`, `Assets/Nodes/CpuParticleStepDelta.json`, `Assets/Nodes/CpuParticleUpdate.json`, `Assets/Nodes/CpuParticleVelocity.json`, `Assets/Nodes/EmissionBurst.json`, `Assets/Nodes/EmissionStart.json`, `Assets/Nodes/LifeTime.json`, `Assets/Nodes/ParticleEmission.json`
 - Translations: `CpuParticles.*`, `Emission.*`
 
@@ -649,6 +652,20 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 | Logic | .NET | `--scalability` (smoke), `--authored-quality` |
 | Engine | Unreal | `Libera.Runtime.Quality.AuthoredComponent`, `Libera.Runtime.Quality.GameThreadSnapshot` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch` (smoke) |
+
+#### Collision without a Field (`collide-shapes`)
+
+Collide Plane / Sphere / Box CPU nodes and the GPU Collide Shape (lowered to existing math): push-out, bounce, friction, inside containers, Hit for Emit Event (#167).
+
+- Depends on: `cpu-particles`, `event-points`
+- Used by: nothing
+- Files: `Runtime/Core/Collision/LbCollideNodes.cpp`, `Runtime/Core/Collision/LbCollideNodes.h`, `Runtime/tests/CollideNodeTests.cpp`, `Gpu/LiberaGpu.Core/GpuCollideLowering.cs`, `Gpu/LiberaGpu.Core.Tests/CollideShapeTests.cs`, `Assets/Nodes/CollidePlane.json`, `Assets/Nodes/CollideSphere.json`, `Assets/Nodes/CollideBox.json`, `Assets/Translations/Collide.en.json`, `Assets/Translations/Collide.ja.json`, `Services/Samples/ParticleSamples.Collide.cs`, `Assets/Samples/CpuCollideSparks.lfxproj`, `Assets/Samples/CpuCollideRain.lfxproj`, `Assets/Samples/GpuCollideDebris.lfxproj`, `Tests/CollideShapeTests.cs`, `docs/design/collide-shapes.md`
+- Translations: `Collide.*`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--collide-shapes` (smoke) |
+| Native | ctest | `liberafx_collide_node_tests` |
 
 ### Fields and fluids
 
@@ -840,7 +857,7 @@ Point Sets from meshes, skeletal meshes, particles and procedural shapes, point 
 One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set, Spawn Index, Point Set Count 'Events so far' for K particles per event, the 4096-a-frame cap.
 
 - Depends on: `point-sets`, `cpu-particles`
-- Used by: nothing
+- Used by: `collide-shapes`
 - Files: `Assets/Nodes/PointSetEvents.json`, `Assets/Nodes/CpuParticleEmitEvent.json`, `Assets/Nodes/CpuParticleSpawnIndex.json`, `Services/Samples/ParticleSamples.EventPoints.cs`, `Assets/Samples/CpuEventFireworks.lfxproj`, `Assets/Samples/CpuEventRainSplash.lfxproj`, `Tests/PointSetCompilationTests.EventPoints.cs`, `docs/design/event-points.md`
 
 | Layer | Kind | Tests |
@@ -1406,6 +1423,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Camera` | `camera-weather` |
 | `Chat` | `chat` |
 | `ChatReferences` | `chat` |
+| `Collide` | `collide-shapes` |
 | `Comments` | `graph-editor` |
 | `Connections` | `live-preview` |
 | `Constraint` | `constraints` |

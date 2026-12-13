@@ -76,7 +76,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Rotation over Lifetime / by Speed | ↔ Different way | Write **Rotation** (roll, radians) or **Orientation** (quaternion) in Update; quaternion helpers are coming (#156). |
 | External Forces | ✗ Missing | Not in the Effect Graph alone; wind and force zones across effects are [World Fields](fields.md) (see Beyond). |
 | Noise | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
-| Collision (Planes, World) | ✗ Missing | No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond). |
+| Collision (Planes, World) | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
 | Triggers | ↔ Different way | Set Life to the current Age (or 0) with **Compare** (or **Step**) and **Linear interpolation** in Update; no kill-volume module yet (#170). |
 | Sub Emitters (Birth, Collision, Death) | ✗ Missing | Per particle: not yet (#152). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
 | Texture Sheet Animation | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
@@ -101,7 +101,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
-* No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond).
+* CPU particles cannot collide with the scene depth yet (#167). Planes, spheres and boxes need no Field; GPU particles collide with the scene depth through a Scene Depth Field.
 * Not in the Effect Graph alone; wind and force zones across effects are [World Fields](fields.md) (see Beyond).
 * No light renderer yet (#150).
 * No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it.

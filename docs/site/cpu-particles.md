@@ -171,6 +171,22 @@ A **World Field** node in Spawn or Update reads a field from the file's World Fi
 
 Other effects see this particle's particles only when **Write to World Field** is on in the CPU Particle's Inspector (off by default). It then publishes them, with the effect's and its own tags, to the World Field graphs that collect Libera particles.
 
+<a id="collide-with-planes-spheres-and-boxes"></a>
+## Collide with planes, spheres and boxes
+
+Place **Collide Plane**, **Collide Sphere** or **Collide Box** in Update to bounce particles without a Field: a ground, a wall, a ball or a crate. Wire the particle's position **after it moved** (for example the Position of **Integrate Motion**) and its Velocity, then wire the node's **Position** and **Velocity** outputs to Particle Stage Output. Chain several nodes for several shapes. Try the `CpuCollideSparks` and `CpuCollideRain` samples.
+
+* **Radius**: the particle's radius in metres; the particle stops that far from the surface.
+* **Bounce** (0 to 1): how much of the speed into the surface comes back. 0 stops it there, 1 bounces without loss.
+* **Friction** (0 to 1): how much of the sliding speed is lost on each contact. Bounce 0 with Friction 1 stops the particle where it lands.
+* **Plane**: **Point** and **Normal**; the side the normal points to is free. **Sphere** and **Box**: **Center** and **Sphere Radius** or **Half Size** (axis-aligned, in the particle's space). **Inside** 1 keeps particles inside the sphere or box instead (a room or a jar).
+* **Hit** is 1 in a step where the particle touches the shape, else 0:
+  * kill on hit: multiply Life by 1 − Hit, or use **Set Life** after a **Compare**;
+  * count hits: add Hit to a custom attribute (**Particle Custom Attribute** → Add → **Set Particle Custom Attribute**);
+  * spawn from hits: **Compare** (Hit > 0.5) → **Emit Event**, then read the hits with [Event Points](point-sets.md#event-points), as `CpuCollideRain` does for its splashes.
+
+Collision is tested once per step at the moved position. A shape thinner than the distance a particle travels in one step (speed ÷ frame rate) can be passed through; make floors and roofs thicker than that. A particle whose centre got inside a solid box leaves through the nearest face. GPU particles use **Collide Shape**, which gives the same results; see [GPU Particles](gpu-particles.md#bounce-off-planes-spheres-and-boxes).
+
 ## Send particles to a goal
 
 Each particle can remember a **Target**, a **Target Color** and its **Home** (the advanced pins of Particle Stage Output and Input). **Spring** pulls it back toward one of them and **Arrive** makes it land on the target at a set time. See [Particle Goals](particle-goals.md).
@@ -211,7 +227,7 @@ See [Animate particle textures](sprite-animation.md) for the full steps. The bui
 
 * CPU Particles work at the root, in Graph Groups and in Spawnable Groups. A particle stage cannot contain another particle, a Draw node or lifetime nodes such as Delay or Life Time.
 * Signals from the parent graph reach all particles; they cannot target one particle.
-* CPU particles cannot collide with the scene (Scene Depth is read by GPU particles only).
+* CPU particles cannot collide with the scene depth yet (Scene Depth is read by GPU particles only, #167). Planes, spheres and boxes need no Field: see [Collide with planes, spheres and boxes](#collide-with-planes-spheres-and-boxes).
 * **Particle capacity** and the queue sizes are fixed. Too many particles or messages stop the effect with an error instead of silently dropping them. Raise the capacity and play again.
 * Memory follows the particles that are alive, not the capacity: a playing effect takes more as it emits more, in steps of 64 particles, up to its capacity. It keeps that memory until it stops, so a steady effect allocates nothing. A [prepared playback](engine-integration.md#prepared-playback) holds the full capacity from the start instead.
 * An effect cannot be played backwards. To go back in time, restart it.

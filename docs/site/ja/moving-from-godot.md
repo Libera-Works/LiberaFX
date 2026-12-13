@@ -66,7 +66,7 @@ title: Godot のパーティクルから移る
 | Hue Variation | ↔ 別のやり方 | 色相のばらつき：Spawn で **浮動小数点乱数** を色の **LerpVector4** へ。 |
 | Animation (Anim Speed, Offset) | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
 | Turbulence | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカール ノイズ）、または Update の **カール ノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
-| Collision + GPUParticlesCollision nodes | ✗ なし | Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。 |
+| Collision + GPUParticlesCollision nodes | ✓ あり | CPU の Update で **平面に衝突**・**球に衝突**・**箱に衝突**（Field なし）、GPU の Update で **Collide Shape**。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。 |
 | GPUParticlesAttractor (sphere, box) | ↔ 別のやり方 | GPU：**Spring / Arrive**（[Goal](particle-goals.md)）。CPU：向き × 強さを加速度に作る。モジュールはまだない（#170）。 |
 | GPUParticlesAttractor (vector field) | ✗ なし | Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。 |
 | Custom process shader / custom data | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU は 64 スロット、GPU は名前つき）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
@@ -90,7 +90,7 @@ title: Godot のパーティクルから移る
 
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
-* Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。
+* CPU パーティクルはまだシーンの深度と衝突できない（#167）。平面・球・箱は Field なしで、シーンの深度は GPU パーティクルの Scene Depth の Field で。
 * デカールのレンダラーはまだない（#171）。
 * 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。
 * ライトのレンダラーはまだない（#150）。

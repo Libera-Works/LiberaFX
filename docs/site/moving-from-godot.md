@@ -66,7 +66,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Hue Variation | ↔ Different way | Random hue: **Random Float** into a colour **LerpVector4** in Spawn. |
 | Animation (Anim Speed, Offset) | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Turbulence | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
-| Collision + GPUParticlesCollision nodes | ✗ Missing | No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond). |
+| Collision + GPUParticlesCollision nodes | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
 | GPUParticlesAttractor (sphere, box) | ↔ Different way | GPU: **Spring / Arrive** ([Particle Goals](particle-goals.md)). CPU: build direction × strength into the acceleration; no module yet (#170). |
 | GPUParticlesAttractor (vector field) | ✗ Missing | Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond). |
 | Custom process shader / custom data | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
@@ -90,7 +90,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
-* No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond).
+* CPU particles cannot collide with the scene depth yet (#167). Planes, spheres and boxes need no Field; GPU particles collide with the scene depth through a Scene Depth Field.
 * No decal renderer yet (#171).
 * Fixed Step does not cover GPU particles and fluids yet, and drawing is not interpolated between steps (#147).
 * No light renderer yet (#150).

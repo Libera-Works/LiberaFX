@@ -73,8 +73,8 @@ title: Unity VFX Graph から移る
 | Set Size / Color by Speed | ↔ 別のやり方 | Update で Velocity の **LengthVector3** を変換して Size や Color へ。 |
 | Angular velocity / Orient | ↔ 別のやり方 | Update で **Rotation**（ロール、ラジアン）か **Orientation**（クォータニオン）を書く。クォータニオンの補助ノードは #156。 |
 | Kill (AABox, Sphere) | ↔ 別のやり方 | Update で **数値比較**（または **ステップ**）と **線形補間** を使い Life を今の Age（または 0）にする。消す範囲のモジュールはまだない（#170）。 |
-| Collide with Plane / Sphere / AABox | ✗ なし | Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。 |
-| Collide with Depth Buffer / SDF | ✗ なし | Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。 |
+| Collide with Plane / Sphere / AABox | ✓ あり | CPU の Update で **平面に衝突**・**球に衝突**・**箱に衝突**（Field なし）、GPU の Update で **Collide Shape**。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。 |
+| Collide with Depth Buffer / SDF | ↔ 別のやり方 | GPU パーティクル：Scene Depth の Field（カメラに映る物）か SDF の Field に **Collide**。CPU パーティクルはまだシーンの深度を読めない（#167）。平面・球・箱なら Field はいらない。 |
 | Flipbook Player | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
 | Custom attributes | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU は 64 スロット、GPU は名前つき）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
 | Custom HLSL block | ✓ あり | [.lsl シェーダー](shader-language.md) を書く。全エンジン向けに変換される。 |
@@ -111,7 +111,7 @@ title: Unity VFX Graph から移る
 
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
-* Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。
+* CPU パーティクルはまだシーンの深度と衝突できない（#167）。平面・球・箱は Field なしで、シーンの深度は GPU パーティクルの Scene Depth の Field で。
 * デカールのレンダラーはまだない（#171）。
 * Effect Graph だけではできない。Scene Depth の Field でカメラに映る面の位置が取れる（「その先」参照）。
 * 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。

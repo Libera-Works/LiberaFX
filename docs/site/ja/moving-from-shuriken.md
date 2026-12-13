@@ -76,7 +76,7 @@ title: Unity の Particle System（Shuriken）から移る
 | Rotation over Lifetime / by Speed | ↔ 別のやり方 | Update で **Rotation**（ロール、ラジアン）か **Orientation**（クォータニオン）を書く。クォータニオンの補助ノードは #156。 |
 | External Forces | ✗ なし | Effect Graph だけではできない。エフェクトをまたぐ風や力の範囲は [World Field](fields.md)（「その先」参照）。 |
 | Noise | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカール ノイズ）、または Update の **カール ノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
-| Collision (Planes, World) | ✗ なし | Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。 |
+| Collision (Planes, World) | ✓ あり | CPU の Update で **平面に衝突**・**球に衝突**・**箱に衝突**（Field なし）、GPU の Update で **Collide Shape**。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。 |
 | Triggers | ↔ 別のやり方 | Update で **数値比較**（または **ステップ**）と **線形補間** を使い Life を今の Age（または 0）にする。消す範囲のモジュールはまだない（#170）。 |
 | Sub Emitters (Birth, Collision, Death) | ✗ なし | パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
 | Texture Sheet Animation | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
@@ -101,7 +101,7 @@ title: Unity の Particle System（Shuriken）から移る
 
 Effect Graph だけではまだ作れないものと、その課題です。近いものを作る方法は表の右の列にあります。
 
-* Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。
+* CPU パーティクルはまだシーンの深度と衝突できない（#167）。平面・球・箱は Field なしで、シーンの深度は GPU パーティクルの Scene Depth の Field で。
 * Effect Graph だけではできない。エフェクトをまたぐ風や力の範囲は [World Field](fields.md)（「その先」参照）。
 * ライトのレンダラーはまだない（#150）。
 * 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。

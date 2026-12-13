@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 382 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 385 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -59,6 +59,7 @@ This reference covers 382 built-in authoring definitions. Some typed variants ar
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
 - [Other definitions](#category-other)
+  - [Collision (3)](#family-group-collision)
   - [Custom Topology (3)](#family-group-custom-topology)
   - [Field (13)](#family-group-field)
   - [Flow (3)](#family-group-flow)
@@ -3769,6 +3770,62 @@ This reference covers 382 built-in authoring definitions. Some typed variants ar
 
 <span id="category-other"></span>
 ## Other definitions
+
+<span id="family-group-collision"></span>
+### Collision
+
+<span id="node-collidebox"></span>
+#### Collide Box
+
+`CollideBox` — Bounces a particle off an axis-aligned box (Center, Half Size, in the particle's space) without a Field, or keeps it inside the box when Inside is 1. A particle whose centre got inside a solid box leaves through the nearest face. Radius, Bounce, Friction and the outputs are as on Collide Plane. The same as the GPU Collide Shape.
+
+- **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Center `center`: `FloatX3`, Half Size (m) `halfSize`: `FloatX3`, Inside (0 or 1) `inside`: `Float`
+- **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
+- **Usable in:** CPU stage
+- **Settings and defaults:**
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Velocity `velocity` (`vector3`): `[0, 0, 0]`
+  - Radius (m) `radius` (`float`): `0.05`
+  - Bounce (0-1) `bounce` (`float`): `0.5`
+  - Friction (0-1) `friction` (`float`): `0.1`
+  - Center `center` (`vector3`): `[0, 0, 0]`
+  - Half Size (m) `halfSize` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Inside (0 or 1) `inside` (`float`): `0`
+
+<span id="node-collideplane"></span>
+#### Collide Plane
+
+`CollidePlane` — Bounces a particle off an endless plane (a ground or a wall) without a Field. Wire the particle's Position after it moved and its Velocity; the plane is Point and Normal (the side Normal points to is free). Radius is the particle's radius in metres, Bounce how much of the speed into the surface comes back (0 stops, 1 keeps it), Friction how much of the sliding speed is lost (0 to 1). Gives the Position pushed out of the plane, the Velocity after the bounce and Hit (1 when touching this step, else 0). Kill on hit: multiply Life by 1 - Hit. Count hits: add Hit to a custom attribute. Spawn from hits: Hit → Emit Event with Event Points. The same as the GPU Collide Shape.
+
+- **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Point `point`: `FloatX3`, Normal `normal`: `FloatX3`
+- **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
+- **Usable in:** CPU stage
+- **Settings and defaults:**
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Velocity `velocity` (`vector3`): `[0, 0, 0]`
+  - Radius (m) `radius` (`float`): `0.05`
+  - Bounce (0-1) `bounce` (`float`): `0.5`
+  - Friction (0-1) `friction` (`float`): `0.1`
+  - Point `point` (`vector3`): `[0, 0, 0]`
+  - Normal `normal` (`vector3`): `[0, 1, 0]`
+
+<span id="node-collidesphere"></span>
+#### Collide Sphere
+
+`CollideSphere` — Bounces a particle off a ball (Center, Sphere Radius) without a Field, or keeps it inside the ball when Inside is 1. Radius, Bounce, Friction and the outputs are as on Collide Plane. The same as the GPU Collide Shape.
+
+- **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Center `center`: `FloatX3`, Sphere Radius (m) `sphereRadius`: `Float`, Inside (0 or 1) `inside`: `Float`
+- **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
+- **Usable in:** CPU stage
+- **Settings and defaults:**
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Velocity `velocity` (`vector3`): `[0, 0, 0]`
+  - Radius (m) `radius` (`float`): `0.05`
+  - Bounce (0-1) `bounce` (`float`): `0.5`
+  - Friction (0-1) `friction` (`float`): `0.1`
+  - Center `center` (`vector3`): `[0, 0, 0]`
+  - Sphere Radius (m) `sphereRadius` (`float`): `1.0`
+  - Inside (0 or 1) `inside` (`float`): `0`
 
 <span id="family-group-custom-topology"></span>
 ### Custom Topology

@@ -70,7 +70,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Sprite Rotation Rate / Mesh Rotation | ↔ Different way | Write **Rotation** (roll, radians) or **Orientation** (quaternion) in Update; quaternion helpers are coming (#156). |
 | Limit velocity | ↔ Different way | Build it with **LengthVector3**, **Minimum** and **NormalizeVector3**; no module yet (#170). |
 | Kill Particles in Volume | ↔ Different way | Set Life to the current Age (or 0) with **Compare** (or **Step**) and **Linear interpolation** in Update; no kill-volume module yet (#170). |
-| Collision | ✗ Missing | No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond). |
+| Collision | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
 | Sub UV Animation | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Dynamic Material Parameters / custom attributes | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
 | Simulation stages, Grid 2D / 3D | ✗ Missing | Not in the Effect Graph alone; [Fluid 2D](fluid-2d.md) / [Fluid 3D](fluid-3d.md) and World Fields cover grid simulations (see Beyond). |
@@ -110,7 +110,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
-* No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond).
+* CPU particles cannot collide with the scene depth yet (#167). Planes, spheres and boxes need no Field; GPU particles collide with the scene depth through a Scene Depth Field.
 * No per-particle scene objects; call game code with Game I/O script actions.
 * No decal renderer yet (#171).
 * Fixed Step does not cover GPU particles and fluids yet, and drawing is not interpolated between steps (#147).

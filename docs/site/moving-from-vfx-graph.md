@@ -73,8 +73,8 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Set Size / Color by Speed | ↔ Different way | **LengthVector3** of Velocity, remapped, into Size or Color in Update. |
 | Angular velocity / Orient | ↔ Different way | Write **Rotation** (roll, radians) or **Orientation** (quaternion) in Update; quaternion helpers are coming (#156). |
 | Kill (AABox, Sphere) | ↔ Different way | Set Life to the current Age (or 0) with **Compare** (or **Step**) and **Linear interpolation** in Update; no kill-volume module yet (#170). |
-| Collide with Plane / Sphere / AABox | ✗ Missing | No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond). |
-| Collide with Depth Buffer / SDF | ✗ Missing | No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond). |
+| Collide with Plane / Sphere / AABox | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
+| Collide with Depth Buffer / SDF | ↔ Different way | GPU particles: **Collide** with a Scene Depth Field (what the camera sees) or an SDF Field. CPU particles cannot read the scene depth yet (#167). Plane / sphere / box shapes need no Field. |
 | Flipbook Player | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Custom attributes | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
 | Custom HLSL block | ✓ Same idea | Write [.lsl shaders](shader-language.md); they compile to every engine. |
@@ -111,7 +111,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 
 What the Effect Graph alone cannot do yet, with the issue that tracks it. The right-hand column of the tables shows the closest way today.
 
-* No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond).
+* CPU particles cannot collide with the scene depth yet (#167). Planes, spheres and boxes need no Field; GPU particles collide with the scene depth through a Scene Depth Field.
 * No decal renderer yet (#171).
 * Not in the Effect Graph alone; a Scene Depth Field gives positions on what the camera sees (see Beyond).
 * Fixed Step does not cover GPU particles and fluids yet, and drawing is not interpolated between steps (#147).

@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 382 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 385 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -59,6 +59,7 @@ title: 標準ノード図鑑
   - [ユーティリティー (1)](#family-17)
   - [デバッグ（プレビュー専用） (2)](#family-1)
 - [その他の定義](#category-other)
+  - [衝突 (3)](#family-group-collision)
   - [カスタムトポロジー (3)](#family-group-custom-topology)
   - [Field (13)](#family-group-field)
   - [Flow (3)](#family-group-flow)
@@ -3769,6 +3770,62 @@ title: 標準ノード図鑑
 
 <span id="category-other"></span>
 ## その他の定義
+
+<span id="family-group-collision"></span>
+### 衝突
+
+<span id="node-collidebox"></span>
+#### 箱に衝突
+
+`CollideBox` — Field を使わずに、パーティクルを軸にそろった箱（Center、Half Size。パーティクルの空間）で跳ね返します。Inside を 1 にすると、箱の中に閉じ込めます。中心が箱の中に入ってしまったパーティクルは、いちばん近い面から外へ出します。Radius・Bounce・Friction と出力は「平面に衝突」と同じです。GPU の Collide Shape と同じ計算です。
+
+- **入力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, Center `center`: `FloatX3`, Half Size（m） `halfSize`: `FloatX3`, Inside（0 か 1） `inside`: `Float`
+- **出力:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
+- **使える場所:** CPU ステージ
+- **設定と既定値:**
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Velocity `velocity` (`vector3`): `[0, 0, 0]`
+  - Radius（m） `radius` (`float`): `0.05`
+  - Bounce（0〜1） `bounce` (`float`): `0.5`
+  - Friction（0〜1） `friction` (`float`): `0.1`
+  - Center `center` (`vector3`): `[0, 0, 0]`
+  - Half Size（m） `halfSize` (`vector3`): `[0.5, 0.5, 0.5]`
+  - Inside（0 か 1） `inside` (`float`): `0`
+
+<span id="node-collideplane"></span>
+#### 平面に衝突
+
+`CollidePlane` — Field を使わずに、パーティクルを無限の平面（地面・壁）で跳ね返します。動いたあとのパーティクルの Position と Velocity をつなぎます。平面は Point と Normal で決め、Normal の向く側が空いている側です。Radius はパーティクルの半径（m）、Bounce は面に向かう速さがどれだけ戻るか（0 で止まる、1 でそのまま）、Friction は面に沿う速さをどれだけ失うか（0〜1）です。平面の外へ押し出した Position、跳ね返ったあとの Velocity、Hit（このステップで当たっていれば 1、ほかは 0）を出します。当たったら消す：Life に 1 - Hit を掛けます。当たった回数：Hit をカスタム属性に足します。当たった所から生む：Hit → Emit Event と Event Points。GPU の Collide Shape と同じ計算です。
+
+- **入力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, Point `point`: `FloatX3`, Normal `normal`: `FloatX3`
+- **出力:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
+- **使える場所:** CPU ステージ
+- **設定と既定値:**
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Velocity `velocity` (`vector3`): `[0, 0, 0]`
+  - Radius（m） `radius` (`float`): `0.05`
+  - Bounce（0〜1） `bounce` (`float`): `0.5`
+  - Friction（0〜1） `friction` (`float`): `0.1`
+  - Point `point` (`vector3`): `[0, 0, 0]`
+  - Normal `normal` (`vector3`): `[0, 1, 0]`
+
+<span id="node-collidesphere"></span>
+#### 球に衝突
+
+`CollideSphere` — Field を使わずに、パーティクルを球（Center、Sphere Radius）で跳ね返します。Inside を 1 にすると、球の中に閉じ込めます。Radius・Bounce・Friction と出力は「平面に衝突」と同じです。GPU の Collide Shape と同じ計算です。
+
+- **入力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, Center `center`: `FloatX3`, Sphere Radius（m） `sphereRadius`: `Float`, Inside（0 か 1） `inside`: `Float`
+- **出力:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
+- **使える場所:** CPU ステージ
+- **設定と既定値:**
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Velocity `velocity` (`vector3`): `[0, 0, 0]`
+  - Radius（m） `radius` (`float`): `0.05`
+  - Bounce（0〜1） `bounce` (`float`): `0.5`
+  - Friction（0〜1） `friction` (`float`): `0.1`
+  - Center `center` (`vector3`): `[0, 0, 0]`
+  - Sphere Radius（m） `sphereRadius` (`float`): `1.0`
+  - Inside（0 か 1） `inside` (`float`): `0`
 
 <span id="family-group-custom-topology"></span>
 ### カスタムトポロジー

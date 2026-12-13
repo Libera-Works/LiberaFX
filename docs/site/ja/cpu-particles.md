@@ -176,6 +176,22 @@ CPU パーティクルは **Procedural Model** の表面から出せます。エ
 
 <a id="draw-particles-as-a-ribbon"></a>
 
+<a id="collide-with-planes-spheres-and-boxes"></a>
+## 平面・球・箱との衝突
+
+Update に **平面に衝突**、**球に衝突**、**箱に衝突** を置くと、Field を使わずにパーティクルを跳ね返せます。地面、壁、球、箱などです。パーティクルの **動いたあとの** 位置（たとえば **Integrate Motion** の Position）と Velocity をつなぎ、ノードの **Position** と **Velocity** の出力を Particle Stage Output へつなぎます。形が複数あるときはノードを続けてつなぎます。サンプル `CpuCollideSparks` と `CpuCollideRain` を開いてみてください。
+
+* **Radius**：パーティクルの半径（m）。面からこの距離で止まります。
+* **Bounce**（0〜1）：面に向かう速さがどれだけ戻るか。0 でその場に止まり、1 で減らずに跳ね返ります。
+* **Friction**（0〜1）：当たるたびに面に沿う速さをどれだけ失うか。Bounce 0 と Friction 1 で、着いた場所に止まります。
+* **平面**：**Point** と **Normal**。Normal の向く側が空いている側です。**球** と **箱**：**Center** と **Sphere Radius** または **Half Size**（軸にそろった箱。パーティクルの空間）。**Inside** を 1 にすると、球や箱の中に閉じ込めます（部屋や瓶）。
+* **Hit** は、そのステップで形に触れていれば 1、ほかは 0 です。
+  * 当たったら消す：Life に 1 − Hit を掛けるか、**Compare** のあとに **Set Life** を置きます。
+  * 当たった回数：Hit をカスタム属性に足します（**Particle Custom Attribute** → 足す → **Set Particle Custom Attribute**）。
+  * 当たった所から生む：**Compare**（Hit > 0.5）→ **Emit Event** とし、[Event Points](point-sets.md#event-points) で当たりを読みます。`CpuCollideRain` のしぶきがこの例です。
+
+衝突は 1 ステップに 1 回、動いたあとの位置で調べます。1 ステップで進む距離（速さ ÷ フレームレート）より薄い形は、すり抜けることがあります。床や屋根はそれより厚くしてください。中心が中身の詰まった箱の中に入ったパーティクルは、いちばん近い面から外へ出ます。GPU パーティクルでは **Collide Shape** を使い、同じ結果になります。[GPU パーティクル](gpu-particles.md#bounce-off-planes-spheres-and-boxes) を参照してください。
+
 ## 目標へ向かわせる
 
 各パーティクルは **Target**・**Target Color**・**Home**（Particle Stage Output / Input の詳細ピン）を覚えられます。**Spring** でそこへ引き戻し、**Arrive** で決めた時間に目標へ到着させます。[目標へ向かわせる（Goal）](particle-goals.md) を参照してください。
@@ -216,7 +232,7 @@ CPU Particle は Spawnable Group の中にも置けます（入れ子も可）�
 
 * CPU Particle はルート・Graph Group・Spawnable Group に置けます。パーティクルのステージの中に、別のパーティクル・描画ノード・Delay や Life Time などの寿命ノードは置けません。
 * 親グラフからの Signal はすべてのパーティクルに届きます。特定の 1 つだけには送れません。
-* CPU パーティクルはシーンとの衝突ができません（Scene Depth を読めるのは GPU パーティクルだけです）。
+* CPU パーティクルはまだシーンの深度と衝突できません（Scene Depth を読めるのは GPU パーティクルだけです。#167）。平面・球・箱なら Field はいりません。[平面・球・箱との衝突](#collide-with-planes-spheres-and-boxes) を参照してください。
 * **パーティクル上限** とキューの容量は固定です。数が多すぎると、黙って捨てずにエラーで止まります。上限を上げて再生し直してください。
 * メモリーは上限ではなく、生きているパーティクルの数に合わせて増えます。放出が増えると 64 個単位で上限まで確保し、停止するまで解放しません。そのため、一定の数で再生している間は新しく確保しません。[準備済みの再生](engine-integration.md#prepared-playback)は最初から上限分を確保します。
 * エフェクトを逆再生することはできません。時間を戻すには再生し直します。

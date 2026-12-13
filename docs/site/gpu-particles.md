@@ -41,6 +41,7 @@ These are editable starting points; none of them needs an imported image. Connec
 | `GpuCurlTurbulence.lfxproj` | A small blue particle cloud following Curl Noise, with Turbulence changing its speed. Start here. |
 | `GpuFluidVelocity.lfxproj` | Particles sampling a Fluid2D smoke solver's velocity output. |
 | `GpuCurl100k.lfxproj` | The larger Curl Noise example: capacity 100,000 and 12,500 particles per second. Increase load only after checking your target GPU. |
+| `GpuCollideDebris.lfxproj` | Debris bouncing on the ground and off a crate with **Collide Shape**, without a Field. |
 
 ### Curl and turbulence: follow a moving field
 
@@ -116,6 +117,11 @@ Drag from an output pin to an input pin, or from an input pin to an output pin, 
 Outside the fluid area these fields read zero. See
 [Local Field](local-field.md#read-a-field-from-gpu-particles) and
 [Fluid2D: Drive another GPU particle system](fluid-2d.md#drive-another-gpu-particle-system).
+
+<a id="bounce-off-planes-spheres-and-boxes"></a>
+### Bounce off planes, spheres and boxes
+
+**Collide Shape** in Spawn or Update bounces particles off a plane, a sphere or a box without a Field or the scene depth. Pick **Shape** (Plane, Sphere, Box, Inside a sphere, Inside a box) and the **Output** (position, velocity or hit) in the Inspector; use one node per output with the same inputs: the moved **position**, the **velocity**, **settings** (radius, bounce, friction), **center** (the plane point or the shape's centre) and **size** (the plane normal, (sphere radius, 0, 0) or the box half size). In a kernel's text: `collideShape("box inside:velocity", next, @Velocity, float3(0.05, 0.5, 0.1), center, halfSize)`. It gives the same results as the CPU [Collide Plane / Sphere / Box](cpu-particles.md#collide-with-planes-spheres-and-boxes) nodes and compiles to ordinary GPU math, so every engine runs it. Try `GpuCollideDebris`.
 
 ### Bounce off the scene
 

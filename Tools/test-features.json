@@ -110,6 +110,7 @@
     "Bounds": "bounds",
     "Camera": "camera-weather",
     "Chat": "chat",
+    "Collide": "collide-shapes",
     "ChatReferences": "chat",
     "Comments": "graph-editor",
     "Connections": "live-preview",
@@ -2039,6 +2040,47 @@
       "smoke": {
         "dotnet": [
           "--event-points"
+        ]
+      }
+    },
+    {
+      "id": "collide-shapes",
+      "title": "Collision without a Field",
+      "group": "particles",
+      "summary": "Collide Plane / Sphere / Box CPU nodes and the GPU Collide Shape (lowered to existing math): push-out, bounce, friction, inside containers, Hit for Emit Event (#167).",
+      "paths": [
+        "Runtime/Core/Collision/LbCollideNodes.cpp",
+        "Runtime/Core/Collision/LbCollideNodes.h",
+        "Runtime/tests/CollideNodeTests.cpp",
+        "Gpu/LiberaGpu.Core/GpuCollideLowering.cs",
+        "Gpu/LiberaGpu.Core.Tests/CollideShapeTests.cs",
+        "Assets/Nodes/CollidePlane.json",
+        "Assets/Nodes/CollideSphere.json",
+        "Assets/Nodes/CollideBox.json",
+        "Assets/Translations/Collide.en.json",
+        "Assets/Translations/Collide.ja.json",
+        "Services/Samples/ParticleSamples.Collide.cs",
+        "Assets/Samples/CpuCollideSparks.lfxproj",
+        "Assets/Samples/CpuCollideRain.lfxproj",
+        "Assets/Samples/GpuCollideDebris.lfxproj",
+        "Tests/CollideShapeTests.cs",
+        "docs/design/collide-shapes.md"
+      ],
+      "dependsOn": [
+        "cpu-particles",
+        "event-points"
+      ],
+      "tests": {
+        "dotnet": [
+          "--collide-shapes"
+        ],
+        "ctest": [
+          "liberafx_collide_node_tests"
+        ]
+      },
+      "smoke": {
+        "dotnet": [
+          "--collide-shapes"
         ]
       }
     },

@@ -41,6 +41,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 | `GpuCurlTurbulence.lfxproj` | カールノイズで動く青いパーティクル雲。タービュランスで速さを変えます。まずはこちら。 |
 | `GpuFluidVelocity.lfxproj` | Fluid2D の煙の速度出力をパーティクルが読み取ります。 |
 | `GpuCurl100k.lfxproj` | より大きなカールノイズの例。上限 100,000、毎秒 12,500 パーティクルです。負荷を確認してから試してください。 |
+| `GpuCollideDebris.lfxproj` | **Collide Shape** で、Field を使わずに破片を地面と箱で跳ね返します。 |
 
 ### カールとタービュランスでパーティクルを動かす
 
@@ -109,6 +110,11 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 
 流体の範囲外ではこの Field は 0 を読みます。[Local Field](local-field.md#read-a-field-from-gpu-particles) と
 [Fluid2D の説明](fluid-2d.md#drive-another-gpu-particle-system)も参照してください。
+
+<a id="bounce-off-planes-spheres-and-boxes"></a>
+### 平面・球・箱で跳ね返す
+
+Spawn か Update の **Collide Shape** は、Field もシーンの深度も使わずに、パーティクルを平面・球・箱で跳ね返します。Inspector で **形**（平面、球、箱、球の中、箱の中）と **出力**（position、velocity、hit）を選びます。出力ごとに 1 つのノードを使い、入力は同じものをつなぎます：動いたあとの **position**、**velocity**、**settings**（半径, Bounce, Friction）、**center**（平面の点か形の中心）、**size**（平面の法線、（球の半径, 0, 0）、箱の半分の大きさ）。カーネルのテキストでは `collideShape("box inside:velocity", next, @Velocity, float3(0.05, 0.5, 0.1), center, halfSize)` と書きます。CPU の [平面に衝突・球に衝突・箱に衝突](cpu-particles.md#collide-with-planes-spheres-and-boxes) と同じ結果になり、普通の GPU の計算になるので、どのエンジンでも動きます。`GpuCollideDebris` を開いてみてください。
 
 ### シーンに当てて跳ね返らせる
 
