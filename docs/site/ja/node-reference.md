@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 372 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 374 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -40,7 +40,7 @@ title: 標準ノード図鑑
     - [幾何演算 (10)](#family-18-geometry)
   - [行列 / Transform (15)](#family-10)
   - [向き (2)](#family-12)
-  - [クォータニオン (11)](#family-group-quaternion)
+  - [クォータニオン (13)](#family-group-quaternion)
   - [乱数 (5)](#family-group-random)
   - [カーブノード (1)](#family-0)
 - [Group とホスト入出力](#category-composition)
@@ -1966,7 +1966,7 @@ title: 標準ノード図鑑
 <span id="node-transformdirection"></span>
 #### 方向を変換
 
-`TransformDirection` — 平行移動を除いて方向を変換します。
+`TransformDirection` — 行列の平行移動を除いて、ベクトルを回転（とスケール）します（w = 0）。行列の回転とスケールは掛かり、平行移動は掛かりません。
 
 - **入力:** Matrix `matrix`: `Matrix`, Direction `direction`: `FloatX3`
 - **出力:** Direction `value`: `FloatX3`, W `w`: `Float`
@@ -2063,6 +2063,17 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
+<span id="node-quaternionconstant"></span>
+#### クォータニオン
+
+`QuaternionConstant` — XYZW で表す固定の回転です（既定は回転なしの (0, 0, 0, 1)）。エフェクトのコンパイル時に正規化します。ゼロはコンパイルエラーです。
+
+- **入力:** 定義上の既定ピン: `FloatX4`
+- **出力:** 定義上の既定ピン: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
+- **設定と既定値:**
+  - クォータニオン (XYZW) `value` (`vector4`): `[0, 0, 0, 1]`
+
 <span id="node-quaternionfromeuler"></span>
 #### オイラー角からクォータニオン
 
@@ -2150,6 +2161,17 @@ title: 標準ノード図鑑
 - **入力:** Quaternion XYZW `q`: `FloatX4`
 - **出力:** Roll Pitch Yaw (degrees) `value`: `FloatX3`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **設定と既定値:**
+  - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+
+<span id="node-quaterniontomatrix"></span>
+#### クォータニオンを行列に
+
+`QuaternionToMatrix` — クォータニオン XYZW の回転行列（3x3）を返します。先に正規化し、ゼロのときは単位行列です。移動を足すには To Matrix 3x4、行列でベクトルを回すには Transform Direction を使います。
+
+- **入力:** Quaternion XYZW `q`: `FloatX4`
+- **出力:** Matrix 3x3 `value`: `Matrix3x3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 - **設定と既定値:**
   - クォータニオン (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -2465,7 +2487,7 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
-  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
+  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
 
 <span id="node-inputsignal"></span>
 #### 入力 Signal
@@ -2488,7 +2510,7 @@ title: 標準ノード図鑑
 - **使える場所:** Effect Graph
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
-  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
+  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
 
 <span id="node-outputsignal"></span>
 #### 出力 Signal
@@ -2523,7 +2545,7 @@ title: 標準ノード図鑑
 - **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
-  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
+  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
 
 <span id="node-instanceinputsignal"></span>
 #### インスタンス入力Signal
@@ -2546,7 +2568,7 @@ title: 標準ノード図鑑
 - **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
-  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値
+  - 種類 `valueType` (`PropertyValueType`): Float (0) — 選択肢: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / 真偽値 / ワールド位置
 
 <span id="node-instanceoutputsignal"></span>
 #### インスタンス出力Signal

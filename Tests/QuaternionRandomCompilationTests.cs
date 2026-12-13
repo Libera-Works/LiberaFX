@@ -9,9 +9,13 @@ public static class QuaternionRandomCompilationTests
 {
     public static void Run()
     {
-        var definitions = QuaternionRandomNodeCatalog.BuiltInIds.Select(pair =>
+        QuaternionMatrixNodeTests.Run();
+        var builtIns = QuaternionRandomNodeCatalog.BuiltInIds.Select(pair =>
             GraphNodeDefinition.Core.Single(item => item.TypeId == pair.Key && item.Kind.Value == pair.Value)).ToArray();
-        Require(definitions.Length == 16, "All quaternion/random built-ins must retain symbolic kinds.");
+        Require(builtIns.Length == 18, "All quaternion/random built-ins must retain symbolic kinds.");
+        // #156: Quaternion (constant) and Quaternion To Matrix compile without the custom kernel ABI.
+        var definitions = builtIns.Where(definition => definition.Runtime is not null).ToArray();
+        Require(definitions.Length == 16, "The custom quaternion/random kernels are unchanged.");
         foreach (var definition in definitions)
         {
             Require(definition.Group is "Quaternion" or "Random" && definition.DescriptionKey is not null,

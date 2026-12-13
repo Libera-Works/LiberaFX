@@ -17,6 +17,8 @@ public static class QuaternionRandomNodeCatalog
         [Guid.Parse(IdPrefix + "000000000009")] = "QuaternionAxisAngle",
         [Guid.Parse(IdPrefix + "00000000000a")] = "QuaternionSlerp",
         [Guid.Parse(IdPrefix + "00000000000b")] = "QuaternionRotateVector",
+        [Guid.Parse(IdPrefix + "00000000000c")] = "QuaternionConstant",
+        [Guid.Parse(IdPrefix + "00000000000d")] = "QuaternionToMatrix",
         [Guid.Parse(IdPrefix + "000000000021")] = "RandomFloat",
         [Guid.Parse(IdPrefix + "000000000022")] = "RandomInt",
         [Guid.Parse(IdPrefix + "000000000023")] = "RandomVector3",

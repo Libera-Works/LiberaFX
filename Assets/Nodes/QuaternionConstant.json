@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1, "typeId": "9bd7a620-c8e1-4f35-a962-00000000000c",
+  "namespace": "LiberaFx", "kind": "QuaternionConstant", "name": "Quaternion",
+  "displayNameKey": "QuaternionRandom.Node.QuaternionConstant", "descriptionKey": "QuaternionRandom.Help.QuaternionConstant",
+  "group": "Quaternion", "groupNameKey": "QuaternionRandom.Group.Quaternion", "portType": "FloatX4", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "parameters": [{ "id": "value", "name": "Quaternion XYZW", "displayNameKey": "QuaternionRandom.Quaternion", "type": "vector4", "defaultValue": [0, 0, 0, 1] }]
+}

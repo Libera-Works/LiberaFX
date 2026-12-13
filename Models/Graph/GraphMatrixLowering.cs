@@ -18,7 +18,7 @@ public static class GraphMatrixLowering
         ["MatrixCompose", "MatrixBreak", "Transform", "MatrixMultiply", "TransformPoint",
             "TransformDirection", "MatrixInverse", "DecomposeTransform", "MatrixRuntimeBoundary",
             "RotatePoint", "TranslatePoint", "OwnerMatrix", "ExtractTRMatrix", "MatrixAxes",
-            "RenderView", "RenderContext", "ToMatrix4x4", "ToMatrix3x4", "ToMatrix3x3"];
+            "RenderView", "RenderContext", "ToMatrix4x4", "ToMatrix3x4", "ToMatrix3x3", "QuaternionToMatrix"];
 
     public static bool IsMatrixNode(GraphNodeKind kind) => Kinds.Contains(kind.Value);
 
@@ -242,6 +242,35 @@ public static class GraphMatrixLowering
                                 var matrix = Matrix("matrix");
                                 Output("value", ZeroW(matrix[0], "rotation-row0"), ZeroW(matrix[1], "rotation-row1"),
                                     ZeroW(matrix[2], "rotation-row2"), AffineRow("affine-row3"));
+                                break;
+                            }
+                        case "QuaternionToMatrix":
+                            {
+                                // #156 row form (GPU Render Graph): the same vector math as Orient Axes. The
+                                // normalized quaternion turns each unit axis, v + 2w (u x v) + 2 u x (u x v); the turned
+                                // axes are the columns, so row r takes lane r of each. The VM path uses the typed op.
+                                var unit = Emit("NormalizeVector4", "quaternion-unit", inputs: [("a", Numeric("q", 4))]);
+                                var u = Emit("Vector4ToVector3", "quaternion-xyz", inputs: [("a", unit)]);
+                                var twoW = Emit("ScalarToVector3", "quaternion-two-w", inputs: [("a", Emit("Multiply",
+                                    "quaternion-two-w-scalar", inputs: [("a", Lane(unit, 3, "quaternion-lanes")),
+                                        ("b", Emit("Float", "quaternion-two", [("value", "float", 2d)]))]))]);
+                                var two = Emit("FloatX3", "quaternion-two-vector", [("value", "vector3", new[] { 2d, 2d, 2d })]);
+                                var columns = new[] { "x", "y", "z" }.Select((axis, index) =>
+                                {
+                                    var v = Emit("FloatX3", $"quaternion-{axis}-unit", [("value", "vector3",
+                                        Enumerable.Range(0, 3).Select(lane => lane == index ? 1d : 0d).ToArray())]);
+                                    var first = Emit("CrossVector3", $"quaternion-{axis}-cross", inputs: [("a", u), ("b", v)]);
+                                    var second = Emit("CrossVector3", $"quaternion-{axis}-cross2", inputs: [("a", u), ("b", first)]);
+                                    var twist = Emit("AddVector3", $"quaternion-{axis}-twist", inputs: [("a", v),
+                                        ("b", Emit("MultiplyVector3", $"quaternion-{axis}-scaled", inputs: [("a", first), ("b", twoW)]))]);
+                                    var rotated = Emit("AddVector3", $"quaternion-{axis}-rotated", inputs: [("a", twist),
+                                        ("b", Emit("MultiplyVector3", $"quaternion-{axis}-second", inputs: [("a", second), ("b", two)]))]);
+                                    return Emit("BreakVector3", $"quaternion-{axis}-lanes", inputs: [("a", rotated)]);
+                                }).ToArray();
+                                var zero = Emit("Float", "quaternion-zero", [("value", "float", 0d)]);
+                                Output("value", Enumerable.Range(0, 3).Select(row => Compose(
+                                    columns.Select(column => column with { PortId = new[] { "x", "y", "z" }[row] }).Append(zero).ToArray(),
+                                    $"quaternion-row{row}")).Append(AffineRow("affine-row3")).ToArray());
                                 break;
                             }
                         case "MatrixBreak":

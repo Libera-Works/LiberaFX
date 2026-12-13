@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1, "typeId": "9bd7a620-c8e1-4f35-a962-00000000000d",
+  "namespace": "LiberaFx", "kind": "QuaternionToMatrix", "name": "Quaternion To Matrix",
+  "displayNameKey": "QuaternionRandom.Node.QuaternionToMatrix", "descriptionKey": "QuaternionRandom.Help.QuaternionToMatrix",
+  "group": "Quaternion", "groupNameKey": "QuaternionRandom.Group.Quaternion", "portType": "Matrix3x3", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "inputPorts": [{ "id": "q", "name": "Quaternion XYZW", "portType": "FloatX4" }],
+  "outputPorts": [{ "id": "value", "name": "Matrix 3x3", "portType": "Matrix3x3" }],
+  "parameters": [{ "id": "q", "name": "Quaternion XYZW", "displayNameKey": "QuaternionRandom.Quaternion", "type": "vector4", "defaultValue": [0, 0, 0, 1] }]
+}

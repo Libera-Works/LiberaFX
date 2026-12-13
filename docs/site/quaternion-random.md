@@ -6,7 +6,7 @@ title: Quaternion and seeded random nodes
 
 Use Quaternion nodes to rotate a direction or interpolate orientation. Use seeded Random nodes to vary particle positions and directions while keeping results repeatable.
 
-These are portable CPU parameter nodes. They are separate from GPU shader nodes and engine-specific quaternion types.
+These are portable CPU parameter nodes. They are separate from GPU shader nodes and engine-specific quaternion types. **Quaternion** and **Quaternion To Matrix** also work in GPU Render Graphs (they become ordinary vector math there); GPU particle programs do not carry quaternions.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -51,6 +51,12 @@ about +X/+Y. Positive Euler Yaw uses the same sign about +Z.
 | Quaternion Axis Angle | Axis = `(0,0,1)`, Angle = 0 degrees | Normalizes axis; returns unit XYZW |
 | Quaternion Slerp | From/To = identity, T = 0.5 | Normalizes endpoints; clamps T to `[0,1]`; shortest arc, including `q`/`-q`; normalized linear blend when dot >= 0.9995 |
 | Quaternion Rotate Vector | Quaternion = identity, Vector = `(1,0,0)` | Normalizes quaternion; rotates Vector3 with no translation or scaling |
+| Quaternion | Value = `(0,0,0,1)` | A fixed rotation you type as XYZW; normalized when the effect compiles. A zero value is a compile error |
+| Quaternion To Matrix | Quaternion = identity | The 3x3 rotation matrix (normalized first; a zero quaternion gives the identity). Add **To Matrix 3x4** for a translation, or feed **Orient Axes**, **Matrix Multiply** and **Transform Direction** |
+
+To rotate a vector by a **matrix** instead of a quaternion, use **Transform Direction**
+(Matrices group): it applies the matrix's rotation and scale and ignores its translation
+(w = 0). The scale applies too, so use a pure rotation matrix when you want rotation only.
 
 Normalize, Inverse, To Euler, Slerp and Rotate Vector reject a zero quaternion
 with an error; Axis Angle rejects a zero axis **even at angle zero**.

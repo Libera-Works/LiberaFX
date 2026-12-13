@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon Draw](ribbon-draw.md) for thei
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 372 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 374 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -40,7 +40,7 @@ This reference covers 372 built-in authoring definitions. Some typed variants ar
     - [Geometry (10)](#family-18-geometry)
   - [Matrices / Transforms (15)](#family-10)
   - [Orientation (2)](#family-12)
-  - [Quaternion (11)](#family-group-quaternion)
+  - [Quaternion (13)](#family-group-quaternion)
   - [Random (5)](#family-group-random)
   - [Curve nodes (1)](#family-0)
 - [Groups and host I/O](#category-composition)
@@ -1966,7 +1966,7 @@ This reference covers 372 built-in authoring definitions. Some typed variants ar
 <span id="node-transformdirection"></span>
 #### Transform Direction
 
-`TransformDirection` — Transform a direction without translation.
+`TransformDirection` — Rotate (and scale) a vector by a matrix without its translation (w = 0): the matrix's rotation and scale apply, its translation does not.
 
 - **Inputs:** Matrix `matrix`: `Matrix`, Direction `direction`: `FloatX3`
 - **Outputs:** Direction `value`: `FloatX3`, W `w`: `Float`
@@ -2063,6 +2063,17 @@ This reference covers 372 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
+<span id="node-quaternionconstant"></span>
+#### Quaternion
+
+`QuaternionConstant` — A fixed rotation as XYZW (default (0, 0, 0, 1), no rotation). The value is normalized when the effect compiles; a zero value is a compile error.
+
+- **Inputs:** Implicit definition port: `FloatX4`
+- **Outputs:** Implicit definition port: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
+- **Settings and defaults:**
+  - Quaternion (XYZW) `value` (`vector4`): `[0, 0, 0, 1]`
+
 <span id="node-quaternionfromeuler"></span>
 #### Quaternion From Euler
 
@@ -2150,6 +2161,17 @@ This reference covers 372 built-in authoring definitions. Some typed variants ar
 - **Inputs:** Quaternion XYZW `q`: `FloatX4`
 - **Outputs:** Roll Pitch Yaw (degrees) `value`: `FloatX3`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Settings and defaults:**
+  - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
+
+<span id="node-quaterniontomatrix"></span>
+#### Quaternion To Matrix
+
+`QuaternionToMatrix` — The rotation matrix (3x3) of a quaternion XYZW, normalized first; a zero quaternion gives the identity. Use To Matrix 3x4 to add a translation, or Transform Direction to rotate a vector by any matrix.
+
+- **Inputs:** Quaternion XYZW `q`: `FloatX4`
+- **Outputs:** Matrix 3x3 `value`: `Matrix3x3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 - **Settings and defaults:**
   - Quaternion (XYZW) `q` (`vector4`): `[0, 0, 0, 1]`
 
@@ -2465,7 +2487,7 @@ This reference covers 372 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
-  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool
+  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
 
 <span id="node-inputsignal"></span>
 #### Input Signal
@@ -2488,7 +2510,7 @@ This reference covers 372 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Effect Graph
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
-  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool
+  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
 
 <span id="node-outputsignal"></span>
 #### Output Signal
@@ -2523,7 +2545,7 @@ This reference covers 372 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
-  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool
+  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
 
 <span id="node-instanceinputsignal"></span>
 #### Instance Input Signal
@@ -2546,7 +2568,7 @@ This reference covers 372 built-in authoring definitions. Some typed variants ar
 - **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
-  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool
+  - Type `valueType` (`PropertyValueType`): Float (0) — Options: Float / Vector2 / Vector3 / Vector4 / Color / Matrix / Bool / World Position
 
 <span id="node-instanceoutputsignal"></span>
 #### Instance Output Signal

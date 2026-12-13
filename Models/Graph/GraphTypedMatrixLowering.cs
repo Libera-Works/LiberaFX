@@ -19,7 +19,8 @@ public static class GraphTypedMatrixLowering
     public static readonly IReadOnlySet<string> TypedKinds = new HashSet<string>(StringComparer.Ordinal)
     {
         "MatrixCompose", "MatrixBreak", "MatrixMultiply", "MatrixInverse", "TransformPoint", "TransformDirection",
-        "DecomposeTransform", "MatrixAxes", "Transform", "ToMatrix4x4", "ToMatrix3x4", "ToMatrix3x3", "MatrixRuntimeBoundary"
+        "DecomposeTransform", "MatrixAxes", "Transform", "ToMatrix4x4", "ToMatrix3x4", "ToMatrix3x3", "MatrixRuntimeBoundary",
+        "QuaternionToMatrix"
     };
 
     private static readonly string[] MatrixInputs = ["matrix", "parent", "local"];
@@ -80,7 +81,7 @@ public static class GraphTypedMatrixLowering
                         {
                             "ToMatrix4x4" => GraphMatrixTypes.Matrix4x4,
                             "ToMatrix3x4" => GraphMatrixTypes.Matrix3x4,
-                            "ToMatrix3x3" => GraphMatrixTypes.Matrix3x3,
+                            "ToMatrix3x3" or "QuaternionToMatrix" => GraphMatrixTypes.Matrix3x3,
                             _ => Domain(node)
                         };
                 if (IsGameIoMatrix(node)) return GraphMatrixTypes.Matrix4x4;
@@ -103,6 +104,7 @@ public static class GraphTypedMatrixLowering
                     "MatrixCompose" => GraphMatrixTypes.FromTypeValue(TypeParameter(node)),
                     "Transform" => GraphMatrixTypes.Matrix3x4,
                     "ToMatrix4x4" or "ToMatrix3x3" => GraphMatrixTypes.Matrix3x4,
+                    "QuaternionToMatrix" => GraphMatrixTypes.Matrix3x3,
                     "ToMatrix3x4" => InputType(node, "matrix") ?? GraphMatrixTypes.Matrix4x4,
                     "MatrixMultiply" => InputType(node, "parent") ?? InputType(node, "local") ?? GraphMatrixTypes.Matrix3x4,
                     "MatrixBreak" => InputType(node, "matrix") ?? GraphMatrixTypes.FromTypeValue(TypeParameter(node)),

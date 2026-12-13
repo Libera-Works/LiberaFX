@@ -278,7 +278,7 @@ public static class GraphPolymorphism
 
     public static MatrixLoweringResult LowerWithOutputs(GraphSnapshot graph, bool typedMatrices = false)
     {
-        graph = TemporalValueSchema.Lower(graph);
+        graph = QuaternionConstantLowering.Lower(TemporalValueSchema.Lower(graph));
         var ids = new HashSet<Guid>();
         void Collect(GraphSnapshot current)
         {

@@ -162,6 +162,10 @@ public sealed partial class VfxProgram
             case "MatrixRuntimeBoundary":
                 op = Table(Op("Move" + suffix), "matrix");
                 break;
+            case "QuaternionToMatrix":
+                // #156: normalizes first; a zero quaternion gives the identity (LbTypedMath quaternionToMatrix).
+                op = Table(VmOp.QuaternionToMatrix, "q");
+                break;
             default:
                 throw new InvalidDataException($"Node '{node.Name}' ({node.Kind}) is not a typed matrix node.");
         }
