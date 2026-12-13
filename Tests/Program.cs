@@ -844,6 +844,13 @@ internal static class Program
             Console.WriteLine("Collide shape tests passed.");
             return;
         }
+        if (args is ["--common-modules"])
+        {
+            InitializeIsolatedUi();
+            CommonModuleTests.Run();
+            Console.WriteLine("Common module tests passed.");
+            return;
+        }
         if (args is ["--noise-nodes"])
         {
             InitializeIsolatedUi();

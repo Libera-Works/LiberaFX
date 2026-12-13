@@ -1,0 +1,247 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Preview;
+using LiberaFx.Services.Samples;
+using LiberaFx.Services.Settings;
+
+// #170 standard modules: every module loads as a locked standard group with valid metadata; placed with instance
+// values (no wired constants) they run on the native runtime: Initialize Particle sets the size range, Add Velocity
+// keeps directions inside its cone, Kill in Sphere removes the particles outside, and a run repeats exactly. The
+// Stretch by Speed preset and Camera Offset compile in a sprite Render Graph; Spawn per Unit Distance in Emission.
+internal static class CommonModuleTests
+{
+    public static void Run()
+    {
+        VerifyCatalog();
+        VerifyRuntime();
+        VerifyRenderAndEmission();
+    }
+
+    private static void VerifyCatalog()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "liberafx-common-modules-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var modulesDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "Modules");
+            using var catalog = new GroupAssetCatalog(new TeamProfilesService(Path.Combine(root, "profiles.json")), modulesDirectory);
+            Require(catalog.Warnings.Length == 0, "The standard module catalog loads without warnings: " + string.Join("; ", catalog.Warnings));
+            foreach (var id in CpuParticleModuleLibrary.CommonModuleIds)
+            {
+                var asset = catalog.Assets.SingleOrDefault(item => item.Id == id);
+                Require(asset is { Origin: GroupAssetOrigin.Standard, Locked: true, Revision: 1 }, $"Module {id} is a locked standard group.");
+                Require(asset!.Graph.ExposedItems is { Count: > 0 }, $"{asset.Name} exposes its settings.");
+                Require(!asset.Graph.Nodes.Any(node => node.Kind.Value == "LifeTime"), $"{asset.Name} adds no Life Time.");
+            }
+            Console.WriteLine($"  {CpuParticleModuleLibrary.CommonModuleIds.Count} #170 modules load as locked standard groups");
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    private static void VerifyRuntime()
+    {
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
+        try
+        {
+            T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+            var create = Export<CreateHost>("libera_spawnable_host_create");
+            var release = Export<Release>("libera_spawnable_host_release");
+            var advance = Export<Advance>("libera_spawnable_host_advance");
+            var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
+            var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
+
+            List<Dictionary<ulong, (Vector3 Position, Vector2 Size)>> Play(GraphSnapshot graph, int last)
+            {
+                GraphValidator.ValidateDocument(graph);
+                var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+                Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+                try
+                {
+                    var key = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id.ToByteArray(true);
+                    var frames = new List<Dictionary<ulong, (Vector3, Vector2)>>();
+                    for (var frame = 0; frame <= last; ++frame)
+                    {
+                        Check(advance(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
+                        Check(count(host, key, out var alive));
+                        var particles = new Dictionary<ulong, (Vector3, Vector2)>();
+                        for (var index = 0u; index < alive; ++index)
+                        {
+                            Check(particle(host, key, index, memory));
+                            float Lane(int lane) => (float)CpuParticleSnapshotLayout.Lane(memory, lane);
+                            particles[(ulong)Marshal.ReadInt64(memory)] = (new(Lane(0), Lane(1), Lane(2)), new(Lane(7), Lane(8)));
+                        }
+                        frames.Add(particles);
+                    }
+                    return frames;
+                }
+                finally { Check(release(host)); }
+            }
+
+            GraphSnapshot Effect(bool kill) => EditStages(
+                spawn: (input, output, nodes, edges) =>
+                {
+                    var init = StandardModuleInstance.Create(CpuParticleModuleLibrary.InitializeParticleId, Guid.NewGuid(), null, 300, 0,
+                        ("Life Min", 2d), ("Life Max", 2d), ("Size", new double[] { .1, .1 }), ("Size Random", .5));
+                    var velocity = StandardModuleInstance.Create(CpuParticleModuleLibrary.AddVelocityId, Guid.NewGuid(), null, 300, 300,
+                        ("Direction", new double[] { 1, 0, 0 }), ("Cone Angle (deg)", 20d), ("Speed Min", 3d), ("Speed Max", 3d));
+                    nodes.Add(init.Node);
+                    nodes.Add(velocity.Node);
+                    edges.RemoveAll(edge => edge.TargetNodeId == output.Id && edge.TargetPortId is "life" or "size" or "velocity");
+                    edges.Add(new(init.Node.Id, output.Id, "life", init.Out("Life")));
+                    edges.Add(new(init.Node.Id, output.Id, "size", init.Out("Size")));
+                    edges.Add(new(velocity.Node.Id, output.Id, "velocity", velocity.Out("Velocity")));
+                },
+                update: (input, output, nodes, edges) =>
+                {
+                    if (!kill) return;
+                    var sphere = StandardModuleInstance.Create(CpuParticleModuleLibrary.KillInSphereId, Guid.NewGuid(), null, 300, 300,
+                        ("Radius", 1d), ("Invert", 1d));
+                    nodes.Add(sphere.Node);
+                    edges.RemoveAll(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "life");
+                    edges.Add(new(input.Id, sphere.Node.Id, sphere.In("Position"), "position"));
+                    edges.Add(new(input.Id, sphere.Node.Id, sphere.In("Life"), "life"));
+                    edges.Add(new(sphere.Node.Id, output.Id, "life", sphere.Out("Life")));
+                });
+
+            var free = Play(Effect(false), 40);
+            // Initialize Particle: Size .1 × (1 ± .5), not all the same.
+            var sizes = free[^1].Values.Select(item => item.Size.X).ToArray();
+            Require(sizes.Length > 20 && sizes.All(size => size >= .05f - 1e-5f && size <= .15f + 1e-5f) && sizes.Max() - sizes.Min() > .05f,
+                $"Initialize Particle gives sizes in .05-.15 ({sizes.Min():F3}-{sizes.Max():F3}).");
+            // Add Velocity: the first step of a newborn particle leaves along +X inside the 20° cone (gravity bends
+            // it by about 3 degrees in one step).
+            var angles = Enumerable.Range(1, free.Count - 2).SelectMany(frame => free[frame]
+                .Where(item => !free[frame - 1].ContainsKey(item.Key) && free[frame + 1].ContainsKey(item.Key))
+                .Select(item =>
+                {
+                    var step = Vector3.Normalize(free[frame + 1][item.Key].Position - item.Value.Position);
+                    return MathF.Acos(Math.Clamp(step.X, -1, 1)) * 180 / MathF.PI;
+                })).ToArray();
+            Require(angles.Length > 20 && angles.Max() < 24 && angles.Max() > 10,
+                $"Add Velocity keeps directions in its 20° cone around +X (max {angles.Max():F1}°).");
+            // Kill in Sphere (Invert): nothing alive outside 1 m (plus one step of travel: Update reads the step-start position); fewer than without it.
+            var killed = Play(Effect(true), 40);
+            var farthest = killed.SelectMany(frame => frame.Values).Max(item => item.Position.Length());
+            Require(farthest < 1.15f && killed[^1].Count < free[^1].Count,
+                $"Kill in Sphere removes particles outside 1 m (farthest {farthest:F3} m; {killed[^1].Count} < {free[^1].Count}).");
+            var again = Play(Effect(true), 40);
+            Require(again[^1].Count == killed[^1].Count && again[^1].All(item => killed[^1].TryGetValue(item.Key, out var other) && other == item.Value),
+                "Modules are deterministic: the same effect plays the same particles.");
+            Console.WriteLine($"  Initialize Particle sizes {sizes.Min():F3}-{sizes.Max():F3}, cone max {angles.Max():F1}°, kill radius {farthest:F3} m");
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memory);
+            NativeLibrary.Free(library);
+        }
+    }
+
+    // Stretch by Speed and Camera Offset in a sprite Render Graph, Spawn per Unit Distance in Emission: all compile.
+    private static void VerifyRenderAndEmission()
+    {
+        var graph = ParticleSamples.Create("CpuFountain");
+        var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+        var child = system.ChildGraph!;
+        var draw = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
+        var render = RenderGraphPresets.Apply(draw.Kind, draw.ChildGraph, RenderGraphPresets.StretchBySpeed);
+        var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        Require(render.Connections.Any(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "size" &&
+            render.Nodes.Single(node => node.Id == edge.SourceNodeId).Kind.Value == "MultiplyVector2"),
+            "Stretch by Speed drives Size from the speed.");
+        var offset = StandardModuleInstance.Create(CpuParticleModuleLibrary.CameraOffsetId, Guid.NewGuid(), null, 0, 400, ("Offset", .3));
+        var positionEdge = render.Connections.Single(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "position");
+        render = render with
+        {
+            Nodes = [.. render.Nodes, offset.Node],
+            Connections = [.. render.Connections.Where(edge => edge != positionEdge),
+                new(positionEdge.SourceNodeId, offset.Node.Id, offset.In("Position"), positionEdge.SourcePortId),
+                new(offset.Node.Id, output.Id, "position", offset.Out("Position"))]
+        };
+        var existing = ParticleEmission.Stage(child);
+        var emission = existing ?? ParticleEmission.Create(Guid.NewGuid(), 30, 0);
+        var perDistance = StandardModuleInstance.Create(CpuParticleModuleLibrary.SpawnPerUnitDistanceId, Guid.NewGuid(), null, 520, 600, ("Per Metre", 20d));
+        var requests = emission.ChildGraph!.Nodes.Single(node => GroupBoundarySchema.IsOutput(node.Kind));
+        var requestEdge = emission.ChildGraph.Connections.Single(edge => edge.TargetNodeId == requests.Id);
+        var sum = new GraphNodeSnapshot(Guid.NewGuid(), GraphNodeDefinition.Find(new("Add"))!.Kind, "Add", 1300, 400, "Float", GraphPortCategory.Parameter);
+        var newEmission = emission with
+        {
+            ChildGraph = emission.ChildGraph with
+            {
+                Nodes = [.. emission.ChildGraph.Nodes, perDistance.Node, sum],
+                Connections = [.. emission.ChildGraph.Connections.Where(edge => edge != requestEdge),
+                    new(requestEdge.SourceNodeId, sum.Id, "a", requestEdge.SourcePortId),
+                    new(perDistance.Node.Id, sum.Id, "b", perDistance.Out("Emitted Total")),
+                    new(sum.Id, requests.Id, requestEdge.TargetPortId, null)]
+            }
+        };
+        var edited = graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id != system.Id ? node : system with
+            {
+                ChildGraph = child with
+                {
+                    Nodes = [.. child.Nodes.Select(item => item.Id == draw.Id ? item with { ChildGraph = render } :
+                        item.Id == emission.Id ? newEmission : item), .. existing is null ? [newEmission] : Array.Empty<GraphNodeSnapshot>()]
+                }
+            }).ToArray()
+        };
+        GraphValidator.ValidateDocument(edited);
+        var package = SpawnableGroupPackage.Compile(edited);
+        Require(SpawnableGroupPackageBinary.Serialize(package).Length > 0, "Stretch by Speed, Camera Offset and Spawn per Unit Distance compile.");
+        Console.WriteLine("  Stretch by Speed + Camera Offset (Render Graph) and Spawn per Unit Distance (Emission) compile");
+    }
+
+    // The CpuFountain sample with its Spawn and Update graphs edited.
+    private static GraphSnapshot EditStages(
+        Action<GraphNodeSnapshot, GraphNodeSnapshot, List<GraphNodeSnapshot>, List<GraphConnectionSnapshot>> spawn,
+        Action<GraphNodeSnapshot, GraphNodeSnapshot, List<GraphNodeSnapshot>, List<GraphConnectionSnapshot>> update)
+    {
+        var graph = ParticleSamples.Create("CpuFountain");
+        var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
+        var child = system.ChildGraph!;
+        GraphNodeSnapshot Edit(GraphNodeSnapshot stage,
+            Action<GraphNodeSnapshot, GraphNodeSnapshot, List<GraphNodeSnapshot>, List<GraphConnectionSnapshot>> edit)
+        {
+            var nodes = stage.ChildGraph!.Nodes.ToList();
+            var edges = stage.ChildGraph.Connections.ToList();
+            var input = nodes.FirstOrDefault(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesInput");
+            if (input is null)
+            {
+                var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleAttributesInput");
+                input = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Particle attributes", 0, 400, definition.PortType, definition.PortCategory);
+                nodes.Add(input);
+            }
+            var output = nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
+            edit(input, output, nodes, edges);
+            return stage with { ChildGraph = stage.ChildGraph with { Nodes = [.. nodes], Connections = [.. edges] } };
+        }
+        return graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Id != system.Id ? node : system with
+            {
+                ChildGraph = child with
+                {
+                    Nodes = child.Nodes.Select(item => CpuParticleSchema.Name(item.Kind) switch
+                    {
+                        "CpuParticleSpawn" => Edit(item, spawn),
+                        "CpuParticleUpdate" => Edit(item, update),
+                        _ => item
+                    }).ToArray()
+                }
+            }).ToArray()
+        };
+    }
+
+    private static void Require(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
+    private static void Check(int result) => Require(result == 0, "Native operation failed: " + result);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateHost(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
+}
