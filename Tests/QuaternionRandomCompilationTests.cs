@@ -10,6 +10,7 @@ public static class QuaternionRandomCompilationTests
     public static void Run()
     {
         QuaternionMatrixNodeTests.Run();
+        ParticleRandomTests.Run();
         var builtIns = QuaternionRandomNodeCatalog.BuiltInIds.Select(pair =>
             GraphNodeDefinition.Core.Single(item => item.TypeId == pair.Key && item.Kind.Value == pair.Value)).ToArray();
         Require(builtIns.Length == 18, "All quaternion/random built-ins must retain symbolic kinds.");

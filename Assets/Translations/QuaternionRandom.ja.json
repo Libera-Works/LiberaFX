@@ -49,9 +49,10 @@
   "QuaternionRandom.Help.QuaternionRotateVector": "正規化した XYZW で明示的にベクトルを回転します。移動・拡縮はしません。ゼロはエラーです。",
   "QuaternionRandom.Help.QuaternionConstant": "XYZW で表す固定の回転です（既定は回転なしの (0, 0, 0, 1)）。エフェクトのコンパイル時に正規化します。ゼロはコンパイルエラーです。",
   "QuaternionRandom.Help.QuaternionToMatrix": "クォータニオン XYZW の回転行列（3x3）を返します。先に正規化し、ゼロのときは単位行列です。移動を足すには To Matrix 3x4、行列でベクトルを回すには Transform Direction を使います。",
-  "QuaternionRandom.Help.RandomFloat": "シードとサンプル番号から状態を持たず最小値～最大値を生成します。逆順は交換します。識別子は Float ピン上の整数 0..4294967295 です。",
-  "QuaternionRandom.Help.RandomInt": "両端を含む最小値～最大値の整数を Float で返します。逆順は交換。端点は符号付き32ビット整数。棄却法で剰余写像の偏りを除きます。Int32 へは明示変換してください。",
-  "QuaternionRandom.Help.RandomVector3": "XYZごとに異なるストリームで直方体内の値を生成します。逆順の端点は成分ごとに交換。シードと番号は符号なし32ビット整数値の Float です。",
-  "QuaternionRandom.Help.RandomUnitSphere": "Zと方位角の等面積標本化で単位球面上の方向を生成します。シードと番号は符号なし32ビット整数値の Float です。",
-  "QuaternionRandom.Help.RandomInSphere": "半径に立方根を用い、体積を考慮して単位球内の点を生成します。シードと番号は符号なし32ビット整数値の Float です。"
+  "QuaternionRandom.Help.RandomFloat": "シードとサンプル番号から状態を持たず最小値～最大値を生成します。逆順は交換します。識別子は Float ピン上の整数 0..4294967295 です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。",
+  "QuaternionRandom.Help.RandomInt": "両端を含む最小値～最大値の整数を Float で返します。逆順は交換。端点は符号付き32ビット整数。棄却法で剰余写像の偏りを除きます。Int32 へは明示変換してください。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。",
+  "QuaternionRandom.Help.RandomVector3": "XYZごとに異なるストリームで直方体内の値を生成します。逆順の端点は成分ごとに交換。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。",
+  "QuaternionRandom.Help.RandomUnitSphere": "Zと方位角の等面積標本化で単位球面上の方向を生成します。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。",
+  "QuaternionRandom.Help.RandomInSphere": "半径に立方根を用い、体積を考慮して単位球内の点を生成します。シードと番号は符号なし32ビット整数値の Float です。 つながっていないとき、CPU のステージと Render Graph ではシードにパーティクルのものを使い、0 のサンプル番号はノードの ID から決まる番号になるため、パーティクルごと・ノードごとに違う値になります。",
+  "QuaternionRandom.ParticleSeed": "パーティクルのシード"
 }

@@ -22,6 +22,9 @@ public sealed record GraphInputPortItem(
 {
     public bool HasGroupHeader => !string.IsNullOrEmpty(GroupHeader);
     public string Label => DisplayName ?? Port.Name;
+    /// <summary>#172: what an unconnected pin uses instead of a typed value (a Random node's "Particle Seed"), or null.</summary>
+    public string? AutomaticText { get; init; }
+    public bool HasAutomaticText => AutomaticText is not null;
     public Avalonia.Thickness RowMargin => IsGrouped ? new Avalonia.Thickness(10, 0, 0, 0) : default;
 }
 
@@ -431,8 +434,26 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 items[index] = new GraphInputPortItem(port, parameter);
                 index++;
             }
-            return items;
+            return WithAutomaticSeed(items);
         }
+    }
+
+    // #172: in a CPU stage or CPU Render Graph an unconnected Random Seed is the particle's; show that, not a number.
+    private GraphInputPortItem[] WithAutomaticSeed(GraphInputPortItem[] items)
+    {
+        if (!ParticleRandomLowering.IsRandom(Definition.Kind) ||
+            !ParticleRandomLowering.UsesParticleSeed(_workspace.CurrentPlace)) return items;
+        for (var i = 0; i < items.Length; i++)
+        {
+            if (items[i].Port.Id != "seed" ||
+                _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == "seed")) continue;
+            items[i] = items[i] with
+            {
+                Parameter = null,
+                AutomaticText = LocalizationService.Shared.Get("QuaternionRandom.ParticleSeed")
+            };
+        }
+        return items;
     }
 
     private static (string? Prefix, string Label) SplitCategory(string name)

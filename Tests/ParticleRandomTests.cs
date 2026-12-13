@@ -1,0 +1,171 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Preview;
+
+namespace LiberaFx.Tests;
+
+// #172: Random nodes need no wiring. In a CPU stage (and a CPU Render Graph) an unconnected Seed reads the particle's
+// seed; an unconnected Sample Index of 0 becomes a number from the node's id. A connected Seed compiles as authored.
+public static class ParticleRandomTests
+{
+    public static void Run()
+    {
+        AutomaticSampleIndex();
+        StageLowering();
+        RenderGraphLowering();
+        EffectGraphSampleIndex();
+        NativePerParticle();
+        Console.WriteLine("Particle Random: unconnected Seed and Sample Index give per-particle, per-node values.");
+    }
+
+    private static void AutomaticSampleIndex()
+    {
+        var a = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+        var b = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
+        var first = ParticleRandomLowering.AutomaticSampleIndex(a);
+        Require(first == ParticleRandomLowering.AutomaticSampleIndex(a), "The automatic index is stable.");
+        Require(first != ParticleRandomLowering.AutomaticSampleIndex(b), "Two nodes get different automatic indices.");
+        foreach (var id in new[] { a, b, Guid.Empty, Guid.NewGuid() })
+        {
+            var value = ParticleRandomLowering.AutomaticSampleIndex(id);
+            Require(value >= ParticleRandomLowering.kAutomaticSampleIndexFirst && value < ParticleRandomLowering.kAutomaticSampleIndexEnd,
+                "The automatic index is above the small typed numbers and exact in a 32-bit float.");
+        }
+    }
+
+    private static void StageLowering()
+    {
+        var free = Node("RandomFloat");
+        var shared = Node("RandomFloat", Parameter("sampleIndex", 9d));
+        var wired = Node("RandomVector3");
+        var seed = Node("CpuParticleAttributesInput");
+        var graph = new GraphSnapshot([free, shared, wired, seed], [new(seed.Id, wired.Id, "seed", "seed")]);
+        var lowered = ParticleRandomLowering.Lower(graph, NodePlace.CpuStage);
+        var readers = lowered.Nodes.Where(node => node.Kind.Value == "CpuParticleAttributesInput" && node.Id != seed.Id).ToArray();
+        Require(readers.Length == 1, "One particle seed reader is added for the stage.");
+        Require(Edge(lowered, readers[0].Id, free.Id, "seed", "seed") && Edge(lowered, readers[0].Id, shared.Id, "seed", "seed"),
+            "Unconnected Seeds read the particle's Seed.");
+        Require(lowered.Connections.Count(edge => edge.TargetNodeId == wired.Id && edge.TargetPortId == "seed") == 1,
+            "A connected Seed stays as authored.");
+        Require(SampleIndex(lowered, free.Id) == ParticleRandomLowering.AutomaticSampleIndex(free.Id),
+            "A zero Sample Index becomes the node's automatic index.");
+        Require(SampleIndex(lowered, shared.Id) == 9, "A typed Sample Index is kept, so two nodes can share a value.");
+        Require(SampleIndex(lowered, wired.Id) == 0, "With Seed connected nothing is automatic.");
+        Require(ParticleRandomLowering.Lower(lowered, NodePlace.CpuStage) == lowered ||
+                ParticleRandomLowering.Lower(lowered, NodePlace.CpuStage).Nodes.Count == lowered.Nodes.Count,
+            "Lowering twice adds nothing.");
+    }
+
+    private static void RenderGraphLowering()
+    {
+        var random = Node("RandomFloat");
+        var lowered = ParticleRandomLowering.Lower(new GraphSnapshot([random], []), NodePlace.CpuRender);
+        var particle = lowered.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind);
+        var floor = lowered.Nodes.Single(node => node.Kind.Value == "Floor");
+        var scale = lowered.Nodes.Single(node => node.Kind.Value == "Multiply");
+        Require(Edge(lowered, floor.Id, random.Id, "seed", "value") &&
+                lowered.Connections.Any(edge => edge.SourceNodeId == particle.Id && edge.SourcePortId == "seed" && edge.TargetNodeId == scale.Id) &&
+                lowered.Connections.Any(edge => edge.SourceNodeId == scale.Id && edge.TargetNodeId == floor.Id),
+            "In a CPU Render Graph the Seed is floor(Render Particle Seed × 2^24).");
+        Require(ParticleRandomLowering.Lower(new GraphSnapshot([random], []), NodePlace.GpuRender).Nodes.Count == 1,
+            "GPU Render Graphs add no seed reader (they have no Random nodes).");
+    }
+
+    private static void EffectGraphSampleIndex()
+    {
+        var first = Node("RandomFloat");
+        var second = Node("RandomFloat");
+        var program = VfxProgram.Compile(new GraphSnapshot([first, second], []));
+        var indices = program.CustomInstructions.Select(item => item.Inputs[1].Defaults[0]).ToArray();
+        Require(indices.Length == 2 && indices[0] != indices[1] && indices.All(value => value >= ParticleRandomLowering.kAutomaticSampleIndexFirst),
+            "Two unconnected Random nodes in the Effect Graph get different Sample Indices.");
+        var again = VfxProgram.Compile(JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(new GraphSnapshot([first, second], [])))!);
+        Require(again.ToBinary().SequenceEqual(program.ToBinary()), "The automatic indices survive save and load.");
+    }
+
+    // A CPU Particle whose Spawn writes Position from an unconnected Random Vector3: every particle lands elsewhere,
+    // and the same package plays the same positions twice.
+    private static void NativePerParticle()
+    {
+        var system = Node("CpuParticle", Parameter("rate", 0d), new NodeParameterSnapshot("burst", "int", JsonSerializer.SerializeToElement(64)))
+            with { ChildGraph = CpuParticleSchema.CreateChild(Definition("CpuParticle").Kind) };
+        var child = system.ChildGraph!;
+        var spawn = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpawn");
+        var entry = spawn.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleStageEvent");
+        var output = Node("CpuParticleAttributesOutput");
+        var random = Node("RandomVector3",
+            new NodeParameterSnapshot("min", "vector3", JsonSerializer.SerializeToElement(new[] { -1d, -1, -1 })),
+            new NodeParameterSnapshot("max", "vector3", JsonSerializer.SerializeToElement(new[] { 1d, 1, 1 })));
+        spawn = spawn with { ChildGraph = new([entry, output, random],
+            [new(entry.Id, output.Id, "signal", "then"), new(random.Id, output.Id, "position", "value")]) };
+        system = system with { ChildGraph = child with { Nodes = child.Nodes.Select(node => node.Id == spawn.Id ? spawn : node).ToArray() } };
+        var graph = new GraphSnapshot([system], []);
+        var first = Positions(graph, system.Id);
+        Require(first.Count == 64, $"The burst makes 64 particles ({first.Count}).");
+        Require(first.Distinct().Count() == first.Count, "Every particle gets its own random position without a Seed wire.");
+        Require(first.All(p => Math.Abs(p.X) <= 1 && Math.Abs(p.Y) <= 1 && Math.Abs(p.Z) <= 1), "Positions stay within Min..Max.");
+        Require(Positions(graph, system.Id).SequenceEqual(first), "The same graph plays the same positions again.");
+    }
+
+    private static List<(double X, double Y, double Z)> Positions(GraphSnapshot graph, Guid systemId)
+    {
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var create = Export<Create>("libera_spawnable_host_create");
+        var advance = Export<Advance>("libera_spawnable_host_advance");
+        var release = Export<Release>("libera_spawnable_host_release");
+        var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
+        var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
+        var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+        Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+        var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
+        try
+        {
+            Check(advance(host, 1.0 / 60, 1.0 / 60));
+            var id = systemId.ToByteArray(true);
+            Check(count(host, id, out var alive));
+            var result = new List<(double, double, double)>();
+            for (uint index = 0; index < alive; index++)
+            {
+                Check(particle(host, id, index, memory));
+                result.Add((CpuParticleSnapshotLayout.Lane(memory, 0), CpuParticleSnapshotLayout.Lane(memory, 1),
+                    CpuParticleSnapshotLayout.Lane(memory, 2)));
+            }
+            return result;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memory);
+            release(host);
+        }
+    }
+
+    private static bool Edge(GraphSnapshot graph, Guid source, Guid target, string port, string sourcePort) =>
+        graph.Connections.Any(edge => edge.SourceNodeId == source && edge.TargetNodeId == target &&
+                                      edge.TargetPortId == port && edge.SourcePortId == sourcePort);
+
+    private static double SampleIndex(GraphSnapshot graph, Guid id)
+    {
+        var value = graph.Nodes.Single(node => node.Id == id).Parameters?.FirstOrDefault(item => item.Id == "sampleIndex")?.Value;
+        return value is { ValueKind: JsonValueKind.Number } number ? number.GetDouble() : 0;
+    }
+
+    private static GraphNodeDefinition Definition(string name) => GraphNodeDefinition.All.Single(item => item.TypeName == name);
+    private static GraphNodeSnapshot Node(string name, params NodeParameterSnapshot[] parameters)
+    {
+        var definition = Definition(name);
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, 80, 80, definition.PortType, definition.PortCategory,
+            Parameters: parameters.Length == 0 ? null : parameters);
+    }
+    private static NodeParameterSnapshot Parameter(string id, double value) => new(id, "float", JsonSerializer.SerializeToElement(value));
+    private static void Check(int result) { if (result != 0) throw new InvalidOperationException($"Native call failed: {result}."); }
+    private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
+}

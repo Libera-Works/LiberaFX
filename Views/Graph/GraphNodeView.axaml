@@ -197,6 +197,11 @@
                                                                        Compact="True"
                                                                        WrapVectorComponents="False" />
                                 </Border>
+                                <TextBlock Margin="18,0,4,4" IsVisible="{Binding HasAutomaticText}"
+                                           Text="{Binding AutomaticText}"
+                                           FontSize="{DynamicResource EditorSmallFontSize}"
+                                           Foreground="{DynamicResource EffectMutedForegroundBrush}"
+                                           TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

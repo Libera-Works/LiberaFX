@@ -76,6 +76,9 @@ public static class RenderGraphCompilation
         // they need) before the context nodes below are lowered.
         graph = RenderGraphCameraWrapLowering.Lower(graph); // #128, before Facing (which may read its position)
         graph = RenderGraphOrientationLowering.Lower(graph);
+        // #172: unconnected Random Seeds read the particle's ID (CPU Render Graphs; GPU ones have no Random nodes).
+        if (GraphNodeDefinition.Find(renderer.Kind)?.RendererTarget != "Gpu")
+            graph = ParticleRandomLowering.Lower(graph, NodePlace.CpuRender);
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();
         var inputs = new List<RenderGraphInputBinding>();

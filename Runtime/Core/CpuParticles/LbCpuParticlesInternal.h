@@ -9,6 +9,7 @@
 #include "liberafx/LbRibbonDraw.h"
 #include "liberafx/host/LbProceduralAdapter.h"
 #include "LbCpuParticleBatchPlan.h"
+#include "liberafx/math/LbRandomMath.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -189,6 +190,15 @@ struct EventPoint final {
 };
 // Particle slots are allocated in chunks of this many (storage columns grow geometrically, per-slot VMs by chunk).
 inline constexpr std::uint32_t kLbSlotChunk = 64;
+
+// #172: a particle's Seed, like a GPU particle's: the system Seed mixed with the particle's id. 24 bits, so the
+// whole number is exact in a binary32 register and can feed a Random node's Seed directly.
+inline constexpr std::uint32_t kLbParticleSeedStream = 0x53454544u;
+inline auto particleSeed(std::uint32_t systemSeed, std::uint64_t id) noexcept -> std::uint32_t
+{
+    return math::randomWord(systemSeed ^ static_cast<std::uint32_t>(id >> 32), static_cast<std::uint32_t>(id),
+        kLbParticleSeedStream) >> 8;
+}
 // Per-slot VMs of the stages that run in the interpreter, one chunk of kLbSlotChunk slots at a time. A chunk never
 // moves, so an Instance keeps its work buffer while later chunks are added.
 struct SlotChunk final {

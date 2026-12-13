@@ -345,7 +345,9 @@ auto System::runBatchValues(ParticleBatchPlan& plan, const std::uint32_t* partic
             case 0x16:
                 for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(static_cast<double>(data.id[particles[p]]));
                 break;
-            case 0x17: for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(seed); break;
+            case 0x17:
+                for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(particleSeed(seed, data.id[particles[p]]));
+                break;
             case 0x18: for (auto p = std::size_t{}; p < size; ++p) out[p] = static_cast<float>(stepDelta); break;
             default: return Result::InvalidArgument;
             }

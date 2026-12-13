@@ -671,7 +671,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         case 0x14: call.outputs[0] = particleData.life[particle]; break;
         case 0x15: call.outputs[0] = particleData.age[particle]; break;
         case 0x16: call.outputs[0] = static_cast<double>(particleData.id[particle]); break;
-        case 0x17: call.outputs[0] = system.seed; break;
+        case 0x17: call.outputs[0] = particleSeed(system.seed, particleData.id[particle]); break;
         case 0x18: call.outputs[0] = system.stepDelta; break;
         default: return Result::InvalidArgument;
         }

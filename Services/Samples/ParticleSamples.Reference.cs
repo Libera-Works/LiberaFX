@@ -233,14 +233,11 @@ public static partial class ParticleSamples
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
         var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, output, "signal", "then");
-        var seed = spawn.Add("CpuParticleAttributesInput", "Particle seed");
         var emitter = spawn.Add("CpuParticleEmitterInput", "Emitter input");
-        Guid Random(string label, double index, double min, double max)
-        {
-            var value = spawn.Add("RandomFloat", label, ("sampleIndex", "float", index), ("min", "float", min), ("max", "float", max));
-            spawn.Wire(seed, value, "seed", "seed");
-            return value;
-        }
+        // #172: an unconnected Seed is the particle's. The Sample Indices are typed only so the samples, whose node
+        // ids are new each time, compile the same every time; left at 0 each node would take its own.
+        Guid Random(string label, double index, double min, double max) =>
+            spawn.Add("RandomFloat", label, ("sampleIndex", "float", index), ("min", "float", min), ("max", "float", max));
         // Shape → position, moved with the emitter.
         var (kind, sizeId) = layer.Shape switch
         {
@@ -258,7 +255,6 @@ public static partial class ParticleSamples
         // Start velocity: base + random spread + radial speed from the shape centre, turned with the emitter.
         var spread = spawn.Add("RandomVector3", "Velocity spread", ("sampleIndex", "float", 3d),
             ("min", "vector3", layer.VelocitySpread.Select(value => -value).ToArray()), ("max", "vector3", layer.VelocitySpread));
-        spawn.Wire(seed, spread, "seed", "seed");
         var velocity = spawn.Add("AddVector3", "Start velocity", ("b", "vector3", layer.Velocity));
         spawn.Wire(spread, velocity, "a", "value");
         var total = velocity;
@@ -314,7 +310,6 @@ public static partial class ParticleSamples
         update.Wire(normalized, sizeNow, "c", "value");
         var baseSize = update.Add("RandomFloat", "Size variation", ("sampleIndex", "float", 9d),
             ("min", "float", 1 - layer.SizeRandom), ("max", "float", 1 + layer.SizeRandom));
-        update.Wire(input, baseSize, "seed", "seed");
         var factor = update.Add("Multiply", "Size factor");
         update.Wire(sizeNow, factor, "a", "value");
         update.Wire(baseSize, factor, "b", "value");
