@@ -149,6 +149,9 @@
   "Procedural.Parameter.Thickness": "厚み",
   "Procedural.Parameter.Offset": "内外の配分",
   "Procedural.Parameter.Strength": "強度",
+  "Procedural.Parameter.FadeDistance": "フェードの距離 (m)",
+  "Procedural.Parameter.FadeStart": "フェードの開始 (m)",
+  "Procedural.Parameter.FadeLength": "フェードの長さ (m)",
   "Procedural.Parameter.Step": "サンプル幅",
   "Procedural.Parameter.FlipY": "Y反転 (0 / 1)",
   "Procedural.PreviewCheckerboard": "透過グリッド",
@@ -250,6 +253,8 @@
   "Procedural.SpriteValue.Blend": "次のセルへのブレンド",
   "Procedural.Pixel.OutputChannels": "出力チャンネル",
   "Procedural.Pixel.DistortionRing": "ディストーションリング",
+  "Procedural.Pixel.DepthFade": "深度フェード（ソフトパーティクル）",
+  "Procedural.Pixel.CameraFade": "カメラフェード",
   "Procedural.OutputChannels": "RGBA 出力",
   "Procedural.OutputChannels.Custom": "R・G・B・A を個別に割り当てる (レンダーターゲット用)",
   "Procedural.OutputChannels.Help": "各チャンネルはオペレーションの値チャンネルか定数です。負の値も使えます。Render Texture ターゲットにはこの 4 つの数値が書き込まれます。",
@@ -321,5 +326,7 @@
   "Procedural.PixelDesc.SpriteFlipbook": "スプライトの現在セルと次セルをブレンドして取得します。",
   "Procedural.PixelDesc.SpriteFlipbookUV": "スプライトのセル UV を取得します。",
   "Procedural.PixelDesc.SpriteTime": "スプライトの再生位相やブレンド値を取得します。",
-  "Procedural.PixelDesc.DistortionRing": "衝撃波リングの屈折オフセットを生成します。"
+  "Procedural.PixelDesc.DistortionRing": "衝撃波リングの屈折オフセットを生成します。",
+  "Procedural.PixelDesc.DepthFade": "ピクセルのすぐ後ろにシーンがある所で 0、フェードの距離で 1 になります。アルファに掛けると、煙が地面と交わる線がぼけます。シーンの深度を読めないエンジンでは 1 です。",
+  "Procedural.PixelDesc.CameraFade": "カメラからフェードの開始より近いと 0、フェードの長さをかけて 1 になります。アルファに掛けると、カメラにぶつかる前に粒が消えます。"
 }

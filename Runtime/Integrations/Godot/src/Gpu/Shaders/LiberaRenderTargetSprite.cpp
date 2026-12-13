@@ -263,17 +263,20 @@ struct ParticleMaterialValues
     vec4 spriteCurrent;
     vec4 spriteNext;
     vec4 spriteTime;
+    // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
+    // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    vec4 view;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
     if(kind==1u) return float(asint(bits));
     if(kind==2u) return float(bits);
-    if(kind==3u) return bits!=0u?1.0:0.0;
+)LFX"
+R"LFX(    if(kind==3u) return bits!=0u?1.0:0.0;
     return asfloat(bits);
 }
 float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(asuint(raw),kind); }
-)LFX"
-R"LFX(float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
+float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
 {
     if(channel>=16u) return 0.0;
     vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
@@ -411,6 +414,10 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
         v=vec4(ring.x*op.p.z,-ring.y*op.p.z,0,0);
         break;
     }
+    // Soft particles (soft-particles.md): Depth Fade over values[0] metres of scene depth behind the pixel,
+    // Camera Fade from values[0] metres over values[1] metres.
+    case 48u: v=vec4(saturate(particle.view.x/max(op.p.x,1e-4))); break;
+    case 49u: v=vec4(saturate((particle.view.y-op.p.x)/max(op.p.y,1e-4))); break;
     default: break;
     }
     return v;
@@ -530,7 +537,8 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
         // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
-        if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) ;
+)LFX"
+R"LFX(        if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) ;
     }
     return LiberaRenderTargetSpriteShade(varyings);
 }
@@ -545,8 +553,7 @@ layout(location=7) flat out uint libera_valid;
 void main()
 {
     SpriteVaryings o=SpriteVertexMain(uint(gl_VertexIndex));
-)LFX"
-R"LFX(    gl_Position=o.position;
+    gl_Position=o.position;
     libera_uv=o.uv;
     libera_color=o.color;
     libera_current=o.current;
@@ -570,6 +577,8 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     particle.spriteCurrent = varyings.current;
     particle.spriteNext = varyings.next;
     particle.spriteTime = varyings.timing;
+    // A render-target pass reads no scene depth: Depth Fade and Camera Fade are 1 (soft-particles.md).
+    particle.view = vec4(65504.0, 65504.0, 0.0, 0.0);
     particle.custom0 = vec4(0.0);
     particle.custom1 = vec4(0.0);
     particle.custom2 = vec4(0.0);
@@ -850,17 +859,20 @@ struct ParticleMaterialValues
     vec4 spriteCurrent;
     vec4 spriteNext;
     vec4 spriteTime;
+    // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
+    // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    vec4 view;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
     if(kind==1u) return float(asint(bits));
     if(kind==2u) return float(bits);
-    if(kind==3u) return bits!=0u?1.0:0.0;
+)LFX"
+R"LFX(    if(kind==3u) return bits!=0u?1.0:0.0;
     return asfloat(bits);
 }
 float ParticleCustomDecode(float raw, uint kind) { return ParticleCustomDecodeBits(asuint(raw),kind); }
-)LFX"
-R"LFX(float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
+float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channel)
 {
     if(channel>=16u) return 0.0;
     vec4 lanes=channel<4u?particle.custom0:channel<8u?particle.custom1:channel<12u?particle.custom2:particle.custom3;
@@ -998,6 +1010,10 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
         v=vec4(ring.x*op.p.z,-ring.y*op.p.z,0,0);
         break;
     }
+    // Soft particles (soft-particles.md): Depth Fade over values[0] metres of scene depth behind the pixel,
+    // Camera Fade from values[0] metres over values[1] metres.
+    case 48u: v=vec4(saturate(particle.view.x/max(op.p.x,1e-4))); break;
+    case 49u: v=vec4(saturate((particle.view.y-op.p.x)/max(op.p.y,1e-4))); break;
     default: break;
     }
     return v;
@@ -1117,7 +1133,8 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
         // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
-        if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) discard;
+)LFX"
+R"LFX(        if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) discard;
     }
     return LiberaRenderTargetSpriteShade(varyings);
 }
@@ -1133,8 +1150,7 @@ layout(location=0) out vec4 libera_target;
 void main()
 {
     SpriteVaryings i;
-)LFX"
-R"LFX(    i.position=gl_FragCoord;
+    i.position=gl_FragCoord;
     i.uv=libera_uv;
     i.color=libera_color;
     i.current=libera_current;
@@ -1159,6 +1175,8 @@ vec4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     particle.spriteCurrent = varyings.current;
     particle.spriteNext = varyings.next;
     particle.spriteTime = varyings.timing;
+    // A render-target pass reads no scene depth: Depth Fade and Camera Fade are 1 (soft-particles.md).
+    particle.view = vec4(65504.0, 65504.0, 0.0, 0.0);
     particle.custom0 = vec4(0.0);
     particle.custom1 = vec4(0.0);
     particle.custom2 = vec4(0.0);

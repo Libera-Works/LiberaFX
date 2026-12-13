@@ -36,6 +36,14 @@ enum LiberaProceduralPixelKind {
        xy = the offset in the quad's UV directions times values[2] (strength), for a ring at values[0] (radius,
        0..2 of the quad's half size) with half width values[1] (> 0); zw = 0. */
     LIBERA_PIXEL_DISTORTION_RING,
+    /* 48-49: the scene around a material pixel (docs/design/soft-particles.md), material only, scalar results.
+       DEPTH_FADE (soft particle) is saturate(d / values[0]), d = how far the scene's depth lies behind the pixel
+       along the view axis in metres, values[0] the fade distance (0 < values[0] <= 100). CAMERA_FADE is
+       saturate((c - values[0]) / values[1]), c = the pixel's distance from the camera in metres, values[0] where
+       the fade starts (0..10000), values[1] its length (0 < values[1] <= 10000). Where the scene depth or the camera
+       is unknown (the CPU reference, texture bakes, render-target passes, an engine without a depth texture) the
+       distance counts as far and the result is 1. */
+    LIBERA_PIXEL_DEPTH_FADE, LIBERA_PIXEL_CAMERA_FADE,
     LIBERA_PIXEL_KIND_COUNT
 };
 

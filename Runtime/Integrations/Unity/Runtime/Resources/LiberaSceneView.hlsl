@@ -1,0 +1,24 @@
+// Soft particles (docs/design/soft-particles.md): the scene around a Procedural Material pixel, the view field of
+// ParticleMaterialValues. Included after the pipeline include (URP Core.hlsl or UnityCG.cginc), which provide
+// _ScreenParams and _ZBufferParams. The camera depth texture is read only when LiberaFxSoftParticles marks it ready
+// (_LiberaSceneDepthReady): otherwise the scene counts as far and Depth Fade is 1.
+#ifndef LIBERA_SCENE_VIEW_INCLUDED
+#define LIBERA_SCENE_VIEW_INCLUDED
+Texture2D<float4> _CameraDepthTexture;
+SamplerState libera_point_clamp_sampler;
+float _LiberaSceneDepthReady;
+// x: how far the scene's depth lies behind the pixel along the view axis, y: the pixel's camera distance, in metres
+// (Unity units). svPosition is the fragment's SV_POSITION, viewPosition its view-space position (z toward -forward).
+float4 LiberaSceneView(float4 svPosition, float3 viewPosition)
+{
+    float behind = 65504.0;
+    if (_LiberaSceneDepthReady > 0.5)
+    {
+        float2 uv = svPosition.xy / _ScreenParams.xy;
+        float raw = _CameraDepthTexture.SampleLevel(libera_point_clamp_sampler, uv, 0).r;
+        float scene = 1.0 / (_ZBufferParams.z * raw + _ZBufferParams.w);
+        behind = max(scene + viewPosition.z, 0.0);
+    }
+    return float4(behind, length(viewPosition), 0.0, 0.0);
+}
+#endif

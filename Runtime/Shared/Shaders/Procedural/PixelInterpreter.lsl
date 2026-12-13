@@ -95,6 +95,9 @@ struct ParticleMaterialValues
     float4 spriteCurrent;
     float4 spriteNext;
     float4 spriteTime;
+    // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
+    // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    float4 view;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
@@ -225,6 +228,10 @@ float4 EvalBasicPixelOp(PixelOperation op, float4 reg0, float4 a, float4 b, Part
         v=float4(ring.x*op.p.z,-ring.y*op.p.z,0,0);
         break;
     }
+    // Soft particles (soft-particles.md): Depth Fade over values[0] metres of scene depth behind the pixel,
+    // Camera Fade from values[0] metres over values[1] metres.
+    case 48u: v=LIBERA_SPLAT4(saturate(particle.view.x/max(op.p.x,1e-4))); break;
+    case 49u: v=LIBERA_SPLAT4(saturate((particle.view.y-op.p.x)/max(op.p.y,1e-4))); break;
     default: break;
     }
     return v;

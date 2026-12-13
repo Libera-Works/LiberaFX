@@ -99,15 +99,20 @@ public static class ProceduralResourceSchema
         "SpriteFlipbook", "SpriteFlipbookUV", "SpriteTime",
         // 46: the RGBA output mapping (compiler-generated, never authored); 47: the shock-wave ring offset of
         // builtin:distortion-ring (Shader SDK module Distortion).
-        "OutputChannels", "DistortionRing"];
+        "OutputChannels", "DistortionRing",
+        // 48-49: soft particles (soft-particles.md): fade where the scene's depth is near behind the pixel, and fade
+        // near the camera. 1 where the engine cannot see the scene (CPU preview, texture bakes, render targets).
+        "DepthFade", "CameraFade"];
     public const uint OutputChannelsKind = 46;
     public const uint DistortionRingKind = 47;
+    public const uint DepthFadeKind = 48;
+    public const uint CameraFadeKind = 49;
     /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>
     public static readonly Guid OutputChannelsId = new("89e9b18d-9ea2-48c0-bb26-a890000000f0");
     /// <summary>Operations a user can add from the palette (the compiler's Output Channels is not one).</summary>
     public static bool IsAuthorable(uint kind) => kind != OutputChannelsKind;
     /// <summary>Pixel operations that read particle or sprite data: Procedural Material only.</summary>
-    public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45;
+    public static bool IsMaterialOnly(uint kind) => kind is 30 or >= 33 and <= 39 or >= 43 and <= 45 or DepthFadeKind or CameraFadeKind;
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
     public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind;
@@ -191,6 +196,8 @@ public static class ProceduralResourceSchema
             case 38: p[2] = 1; break;
             case 39: p[0] = p[1] = p[2] = 1; break;
             case DistortionRingKind: p[0] = .65f; p[1] = .25f; p[2] = .03f; break;
+            case DepthFadeKind: p[0] = .5f; break;
+            case CameraFadeKind: p[0] = .2f; p[1] = .5f; break;
         }
         var name = "Parameter";
         if (kind == 38 && existing is not null)
@@ -380,7 +387,9 @@ public static class ProceduralResourceSchema
                 op.Kind == OutputChannelsKind && (op.InputA != 0 || op.InputB != 0 ||
                     op.Values.Take(4).Any(v => v != -1 && (v < 0 || v > i || v != MathF.Floor(v))) ||
                     op.Values.Skip(4).Take(4).Any(v => v is < 0 or > 3 || v != MathF.Floor(v))) ||
-                op.Kind == DistortionRingKind && (op.Values[0] is < 0 or > 2 || op.Values[1] is <= 0 or > 2))
+                op.Kind == DistortionRingKind && (op.Values[0] is < 0 or > 2 || op.Values[1] is <= 0 or > 2) ||
+                op.Kind == DepthFadeKind && op.Values[0] is not (> 0 and <= 100) ||
+                op.Kind == CameraFadeKind && (op.Values[0] is not (>= 0 and <= 10000) || op.Values[1] is not (> 0 and <= 10000)))
             {
                 throw new InvalidDataException("Invalid procedural pixel operation or forward reference.");
             }
@@ -474,6 +483,7 @@ public static class ProceduralResourceSchema
             27 => ["StartRed", "StartGreen", "StartBlue", "StartAlpha", "EndRed", "EndGreen", "EndBlue", "EndAlpha", "Lower", "Upper"],
             28 => ["Channel"], 30 or 43 => ["TextureSlot"], 32 => ["Strength", "Step", "FlipY"],
             44 => ["SpriteCell"], 45 => ["SpriteValue"], (int)DistortionRingKind => ["Radius", "Width", "Strength"],
+            (int)DepthFadeKind => ["FadeDistance"], (int)CameraFadeKind => ["FadeStart", "FadeLength"],
             39 => ["Columns", "Rows", "Loop", "StartFrame"], _ => []
         };
         return index < names.Length ? names[index] : null;

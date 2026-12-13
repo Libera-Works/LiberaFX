@@ -223,6 +223,9 @@ struct ParticleMaterialValues
     vec4 spriteCurrent;
     vec4 spriteNext;
     vec4 spriteTime;
+    // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
+    // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    vec4 view;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
@@ -266,7 +269,8 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 {
     return vec4(life>0.0?saturate(age/life):0.0,age,life,seed);
 }
-vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMaterialValues particle)
+)LFX"
+R"LFX(vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMaterialValues particle)
 {
     vec4 v=a;
     vec2 uv=a.xy*op.p.xy+pc.LocalTime*op.p.zw;
@@ -277,8 +281,7 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
     case 2u: v=vec4(pc.LocalTime); break;
     case 3u:
     {
-)LFX"
-R"LFX(        float angle=op.q.x*.0174532925199433;
+        float angle=op.q.x*.0174532925199433;
         vec2 p=(a.xy-op.q.yz)*op.p.xy;
         v.xy=vec2(cos(angle)*p.x-sin(angle)*p.y,sin(angle)*p.x+cos(angle)*p.y)+op.q.yz+op.p.zw;
         break;
@@ -363,6 +366,10 @@ R"LFX(        float angle=op.q.x*.0174532925199433;
         v=vec4(ring.x*op.p.z,-ring.y*op.p.z,0,0);
         break;
     }
+    // Soft particles (soft-particles.md): Depth Fade over values[0] metres of scene depth behind the pixel,
+    // Camera Fade from values[0] metres over values[1] metres.
+    case 48u: v=vec4(saturate(particle.view.x/max(op.p.x,1e-4))); break;
+    case 49u: v=vec4(saturate((particle.view.y-op.p.x)/max(op.p.y,1e-4))); break;
     default: break;
     }
     return v;
@@ -435,6 +442,8 @@ void GenerateMain(uvec3 id)
     particle.standard=vec4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
     particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
+    // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
+    particle.view=vec4(65504.0,65504.0,0,0);
     imageStore(_Output,ivec2(id.xy),EvaluatePixel((vec2(id.xy)+.5)/float(pc.Resolution),particle));
 }
 void main()

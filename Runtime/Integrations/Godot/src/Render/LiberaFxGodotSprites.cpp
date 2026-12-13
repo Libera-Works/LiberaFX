@@ -178,7 +178,8 @@ void fragment() {
     int index = LiberaInstance();
     ParticleMaterialValues p = ParticleMaterialValues(particle_value(index, 0), particle_value(index, 1),
         particle_value(index, 2), particle_value(index, 3), particle_value(index, 4), particle_value(index, 5),
-        float(index % max(particle_source_count, 1)), libera_rect_current, libera_rect_next, libera_times);
+        float(index % max(particle_source_count, 1)), libera_rect_current, libera_rect_next, libera_times,
+        LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX));
     vec4 value = EvaluatePixel(UV, p) * LiberaColor();
     ALBEDO = value.rgb * pixel_emission;
     ALPHA = clamp(value.a, 0.0, 1.0);
@@ -200,7 +201,7 @@ varying flat vec4 libera_color;
 void vertex() { libera_color = INSTANCE_CUSTOM; }
 void fragment() {
     ParticleMaterialValues particle = ParticleMaterialValues(vec4(0), libera_color, vec4(0), vec4(0), vec4(0), vec4(0), 0.0,
-        vec4(0), vec4(0), vec4(0));
+        vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX));
     vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * libera_color;
     ALBEDO = value.rgb;
     ALPHA = clamp(value.a, 0.0, 1.0);

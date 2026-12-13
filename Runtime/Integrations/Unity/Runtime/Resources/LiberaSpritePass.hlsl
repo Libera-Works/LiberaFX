@@ -30,6 +30,7 @@ StructuredBuffer<float4> _LiberaSpriteMaterial;
 #include "LiberaParticleCustom.hlsl"
 #endif
 #include "LiberaPixelProgram.hlsl"
+#include "LiberaSceneView.hlsl"
 
 struct LiberaSpriteAttributes
 {
@@ -52,6 +53,7 @@ struct LiberaSpriteVaryings
     nointerpolation float4 custom2 : TEXCOORD8;
     nointerpolation float4 custom3 : TEXCOORD9;
     nointerpolation float particleIndex : TEXCOORD10;
+    float3 viewPosition : TEXCOORD11;
 };
 
 LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
@@ -67,6 +69,7 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
     UNITY_SETUP_INSTANCE_ID(v);
     o.position = LIBERA_SPRITE_CLIP(v.vertex.xyz);
     o.uv = v.uv;
+    o.viewPosition = mul(UNITY_MATRIX_MV, float4(v.vertex.xyz, 1.0)).xyz;
     o.color = LiberaColor();
     o.current = LiberaFlipbookCurrent();
     o.next = LiberaFlipbookNext();
@@ -112,6 +115,7 @@ float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
     particle.spriteCurrent = i.current;
     particle.spriteNext = i.next;
     particle.spriteTime = i.times;
+    particle.view = LiberaSceneView(i.position, i.viewPosition);
     float4 value = EvaluatePixel(uv, particle);
     value.rgb *= _Emission;
     return value;

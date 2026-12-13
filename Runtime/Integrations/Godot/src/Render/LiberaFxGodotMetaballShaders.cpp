@@ -47,7 +47,7 @@ auto gpuVertexSource() -> godot::String
 constexpr auto proceduralFragmentSource = R"(
 void fragment() {
     ParticleMaterialValues particle = ParticleMaterialValues(vec4(0), COLOR, vec4(0), vec4(0), vec4(0), vec4(0), 0.0,
-        vec4(0), vec4(0), vec4(0));
+        vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX));
     vec4 value = (pixel_count > 0 ? EvaluatePixel(UV, particle) * vec4(vec3(pixel_emission), 1.0) : vec4(1.0)) * COLOR;
     ALBEDO = value.rgb;
     ALPHA = clamp(value.a, 0.0, 1.0);

@@ -30,6 +30,22 @@ PixelOperation ReadPixelOperation(int i)
     uint packed=uint(header.x);
     return PixelOperation(packed&63u,uint(header.y),uint(header.z),(packed>>6u)|(uint(header.w)<<16u),texelFetch(pixel_program,ivec2(1,i),0),texelFetch(pixel_program,ivec2(2,i),0),texelFetch(pixel_program,ivec2(3,i),0));
 }
+// Soft particles (soft-particles.md): how far the scene's depth lies behind a fragment along the view axis, and the
+// fragment's camera distance, in metres (Godot units). Call from fragment() with SCREEN_UV, VERTEX and
+// INV_PROJECTION_MATRIX. Forward+ and Mobile use reversed-Z NDC depth 0..1; Compatibility uses -1..1.
+uniform sampler2D libera_scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
+vec4 LiberaSceneView(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection)
+{
+    float raw=texture(libera_scene_depth,screen_uv).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+    vec3 ndc=vec3(screen_uv,raw)*2.0-1.0;
+#else
+    vec3 ndc=vec3(screen_uv*2.0-1.0,raw);
+#endif
+    vec4 view=inv_projection*vec4(ndc,1.0);
+    float scene=-view.z/view.w;
+    return vec4(max(scene+view_vertex.z,0.0),length(view_vertex),0.0,0.0);
+}
 #ifndef LIBERA_SDK_PRELUDE
 #define LIBERA_SDK_PRELUDE
 float saturate(float x) { return clamp(x, 0.0, 1.0); }
@@ -223,6 +239,9 @@ struct ParticleMaterialValues
     vec4 spriteCurrent;
     vec4 spriteNext;
     vec4 spriteTime;
+    // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
+    // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    vec4 view;
 };
 float ParticleCustomDecodeBits(uint bits, uint kind)
 {
@@ -244,7 +263,8 @@ uniform int particle_extra_width=1;
 float ParticleExtraRaw(float index, uint lane)
 {
     if(lane>=uint(particle_extra_count)) return 0.0;
-    uint scalar=uint(index)*uint(particle_extra_count)+lane;
+)LFX"
+R"LFX(    uint scalar=uint(index)*uint(particle_extra_count)+lane;
     uint texel=scalar/4u;
     return texelFetch(particle_extra_values,ivec2(int(texel%uint(particle_extra_width)),int(texel/uint(particle_extra_width))),0)[scalar%4u];
 }
@@ -263,8 +283,7 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
 {
     if(channel<4u) return particle.standard[channel];
     if(channel<8u) return particle.color[channel-4u];
-)LFX"
-R"LFX(    return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
+    return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 vec4 PixelTexture(uint slot, vec2 uv)
 {
@@ -373,6 +392,10 @@ vec4 EvalBasicPixelOp(PixelOperation op, vec4 reg0, vec4 a, vec4 b, ParticleMate
         v=vec4(ring.x*op.p.z,-ring.y*op.p.z,0,0);
         break;
     }
+    // Soft particles (soft-particles.md): Depth Fade over values[0] metres of scene depth behind the pixel,
+    // Camera Fade from values[0] metres over values[1] metres.
+    case 48u: v=vec4(saturate(particle.view.x/max(op.p.x,1e-4))); break;
+    case 49u: v=vec4(saturate((particle.view.y-op.p.x)/max(op.p.y,1e-4))); break;
     default: break;
     }
     return v;

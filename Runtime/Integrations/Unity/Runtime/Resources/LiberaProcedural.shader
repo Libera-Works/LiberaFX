@@ -33,12 +33,14 @@ Shader "Libera/Procedural"
             float _Emission;
             CBUFFER_END
             #include "LiberaPixelProgram.hlsl"
+            #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
-            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
+            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position = TransformObjectToHClip(input.position.xyz);
+                output.view = TransformWorldToView(TransformObjectToWorld(input.position.xyz));
                 output.uv = input.uv; output.color = input.color * _Color; return output;
             }
             half4 frag(Pixel input) : SV_Target
@@ -46,6 +48,7 @@ Shader "Libera/Procedural"
                 ParticleMaterialValues particle;
                 particle.standard=particle.color=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
+                particle.view=LiberaSceneView(input.position,input.view);
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
                 return half4(value.rgb * _Emission, value.a);
             }
@@ -74,10 +77,11 @@ Shader "Libera/Procedural"
             #include "LiberaPixelProgram.hlsl"
             int _UsePixelProgram;
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
-            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
+            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position = TransformObjectToHClip(input.position.xyz);
+                output.view = float3(0, 0, 0);
                 output.uv = input.uv; output.color = input.color * _Color; return output;
             }
             half4 frag(Pixel input) : SV_Target
@@ -85,6 +89,8 @@ Shader "Libera/Procedural"
                 ParticleMaterialValues particle;
                 particle.standard=particle.color=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
+                // HDRP is not a supported target (soft-particles.md): no scene depth, nothing fades.
+                particle.view=float4(65504.0,65504.0,0,0);
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv))*input.color;
                 return half4(value.rgb * _Emission, value.a);
             }
@@ -106,12 +112,14 @@ Shader "Libera/Procedural"
             float4 _Color;
             float _Emission;
             #include "LiberaPixelProgram.hlsl"
+            #include "LiberaSceneView.hlsl"
             int _UsePixelProgram;
             struct Vertex { float4 position : POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
-            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
+            struct Pixel { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; float3 view : TEXCOORD1; };
             Pixel vert(Vertex input)
             {
                 Pixel output; output.position=UnityObjectToClipPos(input.position);
+                output.view=UnityObjectToViewPos(input.position);
                 output.uv=input.uv; output.color=input.color*_Color; return output;
             }
             half4 frag(Pixel input) : SV_Target
@@ -119,6 +127,7 @@ Shader "Libera/Procedural"
                 ParticleMaterialValues particle;
                 particle.standard=particle.color=particle.custom0=particle.custom1=particle.custom2=particle.custom3=float4(0,0,0,0);
                 particle.spriteCurrent=particle.spriteNext=particle.spriteTime=float4(0,0,0,0);
+                particle.view=LiberaSceneView(input.position,input.view);
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
                 return float4(value.rgb*_Emission,value.a);
             }

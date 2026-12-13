@@ -47,6 +47,8 @@ float4 LiberaRenderTargetSpriteShade(SpriteVaryings varyings)
     particle.spriteCurrent = varyings.current;
     particle.spriteNext = varyings.next;
     particle.spriteTime = varyings.timing;
+    // A render-target pass reads no scene depth: Depth Fade and Camera Fade are 1 (soft-particles.md).
+    particle.view = float4(65504.0, 65504.0, 0.0, 0.0);
     if ((((uint4)_Info).w & 2u) != 0u)
     {
 #if defined(LIBERA_GPU_SPRITE)

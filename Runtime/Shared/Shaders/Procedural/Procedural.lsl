@@ -9,5 +9,7 @@ void GenerateMain(uint3 id)
     particle.standard=float4(0,0,0,0); particle.color=particle.standard; particle.custom0=particle.standard;
     particle.custom1=particle.standard; particle.custom2=particle.standard; particle.custom3=particle.standard;
     particle.spriteCurrent=particle.standard; particle.spriteNext=particle.standard; particle.spriteTime=particle.standard;
+    // A texture bake sees no scene: depth and camera are far, so Depth Fade and Camera Fade are 1.
+    particle.view=float4(65504.0,65504.0,0,0);
     LIBERA_STORE(Output,id.xy,EvaluatePixel((float2(id.xy)+.5)/float(LIBERA_CONST(Resolution)),particle LIBERA_CONTEXT_ARGS));
 }
