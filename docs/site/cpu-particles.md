@@ -109,7 +109,7 @@ Use these nodes in Spawn and Update:
 * **Emitter Box / Sphere / Circle**: a random point in a box, inside a sphere or on a circle, with an outward **Normal** for radial velocity or orientation.
 * **Emitter Input**: the **Emitter Matrix**, **Delta Matrix**, **Effect Time**, **Seed**, **Rate** and **Capacity**.
 * **Point Set Sample** and **Read Point Attributes**: points on a **Procedural Model** named in the Attribute Graph. See [Emit from a procedural mesh](#emit-from-a-procedural-mesh-point-sets).
-* **Standard modules**: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, **Radial Velocity** and **Follow Emitter**, used with **Integrate Motion**.
+* **Standard modules**: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, **Radial Velocity** and **Follow Emitter**, used with **Integrate Motion**; **Sphere / Box / Torus / Cone Location** and **Mesh Shell** for start positions in Spawn.
 
 Random values come from the particle's **Seed** and its particle ID, so the same graph and seed give the same result each time it plays. Connect **Particle ID** and **Seed** to the Random nodes to make your own repeatable random values.
 
@@ -209,7 +209,7 @@ See [Animate particle textures](sprite-animation.md) for the full steps. The bui
 
 * CPU Particles work at the root, in Graph Groups and in Spawnable Groups. A particle stage cannot contain another particle, a Draw node or lifetime nodes such as Delay or Life Time.
 * Signals from the parent graph reach all particles; they cannot target one particle.
-* CPU particles cannot collide with the scene (Scene Depth is read by GPU particles only), and there is no Cone emitter shape yet.
+* CPU particles cannot collide with the scene (Scene Depth is read by GPU particles only).
 * **Particle capacity** and the queue sizes are fixed. Too many particles or messages stop the effect with an error instead of silently dropping them. Raise the capacity and play again.
 * Memory follows the particles that are alive, not the capacity: a playing effect takes more as it emits more, in steps of 64 particles, up to its capacity. It keeps that memory until it stops, so a steady effect allocates nothing. A [prepared playback](engine-integration.md#prepared-playback) holds the full capacity from the start instead.
 * An effect cannot be played backwards. To go back in time, restart it.

@@ -110,7 +110,7 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 * **Emitter Box / Sphere / Circle**：箱の中・球の中・円周上のランダムな点。外向きの **Normal** も出るので、放射状の速度や向きにそのまま使えます。
 * **Emitter Input**：**Emitter Matrix**・**Delta Matrix**・**Effect Time**・**Seed**・**Rate**・**Capacity**。
 * **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **Procedural Model** 上の点。[プロシージャルメッシュから放出する](#emit-from-a-procedural-mesh-point-sets)を参照。
-* **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。
+* **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。Spawn の開始位置には **Sphere / Box / Torus / Cone Location** と **Mesh Shell** を使います。
 
 ランダム値はパーティクルの **シード** とパーティクル ID から決まるので、同じグラフとシードなら再生のたびに同じ結果になります。**Particle ID** と **Seed** を Random ノードにつなぐと、再現できる乱数を自分で作れます。
 
@@ -214,7 +214,7 @@ CPU Particle は Spawnable Group の中にも置けます（入れ子も可）�
 
 * CPU Particle はルート・Graph Group・Spawnable Group に置けます。パーティクルのステージの中に、別のパーティクル・描画ノード・Delay や Life Time などの寿命ノードは置けません。
 * 親グラフからの Signal はすべてのパーティクルに届きます。特定の 1 つだけには送れません。
-* CPU パーティクルはシーンとの衝突ができません（Scene Depth を読めるのは GPU パーティクルだけです）。Cone 形状もまだありません。
+* CPU パーティクルはシーンとの衝突ができません（Scene Depth を読めるのは GPU パーティクルだけです）。
 * **パーティクル上限** とキューの容量は固定です。数が多すぎると、黙って捨てずにエラーで止まります。上限を上げて再生し直してください。
 * メモリーは上限ではなく、生きているパーティクルの数に合わせて増えます。放出が増えると 64 個単位で上限まで確保し、停止するまで解放しません。そのため、一定の数で再生している間は新しく確保しません。[準備済みの再生](engine-integration.md#prepared-playback)は最初から上限分を確保します。
 * エフェクトを逆再生することはできません。時間を戻すには再生し直します。
