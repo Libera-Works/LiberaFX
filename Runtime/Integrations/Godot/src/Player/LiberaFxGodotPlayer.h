@@ -359,6 +359,9 @@ public:
     godot::Dictionary get_effect_statistics() const;
     // #153: the shared world's prepared pools (hosts, active, idle, growths, exhausted, reserved/budget bytes).
     godot::Dictionary get_prepared_pool_statistics();
+    // #153: frees idle prepared hosts of the shared world's pools down to `keep` each (0 = each pool's starting
+    // capacity). Playing effects stay; the pools grow again when needed. For a loading screen or a scene change.
+    bool trim_prepared_pools(int64_t keep = 0);
 
     void _process(double delta) override;
     void _exit_tree() override

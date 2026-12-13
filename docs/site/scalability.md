@@ -65,6 +65,7 @@ maxActivePerTemplate = 16
 memoryPerTemplateKiB = 2048
 preparedHostPool = 128
 preparedPoolMemoryMiB = 64
+preparedPoolIdleTrimSeconds = 30
 maxCpuParticles = 20000
 maxGpuParticles = 200000
 fluidMemoryMiB = 64
@@ -78,7 +79,7 @@ maxCpuParticles = 8000
 - Lines starting with `;` or `#` are comments, and so is text after ` ;` or ` #`.
 - A key the profile leaves out keeps the engine's or component's own value.
 - Unknown sections and keys are warnings, so newer profiles still load in older runtimes. A malformed value is an error that names its line.
-- In this release a profile replaces **max effects** (shared effect world), the **prepared host pool** maximum (`preparedHostPool`: the most playbacks one pool grows to, default 1024), the **prepared pool memory** (`preparedPoolMemoryMiB`: all prepared pools of a world together; see [Prepare playback](engine-integration.md#prepared-playback)), **max active per template**, the **memory budget per template** and the **fluid grid memory** (`fluidMemoryMiB`, see [Preallocate fluid grids](engine-integration.md#preallocate-fluid-grids)); other keys are validated.
+- In this release a profile replaces **max effects** (shared effect world), the **prepared host pool** maximum (`preparedHostPool`: the most playbacks one pool grows to, default 1024), the **prepared pool memory** (`preparedPoolMemoryMiB`: all prepared pools of a world together; see [Prepare playback](engine-integration.md#prepared-playback)), the **automatic shrinking** of grown pools (`preparedPoolIdleTrimSeconds`: seconds with no more than the starting capacity in use; unset = off), **max active per template**, the **memory budget per template** and the **fluid grid memory** (`fluidMemoryMiB`, see [Preallocate fluid grids](engine-integration.md#preallocate-fluid-grids)); other keys are validated.
 
 ### Load a profile
 

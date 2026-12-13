@@ -13,6 +13,8 @@ liberafx::Result Acquire(UWorld *world, const uint8 *bytes, std::size_t size,
                          const liberafx::SpawnableHostPoolOptions &options, liberafx::host::PlaybackHost &out);
 // #153: the world's prepared pools summed (empty outside a game world).
 liberafx::host::PreparedPlaybackStats PreparedStats(UWorld *world);
+// #153: frees idle prepared hosts of the world's pools down to `keep` each (0 = each pool's starting capacity).
+liberafx::Result TrimPrepared(UWorld *world, std::size_t keep);
 bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, uint64 generation, double time,
            double delta);
 // World Field glue (world-layers.md §8), game thread, Unreal units and axes.

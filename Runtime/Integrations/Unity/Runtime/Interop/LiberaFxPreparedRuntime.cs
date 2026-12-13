@@ -40,6 +40,7 @@ namespace LiberaFx.Unity
     {
         public uint structSize, pools;
         public ulong hosts, active, available, preparing, growths, exhausted, reservedBytes, memoryBudgetBytes;
+        public ulong trimmed, peakHosts, peakActive;
     }
     // liberafx/LbInteropCustomNodes.h LiberaSpawnableHostOptions (#139); zero keeps Core's defaults.
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -125,6 +126,12 @@ namespace LiberaFx.Unity
             ulong memoryBudgetBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_prepared_cache_stats(ulong cache, ref NativePreparedCacheStats stats);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_prepared_cache_trim(ulong cache, uint keep);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_prepared_cache_set_idle_trim(ulong cache, double seconds);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern NativeResult libera_prepared_cache_update(ulong cache);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_pool_release(ulong pool);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]

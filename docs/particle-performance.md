@@ -517,6 +517,10 @@ child template. A pool now:
 - measures one host (`SpawnableHost::reservedBytes()`) and never prepares past
   `memoryBudgetBytes` or a `SpawnableHostPoolBudget` shared by the pools of a
   `PreparedPlaybackCache` (the profile's `preparedPoolMemoryMiB`);
+- gives grown hosts back on `trim(keep)` (vacant slots are refilled first when it
+  grows again; the hosts are destroyed on a background thread) and, when the
+  profile sets `preparedPoolIdleTrimSeconds`, from `PreparedPlaybackCache::update`
+  once no more than the starting capacity has been in use that long;
 - prepares 2 idle CPU worlds per child template (grown 4 at a time when a spawn
   finds none) and 2 generator slots, instead of the template maximum.
 

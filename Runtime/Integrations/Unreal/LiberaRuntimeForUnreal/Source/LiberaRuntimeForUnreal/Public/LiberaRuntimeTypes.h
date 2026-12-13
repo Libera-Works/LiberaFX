@@ -184,6 +184,17 @@ struct FLiberaPreparedPoolStatistics
     /** The profile's preparedPoolMemoryMiB in bytes; 0 = no budget. */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
     int64 MemoryBudgetBytes = 0;
+
+    /** Hosts freed by TrimPreparedPools and the automatic shrinking (preparedPoolIdleTrimSeconds). */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 Trimmed = 0;
+
+    /** The most hosts prepared, and in use, at once (summed over pools): a guide to the starting capacity. */
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 PeakHosts = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime|Performance")
+    int64 PeakActive = 0;
 };
 
 /** #128 limits and costs of one playing effect (docs/site/limits-and-costs.md). */

@@ -26,6 +26,7 @@ using PlaybackHost = std::unique_ptr<SpawnableHost, PreparedHostDeleter>;
 struct PreparedPlaybackStats final {
     std::size_t pools = 0, hosts = 0, active = 0, available = 0, preparing = 0, growths = 0, exhausted = 0;
     std::uint64_t reservedBytes = 0, memoryBudgetBytes = 0;
+    std::size_t trimmed = 0, peakHosts = 0, peakActive = 0; // summed over pools
 };
 
 // Engine-world-owned, bounded loading cache. Compare the actual package bytes,
@@ -54,6 +55,14 @@ class LIBERA_RUNTIME_CORE_API PreparedPlaybackCache final
     // memoryBudgetBytes (0 = none) is one budget all pools of this cache share, existing ones included.
     void setLimits(std::size_t maximumCapacity, std::size_t growthChunk, std::uint64_t memoryBudgetBytes) noexcept;
     PreparedPlaybackStats stats() const noexcept;
+    // #153: frees idle hosts in every pool down to `keep` each (0 = each pool's starting capacity). Hosts in use stay.
+    // For a loading screen or a level change; the pools grow again when needed.
+    Result trim(std::size_t keep = 0) noexcept;
+    // #153: automatic shrinking (off by default, 0): pools prepared from now on and existing ones free their grown
+    // hosts after `seconds` with no more than their starting capacity in use. update() does the check: call it once
+    // a frame (cheap when there is nothing to do).
+    void setIdleTrimSeconds(double seconds) noexcept;
+    Result update() noexcept;
     // #153: the platform profile's limits for a tier: preparedHostPool = the most hosts one pool grows to,
     // preparedPoolMemoryMiB = the budget all pools share. Keys the profile does not set mean no limit.
     void applyProfile(const profile::RuntimeProfile &profile, HostQualityTier tier) noexcept;

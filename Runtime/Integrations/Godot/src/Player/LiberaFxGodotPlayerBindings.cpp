@@ -221,6 +221,8 @@ void LiberaEffectPlayer::_bind_methods()
         &LiberaEffectPlayer::get_effect_statistics);
     godot::ClassDB::bind_method(godot::D_METHOD("get_prepared_pool_statistics"),
         &LiberaEffectPlayer::get_prepared_pool_statistics);
+    godot::ClassDB::bind_method(godot::D_METHOD("trim_prepared_pools", "keep"),
+        &LiberaEffectPlayer::trim_prepared_pools, DEFVAL(0));
     godot::ClassDB::bind_method(godot::D_METHOD("get_playback_generation"),
         &LiberaEffectPlayer::get_playback_generation);
     godot::ClassDB::bind_method(godot::D_METHOD("set_gpu_spawn_per_second", "value"),

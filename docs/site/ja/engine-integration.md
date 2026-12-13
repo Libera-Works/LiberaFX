@@ -283,20 +283,31 @@ SDK はロード中にエフェクトの再生領域を確保し、再利用で�
 - 使用中の再生を終了してから、その容量を再利用してください。
   再利用時は時刻、入力、行列、パーティクルの識別情報、イベントがリセットされるため、
   新しい再生に必要な値を改めて設定します。返却したホストは準備済みのまま残り、
-  ワールドが終わるまでプールは縮小しません。
+  次の再生で再利用します。
+- **縮小:** プールは自動では縮小しません。ボス戦やカットシーンなどで一時的に増えたあとは、
+  ロード画面やレベルの切り替えで **Trim** を呼んでください。待機中のホストを各プールの
+  最初の数(または指定した数)まで解放します。再生中のエフェクトには触れず、メモリは
+  バックグラウンドのスレッドで返します。必要になればプールはまた拡張します。
+  自動で縮小するには、プロファイルの `preparedPoolIdleTrimSeconds` を設定します。
+  使用中の数が最初の数以下のまま、その秒数が経つと、プールは増えた分を解放します。
+  解放と再拡張はフレームの時間を使うため、既定では無効です。代わりにピークの統計
+  (`peakHosts`、`peakActive`)を見て、最初の数を決めるのがおすすめです。
 - **パーティクルのメモリ:** 準備済みホストは、エフェクト自身の CPU パーティクルの
   **パーティクル上限**分のメモリを最初から持つため、再生中のフレームでパーティクル用の
   確保をしません。通常のホストはパーティクルの発生に合わせて増やします。準備済みホストを
   小さくするには、システムのパーティクル上限を下げてください。
 
-テスト中はワールドのプールを次の方法で確認できます。
+ワールドのプールは次の方法で確認・縮小できます。
 
-| エンジン | プールの統計 |
-| --- | --- |
-| Unreal | Spawnable コンポーネントの `GetPreparedPoolStatistics`(Blueprint)。`stat LiberaFX` に準備済みホスト数、待機中のホスト数、KiB、拒否した取得の数を表示します。 |
-| Unity | `LiberaFxSharedSimulation.PreparedPoolStatistics`。 |
-| Godot | `LiberaEffectPlayer` の `get_prepared_pool_statistics()`(Dictionary)。 |
-| C ABI | `libera_prepared_cache_stats`、`libera_prepared_cache_set_limits`(`liberafx/LbInteropPlayback.h`)。単一のプールは `libera_spawnable_host_pool_stats`。 |
+| エンジン | プールの統計 | Trim |
+| --- | --- | --- |
+| Unreal | `GetPreparedPoolStatistics`(Blueprint。Libera Prepared Pool Library または Spawnable コンポーネント)。`stat LiberaFX` に準備済みホスト数、待機中のホスト数、KiB、拒否した取得の数を表示します。 | `TrimPreparedPools(Keep)`(Blueprint、Libera Prepared Pool Library) |
+| Unity | `LiberaFxPreparedPools.Statistics` | `LiberaFxPreparedPools.Trim(keep)` |
+| Godot | `LiberaEffectPlayer` の `get_prepared_pool_statistics()`(Dictionary) | `LiberaEffectPlayer` の `trim_prepared_pools(keep)` |
+| C ABI | `libera_prepared_cache_stats`、`libera_prepared_cache_set_limits`(`liberafx/LbInteropPlayback.h`)。単一のプールは `libera_spawnable_host_pool_stats`。 | `libera_prepared_cache_trim`。自動の縮小は `libera_prepared_cache_set_idle_trim` と、毎フレームの `libera_prepared_cache_update` |
+
+統計には、解放したホストの数と、同時に準備した・使用したホストの最大数
+(`trimmed`、`peakHosts`、`peakActive`)も含まれます。
 
 バイト数は準備済みホストのランタイムによる推定値で、ホスト間で共有するパッケージのバイト数は含みません。
 

@@ -60,6 +60,8 @@ namespace LiberaFx.Unity
             var mebibytes = LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedPoolMemoryMiB, tier, 0);
             NativeInstance.Check(PreparedNative.libera_prepared_cache_set_limits(owner.preparedCache,
                 (uint)Math.Min(65536UL, maximum), 0, mebibytes > ulong.MaxValue / (1024 * 1024) ? ulong.MaxValue : mebibytes * 1024 * 1024));
+            NativeInstance.Check(PreparedNative.libera_prepared_cache_set_idle_trim(owner.preparedCache,
+                LiberaFxRuntimeProfile.Limit(LiberaFxRuntimeProfile.PreparedPoolIdleTrimSeconds, tier, 0)));
             var host = SpawnableHostOptions.From(options);
             fixed (byte* source = bytes)
                 return PreparedNative.libera_prepared_cache_prepare(owner.preparedCache, source, (ulong)bytes.Length,
@@ -82,7 +84,7 @@ namespace LiberaFx.Unity
         }
         /// <summary>#153 the prepared playback pools (all packages): hosts playing and idle, growth, refused acquires and
         /// Core's byte estimate (the shared packages left out). All zero before anything was prepared.</summary>
-        public static LiberaFxPreparedPoolStatistics PreparedPoolStatistics
+        internal static LiberaFxPreparedPoolStatistics PreparedPoolStatistics
         {
             get
             {
@@ -98,8 +100,20 @@ namespace LiberaFx.Unity
                 result.Exhausted = stats.exhausted;
                 result.ReservedBytes = stats.reservedBytes;
                 result.MemoryBudgetBytes = stats.memoryBudgetBytes;
+                result.Trimmed = stats.trimmed;
+                result.PeakHosts = stats.peakHosts;
+                result.PeakActive = stats.peakActive;
                 return result;
             }
+        }
+        /// <summary>#153 frees idle prepared hosts of every pool down to <paramref name="keep"/> each (0 = each pool's
+        /// starting capacity). Playing effects are never touched and the pools grow again when needed; the memory is
+        /// returned on a background thread. Call it at a loading screen or a scene change. False before anything was
+        /// prepared.</summary>
+        internal static bool TrimPreparedPools(int keep = 0)
+        {
+            if (!instance || instance.preparedCache == 0) return false;
+            return PreparedNative.libera_prepared_cache_trim(instance.preparedCache, (uint)Math.Max(0, keep)) == NativeResult.Ok;
         }
         internal static bool Queue(LiberaFxSpawnableComponent component, NativeSpawnableHost host, double time, double delta)
         {
@@ -114,6 +128,8 @@ namespace LiberaFx.Unity
         }
         private void LateUpdate()
         {
+            // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
+            if (preparedCache != 0) PreparedNative.libera_prepared_cache_update(preparedCache);
             if (count == 0) return;
             var valid = 0;
             for (var i = 0; i < count; ++i)

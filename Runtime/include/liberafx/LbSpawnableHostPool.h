@@ -46,6 +46,9 @@ struct SpawnableHostPoolStats final {
     std::uint64_t bytesPerHost = 0;      // estimate of one host at rest, measured at preparation
     std::uint64_t reservedBytes = 0;     // estimate of every prepared host (idle hosts re-measured on return)
     std::uint64_t memoryBudgetBytes = 0; // 0 = no budget
+    std::size_t trimmed = 0;     // hosts freed by trim and trimIfIdle so far
+    std::size_t peakHosts = 0;   // the most hosts prepared at once: a good starting capacity for this effect
+    std::size_t peakActive = 0;  // the most hosts in use at once
 };
 // Prepares complete Core instances and their memory before gameplay. The pool starts with `capacity` hosts. An
 // acquire that leaves fewer than a quarter of a chunk free starts preparing the next chunk on a background thread
@@ -71,6 +74,13 @@ public:
     // Prepares hosts now (owner thread, blocking) until `count` exist, within maximumCapacity and the budget: for
     // a loading screen that knows the peak. InsufficientWork when the limits stop it first (hosts made so far stay).
     Result reserve(std::size_t count) noexcept;
+    // #153: frees idle hosts until at most max(keep, hosts in use) stay prepared; keep 0 = the pool's starting
+    // capacity. Hosts in use are never touched, and the pool can grow again afterwards. The freed hosts are destroyed
+    // on a background thread, so this does not stall the owner thread. Call it at a loading screen or level change.
+    Result trim(std::size_t keep = 0) noexcept;
+    // #153 automatic shrinking: trim() down to the starting capacity when no more than that many hosts have been in
+    // use for idleSeconds (steady clock). Nothing happens for idleSeconds <= 0. Cheap when there is nothing to do.
+    Result trimIfIdle(double idleSeconds) noexcept;
     SpawnableHostPoolStats stats() const noexcept;
 private:
     struct Impl;

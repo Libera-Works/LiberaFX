@@ -36,6 +36,7 @@ enum class Limit : std::uint8_t {
     FieldMemoryMiB,
     ConstraintIterations,
     PreparedPoolMemoryMiB, // #153: one budget for all prepared hosts of an engine world's cache
+    PreparedPoolIdleTrimSeconds, // #153: automatic shrinking of grown pools after this many idle seconds; unset = off
     Count
 };
 

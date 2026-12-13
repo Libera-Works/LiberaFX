@@ -28,6 +28,8 @@ bool LiberaSharedEffectWorld::queue(LiberaEffectPlayer& player, uint64_t generat
 }
 void LiberaSharedEffectWorld::_process(double)
 {
+    // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
+    (void)prepared.update();
     if (pending_.empty()) { return; }
     pending_.swap(ready_);
     auto count = std::size_t{};

@@ -2,6 +2,7 @@
 #include "LbSpawnableHostInternal.h"
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <thread>
 
 namespace liberafx {
@@ -207,7 +208,10 @@ struct SpawnableHostPool::Impl final {
     };
     std::vector<Slot> slots;
     std::vector<std::uint32_t> free;
+    std::vector<std::uint32_t> vacant; // #153: slots trim emptied; growth fills them before adding new ones
     std::size_t active=0, workers=1, maximum=0, chunk=0, growths=0, exhausted=0;
+    std::size_t trimmed=0, peakHosts=0, peakActive=0;
+    std::chrono::steady_clock::time_point lastBusy=std::chrono::steady_clock::now();
     std::uint64_t bytesPerHost=0, reservedBytes=0;
     bool parallelPreparation=true, growthFailed=false;
     std::thread::id owner=std::this_thread::get_id();
@@ -220,8 +224,12 @@ struct SpawnableHostPool::Impl final {
     std::vector<std::unique_ptr<SpawnableHost>> staged;
     Result stagedResult=Result::Ok;
     std::size_t staging=0;
+    // #153: trim hands freed hosts to this thread so their memory is returned off the owner thread.
+    std::thread reaper;
+    std::vector<std::unique_ptr<SpawnableHost>> retiring;
     ~Impl() {
         if (grower.joinable()) grower.join();
+        if (reaper.joinable()) reaper.join();
         if (options.sharedBudget) options.sharedBudget->reservedBytes.fetch_sub(reservedBytes);
     }
     void account(std::uint64_t added, std::uint64_t removed) noexcept {
@@ -233,9 +241,10 @@ struct SpawnableHostPool::Impl final {
     }
     static std::uint64_t left(std::uint64_t limit, std::uint64_t used) noexcept { return used<limit ? limit-used : 0; }
 
+    std::size_t prepared() const noexcept { return slots.size()-vacant.size(); }
     // Hosts the limits still allow beyond those prepared and being prepared.
     std::size_t room() const noexcept {
-        const auto held=slots.size()+staging;
+        const auto held=prepared()+staging;
         auto count=held<maximum ? maximum-held : 0;
         const auto pending=staging*bytesPerHost;
         if (options.memoryBudgetBytes && bytesPerHost)
@@ -284,22 +293,69 @@ struct SpawnableHostPool::Impl final {
     }
     // Takes prepared hosts into the pool. Allocates (slots and the free list grow).
     Result adopt(std::vector<std::unique_ptr<SpawnableHost>>& hosts) noexcept {
+        const auto fresh=hosts.size()>vacant.size() ? hosts.size()-vacant.size() : 0;
         try {
-            slots.reserve(slots.size()+hosts.size());
+            slots.reserve(slots.size()+fresh);
             free.reserve(slots.capacity());
         } catch (...) { return Result::InsufficientWork; }
-        const auto base=slots.size();
+        auto placed=std::vector<std::uint32_t>{};
+        try { placed.reserve(hosts.size()); } catch (...) { return Result::InsufficientWork; }
         for (auto& host : hosts) {
             host->impl_->retainForPool=true;
             auto slot=Slot{};
             slot.bytes=host->reservedBytes();
             slot.host=std::move(host);
             account(slot.bytes,0);
-            slots.push_back(std::move(slot));
+            if (!vacant.empty()) {
+                // A reused slot keeps counting generations, so an old lease on it stays invalid.
+                const auto index=vacant.back(); vacant.pop_back();
+                slot.generation=slots[index].generation;
+                slots[index]=std::move(slot);
+                placed.push_back(index);
+            } else {
+                slots.push_back(std::move(slot));
+                placed.push_back(static_cast<std::uint32_t>(slots.size()-1));
+            }
         }
         // The free list is a stack: the first new host is handed out first.
-        for (auto index=hosts.size();index>0;--index) free.push_back(static_cast<std::uint32_t>(base+index-1));
+        for (auto index=placed.size();index>0;--index) free.push_back(placed[index-1]);
         hosts.clear();
+        peakHosts=std::max(peakHosts,prepared());
+        return Result::Ok;
+    }
+    // #153: frees idle (and quarantined) hosts, the longest-idle first, until `target` stay prepared.
+    Result trimTo(std::size_t target) noexcept {
+        finishBackgroundGrowth(true);
+        target=std::max(target,active);
+        if (prepared()<=target) return Result::Ok;
+        try {
+            if (reaper.joinable()) reaper.join();
+            retiring.clear();
+            retiring.reserve(prepared()-target);
+            vacant.reserve(slots.size());
+            auto drop=[&](std::uint32_t index) {
+                auto& slot=slots[index];
+                account(0,slot.bytes);
+                retiring.push_back(std::move(slot.host));
+                slot.bytes=0; slot.quarantined=false;
+                vacant.push_back(index);
+                ++trimmed;
+            };
+            for (auto index=std::uint32_t{0};index<slots.size() && prepared()>target;++index)
+                if (slots[index].host && slots[index].quarantined) drop(index);
+            // The bottom of the free stack was returned longest ago.
+            auto kept=std::size_t{0};
+            while (kept<free.size() && prepared()>target) {
+                drop(free[kept]);
+                ++kept;
+            }
+            free.erase(free.begin(),free.begin()+static_cast<std::ptrdiff_t>(kept));
+        } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+        growthFailed=false;
+        if (!retiring.empty()) {
+            try { reaper=std::thread([this]() noexcept { retiring.clear(); }); }
+            catch (...) { retiring.clear(); } // no thread: free them here
+        }
         return Result::Ok;
     }
     void finishBackgroundGrowth(bool wait) noexcept {
@@ -396,6 +452,8 @@ Result SpawnableHostPool::acquire(SpawnableHostLease& lease, SpawnableHost*& hos
     const auto index=pool.free.back();
     auto& slot=pool.slots[index];
     pool.free.pop_back(); slot.active=true; ++pool.active;
+    pool.peakActive=std::max(pool.peakActive,pool.active);
+    if (pool.active>pool.options.capacity) pool.lastBusy=std::chrono::steady_clock::now();
     slot.generation=slot.host->debugGeneration();
     lease={index,slot.generation}; host=slot.host.get();
     pool.startBackgroundGrowth();
@@ -419,6 +477,7 @@ Result SpawnableHostPool::release(const SpawnableHostLease& lease) noexcept
     if (status==Result::Busy) return status;
     auto& slot=impl_->slots[lease.slot];
     slot.active=false; --impl_->active;
+    if (impl_->active>=impl_->options.capacity) impl_->lastBusy=std::chrono::steady_clock::now();
     // Idle CPU worlds a playback added stay with the host: re-measure it.
     const auto bytes=host->reservedBytes();
     impl_->account(bytes,slot.bytes); slot.bytes=bytes;
@@ -432,18 +491,35 @@ Result SpawnableHostPool::reserve(std::size_t count) noexcept
     auto& pool=*impl_;
     if (pool.owner!=std::this_thread::get_id()) return Result::Busy;
     pool.finishBackgroundGrowth(true);
-    if (count<=pool.slots.size()) return Result::Ok;
-    if (pool.growNow(count-pool.slots.size())!=Result::Ok) return Result::InsufficientWork;
-    return pool.slots.size()>=count ? Result::Ok : Result::InsufficientWork;
+    if (count<=pool.prepared()) return Result::Ok;
+    if (pool.growNow(count-pool.prepared())!=Result::Ok) return Result::InsufficientWork;
+    return pool.prepared()>=count ? Result::Ok : Result::InsufficientWork;
+}
+Result SpawnableHostPool::trim(std::size_t keep) noexcept
+{
+    auto& pool=*impl_;
+    if (pool.owner!=std::this_thread::get_id()) return Result::Busy;
+    return pool.trimTo(keep ? keep : pool.options.capacity);
+}
+Result SpawnableHostPool::trimIfIdle(double idleSeconds) noexcept
+{
+    auto& pool=*impl_;
+    if (pool.owner!=std::this_thread::get_id()) return Result::Busy;
+    if (!(idleSeconds>0) || pool.prepared()<=pool.options.capacity || pool.active>pool.options.capacity)
+        return Result::Ok;
+    const auto idle=std::chrono::duration<double>(std::chrono::steady_clock::now()-pool.lastBusy).count();
+    if (idle<idleSeconds) return Result::Ok;
+    return pool.trimTo(pool.options.capacity);
 }
 SpawnableHostPoolStats SpawnableHostPool::stats() const noexcept
 {
     const auto& pool=*impl_;
     auto out=SpawnableHostPoolStats{};
-    out.capacity=pool.slots.size(); out.active=pool.active; out.available=pool.free.size();
+    out.capacity=pool.prepared(); out.active=pool.active; out.available=pool.free.size();
     out.preparationWorkers=pool.workers; out.maximumCapacity=pool.maximum; out.growths=pool.growths;
     out.exhausted=pool.exhausted; out.preparing=pool.staging; out.bytesPerHost=pool.bytesPerHost;
     out.reservedBytes=pool.reservedBytes; out.memoryBudgetBytes=pool.options.memoryBudgetBytes;
+    out.trimmed=pool.trimmed; out.peakHosts=pool.peakHosts; out.peakActive=pool.peakActive;
     return out;
 }
 }

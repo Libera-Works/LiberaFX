@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
     {
         public const uint MaxEffects = 0, MaxActivePerTemplate = 1, MemoryPerTemplateKiB = 2, PreparedHostPool = 3,
             MaxCpuParticles = 4, MaxGpuParticles = 5, FluidMemoryMiB = 6, FieldMemoryMiB = 7, ConstraintIterations = 8,
-            PreparedPoolMemoryMiB = 9;
+            PreparedPoolMemoryMiB = 9, PreparedPoolIdleTrimSeconds = 10;
 
         private static ulong active;
         private static string activeText;

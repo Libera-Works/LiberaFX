@@ -65,6 +65,7 @@ maxActivePerTemplate = 16
 memoryPerTemplateKiB = 2048
 preparedHostPool = 128
 preparedPoolMemoryMiB = 64
+preparedPoolIdleTrimSeconds = 30
 maxCpuParticles = 20000
 maxGpuParticles = 200000
 fluidMemoryMiB = 64
@@ -78,7 +79,7 @@ maxCpuParticles = 8000
 - `;` か `#` で始まる行はコメントです。` ;` や ` #` より後ろもコメントになります。
 - プロファイルに書かれていないキーは、エンジンやコンポーネント側の値のままです。
 - 知らないセクションやキーは警告にとどめるので、新しいプロファイルも古いランタイムで読めます。値の書き方が正しくないときはエラーになり、行番号を示します。
-- このリリースでプロファイルが置き換えるのは、**最大エフェクト数**（共有エフェクトワールド）、**準備済みホストのプールの上限**（`preparedHostPool`: 1 つのプールが拡張する最大の再生数、既定 1024）、**準備済みプールのメモリー**（`preparedPoolMemoryMiB`: ワールド内の全プールの合計。[再生領域の事前確保](engine-integration.md#prepared-playback) を参照）、**テンプレートごとの最大同時数**、**テンプレートごとのメモリ予算**、**流体の格子のメモリー**（`fluidMemoryMiB`、[流体の格子を事前に確保する](engine-integration.md#preallocate-fluid-grids) を参照）です（その他のキーも検証されます）。
+- このリリースでプロファイルが置き換えるのは、**最大エフェクト数**（共有エフェクトワールド）、**準備済みホストのプールの上限**（`preparedHostPool`: 1 つのプールが拡張する最大の再生数、既定 1024）、**準備済みプールのメモリー**（`preparedPoolMemoryMiB`: ワールド内の全プールの合計。[再生領域の事前確保](engine-integration.md#prepared-playback) を参照）、増えたプールの**自動の縮小**（`preparedPoolIdleTrimSeconds`: 使用中の数が最初の数以下のまま経過した秒数。未設定なら無効）、**テンプレートごとの最大同時数**、**テンプレートごとのメモリ予算**、**流体の格子のメモリー**（`fluidMemoryMiB`、[流体の格子を事前に確保する](engine-integration.md#preallocate-fluid-grids) を参照）です（その他のキーも検証されます）。
 
 ### プロファイルを読み込む
 

@@ -89,7 +89,13 @@ class FWorlds
     {
         auto lifetime = States.FindRef(world);
         auto *state = lifetime.Get();
-        if (!state || state->Pending.IsEmpty())
+        if (!state)
+        {
+            return;
+        }
+        // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
+        (void)state->Prepared.update();
+        if (state->Pending.IsEmpty())
         {
             return;
         }
@@ -157,7 +163,18 @@ liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
         LiberaRuntimeProfileLimit(static_cast<int32>(liberafx::profile::Limit::PreparedPoolMemoryMiB), 0);
     prepared.setLimits(static_cast<std::size_t>(FMath::Min<uint64>(maximum, liberafx::kLbMaxPreparedHosts)), 0,
                        mebibytes > MAX_uint64 / (1024 * 1024) ? MAX_uint64 : mebibytes * 1024 * 1024);
+    prepared.setIdleTrimSeconds(static_cast<double>(
+        LiberaRuntimeProfileLimit(static_cast<int32>(liberafx::profile::Limit::PreparedPoolIdleTrimSeconds), 0)));
     return prepared.prepare(bytes, size, options);
+}
+liberafx::Result TrimPrepared(UWorld *world, std::size_t keep)
+{
+    if (!IsInGameThread() || !world || !world->IsGameWorld())
+    {
+        return liberafx::Result::NotReady;
+    }
+    auto *state = Worlds().Find(world);
+    return state ? state->Prepared.trim(keep) : liberafx::Result::Ok;
 }
 liberafx::Result Acquire(UWorld *world, const uint8 *bytes, std::size_t size,
                          const liberafx::SpawnableHostPoolOptions &options, liberafx::host::PlaybackHost &out)

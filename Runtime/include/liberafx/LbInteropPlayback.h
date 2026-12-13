@@ -48,9 +48,24 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_li
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPreparedCacheStats {
     uint32_t structSize, pools;
     uint64_t hosts, active, available, preparing, growths, exhausted, reservedBytes, memoryBudgetBytes;
+    uint64_t trimmed;     /* hosts freed by trim and automatic shrinking so far */
+    uint64_t peakHosts;   /* the most hosts prepared at once (summed over pools): a good starting capacity */
+    uint64_t peakActive;  /* the most hosts in use at once (summed over pools) */
 } LiberaPreparedCacheStats;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_stats(LiberaPreparedCacheHandle cache,
     LiberaPreparedCacheStats* outStats);
+
+/* #153: frees idle prepared hosts of every pool down to `keep` each (0 = each pool's starting capacity). Hosts in use
+   are never touched and the pools grow again when needed. The memory is returned on a background thread. Call it at a
+   loading screen or a level change. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_trim(LiberaPreparedCacheHandle cache,
+    uint32_t keep);
+/* #153: automatic shrinking, off by default (seconds <= 0): a pool frees its grown hosts once no more than its
+   starting capacity has been in use for `seconds`. The platform profile's preparedPoolIdleTrimSeconds sets it too.
+   libera_prepared_cache_update does the check: call it once a frame (cheap when there is nothing to do). */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_idle_trim(LiberaPreparedCacheHandle cache,
+    double seconds);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_update(LiberaPreparedCacheHandle cache);
 
 /* An engine job system for libera_effect_world_create_ex. Return 1 when the job was accepted (it must run exactly
    once, on any thread, before the world's advance returns: Core waits for it), 0 when it was not and never will be

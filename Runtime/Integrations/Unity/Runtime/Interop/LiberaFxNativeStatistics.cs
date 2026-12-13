@@ -42,7 +42,7 @@ namespace LiberaFx.Unity
     }
 
     /// <summary>#153 the prepared playback pools (docs/site/engine-integration.md#prepared-playback); see
-    /// LiberaFxSharedSimulation.PreparedPoolStatistics.</summary>
+    /// LiberaFxPreparedPools.Statistics.</summary>
     public sealed class LiberaFxPreparedPoolStatistics
     {
         public uint Pools { get; internal set; }
@@ -57,6 +57,11 @@ namespace LiberaFx.Unity
         public ulong ReservedBytes { get; internal set; }
         /// <summary>The profile's preparedPoolMemoryMiB in bytes; 0 = no budget.</summary>
         public ulong MemoryBudgetBytes { get; internal set; }
+        /// <summary>Hosts freed by TrimPreparedPools and the automatic shrinking (preparedPoolIdleTrimSeconds).</summary>
+        public ulong Trimmed { get; internal set; }
+        /// <summary>The most hosts prepared, and in use, at once (summed over pools): a guide to the starting capacity.</summary>
+        public ulong PeakHosts { get; internal set; }
+        public ulong PeakActive { get; internal set; }
     }
 
     /// <summary>#128 limits and costs of one playing effect (docs/site/limits-and-costs.md).</summary>

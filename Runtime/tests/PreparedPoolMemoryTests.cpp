@@ -3,11 +3,15 @@
 //   return allocate nothing once warm.
 // - A large package (Fireworks: 13 CPU systems, child templates) prepared with the defaults stays under a bound.
 // - The pool's byte estimate tracks the counted bytes, and a shared budget caps what a cache prepares.
+// - trim gives a grown pool's idle hosts back (hosts in use untouched), the pool grows again afterwards, and the
+//   automatic shrinking (trimIfIdle, off unless given seconds) waits for the pool to stay quiet.
 #include "CountingAllocator.h"
 #include "TestCheck.h"
 #include "liberafx/host/LbPreparedPlayback.h"
 #include <array>
+#include <chrono>
 #include <cstdio>
+#include <thread>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -72,6 +76,83 @@ void directSprite(const std::string &root)
     for (const auto &lease : many) LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
 }
 
+// Waits for the background thread trim hands freed hosts to.
+void waitForLiveBytesBelow(std::int64_t limit)
+{
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (counting::liveBytes() >= limit && std::chrono::steady_clock::now() < until)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    LIBERAFX_CHECK(counting::liveBytes() < limit);
+}
+
+void trim(const std::string &root)
+{
+    const auto bytes = read(root + "/direct-sprite.lfxp");
+    const auto package = load(bytes);
+    auto pool = std::unique_ptr<SpawnableHostPool>{};
+    (void)prepare(package, pool);
+    LIBERAFX_CHECK(pool->trim() == Result::Ok && pool->stats().trimmed == 0); // nothing grown: nothing to free
+    // A burst of 40 bullets grows the pool; five stay in flight.
+    auto leases = std::vector<SpawnableHostLease>(40);
+    SpawnableHost *host = nullptr;
+    for (auto &lease : leases) LIBERAFX_CHECK(pool->acquire(lease, host) == Result::Ok);
+    for (auto index = std::size_t{5}; index < leases.size(); ++index) LIBERAFX_CHECK(pool->release(leases[index]) == Result::Ok);
+    const auto grown = pool->stats();
+    LIBERAFX_CHECK(grown.capacity >= 40 && grown.peakHosts == grown.capacity && grown.peakActive == 40 && grown.active == 5);
+    // Automatic shrinking waits until the pool has stayed at its starting size for the given time.
+    // While playing (or not yet idle long enough) the check allocates nothing.
+    const auto quietAllocations = counting::allocations();
+    for (auto frame = 0; frame < 60; ++frame)
+        LIBERAFX_CHECK(pool->trimIfIdle(0) == Result::Ok && pool->trimIfIdle(30) == Result::Ok);
+    LIBERAFX_CHECK(counting::allocations() == quietAllocations);
+    LIBERAFX_CHECK(pool->stats().capacity == grown.capacity);
+    const auto liveBefore = counting::liveBytes();
+    LIBERAFX_CHECK(pool->trim() == Result::Ok);
+    const auto trimmed = pool->stats();
+    LIBERAFX_CHECK(trimmed.capacity == kLbDefaultPreparedHosts && trimmed.active == 5 && trimmed.available == 11);
+    LIBERAFX_CHECK(trimmed.trimmed == grown.capacity - kLbDefaultPreparedHosts);
+    LIBERAFX_CHECK(trimmed.reservedBytes < grown.reservedBytes && trimmed.peakHosts == grown.peakHosts);
+    const auto freedEstimate = static_cast<std::int64_t>(grown.reservedBytes - trimmed.reservedBytes);
+    waitForLiveBytesBelow(liveBefore - freedEstimate / 2);
+    std::printf("trim: %zu -> %zu hosts, about %lld KiB returned\n", grown.capacity, trimmed.capacity,
+                static_cast<long long>((liveBefore - counting::liveBytes()) / 1024));
+    // The hosts in flight are untouched.
+    for (auto index = std::size_t{}; index < 5; ++index)
+    {
+        LIBERAFX_CHECK(pool->lookup(leases[index], host) == Result::Ok);
+        LIBERAFX_CHECK(host->advance(0, 0) == Result::Ok && host->advance(1 / 60.0, 1 / 60.0) == Result::Ok);
+    }
+    // A lease to a freed slot stays invalid; the pool grows again (refilling freed slots first).
+    auto again = std::vector<SpawnableHostLease>(30);
+    for (auto &lease : again) LIBERAFX_CHECK(pool->acquire(lease, host) == Result::Ok);
+    LIBERAFX_CHECK(pool->stats().capacity >= 35 && pool->stats().active == 35);
+    for (const auto &lease : again) LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
+    for (auto index = std::size_t{}; index < 5; ++index) LIBERAFX_CHECK(pool->release(leases[index]) == Result::Ok);
+    LIBERAFX_CHECK(pool->lookup(again.front(), host) == Result::InvalidHandle);
+    // keep: a game that knows its usual load keeps that many.
+    LIBERAFX_CHECK(pool->trim(20) == Result::Ok && pool->stats().capacity == 20);
+    // trimIfIdle frees once nothing above the starting size has been in use for the given time.
+    for (auto &lease : again) LIBERAFX_CHECK(pool->acquire(lease, host) == Result::Ok);
+    for (const auto &lease : again) LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
+    LIBERAFX_CHECK(pool->trimIfIdle(0.05) == Result::Ok && pool->stats().capacity >= 30);
+    std::this_thread::sleep_for(std::chrono::milliseconds(80));
+    LIBERAFX_CHECK(pool->trimIfIdle(0.05) == Result::Ok && pool->stats().capacity == kLbDefaultPreparedHosts);
+
+    // The cache: trim and update reach every pool; update does nothing until idle seconds are set.
+    auto cache = host::PreparedPlaybackCache{};
+    LIBERAFX_CHECK(cache.prepare(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}) == Result::Ok);
+    auto playbacks = std::vector<host::PlaybackHost>(24);
+    for (auto &playback : playbacks)
+        LIBERAFX_CHECK(cache.acquire(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}, playback) == Result::Ok);
+    playbacks.clear();
+    LIBERAFX_CHECK(cache.update() == Result::Ok && cache.stats().hosts >= 24);
+    cache.setIdleTrimSeconds(0.01);
+    std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    LIBERAFX_CHECK(cache.update() == Result::Ok && cache.stats().hosts == kLbDefaultPreparedHosts);
+    LIBERAFX_CHECK(cache.stats().trimmed >= 8 && cache.stats().peakActive == 24);
+    LIBERAFX_CHECK(cache.trim() == Result::Ok);
+}
+
 void largePackage(const std::string &root)
 {
     const auto bytes = read(root + "/fireworks/Fireworks.lfxp");
@@ -120,6 +201,7 @@ int main(int argc, char **argv)
     }
     liberafx::prepared_pool_memory_tests::directSprite(argv[1]);
     liberafx::prepared_pool_memory_tests::largePackage(argv[1]);
+    liberafx::prepared_pool_memory_tests::trim(argv[1]);
     std::puts("Prepared pools stay within their memory bounds and allocate nothing once warm.");
     return 0;
 }

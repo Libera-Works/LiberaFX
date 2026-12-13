@@ -82,7 +82,18 @@ godot::Dictionary LiberaEffectPlayer::get_prepared_pool_statistics()
     result["exhausted"] = static_cast<int64_t>(stats.exhausted);
     result["reserved_bytes"] = static_cast<int64_t>(stats.reservedBytes);
     result["memory_budget_bytes"] = static_cast<int64_t>(std::min<std::uint64_t>(stats.memoryBudgetBytes, INT64_MAX));
+    result["trimmed"] = static_cast<int64_t>(stats.trimmed);
+    result["peak_hosts"] = static_cast<int64_t>(stats.peakHosts);
+    result["peak_active"] = static_cast<int64_t>(stats.peakActive);
     return result;
+}
+
+bool LiberaEffectPlayer::trim_prepared_pools(int64_t keep)
+{
+    if (!is_inside_tree()) return false;
+    auto* world = shared_world();
+    if (!world) return false;
+    return world->prepared.trim(static_cast<std::size_t>(std::max<int64_t>(keep, 0))) == Result::Ok;
 }
 
 godot::Dictionary LiberaEffectPlayer::get_effect_statistics() const

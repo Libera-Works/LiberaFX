@@ -225,7 +225,42 @@ LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_stats(LiberaPreparedCache
         outStats->exhausted = stats.exhausted;
         outStats->reservedBytes = stats.reservedBytes;
         outStats->memoryBudgetBytes = stats.memoryBudgetBytes;
+        outStats->trimmed = stats.trimmed;
+        outStats->peakHosts = stats.peakHosts;
+        outStats->peakActive = stats.peakActive;
         return LIBERA_OK;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_trim(LiberaPreparedCacheHandle cache, uint32_t keep)
+{
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        const auto result = ownedCache(cache, owner);
+        if (result != LIBERA_OK) return result;
+        return toLiberaResult(owner->cache->trim(keep));
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_set_idle_trim(LiberaPreparedCacheHandle cache, double seconds)
+{
+    if (!(seconds == seconds)) return LIBERA_INVALID_ARGUMENT; // NaN
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        const auto result = ownedCache(cache, owner);
+        if (result != LIBERA_OK) return result;
+        owner->cache->setIdleTrimSeconds(seconds);
+        return LIBERA_OK;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_update(LiberaPreparedCacheHandle cache)
+{
+    return guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        const auto result = ownedCache(cache, owner);
+        if (result != LIBERA_OK) return result;
+        return toLiberaResult(owner->cache->update());
     });
 }
 

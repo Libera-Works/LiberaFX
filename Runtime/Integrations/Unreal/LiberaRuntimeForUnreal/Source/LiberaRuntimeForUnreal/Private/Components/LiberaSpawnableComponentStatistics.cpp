@@ -94,6 +94,9 @@ bool ULiberaSpawnableComponent::GetPreparedPoolStatistics(FLiberaPreparedPoolSta
     Out.Exhausted = int64(prepared.exhausted);
     Out.ReservedBytes = int64(prepared.reservedBytes);
     Out.MemoryBudgetBytes = int64(FMath::Min<uint64>(prepared.memoryBudgetBytes, uint64(MAX_int64)));
+    Out.Trimmed = int64(prepared.trimmed);
+    Out.PeakHosts = int64(prepared.peakHosts);
+    Out.PeakActive = int64(prepared.peakActive);
     return true;
 }
 

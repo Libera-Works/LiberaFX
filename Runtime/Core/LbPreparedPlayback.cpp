@@ -18,6 +18,7 @@ struct PreparedPlaybackCache::Impl final
     std::vector<Entry> entries;
     std::thread::id owner = std::this_thread::get_id();
     std::size_t maximumCapacity = 0, growthChunk = 0;
+    double idleTrimSeconds = 0; // #153: 0 = automatic shrinking off
     std::shared_ptr<SpawnableHostPoolBudget> budget = std::make_shared<SpawnableHostPoolBudget>();
     // The request as this cache prepares it: its growth limits applied, its shared budget attached.
     SpawnableHostPoolOptions effective(const SpawnableHostPoolOptions &options) const
@@ -240,6 +241,53 @@ void PreparedPlaybackCache::applyProfile(const profile::RuntimeProfile &profile,
                             : *mebibytes * kLbMiB;
     setLimits(maximum ? static_cast<std::size_t>(std::min<std::uint64_t>(*maximum, kLbMaxPreparedHosts)) : 0, 0,
               budget);
+    const auto idle = profile.limit(profile::Limit::PreparedPoolIdleTrimSeconds, tier);
+    setIdleTrimSeconds(idle ? static_cast<double>(*idle) : 0.0);
+}
+Result PreparedPlaybackCache::trim(std::size_t keep) noexcept
+{
+    if (impl_->owner != std::this_thread::get_id())
+    {
+        return Result::Busy;
+    }
+    auto result = Result::Ok;
+    for (const auto &entry : impl_->entries)
+    {
+        const auto status = entry.pool->trim(keep);
+        if (status != Result::Ok && result == Result::Ok)
+        {
+            result = status;
+        }
+    }
+    return result;
+}
+void PreparedPlaybackCache::setIdleTrimSeconds(double seconds) noexcept
+{
+    if (impl_->owner == std::this_thread::get_id())
+    {
+        impl_->idleTrimSeconds = seconds > 0 ? seconds : 0.0;
+    }
+}
+Result PreparedPlaybackCache::update() noexcept
+{
+    if (impl_->owner != std::this_thread::get_id())
+    {
+        return Result::Busy;
+    }
+    if (!(impl_->idleTrimSeconds > 0))
+    {
+        return Result::Ok;
+    }
+    auto result = Result::Ok;
+    for (const auto &entry : impl_->entries)
+    {
+        const auto status = entry.pool->trimIfIdle(impl_->idleTrimSeconds);
+        if (status != Result::Ok && result == Result::Ok)
+        {
+            result = status;
+        }
+    }
+    return result;
 }
 PreparedPlaybackStats PreparedPlaybackCache::stats() const noexcept
 {
@@ -259,6 +307,9 @@ PreparedPlaybackStats PreparedPlaybackCache::stats() const noexcept
         out.growths += pool.growths;
         out.exhausted += pool.exhausted;
         out.reservedBytes += pool.reservedBytes;
+        out.trimmed += pool.trimmed;
+        out.peakHosts += pool.peakHosts;
+        out.peakActive += pool.peakActive;
     }
     out.memoryBudgetBytes = impl_->budget->limitBytes;
     return out;

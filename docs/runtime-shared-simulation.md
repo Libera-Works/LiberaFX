@@ -123,7 +123,9 @@ For dynamically configured effects, call `PrewarmEffect()` during loading.
 Unprepared and unsupported packages use ordinary host creation. A pool starts
 with 16 hosts and grows in chunks up to the profile's `preparedHostPool`
 (default 1024) within `preparedPoolMemoryMiB` (#153); past those it reports
-`InsufficientWork` and the component plays on an ordinary host.
+`InsufficientWork` and the component plays on an ordinary host. Pools shrink only on
+Trim (`TrimPreparedPools`, `LiberaFxPreparedPools.Trim`, `trim_prepared_pools`) or,
+when the profile sets `preparedPoolIdleTrimSeconds`, after that many quiet seconds.
 `NativePreparedHostPool` stays at its given capacity.
 
 Normal game playback publishes inputs in component `LateUpdate` and queues work.

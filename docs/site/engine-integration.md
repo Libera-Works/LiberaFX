@@ -293,21 +293,33 @@ Capacity means simultaneous effect playbacks, not the number of particles.
   The component then plays on an ordinary (unprepared) host.
 - Return a playback before reusing its capacity. Each new lease starts with
   reset clocks, inputs, matrices, particle identities and events, so configure
-  it again. Returned hosts stay prepared; pools do not shrink until the world
-  ends.
+  it again. Returned hosts stay prepared and are reused by the next plays.
+- **Shrinking:** pools do not shrink by themselves. After a burst (a boss
+  fight, a cut scene) call **Trim** at a loading screen or a level change: it
+  frees idle hosts down to each pool's starting capacity (or the count you
+  pass), never touches playing effects, and returns the memory on a background
+  thread. The pools grow again when needed. For automatic shrinking set the
+  profile's `preparedPoolIdleTrimSeconds`: a pool then frees its grown hosts
+  once no more than its starting capacity has been in use for that many
+  seconds. It is off by default because freeing and growing again costs frame
+  time; the peak counters (`peakHosts`, `peakActive`) tell you a better starting
+  capacity instead.
 - **Particle memory:** a prepared host holds the full **particle capacity** of
   the effect's own CPU particle systems, so its playback frames never allocate
   for particles. An ordinary host grows that memory as particles spawn. Lower a
   system's capacity to make its prepared hosts smaller.
 
-Read a world's pools while testing:
+Read and trim a world's pools:
 
-| Engine | Pool statistics |
-| --- | --- |
-| Unreal | `GetPreparedPoolStatistics` on a Spawnable component (Blueprint); `stat LiberaFX` shows prepared hosts, idle hosts, KiB and refused acquires. |
-| Unity | `LiberaFxSharedSimulation.PreparedPoolStatistics`. |
-| Godot | `get_prepared_pool_statistics()` on a `LiberaEffectPlayer` (Dictionary). |
-| C ABI | `libera_prepared_cache_stats`, `libera_prepared_cache_set_limits` (`liberafx/LbInteropPlayback.h`); `libera_spawnable_host_pool_stats` for a single pool. |
+| Engine | Pool statistics | Trim |
+| --- | --- | --- |
+| Unreal | `GetPreparedPoolStatistics` (Blueprint, Libera Prepared Pool Library or a Spawnable component); `stat LiberaFX` shows prepared hosts, idle hosts, KiB and refused acquires. | `TrimPreparedPools(Keep)` (Blueprint, Libera Prepared Pool Library) |
+| Unity | `LiberaFxPreparedPools.Statistics` | `LiberaFxPreparedPools.Trim(keep)` |
+| Godot | `get_prepared_pool_statistics()` on a `LiberaEffectPlayer` (Dictionary) | `trim_prepared_pools(keep)` on a `LiberaEffectPlayer` |
+| C ABI | `libera_prepared_cache_stats`, `libera_prepared_cache_set_limits` (`liberafx/LbInteropPlayback.h`); `libera_spawnable_host_pool_stats` for a single pool. | `libera_prepared_cache_trim`; `libera_prepared_cache_set_idle_trim` with `libera_prepared_cache_update` once a frame |
+
+The statistics also count trimmed hosts and the most hosts prepared and in use
+at once (`trimmed`, `peakHosts`, `peakActive`).
 
 Bytes are the runtime's estimate of the prepared hosts; the package bytes they
 share are not counted.
