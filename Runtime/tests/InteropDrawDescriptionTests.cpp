@@ -91,7 +91,7 @@ void crafted()
 {
     const auto json = std::string(R"({"type":"render_config","renderView":"Minimap",
         "sortGroups":[{"name":"Default","globalOrder":0},{"name":"Front","globalOrder":5}],
-        "nodes":[{"kind":"ribbon","nodeId":"11111111-1111-1111-1111-111111111111","assetPath":"/Game/Ribbon",
+        "cpuParticleVersion":2,"cpuParticles":[{"kind":"ribbon","nodeId":"11111111-1111-1111-1111-111111111111","assetPath":"/Game/Ribbon",
         "materials":[{"slot":0,"path":"/Game/M"}],"textures":[],"billboard":false,
         "target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","padding":0,"extent":[1,2,3]},
         "inputs":[{"id":"width","width":1,"sourceNodeId":null,"sourceComponent":0,"defaults":[1],"materialParameter":null},

@@ -41,7 +41,7 @@ struct Reader final {
 void mergeMaterialPin(Model& model, std::vector<MaterialSlot> materials, std::vector<Texture> textures,
     std::vector<Input> inputs);
 
-// A Ribbon Draw scene node (LbDrawDescriptionRibbon.cpp).
+// A Ribbon renderer entry of cpuParticles[] (LbDrawDescriptionRibbon.cpp).
 auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool;
 
 // The configuration's proceduralResources (LbDrawDescriptionProcedural.cpp): out.procedural and proceduralBytes.

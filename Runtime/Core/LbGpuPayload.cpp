@@ -152,8 +152,8 @@ auto generatedDrawBindings(Reader& reader, const json::Value& manifest, const js
                 "(a main texture reads ColorOutput)");
         if (std::none_of(scope.fluids2D.begin(), scope.fluids2D.end(), [&](const Fluid2D& fluid) { return fluid.nodeId == binding.producer; }))
             return reader.fail(at, "the producer is not a Fluid 2D of this scope");
-        // A Ribbon Draw's main texture, a Direct Model's Engine Material, or a CPU Model renderer's.
-        const auto found = binding.mainTexture ? hasNode(render["nodes"], binding.nodeId, "ribbon")
+        // A Ribbon renderer's main texture, a Direct Model's Engine Material, or a CPU Model renderer's.
+        const auto found = binding.mainTexture ? hasNode(render["cpuParticles"], binding.nodeId, "ribbon")
             : hasNode(render["nodes"], binding.nodeId, "model") || hasNode(render["cpuParticles"], binding.nodeId, "model");
         const auto duplicate = std::any_of(scope.generatedDrawBindings.begin(), scope.generatedDrawBindings.end(), [&](const auto& other) {
             return other.nodeId == binding.nodeId && (other.mainTexture || binding.mainTexture

@@ -32,7 +32,7 @@ enum class Kind : std::uint32_t {
     Sprite = 0,     // CPU Sprite Renderer
     Model = 1,      // CPU Model Renderer
     Metaball = 2,   // CPU Metaball Renderer
-    Ribbon = 3,     // Ribbon Draw (scene node)
+    Ribbon = 3,     // Ribbon Renderer (CPU / Direct)
     DebugText = 4,  // preview-only text (scene node)
     DebugModel = 5, // preview-only model (scene node)
 };

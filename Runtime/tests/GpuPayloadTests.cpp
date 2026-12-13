@@ -444,7 +444,7 @@ void fluidRules()
         R"(","slot":0,"association":2,"index":-1,"mainTexture":true,"name":"","outputId":"ColorOutput"}])";
     auto binding = withPrograms(R"("automaticPlane":false}])", std::string(R"("automaticPlane":false}])") + generated);
     rejects(binding, "draw target");
-    binding.render = replace(binding.render, R"("renderView")", R"("nodes":[{"kind":"ribbon","nodeId":")" + row1 + R"("}],"renderView")");
+    binding.render = replace(binding.render, R"("renderView")", R"("cpuParticles":[{"kind":"ribbon","nodeId":")" + row1 + R"("}],"renderView")");
     auto payload = ScopePayload{};
     require(read(binding, payload) == Result::Ok && payload.generatedDrawBindings.size() == 1 &&
         payload.generatedDrawBindings[0].output == GeneratedOutput::Color && payload.generatedDrawBindings[0].mainTexture);

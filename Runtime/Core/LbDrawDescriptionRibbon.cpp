@@ -1,4 +1,4 @@
-// #139: a Ribbon Draw scene node read into ribbon_adapter::Definition (liberafx/host/LbRibbonAdapter.h), the
+// #139: a Ribbon renderer entry (cpuParticles[] kind "ribbon") read into ribbon_adapter::Definition (liberafx/host/LbRibbonAdapter.h), the
 // description the ribbon geometry and topology code already consumes. ribbon_adapter::validate has the last word on
 // ranges, as before.
 #include "LbDrawDescriptionDetail.h"

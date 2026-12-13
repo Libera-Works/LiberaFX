@@ -1,7 +1,8 @@
 // #139 draw descriptions (liberafx/LbDrawDescription.h): the render configuration read once, with the rules every
-// engine shares. Ribbon nodes are read in LbDrawDescriptionRibbon.cpp.
+// engine shares. Ribbon renderers (cpuParticles[] kind "ribbon") are read in LbDrawDescriptionRibbon.cpp.
 #include "liberafx/LbDrawDescription.h"
 #include "LbDrawDescriptionDetail.h"
+#include "liberafx/LbFormatVersions.h"
 
 #include <cmath>
 #include <utility>
@@ -390,11 +391,8 @@ auto scene(Reader& reader, const json::Value& item, const std::string& path, boo
 {
     if (!item.isObject()) return reader.fail(path, "expected an object");
     const auto kind = item["kind"].string();
-    if (kind == "ribbon")
-    {
-        draws.emplace_back();
-        return detail::ribbon(reader, item, path, draws.back());
-    }
+    // #155: Ribbon renderers are read with the other renderers (cpuParticles[]).
+    if (kind == "ribbon") return reader.fail(path, "a ribbon belongs in cpuParticles[]");
     if (kind == "debugText" || kind == "debugModel")
     {
         if (!item["previewOnly"].boolean()) return reader.fail(path, "debug draws are preview-only");
@@ -520,10 +518,13 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
                 (parseError.message ? parseError.message : "no bytes") + " at byte " + std::to_string(parseError.offset)));
         if (!root.isObject() || root["type"].string() != "render_config")
             return finish(reader.fail("render configuration", "type must be render_config"));
-        auto version = std::int64_t{1};
+        auto version = std::int64_t{formatVersions::kLbCpuParticleRenderConfiguration};
         if (root.has("cpuParticleVersion") && !reader.whole(root["cpuParticleVersion"], 1, 1000, version))
             return finish(reader.fail("cpuParticleVersion", "bad version"));
-        if (version > 1) return finish(reader.fail("cpuParticleVersion", "newer than this runtime", Result::UnsupportedBinary));
+        if (version > formatVersions::kLbCpuParticleRenderConfiguration)
+            return finish(reader.fail("cpuParticleVersion", "newer than this runtime", Result::UnsupportedBinary));
+        if (version < formatVersions::kLbCpuParticleRenderConfiguration)
+            return finish(reader.fail("cpuParticleVersion", "older than this runtime: export the effect again"));
         if (root.has("renderView"))
         {
             result.renderView = std::string(root["renderView"].string());
@@ -556,6 +557,7 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
             auto draw = Draw{};
             const auto kind = item["kind"].string();
             const auto ok = kind.empty() ? sprite(reader, item, path, draw)
+                : kind == "ribbon" ? detail::ribbon(reader, item, path, draw)
                 : kind == "model" ? model(reader, item, path, draw)
                 : kind == "metaball" ? metaball(reader, item, path, draw)
                 : reader.fail(path, "unknown renderer kind");

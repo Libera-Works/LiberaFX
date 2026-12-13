@@ -42,7 +42,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"gpu-work-budget", LimitClass::Temporary, "GPU work budget", "256 MiB per GPU program and per execution scope"},
     {"render-scope-draws", LimitClass::Temporary, "Draws per render scope", "128 draws"},
     {"gpu-programs-per-scope", LimitClass::Temporary, "GPU programs per scope", "16 GPU programs"},
-    {"gpu-ribbon-draws", LimitClass::Temporary, "Ribbon Draws per GPU Particle", "8 Ribbon Draws"},
+    {"gpu-ribbon-draws", LimitClass::Temporary, "Ribbon renderers per GPU Particle", "8 Ribbon renderers"},
     {"post-process-screens", LimitClass::Temporary, "Post Process Screens per effect", "16 Post Process Screen nodes"},
     {"procedural-resources", LimitClass::Temporary, "Procedural resources per scope", "64 procedural resources"},
     {"composite-field-steps", LimitClass::Temporary, "Composite Field chain", "8 chained Composites"},

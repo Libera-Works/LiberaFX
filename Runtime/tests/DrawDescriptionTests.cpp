@@ -39,7 +39,8 @@ auto config(const std::string& target, const std::string& bounds = "", const std
     if (!target.empty()) ribbon += ",\"target\":" + target;
     if (!bounds.empty()) ribbon += ",\"bounds\":" + bounds;
     ribbon += "}";
-    auto root = std::string("{\"type\":\"render_config\",\"renderView\":\"Minimap\",\"nodes\":[") + ribbon + "]";
+    auto root = std::string("{\"type\":\"render_config\",\"renderView\":\"Minimap\",\"cpuParticleVersion\":2,") +
+        "\"cpuParticles\":[" + ribbon + "]";
     if (!groups.empty()) root += ",\"sortGroups\":" + groups;
     return root + "}";
 }
@@ -110,8 +111,15 @@ void rules()
     rejects("{\"type\":\"render_config\",\"cpuParticles\":[{\"kind\":\"hologram\",\"nodeId\":\"" + std::string(id1) + "\"}]}");
     rejects("not json");
     auto error = DescribeError{};
-    require(describe("{\"type\":\"render_config\",\"cpuParticleVersion\":2}", description, &error) ==
+    require(describe("{\"type\":\"render_config\",\"cpuParticleVersion\":3}", description, &error) ==
         Result::UnsupportedBinary);
+    // #155: version 1 (ribbons in nodes[]) is not read; a ribbon in nodes[] is rejected.
+    rejects("{\"type\":\"render_config\",\"cpuParticleVersion\":1}");
+    {
+        auto moved = config("");
+        moved.replace(moved.find("\"cpuParticles\":["), 16, "\"nodes\":[");
+        rejects(moved);
+    }
     // Debug draws appear only with includePreview.
     auto debugInput = [](const char* name, int width) {
         return std::string("{\"id\":\"") + name + "\",\"width\":" + std::to_string(width) + ",\"sourceComponent\":0,\"defaults\":[" +
