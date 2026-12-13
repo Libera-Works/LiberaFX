@@ -197,13 +197,6 @@ public sealed class NodeCatalogViewModel : Tool
 
 public sealed class NodeCatalogGroupViewModel(string name, IReadOnlyList<NodeCatalogEntryViewModel> nodes)
 {
-    private static readonly Lazy<HashSet<string>> DuplicateEnumNames = new(() =>
-        GraphEnumDefinition.All.Values
-            .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-            .Where(group => group.Count() > 1)
-            .Select(group => group.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase));
-
     public string Name { get; } = name;
 
     public IReadOnlyList<NodeCatalogEntryViewModel> Nodes { get; } = nodes;

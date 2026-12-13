@@ -74,6 +74,7 @@ public sealed class LocalizationService : ObservableObject
                 OnPropertyChanged(nameof(SelectedLanguage));
                 return;
             }
+            var totalWatch = Stopwatch.StartNew();
             try
             {
                 Save(value.Id, _selectedNodeLanguage.Id);
@@ -85,7 +86,7 @@ public sealed class LocalizationService : ObservableObject
                 OnPropertyChanged(nameof(SelectedLanguage));
                 return;
             }
-            var totalWatch = Stopwatch.StartNew();
+            var saveMs = totalWatch.Elapsed.TotalMilliseconds;
             _selectedLanguage = value;
             var applyStart = totalWatch.Elapsed.TotalMilliseconds;
             ApplyResources();
@@ -95,7 +96,7 @@ public sealed class LocalizationService : ObservableObject
             var notifyStart = totalWatch.Elapsed.TotalMilliseconds;
             InvokeLanguageChanged();
             var notifyMs = totalWatch.Elapsed.TotalMilliseconds - notifyStart;
-            LastSwitchTimings = new(0, applyMs, notifyMs);
+            LastSwitchTimings = new(saveMs, applyMs, notifyMs);
         }
     }
 
@@ -118,6 +119,7 @@ public sealed class LocalizationService : ObservableObject
                 Status = Get("Editor.LanguageSettingsInvalid");
                 return;
             }
+            var totalWatch = Stopwatch.StartNew();
             try
             {
                 Save(_selectedLanguage.Id, value.Id);
@@ -128,14 +130,14 @@ public sealed class LocalizationService : ObservableObject
                 Status = Get("Editor.LanguageSaveFailed");
                 return;
             }
-            var totalWatch = Stopwatch.StartNew();
+            var saveMs = totalWatch.Elapsed.TotalMilliseconds;
             _selectedNodeLanguage = value;
             OnPropertyChanged();
             Status = string.Empty;
             var notifyStart = totalWatch.Elapsed.TotalMilliseconds;
             InvokeLanguageChanged();
             var notifyMs = totalWatch.Elapsed.TotalMilliseconds - notifyStart;
-            LastSwitchTimings = new(0, 0, notifyMs);
+            LastSwitchTimings = new(saveMs, 0, notifyMs);
         }
     }
 
