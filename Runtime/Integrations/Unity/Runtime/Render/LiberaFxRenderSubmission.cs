@@ -323,7 +323,8 @@ namespace LiberaFx.Unity
         {
             var box = CullBoundsFor(camera);
             return ReferenceEquals(sort, LiberaFxDrawSort.None) ? box
-                : sort.DrawBounds(box, owner ? owner.position : box.center, camera, material);
+                : sort.DrawBounds(box, owner ? owner.position : box.center, camera, material,
+                    LiberaFxDrawSort.UnitsPerMetre(effectToWorld));
         }
 
         internal bool CanInstanceWith(LiberaFxRenderSubmission other)

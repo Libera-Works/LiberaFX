@@ -167,13 +167,17 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                 godot::Vector3(rows[0][1], rows[1][1], rows[2][1]), godot::Vector3(rows[0][2], rows[1][2], rows[2][2]));
             effectDraw = godot::Transform3D(basis, godot::Vector3(rows[0][3], rows[1][3], rows[2][3]));
         }
+        // #162: the Draw Matrix's linear part, so sprite quads keep their size under a scaled Draw Matrix.
+        const auto drawLinear = effectDraw.basis;
+        const auto drawLinearInvertible = std::abs(drawLinear.determinant()) > 1e-12;
+        const auto drawLinearInverse = drawLinearInvertible ? drawLinear.inverse() : godot::Basis{};
         // Draw order (sort-order.md): the instance sits at the sort anchor; particle positions shift into it.
         auto drawTransform = godot::Transform3D{};
         auto placement = draw_order::Placement{};
         if (const auto placed = placeEffectDraw(host.coordinateBasis(), effectDraw, drawTransform, placement); placed != Result::Ok)
             return placed;
         godot::RenderingServer::get_singleton()->instance_set_transform(renderable.instance.get(), placement.instance);
-        draw_order::applyInstance(renderable.instance.get(), draw.sort);
+        draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
         if (renderable.mirrorInstance.isValid())
             godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
         renderable.drawWorld = drawTransform;
@@ -432,7 +436,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                         if (renderable.mirrorInstance.isValid())
                         {
                             godot::RenderingServer::get_singleton()->instance_set_transform(renderable.mirrorInstance.get(), placement.instance * kMirror);
-                            draw_order::applyInstance(renderable.mirrorInstance.get(), draw.sort);
+                            draw_order::applyInstance(renderable.mirrorInstance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
                         }
                     }
                     auto *data = mirrored ? renderable.mirrorBuffer.ptrw() + std::size_t{mirrorCount++} * instanceStride
@@ -447,7 +451,14 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     }
                     continue;
                 }
-                const auto right = vector(slots[1]).normalized(), up = vector(slots[2]).normalized();
+                // #162 one rule in every engine: the Draw Matrix moves the particles but does not size the sprites
+                // (Draw scale does, through Render Particle Size). The instance carries the Draw Matrix, so the quad's
+                // axes are taken back through its inverse: in the world they are unit length times the size.
+                const auto unsized = [&](const godot::Vector3& local) {
+                    if (!drawLinearInvertible) return local.normalized();
+                    return drawLinearInverse.xform(drawLinear.xform(local).normalized());
+                };
+                const auto right = unsized(vector(slots[1])), up = unsized(vector(slots[2]));
                 const auto sx = row[slots[3]], sy = row[slots[3] + 1];
                 auto axisX = right * sx, axisY = up * sy;
                 auto origin = vector(slots[0]) + placement.shift;
@@ -484,7 +495,7 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
                     for (auto lane = 0u; lane < sprites::kLbChannelFloats; ++lane)
                         channels[lane] = std::isfinite(lanes[lane]) ? static_cast<float>(lanes[lane]) : 0.0f;
                 }
-                const auto axisZ = right.cross(up);
+                const auto axisZ = unsized(right.cross(up));
                 const auto values = std::array<double, 16>{axisX.x, axisY.x, axisZ.x, origin.x,
                                                            axisX.y, axisY.y, axisZ.y, origin.y,
                                                            axisX.z, axisY.z, axisZ.z, origin.z,

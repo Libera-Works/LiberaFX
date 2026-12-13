@@ -28,8 +28,9 @@ enum class ELiberaBoundsMode : uint8
 
 struct FLiberaDrawPlacement
 {
-    // One stack position in Unreal units (1 mm).
-    static constexpr float Epsilon = static_cast<float>(liberafx::host::kLbSortStackMetres * 100); // cm, Core (#139)
+    // One stack position in Unreal units: Core's 1 mm in the owner's units per metre (#139, #162), set by the
+    // render state from the component's basis; 0.1 cm with the default basis.
+    float Epsilon = static_cast<float>(liberafx::host::sortOffset(1, liberafx::CoordinateBasis::unreal()));
 
     // A Framebuffer entry with draw-order data (target.order): bounds centred on the anchor, sort offset.
     bool bSorted = false;

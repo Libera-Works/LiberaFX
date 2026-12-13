@@ -19,7 +19,7 @@ namespace LiberaFx.Unity
     /// </summary>
     internal sealed class LiberaFxDrawSort
     {
-        internal const float Epsilon = 0.001f; // metres, one Draw Stack position
+        internal const float Epsilon = 0.001f; // metres (Core's kLbSortStackMetres), one Draw Stack position
         static readonly HashSet<string> ReportedRenderViews = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>
@@ -146,25 +146,38 @@ namespace LiberaFx.Unity
         /// </summary>
         internal Bounds TrueBounds(Bounds measured, Transform owner, Matrix4x4 effectToWorld, Camera drawing) =>
             TrueBounds(measured, OwnerSpace(owner, effectToWorld), mode == LiberaFxBoundsMode.Camera
-                ? CameraSpace(ViewPosition(owner, drawing, renderView), effectToWorld) : Matrix4x4.identity);
+                ? CameraSpace(ViewPosition(owner, drawing, renderView), effectToWorld) : Matrix4x4.identity,
+                UnitsPerMetre(effectToWorld));
+
+        /// <summary>#162 the basis' units per metre: the length of effectToWorld's first column (no owner).</summary>
+        internal static float UnitsPerMetre(Matrix4x4 effectToWorld)
+        {
+            var units = ((Vector3)effectToWorld.GetColumn(0)).magnitude;
+            return units > 0 && !float.IsInfinity(units) ? units : 1f;
+        }
 
         /// <summary>
         /// The renderer's true world box: the engine's own box (Engine), the measured box grown by the padding (Auto),
         /// the Fixed box grown by the padding, or the Camera box grown by the padding. ownerSpace maps the scope
         /// owner's space to Unity world (OwnerSpace); cameraSpace maps the camera box's space (CameraSpace).
         /// </summary>
-        internal Bounds TrueBounds(Bounds measured, Matrix4x4 ownerSpace, Matrix4x4 cameraSpace)
+        /// #162 one rule in every engine (Core's resolveBounds): the padding is metres in the world
+        /// (× unitsPerMetre), never scaled by the owner; the Fixed box itself follows the owner.
+        internal Bounds TrueBounds(Bounds measured, Matrix4x4 ownerSpace, Matrix4x4 cameraSpace, float unitsPerMetre = 1f)
         {
+            var worldPadding = padding * unitsPerMetre;
             switch (mode)
             {
                 case LiberaFxBoundsMode.Auto:
-                    if (padding > 0) measured.extents += Spread(ownerSpace, new Vector3(padding, padding, padding));
+                    if (padding > 0) measured.extents += new Vector3(worldPadding, worldPadding, worldPadding);
                     return measured;
                 case LiberaFxBoundsMode.Fixed:
+                    return new Bounds(ownerSpace.MultiplyPoint3x4(center),
+                        2 * (Spread(ownerSpace, extent) + new Vector3(worldPadding, worldPadding, worldPadding)));
                 case LiberaFxBoundsMode.Camera:
-                    var space = mode == LiberaFxBoundsMode.Camera ? cameraSpace : ownerSpace;
+                    // Effect axes and units without the owner: the padding goes through the same space.
                     var half = extent + new Vector3(padding, padding, padding);
-                    return new Bounds(space.MultiplyPoint3x4(center), 2 * Spread(space, half));
+                    return new Bounds(cameraSpace.MultiplyPoint3x4(center), 2 * Spread(cameraSpace, half));
                 default:
                     return measured;
             }
@@ -178,10 +191,11 @@ namespace LiberaFx.Unity
         /// The bounds to give Unity for camera: the true box, or for a sorted draw the smallest box centred on
         /// anchor + order x epsilon toward the camera that contains it.
         /// </summary>
-        internal Bounds DrawBounds(Bounds trueBox, Vector3 anchor, Camera camera, Material material)
+        internal Bounds DrawBounds(Bounds trueBox, Vector3 anchor, Camera camera, Material material, float unitsPerMetre = 1f)
         {
             if (!Sorts(material) || !camera) return trueBox;
-            var center = anchor + Toward(camera, anchor) * (order * Epsilon);
+            // #162: one stack position is 1 mm in the basis' units (Core's sortOffset).
+            var center = anchor + Toward(camera, anchor) * (order * Epsilon * unitsPerMetre);
             var extents = Vector3.Max(Abs(trueBox.max - center), Abs(trueBox.min - center));
             return new Bounds(center, extents * 2);
         }

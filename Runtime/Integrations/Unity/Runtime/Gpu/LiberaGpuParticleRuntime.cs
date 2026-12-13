@@ -784,7 +784,7 @@ namespace LiberaFx.Unity
         {
             if (ReferenceEquals(sort, LiberaFxDrawSort.None)) return engineBounds;
             var box = sort.TrueBounds(engineBounds, transform, effectToWorld, camera);
-            return sort.DrawBounds(box, transform.position, camera, material);
+            return sort.DrawBounds(box, transform.position, camera, material, LiberaFxDrawSort.UnitsPerMetre(effectToWorld));
         }
 
         public void StartSimulation() { RejectSelectedMutation(); if (!IsConfigured) throw new InvalidOperationException("GPU runtime is not configured."); running = true; }

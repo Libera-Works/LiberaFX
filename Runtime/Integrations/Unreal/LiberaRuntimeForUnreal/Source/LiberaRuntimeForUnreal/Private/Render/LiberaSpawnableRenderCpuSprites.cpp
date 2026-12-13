@@ -182,14 +182,15 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     }
     const auto basis = Owner.EffectCoordinateBasis();
     const auto effectOrigin = Owner.EffectOrigin();
-    // Simulation space -> effect world: draw scale, host draw transform, back to the effect basis.
-    const auto effectDraw = FScaleMatrix(FVector(system.DrawScale)) * drawWorld * Owner.EffectToWorldMatrix().Inverse();
+    // Simulation space -> effect world: the host draw transform, back to the effect basis.
+    // #162 one rule in every engine (Unity, Godot, GPU): the Draw Matrix (and the owner's scale through it) moves the
+    // particles but does not size the sprites; Draw scale sizes the sprites (Render Particle Size) and moves nothing.
+    const auto effectDraw = drawWorld * Owner.EffectToWorldMatrix().Inverse();
     double context[16];
     for (auto row = 0; row < 4; ++row)
         for (auto column = 0; column < 4; ++column) context[row * 4 + column] = effectDraw.M[column][row];
-    const auto ownerScale = drawWorld.GetScaledAxis(EAxis::X).Size();
     auto& evaluator = *batch.ModelEvaluator;
-    if (evaluator.setContext(context, static_cast<double>(system.DrawScale) * ownerScale / basis.unitsPerMetre) != liberafx::Result::Ok)
+    if (evaluator.setContext(context, static_cast<double>(system.DrawScale)) != liberafx::Result::Ok)
         return Fail(TEXT("Invalid CPU Sprite Draw Matrix."));
     auto view = std::array<double, 16>{};
     auto projection = std::array<double, 4>{};

@@ -301,7 +301,8 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
         topology.material->set_shader_parameter("topology_up", Vector3(draw.up[0], draw.up[1], draw.up[2]));
         // Point widths are Size.x x Width in simulation units; as Unreal and Unity, a strip is as wide as
         // a sprite of the same particle (Size x SizeScale x 2 across).
-        topology.material->set_shader_parameter("topology_width_to_host", 2.0f * draw.sizeScale);
+        topology.widthScale = 2.0f * draw.sizeScale;
+        topology.material->set_shader_parameter("topology_width_to_host", topology.widthScale);
         if (draw.texture.is_valid()) topology.material->set_shader_parameter("topology_texture", draw.texture);
         auto vertices = PackedVector3Array{};
         vertices.resize(kLbChunkVertices);
@@ -344,7 +345,12 @@ void attachTopologies(Node3D& root, bool topLevel, const std::vector<GpuTopology
 void setTopologyTransform(std::vector<GpuTopologyResources>& resources, const Transform3D& effectToHost)
 {
     for (auto& topology : resources)
-        if (topology.material.is_valid()) topology.material->set_shader_parameter("topology_sim_to_host", effectToHost);
+        if (topology.material.is_valid())
+        {
+            topology.material->set_shader_parameter("topology_sim_to_host", effectToHost);
+            topology.material->set_shader_parameter("topology_width_to_host",
+                topology.widthScale * static_cast<float>(effectToHost.basis.get_column(0).length()));
+        }
 }
 
 void detachTopologies(std::vector<GpuTopologyResources>& resources)

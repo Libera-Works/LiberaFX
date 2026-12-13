@@ -12,6 +12,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadPlacement(const liberafx::draw::Tar
         placement.BoundsMode = ELiberaBoundsMode::Legacy;
         placement.Padding = 0;
     }
+    placement.Epsilon = static_cast<float>(liberafx::host::sortOffset(1, Owner.EffectCoordinateBasis()));
     placement.View = definition.RenderView;
     placement.ViewToken = definition.RenderViewToken;
     return true;

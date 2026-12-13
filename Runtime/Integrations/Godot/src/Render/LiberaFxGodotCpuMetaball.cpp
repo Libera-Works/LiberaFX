@@ -153,7 +153,7 @@ auto PackageRenderRenderer::updateCpuMetaball(SpawnableHost& host, const Spawnab
     if (!std::isfinite(determinant) || determinant == 0) return Result::InvalidArgument;
     // Draw order (sort-order.md): the instance sits at the sort anchor; the surface's vertices shift into it.
     server->instance_set_transform(renderable.instance.get(), placement.instance);
-    draw_order::applyInstance(renderable.instance.get(), draw.sort);
+    draw_order::applyInstance(renderable.instance.get(), draw.sort, host.coordinateBasis().unitsPerMetre);
     renderable.drawWorld = drawTransform;
     renderable.hasDrawWorld = !draw.drawRows.empty();
     renderable.placed = placement.instance;

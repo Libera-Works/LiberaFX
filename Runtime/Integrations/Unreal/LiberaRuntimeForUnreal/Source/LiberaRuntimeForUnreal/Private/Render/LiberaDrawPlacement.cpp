@@ -101,14 +101,17 @@ FBox FLiberaDrawPlacement::TrueBox(const UObject* owner, const FBox& measured) c
         if (!component || !LiberaReadRenderCamera(*component, location, rotation, projection, View) || location.ContainsNaN())
             return measured;
         const auto effectToHost = component->EffectToHostMatrix();
+        // #162 one rule (Core's resolveBounds): padding is metres in the world, never scaled by the owner.
         const auto padding = Padding * effectToHost.GetMaximumAxisScale();
         return FBox(Center - Extent, Center + Extent).TransformBy(effectToHost).ShiftBy(location).ExpandBy(padding);
     }
     auto anchor = FVector::ZeroVector;
     auto effectToWorld = FMatrix::Identity;
     if (!LiberaDrawPlacement::OwnerFrame(owner, anchor, effectToWorld)) return measured;
-    // Metres in the owner's effect space -> host units: the largest axis scale of effect space in the world.
-    const auto padding = Padding * effectToWorld.GetMaximumAxisScale();
+    // #162 one rule (Core's resolveBounds): padding is metres in the world (the basis' units per metre), never scaled
+    // by the owner's scale, while the Fixed box itself follows the owner.
+    const auto* component = Cast<ULiberaSpawnableComponent>(owner);
+    const auto padding = Padding * (component ? component->EffectToHostMatrix().GetMaximumAxisScale() : 100.0);
     if (BoundsMode == ELiberaBoundsMode::Auto) return measured.ExpandBy(padding);
     return FBox(Center - Extent, Center + Extent).TransformBy(effectToWorld).ExpandBy(padding);
 }

@@ -334,7 +334,9 @@ namespace LiberaFx.Unity
             properties.SetInt(SegmentCapacityId, segments.count);
             // Point widths are Size.x × Width in simulation units; like the billboards (Size × SizeScale × 2
             // across) the ribbon is as wide as a sprite of the same particle.
-            properties.SetFloat(WidthToHostId, 2f * (float)draw.sizeScale);
+            // #162: the shader adds the width after _SimToHost, in host units: times the basis' units per metre
+            // (the length of its first column), as Unreal's strip does.
+            properties.SetFloat(WidthToHostId, 2f * (float)draw.sizeScale * ((Vector3)effectToWorld.GetColumn(0)).magnitude);
         }
 
         /// <summary>Tests only: the counters and the first points the last step built.</summary>

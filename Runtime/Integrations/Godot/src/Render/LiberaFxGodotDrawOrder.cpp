@@ -76,17 +76,17 @@ auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anc
     return {godot::Transform3D(relative.basis, anchor), relative.basis.inverse().xform(relative.origin)};
 }
 
-void applyInstance(const godot::RID& instance, const Key& key)
+void applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre)
 {
     auto* server = godot::RenderingServer::get_singleton();
     if (!server || !instance.is_valid()) return;
-    server->instance_set_pivot_data(instance, static_cast<double>(key.order) * kLbEpsilon, false);
+    server->instance_set_pivot_data(instance, stackOffset(key.order, unitsPerMetre), false);
     if (key.viewLayer != 0) server->instance_set_layer_mask(instance, key.viewLayer); // #128
 }
 
-void applyNode(godot::GeometryInstance3D& node, const Key& key)
+void applyNode(godot::GeometryInstance3D& node, const Key& key, double unitsPerMetre)
 {
-    const auto offset = static_cast<float>(static_cast<double>(key.order) * kLbEpsilon);
+    const auto offset = static_cast<float>(stackOffset(key.order, unitsPerMetre));
     if (node.is_sorting_use_aabb_center()) node.set_sorting_use_aabb_center(false);
     if (node.get_sorting_offset() != offset) node.set_sorting_offset(offset);
     if (key.viewLayer != 0 && node.get_layer_mask() != key.viewLayer) node.set_layer_mask(key.viewLayer); // #128

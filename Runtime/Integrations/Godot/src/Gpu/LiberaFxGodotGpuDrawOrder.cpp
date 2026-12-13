@@ -28,7 +28,7 @@ void placeNode(std::uint64_t visualId, const godot::Vector3& anchor, const draw_
     if (!node) return;
     const auto transform = godot::Transform3D(godot::Basis(), anchor);
     if (node->get_transform() != transform) node->set_transform(transform);
-    draw_order::applyNode(*node, key);
+    draw_order::applyNode(*node, key, owner.coordinates.unitsPerMetre);
     // GPU positions never reach the CPU: only a Fixed box replaces the scene-wide one (Auto is a compile error).
     auto* instance = godot::Object::cast_to<godot::MultiMeshInstance3D>(node);
     const auto multiMesh = instance ? instance->get_multimesh() : godot::Ref<godot::MultiMesh>{};

@@ -27,7 +27,11 @@ namespace liberafx::godot_adapter::draw_order {
 //   - sorts by that origin (use_aabb_center = false) with sorting offset order x epsilon,
 //   - its Sort Group's Global Order is its materials' render_priority.
 // Culling keeps each draw's true AABB.
-inline constexpr double kLbEpsilon = host::kLbSortStackMetres; // metres, one stack position (Core, #139)
+// One stack position is Core's 1 mm in the player's units per metre (host::sortOffset, #139, #162).
+inline auto stackOffset(std::int32_t order, double unitsPerMetre) -> double
+{
+    return host::sortOffset(static_cast<std::uint32_t>(order < 0 ? 0 : order), CoordinateBasis{{1, 2, 3}, unitsPerMetre});
+}
 
 struct Key final {
     // Dense rank inside the scope x Framebuffer x Sort Group (the package's target.order).
@@ -63,8 +67,8 @@ auto place(const godot::Transform3D& draw, const godot::Vector3& anchor) -> Plac
 auto placeRelative(const godot::Transform3D& relative, const godot::Vector3& anchor) -> Placement;
 
 // The sort offset and origin sorting of a RenderingServer instance or of a node, and the Render View layer (#128).
-void applyInstance(const godot::RID& instance, const Key& key);
-void applyNode(godot::GeometryInstance3D& node, const Key& key);
+void applyInstance(const godot::RID& instance, const Key& key, double unitsPerMetre = 1.0);
+void applyNode(godot::GeometryInstance3D& node, const Key& key, double unitsPerMetre = 1.0);
 
 // Global Order on a material this renderer owns (changed in place). Nothing changes for Global Order 0, so
 // materials keep their authored priority by default.
