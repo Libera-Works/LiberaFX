@@ -92,27 +92,29 @@ int main()
     LIBERAFX_CHECK(liberafx::sortParticles(ParticleSortMode::None, nullptr, nullptr, 0, 0, nullptr, 0, nullptr, nullptr) ==
         liberafx::Result::Ok);
 
-    // Cost: 100,000 particles by view depth (printed for docs/site/limits-and-costs.md).
-    constexpr std::size_t large = 100000;
-    auto bigOutputs = std::vector<double>(large * 3);
-    auto bigParticles = std::vector<liberafx::RenderParticle>(large);
-    auto state = std::uint32_t{12345};
-    for (std::size_t index = 0; index < large; ++index)
+    // Cost (printed for docs/site/limits-and-costs.md): 10,000 and 100,000 particles by view depth.
+    for (const std::size_t large : {std::size_t{10000}, std::size_t{100000}})
     {
-        for (auto lane = 0; lane < 3; ++lane)
+        auto bigOutputs = std::vector<double>(large * 3);
+        auto bigParticles = std::vector<liberafx::RenderParticle>(large);
+        auto state = std::uint32_t{12345};
+        for (std::size_t index = 0; index < large; ++index)
         {
-            state = state * 1664525u + 1013904223u;
-            bigOutputs[index * 3 + lane] = static_cast<double>(state >> 8) / 16777216.0 * 100.0 - 50.0;
+            for (auto lane = 0; lane < 3; ++lane)
+            {
+                state = state * 1664525u + 1013904223u;
+                bigOutputs[index * 3 + lane] = static_cast<double>(state >> 8) / 16777216.0 * 100.0 - 50.0;
+            }
+            bigParticles[index].id = index;
         }
-        bigParticles[index].id = index;
+        auto bigKeys = std::vector<float>(large);
+        auto bigOrder = std::vector<std::uint32_t>(large);
+        const auto start = std::chrono::steady_clock::now();
+        LIBERAFX_CHECK(liberafx::sortParticles(ParticleSortMode::ViewDepth, view, bigOutputs.data(), 3, 0, bigParticles.data(),
+            large, bigKeys.data(), bigOrder.data()) == liberafx::Result::Ok);
+        const auto elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        for (std::size_t index = 1; index < large; ++index) LIBERAFX_CHECK(bigKeys[bigOrder[index - 1]] <= bigKeys[bigOrder[index]]);
+        std::printf("particle sort: %zu particles by view depth in %.2f ms\n", large, elapsed);
     }
-    auto bigKeys = std::vector<float>(large);
-    auto bigOrder = std::vector<std::uint32_t>(large);
-    const auto start = std::chrono::steady_clock::now();
-    LIBERAFX_CHECK(liberafx::sortParticles(ParticleSortMode::ViewDepth, view, bigOutputs.data(), 3, 0, bigParticles.data(),
-        large, bigKeys.data(), bigOrder.data()) == liberafx::Result::Ok);
-    const auto elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-    for (std::size_t index = 1; index < large; ++index) LIBERAFX_CHECK(bigKeys[bigOrder[index - 1]] <= bigKeys[bigOrder[index]]);
-    std::printf("particle sort: %zu particles by view depth in %.2f ms\n", large, elapsed);
     return 0;
 }

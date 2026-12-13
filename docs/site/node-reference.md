@@ -2632,11 +2632,13 @@ This reference covers 385 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
-`CpuParticleModelDraw` — Draws a model at each live CPU particle (or once, in a Direct Draw). Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin (an Engine Material or a Procedural Material) replaces the model's own materials. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData).
+`CpuParticleModelDraw` — Draws a model at each live CPU particle (or once, in a Direct Draw). Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin (an Engine Material or a Procedural Material) replaces the model's own materials. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData). Sort particles orders the models back to front or by age.
 
 - **Inputs:** Model `model`: `Model`, Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
+- **Settings and defaults:**
+  - Sort particles `sortMode` (`string`): `"None"`
 
 <span id="node-cpuparticleribbonrenderer"></span>
 #### CPU Ribbon Renderer
@@ -2667,12 +2669,13 @@ This reference covers 385 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
 
-`CpuParticleSpriteDraw` — Draws a quad at every live CPU particle with its material: an Engine Material or a Procedural Material; without one, a built-in soft dot (Alpha or Additive). Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion.
+`CpuParticleSpriteDraw` — Draws a quad at every live CPU particle with its material: an Engine Material or a Procedural Material; without one, a built-in soft dot (Alpha or Additive). Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion. Sort particles draws alpha-blended smoke back to front (view depth or distance) or by age.
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
 - **Settings and defaults:**
+  - Sort particles `sortMode` (`string`): `"None"`
   - Frame blending `frameBlend` (`bool`): `false`
   - Blend mode `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`

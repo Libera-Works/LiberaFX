@@ -88,7 +88,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Light Renderer | ✗ Missing | No light renderer yet (#150). |
 | Decal Renderer | ✗ Missing | No decal renderer yet (#171). |
 | Component Renderer | ✗ Missing | No per-particle scene objects; call game code with Game I/O script actions. |
-| Sort mode (view depth, distance) | ✗ Missing | Particles of one renderer are not sorted by depth yet (#168). Order between renderers and effects: [Draw order](draw-order.md). |
+| Sort mode (view depth, distance) | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). GPU renderers: not yet. Order between renderers and effects: [Draw order](draw-order.md). |
 | Camera Offset | ↔ Different way | Offset Position toward **Render View** in the Render Graph; no module yet (#170). |
 | Materials, dynamic parameters | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
 | Distortion / custom render targets | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render targets](render-targets.md)). |
@@ -118,7 +118,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 * No light renderer yet (#150).
 * Not in the Effect Graph alone; neighbour queries are Topology and World Field features (see Beyond).
 * No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it.
-* Particles of one renderer are not sorted by depth yet (#168). Order between renderers and effects: [Draw order](draw-order.md).
+* GPU Sprite / Model renderers do not sort their particles yet (#168); CPU renderers do ([Draw smoke back to front](cpu-particles.md#sort-particles)).
 * Per particle: not yet (#152). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.
 
 ## Open the reference effects

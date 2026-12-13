@@ -2632,11 +2632,13 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
-`CpuParticleModelDraw` — 生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには Engine Model か Procedural Model をつなぎます。Material ピンにマテリアル（Engine Material か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。
+`CpuParticleModelDraw` — 生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには Engine Model か Procedural Model をつなぎます。Material ピンにマテリアル（Engine Material か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。パーティクルの並べ替えで、モデルを奥から順や古い順・新しい順に描けます。
 
 - **入力:** Model `model`: `Model`, Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
+- **設定と既定値:**
+  - パーティクルの並べ替え `sortMode` (`string`): `"None"`
 
 <span id="node-cpuparticleribbonrenderer"></span>
 #### CPU Ribbon Renderer
@@ -2667,12 +2669,13 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
 
-`CpuParticleSpriteDraw` — 生存しているすべての CPU パーティクルに四角形をマテリアル（Engine Material または Procedural Material）で描きます。マテリアルがなければ組み込みのソフトな点（Alpha / Additive）を使います。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。
+`CpuParticleSpriteDraw` — 生存しているすべての CPU パーティクルに四角形をマテリアル（Engine Material または Procedural Material）で描きます。マテリアルがなければ組み込みのソフトな点（Alpha / Additive）を使います。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。パーティクルの並べ替えで、通常合成の煙を奥から順（奥行きか距離）や古い順・新しい順に描けます。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
 - **設定と既定値:**
+  - パーティクルの並べ替え `sortMode` (`string`): `"None"`
   - フレームブレンド `frameBlend` (`bool`): `false`
   - 合成方式 `blendMode` (`string`): `"Alpha"`
   - Draw scale `drawScale` (`float`): `1`

@@ -79,7 +79,7 @@ title: Godot のパーティクルから移る
 | Particle billboard mode | ✓ あり | **CPU / GPU Sprite Renderer** のカードと、その [Render Graph](render-graph.md)。 |
 | Align Y to Velocity | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
 | Trails (ribbon / tube) | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 筒の形はまだない（#149 の続き）。 |
-| Draw Order (View Depth, Lifetime) | ✗ なし | 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
+| Draw Order (View Depth, Lifetime) | ✓ あり | CPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。GPU のレンダラーはまだ。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
 | Proximity Fade / Distance Fade | ✗ なし | 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。 |
 | Decal node | ✗ なし | デカールのレンダラーはまだない（#171）。 |
 | Lights in particles | ✗ なし | ライトのレンダラーはまだない（#150）。 |
@@ -95,7 +95,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 * 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。
 * ライトのレンダラーはまだない（#150）。
 * 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。
-* 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。
+* GPU の Sprite / Model レンダラーは、まだ粒を並べ替えない（#168）。CPU のレンダラーは並べ替えられる（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
 * パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
 * Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。
 

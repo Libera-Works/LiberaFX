@@ -108,6 +108,7 @@
   "translations": {
     "Asset": "engine-resources",
     "Bounds": "bounds",
+    "ParticleSort": "particle-sort",
     "Camera": "camera-weather",
     "Chat": "chat",
     "Collide": "collide-shapes",
@@ -3007,6 +3008,36 @@
       },
       "smoke": {
         "dotnet": ["--bounds"]
+      }
+    },
+    {
+      "id": "particle-sort",
+      "title": "Sort particles",
+      "group": "render",
+      "summary": "#168 Sort Mode on the CPU Sprite / Model renderers (None, View depth, Distance, Oldest / Youngest first): the package's sortMode, Core's keys and tie rule (LbParticleSort, C ABI libera_particle_sort), the CPU engine glue (Unreal, Godot, Unity) and the GPU sort kernels (shader SDK gpu-particle-sort, not dispatched yet) with their CPU twin.",
+      "paths": [
+        "Models/Graph/ParticleSort.cs",
+        "Assets/Translations/ParticleSort.*.json",
+        "Runtime/include/liberafx/LbParticleSort.h",
+        "Runtime/Core/LbParticleSort.cpp",
+        "Runtime/tests/ParticleSortTests.cpp",
+        "Runtime/Shared/Shaders/GpuParticleSort/**",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuParticleSort.usf",
+        "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuParticleSort.*",
+        "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuParticleSort.compute",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealParticleSort.cpp",
+        "Gpu/LiberaGpu.Core/GpuParticleSort.cs",
+        "Gpu/LiberaGpu.Core.Tests/ParticleSortTests.cs",
+        "Tests/ParticleSortTests.cs",
+        "docs/design/particle-sort.md"
+      ],
+      "dependsOn": ["render-graph", "cpu-particles", "draw-order", "shader-sdk"],
+      "tests": {
+        "dotnet": ["--particle-sort"],
+        "ctest": ["liberafx_particle_sort_tests", "liberafx_interop_draw_rules_tests"]
+      },
+      "smoke": {
+        "dotnet": ["--particle-sort"]
       }
     },
     {

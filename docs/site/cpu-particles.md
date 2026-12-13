@@ -223,6 +223,29 @@ Apply an animation made in the Sprite editor to a **CPU Sprite Renderer**. It su
 
 See [Animate particle textures](sprite-animation.md) for the full steps. The built-in Sprite material plays the animation by itself. Your own material plays it when it uses the **Sprite Flipbook** operation in a Procedural Material (or reads the flipbook values in an engine shader; see [Engine materials](engine-integration.md#engine-materials)); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
 
+<a id="sort-particles"></a>
+
+## Draw smoke back to front
+
+Alpha-blended smoke, clouds and dust look wrong when a near puff is drawn before a far one. Select the **CPU Sprite
+Renderer** or **CPU Model Renderer** (or its Direct card) and set **Sort particles**:
+
+| Choice | Draws first |
+| --- | --- |
+| **No (simulation order)** | The order the simulation keeps its particles (the default, and the cheapest). |
+| **View depth (back to front)** | The particles farthest along the camera's view direction. Use this for most smoke. |
+| **Distance from camera (far to near)** | The particles farthest from the camera position. Use it when the camera is inside the effect. |
+| **Oldest first** | The oldest particles, so the newest are on top. |
+| **Youngest first** | The newest particles, so the oldest are on top. |
+
+The sort uses the position the renderer's [Render Graph](render-graph.md) draws (an offset or a Camera Wrap included)
+and the camera of the scope's Render View. Particles at the same depth keep a fixed order, so every engine draws the
+same image. In a sprite composition each part is drawn for all particles in this order, then the next part.
+
+Sorting costs time every frame: about 0.7 ms for 10,000 particles and 9 ms for 100,000 (see
+[Limits and costs](limits-and-costs.md#sorting-cost)). Additive sprites look the same in any order, so leave them at
+**No**. The order between renderers and between effects is set in the [Draw Stack](draw-order.md).
+
 ## Limits
 
 * CPU Particles work at the root, in Graph Groups and in Spawnable Groups. A particle stage cannot contain another particle, a Draw node or lifetime nodes such as Delay or Life Time.
@@ -231,7 +254,7 @@ See [Animate particle textures](sprite-animation.md) for the full steps. The bui
 * **Particle capacity** and the queue sizes are fixed. Too many particles or messages stop the effect with an error instead of silently dropping them. Raise the capacity and play again.
 * Memory follows the particles that are alive, not the capacity: a playing effect takes more as it emits more, in steps of 64 particles, up to its capacity. It keeps that memory until it stops, so a steady effect allocates nothing. A [prepared playback](engine-integration.md#prepared-playback) holds the full capacity from the start instead.
 * An effect cannot be played backwards. To go back in time, restart it.
-* Particles are not sorted against each other for transparency.
+* GPU Sprite and Model renderers do not offer **Sort particles** yet; they draw in slot order.
 * Use an editor and engine SDK from the same release.
 
 ## Next steps

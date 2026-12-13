@@ -92,7 +92,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Render Mode: Horizontal / Vertical Billboard | ↔ Different way | **Facing (Axis)** in the Render Graph (for example a horizontal or vertical billboard). |
 | Render Mode: Mesh | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
 | Material, Trail Material | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
-| Sort Mode | ✗ Missing | Particles of one renderer are not sorted by depth yet (#168). Order between renderers and effects: [Draw order](draw-order.md). |
+| Sort Mode | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). GPU renderers: not yet. Order between renderers and effects: [Draw order](draw-order.md). |
 | Sorting Fudge, Order in Layer | ✓ Same idea | **Draw Stack** order and Sort Groups on the [Draw order](draw-order.md) card. |
 | Soft Particles (shader) | ✗ Missing | No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it. |
 | GPU instancing | ✓ Same idea | Each renderer draws all its particles in one batch; no scene object per particle. |
@@ -105,7 +105,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 * Not in the Effect Graph alone; wind and force zones across effects are [World Fields](fields.md) (see Beyond).
 * No light renderer yet (#150).
 * No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it.
-* Particles of one renderer are not sorted by depth yet (#168). Order between renderers and effects: [Draw order](draw-order.md).
+* GPU Sprite / Model renderers do not sort their particles yet (#168); CPU renderers do ([Draw smoke back to front](cpu-particles.md#sort-particles)).
 * Per particle: not yet (#152). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.
 
 ## Open the reference effects

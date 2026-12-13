@@ -56,8 +56,17 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `render-config-size` | temporary limit | 4 MiB of render configuration per scope |
 | `gpu-backend-feature` | feature not available yet | A GPU operation the engine's backend does not run yet |
 | `gpu-particle-counts` | feature not available yet | The live GPU particle count is not read back |
+| `gpu-particle-sort` | feature not available yet | Sort Mode on CPU Sprite / Model renderers only; GPU renderers draw in slot order |
 | `gpu-time-per-effect` | feature not available yet | GPU time is measured for the whole frame only |
 | `rule-graph-tier` | feature not available yet | Rule graphs read the High quality tier |
+
+<a id="sorting-cost"></a>
+
+### Sorting cost
+
+**Sort particles** on a CPU Sprite or Model renderer ([Draw smoke back to front](cpu-particles.md#sort-particles))
+sorts that renderer's particles every frame on the CPU: about 0.7 ms for 10,000 particles and 9 ms for 100,000 on
+one core. It allocates nothing once the particle count stops growing. **No** costs nothing.
 
 ## What is counted
 

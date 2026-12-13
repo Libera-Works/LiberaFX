@@ -137,6 +137,9 @@ Limits in this version:
 - Global Order 0 leaves a material's own priority as it is.
 - Opaque draws ignore the order.
 
+The particles inside one CPU Sprite or Model renderer are ordered by that
+renderer's **Sort particles** setting ([Draw smoke back to front](cpu-particles.md#sort-particles)).
+
 See [Engine differences](engine-differences.md) for what differs between engines.
 
 ## Bounds

@@ -48,7 +48,7 @@ Draw Order
 - Each Target has its own section (§3 of post-process.md): the Framebuffer section has Sort Groups; a slot section is a
   plain list (Libera draws slots itself).
 - Selecting an entry selects its node and card in the graph.
-- Per-particle sorting inside one draw (distance, age, none) stays a renderer setting.
+- Per-particle sorting inside one draw (distance, age, none) stays a renderer setting: Sort Mode, particle-sort.md (#168).
 - A graph was considered (top-to-bottom chains like the Topology Graph). A graph could express partial orders, but the
   engine mapping (§2) gives a total order inside a group, so the list matches the data and scales better.
 

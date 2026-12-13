@@ -92,7 +92,7 @@ title: Unity の Particle System（Shuriken）から移る
 | Render Mode: Horizontal / Vertical Billboard | ↔ 別のやり方 | Render Graph の **Facing (Axis)**（水平・垂直のビルボードなど）。 |
 | Render Mode: Mesh | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
 | Material, Trail Material | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
-| Sort Mode | ✗ なし | 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
+| Sort Mode | ✓ あり | CPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。GPU のレンダラーはまだ。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
 | Sorting Fudge, Order in Layer | ✓ あり | [描画順](draw-order.md) のカードの **Draw Stack** と Sort Group。 |
 | Soft Particles (shader) | ✗ なし | 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。 |
 | GPU instancing | ✓ あり | レンダラーごとに全パーティクルをまとめて描く。パーティクルごとのシーンオブジェクトは作らない。 |
@@ -105,7 +105,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 * Effect Graph だけではできない。エフェクトをまたぐ風や力の範囲は [World Field](fields.md)（「その先」参照）。
 * ライトのレンダラーはまだない（#150）。
 * 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。
-* 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。
+* GPU の Sprite / Model レンダラーは、まだ粒を並べ替えない（#168）。CPU のレンダラーは並べ替えられる（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
 * パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
 
 ## 参考エフェクトを開く

@@ -88,7 +88,7 @@ title: Niagara から移る
 | Light Renderer | ✗ なし | ライトのレンダラーはまだない（#150）。 |
 | Decal Renderer | ✗ なし | デカールのレンダラーはまだない（#171）。 |
 | Component Renderer | ✗ なし | パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。 |
-| Sort mode (view depth, distance) | ✗ なし | 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
+| Sort mode (view depth, distance) | ✓ あり | CPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。GPU のレンダラーはまだ。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
 | Camera Offset | ↔ 別のやり方 | Render Graph で Position を **描画ビュー** の方へずらす。モジュールはまだない（#170）。 |
 | Materials, dynamic parameters | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **プロシージャルマテリアル**。色はインスタンスごとのデータとして届く。 |
 | Distortion / custom render targets | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[レンダーターゲット](render-targets.md)）。 |
@@ -118,7 +118,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 * ライトのレンダラーはまだない（#150）。
 * Effect Graph だけではできない。近くのパーティクルを調べるのは Topology と World Field（「その先」参照）。
 * 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。
-* 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。
+* GPU の Sprite / Model レンダラーは、まだ粒を並べ替えない（#168）。CPU のレンダラーは並べ替えられる（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
 * パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
 
 ## 参考エフェクトを開く

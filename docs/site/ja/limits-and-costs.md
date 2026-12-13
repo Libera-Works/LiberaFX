@@ -56,8 +56,17 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `render-config-size` | 一時的な制限 | スコープあたり 4 MiB のレンダー設定 |
 | `gpu-backend-feature` | 未実装の機能 | エンジンのバックエンドがまだ実行しない GPU 演算 |
 | `gpu-particle-counts` | 未実装の機能 | 生きている GPU パーティクル数は読み戻さない |
+| `gpu-particle-sort` | 未実装の機能 | 並べ替え（Sort Mode）は CPU の Sprite / Model レンダラーだけ。GPU のレンダラーはスロットの順に描く |
 | `gpu-time-per-effect` | 未実装の機能 | GPU 時間はフレーム全体でのみ計測 |
 | `rule-graph-tier` | 未実装の機能 | ルールグラフは品質ティア High を読む |
+
+<a id="sorting-cost"></a>
+
+### 並べ替えの費用
+
+CPU の Sprite / Model レンダラーの **パーティクルの並べ替え**（[煙を奥から順に描く](cpu-particles.md#sort-particles)）は、
+そのレンダラーの粒を毎フレーム CPU で並べ替えます。1 コアで 1 万個に約 0.7 ms、10 万個に約 9 ms かかります。粒の数が
+増えなくなれば、新しいメモリーは確保しません。**しない** なら費用はかかりません。
 
 ## 数えるもの
 

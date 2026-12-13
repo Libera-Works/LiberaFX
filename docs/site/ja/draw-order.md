@@ -134,6 +134,9 @@ AI クライアントは `libera_draw_order`、`libera_draw_order_move`、
 - Global Order が 0 のときは、マテリアルの優先度をそのまま使います。
 - 不透明な描画は順番を使いません。
 
+CPU の Sprite / Model レンダラー 1 つの中の粒の順番は、そのレンダラーの **パーティクルの並べ替え** で決めます
+（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
+
 エンジンごとの違いは[エンジンごとの違い](engine-differences.md)を参照してください。
 
 ## バウンズ {#bounds}

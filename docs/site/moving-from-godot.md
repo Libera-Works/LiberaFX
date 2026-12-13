@@ -79,7 +79,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Particle billboard mode | ✓ Same idea | **CPU / GPU Sprite Renderer** card, with its [Render Graph](render-graph.md). |
 | Align Y to Velocity | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
 | Trails (ribbon / tube) | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). Not yet: a tube shape (follow-up in #149). |
-| Draw Order (View Depth, Lifetime) | ✗ Missing | Particles of one renderer are not sorted by depth yet (#168). Order between renderers and effects: [Draw order](draw-order.md). |
+| Draw Order (View Depth, Lifetime) | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). GPU renderers: not yet. Order between renderers and effects: [Draw order](draw-order.md). |
 | Proximity Fade / Distance Fade | ✗ Missing | No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it. |
 | Decal node | ✗ Missing | No decal renderer yet (#171). |
 | Lights in particles | ✗ Missing | No light renderer yet (#150). |
@@ -95,7 +95,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 * Fixed Step does not cover GPU particles and fluids yet, and drawing is not interpolated between steps (#147).
 * No light renderer yet (#150).
 * No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it.
-* Particles of one renderer are not sorted by depth yet (#168). Order between renderers and effects: [Draw order](draw-order.md).
+* GPU Sprite / Model renderers do not sort their particles yet (#168); CPU renderers do ([Draw smoke back to front](cpu-particles.md#sort-particles)).
 * Per particle: not yet (#152). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.
 * Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond).
 
