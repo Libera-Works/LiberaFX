@@ -1026,6 +1026,12 @@ internal static class Program
             LiberaFx.Tests.CameraWeatherTests.Run();
             return;
         }
+        if (args is ["--particle-sort"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.ParticleSortTests.Run();
+            return;
+        }
         if (args is ["--bounds"])
         {
             InitializeIsolatedUi();
