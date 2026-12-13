@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 379 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 382 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -53,7 +53,7 @@ This reference covers 379 built-in authoring definitions. Some typed variants ar
   - [Rendering (9)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (12)](#family-group-emitters)
-  - [CPU Particles (61)](#family-group-cpu-particles)
+  - [CPU Particles (63)](#family-group-cpu-particles)
   - [GPU (7)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
@@ -64,7 +64,7 @@ This reference covers 379 built-in authoring definitions. Some typed variants ar
   - [Flow (3)](#family-group-flow)
   - [Noise (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Sets (10)](#family-group-point-sets)
+  - [Point Sets (11)](#family-group-point-sets)
   - [Post Process (1)](#family-group-post-process)
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -2654,7 +2654,7 @@ This reference covers 379 built-in authoring definitions. Some typed variants ar
   - Camera facing `cameraFacing` (`bool`): `true`
   - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
   - Fixed up `up` (`vector3`): `[0, 1, 0]`
-  - UV mode `uvMode` (`RibbonUvMode`): Stretch (0) — Options: Stretch / Tile / 3-Slice (Length) / 3-Slice (Ratio)
+  - UV mode `uvMode` (`RibbonUvMode`): Stretch (0) — Options: Stretch / Tile / 3-Slice (Length) / 3-Slice (Ratio) / Tile (World)
   - Repeat length `repeatLength` (`float`): `1`
   - Head length `headLength` (`float`): `1`
   - Tail length `tailLength` (`float`): `1`
@@ -2738,7 +2738,7 @@ This reference covers 379 built-in authoring definitions. Some typed variants ar
   - Camera facing `cameraFacing` (`bool`): `true`
   - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
   - Fixed up `up` (`vector3`): `[0, 1, 0]`
-  - UV mode `uvMode` (`RibbonUvMode`): Stretch (0) — Options: Stretch / Tile / 3-Slice (Length) / 3-Slice (Ratio)
+  - UV mode `uvMode` (`RibbonUvMode`): Stretch (0) — Options: Stretch / Tile / 3-Slice (Length) / 3-Slice (Ratio) / Tile (World)
   - Repeat length `repeatLength` (`float`): `1`
   - Head length `headLength` (`float`): `1`
   - Tail length `tailLength` (`float`): `1`
@@ -2754,7 +2754,7 @@ This reference covers 379 built-in authoring definitions. Some typed variants ar
 <span id="node-ribbonpointhistory"></span>
 #### Ribbon Point History
 
-`RibbonPointHistory` — Samples position, width and color over time to provide a capacity- and age-bounded trail to a Direct Ribbon Renderer or a named topology.
+`RibbonPointHistory` — Samples position, width and color over time to provide a trail bounded by capacity, age and Maximum length (first limit wins, the tail cut smoothly) to a Direct Ribbon Renderer or a named topology.
 
 - **Inputs:** Position `position`: `FloatX3`, Width `width`: `Float`, Color `color`: `FloatX4`
 - **Outputs:** Implicit definition port: `RibbonPoints`
@@ -2766,6 +2766,8 @@ This reference covers 379 built-in authoring definitions. Some typed variants ar
   - Color `color` (`vector4`): `[1, 1, 1, 1]`
   - Capacity `capacity` (`int`): `64`
   - Maximum age (seconds) `maxAge` (`float`): `1`
+  - Maximum length (0 off) `maxLength` (`float`): `0`
+  - Point spacing `minDistance` (`float`): `0`
 
 <span id="node-ribbonpointlist"></span>
 #### Ribbon Point List
@@ -3094,6 +3096,15 @@ This reference covers 379 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** Row 3 `value`: `FloatX4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+
+<span id="node-cpuparticleemitevent"></span>
+#### Emit Event
+
+`CpuParticleEmitEvent` — On Signal arrival, the current particle becomes an event point (as it is now) and the Signal continues through Then. An Event Points set with Emit Event reads these points in the next frame. Example: in Update, Compare Position.y < 0 → Emit Event → Set Life 0 makes a rain drop splash where it hits the ground. Valid only in CPU Spawn/Update graphs.
+
+- **Inputs:** Emit `signal`: `Signal`
+- **Outputs:** Then `then`: `Signal`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticleemitterinput"></span>
 #### Emitter Input
@@ -3495,6 +3506,15 @@ This reference covers 379 built-in authoring definitions. Some typed variants ar
 - **Inputs:** None
 - **Outputs:** None
 - **Usable in:** particle level
+
+<span id="node-cpuparticlespawnindex"></span>
+#### Spawn Index
+
+`CpuParticleSpawnIndex` — In Spawn: the particle's place among the particles spawned in this step (0, 1, 2 …); -1 for a particle spawned earlier. Example: Floor(Spawn Index ÷ 40) is the Event Points vertex each group of 40 sparks starts from.
+
+- **Inputs:** None
+- **Outputs:** Index `value`: `Float`
+- **Usable in:** CPU stage
 
 <span id="node-cpuparticlespring"></span>
 #### Spring
@@ -4186,6 +4206,18 @@ This reference covers 379 built-in authoring definitions. Some typed variants ar
   - Slot `slot` (`string`): `"Spline"`
   - Most splines `count` (`int`): `1`
 
+<span id="node-pointsetevents"></span>
+#### Event Points
+
+`PointSetEvents` — The particles of a CPU particle system that had an event in the last frame, as a Point Set with no triangles (the same attributes as Particle Points, taken at the moment of the event). Events: Deaths (Life ran out, or the graph set Life to 0) and Emit Event (the Emit Event node in Spawn or Update). Readers see the events of the previous frame. At most 4096 events a system each frame; the rest are dropped and counted. To spawn K particles per event, wire Point Set Count (Events so far) × K into the Emission card's Requested total, and read each event's values in Spawn with Point Set Sample (Pick Vertex, Index = Floor(Spawn Index ÷ K)). Example: Event Points "Burst" of the launch rockets' deaths → each dead rocket becomes 40 sparks.
+
+- **Inputs:** Implicit definition port: `Model`
+- **Outputs:** Points `points`: `Model`
+- **Usable in:** Attribute
+- **Settings and defaults:**
+  - Particle system `system` (`string`): `""`
+  - Events `events` (`string`): `"death"`
+
 <span id="node-pointsetexternalpoints"></span>
 #### External Points
 
@@ -4605,7 +4637,7 @@ This reference covers 379 built-in authoring definitions. Some typed variants ar
 <span id="node-topologytrail"></span>
 #### Trail
 
-`TopologyTrail` — Each particle leaves a trail of its recent positions; it gets thinner and fainter toward the tail (Width / Opacity at the tail, 1 keeps it constant). When a particle dies its trail shrinks until it is gone. Point spacing adds a point only after the particle moved that far; Smoothing curves the trail. Use with a CPU particle system as the Source.
+`TopologyTrail` — Each particle leaves a trail of its recent positions; it gets thinner and fainter toward the tail (Width / Opacity at the tail, 1 keeps it constant). Length (distance) caps how long the trail may be; whichever of the time and distance limits is reached first wins, and the tail is cut smoothly. When a particle dies its trail shrinks until it is gone. Point spacing adds a point only after the particle moved that far; Smoothing curves the trail. Use with a CPU particle system as the Source.
 
 - **Inputs:** Points `points`: `Topology`
 - **Outputs:** Implicit definition port: `Topology`
@@ -4613,6 +4645,7 @@ This reference covers 379 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Points per trail `points` (`int`): `32`
   - Length (seconds) `maxAge` (`float`): `0.5`
+  - Length (distance, 0 off) `maxLength` (`float`): `0`
   - Width at the tail `tailWidth` (`float`): `0`
   - Opacity at the tail `tailAlpha` (`float`): `0`
   - Point spacing `minDistance` (`float`): `0`

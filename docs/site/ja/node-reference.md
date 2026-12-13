@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 379 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 382 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -53,7 +53,7 @@ title: 標準ノード図鑑
   - [描画 (9)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (12)](#family-group-emitters)
-  - [CPU パーティクル (61)](#family-group-cpu-particles)
+  - [CPU パーティクル (63)](#family-group-cpu-particles)
   - [GPU (7)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
@@ -64,7 +64,7 @@ title: 標準ノード図鑑
   - [Flow (3)](#family-group-flow)
   - [ノイズ (4)](#family-group-noise)
   - [Point Attributes (3)](#family-group-point-attributes)
-  - [Point Set (10)](#family-group-point-sets)
+  - [Point Set (11)](#family-group-point-sets)
   - [ポストプロセス (1)](#family-group-post-process)
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
@@ -2654,7 +2654,7 @@ title: 標準ノード図鑑
   - カメラ向き `cameraFacing` (`bool`): `true`
   - クロスリボン（2面） `crossRibbon` (`bool`): `false`
   - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
-  - UV モード `uvMode` (`RibbonUvMode`): 引き伸ばし (0) — 選択肢: 引き伸ばし / タイル / 3 スライス (長さ) / 3 スライス (比率)
+  - UV モード `uvMode` (`RibbonUvMode`): 引き伸ばし (0) — 選択肢: 引き伸ばし / タイル / 3 スライス (長さ) / 3 スライス (比率) / タイル (ワールド)
   - 繰り返し長 `repeatLength` (`float`): `1`
   - 先端の長さ `headLength` (`float`): `1`
   - 末端の長さ `tailLength` (`float`): `1`
@@ -2738,7 +2738,7 @@ title: 標準ノード図鑑
   - カメラ向き `cameraFacing` (`bool`): `true`
   - クロスリボン（2面） `crossRibbon` (`bool`): `false`
   - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
-  - UV モード `uvMode` (`RibbonUvMode`): 引き伸ばし (0) — 選択肢: 引き伸ばし / タイル / 3 スライス (長さ) / 3 スライス (比率)
+  - UV モード `uvMode` (`RibbonUvMode`): 引き伸ばし (0) — 選択肢: 引き伸ばし / タイル / 3 スライス (長さ) / 3 スライス (比率) / タイル (ワールド)
   - 繰り返し長 `repeatLength` (`float`): `1`
   - 先端の長さ `headLength` (`float`): `1`
   - 末端の長さ `tailLength` (`float`): `1`
@@ -2754,7 +2754,7 @@ title: 標準ノード図鑑
 <span id="node-ribbonpointhistory"></span>
 #### リボン点履歴
 
-`RibbonPointHistory` — 位置・幅・色を時間ごとに記録し、点数と保持時間を制限した軌跡を Direct Ribbon Renderer や名前付きの Topology に渡します。
+`RibbonPointHistory` — 位置・幅・色を時間ごとに記録し、点数・保持時間・最大の長さで制限した軌跡（先に達した制限が効き、末尾はなめらかに切れる）を Direct Ribbon Renderer や名前付きの Topology に渡します。
 
 - **入力:** 位置 `position`: `FloatX3`, 幅 `width`: `Float`, 色 `color`: `FloatX4`
 - **出力:** 定義上の既定ピン: `RibbonPoints`
@@ -2766,6 +2766,8 @@ title: 標準ノード図鑑
   - 色 `color` (`vector4`): `[1, 1, 1, 1]`
   - 最大点数 `capacity` (`int`): `64`
   - 最大保持時間（秒） `maxAge` (`float`): `1`
+  - 最大の長さ（0 で無効） `maxLength` (`float`): `0`
+  - 点の間隔 `minDistance` (`float`): `0`
 
 <span id="node-ribbonpointlist"></span>
 #### リボン点リスト
@@ -3094,6 +3096,15 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** Row 3 `value`: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+
+<span id="node-cpuparticleemitevent"></span>
+#### イベントを発行
+
+`CpuParticleEmitEvent` — Signal 到着時に、現在のパーティクルをその時点の状態でイベント点にし、Then へ進みます。Emit Event を読む Event Points が次のフレームでこの点を読みます。例: Update で Compare Position.y < 0 → イベントを発行 → Life を 0 に設定すると、雨粒が地面に当たった場所で跳ねを出せます。CPU Spawn・Update 専用です。
+
+- **入力:** Emit `signal`: `Signal`
+- **出力:** Then `then`: `Signal`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticleemitterinput"></span>
 #### Emitter 入力
@@ -3495,6 +3506,15 @@ title: 標準ノード図鑑
 - **入力:** なし
 - **出力:** なし
 - **使える場所:** パーティクル直下
+
+<span id="node-cpuparticlespawnindex"></span>
+#### 生成インデックス
+
+`CpuParticleSpawnIndex` — Spawn で、このステップで生成されたパーティクルの中での順番（0, 1, 2 …）。それより前に生成されたパーティクルでは -1。例: Floor(生成インデックス ÷ 40) が、40 個ずつの火花が始まる Event Points の頂点です。
+
+- **入力:** なし
+- **出力:** Index `value`: `Float`
+- **使える場所:** CPU ステージ
 
 <span id="node-cpuparticlespring"></span>
 #### Spring
@@ -4186,6 +4206,18 @@ title: 標準ノード図鑑
   - スロット `slot` (`string`): `"Spline"`
   - スプラインの最大数 `count` (`int`): `1`
 
+<span id="node-pointsetevents"></span>
+#### イベントの点
+
+`PointSetEvents` — CPU パーティクルシステムのうち、直前のフレームでイベントが起きたパーティクルを、三角形のない Point Set にします（属性は Particle Points と同じで、イベントの瞬間の値です）。イベント: 死亡（Life が尽きた、またはグラフが Life を 0 にした）と Emit Event（Spawn または Update のイベントを発行ノード）。読み手には前のフレームのイベントが見えます。1 システムにつき 1 フレーム最大 4096 件で、それを超えた分は捨てて数えます。1 イベントにつき K 個生成するには、Point Set Count（これまでのイベント数）× K を Emission カードの Requested total に足し、Spawn では Point Set Sample（Pick を Vertex、Index = Floor(生成インデックス ÷ K)）で各イベントの値を読みます。例: 打ち上げロケットの死亡を Event Points「Burst」にすると、消えたロケット 1 つが火花 40 個になります。
+
+- **入力:** 定義上の既定ピン: `Model`
+- **出力:** 点 `points`: `Model`
+- **使える場所:** Attribute
+- **設定と既定値:**
+  - パーティクルシステム `system` (`string`): `""`
+  - イベント `events` (`string`): `"death"`
+
 <span id="node-pointsetexternalpoints"></span>
 #### External Points
 
@@ -4605,7 +4637,7 @@ title: 標準ノード図鑑
 <span id="node-topologytrail"></span>
 #### トレイル
 
-`TopologyTrail` — パーティクルごとに、最近通った位置で尾を作ります。尾に向かって細く、薄くなります（尾の幅 / 尾の不透明度。1 なら変わらない）。パーティクルが消えると、尾は縮んでから消えます。点の間隔だけ動いたら点を足し、なめらかさで曲線にします。ソースには CPU パーティクルシステムを使います。
+`TopologyTrail` — パーティクルごとに、最近通った位置で尾を作ります。尾に向かって細く、薄くなります（尾の幅 / 尾の不透明度。1 なら変わらない）。長さ（距離）で尾の長さにも上限を付けられます。時間と距離の上限のうち先に達した方が効き、末尾はなめらかに切れます。パーティクルが消えると、尾は縮んでから消えます。点の間隔だけ動いたら点を足し、なめらかさで曲線にします。ソースには CPU パーティクルシステムを使います。
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
@@ -4613,6 +4645,7 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - トレイルの点の数 `points` (`int`): `32`
   - 長さ（秒） `maxAge` (`float`): `0.5`
+  - 長さ（距離。0 で無効） `maxLength` (`float`): `0`
   - 尾の幅 `tailWidth` (`float`): `0`
   - 尾の不透明度 `tailAlpha` (`float`): `0`
   - 点の間隔 `minDistance` (`float`): `0`
