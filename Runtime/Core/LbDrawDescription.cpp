@@ -1,6 +1,7 @@
 // #139 draw descriptions (liberafx/LbDrawDescription.h): the render configuration read once, with the rules every
 // engine shares. Ribbon renderers (cpuParticles[] kind "ribbon") are read in LbDrawDescriptionRibbon.cpp.
 #include "liberafx/LbDrawDescription.h"
+#include "liberafx/LbParticleSort.h"
 #include "LbDrawDescriptionDetail.h"
 #include "liberafx/LbFormatVersions.h"
 
@@ -257,6 +258,16 @@ using detail::Reader;
 
 const auto cpuBounds = Bounds{BoundsMode::Auto, 0.5, {}, {}};
 
+// #168 the renderer's per-particle Sort Mode (absent = none).
+auto sortMode(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+{
+    if (!item.has("sortMode")) return true;
+    const auto text = std::string(item["sortMode"].string());
+    if (!parseParticleSortMode(text.c_str(), draw.sortMode))
+        return reader.fail(path, "sortMode must be none, viewDepth, distance, oldestFirst or youngestFirst");
+    return true;
+}
+
 auto common(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
 {
     if (!reader.id(item["nodeId"], draw.nodeId)) return reader.fail(path, "missing or bad nodeId");
@@ -265,7 +276,8 @@ auto common(Reader& reader, const json::Value& item, const std::string& path, Dr
         reader.rows(item["drawMatrixRowNodeIds"], path + ".drawMatrixRowNodeIds", draw.drawMatrix) &&
         reader.optionalId(item["proceduralTexture"], path + ".proceduralTexture", draw.proceduralTexture) &&
         reader.optionalId(item["proceduralMaterial"], path + ".proceduralMaterial", draw.proceduralMaterial) &&
-        reader.optionalId(item["proceduralModel"], path + ".proceduralModel", draw.proceduralModel);
+        reader.optionalId(item["proceduralModel"], path + ".proceduralModel", draw.proceduralModel) &&
+        sortMode(reader, item, path, draw);
 }
 
 auto sprite(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool

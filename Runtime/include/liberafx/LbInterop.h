@@ -331,6 +331,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_qual
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate(
     LiberaRenderGraphHandle graph, const LiberaRenderParticle* particles, uint64_t count,
     const double* custom, uint64_t customStride, double* out);
+/* #168 the draw order of count evaluated particles (liberafx/LbParticleSort.h): mode 0 none, 1 view depth, 2 distance,
+   3 oldest first, 4 youngest first. outputs are the libera_render_graph_evaluate results (effect space, stride
+   doubles each, the position at positionOffset); cameraToWorld is the view given to libera_render_graph_set_view.
+   keys is count floats of caller scratch; order receives the particle indices in draw order. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_particle_sort(uint32_t mode, const double cameraToWorld[16],
+    const double* outputs, uint64_t stride, uint64_t positionOffset, const LiberaRenderParticle* particles,
+    uint64_t count, float* keys, uint32_t* order);
 /* Render Graph inputs of live CPU particles, capacity 1..256: simulation-space
    particles and customStride doubles of custom attribute slots each (custom may
    be NULL when customStride is 0). Root scope uses a zero container and instanceId=0. */

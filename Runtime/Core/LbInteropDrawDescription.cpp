@@ -157,6 +157,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
     full.metaballIsoLevel = static_cast<float>(draw->metaball.isoLevel);
     full.metaballVoxelSize = static_cast<float>(draw->metaball.voxelSize);
     full.metaballMaxGridResolution = draw->metaball.maxGridResolution;
+    full.sortMode = static_cast<std::uint32_t>(draw->sortMode);
     if (draw->drawMatrix)
         for (auto row = 0u; row < 4; ++row) std::memcpy(full.drawMatrixRows[row], (*draw->drawMatrix)[row].data(), 16);
     if (draw->proceduralTexture) std::memcpy(full.proceduralTexture, draw->proceduralTexture->data(), 16);

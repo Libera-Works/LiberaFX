@@ -83,7 +83,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInfo {
     double drawScale;
     double textSize;
     float metaballIsoLevel, metaballVoxelSize;
-    uint32_t metaballMaxGridResolution, reserved1;
+    uint32_t metaballMaxGridResolution;
+    uint32_t sortMode; /* #168 Sprite / Model: LiberaParticleSortMode (0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first) */
     uint8_t drawMatrixRows[4][16];
     uint8_t proceduralTexture[16], proceduralMaterial[16], proceduralModel[16];
 } LiberaDrawInfo;

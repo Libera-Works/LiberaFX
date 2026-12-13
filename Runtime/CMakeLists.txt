@@ -19,6 +19,7 @@ add_library(liberafx_runtime STATIC
     Core/LbLivePreview.cpp
     Core/LbJson.cpp
     Core/LbDrawDescription.cpp
+    Core/LbParticleSort.cpp
     Core/LbDrawDescriptionRibbon.cpp
     Core/LbDrawDescriptionProcedural.cpp
     Core/LbGpuPayload.cpp
@@ -257,6 +258,9 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_runtime_profile_tests tests/RuntimeProfileTests.cpp)
     target_link_libraries(liberafx_runtime_profile_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_runtime_profile_tests COMMAND liberafx_runtime_profile_tests)
+    add_executable(liberafx_particle_sort_tests tests/ParticleSortTests.cpp)
+    target_link_libraries(liberafx_particle_sort_tests PRIVATE liberafx_runtime)
+    add_test(NAME liberafx_particle_sort_tests COMMAND liberafx_particle_sort_tests)
     add_executable(liberafx_draw_visibility_tests tests/DrawVisibilityTests.cpp)
     target_link_libraries(liberafx_draw_visibility_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_draw_visibility_tests COMMAND liberafx_draw_visibility_tests)

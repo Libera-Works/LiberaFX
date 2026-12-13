@@ -7,6 +7,7 @@
 //
 // The C ABI view of the same data is liberafx/LbInteropDrawDescription.h.
 
+#include "liberafx/LbParticleSort.h"
 #include "liberafx/LbRenderGraph.h"
 #include "liberafx/LbRuntimeResult.h"
 #include "liberafx/host/LbProceduralCache.h"
@@ -131,6 +132,8 @@ struct Draw final {
     Blend blend = Blend::Alpha;
     double drawScale = 1;
     bool frameBlend = false;
+    // #168 Sprite / Model: the order the particles are drawn in (liberafx/LbParticleSort.h).
+    ParticleSortMode sortMode = ParticleSortMode::None;
     // The Render Graph each particle (or ribbon point) is evaluated with; null when the renderer has none.
     std::shared_ptr<const RenderGraphProgram> renderGraph;
     std::vector<std::uint8_t> renderGraphBytes; // the same program as LFRG bytes (C ABI hosts load it themselves)

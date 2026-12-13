@@ -2,6 +2,7 @@
 // (liberafx/LbInteropParticleSprite.h, liberafx/LbInteropRenderViews.h).
 #include "liberafx/LbInteropParticleSprite.h"
 #include "liberafx/LbInteropRenderViews.h"
+#include "liberafx/LbInterop.h"
 
 #include <cmath>
 #include <cstdio>
@@ -144,6 +145,21 @@ void worldField()
         LIBERA_OK && bitsFloat(words[2]) == 2 && bitsFloat(words[5]) == 8);
 }
 
+// #168 the per-particle sort through the C ABI: three particles on the view axis, farthest first.
+void particleSort()
+{
+    const double view[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const double outputs[9]{0, 0, 2, 0, 0, 8, 0, 0, 5};
+    LiberaRenderParticle particles[3]{};
+    for (auto index = 0; index < 3; ++index) particles[index].id = static_cast<uint64_t>(index);
+    float keys[3]{};
+    uint32_t order[3]{};
+    require(libera_particle_sort(1, view, outputs, 3, 0, particles, 3, keys, order) == LIBERA_OK &&
+        order[0] == 1 && order[1] == 2 && order[2] == 0);
+    require(libera_particle_sort(0, view, outputs, 3, 0, particles, 3, keys, order) == LIBERA_OK && order[0] == 0);
+    require(libera_particle_sort(5, view, outputs, 3, 0, particles, 3, keys, order) == LIBERA_INVALID_ARGUMENT);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -151,6 +167,7 @@ int main(int argc, char** argv)
     sprite(argc >= 2 ? argv[1] : nullptr);
     views();
     worldField();
+    particleSort();
     std::puts("interop draw rules: ok");
     return 0;
 }

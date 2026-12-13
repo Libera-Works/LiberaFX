@@ -204,7 +204,7 @@ namespace LiberaFx.Unity
         public fixed int renderSlots[6];
         public double drawScale, textSize;
         public float metaballIsoLevel, metaballVoxelSize;
-        public uint metaballMaxGridResolution, reserved1;
+        public uint metaballMaxGridResolution, sortMode; // #168 sortMode: 0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first
         public fixed byte drawMatrixRows[64];
         public fixed byte proceduralTexture[16], proceduralMaterial[16], proceduralModel[16];
 
