@@ -98,7 +98,7 @@ public partial class EffectOverviewView : UserControl
     private static bool IsGameSource(Models.Graph.GraphNodeSnapshot source) => source.Kind.Value is
         Services.Compilation.PointSetTable.EngineMeshKind or Services.Compilation.PointSetTable.SkeletalMeshKind or
         Services.Compilation.PointSetTable.EngineSplineKind or Services.Compilation.PointSetTable.ExternalPointsKind or
-        Services.Compilation.PointSetTable.ParticlesKind or Services.Compilation.PointSetTable.TopologyKind;
+        Services.Compilation.PointSetTable.ParticlesKind or Services.Compilation.PointSetTable.EventsKind or Services.Compilation.PointSetTable.TopologyKind;
 
     private void OpenLocalField()
     {

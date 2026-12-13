@@ -119,7 +119,7 @@ using namespace cpu_particle_point_sets_detail;
 
 // The table: "LFPS", u32 count, u8 flags (1: GPU particles read them), then per Point Set a
 // u8 source: 0 a u32-length procedural model definition, 1 the 16-byte id of a CPU particle
-// system of the scope (Particle Points), 3 an Engine Mesh (a u32-length asset identity the host
+// system of the scope (Particle Points), 11 (#152 Event Points) a u8 event kind mask and that id, 3 an Engine Mesh (a u32-length asset identity the host
 // supplies the mesh for), 2 a topology (Topology Points): u8 source kind (0 a
 // 16-byte CPU system id, 1 a u32 Field index, 2 a u32 Point Set index), the rule
 // (readTopology) and a u32-length custom rule program; 5 a Procedural Spline (#105): u8 type (0 Bezier,
@@ -154,7 +154,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
     }
     for (auto index = 0u; index < count; ++index) {
-        if (left < 1 || *cursor > 10) return Result::InvalidBinary;
+        if (left < 1 || *cursor > 11) return Result::InvalidBinary;
         const auto kind = *cursor;
         ++cursor;
         --left;
@@ -294,10 +294,19 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             sources.push_back(std::move(source));
             continue;
         }
-        if (kind == 1) {
+        if (kind == 1 || kind == 11) {
+            // 11 #152 Event Points: u8 event kinds (kLbEvent* mask), then the system id like Particle Points.
+            auto events = std::uint8_t{};
+            if (kind == 11) {
+                if (left < 1 || *cursor == 0 || (*cursor & ~kLbEventKinds) != 0) return Result::InvalidBinary;
+                events = *cursor;
+                ++cursor;
+                --left;
+            }
             if (left < 16) return Result::InvalidBinary;
             auto source = std::make_unique<PointSetSource>();
             source->particles = true;
+            source->events = events;
             std::copy_n(cursor, 16, source->system.begin());
             cursor += 16;
             left -= 16;
@@ -404,13 +413,19 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
     for (auto& source : pointSets.sources)
     {
         if (!source->particles) continue;
-        const cpu_particle_detail::System* system = nullptr;
+        cpu_particle_detail::System* system = nullptr;
         for (const auto& candidate : systems)
             if (candidate->id == source->system) system = candidate.get();
         if (!system) return Result::InvalidBinary;
         const auto& data = system->particleData;
         auto& vertices = source->captured;
         vertices.clear();
+        if (source->events != 0) {
+            // #152 Event Points: this advance's events of the kinds the set reads, in the order they happened.
+            for (const auto& event : system->eventPoints)
+                if ((event.kind & source->events) != 0) vertices.push_back(event.vertex);
+            source->eventTotal += static_cast<double>(vertices.size());
+        } else
         // The live particles are the first `live` active indices (the rest of the table is stale).
         for (auto index = std::size_t{}; index < system->live; ++index)
         {
@@ -434,6 +449,8 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
         if (const auto status = source->adopt(std::move(set), pointSets.textures()); status != Result::Ok) return status;
         ++pointSets.revision;
     }
+    // Every source has read this advance's events: the next advance records its own.
+    for (auto& system : systems) system->eventPoints.clear();
     return Result::Ok;
 }
 
@@ -579,3 +596,29 @@ void CpuParticleWorld::Impl::patchGpuPoses() noexcept
     }
 }
 }
+
+namespace liberafx::cpu_particle_detail {
+// #152 Event Points (docs/design/event-points.md): the particle in `slot` as it is when the event happens, the same point
+// Particle Points makes of it. Past kLbMaxEventPoints events in one advance the rest are dropped and counted (#109).
+void System::recordEventPoint(std::uint8_t kind, std::uint32_t slot) noexcept
+{
+    if ((eventPointKinds & kind) == 0) return;
+    if (eventPoints.size() >= kLbMaxEventPoints)
+    {
+        ++droppedEvents;
+        return;
+    }
+    const auto& data = particleData;
+    const double position[3] = {data.position[0][slot], data.position[1][slot], data.position[2][slot]};
+    const double velocity[3] = {data.velocity[0][slot], data.velocity[1][slot], data.velocity[2][slot]};
+    const double size[2] = {data.size[0][slot], data.size[1][slot]};
+    const double color[4] = {data.color[0][slot], data.color[1][slot], data.color[2][slot], data.color[3][slot]};
+    auto event = EventPoint{};
+    event.kind = kind;
+    if (!gpu_point_set::particleVertex(position, velocity, data.age[slot], data.life[slot],
+            static_cast<std::uint32_t>(data.id[slot] ^ (data.id[slot] >> 32)), size, color, event.vertex))
+        return;
+    // Reserved at load (kLbMaxEventPoints), so this never allocates.
+    eventPoints.push_back(event);
+}
+} // namespace liberafx::cpu_particle_detail

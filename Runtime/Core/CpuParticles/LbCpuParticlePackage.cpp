@@ -621,6 +621,10 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x25, 0, true, {3}, false);
     add(0x26, 0, true, {1}, false);
     add(0x27, 0, true, {1, 1}, false);
+    // #152 Emit Event: no inputs.
+    add(0x28, 0, true, {}, false);
+    // #152 Spawn Index.
+    add(0x29, 1, false, {}, false);
     add(0x42, 3, false, {3, 3}, false);
     add(0x43, 3, false, {3, 1}, false);
     add(0x44, 3, false, {3, 1}, false);

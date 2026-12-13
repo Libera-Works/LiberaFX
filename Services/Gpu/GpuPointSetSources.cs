@@ -89,7 +89,7 @@ public static class GpuPointSetSources
             var set = table.Sets[index];
             GraphNodeSnapshot? source = null;
             string? route = null;
-            if (set.ParticleSystem is { } name)
+            if (set.ParticleSystem is { } name && set.Events == 0)
             {
                 var found = WorldFieldTable.ScopeParticleSystems(scope).Where(node => node.Name == name).Take(2).ToArray();
                 if (found.Length == 1 && IsGpuSystem(found[0])) source = found[0];
@@ -233,7 +233,7 @@ public static class GpuPointSetSources
                 var slots = TopologyPointCapacity(route, (int)GpuParticleEditorService.ReadState(system).Program.Capacity);
                 points = primitives = Math.Min(slots, MaximumPoints);
             }
-            else if (set.ParticleSystem is { } systemName &&
+            else if (set.ParticleSystem is { } systemName && set.Events == 0 &&
                      WorldFieldTable.ScopeParticleSystems(root).Where(node => node.Name == systemName).Take(2).ToArray() is [{ } found] && IsGpuSystem(found))
             {
                 points = ParticlePoints(found);

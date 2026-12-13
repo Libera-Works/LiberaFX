@@ -118,6 +118,9 @@ struct CustomNodeInvocation final {
     // #101: the scope's Point Set pick counts, two a set (points, primitives), as its particle world last saw them.
     const std::uint32_t* pointSetCounts = nullptr;
     std::uint32_t pointSetCountSize = 0;
+    // #152: the events each Point Set has held so far (one a set; 0 for a set that is not Event Points).
+    const double* pointSetEventTotals = nullptr;
+    std::uint32_t pointSetEventTotalSize = 0;
 };
 
 struct CustomNodeBinding final {
@@ -363,7 +366,8 @@ public:
     // #101 Point Set Count (Emission): the scope's Point Set pick counts, two a set (points, primitives); at most
     // kMaxPointSetCounts values (the rest are dropped). The particle world publishes them before each evaluation.
     static constexpr std::uint32_t kMaxPointSetCounts = 128;
-    void setPointSetCounts(const std::uint32_t* counts, std::uint32_t size) noexcept;
+    // #152: `eventTotals` (size / 2 values, may be null) are the events each set has held so far (Event Points).
+    void setPointSetCounts(const std::uint32_t* counts, std::uint32_t size, const double* eventTotals = nullptr) noexcept;
     Result enableForceRequests() noexcept;
     Result pendingForceRequest(std::uint8_t& scope) const noexcept;
     Result updateAsync(double time, Enqueue enqueue, void* queueContext) noexcept;
@@ -463,6 +467,8 @@ private:
     HostQualitySnapshot quality_{};
     std::uint32_t pointSetCounts_[kMaxPointSetCounts]{};
     std::uint32_t pointSetCountSize_ = 0;
+    double pointSetEventTotals_[kMaxPointSetCounts / 2]{};
+    std::uint32_t pointSetEventTotalSize_ = 0;
     DeferredSignal* deferredSignals_ = nullptr;
     std::size_t deferredCapacity_ = 0;
     std::size_t deferredCount_ = 0;

@@ -32,6 +32,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public byte[]? Frozen { get; init; }
     // #140: something on the CPU reads this set (GpuPointSetSources.CpuReads); a GPU source is read back only then.
     public bool CpuRead { get; init; }
+    // #152 Event Points: the event kinds of ParticleSystem the set holds (1 deaths, 2 Emit Event); 0 = its live particles.
+    public byte Events { get; init; }
 }
 
 // An attribute lane (Position, Normal, Tangent, UV0, UV1, Color; x..w) mapped to weight 0 at Low and 1 at High.
@@ -65,6 +67,7 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     public PointAttributeColumns.Column? FindColumn(string name) => Columns.FirstOrDefault(column => column.Name == name);
     public const string OutputKind = "PointSetOutput";
     public const string ParticlesKind = "PointSetParticles";
+    public const string EventsKind = "PointSetEvents";
     public const string TopologyKind = "PointSetTopology";
     public const string EngineMeshKind = "PointSetEngineMesh";
     public const string SkeletalMeshKind = "PointSetSkeletalMesh";
@@ -302,11 +305,13 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 sets.Add(new PointSetDefinition(name, []) { Tags = tags, Curve = curve, Weighting = weighting });
                 continue;
             }
-            if (model.Kind.Value == ParticlesKind)
+            if (model.Kind.Value is ParticlesKind or EventsKind)
             {
                 var system = Parameter(model, "system").Trim();
-                if (system.Length == 0) throw new InvalidDataException($"Point Set '{name}': choose the particle system of its Particle Points.");
-                sets.Add(new PointSetDefinition(name, [], system) { Tags = tags, Weighting = weighting });
+                var events = model.Kind.Value == EventsKind ? EventKinds(model, name) : (byte)0;
+                if (system.Length == 0)
+                    throw new InvalidDataException($"Point Set '{name}': choose the particle system of its {(events != 0 ? "Event Points" : "Particle Points")}.");
+                sets.Add(new PointSetDefinition(name, [], system) { Tags = tags, Weighting = weighting, Events = events });
                 continue;
             }
             if (ProceduralResourceSchema.Name(model.Kind) != "ProceduralModel")
@@ -378,4 +383,13 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     private static string Parameter(GraphNodeSnapshot node, string id) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { ValueKind: System.Text.Json.JsonValueKind.String } value
             ? value.GetString() ?? "" : "";
+
+    // #152 Event Points: the Events choice as the runtime's kind mask (1 deaths, 2 Emit Event).
+    public static byte EventKinds(GraphNodeSnapshot node, string name) => (EffectiveValue(node, "events").GetString() ?? "death") switch
+    {
+        "death" => 1,
+        "emitted" => 2,
+        "all" => 3,
+        var other => throw new InvalidDataException($"Point Set '{name}': unknown Events '{other}'.")
+    };
 }

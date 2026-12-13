@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c56",
+  "namespace": "LiberaFx",
+  "kind": "PointSetEvents",
+  "name": "Event Points",
+  "displayNameKey": "PointSet.Node.Events",
+  "descriptionKey": "PointSet.Help.Events",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "places": { "attribute": "usable" },
+  "outputPorts": [
+    {
+      "id": "points",
+      "name": "Points",
+      "portType": "Model",
+      "category": "Parameter",
+      "displayNameKey": "PointSet.Points"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "system",
+      "name": "Particle system",
+      "displayNameKey": "PointSet.ParticleSystem",
+      "type": "string",
+      "defaultValue": ""
+    },
+    {
+      "id": "events",
+      "name": "Events",
+      "displayNameKey": "PointSet.Events",
+      "type": "string",
+      "defaultValue": "death",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "death", "name": "Deaths", "displayNameKey": "PointSet.Events.Death" },
+          { "value": "emitted", "name": "Emit Event", "displayNameKey": "PointSet.Events.Emitted" },
+          { "value": "all", "name": "Deaths and Emit Event", "displayNameKey": "PointSet.Events.All" }
+        ]
+      }
+    }
+  ]
+}

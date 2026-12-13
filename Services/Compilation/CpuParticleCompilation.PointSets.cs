@@ -324,8 +324,11 @@ public static partial class CpuParticleCompilation
                 }
                 else if (set.ParticleSystem is { } name)
                 {
-                    // 1 CPU Particle Points (the system's id), 9 GPU Particle Points (#140: u32 points, u8 flags).
+                    // 1 CPU Particle Points (the system's id), 9 GPU Particle Points (#140: u32 points, u8 flags),
+                    // 11 #152 Event Points (u8 event kinds, the system's id).
                     var source = Gpu.GpuPointSetSources.ParticleSource(scope, name, set.Name);
+                    if (set.Events != 0 && Gpu.GpuPointSetSources.IsGpuSystem(source))
+                        throw new InvalidDataException($"Point Set '{set.Name}': Event Points read CPU particles; '{name}' is a GPU particle system.");
                     if (Gpu.GpuPointSetSources.IsGpuSystem(source))
                     {
                         Gpu.GpuPointSetSources.RequireNoCpuRules(set);
@@ -337,7 +340,12 @@ public static partial class CpuParticleCompilation
                     {
                         if (!systems.Any(system => system.Id == source.Id))
                             throw new InvalidDataException($"Point Set '{set.Name}' reads the particles of '{name}', which is not a particle system of this effect.");
-                        table_.Write((byte)1);
+                        if (set.Events != 0)
+                        {
+                            table_.Write((byte)11);
+                            table_.Write(set.Events);
+                        }
+                        else table_.Write((byte)1);
                         GuidId(table_, source.Id);
                     }
                 }

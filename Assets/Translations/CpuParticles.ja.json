@@ -256,5 +256,9 @@
   "Cpu.Help.MetaballRenderer": "生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに Engine Material または Procedural Material を接続できます（未接続時は既定マテリアル）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。",
   "Cpu.Help.ModelDraw": "生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには Engine Model か Procedural Model をつなぎます。Material ピンにマテリアル（Engine Material か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。",
   "Editor.Node.EngineTexture": "エンジンテクスチャ (Engine Texture)",
-  "EngineTexture.Description": "エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。Engine Material や Renderer のマテリアルのテクスチャパラメーターのピンへ接続します。"
+  "EngineTexture.Description": "エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。Engine Material や Renderer のマテリアルのテクスチャパラメーターのピンへ接続します。",
+  "Editor.Node.CpuParticleEmitEvent": "イベントを発行",
+  "Cpu.Help.EmitEvent": "Signal 到着時に、現在のパーティクルをその時点の状態でイベント点にし、Then へ進みます。Emit Event を読む Event Points が次のフレームでこの点を読みます。例: Update で Compare Position.y < 0 → イベントを発行 → Life を 0 に設定すると、雨粒が地面に当たった場所で跳ねを出せます。CPU Spawn・Update 専用です。",
+  "Editor.Node.CpuParticleSpawnIndex": "生成インデックス",
+  "Cpu.Help.SpawnIndex": "Spawn で、このステップで生成されたパーティクルの中での順番（0, 1, 2 …）。それより前に生成されたパーティクルでは -1。例: Floor(生成インデックス ÷ 40) が、40 個ずつの火花が始まる Event Points の頂点です。"
 }

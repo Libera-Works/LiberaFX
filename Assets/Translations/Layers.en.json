@@ -346,5 +346,6 @@
   "Layers.Card.OpenViewer": "Double-click to see the points",
   "Layers.PointSetItem": "{0}: {1}",
   "Layers.PointSetItemPoints": "{0} points",
-  "Layers.PointSetItemGame": "from the game"
+  "Layers.PointSetItemGame": "from the game",
+  "Layers.Card.Events": "Events of '{0}' ({1}), previous frame"
 }

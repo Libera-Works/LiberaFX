@@ -337,6 +337,15 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
             if ((source->particles || (source->topology && source->topologyKind == 0)) && std::none_of(impl->systems.begin(), impl->systems.end(),
                     [&](const auto& system) { return system->id == source->system; }))
                 return Result::InvalidBinary;
+        // #152 Event Points: the system records the kinds its sources read, at most kLbMaxEventPoints an advance.
+        for (const auto& source : impl->pointSets.sources)
+            if (source->events != 0)
+                for (auto& system : impl->systems)
+                    if (system->id == source->system)
+                    {
+                        system->eventPointKinds |= source->events;
+                        system->eventPoints.reserve(kLbMaxEventPoints);
+                    }
         // Field Topology Points read a remembering Field of the table.
         for (const auto& source : impl->pointSets.sources)
             if (source->topology && source->topologyKind == 1 &&
@@ -431,14 +440,16 @@ auto CpuParticleWorld::publishPointSetCounts(Instance& root) noexcept -> Result
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     std::uint32_t counts[Instance::kMaxPointSetCounts]{};
+    double eventTotals[Instance::kMaxPointSetCounts / 2]{};
     auto size = std::uint32_t{};
     for (const auto& source : library.sources)
     {
         if (size + 2 > Instance::kMaxPointSetCounts) break;
+        eventTotals[size / 2] = source->eventTotal;
         counts[size++] = source->set ? source->set->pickCount(point_set::Domain::Point) : 0;
         counts[size++] = source->set ? source->set->pickCount(point_set::Domain::Primitive) : 0;
     }
-    root.setPointSetCounts(counts, size);
+    root.setPointSetCounts(counts, size, eventTotals);
     return Result::Ok;
 }
 
@@ -1227,6 +1238,7 @@ void CpuParticleWorld::clear() noexcept
         system->deliveryCount = 0;
         system->eventHead = 0;
         system->eventCount = 0;
+        system->eventPoints.clear();
     }
 }
 bool CpuParticleWorld::supportsPoolReuse() const noexcept
@@ -1260,6 +1272,8 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
 {
     if (!supportsPoolReuse()) return Result::UnsupportedBinary;
     clear();
+    // #152: the emission totals restart, so do the events counted so far.
+    for (auto& source : impl_->pointSets.sources) source->eventTotal = 0;
     for (auto& pointer : impl_->systems) {
         auto& system=*pointer;
         for (auto i=0u;i<system.slotChunks.size()*kLbSlotChunk;++i) for (auto stage=0u;stage<2;++stage) {

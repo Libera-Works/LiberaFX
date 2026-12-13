@@ -33,7 +33,8 @@
         "kind": "choices",
         "choices": [
           { "value": "vertex", "name": "Points", "displayNameKey": "PointSet.CountOf.Points" },
-          { "value": "surface", "name": "Triangles / segments", "displayNameKey": "PointSet.CountOf.Primitives" }
+          { "value": "surface", "name": "Triangles / segments", "displayNameKey": "PointSet.CountOf.Primitives" },
+          { "value": "events", "name": "Events so far (Event Points)", "displayNameKey": "PointSet.CountOf.Events" }
         ]
       }
     },

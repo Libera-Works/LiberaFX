@@ -109,11 +109,17 @@ auto evaluateQualityTier(CustomNodeInvocation& call) noexcept -> Result
 }
 
 // #101 Point Set Count (Emission): inputs[0] = the set's index in the scope's table, inputs[1] = domain (0 points,
-// 1 primitives); the compiler bakes both. A set the world has not published yet counts 0.
+// 1 primitives, 2 #152 events so far of an Event Points set); the compiler bakes both. A set the world has not
+// published yet counts 0.
 auto evaluatePointSetCount(CustomNodeInvocation& call) noexcept -> Result
 {
     const auto set = call.inputs[0], domain = call.inputs[1];
-    if (!std::isfinite(set) || !std::isfinite(domain) || set < 0 || domain < 0 || domain > 1) return Result::InvalidArgument;
+    if (!std::isfinite(set) || !std::isfinite(domain) || set < 0 || domain < 0 || domain > 2) return Result::InvalidArgument;
+    if (domain == 2) {
+        const auto index = static_cast<std::uint64_t>(set);
+        call.outputs[0] = call.pointSetEventTotals && index < call.pointSetEventTotalSize ? call.pointSetEventTotals[index] : 0.0;
+        return Result::Ok;
+    }
     const auto slot = static_cast<std::uint64_t>(set) * 2 + static_cast<std::uint64_t>(domain);
     call.outputs[0] = call.pointSetCounts && slot < call.pointSetCountSize ? static_cast<double>(call.pointSetCounts[slot]) : 0.0;
     return Result::Ok;

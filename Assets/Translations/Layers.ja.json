@@ -346,5 +346,6 @@
   "Layers.Card.OpenViewer": "ダブルクリックで点を確認",
   "Layers.PointSetItem": "{0}: {1}",
   "Layers.PointSetItemPoints": "{0} 点",
-  "Layers.PointSetItemGame": "ゲームから"
+  "Layers.PointSetItemGame": "ゲームから",
+  "Layers.Card.Events": "「{0}」のイベント（{1}）、前のフレーム"
 }

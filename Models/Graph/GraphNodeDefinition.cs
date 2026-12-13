@@ -116,6 +116,7 @@ public sealed record GraphNodeDefinition(
         [GraphLayers.AttributeLayerTypeId] = GraphLayers.AttributeLayerKind,
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c40")] = "PointSetOutput",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c41")] = "PointSetParticles",
+        [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c56")] = "PointSetEvents",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c42")] = "PointSetTopology",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c43")] = "PointSetEngineMesh",
         [Guid.Parse("a17e0000-82d7-4b6a-9f15-6e2d0a7b5c44")] = "PointSetSkeletalMesh",

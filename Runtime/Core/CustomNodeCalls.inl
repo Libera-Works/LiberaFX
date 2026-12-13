@@ -96,6 +96,8 @@ auto Instance::callCustom(std::uint32_t index, const std::uint32_t* operands, co
     invocation.quality = &quality_;
     invocation.pointSetCounts = pointSetCounts_;
     invocation.pointSetCountSize = pointSetCountSize_;
+    invocation.pointSetEventTotals = pointSetEventTotals_;
+    invocation.pointSetEventTotalSize = pointSetEventTotalSize_;
     auto status = debugOperands(index, sources, descriptor->inputTypes, descriptor->inputIsColor,
                                 descriptor->inputCount, signalSource);
     if (status != Result::Ok) return status;

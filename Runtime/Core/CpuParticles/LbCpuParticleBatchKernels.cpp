@@ -459,6 +459,7 @@ auto System::evaluateBatch(ParticleBatchPlan& plan, const std::uint32_t* particl
         if (commandsStarted && particleData.age[slot] >= particleData.life[slot])
         {
             lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+            recordEventPoint(kLbEventDeath, slot);
             particleData.active[slot] = false;
             --live;
         }

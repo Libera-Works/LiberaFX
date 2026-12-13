@@ -254,10 +254,14 @@ void Instance::cleanupStates() noexcept {
   initializedStateCount_ = 0;
 }
 
-void Instance::setPointSetCounts(const std::uint32_t *counts, std::uint32_t size) noexcept {
+void Instance::setPointSetCounts(const std::uint32_t *counts, std::uint32_t size, const double *eventTotals) noexcept {
   pointSetCountSize_ = counts ? (size < kMaxPointSetCounts ? size : kMaxPointSetCounts) : 0;
   for (auto i = 0u; i < pointSetCountSize_; ++i) {
     pointSetCounts_[i] = counts[i];
+  }
+  pointSetEventTotalSize_ = eventTotals ? pointSetCountSize_ / 2 : 0;
+  for (auto i = 0u; i < pointSetEventTotalSize_; ++i) {
+    pointSetEventTotals_[i] = eventTotals[i];
   }
 }
 

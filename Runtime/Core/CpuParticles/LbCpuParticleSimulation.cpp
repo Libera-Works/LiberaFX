@@ -290,6 +290,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         if (particleData.age[slot] >= particleData.life[slot])
         {
             lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+            recordEventPoint(kLbEventDeath, slot);
             particleData.active[slot] = false;
             --live;
             continue;
@@ -302,6 +303,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         if (particleData.age[slot] >= particleData.life[slot])
         {
             lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+            recordEventPoint(kLbEventDeath, slot);
             particleData.active[slot] = false;
             --live;
         }
@@ -405,6 +407,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
         if (particleData.life[slot] <= 0)
         {
             lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
+            recordEventPoint(kLbEventDeath, slot);
         }
         particleData.active[slot] = particleData.life[slot] > 0;
         live += particleData.active[slot] ? 1 : 0;

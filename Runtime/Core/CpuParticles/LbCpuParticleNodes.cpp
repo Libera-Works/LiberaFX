@@ -677,6 +677,13 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         }
         return Result::Ok;
     }
+    // #152 Spawn Index: the particle's place among the particles spawned in this step (0, 1, ...); -1 for an older one.
+    if (operation == 0x29)
+    {
+        const auto index = static_cast<double>(particleData.id[particle]) - static_cast<double>(system.spawnFirstId);
+        call.outputs[0] = index >= 0 && index < static_cast<double>(system.spawnCount) ? index : -1.0;
+        return Result::Ok;
+    }
     if (operation == 0x19)
     {
         if (!std::isfinite(call.inputs[0])) return Result::InvalidArgument;
@@ -770,6 +777,13 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         double records[12];
         std::copy_n(call.inputs, 12, records);
         if (const auto status = system.constraints.configure(records); status != Result::Ok) return status;
+        call.selectedBranch = 0;
+        return Result::Ok;
+    }
+    // #152 Emit Event: the particle as it is now becomes an event point (Event Points with Emitted events read it).
+    if (operation == 0x28)
+    {
+        system.recordEventPoint(kLbEventEmitted, particle);
         call.selectedBranch = 0;
         return Result::Ok;
     }

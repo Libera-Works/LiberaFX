@@ -591,7 +591,8 @@ public sealed partial class VfxProgram
                     // #101: PointSetCountBinding resolved the Point Set's name to its index in the scope's table.
                     var set = (node.Parameters?.FirstOrDefault(p => p.Id == "set")?.Value)?.GetDouble() ?? -1;
                     if (!(set >= 0)) throw new InvalidDataException($"'{node.Name}' needs a Point Set: choose one from the Attribute Graph.");
-                    var domain = (node.Parameters?.FirstOrDefault(p => p.Id == "domain")?.Value)?.GetString() == "surface" ? 1 : 0;
+                    // #152 "events": the events an Event Points set has held so far.
+                    var domain = (node.Parameters?.FirstOrDefault(p => p.Id == "domain")?.Value)?.GetString() switch { "surface" => 1, "events" => 2, _ => 0 };
                     customInputs = [new VfxCustomInput(-1, 0, 0, false, [set, domain, 0, 0])];
                 }
                 if (definition.Kind.Value == "Ease")

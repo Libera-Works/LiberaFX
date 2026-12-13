@@ -256,5 +256,9 @@
   "Cpu.Help.MetaballRenderer": "Surfaces live CPU particles (or a Direct Draw point) as a smooth fused 3D metaball mesh via Marching Cubes. Wire an Engine Material or Procedural Material to Material, or leave unconnected for the default material. Particle colors blend smoothly across the surface as vertex colors.",
   "Cpu.Help.ModelDraw": "Draws a model at each live CPU particle (or once, in a Direct Draw). Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin (an Engine Material or a Procedural Material) replaces the model's own materials. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData).",
   "Editor.Node.EngineTexture": "Engine Texture",
-  "EngineTexture.Description": "An engine texture asset (one per target engine). Wire it into a texture parameter pin of an Engine Material or a renderer material."
+  "EngineTexture.Description": "An engine texture asset (one per target engine). Wire it into a texture parameter pin of an Engine Material or a renderer material.",
+  "Editor.Node.CpuParticleEmitEvent": "Emit Event",
+  "Cpu.Help.EmitEvent": "On Signal arrival, the current particle becomes an event point (as it is now) and the Signal continues through Then. An Event Points set with Emit Event reads these points in the next frame. Example: in Update, Compare Position.y < 0 → Emit Event → Set Life 0 makes a rain drop splash where it hits the ground. Valid only in CPU Spawn/Update graphs.",
+  "Editor.Node.CpuParticleSpawnIndex": "Spawn Index",
+  "Cpu.Help.SpawnIndex": "In Spawn: the particle's place among the particles spawned in this step (0, 1, 2 …); -1 for a particle spawned earlier. Example: Floor(Spawn Index ÷ 40) is the Event Points vertex each group of 40 sparks starts from."
 }

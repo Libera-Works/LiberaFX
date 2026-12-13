@@ -178,6 +178,15 @@ inline auto moveParticle(ParticleStorage& data, std::uint32_t slot, const float*
 struct ParticleVM final {
     Instance stages[2];
 };
+// #152 Event Points (docs/design/event-points.md): the kinds a particle event can be (bit mask of a source), and the
+// most events one system keeps per advance (the rest are dropped and counted).
+inline constexpr std::uint8_t kLbEventDeath = 1, kLbEventEmitted = 2, kLbEventKinds = 3;
+inline constexpr std::uint32_t kLbMaxEventPoints = 4096;
+// One recorded event: the point the particle became (gpu_point_set::particleVertex) and its kind.
+struct EventPoint final {
+    LiberaProceduralModelVertex vertex;
+    std::uint8_t kind = 0;
+};
 // Particle slots are allocated in chunks of this many (storage columns grow geometrically, per-slot VMs by chunk).
 inline constexpr std::uint32_t kLbSlotChunk = 64;
 // Per-slot VMs of the stages that run in the interpreter, one chunk of kLbSlotChunk slots at a time. A chunk never
@@ -407,6 +416,11 @@ struct PointSetSource final {
     }
     // Particle Points: the live particles of this CPU system, captured after every advance.
     bool particles = false;
+    // #152 Event Points (table kind 11): the event kinds (kLbEvent* mask) of `system` this set holds instead of its
+    // live particles, rebuilt after every advance from the events of that advance.
+    std::uint8_t events = 0;
+    // The events this set has held so far (Point Set Count "Events so far": K × it spawns K particles per event).
+    double eventTotal = 0;
     std::array<std::uint8_t, 16> system{};
     // Topology Points (#103): the strips of a topology rule over a CPU particle system
     // (topologyKind 0, `system`), a remembering Field (1) or another Point Set (2, topologyIndex),
@@ -555,6 +569,13 @@ struct System final {
     std::size_t live = 0;
     // #109 counted drops: work that did not fit (capacity, event or signal queues) is dropped and counted, not an error.
     std::uint64_t droppedSpawns = 0, droppedEvents = 0, droppedSignals = 0;
+    // #152 Event Points: the kinds an Event Points source reads from this system (0: none, nothing is recorded), the
+    // events of the current advance (in the order they happened; past kLbMaxEventPoints they count in droppedEvents).
+    // The world publishes and clears them after every advance (readers see the previous frame).
+    std::uint8_t eventPointKinds = 0;
+    std::vector<EventPoint> eventPoints;
+    // Records the particle in `slot` as an event of `kind` when a source reads that kind (LbCpuParticlePointSets.cpp).
+    void recordEventPoint(std::uint8_t kind, std::uint32_t slot) noexcept;
     Stage stages[2];
     ParticleBatchPlan updateBatch, spawnBatch;
     Buffer sharedSpawnWork, sharedSpawnDefaults;
