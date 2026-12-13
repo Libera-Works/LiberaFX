@@ -107,10 +107,10 @@ auto PackageGpuRenderer::Impl::prepareExclusiveSpatial(const std::shared_ptr<Com
         !gpu::captureGeneration(frame->owner->epoch).isCurrent() ||
         !frame->owner->sourceTicket.isCurrent() ||
         !frame->owner->selectedPresentation || frame->owner->material.is_null() ||
-        frame->owner->capacity > 4096 || version.major != 4 || version.minor != 7 ||
+        frame->owner->capacity > 4096 || version.major != 4 || version.minor < 7 ||
         !version.status || std::strcmp(version.status, "stable") != 0)
     {
-        return fail(error, "Exclusive selected spatial verification requires the frozen fixture and Godot 4.7.x-stable",
+        return fail(error, "Exclusive selected spatial verification requires the frozen fixture and a stable Godot 4.7 or later",
             Result::NotReady);
     }
     if (!frame->scenes)
