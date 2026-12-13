@@ -78,7 +78,7 @@ title: Godot のパーティクルから移る
 | Draw Pass meshes (quad, mesh) | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
 | Particle billboard mode | ✓ あり | **CPU / GPU Sprite Renderer** のカードと、その [Render Graph](render-graph.md)。 |
 | Align Y to Velocity | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
-| Trails (ribbon / tube) | ✓ あり | パーティクルのトポロジーに沿う **CPU Ribbon Renderer**。[帯・軌跡を作る](ribbon-draw.md) を参照。リボンの機能追加は #149。 |
+| Trails (ribbon / tube) | ✓ あり | パーティクルのトポロジーに沿う **CPU Ribbon Renderer**。[帯・軌跡を作る](ribbon-renderer.md) を参照。リボンの機能追加は #149。 |
 | Draw Order (View Depth, Lifetime) | ✗ なし | 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。 |
 | Proximity Fade / Distance Fade | ✗ なし | 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。 |
 | Decal node | ✗ なし | デカールのレンダラーはまだない（#171）。 |
@@ -115,7 +115,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceRainSnow.lfxproj` | 雨と雪：箱の中の雨の筋と、漂う雪。 |
 | `ReferencePortal.lfxproj` | ポータル：立てて回るリングと渦、中心へ吸い込まれる粒。 |
 
-軌跡（トレイル）は [帯・軌跡を作る](ribbon-draw.md) を参照してください。
+軌跡（トレイル）は [帯・軌跡を作る](ribbon-renderer.md) を参照してください。
 
 ## その先：ほかのエンジンにないもの
 

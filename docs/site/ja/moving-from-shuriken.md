@@ -87,7 +87,7 @@ title: Unity の Particle System（Shuriken）から移る
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
 | Lights module | ✗ なし | ライトのレンダラーはまだない（#150）。 |
-| Trails module | ✓ あり | パーティクルのトポロジーに沿う **CPU Ribbon Renderer**。[帯・軌跡を作る](ribbon-draw.md) を参照。リボンの機能追加は #149。 |
+| Trails module | ✓ あり | パーティクルのトポロジーに沿う **CPU Ribbon Renderer**。[帯・軌跡を作る](ribbon-renderer.md) を参照。リボンの機能追加は #149。 |
 | Render Mode: Billboard, Stretched Billboard | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
 | Render Mode: Horizontal / Vertical Billboard | ↔ 別のやり方 | Render Graph の **Facing (Axis)**（水平・垂直のビルボードなど）。 |
 | Render Mode: Mesh | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
@@ -124,7 +124,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceRainSnow.lfxproj` | 雨と雪：箱の中の雨の筋と、漂う雪。 |
 | `ReferencePortal.lfxproj` | ポータル：立てて回るリングと渦、中心へ吸い込まれる粒。 |
 
-軌跡（トレイル）は [帯・軌跡を作る](ribbon-draw.md) を参照してください。
+軌跡（トレイル）は [帯・軌跡を作る](ribbon-renderer.md) を参照してください。
 
 ## その先：ほかのエンジンにないもの
 

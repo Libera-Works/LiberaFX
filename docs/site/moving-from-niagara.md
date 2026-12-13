@@ -84,7 +84,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Sprite Renderer | ✓ Same idea | **CPU / GPU Sprite Renderer** card, with its [Render Graph](render-graph.md). |
 | Facing and alignment modes | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
 | Mesh Renderer | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
-| Ribbon Renderer | ✓ Same idea | **CPU Ribbon Renderer** along a particle topology; see [Ribbons and trails](ribbon-draw.md). More ribbon options: #149. |
+| Ribbon Renderer | ✓ Same idea | **CPU Ribbon Renderer** along a particle topology; see [Ribbons and trails](ribbon-renderer.md). More ribbon options: #149. |
 | Light Renderer | ✗ Missing | No light renderer yet (#150). |
 | Decal Renderer | ✗ Missing | No decal renderer yet (#171). |
 | Component Renderer | ✗ Missing | No per-particle scene objects; call game code with Game I/O script actions. |
@@ -137,7 +137,7 @@ Bundled samples build the classic effects with the Effect Graph only. Open them 
 | `ReferenceRainSnow.lfxproj` | Rain and snow: a box of rain streaks and drifting snow. |
 | `ReferencePortal.lfxproj` | Portal: an upright turning rim and swirl, with motes pulled into the centre. |
 
-For trails, see [Ribbons and trails](ribbon-draw.md).
+For trails, see [Ribbons and trails](ribbon-renderer.md).
 
 ## Beyond: what other tools do not have
 
