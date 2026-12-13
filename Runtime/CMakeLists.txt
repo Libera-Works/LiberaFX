@@ -270,6 +270,15 @@ if(LIBERAFX_BUILD_TESTS)
     add_executable(liberafx_point_set_basis_tests tests/PointSetBasisTests.cpp)
     target_link_libraries(liberafx_point_set_basis_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_point_set_basis_tests COMMAND liberafx_point_set_basis_tests)
+    # #162 units: the same effect under the Unreal (cm, Z up) and Unity (m, Y up) bases; fixtures add played effects.
+    add_executable(liberafx_units_basis_parity_tests tests/UnitsBasisParityTests.cpp)
+    target_link_libraries(liberafx_units_basis_parity_tests PRIVATE liberafx_runtime)
+    if(LIBERAFX_RUNTIME_FIXTURE_ROOT)
+        add_test(NAME liberafx_units_basis_parity_tests
+            COMMAND liberafx_units_basis_parity_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
+    else()
+        add_test(NAME liberafx_units_basis_parity_tests COMMAND liberafx_units_basis_parity_tests)
+    endif()
     # #102 morph colours: the Point Texture sampling rule; with fixtures (--morph-color-fixtures) the LFPA rules too.
     add_executable(liberafx_morph_color_tests tests/MorphColorTests.cpp)
     target_link_libraries(liberafx_morph_color_tests PRIVATE liberafx_runtime)
