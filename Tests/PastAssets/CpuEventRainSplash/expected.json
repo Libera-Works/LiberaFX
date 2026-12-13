@@ -1,0 +1,204 @@
+{
+  "asset": "CpuEventRainSplash",
+  "load": {
+    "problems": [],
+    "nodes": 73,
+    "connections": 69,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 27691,
+    "packageSha256": "aa702d73405e0b08a7d5ba81257f085cf9d8a904876d51f9c273f691a6e6034a"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 30,
+            "min": [
+              -2.9588,
+              1.298,
+              -2.86
+            ],
+            "max": [
+              2.9257,
+              6.1238,
+              2.6739
+            ],
+            "mean": [
+              0.03,
+              3.8906,
+              0.0444
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Splash",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 38,
+            "min": [
+              -2.9588,
+              0.0248,
+              -2.86
+            ],
+            "max": [
+              2.8282,
+              6.2942,
+              2.7858
+            ],
+            "mean": [
+              0.0561,
+              3.1883,
+              0.0543
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Splash",
+            "count": 132,
+            "min": [
+              -3.1993,
+              -0.0738,
+              -2.9268
+            ],
+            "max": [
+              3.1163,
+              0.661,
+              2.3626
+            ],
+            "mean": [
+              0.3929,
+              0.3016,
+              0.0308
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 35,
+            "min": [
+              -2.8892,
+              0.1311,
+              -2.9314
+            ],
+            "max": [
+              2.959,
+              6.1325,
+              2.8275
+            ],
+            "mean": [
+              -0.3853,
+              3.4236,
+              -0.1163
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Splash",
+            "count": 168,
+            "min": [
+              -2.9394,
+              -0.2303,
+              -3.1119
+            ],
+            "max": [
+              3.3729,
+              0.812,
+              3.0603
+            ],
+            "mean": [
+              0.8684,
+              0.2662,
+              0.2077
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rain",
+            "count": 36,
+            "min": [
+              -2.5891,
+              0.2339,
+              -2.9805
+            ],
+            "max": [
+              2.7216,
+              6.1197,
+              2.9075
+            ],
+            "mean": [
+              0.2133,
+              3.3971,
+              0.2969
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Splash",
+            "count": 162,
+            "min": [
+              -3.3744,
+              -0.3073,
+              -2.9905
+            ],
+            "max": [
+              3.3247,
+              0.7001,
+              3.0837
+            ],
+            "mean": [
+              -0.1197,
+              0.2387,
+              0.3152
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

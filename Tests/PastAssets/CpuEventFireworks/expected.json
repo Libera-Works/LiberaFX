@@ -1,0 +1,189 @@
+{
+  "asset": "CpuEventFireworks",
+  "load": {
+    "problems": [],
+    "nodes": 71,
+    "connections": 67,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 2,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 27268,
+    "packageSha256": "8bab9b93affb713bd4b102f327216bf4cb770746942ae61db133778d52f33607"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rockets",
+            "count": 1,
+            "min": [
+              0,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              0,
+              0
+            ],
+            "mean": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rockets",
+            "count": 2,
+            "min": [
+              -0.2952,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              3.725,
+              0.1509
+            ],
+            "mean": [
+              -0.1476,
+              1.8625,
+              0.0755
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 0
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rockets",
+            "count": 2,
+            "min": [
+              -0.4994,
+              0,
+              0
+            ],
+            "max": [
+              0,
+              3.725,
+              0.1811
+            ],
+            "mean": [
+              -0.2497,
+              1.8625,
+              0.0905
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 80,
+            "min": [
+              -2.4636,
+              3.7639,
+              -1.8864
+            ],
+            "max": [
+              1.5747,
+              6.9599,
+              1.9672
+            ],
+            "mean": [
+              -0.0667,
+              5.3826,
+              -0.1944
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Rockets",
+            "count": 2,
+            "min": [
+              -0.1601,
+              0,
+              -0.1035
+            ],
+            "max": [
+              0,
+              3.725,
+              0
+            ],
+            "mean": [
+              -0.0801,
+              1.8625,
+              -0.0517
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Sparks",
+            "count": 120,
+            "min": [
+              -3.6708,
+              0.7502,
+              -3.8649
+            ],
+            "max": [
+              3.1142,
+              7.8831,
+              3.2586
+            ],
+            "mean": [
+              -0.4154,
+              5.1326,
+              0.4586
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
