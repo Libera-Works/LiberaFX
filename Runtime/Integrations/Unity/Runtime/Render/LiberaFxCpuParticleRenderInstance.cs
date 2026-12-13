@@ -39,6 +39,8 @@ namespace LiberaFx.Unity
         private LiberaFxCpuModelRenderer modelRenderer;
         // A CPU Metaball Renderer draws one Marching Cubes surface mesh instead of the sprite quads.
         private LiberaFxCpuMetaballRenderer metaballRenderer;
+        // #171 a CPU Decal Renderer places one URP DecalProjector per particle instead of the sprite quads.
+        private LiberaFxCpuDecalRenderer decalRenderer;
         // Render Graph inputs and outputs for every live particle (grown on demand).
         private LiberaFxRenderGraph renderGraph;
         private int positionSlot, rightSlot, upSlot, sizeSlot, colorSlot;
@@ -104,6 +106,11 @@ namespace LiberaFx.Unity
                     instance.modelRenderer = new LiberaFxCpuModelRenderer(parent, definition, statistics, proceduralResources, resolveGenerated);
                     return instance;
                 }
+                if (definition.decal)
+                {
+                    instance.decalRenderer = new LiberaFxCpuDecalRenderer(parent, definition, proceduralResources, resolveGenerated);
+                    return instance;
+                }
                 if (definition.metaball)
                 {
                     instance.metaballRenderer = new LiberaFxCpuMetaballRenderer(parent, definition, statistics, proceduralResources, resolveGenerated);
@@ -166,6 +173,11 @@ namespace LiberaFx.Unity
             if (metaballRenderer != null)
             {
                 metaballRenderer.Update(host, containerId, instanceId);
+                return;
+            }
+            if (decalRenderer != null)
+            {
+                decalRenderer.Update(host, containerId, instanceId);
                 return;
             }
             var result = host.CpuParticleCount(containerId, instanceId, definition.nodeIdBytes, out var count);
@@ -433,6 +445,8 @@ namespace LiberaFx.Unity
             modelRenderer = null;
             metaballRenderer?.Dispose();
             metaballRenderer = null;
+            decalRenderer?.Dispose();
+            decalRenderer = null;
             if (submission != null) submission.Dispose();
             submission = null;
             renderGraph?.Dispose();

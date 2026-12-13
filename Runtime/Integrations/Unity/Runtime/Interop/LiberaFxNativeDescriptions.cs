@@ -281,7 +281,7 @@ namespace LiberaFx.Unity
             ValuesTopologyRenderGraph = 7;
 
         // LIBERA_DRAW_* (LbInteropDrawDescription.h)
-        internal const uint DrawSprite = 0, DrawModel = 1, DrawMetaball = 2, DrawRibbon = 3, DrawDebugText = 4, DrawDebugModel = 5;
+        internal const uint DrawSprite = 0, DrawModel = 1, DrawMetaball = 2, DrawRibbon = 3, DrawDebugText = 4, DrawDebugModel = 5, DrawDecal = 6;
         internal const uint TargetFramebuffer = 0, TargetRenderTexture = 1;
         internal const uint BlendAlpha = 0, BlendAdditive = 1;
         internal const uint BoundsAuto = 0, BoundsFixed = 1, BoundsCamera = 2;

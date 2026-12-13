@@ -194,6 +194,9 @@ namespace LiberaFx.Unity
         public int metaballMaxGridResolution = 48;
         // Its material: Engine Material (with textures, inputs, generated textures), Procedural Material or the default.
         public LiberaFxPreparedMetaballMaterial metaballMaterial;
+        // #171 a CPU Decal Renderer (its Engine Material is metaballMaterial.engineMaterial) and its Max angle.
+        public bool decal;
+        public double decalMaxAngle = 180;
         // Draw order and bounds (#130, #133).
         public LiberaFxDrawSort sort = LiberaFxDrawSort.None;
     }

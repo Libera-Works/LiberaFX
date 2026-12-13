@@ -136,6 +136,7 @@ namespace LiberaFx.Unity
                     case NativeDescriptions.DrawSprite: particles.Add(ResolveCpuSprite(description, draw)); break;
                     case NativeDescriptions.DrawMetaball: particles.Add(ResolveCpuMetaball(description, draw, own)); break;
                     case NativeDescriptions.DrawModel: particles.Add(ResolveCpuModel(description, draw, own)); break;
+                    case NativeDescriptions.DrawDecal: particles.Add(ResolveCpuDecal(description, draw, own)); break;
                     case NativeDescriptions.DrawRibbon: nodes.Add(RibbonNode(description, draw, own, bytes)); break;
                     default: nodes.Add(DebugNode(description, draw)); break;
                 }
@@ -200,6 +201,27 @@ namespace LiberaFx.Unity
                 metaballMaterial = ResolveMetaballMaterial(draw.nodeId,
                     OptionalId(info.flags, NativeDescriptions.DrawHasProceduralMaterial, info.proceduralMaterial),
                     draw.materials, draw.textures, draw.inputs, generated, "CPU Metaball Renderer " + draw.nodeId)
+            };
+        }
+
+        // #171 a CPU Decal Renderer: its Render Graph places each particle's decal box; its Engine Material (Core
+        // rejects a Procedural Material) is the decal material.
+        private unsafe LiberaFxPreparedCpuParticleRenderer ResolveCpuDecal(NativeRenderDescription description, DescribedDraw draw,
+            LiberaFxGeneratedRenderTexturePayload[] generated)
+        {
+            var info = draw.info;
+            return new LiberaFxPreparedCpuParticleRenderer
+            {
+                nodeId = draw.nodeId,
+                nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
+                drawScale = 1f,
+                renderGraph = description.RenderGraph(draw.index),
+                drawRows = draw.drawRows,
+                sort = draw.sort,
+                decal = true,
+                decalMaxAngle = info.decalMaxAngle,
+                metaballMaterial = draw.materials.Length == 0 ? null : ResolveMetaballMaterial(draw.nodeId, null,
+                    draw.materials, draw.textures, draw.inputs, generated, "CPU Decal Renderer " + draw.nodeId)
             };
         }
 
