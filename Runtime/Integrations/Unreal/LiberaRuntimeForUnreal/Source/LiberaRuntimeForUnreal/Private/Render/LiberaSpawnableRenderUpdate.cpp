@@ -222,9 +222,15 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             {
                 hasPrimitive |= part.Primitive.IsValid() || part.MetaballPrimitive.IsValid();
             });
-            if (!ShouldBuildDraw(*instance, system.Id, system.bMetaball ? 3 : system.bModel ? 2 : 1, LastRenderTime(batch),
-                    !system.TargetSlot.IsNone() || !hasPrimitive))
+            // #171 decals are engine components, not primitives the renderer stamps: always build them.
+            if (!ShouldBuildDraw(*instance, system.Id, system.bDecal ? 6 : system.bMetaball ? 3 : system.bModel ? 2 : 1,
+                    LastRenderTime(batch), !system.TargetSlot.IsNone() || !hasPrimitive || system.bDecal))
                 continue;
+            if (system.bDecal)
+            {
+                if (!UpdateCpuDecal(*instance, system, batch, static_cast<int32>(particleCount))) return false;
+                continue;
+            }
             if (system.bMetaball)
             {
                 if (!UpdateCpuMetaball(*instance, system, batch, static_cast<int32>(particleCount))) return false;

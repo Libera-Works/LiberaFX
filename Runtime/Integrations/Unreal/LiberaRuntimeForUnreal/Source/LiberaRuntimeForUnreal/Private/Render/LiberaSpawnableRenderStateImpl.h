@@ -62,6 +62,7 @@
 #include "liberafx/LbParticleSprite.h"
 #include "liberafx/LbRenderGraph.h"
 #include "Render/LiberaCameraProjection.h"
+#include "Render/LiberaDecalPool.h"
 #include "Transport/LiberaQualityContext.h"
 #include "liberafx/LbMetaballMesher.h"
 #include "liberafx/procedural/LbParticleMaterial.h"
@@ -107,6 +108,8 @@ struct FBatch
     TArray<uint32> MetaballIndices;
     TStrongObjectPtr<UMaterialInterface> MetaballMaterial;
     TUniquePtr<FLiberaNativeRibbonPrimitive> MetaballPrimitive;
+    // #171 CPU Decal Renderer: one engine decal per particle (LiberaSpawnableRenderCpuDecals.cpp).
+    TUniquePtr<FLiberaDecalPool> Decals;
 };
 inline bool UploadMaterialValues(FBatch& batch)
 {
@@ -325,6 +328,10 @@ struct FCpuParticleDraw
     float MetaballVoxelSize = 0.1f;
     int32 MetaballMaxGridResolution = 48;
     int32 MetaballSlots[4]{};
+    // #171 a CPU Decal Renderer: engine decals placed by its Render Graph (position, xAxis, yAxis, zAxis, size,
+    // color); Material holds its Engine Material (the engine's default decal material when none).
+    bool bDecal = false;
+    int32 DecalSlots[6]{};
 };
 
 struct FRibbonDraw
@@ -588,6 +595,11 @@ struct FLiberaSpawnableRenderState::FImpl
     bool SpawnCpuMetaball(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
     UMaterialInstanceDynamic* MakeMetaballMaterial(const FCpuParticleDraw& system);
     bool UpdateCpuMetaball(FInstance& instance, const FCpuParticleDraw& system,
+        LiberaCpuParticleRendering::FBatch& batch, int32 count);
+    // #171 CPU Decal Renderer (LiberaSpawnableRenderCpuDecals.cpp).
+    bool ReadCpuDecal(const liberafx::draw::Draw& description, FCpuParticleDraw& draw);
+    bool SpawnCpuDecal(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch);
+    bool UpdateCpuDecal(FInstance& instance, const FCpuParticleDraw& system,
         LiberaCpuParticleRendering::FBatch& batch, int32 count);
 
     // #112 render targets (LiberaSpawnableRenderTargets.cpp): the renderer's Target slot (None = Framebuffer; a slot

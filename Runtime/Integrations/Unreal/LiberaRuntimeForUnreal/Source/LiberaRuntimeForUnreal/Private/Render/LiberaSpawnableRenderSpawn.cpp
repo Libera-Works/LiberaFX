@@ -166,6 +166,11 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     for (const auto& system : instance->Definition->CpuParticles)
     {
         auto& batch = instance->CpuDraws.AddDefaulted_GetRef();
+        if (system.bDecal)
+        {
+            if (!SpawnCpuDecal(system, batch)) return false;
+            continue;
+        }
         if (system.bMetaball)
         {
             if (!SpawnCpuMetaball(system, batch)) return false;
