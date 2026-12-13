@@ -18,7 +18,8 @@ public static partial class ParticleSamples
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes", "CpuPointSetMorph", "GpuPointSetMorph", "CpuLogoMorph", "GpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
-            CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead];
+            CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
+            .. ReferenceNames];
 
     public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
 
@@ -28,6 +29,7 @@ public static partial class ParticleSamples
         if (!Names.Contains(name, StringComparer.Ordinal)) throw new ArgumentException("Unknown particle/fluid sample.", nameof(name));
         if (name is "CpuMetaball" or "GpuMetaball" or "DirectMetaball") return Metaball(name);
         if (name == "HitFlash") return HitFlash();
+        if (name.StartsWith("Reference", StringComparison.Ordinal)) return Reference(name);
         if (name == "DistortionShockwave") return DistortionShockwave();
         if (name == "DistortionTrailFade") return DistortionTrailFade();
         if (RibbonFacingNames.Contains(name, StringComparer.Ordinal)) return RibbonFacing(name);
@@ -711,6 +713,8 @@ public static partial class ParticleSamples
             _nodes[^1] = _nodes[^1] with { Curve = curve };
             return id;
         }
+        public GraphNodeSnapshot Node(Guid id) => _nodes.Single(item => item.Id == id);
+        public void Replace(Guid id, GraphNodeSnapshot node) => _nodes[_nodes.FindIndex(item => item.Id == id)] = node;
         public void SetParameter(Guid node, string id, string type, object value)
         {
             var index = _nodes.FindIndex(item => item.Id == node);

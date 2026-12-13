@@ -3379,6 +3379,7 @@
       "paths": [
         "Services/Samples/ParticleSamples.cs",
         "Services/Samples/ParticleSamples.RenderTargets.cs",
+        "Services/Samples/ParticleSamples.Reference.cs",
         "Services/Samples/EffectSampleAuthoring.cs",
         "Services/Samples/GameEffectTemplates.cs",
         "Assets/Samples/**",

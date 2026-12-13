@@ -164,6 +164,30 @@ internal static class ParticleSamplesTests
             _ = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
             if (name is "Rain" or "Snow") WeatherSpawnFollowsEmitter(name, graph);
         }
+        ReferenceEffects();
+    }
+
+    // #163: the reference effects (Effect Graph only) run on the native runtime: every layer makes particles within its
+    // capacity, nothing is dropped, and no Field / Topology / Attribute graph is used.
+    private static void ReferenceEffects()
+    {
+        var library = LiberaFx.Services.Preview.PreviewNativeLibrary.ResolveLibraryPath();
+        foreach (var name in ParticleSamples.ReferenceNames)
+        {
+            var graph = ParticleSamples.Create(name);
+            if (Layers(graph))
+                throw new InvalidOperationException(name + " must use the Effect Graph only (no Field, Topology or Attribute graph).");
+            var report = LiberaFx.Services.Preview.EffectStatisticsMeasurement.Measure(graph, library, 1);
+            var silent = report.Systems.Where(system => system.PeakParticles == 0).Select(system => system.Name).ToArray();
+            if (report.PeakCpuParticles == 0 || silent.Length > 0 || report.HasDrops)
+                throw new InvalidOperationException($"{name}: every layer must make particles without drops (silent: " +
+                    string.Join(", ", silent) + "; " + string.Join("; ", report.Lines()) + ").");
+            Console.WriteLine($"Reference effect {name}: {report.Systems.Count} layers, peak {report.PeakCpuParticles} particles, " +
+                              $"{report.AdvanceAverageMs:0.000} ms a frame.");
+        }
+        static bool Layers(GraphSnapshot graph) => graph.Nodes.Any(node =>
+            node.Kind.Value is GraphLayers.AttributeLayerKind or "FieldLayer" or "TopologyLayer" or "LocalFieldLayer" ||
+            node.ChildGraph is { } child && Layers(child));
     }
 
     // #148: the weather box is in the emitter's local space. Spawn position = Transform Point(Emitter Input matrix,
