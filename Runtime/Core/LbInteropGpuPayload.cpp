@@ -359,6 +359,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
     full.renderRegisters = item->renderGraph.registers;
     std::copy(item->renderGraph.slots.begin(), item->renderGraph.slots.end(), full.renderSlots);
     full.metaballMaxGridResolution = item->metaball.maxGridResolution;
+    full.sortMode = static_cast<std::uint32_t>(item->sortMode);
     full.metaballIsoLevel = item->metaball.isoLevel;
     full.metaballVoxelSize = item->metaball.voxelSize;
     if (item->spriteAnimation)

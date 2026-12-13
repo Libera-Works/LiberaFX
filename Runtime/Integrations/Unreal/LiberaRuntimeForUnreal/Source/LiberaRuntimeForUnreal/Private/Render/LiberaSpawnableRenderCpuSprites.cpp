@@ -58,6 +58,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Dra
     draw.Id = Guid(description.nodeId);
     draw.RenderGraph = description.renderGraph;
     draw.DrawScale = static_cast<float>(description.drawScale);
+    draw.SortMode = description.sortMode;
     draw.bAdditive = description.blend == liberafx::draw::Blend::Additive;
     draw.bFrameBlend = description.frameBlend;
     for (const auto slot : description.materialCustomSlots)
@@ -239,8 +240,12 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
                 ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk)))
             return Fail(TEXT("CPU Sprite custom data read failed."));
     }
+    auto order = TArray<uint32>{};
+    auto keys = TArray<float>{};
+    // #168 the sort reads effect-space positions, so it runs between the evaluation and the host conversion.
     if (count > 0 && (evaluator.evaluate(particles.GetData(), static_cast<std::size_t>(count),
             customStride ? custom.GetData() : nullptr, static_cast<std::size_t>(customStride), outputs.GetData()) != liberafx::Result::Ok ||
+        !LiberaParticleDrawOrder(system.SortMode, view.data(), outputs, stride, positionSlot, particles, count, keys, order) ||
         liberafx::convertRenderOutputsToHost(program, basis, outputs.GetData(), static_cast<std::size_t>(count),
             &effectOrigin.X) != liberafx::Result::Ok))
         return Fail(TEXT("CPU Sprite Render Graph evaluation failed."));
@@ -251,10 +256,12 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     batch.ParticleValues.Reset();
     auto& channels = batch.SpriteChannels;
     channels.Reset(count * parts * SpriteExtraStride);
+    // Part-major (every particle's part 0, then part 1, ...), the particles of each part in the draw order (#168).
     for (auto part = 0; part < parts; ++part)
     {
-        for (auto index = 0; index < count; ++index)
+        for (auto rank = 0; rank < count; ++rank)
         {
+            const auto index = static_cast<int32>(order[rank]);
             const auto& particle = particles[index];
             const auto* row = outputs.GetData() + index * stride;
             auto center = FVector(row[positionSlot], row[positionSlot + 1], row[positionSlot + 2]);

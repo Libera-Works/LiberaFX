@@ -36,6 +36,9 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
     /// <summary>Bounds (bounds.md §4): GPU renderers are Fixed only, a box in the scope owner's space.</summary>
     public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.GpuDefault;
+    /// <summary>#168 Sprite / Model: the per-particle draw order (particle-sort.md); null = simulation order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SortMode { get; init; }
 }
 /// <summary>
 /// A Ribbon renderer of this program's particles (world-layers.md W6-2): the program builds the
@@ -728,7 +731,8 @@ public static class GpuProgramDeliveryService
                 {
                     Model = WithMaterialPin(ParticleModelPayload.Create(renderer, resources, scope), drawMaterials),
                     Target = target,
-                    Bounds = bounds
+                    Bounds = bounds,
+                    SortMode = ParticleSort.Resolve(renderer)
                 };
             }
             if (settings.Renderer == GpuSpriteRenderer.Metaball)
@@ -773,7 +777,8 @@ public static class GpuProgramDeliveryService
             {
                 FrameBlend = sprite is not null && renderer.Parameters?.FirstOrDefault(p => p.Id == "frameBlend")?.Value.ValueKind == JsonValueKind.True,
                 Target = target,
-                Bounds = bounds
+                Bounds = bounds,
+                SortMode = ParticleSort.Resolve(renderer)
             };
         }).ToArray();
         if (rendererBindings.Length != state.Program.Flow.Count(f => f.Kind == FlowKind.RenderSprite) ||

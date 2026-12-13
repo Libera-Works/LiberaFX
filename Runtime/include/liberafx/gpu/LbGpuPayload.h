@@ -136,6 +136,8 @@ struct Renderer final {
     std::vector<draw::Input> inputs;
     double sizeScale = 1; // optional in the JSON (default 1), (0, 10000]
     bool frameBlend = false;
+    // #168 Sprite / Model: the order the GPU draws its particle slots in (liberafx/LbParticleSort.h).
+    ParticleSortMode sortMode = ParticleSortMode::None;
     std::optional<draw::SpriteAnimation> spriteAnimation; // checked with ParticleSpriteAnimation (GPU precision too)
     RenderProgram renderGraph;
     draw::Metaball metaball;          // Metaball

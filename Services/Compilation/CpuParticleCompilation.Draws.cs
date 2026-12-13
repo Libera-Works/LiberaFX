@@ -126,6 +126,7 @@ public static partial class CpuParticleCompilation
                     RendererId = draw.Id,
                     Target = RenderTargets.Resolve(draw),
                     Bounds = RendererBounds.Resolve(draw, gpu: false),
+                    SortMode = ParticleSort.Resolve(draw),
                     MaterialNodeId = material.Engine?.Id,
                     ProceduralModel = proceduralModel,
                     ProceduralMaterial = material.Procedural,
@@ -170,6 +171,7 @@ public static partial class CpuParticleCompilation
                 RendererId = draw.Id,
                 Target = RenderTargets.Resolve(draw),
                 Bounds = RendererBounds.Resolve(draw, gpu: false),
+                SortMode = ParticleSort.Resolve(draw),
                 AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters)
             };
         })).ToArray();
@@ -186,6 +188,8 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
         /// <summary>Bounds (bounds.md §4): Auto + padding, or a Fixed box in the scope owner's space.</summary>
         [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
+        /// <summary>#168 the per-particle draw order (particle-sort.md); null = simulation order.</summary>
+        [JsonPropertyName("sortMode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SortMode { get; init; }
         [JsonIgnore] public Guid RendererId { get; init; }
         /// <summary>The Engine Material on the Material pin, the target of Fluid 2D generated texture bindings.</summary>
         [JsonIgnore] public Guid? MaterialNodeId { get; init; }
@@ -329,6 +333,8 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
         /// <summary>Bounds (bounds.md §4): Auto + padding, or a Fixed box in the scope owner's space.</summary>
         [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
+        /// <summary>#168 the per-particle draw order (particle-sort.md); null = simulation order.</summary>
+        [JsonPropertyName("sortMode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SortMode { get; init; }
         [JsonIgnore] public Guid RendererId { get; init; }
         [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
     }

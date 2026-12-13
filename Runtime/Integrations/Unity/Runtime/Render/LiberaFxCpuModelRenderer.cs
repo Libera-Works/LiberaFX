@@ -19,6 +19,7 @@ namespace LiberaFx.Unity
         private readonly LiberaFxRenderStatisticsCounter statistics;
         private readonly LiberaFxRenderGraph renderGraph;
         private readonly int positionSlot, xSlot, ySlot, zSlot, scaleSlot, colorSlot;
+        private uint[] drawOrder = Array.Empty<uint>(); // #168
         private static readonly int CustomDataId = Shader.PropertyToID("_LiberaCustomData");
         private readonly List<LiberaFxRenderSubmission[]> pool = new List<LiberaFxRenderSubmission[]>();
         private readonly List<LiberaFxDrawPropertyState[]> states = new List<LiberaFxDrawPropertyState[]>();
@@ -146,11 +147,14 @@ namespace LiberaFx.Unity
                 renderGraph.SetQuality(host.HostQuality);
                 renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
             }
+            // #168 the draw order: pooled submissions are filled (and submitted) rank by rank.
+            renderGraph.Sort(definition.sortMode, renderParticles, total, positionSlot, renderOutputs, ref drawOrder);
             ReadDrivenInputs(host, containerId, instanceId);
             liveSubmissions.Clear();
             var stride = renderGraph.Stride;
-            for (var index = 0; index < total; ++index)
+            for (var rank = 0; rank < total; ++rank)
             {
+                var index = (int)drawOrder[rank];
                 if (renderParticles[index].id == 0)
                     throw new InvalidOperationException("Could not read a live CPU particle snapshot.");
                 var row = index * stride;
@@ -165,12 +169,12 @@ namespace LiberaFx.Unity
                 }
                 var customData = new Vector4(ToFloat(renderOutputs[row + colorSlot]), ToFloat(renderOutputs[row + colorSlot + 1]),
                     ToFloat(renderOutputs[row + colorSlot + 2]), ToFloat(renderOutputs[row + colorSlot + 3]));
-                var submissions = Acquire(index);
+                var submissions = Acquire(rank);
                 for (var slot = 0; slot < submissions.Length; ++slot)
                 {
-                    states[index][slot].SetVector(CustomDataId, customData);
-                    if (ownedMaterial) states[index][slot].SetVector(ColorId, customData);
-                    SetDrivenInputs(states[index][slot], slot);
+                    states[rank][slot].SetVector(CustomDataId, customData);
+                    if (ownedMaterial) states[rank][slot].SetVector(ColorId, customData);
+                    SetDrivenInputs(states[rank][slot], slot);
                     submissions[slot].layer = parent.gameObject.layer;
                     submissions[slot].SetMatrix(effectToWorld * local * pivot);
                     submissions[slot].effectToWorld = effectToWorld;

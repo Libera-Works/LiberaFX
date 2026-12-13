@@ -11,6 +11,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
     // Material pin (an Engine Material) into the model's slots, textures and parameters.
     draw.Id = Guid(description.nodeId);
     draw.RenderGraph = description.renderGraph;
+    draw.SortMode = description.sortMode;
     for (auto slot = 0; slot < 6; ++slot) draw.ModelSlots[slot] = description.renderSlots[slot];
     if (description.drawMatrix)
         for (const auto& row : *description.drawMatrix) draw.DrawRows.Add(Guid(row));
@@ -178,12 +179,17 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     if (count > 0 && evaluator.evaluate(particles.GetData(), static_cast<std::size_t>(count),
             customStride ? custom.GetData() : nullptr, static_cast<std::size_t>(customStride), outputs.GetData()) != liberafx::Result::Ok)
         return Fail(TEXT("CPU model Render Graph evaluation failed."));
+    auto order = TArray<uint32>{};
+    auto keys = TArray<float>{};
+    if (!LiberaParticleDrawOrder(system.SortMode, view.data(), outputs, stride, system.ModelSlots[0], particles, count, keys, order))
+        return Fail(TEXT("Could not sort the CPU model particles."));
     batch.Transforms.Reset(count);
     batch.Colors.Reset(count);
     const auto hostOrigin = Owner.EffectOriginHost();
     const auto* slots = system.ModelSlots;
-    for (auto index = 0; index < count; ++index)
+    for (auto rank = 0; rank < count; ++rank)
     {
+        const auto index = static_cast<int32>(order[rank]);
         const auto* row = outputs.GetData() + index * stride;
         // Effect-world model matrix (columns: axes times scale, then position), conjugated into the host.
         double model[16]{};

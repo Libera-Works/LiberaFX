@@ -379,6 +379,31 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         if (result == Result::Ok) result = renderable.renderEvaluator->evaluate(renderable.renderParticles.data(), sourceCount,
             customStride ? renderable.renderCustom.data() : nullptr, customStride, renderable.renderOutputs.data());
         if (result != Result::Ok) return result;
+        // #168 the renderer's Sort Mode: the particles (and every per-particle array read below) are put in draw order,
+        // keyed by the draw-space positions and the view above; each composition part keeps that order.
+        if (draw.sortMode != ParticleSortMode::None && sourceCount > 1)
+        {
+            renderable.sortKeys.resize(sourceCount);
+            renderable.sortOrder.resize(sourceCount);
+            result = sortParticles(draw.sortMode, view.data(), renderable.renderOutputs.data(), stride,
+                static_cast<std::size_t>(draw.renderSlots[0]), renderable.renderParticles.data(), sourceCount,
+                renderable.sortKeys.data(), renderable.sortOrder.data());
+            if (result != Result::Ok) return result;
+            const auto permute = [&](std::uint8_t* base, std::size_t rowBytes) {
+                renderable.sortScratch.assign(base, base + rowBytes * sourceCount);
+                for (auto rank = std::size_t{}; rank < sourceCount; ++rank)
+                    std::memcpy(base + rank * rowBytes, renderable.sortScratch.data() + renderable.sortOrder[rank] * rowBytes, rowBytes);
+            };
+            permute(reinterpret_cast<std::uint8_t*>(renderable.renderParticles.data()), sizeof(RenderParticle));
+            permute(reinterpret_cast<std::uint8_t*>(renderable.renderOutputs.data()), stride * sizeof(double));
+            if (!draw.model && !draw.proceduralMaterial.empty())
+            {
+                for (auto part = std::size_t{}; part < parts; ++part)
+                    permute(renderable.particleMaterialBytes.ptrw() + part * sourceCount * sizeof(LiberaParticleMaterialValues),
+                        sizeof(LiberaParticleMaterialValues));
+                if (extraCount) permute(renderable.particleExtraBytes.ptrw(), extraCount * sizeof(float));
+            }
+        }
         const auto& slots = draw.renderSlots;
         // A model's host axes in effect directions (the inverse direction basis), one row per host axis.
         auto modelBasis = std::array<std::array<double, 3>, 3>{};

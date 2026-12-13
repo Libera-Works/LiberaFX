@@ -1,0 +1,8 @@
+{
+  "ParticleSort.Parameter.Mode": "パーティクルの並べ替え",
+  "ParticleSort.Mode.None": "しない（シミュレーションの順）",
+  "ParticleSort.Mode.ViewDepth": "カメラからの奥行き（奥から手前）",
+  "ParticleSort.Mode.Distance": "カメラからの距離（遠くから近く）",
+  "ParticleSort.Mode.OldestFirst": "古い順",
+  "ParticleSort.Mode.YoungestFirst": "新しい順"
+}

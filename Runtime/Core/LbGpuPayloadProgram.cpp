@@ -208,6 +208,13 @@ auto renderer(Reader& reader, const json::Value& item, const std::string& where,
         return reader.fail(where + ".sizeScale", "must be in (0, 10000]");
     if (item.has("frameBlend") && !item["frameBlend"].isBool()) return reader.fail(where + ".frameBlend", "must be a boolean");
     out.frameBlend = item["frameBlend"].boolean();
+    if (item.has("sortMode"))
+    {
+        const auto text = std::string(item["sortMode"].string());
+        if (!parseParticleSortMode(text.c_str(), out.sortMode) ||
+            (out.sortMode != ParticleSortMode::None && out.kind == RendererKind::Metaball))
+            return reader.fail(where + ".sortMode", "must be none, viewDepth, distance, oldestFirst or youngestFirst (Sprite / Model)");
+    }
     if (!spriteAnimation(reader, item["spriteAnimation"], where + ".spriteAnimation", out.spriteAnimation) ||
         !renderProgram(reader, item["renderGraph"], where + ".renderGraph", out.kind, false, out.renderGraph) ||
         !reader.target(item["target"], where, out.target) || !bounds(reader, item, where, out.bounds))

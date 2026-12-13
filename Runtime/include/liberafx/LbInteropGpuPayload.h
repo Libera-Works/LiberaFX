@@ -190,6 +190,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {
     uint8_t proceduralMaterial[16], proceduralTexture[16];
     /* List lengths (LIBERA_DRAW_LIST_MATERIALS .. MODEL_INPUTS) */
     uint32_t materialCount, textureCount, inputCount, modelMaterialCount, modelTextureCount, modelInputCount;
+    uint32_t sortMode; /* #168 0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first */
+    uint32_t reserved;
 } LiberaGpuRendererInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {

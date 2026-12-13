@@ -1,0 +1,8 @@
+{
+  "ParticleSort.Parameter.Mode": "Sort particles",
+  "ParticleSort.Mode.None": "No (simulation order)",
+  "ParticleSort.Mode.ViewDepth": "View depth (back to front)",
+  "ParticleSort.Mode.Distance": "Distance from camera (far to near)",
+  "ParticleSort.Mode.OldestFirst": "Oldest first",
+  "ParticleSort.Mode.YoungestFirst": "Youngest first"
+}

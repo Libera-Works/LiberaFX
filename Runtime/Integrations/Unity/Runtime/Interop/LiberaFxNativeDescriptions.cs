@@ -81,6 +81,7 @@ namespace LiberaFx.Unity
         public uint spriteAnimationVersion, spriteAnimationPartCount;
         public fixed byte proceduralMaterial[16], proceduralTexture[16];
         public uint materialCount, textureCount, inputCount, modelMaterialCount, modelTextureCount, modelInputCount;
+        public uint sortMode, reserved; // #168 0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first
     }
 
     [StructLayout(LayoutKind.Sequential)]

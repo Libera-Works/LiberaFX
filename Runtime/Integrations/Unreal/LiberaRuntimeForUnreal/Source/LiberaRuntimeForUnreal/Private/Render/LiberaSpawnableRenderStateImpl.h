@@ -269,6 +269,19 @@ struct FDraw
     FLiberaDrawPlacement Placement;
 };
 
+// #168 the draw order of count evaluated particles (effect-space outputs, before the host conversion): order[rank] is
+// the particle index drawn rank-th. None gives 0..count-1.
+inline bool LiberaParticleDrawOrder(liberafx::ParticleSortMode mode, const double* view, const TArray<double>& outputs,
+    int32 stride, int32 positionOffset, const TArray<liberafx::RenderParticle>& particles, int32 count, TArray<float>& keys,
+    TArray<uint32>& order)
+{
+    order.SetNumUninitialized(count);
+    keys.SetNumUninitialized(count);
+    return count == 0 || liberafx::sortParticles(mode, view, outputs.GetData(), static_cast<std::size_t>(stride),
+        static_cast<std::size_t>(positionOffset), particles.GetData(), static_cast<std::size_t>(count), keys.GetData(),
+        order.GetData()) == liberafx::Result::Ok;
+}
+
 struct FCpuParticleDraw
 {
     TArray<uint32> MaterialCustomSlots;
@@ -282,6 +295,8 @@ struct FCpuParticleDraw
     TArray<FGuid> DrawRows;
     FGuid Id;
     float DrawScale = 1;
+    // #168 Sprite / Model: the per-particle draw order (liberafx/LbParticleSort.h).
+    liberafx::ParticleSortMode SortMode = liberafx::ParticleSortMode::None;
     bool bAdditive = false;
     TStrongObjectPtr<UStaticMesh> Mesh;
     TStrongObjectPtr<UMaterialInterface> Material;

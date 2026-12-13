@@ -42,6 +42,7 @@ namespace LiberaFx.Unity
         // Render Graph inputs and outputs for every live particle (grown on demand).
         private LiberaFxRenderGraph renderGraph;
         private int positionSlot, rightSlot, upSlot, sizeSlot, colorSlot;
+        private uint[] drawOrder = Array.Empty<uint>(); // #168
         private NativeRenderParticle[] renderParticles = Array.Empty<NativeRenderParticle>();
         private NativeCpuParticleMaterialValues[] materialValues = Array.Empty<NativeCpuParticleMaterialValues>();
         private double[] renderCustom = Array.Empty<double>(), renderOutputs = Array.Empty<double>();
@@ -243,6 +244,7 @@ namespace LiberaFx.Unity
             renderGraph.SetView(cam, effectToWorld);
             renderGraph.SetQuality(host.HostQuality);
             renderGraph.Evaluate(renderParticles, total, renderCustom, customStride, renderOutputs);
+            renderGraph.Sort(definition.sortMode, renderParticles, total, positionSlot, renderOutputs, ref drawOrder); // #168
             var stride = renderGraph.Stride;
             var instanceCount = checked(total * parts);
             Reserve(instanceCount, procedural);
@@ -250,10 +252,11 @@ namespace LiberaFx.Unity
             var maximum = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
             var extent = 0f;
             var written4 = 0;
-            // Part-major instances preserve the Sprite editor's layer order.
+            // Part-major instances preserve the Sprite editor's layer order; each part's particles in the draw order (#168).
             for (var part = 0; part < parts; ++part)
-            for (var index = 0; index < total; ++index)
+            for (var rank = 0; rank < total; ++rank)
             {
+                var index = (int)drawOrder[rank];
                 var particle = renderParticles[index];
                 if (particle.id == 0)
                     throw new InvalidOperationException("Could not read a live CPU particle snapshot.");

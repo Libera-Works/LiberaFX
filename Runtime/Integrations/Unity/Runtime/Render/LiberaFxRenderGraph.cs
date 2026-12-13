@@ -88,8 +88,32 @@ namespace LiberaFx.Unity
             var values = stackalloc double[16];
             for (var row = 0; row < 4; ++row)
                 for (var column = 0; column < 4; ++column) values[row * 4 + column] = matrix[row, column];
+            if (!scale.HasValue)
+                for (var index = 0; index < 16; ++index) view[index] = values[index];
             return scale.HasValue ? Native.libera_render_graph_set_context(Handle, values, scale.Value)
                 : Native.libera_render_graph_set_view(Handle, values, lens);
+        }
+        readonly double[] view = new double[16];
+        float[] sortKeys = Array.Empty<float>();
+
+        // #168 the draw order of the last Evaluate (effect-space outputs, the view of the last SetView): order[rank] is the
+        // particle drawn rank-th. sortMode 0 (none) gives 0..count-1 without a native call.
+        public void Sort(uint sortMode, NativeRenderParticle[] particles, int count, int positionSlot, double[] outputs, ref uint[] order)
+        {
+            if (order == null || order.Length < count) order = new uint[Math.Max(count, 1)];
+            if (sortMode == 0 || count < 2)
+            {
+                for (var index = 0; index < count; ++index) order[index] = (uint)index;
+                return;
+            }
+            if (sortKeys.Length < count) sortKeys = new float[count];
+            fixed (double* camera = view)
+            fixed (double* values = outputs)
+            fixed (NativeRenderParticle* input = particles)
+            fixed (float* keys = sortKeys)
+            fixed (uint* result = order)
+                Check(Native.libera_particle_sort(sortMode, camera, values, (ulong)Stride, (ulong)positionSlot, input, (ulong)count,
+                    keys, result), "sort");
         }
 
         public void Evaluate(NativeRenderParticle[] particles, int count, double[] custom, int customStride, double[] output)

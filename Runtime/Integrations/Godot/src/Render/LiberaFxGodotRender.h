@@ -131,6 +131,8 @@ private:
         // RenderTargetSprite pass (#131), models, metaballs and Engine Material sprites through the layer (#132).
         render_targets::Target target;
         double drawScale = 1;
+        // #168 Sprite / Model: the order its particles are drawn in (liberafx/LbParticleSort.h).
+        ParticleSortMode sortMode = ParticleSortMode::None;
         // A sprite quad's material (sprite-materials.md) and whether its flipbook crossfades frames.
         sprites::MaterialChoice material;
         bool frameBlend = false;
@@ -190,6 +192,10 @@ private:
         std::vector<RenderParticle> renderParticles;
         std::vector<double> renderCustom;
         std::vector<double> renderOutputs;
+        // #168 the per-particle sort: keys, the draw order and the scratch copy the permutation goes through.
+        std::vector<float> sortKeys;
+        std::vector<std::uint32_t> sortOrder;
+        std::vector<std::uint8_t> sortScratch;
         // A model renderer's mesh (materials applied) and the radius of its bounds around its origin.
         godot::Ref<godot::Mesh> modelMesh;
         // The model's per-renderer material instances by slot, for Material pin inputs driven by the graph.
