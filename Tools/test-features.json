@@ -488,7 +488,8 @@
         "Assets/Nodes/Vector2ToVector3.json",
         "Assets/Nodes/Vector2ToVector4.json",
         "Assets/Nodes/Vector3ToVector2.json",
-        "Assets/Nodes/Vector3ToVector4.json"
+        "Assets/Nodes/Vector3ToVector4.json",
+        "Models/Graph/ParticleRandomLowering.cs"
       ],
       "dependsOn": ["vfx-program"],
       "tests": {
@@ -2179,6 +2180,7 @@
         "Services/Compilation/RenderGraphOrientationSummary.cs",
         "Services/Compilation/RenderGraphPresets.cs",
         "Services/Mcp/RenderGraphPresetMcpTools.cs",
+        "Services/Samples/ParticleSamples.GlowTrails.cs",
         "Services/Samples/ParticleSamples.RibbonFacing.cs",
         "ViewModels/Graph/GraphWorkspaceViewModel.RenderGraphPresets.cs",
         "ViewModels/Panels/NodePropertiesPaneViewModel.RenderGraphOrientation.cs",
