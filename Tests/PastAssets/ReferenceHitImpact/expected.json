@@ -2,8 +2,8 @@
   "asset": "ReferenceHitImpact",
   "load": {
     "problems": [],
-    "nodes": 129,
-    "connections": 154,
+    "nodes": 127,
+    "connections": 145,
     "historyEntries": 1
   },
   "compile": {
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 57210,
-    "packageSha256": "cd730f0215c6a4f8ebc2639a2c88e1ac0c4216e3cd660faf238d8f5731f21793"
+    "packageBytes": 57240,
+    "packageSha256": "32327d48da9905ebf2c9ee18c0b5b88ce0f26326ebddca0de32c60e426e2d8cc"
   },
   "play": {
     "step": "1/60",
