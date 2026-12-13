@@ -305,6 +305,13 @@ inline auto readInput(const Definition& definition, const char* name, const Read
     return LIBERA_OK;
 }
 
+// The distance between two strip points (#149 Render Particle Age along a ribbon).
+inline auto pointDistance(const LiberaRibbonPoint& a, const LiberaRibbonPoint& b) -> double
+{
+    const auto x = static_cast<double>(a.x) - b.x, y = static_cast<double>(a.y) - b.y, z = static_cast<double>(a.z) - b.z;
+    return std::sqrt(x * x + y * y + z * z);
+}
+
 inline auto sameInput(const Input& a, const Input& b) -> bool
 {
     return a.id == b.id && a.source == b.source && a.defaults == b.defaults &&
@@ -402,6 +409,7 @@ class Geometry final {
     std::vector<float> normals_;                 // #127: 3 per point when the graph writes a normal
     std::vector<LiberaRibbonPoint> stripPoints_; // #127: a topology's strip points, then the graph's outputs
     std::vector<float> tangents_;                // #128: 3 per point, Render Particle Tangent
+    std::vector<double> alongs_;                 // #149: 2 per point, Render Particle Age / Life along the strip
     TopologyComputeRun computeRun_;              // #88: the engine's executor (empty: no compute)
     TopologyStatus topologyStatus_;
 
@@ -497,12 +505,34 @@ class Geometry final {
         if (evaluator_->setContext(draw, 1.0) != Result::Ok || evaluator_->setView(view, camera.projection) != Result::Ok ||
             evaluator_->setQuality(quality_) != Result::Ok)
             return LIBERA_INVALID_ARGUMENT;
+        // #149: Age is the distance along the strip from its newest (last) point and Life the strip's length, so
+        // Normalized Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1).
+        // GpuTopologyRender.lsl is the GPU twin.
+        alongs_.assign(static_cast<std::size_t>(count) * 2, 0.0);
+        for (auto strip = 0u; strip < stripCount; ++strip)
+        {
+            const auto first = starts ? starts[strip] : 0u;
+            const auto end = starts && strip + 1 < stripCount ? starts[strip + 1] : count;
+            auto total = 0.0;
+            for (auto index = first + 1; index < end; ++index)
+                total += liberafx::ribbon_adapter::pointDistance(points[index - 1], points[index]);
+            auto before = 0.0;
+            for (auto index = first; index < end; ++index)
+            {
+                if (index > first) before += liberafx::ribbon_adapter::pointDistance(points[index - 1], points[index]);
+                const auto span = end - first > 1 ? static_cast<double>(end - 1 - first) : 0.0;
+                alongs_[index * 2] = total > 0 ? total - before : span > 0 ? 1.0 - (index - first) / span : 0.0;
+                alongs_[index * 2 + 1] = total > 0 ? total : 1.0;
+            }
+        }
         renderParticles_.resize(count);
         for (auto index = 0u; index < count; ++index)
         {
             const auto& p = points[index];
             auto& particle = renderParticles_[index];
             particle = RenderParticle{};
+            particle.age = alongs_[static_cast<std::size_t>(index) * 2];
+            particle.life = alongs_[static_cast<std::size_t>(index) * 2 + 1];
             particle.position[0] = p.x; particle.position[1] = p.y; particle.position[2] = p.z;
             particle.color[0] = p.r; particle.color[1] = p.g; particle.color[2] = p.b; particle.color[3] = p.a;
             particle.size[0] = particle.size[1] = p.width;

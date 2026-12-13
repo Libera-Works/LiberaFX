@@ -298,7 +298,12 @@ public static class GpuRenderGraph
                     "size" => Attribute("Size", GpuType.Float2),
                     "tangent" => Emit(GpuOp.ReadUniform, GpuType.Float3, uniform: GpuRenderKernel.RibbonTangentUniform),
                     "velocity" => Constant(GpuType.Float3, 0, 0, 0),
-                    "age" or "life" or "normalizedAge" or "rotation" => Scalar(0),
+                    // #149: along the strip from its newest point: Age = distance from it, Life = the strip's length,
+                    // Normalized Age = 0 at the newest point .. 1 at the oldest (width / color over length).
+                    "age" => Attribute("Age", GpuType.Float),
+                    "life" => Attribute("Lifetime", GpuType.Float),
+                    "normalizedAge" => Emit(GpuOp.Div, GpuType.Float, [Attribute("Age", GpuType.Float), Attribute("Lifetime", GpuType.Float)]),
+                    "rotation" => Scalar(0),
                     "orientation" => Constant(GpuType.Float4, 0, 0, 0, 1),
                     _ => throw new InvalidDataException($"Render Particle '{attribute}' is not available on a GPU ribbon point ('{renderer.Name}').")
                 };

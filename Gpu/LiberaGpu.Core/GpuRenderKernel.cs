@@ -142,8 +142,8 @@ public static class GpuRenderKernel
                     !(ribbon && node.Uniform == RibbonTangentUniform)))
                 Add($"Uniform '{node.Uniform}' is not available in a GPU Render Graph.", node.Id);
             // #128: a GPU ribbon point (GpuTopologyRender) is a position, a size (width, width) and a colour.
-            if (ribbon && node.Op == GpuOp.ReadAttribute && node.Attribute is not ("Position" or "Color" or "Size"))
-                Add($"A GPU ribbon point has no attribute '{node.Attribute}' (Position, Size and Color only).", node.Id);
+            if (ribbon && node.Op == GpuOp.ReadAttribute && node.Attribute is not ("Position" or "Color" or "Size" or "Age" or "Lifetime"))
+                Add($"A GPU ribbon point has no attribute '{node.Attribute}' (Position, Size, Color, Age and Lifetime only).", node.Id);
             if (node.Op == GpuOp.ReadAttribute && (node.Attribute is null || !declared.TryGetValue(node.Attribute, out var type) || type != node.Type))
                 Add($"Particle attribute '{node.Attribute}' is not declared with type {node.Type}.", node.Id);
             if (node.Inputs.Any(input => input == "" || !kernel.Nodes.Any(other => other.Id == input)))

@@ -97,10 +97,23 @@ void EvaluateMain(uint3 id)
     if (!LiberaRenderStrip(i, first, last)) return;
     float4 head = LIBERA_LOAD(Points, i * 3u);
     float3 tangent = LiberaRenderTangent(i, first, last, false);
-    // The point as a particle (RenderParticle defaults otherwise: age 0, life 0, no velocity).
+    // #149: Age is the distance along the strip from its newest (last) point and Life the strip's length, so Normalized
+    // Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1). The CPU twin is
+    // ribbon_adapter::Geometry::evaluateRenderGraph.
+    float total = 0.0;
+    float before = 0.0;
+    LIBERA_LOOP for (uint k = first + 1u; k <= last; ++k)
+    {
+        float step = distance(LIBERA_LOAD(Points, (k - 1u) * 3u).xyz, LIBERA_LOAD(Points, k * 3u).xyz);
+        total += step;
+        if (k <= i) before += step;
+    }
+    float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(i - first) / float(last - first) : 0.0);
+    float life = total > 0.0 ? total : 1.0;
+    // The point as a particle (RenderParticle defaults otherwise: no velocity).
     LiberaParticle p;
-    p.positionAge = float4(head.xyz, 0.0);
-    p.velocityLifetime = float4(0.0, 0.0, 0.0, 0.0);
+    p.positionAge = float4(head.xyz, age);
+    p.velocityLifetime = float4(0.0, 0.0, 0.0, life);
     p.color = LIBERA_LOAD(Points, i * 3u + 1u);
     p.sizeRotation = float4(head.w, head.w, 0.0, 0.0);
     p.seedAlive = uint4(i, 1u, 0u, 0u);
