@@ -334,19 +334,8 @@ public partial class GpuWorkspaceView : UserControl
                 _displayedText = vm.Text;
                 KernelText.Text = _displayedText;
             }
-            if (vm.State.Fluid3D is not null)
-            {
-                BuildFluid3DInspector();
-            }
-            else if (fluid)
-            {
-                BuildFluidInspector();
-            }
-            else
-            {
-                BuildInspector();
-                BuildWrites();
-            }
+            BuildInspectorContent();
+            if (!fluid) BuildWrites();
             RefreshDiagnostics();
             Status.Text = vm.Status;
             SyncExternalInspector(true);

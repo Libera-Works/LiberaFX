@@ -64,6 +64,10 @@ public partial class GpuWorkspaceView : UserControl
     {
         NodeInspector.Children.Clear();
         var vm = Workspace!;
+        // A fluid node has no kernel nodes or cards to select: its settings are the Inspector,
+        // whatever was clicked in the Fluid Flow (canvas, card or Show settings).
+        if (vm.State.Fluid3D is not null) { BuildFluid3DInspector(); return; }
+        if (vm.State.IsFluid) { BuildFluidInspector(); return; }
         if (vm.Kernel is not null) { _selectedRenderFlow = null; _selectedLocalFields = false; _selectedConstraints = false; }
         if (_selectedLocalFields && !vm.State.IsFluid)
         {

@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using LiberaGpu.Core;
 using LiberaGpu.Core.Fields;
 using LiberaFx.Services.Settings;
@@ -110,7 +111,12 @@ public partial class GpuWorkspaceView
             card.Name = "FluidCard" + id;
             card.Cursor = inspectorTarget is null ? Cursor.Default : new Cursor(StandardCursorType.Hand);
             if (inspectorTarget is not null)
-                card.PointerPressed += (_, e) => { if (e.Source is not Avalonia.Controls.Button) RevealFluidSetting(inspectorTarget); };
+                card.PointerPressed += (_, e) =>
+                {
+                    if (e.Source is Visual source && source.GetSelfAndVisualAncestors().OfType<Avalonia.Controls.Button>().Any()) return;
+                    RevealFluidSetting(inspectorTarget);
+                    e.Handled = true;
+                };
             FlowPanel.Children.Add(card);
         }
     }

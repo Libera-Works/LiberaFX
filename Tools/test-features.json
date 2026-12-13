@@ -1519,6 +1519,7 @@
         "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeFluid.cs",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaFluid2D*",
         "Tests/Fluid2DAuthoringTests.cs",
+        "Tests/FluidInspectorRoutingTests.cs",
         "Tests/ResourcePlanAuthoringTests.cs",
         "Runtime/tests/Fluid2DContractTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluidWindTests.cpp",

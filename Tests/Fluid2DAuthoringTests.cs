@@ -28,6 +28,7 @@ internal static class Fluid2DAuthoringTests
     public static void Run()
     {
         ResourcePlanAuthoringTests.Run();
+        FluidInspectorRoutingTests.Run();
         VerifyGeneratedBindings();
         VerifyFieldBindings();
         VerifyModelsAndDrawBindings();
