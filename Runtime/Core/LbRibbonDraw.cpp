@@ -1,6 +1,7 @@
 #include "liberafx/LbRibbonDraw.h"
 #include "LbRibbonFrame.h"
 #include "liberafx/LbRibbonUv.h"
+#include "LbRibbonTrail.h"
 #include <cmath>
 #include <cfloat>
 #include <cstring>
@@ -40,7 +41,24 @@ auto validHistory(const LiberaRibbonHistory& history, const LiberaRibbonTimedPoi
             return false;
         }
     }
-    return history.count == 0 || storage[history.count - 1].time == history.lastTime;
+    return (history.count == 0 || storage[history.count - 1].time == history.lastTime) &&
+        (history.flags & ~static_cast<uint32_t>(LIBERA_RIBBON_HISTORY_HEAD)) == 0 &&
+        (history.flags == 0 || history.count >= 2) && std::isfinite(history.emitted) && history.emitted >= 0;
+}
+auto validLimits(const LiberaRibbonHistoryLimits& limits) -> bool
+{
+    return std::isfinite(limits.maxAge) && limits.maxAge > 0 && std::isfinite(limits.maxLength) &&
+        limits.maxLength >= 0 && std::isfinite(limits.minDistance) && limits.minDistance >= 0;
+}
+// Drops the first removed points of the history, adding the length between them to emitted.
+void dropOldest(LiberaRibbonHistory& history, LiberaRibbonTimedPoint* storage, uint32_t removed)
+{
+    if (!removed) return;
+    for (auto index = 0u; index < removed && index + 1 < history.count; ++index)
+        history.emitted += liberafx::ribbon_trail::pointDistance(storage[index].point, storage[index + 1].point);
+    history.count -= removed;
+    std::memmove(storage, storage + removed, history.count * sizeof(*storage));
+    if (history.count < 2) history.flags = 0;
 }
 
 auto generatePass(const LiberaRibbonPoint* points, uint32_t pointCount,
@@ -252,43 +270,54 @@ void LIBERA_INTEROP_CALL libera_ribbon_history_reset(LiberaRibbonHistory* histor
 
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_update(
     LiberaRibbonHistory* history, LiberaRibbonTimedPoint* storage, uint32_t capacity,
-    double time, double maxAge, const LiberaRibbonPoint* point)
+    double time, const LiberaRibbonHistoryLimits* limits, const LiberaRibbonPoint* point)
 {
     using namespace liberafx::ribbon;
-    if (!history || !storage || !point || capacity == 0 || capacity > LIBERA_RIBBON_MAX_POINTS ||
-        history->count > capacity || history->reserved != 0 || !std::isfinite(time) ||
-        !std::isfinite(maxAge) || maxAge <= 0 || !finitePoint(*point) ||
-        (history->count && (!std::isfinite(history->lastTime) || !validHistory(*history, storage))))
+    if (!history || !storage || !point || !limits || capacity == 0 || capacity > LIBERA_RIBBON_MAX_POINTS ||
+        history->count > capacity || !std::isfinite(time) || !validLimits(*limits) || !finitePoint(*point) ||
+        !validHistory(*history, storage) || (history->count && !std::isfinite(history->lastTime)))
     {
         return LIBERA_INVALID_ARGUMENT;
     }
-    auto sample = *point;
+    const auto sample = *point;
     if (history->count && time < history->lastTime)
     {
-        history->count = 0;
+        *history = {};
     }
     auto removed = 0u;
-    while (removed < history->count && time - storage[removed].time > maxAge)
+    while (removed < history->count && time - storage[removed].time > limits->maxAge)
     {
         ++removed;
     }
-    if (removed)
-    {
-        history->count -= removed;
-        std::memmove(storage, storage + removed, history->count * sizeof(*storage));
-    }
+    dropOldest(*history, storage, removed);
     if (history->count && time == history->lastTime)
     {
         storage[history->count - 1] = {time, sample};
     }
     else
     {
-        if (history->count == capacity)
+        // Min Distance: the newest point follows the source until it is that far from the committed point before it.
+        const auto head = (history->flags & LIBERA_RIBBON_HISTORY_HEAD) != 0;
+        const auto committed = history->count - (head ? 1u : 0u);
+        const auto follows = committed > 0 && limits->minDistance > 0 &&
+            liberafx::ribbon_trail::pointDistance(storage[committed - 1].point, sample) < limits->minDistance;
+        if (head)
         {
-            --history->count;
-            std::memmove(storage, storage + 1, history->count * sizeof(*storage));
+            storage[history->count - 1] = {time, sample}; // the head moves on, or stays as a committed point
         }
-        storage[history->count++] = {time, sample};
+        else
+        {
+            if (history->count == capacity) dropOldest(*history, storage, 1);
+            storage[history->count++] = {time, sample};
+        }
+        history->flags = follows && history->count >= 2 ? static_cast<uint32_t>(LIBERA_RIBBON_HISTORY_HEAD) : 0u;
+    }
+    const auto cut = liberafx::ribbon_trail::cutToLength(storage, history->count, nullptr, limits->maxLength, history->emitted);
+    if (cut)
+    {
+        history->count -= cut;
+        std::memmove(storage, storage + cut, history->count * sizeof(*storage));
+        if (history->count < 2) history->flags = 0;
     }
     history->lastTime = time;
     return LIBERA_OK;
@@ -300,7 +329,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
 {
     using namespace liberafx::ribbon;
     if (!history || !count || history->count > capacity || capacity > LIBERA_RIBBON_MAX_POINTS ||
-        history->reserved != 0 || (history->count && (!storage || !validHistory(*history, storage))))
+        (history->count && !storage) || !validHistory(*history, storage))
     {
         return LIBERA_INVALID_ARGUMENT;
     }

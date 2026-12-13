@@ -11,6 +11,7 @@ namespace LiberaFx.Unity
         public string nodeId, texture;
         public uint rule, trailPoints, subdivisions, maxNeighbors, metric, falloff, aggregate, passes;
         public float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
+        public float maxLength; // #149 Trail Max Length (the kernels' Center.w)
         public float[] center, tint, up;
         public bool cameraFacing, crossRibbon, additive, includeSelf;
         // #140: built only to publish Topology Points (LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY); never drawn.
@@ -217,7 +218,7 @@ namespace LiberaFx.Unity
             build.SetFloat(WidthScaleId, (float)draw.width);
             build.SetVector(UvId, draw.Uv);
             build.SetVector(TintId, new Vector4((float)draw.tint[0], (float)draw.tint[1], (float)draw.tint[2], (float)draw.tint[3]));
-            build.SetVector(CenterId, new Vector4((float)draw.center[0], (float)draw.center[1], (float)draw.center[2], 0));
+            build.SetVector(CenterId, new Vector4((float)draw.center[0], (float)draw.center[1], (float)draw.center[2], draw.maxLength));
             build.SetVector(NeighborsId, new Vector4((float)draw.radius, (float)draw.maxDistance, (float)draw.blendWeight, (float)draw.filterLength));
             var groups = (particleCapacity + 63) / 64;
             if (draw.Custom) BuildCustom(particles, particleCapacity, pointCapacity, time, groups);

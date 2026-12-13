@@ -200,6 +200,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {
     uint32_t trailPoints, subdivisions, maxNeighbors, metric, falloff, aggregate, passes, uvMode;
     float radius, maxDistance, blendWeight, filterLength;
     float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
+    float maxLength; /* #149 Trail: 0 off; the gpu-topology kernels read it as Center.w */
     float uv[4], center[3], up[3], tint[4];
     /* Custom Topology (LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_*) */
     uint32_t customStride, customLinkTo, customWidth, customColor, customInstructions, customRegisters, customInputCount;

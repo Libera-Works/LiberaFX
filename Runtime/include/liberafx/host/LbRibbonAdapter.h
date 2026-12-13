@@ -55,6 +55,9 @@ struct Definition {
     std::vector<LiberaRibbonPoint> points;
     std::uint32_t capacity = 0;
     double maxAge = 0;
+    // #149 history: the tail is cut to maxLength (0 off); the newest point follows the source until it is
+    // minDistance from the point before it (0 off).
+    double maxLength = 0, minDistance = 0;
     LiberaRibbonOptions options{};
     bool history = false;
     bool crossRibbon = false;
@@ -209,7 +212,8 @@ inline auto validate(const Definition& definition) -> bool
     {
         const auto& topology = definition.topology;
         return !definition.history && definition.points.empty() && definition.capacity == 0 &&
-            definition.maxAge == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_CUSTOM &&
+            definition.maxAge == 0 && definition.maxLength == 0 && definition.minDistance == 0 &&
+            definition.options.uvOrigin == 0 && topology.rule <= LIBERA_RIBBON_TOPOLOGY_CUSTOM &&
             (topology.rule == LIBERA_RIBBON_TOPOLOGY_CUSTOM) == !definition.program.empty() &&
             topology.maxParticles >= 1 && topology.maxParticles <= LIBERA_RIBBON_TOPOLOGY_MAX_PARTICLES &&
             input(definition, "width")->defaults[0] >= 0;
@@ -218,12 +222,16 @@ inline auto validate(const Definition& definition) -> bool
     {
         return definition.points.empty() && definition.capacity >= 2 && definition.capacity <= 4096 &&
             finiteFloat(definition.maxAge) && definition.maxAge > 0 && definition.inputs.size() >= 5 &&
+            std::isfinite(definition.maxLength) && definition.maxLength >= 0 && definition.maxLength <= 1e15 &&
+            std::isfinite(definition.minDistance) && definition.minDistance >= 0 && definition.minDistance <= 1e6 &&
+            definition.options.uvOrigin == 0 &&
             has("position", 3) && has("pointWidth", 1) && has("pointColor", 4) &&
             input(definition, "width")->defaults[0] >= 0 &&
             input(definition, "pointWidth")->defaults[0] >= 0;
     }
     if (definition.points.size() < 2 || definition.points.size() > 64 ||
-        definition.capacity != 0 || definition.maxAge != 0 ||
+        definition.capacity != 0 || definition.maxAge != 0 || definition.maxLength != 0 || definition.minDistance != 0 ||
+        definition.options.uvOrigin != 0 ||
         definition.inputs.size() < 2 + std::min<std::size_t>(4, definition.points.size()) ||
         input(definition, "width")->defaults[0] < 0)
     {
@@ -308,7 +316,7 @@ class HistoryScope final {
         LiberaRibbonHistory history{};
         std::vector<LiberaRibbonTimedPoint> storage;
         std::array<Input, 3> inputs;
-        double maxAge = 0;
+        LiberaRibbonHistoryLimits limits{};
         double sampleTime = 0;
         LiberaRibbonPoint sample{};
         bool sampled = false;
@@ -324,21 +332,23 @@ public:
             pair.second.sampled = false;
         }
     }
+    // emitted: the length the history has cut off its tail so far (#149 Tile (World) U origin).
     auto sample(const Definition& definition, double time, const LiberaRibbonPoint& point,
-                std::vector<LiberaRibbonPoint>& output, std::uint32_t& count) -> LiberaResult
+                std::vector<LiberaRibbonPoint>& output, std::uint32_t& count, double& emitted) -> LiberaResult
     {
         auto found = entries_.find(definition.source);
         if (found == entries_.end())
         {
             auto entry = Entry{};
             entry.storage.resize(definition.capacity);
-            entry.maxAge = definition.maxAge;
+            entry.limits = {definition.maxAge, definition.maxLength, definition.minDistance};
             entry.inputs = {*input(definition, "position"), *input(definition, "pointWidth"),
                 *input(definition, "pointColor")};
             found = entries_.emplace(definition.source, std::move(entry)).first;
         }
         auto& entry = found->second;
-        if (entry.storage.size() != definition.capacity || entry.maxAge != definition.maxAge ||
+        if (entry.storage.size() != definition.capacity || entry.limits.maxAge != definition.maxAge ||
+            entry.limits.maxLength != definition.maxLength || entry.limits.minDistance != definition.minDistance ||
             !sameInput(entry.inputs[0], *input(definition, "position")) ||
             !sameInput(entry.inputs[1], *input(definition, "pointWidth")) ||
             !sameInput(entry.inputs[2], *input(definition, "pointColor")))
@@ -358,7 +368,7 @@ public:
         else
         {
             const auto result = libera_ribbon_history_update(&entry.history, entry.storage.data(),
-                static_cast<std::uint32_t>(entry.storage.size()), time, entry.maxAge, &point);
+                static_cast<std::uint32_t>(entry.storage.size()), time, &entry.limits, &point);
             if (result != LIBERA_OK)
             {
                 return result;
@@ -367,6 +377,7 @@ public:
             entry.sampleTime = time;
             entry.sample = point;
         }
+        emitted = entry.history.emitted;
         return libera_ribbon_history_copy(&entry.history, entry.storage.data(),
             static_cast<std::uint32_t>(entry.storage.size()), output.data(),
             static_cast<std::uint32_t>(output.size()), &count);
@@ -704,6 +715,7 @@ public:
         }
         auto position = std::array<double, 4>{}, color = std::array<double, 4>{}, width = std::array<double, 4>{};
         auto count = std::uint32_t{};
+        auto emitted = 0.0;
         auto result = LiberaResult{LIBERA_OK};
         if (definition.history)
         {
@@ -723,7 +735,7 @@ public:
             auto point = LiberaRibbonPoint{static_cast<float>(position[0]), static_cast<float>(position[1]),
                 static_cast<float>(position[2]), static_cast<float>(width[0]), static_cast<float>(color[0]),
                 static_cast<float>(color[1]), static_cast<float>(color[2]), static_cast<float>(color[3])};
-            result = history.sample(definition, time, point, points_, count);
+            result = history.sample(definition, time, point, points_, count, emitted);
             if (result != LIBERA_OK)
             {
                 return result;
@@ -780,7 +792,8 @@ public:
             result = evaluateRenderGraph(definition, read, points_.data(), count, camera);
             if (result != LIBERA_OK) return result;
         }
-        const auto options = withCamera(definition.options, camera);
+        auto options = withCamera(definition.options, camera);
+        options.uvOrigin = liberafx::ribbon::uvOriginOf(options, emitted);
         return libera_ribbon_generate_ribbon_normals(points_.data(), count, normals_.empty() ? nullptr : normals_.data(),
             &options, definition.crossRibbon ? 1u : 0u, vertices_.data(),
             static_cast<std::uint32_t>(vertices_.size()), indices_.data(),

@@ -479,6 +479,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     full.minDistance = draw->minDistance;
     full.width = draw->width;
     full.sizeScale = draw->sizeScale;
+    full.maxLength = draw->maxLength;
     std::copy(draw->uv.begin(), draw->uv.end(), full.uv);
     std::copy(draw->center.begin(), draw->center.end(), full.center);
     std::copy(draw->up.begin(), draw->up.end(), full.up);

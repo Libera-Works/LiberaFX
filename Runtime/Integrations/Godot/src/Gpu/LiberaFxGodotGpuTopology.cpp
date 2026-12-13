@@ -238,7 +238,7 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         putFloats(bytes + 36, {time, draw.maxAge, draw.minDistance, draw.maxSegment, draw.tailWidth, draw.tailAlpha,
             draw.width});
         putFloats(bytes + 64, {draw.uv[0], draw.uv[1], draw.uv[2], draw.uv[3]});
-        putFloats(bytes + 80, {draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3], draw.center[0], draw.center[1], draw.center[2], 0.0f,
+        putFloats(bytes + 80, {draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3], draw.center[0], draw.center[1], draw.center[2], draw.maxLength,
             draw.radius, draw.maxDistance, draw.blendWeight, draw.filterLength});
         publishPush.fill(0);
         putWords(publishPush.ptrw(), {topology.width, topology.texels, topology.pointCapacity, topology.pointCapacity});

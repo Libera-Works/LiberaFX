@@ -1412,7 +1412,7 @@
     },
     {
       "module": "gpu-topology",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuTopology.compute",
       "bindings": [

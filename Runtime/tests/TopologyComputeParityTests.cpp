@@ -163,7 +163,40 @@ struct Case {
     float tolerance = 1e-6f;
     bool backInTime = false;
     bool sameTimeTwice = false;
+    bool worldUv = false; // #149: also compare the Tile (World) U of the generated vertices
 };
+
+// #149: both handles' ribbons under Tile (World) carry the same U (the compute path's origin comes back as the first
+// point's U, in float).
+auto sameWorldU(const std::string& where, LiberaRibbonTopologyHandle cpu, LiberaRibbonTopologyHandle gpu) -> bool
+{
+    auto options = LiberaRibbonOptions{};
+    options.upZ = 1;
+    options.uvMode = LIBERA_RIBBON_UV_TILE_WORLD;
+    options.repeatLength = 0.7f;
+    const float tint[4] = {1, 1, 1, 1};
+    auto ca = LiberaRibbonCounts{}, cb = LiberaRibbonCounts{};
+    libera_ribbon_topology_generate(cpu, &options, 0, 1, tint, nullptr, 0, nullptr, 0, &ca);
+    libera_ribbon_topology_generate(gpu, &options, 0, 1, tint, nullptr, 0, nullptr, 0, &cb);
+    if (ca.vertices != cb.vertices) { check(false, where + ": world U vertex counts differ"); return false; }
+    auto va = std::vector<LiberaSpriteVertex>(ca.vertices), vb = std::vector<LiberaSpriteVertex>(cb.vertices);
+    auto ia = std::vector<std::uint32_t>(ca.indices), ib = std::vector<std::uint32_t>(cb.indices);
+    if (ca.vertices && (libera_ribbon_topology_generate(cpu, &options, 0, 1, tint, va.data(), ca.vertices, ia.data(),
+            ca.indices, &ca) != LIBERA_OK || libera_ribbon_topology_generate(gpu, &options, 0, 1, tint, vb.data(),
+            cb.vertices, ib.data(), cb.indices, &cb) != LIBERA_OK))
+    {
+        check(false, where + ": world U generate");
+        return false;
+    }
+    for (auto i = 0u; i < ca.vertices; ++i)
+        if (std::fabs(va[i].u - vb[i].u) > 1e-3f)
+        {
+            check(false, where + ": vertex " + std::to_string(i) + " world U CPU " + std::to_string(va[i].u) + " compute " +
+                std::to_string(vb[i].u));
+            return false;
+        }
+    return true;
+}
 
 void run(const Case& c, bool reverse)
 {
@@ -196,10 +229,31 @@ void run(const Case& c, bool reverse)
             check(a == LIBERA_OK && b == LIBERA_OK, c.name + ": update result " + std::to_string(a) + "/" + std::to_string(b));
             check(fallback == LIBERA_TOPOLOGY_FALLBACK_NONE, c.name + ": unexpected fallback " + std::to_string(fallback));
             if (!same(c.name + (reverse ? " (reverse)" : ""), step, cpu, gpu, c.tolerance)) step = c.steps;
+            else if (c.worldUv && !sameWorldU(c.name + " step " + std::to_string(step), cpu, gpu)) step = c.steps;
         }
         computed = emulator.frames;
     }
     check(computed > 0, c.name + ": the kernels never ran");
+    if (c.desc.maxLength > 0 && c.desc.subdivisions == 1)
+    {
+        // #149: no strip is longer than Max Length, and the cut was reached (strips at the length).
+        const auto s = strips(cpu);
+        auto longest = 0.0;
+        for (auto strip = 0u; strip < s.stripCount; ++strip)
+        {
+            const auto end = strip + 1 < s.stripCount ? s.starts[strip + 1] : s.pointCount;
+            auto length = 0.0;
+            for (auto i = s.starts[strip] + 1; i < end; ++i)
+            {
+                const auto& a = s.points[i - 1];
+                const auto& b = s.points[i];
+                length += std::sqrt(double(a.x - b.x) * (a.x - b.x) + double(a.y - b.y) * (a.y - b.y) + double(a.z - b.z) * (a.z - b.z));
+            }
+            longest = std::max(longest, length);
+        }
+        check(longest <= c.desc.maxLength * 1.0001 && longest >= c.desc.maxLength * 0.999,
+            c.name + ": longest strip " + std::to_string(longest) + " for Max Length " + std::to_string(c.desc.maxLength));
+    }
     libera_ribbon_topology_destroy(cpu);
     libera_ribbon_topology_destroy(gpu);
 }
@@ -246,7 +300,23 @@ auto cases() -> std::vector<Case>
         d.maxAge = 0.5;
         auto back = Case{"trail back in time", d, 120, 4, 30};
         back.backInTime = true;
+        back.worldUv = true;
         out.push_back(back);
+        // #149 Max Length (interpolated tail cut) with Max Age, Min Distance and smoothing; Tile (World) U.
+        d = baseDesc(LIBERA_RIBBON_TOPOLOGY_TRAIL);
+        d.trailPoints = 24;
+        d.maxAge = 0.6;
+        d.maxLength = 0.35f;
+        auto length = Case{"trail max length", d, 120, 3, 30, 4, 1e-5f};
+        length.worldUv = true;
+        out.push_back(length);
+        d.minDistance = 0.03f;
+        d.subdivisions = 3;
+        d.tailWidth = 0.1f;
+        length = Case{"trail max length, min distance, same time twice", d, 120, 3, 30, 4, 1e-5f};
+        length.worldUv = true;
+        length.sameTimeTwice = true;
+        out.push_back(length);
     }
     {
         auto d = baseDesc(LIBERA_RIBBON_TOPOLOGY_SPATIAL);

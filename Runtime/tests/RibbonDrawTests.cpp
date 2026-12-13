@@ -1,4 +1,5 @@
 #include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LbRibbonUv.h"
 #include <array>
 #include "TestCheck.h"
 #include <cmath>
@@ -73,7 +74,7 @@ int main()
         indices.data(), 12, &counts) == LIBERA_INVALID_ARGUMENT);
     options.headU = 0.25f;
     options.tailU = 0.25f;
-    options.uvMode = 4;
+    options.uvMode = 5; // past Tile (World)
     LIBERAFX_CHECK(libera_ribbon_generate(points.data(), 4, &options, vertices.data(), 6,
         indices.data(), 12, &counts) == LIBERA_INVALID_ARGUMENT);
     options.uvMode = LIBERA_RIBBON_UV_TILE;
@@ -106,6 +107,11 @@ int main()
     LIBERAFX_CHECK(libera_ribbon_generate(points.data(), 4, &options, nullptr, 0,
         nullptr, 0, &counts) == LIBERA_OK && counts.vertices == 0);
 
+    const auto historyUpdate = [](LiberaRibbonHistory* history, LiberaRibbonTimedPoint* store, uint32_t capacity,
+        double time, double maxAge, const LiberaRibbonPoint* sample) {
+        const auto limits = LiberaRibbonHistoryLimits{maxAge, 0, 0};
+        return libera_ribbon_history_update(history, store, capacity, time, &limits, sample);
+    };
     auto state = LiberaRibbonHistory{};
     auto storage = std::array<LiberaRibbonTimedPoint, 3>{};
     auto output = std::array<LiberaRibbonPoint, 3>{};
@@ -114,30 +120,95 @@ int main()
     for (auto i = 0u; i < 4; ++i)
     {
         point.x = static_cast<float>(i);
-        LIBERAFX_CHECK(libera_ribbon_history_update(&state, storage.data(), 3, i, 10, &point) == LIBERA_OK);
+        LIBERAFX_CHECK(historyUpdate(&state, storage.data(), 3, i, 10, &point) == LIBERA_OK);
     }
     LIBERAFX_CHECK(state.count == 3 && storage[0].point.x == 1);
     point.x = 9;
-    LIBERAFX_CHECK(libera_ribbon_history_update(&state, storage.data(), 3, 3, 10, &point) == LIBERA_OK);
+    LIBERAFX_CHECK(historyUpdate(&state, storage.data(), 3, 3, 10, &point) == LIBERA_OK);
     LIBERAFX_CHECK(state.count == 3 && storage[2].point.x == 9);
     output[0].x = 123;
     LIBERAFX_CHECK(libera_ribbon_history_copy(&state, storage.data(), 3, output.data(), 2, &count)
         == LIBERA_INSUFFICIENT_WORK && count == 3 && output[0].x == 123);
-    LIBERAFX_CHECK(libera_ribbon_history_update(&state, storage.data(), 3, 4, 0.5, &point) == LIBERA_OK);
+    LIBERAFX_CHECK(historyUpdate(&state, storage.data(), 3, 4, 0.5, &point) == LIBERA_OK);
     LIBERAFX_CHECK(state.count == 1 && storage[0].time == 4);
-    LIBERAFX_CHECK(libera_ribbon_history_update(&state, storage.data(), 3, 1, 1, &point) == LIBERA_OK);
+    LIBERAFX_CHECK(historyUpdate(&state, storage.data(), 3, 1, 1, &point) == LIBERA_OK);
     LIBERAFX_CHECK(state.count == 1 && storage[0].time == 1);
     storage[0].time = std::numeric_limits<double>::quiet_NaN();
-    LIBERAFX_CHECK(libera_ribbon_history_update(&state, storage.data(), 3, 2, 1, &point)
+    LIBERAFX_CHECK(historyUpdate(&state, storage.data(), 3, 2, 1, &point)
         == LIBERA_INVALID_ARGUMENT && state.count == 1);
     storage[0].time = 1;
     auto other = LiberaRibbonHistory{};
     auto otherStorage = std::array<LiberaRibbonTimedPoint, 3>{};
-    LIBERAFX_CHECK(libera_ribbon_history_update(&other, otherStorage.data(), 3, 5, 1, &point) == LIBERA_OK);
+    LIBERAFX_CHECK(historyUpdate(&other, otherStorage.data(), 3, 5, 1, &point) == LIBERA_OK);
     libera_ribbon_history_reset(&state);
     LIBERAFX_CHECK(state.count == 0 && other.count == 1 && otherStorage[0].time == 5);
     LIBERAFX_CHECK(libera_ribbon_history_copy(&state, storage.data(), 3, output.data(), 3, &count)
         == LIBERA_OK && count == 0);
+
+    // #149 Max Length: a source moving 1 unit per update along X, cut to 2.5 units. The oldest kept point sits
+    // exactly 2.5 behind the newest (interpolated, keeping its own time and color mix), and every unit cut off adds to
+    // emitted, so the trail's first point is always emitted units from where the trail began.
+    {
+        auto trail = LiberaRibbonHistory{};
+        auto store = std::array<LiberaRibbonTimedPoint, 8>{};
+        const auto limits = LiberaRibbonHistoryLimits{100, 2.5, 0};
+        for (auto i = 0; i <= 6; ++i)
+        {
+            const auto sample = LiberaRibbonPoint{static_cast<float>(i), 0, 0, static_cast<float>(i), 1, 1, 1, 1};
+            LIBERAFX_CHECK(libera_ribbon_history_update(&trail, store.data(), 8, i, &limits, &sample) == LIBERA_OK);
+        }
+        LIBERAFX_CHECK(trail.count == 4 && std::abs(store[0].point.x - 3.5f) < 1e-6f && store[3].point.x == 6);
+        LIBERAFX_CHECK(std::abs(store[0].point.width - 3.5f) < 1e-6f && store[0].time == 3);
+        LIBERAFX_CHECK(std::abs(trail.emitted - 3.5) < 1e-9);
+        // Max Age still drops the moved point by its own time; the cut stays continuous.
+        const auto aged = LiberaRibbonHistoryLimits{2.5, 2.5, 0};
+        const auto sample = LiberaRibbonPoint{7, 0, 0, 7, 1, 1, 1, 1};
+        LIBERAFX_CHECK(libera_ribbon_history_update(&trail, store.data(), 8, 7, &aged, &sample) == LIBERA_OK);
+        LIBERAFX_CHECK(trail.count == 3 && store[0].point.x == 5 && std::abs(trail.emitted - 5) < 1e-9);
+        // Going back in time starts over.
+        LIBERAFX_CHECK(libera_ribbon_history_update(&trail, store.data(), 8, 1, &limits, &sample) == LIBERA_OK);
+        LIBERAFX_CHECK(trail.count == 1 && trail.emitted == 0 && trail.flags == 0);
+        const auto bad = LiberaRibbonHistoryLimits{1, -1, 0};
+        LIBERAFX_CHECK(libera_ribbon_history_update(&trail, store.data(), 8, 2, &bad, &sample) == LIBERA_INVALID_ARGUMENT);
+    }
+    // #149 Min Distance: the newest point follows the source until it is that far from the point before it.
+    {
+        auto trail = LiberaRibbonHistory{};
+        auto store = std::array<LiberaRibbonTimedPoint, 8>{};
+        const auto limits = LiberaRibbonHistoryLimits{100, 0, 1};
+        const float xs[] = {0, 0.4f, 0.8f, 1.2f, 1.5f, 2.3f};
+        for (auto i = 0; i < 6; ++i)
+        {
+            const auto sample = LiberaRibbonPoint{xs[i], 0, 0, 1, 1, 1, 1, 1};
+            LIBERAFX_CHECK(libera_ribbon_history_update(&trail, store.data(), 8, i, &limits, &sample) == LIBERA_OK);
+        }
+        // 0 committed; 0.4 and 0.8 followed; 1.2 committed; 1.5 followed; 2.3 committed.
+        LIBERAFX_CHECK(trail.count == 3 && store[0].point.x == 0 && store[1].point.x == 1.2f && store[2].point.x == 2.3f);
+        LIBERAFX_CHECK(trail.flags == 0);
+        const auto sample = LiberaRibbonPoint{2.5f, 0, 0, 1, 1, 1, 1, 1};
+        LIBERAFX_CHECK(libera_ribbon_history_update(&trail, store.data(), 8, 6, &limits, &sample) == LIBERA_OK);
+        LIBERAFX_CHECK(trail.count == 4 && trail.flags == LIBERA_RIBBON_HISTORY_HEAD && store[3].point.x == 2.5f);
+    }
+    // #149 Tile (World): U = (uvOrigin + distance) / repeatLength, so a strip whose first point has emitted 1.5 of a
+    // repeat 2 starts at U 0.75.
+    {
+        const LiberaRibbonPoint strip[2] = {{0, 0, 0, 1, 1, 1, 1, 1}, {1, 0, 0, 1, 1, 1, 1, 1}};
+        auto world = LiberaRibbonOptions{};
+        world.upZ = 1;
+        world.uvMode = LIBERA_RIBBON_UV_TILE_WORLD;
+        world.repeatLength = 2;
+        world.uvOrigin = liberafx::ribbon::uvOriginOf(world, 5.5); // 5.5 mod 2 = 1.5
+        LIBERAFX_CHECK(world.uvOrigin == 1.5f);
+        std::array<LiberaSpriteVertex, 4> out{};
+        std::array<uint32_t, 6> idx{};
+        auto made = LiberaRibbonCounts{};
+        LIBERAFX_CHECK(libera_ribbon_generate(strip, 2, &world, out.data(), 4, idx.data(), 6, &made) == LIBERA_OK);
+        LIBERAFX_CHECK(std::abs(out[0].u - 0.75f) < 1e-6f && std::abs(out[2].u - 1.25f) < 1e-6f);
+        uint32_t mode = 0;
+        LIBERAFX_CHECK(liberafx::ribbon::uvModeFromName("tileWorld", mode) && mode == LIBERA_RIBBON_UV_TILE_WORLD);
+        world.uvOrigin = -1;
+        LIBERAFX_CHECK(libera_ribbon_generate(strip, 2, &world, out.data(), 4, idx.data(), 6, &made) == LIBERA_INVALID_ARGUMENT);
+    }
 
     // #127: a per-point normal replaces the facing reference (side = tangent x normal): fixed up (0, 0, 1) puts the
     // sides along Y; normal (0, 1, 0) twists them onto Z. A zero normal keeps the facing.

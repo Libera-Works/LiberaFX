@@ -255,6 +255,11 @@ auto prepareTrail(LiberaRibbonTopology& topology, double time, const LiberaCpuPa
     constants.time = static_cast<float>(now);
     constants.maxAge = static_cast<float>(now - oldest);
     constants.minDistance = desc.minDistance;
+    constants.center[3] = desc.maxLength; // #149 Max Length (the Trail rule has no center)
+    // #149: U as the raw emitted length (Tile (World), repeat 1, Uv.y 1: unwrapped), so the first point of each strip
+    // carries its U origin back to the CPU, which wraps it with the draw's own repeat length.
+    constants.uvMode = LIBERA_RIBBON_UV_TILE_WORLD;
+    constants.uv[0] = constants.uv[1] = 1.0f;
     constants.reset = state.historyValid ? 0u : 1u;
     state.dispatches.clear();
     dispatch(state, LIBERA_TOPOLOGY_KERNEL_TRAIL, LIBERA_RIBBON_TOPOLOGY_TRAIL);
@@ -268,6 +273,7 @@ auto prepareTrail(LiberaRibbonTopology& topology, double time, const LiberaCpuPa
 struct Strip final {
     std::uint64_t key[2]{};
     std::vector<LiberaRibbonPoint> points;
+    double origin = 0;
 };
 
 auto wordAt(const float* row, int lane) -> std::uint32_t { return bitsOf(row[lane]); }
@@ -358,6 +364,12 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_complete(LiberaR
             const auto first = wordAt(row + 8, 2), last = wordAt(row + 8, 3);
             if (first != index || last < first || last >= used) return LIBERA_INVALID_ARGUMENT;
             auto strip = Strip{};
+            // #149: a trail strip's first U is its emitted length (see prepareTrail).
+            if (rule == LIBERA_RIBBON_TOPOLOGY_TRAIL)
+            {
+                if (!std::isfinite(row[8]) || row[8] < 0) return LIBERA_INVALID_ARGUMENT;
+                strip.origin = row[8];
+            }
             for (auto point = first; point <= last; ++point)
             {
                 const auto* p = readback->points + static_cast<std::size_t>(point) * 12u;
@@ -378,7 +390,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_topology_compute_complete(LiberaR
         std::sort(strips.begin(), strips.end(), [](const Strip& a, const Strip& b) {
             return a.key[0] != b.key[0] ? a.key[0] < b.key[0] : a.key[1] < b.key[1];
         });
-        for (const auto& strip : strips) liberafx::ribbon_topology::addStyledStrip(*topology, strip.points);
+        for (const auto& strip : strips) liberafx::ribbon_topology::addStyledStrip(*topology, strip.points, strip.origin);
         if (rule == LIBERA_RIBBON_TOPOLOGY_TRAIL) state.historyValid = true;
         return LIBERA_OK;
     }

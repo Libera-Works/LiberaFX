@@ -75,6 +75,7 @@ auto topology(Reader& reader, const json::Value& plane, const std::string& path,
     real("blendWeight", desc.blendWeight, false);
     count("includeSelf", desc.includeSelf, false);
     real("filterLength", desc.filterLength, false);
+    real("maxLength", desc.maxLength, false); // #149 Trail
     if (!ok) return reader.fail(where, "bad topology settings");
     out.program.clear();
     const auto program = value["program"].string();
@@ -143,6 +144,10 @@ auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Dr
     if (!reader.whole(plane["capacity"], 0, 0xFFFFFFFF, capacity) || !reader.finite(plane["maxAge"], definition.maxAge))
         return reader.fail(where, "bad capacity or maxAge");
     definition.capacity = static_cast<std::uint32_t>(capacity);
+    // #149 history limits (optional, 0 off).
+    if ((plane.has("maxLength") && !reader.finite(plane["maxLength"], definition.maxLength)) ||
+        (plane.has("minDistance") && !reader.finite(plane["minDistance"], definition.minDistance)))
+        return reader.fail(where, "bad maxLength or minDistance");
     const auto facing = plane["facing"].string();
     if (facing != "camera" && facing != "fixedUp") return reader.fail(where, "facing must be camera or fixedUp");
     auto& options = definition.options;

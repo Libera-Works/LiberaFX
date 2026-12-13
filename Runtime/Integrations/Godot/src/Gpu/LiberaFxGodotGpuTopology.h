@@ -42,6 +42,7 @@ struct GpuTopologyDraw {
     std::uint32_t subdivisions = 1;
     float maxAge = 0, maxSegment = 0, tailWidth = 0, tailAlpha = 0, minDistance = 0;
     float width = 1, sizeScale = 1;
+    float maxLength = 0; // #149 Trail Max Length (the kernels' Center.w)
     // #89: LIBERA_RIBBON_UV_* and the shader's Uv constant (GpuShared/GpuRibbonUv.lsl).
     std::uint32_t uvMode = 0;
     std::array<float, 4> uv{};

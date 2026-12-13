@@ -278,6 +278,7 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() float TailWidth = 1;
     UPROPERTY() float TailAlpha = 1;
     UPROPERTY() float MinDistance = 0;
+    UPROPERTY() float MaxLength = 0; // #149 Trail Max Length (the kernels' Center.w)
     UPROPERTY() uint32 Subdivisions = 1;
     UPROPERTY() FVector3f Center = FVector3f::ZeroVector;
     UPROPERTY() float Width = 1;

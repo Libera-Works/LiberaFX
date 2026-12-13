@@ -75,9 +75,10 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
         !real("maxSegment", 0, 1e15, draw.maxSegment) || !real("tailWidth", 0, 1e6, draw.tailWidth) ||
         !real("tailAlpha", 0, 1, draw.tailAlpha) || !real("minDistance", 0, 1e6, draw.minDistance) ||
         !real("width", 0, 1e6, draw.width) || !real("sizeScale", 1e-6, 10000, draw.sizeScale) ||
+        (entry.has("maxLength") && !real("maxLength", 0, 1e15, draw.maxLength)) ||
         !vector("center", draw.center.data(), 3) || !vector("tint", draw.tint.data(), 4) || !vector("up", draw.up.data(), 3) ||
         !flag("cameraFacing", draw.cameraFacing) || !flag("crossRibbon", draw.crossRibbon) || !flag("additive", draw.additive) ||
-        !whole("uvMode", 3, draw.uvMode) || !vector("uvParams", draw.uv.data(), 4) || !ribbon::validGpuUv(draw.uvMode, draw.uv.data()))
+        !whole("uvMode", 4, draw.uvMode) || !vector("uvParams", draw.uv.data(), 4) || !ribbon::validGpuUv(draw.uvMode, draw.uv.data()))
         return reader.fail(where, "invalid ribbon settings");
     if (entry.has("publishOnly") && !flag("publishOnly", draw.publishOnly)) return reader.fail(where + ".publishOnly", "expected a boolean");
     draw.texture = std::string(entry["texture"].string());
@@ -95,6 +96,8 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
     {
         return reader.fail(where + ".trailPoints", "only a trail has trail points");
     }
+    if (draw.rule != TopologyRule::Trail && draw.maxLength != 0)
+        return reader.fail(where + ".maxLength", "only a trail has a max length");
     if (capacity < 1 || capacity > kLbMaxTopologyCapacity) return reader.fail(where, "topology draws need a capacity of 1..65536");
     if ((draw.rule == TopologyRule::Custom) != entry.has("custom"))
         return reader.fail(where, "a Custom Topology (and only it) carries its compiled rule graph");

@@ -45,12 +45,16 @@ struct LiberaRibbonTopology final {
         LiberaRibbonTimedPoint head{};              // the particle now, until it moves minDistance
         bool hasHead = false;
         bool alive = false;
+        double emitted = 0;                         // #149: length cut off the tail so far (Tile (World) U origin)
+        LiberaRibbonPoint dropped{};                // #149: the last committed point Max Age dropped from an emptied
+        bool hasDropped = false;                    // trail: the next commit's emitted length runs on from it
     };
     std::map<std::uint64_t, Trail> trails; // ordered: strips come out in a stable order
     double lastTime = 0;
     bool started = false;
     std::vector<LiberaRibbonPoint> points;  // all strips of the last update
     std::vector<std::uint32_t> starts;     // strip i is points[starts[i] .. starts[i + 1])
+    std::vector<double> origins;            // #149: strip i's Tile (World) U origin (addStrip keeps it with starts)
     std::vector<LiberaRibbonPoint> scaled;  // generate scratch
     std::shared_ptr<liberafx::ribbon_custom::Rule> custom; // custom rule: the compiled rule graph
     LiberaRibbonTopologyCompute compute;
@@ -59,7 +63,8 @@ struct LiberaRibbonTopology final {
 namespace liberafx::ribbon_topology {
 
 // Adds one strip as every rule does: the Filter splits it, then Subdivisions and the tail taper apply per run.
-void addStyledStrip(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input);
+// origin is the length already cut off the strip's first point (#149 Tile (World); 0 for strips that never shorten).
+void addStyledStrip(LiberaRibbonTopology& topology, const std::vector<LiberaRibbonPoint>& input, double origin = 0);
 // The checks libera_ribbon_topology_update makes on its particles (finite values, unique ids, the count).
 auto validateParticles(const LiberaRibbonTopology& topology, const LiberaCpuParticleSnapshot* particles,
     std::uint32_t count) -> LiberaResult;

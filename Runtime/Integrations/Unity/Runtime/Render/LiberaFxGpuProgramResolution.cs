@@ -239,7 +239,7 @@ namespace LiberaFx.Unity
                 metric = info.metric, falloff = info.falloff, aggregate = info.aggregate, passes = info.passes, uvMode = info.uvMode,
                 radius = info.radius, maxDistance = info.maxDistance, blendWeight = info.blendWeight, filterLength = info.filterLength,
                 maxAge = info.maxAge, maxSegment = info.maxSegment, tailWidth = info.tailWidth, tailAlpha = info.tailAlpha,
-                minDistance = info.minDistance, width = info.width, sizeScale = info.sizeScale,
+                minDistance = info.minDistance, width = info.width, sizeScale = info.sizeScale, maxLength = info.maxLength,
                 uvParams = new[] { info.uv[0], info.uv[1], info.uv[2], info.uv[3] },
                 center = new[] { info.center[0], info.center[1], info.center[2] },
                 up = new[] { info.up[0], info.up[1], info.up[2] },

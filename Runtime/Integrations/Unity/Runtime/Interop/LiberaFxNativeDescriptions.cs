@@ -91,6 +91,7 @@ namespace LiberaFx.Unity
         public uint trailPoints, subdivisions, maxNeighbors, metric, falloff, aggregate, passes, uvMode;
         public float radius, maxDistance, blendWeight, filterLength;
         public float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
+        public float maxLength; // #149 Trail: the kernels' Center.w
         public fixed float uv[4], center[3], up[3], tint[4];
         public uint customStride, customLinkTo, customWidth, customColor, customInstructions, customRegisters, customInputCount;
         public uint renderInstructions, renderRegisters;

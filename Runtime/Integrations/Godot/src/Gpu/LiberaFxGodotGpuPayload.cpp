@@ -92,6 +92,7 @@ auto topologyDraw(const payload::TopologyDraw& in, const Textures& textures, con
     out.tailWidth = in.tailWidth;
     out.tailAlpha = in.tailAlpha;
     out.minDistance = in.minDistance;
+    out.maxLength = in.maxLength;
     out.width = in.width;
     out.sizeScale = in.sizeScale;
     out.uvMode = in.uvMode;

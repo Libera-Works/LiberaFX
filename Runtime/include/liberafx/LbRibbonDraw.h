@@ -25,7 +25,10 @@ typedef struct LiberaRibbonPoint {
    1 Tile (distance / repeatLength), 2 3-Slice Length (head and tail of
    headLength / tailLength world units), 3 3-Slice Ratio (head and tail of
    headRatio / tailRatio of the length). 3-Slice maps the head to U 0..headU,
-   the tail to 1 - tailU..1 and stretches the body between them. */
+   the tail to 1 - tailU..1 and stretches the body between them. 4 Tile (World)
+   (#149): (uvOrigin + distance) / repeatLength, where uvOrigin is the length the
+   source has already trimmed off the strip's first point, so the texture stays
+   pinned where it was laid down instead of sliding as old points drop. */
 typedef struct LiberaRibbonOptions {
     /* 0: fixed up; 1: toward the camera position (camera = position); 2: along a camera direction (camera = the
        unit direction toward the viewer, -Forward: what 1 becomes under an orthographic camera, #124) */
@@ -37,6 +40,9 @@ typedef struct LiberaRibbonOptions {
     float headLength, tailLength;  /* 3-Slice Length: >= 0 */
     float headRatio, tailRatio;    /* 3-Slice Ratio: 0..1, sum <= 1 */
     float headU, tailU;            /* 3-Slice: 0..1, sum <= 1 */
+    /* Tile (World): finite >= 0, the distance already trimmed off the strip's first point (callers keep it in
+       [0, repeatLength)); the ribbon sources set it per strip, a description leaves it 0. Other modes ignore it. */
+    float uvOrigin;
 } LiberaRibbonOptions;
 
 typedef struct LiberaRibbonCounts {
@@ -52,14 +58,24 @@ typedef struct LiberaRibbonTimedPoint {
    The caller owns both state and the storage passed to every update/copy. */
 typedef struct LiberaRibbonHistory {
     uint32_t count;
-    uint32_t reserved;
+    uint32_t flags;   /* LIBERA_RIBBON_HISTORY_HEAD: the newest point follows the source (Min Distance) */
     double lastTime;
+    double emitted;   /* #149: the length trimmed off the tail since the history began (Tile (World) U origin) */
 } LiberaRibbonHistory;
+
+/* #149: how long a history trail is. A point is dropped by whichever limit it meets first. */
+typedef struct LiberaRibbonHistoryLimits {
+    double maxAge;      /* finite > 0 seconds */
+    double maxLength;   /* finite >= 0 world units, 0 off: the tail is cut (interpolated) to this length */
+    double minDistance; /* finite >= 0, 0 off: the newest point follows the source until it is this far from the
+                           point before it, then stays and a new one follows */
+} LiberaRibbonHistoryLimits;
 #pragma pack(pop)
 
 enum { LIBERA_RIBBON_MAX_POINTS = 4096 };
 enum { LIBERA_RIBBON_UV_STRETCH = 0, LIBERA_RIBBON_UV_TILE = 1, LIBERA_RIBBON_UV_THREE_SLICE_LENGTH = 2,
-    LIBERA_RIBBON_UV_THREE_SLICE_RATIO = 3 };
+    LIBERA_RIBBON_UV_THREE_SLICE_RATIO = 3, LIBERA_RIBBON_UV_TILE_WORLD = 4 };
+enum { LIBERA_RIBBON_HISTORY_HEAD = 1 };
 
 /* Duplicate consecutive positions are collapsed. Fewer than two distinct
    positions is a successful empty draw. Counts are returned on insufficient
@@ -95,12 +111,16 @@ LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_tangents(
 LIBERA_RIBBON_API void LIBERA_INTEROP_CALL libera_ribbon_history_reset(
     LiberaRibbonHistory* history);
 
-/* maxAge is finite and > 0 seconds. Times are finite seconds. Older than
-   maxAge is removed, full storage drops oldest, equal time replaces newest,
-   backward time resets then inserts. Storage is contiguous oldest first. */
+/* Times are finite seconds. Older than limits->maxAge is removed, full storage
+   drops oldest, equal time replaces newest, backward time resets then inserts.
+   With minDistance the newest point follows the source until it is that far
+   from the point before it. With maxLength the oldest points are dropped and the
+   oldest kept one moves along its segment (position, width and color
+   interpolated; it keeps its time) so the strip is exactly maxLength long and its tail never pops.
+   Every length dropped adds to history->emitted. Storage is contiguous oldest first. */
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_update(
     LiberaRibbonHistory* history, LiberaRibbonTimedPoint* storage,
-    uint32_t capacity, double time, double maxAge, const LiberaRibbonPoint* point);
+    uint32_t capacity, double time, const LiberaRibbonHistoryLimits* limits, const LiberaRibbonPoint* point);
 
 LIBERA_RIBBON_API LiberaResult LIBERA_INTEROP_CALL libera_ribbon_history_copy(
     const LiberaRibbonHistory* history, const LiberaRibbonTimedPoint* storage,
@@ -166,6 +186,7 @@ typedef struct LiberaRibbonTopologyDesc {
     float blendWeight;      /* propagation: 0..1 */
     uint32_t includeSelf;   /* propagation: 0 or 1 */
     float filterLength;     /* every rule: finite >= 0, 0 off */
+    float maxLength;        /* trail: 0..1e15 world units, 0 off (#149, the tail is cut to it); others: 0 */
 } LiberaRibbonTopologyDesc;
 #pragma pack(pop)
 enum { LIBERA_RIBBON_TOPOLOGY_CHAIN = 0, LIBERA_RIBBON_TOPOLOGY_TRAIL = 1, LIBERA_RIBBON_TOPOLOGY_RADIAL = 2,

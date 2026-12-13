@@ -74,7 +74,8 @@ auto RibbonRenderer::create(godot::Node3D& scope,
         instance->material_->set_shading_mode(godot::BaseMaterial3D::SHADING_MODE_UNSHADED);
         instance->material_->set_transparency(godot::BaseMaterial3D::TRANSPARENCY_ALPHA);
         instance->material_->set_flag(godot::BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
-        instance->material_->set_flag(godot::BaseMaterial3D::FLAG_USE_TEXTURE_REPEAT, definition.options.uvMode == LIBERA_RIBBON_UV_TILE);
+        instance->material_->set_flag(godot::BaseMaterial3D::FLAG_USE_TEXTURE_REPEAT, definition.options.uvMode == LIBERA_RIBBON_UV_TILE ||
+            definition.options.uvMode == LIBERA_RIBBON_UV_TILE_WORLD);
         instance->material_->set_cull_mode(godot::BaseMaterial3D::CULL_DISABLED);
     }
     // Particle and Field topologies produce a varying strip count: start small, grow in update().

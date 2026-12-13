@@ -147,6 +147,65 @@ LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
     return result;
 }
 
+// #149 Tile (World): a trail point's emitted length (History width row .y) after adding step. Wrapped into
+// [0, repeat length) when the strip's U uses it (Tile (World), Uv.y 0); Uv.y != 0 keeps the raw length (the compute
+// readback, which recovers the origin from the first point's U).
+float LiberaTopologyEmitted(float emitted, float step)
+{
+    float result = emitted + step;
+    float4 uv = LIBERA_CONST(Uv);
+    if (LIBERA_CONST(UvMode) == 4u && uv.y == 0.0 && uv.x > 0.0) result -= floor(result / uv.x) * uv.x;
+    return result;
+}
+
+// #149 Max Length (Center.w; the Trail rule has no center): the GPU twin of liberafx::ribbon_trail::cutToLength
+// (Runtime/Core/LbRibbonTrail.h). Whole segments past the length drop from the tail; the oldest kept point then moves
+// along its segment (position, width, color; it keeps its time) so the trail is exactly that long.
+uint4 LiberaTopologyCutToLength(uint slot, uint4 meta, LiberaTopologyParticle p)
+{
+    float maxLength = LIBERA_CONST(Center).w;
+    uint points = LIBERA_CONST(TrailPoints);
+    uint chain = meta.y + ((meta.w & 1u) != 0u ? 1u : 0u);
+    if (!(maxLength > 0.0) || meta.y == 0u || chain < 2u) return meta;
+    float total = 0.0;
+    float3 previous = LIBERA_LOAD(History, LiberaTopologyHistoryIndex(slot, meta, 0u)).xyz;
+    LIBERA_LOOP for (uint j = 1u; j < chain; ++j)
+    {
+        float3 next = j < meta.y ? LIBERA_LOAD(History, LiberaTopologyHistoryIndex(slot, meta, j)).xyz : p.positionAge.xyz;
+        total += distance(previous, next);
+        previous = next;
+    }
+    float excess = total - maxLength;
+    if (!(excess > 0.0)) return meta;
+    LIBERA_LOOP for (uint guard = 0u; guard < points && meta.y > 0u; ++guard)
+    {
+        uint index = LiberaTopologyHistoryIndex(slot, meta, 0u);
+        bool committed = meta.y > 1u;
+        bool head = (meta.w & 1u) != 0u;
+        if (!committed && !head) break;
+        float4 a = LIBERA_LOAD(History, index);
+        uint nextIndex = LiberaTopologyHistoryIndex(slot, meta, 1u);
+        float3 b = committed ? LIBERA_LOAD(History, nextIndex).xyz : p.positionAge.xyz;
+        float segment = distance(a.xyz, b);
+        if (segment <= excess && committed)
+        {
+            excess -= segment;
+            meta.x = (meta.x + 1u) % points;
+            meta.y -= 1u;
+            continue;
+        }
+        float t = segment > 0.0 ? min(1.0, excess / segment) : 0.0;
+        float4 color = committed ? LIBERA_LOAD(History, nextIndex + 1u) : p.color;
+        float width = committed ? LIBERA_LOAD(History, nextIndex + 2u).x : p.sizeRotation.x;
+        float4 row = LIBERA_LOAD(History, index + 2u);
+        LIBERA_STORE(History, index, float4(lerp(a.xyz, b, t), a.w));
+        LIBERA_STORE(History, index + 1u, lerp(LIBERA_LOAD(History, index + 1u), color, t));
+        LIBERA_STORE(History, index + 2u, float4(lerp(row.x, width, t), LiberaTopologyEmitted(row.y, t * segment), 0.0, 0.0));
+        break;
+    }
+    return meta;
+}
+
 // Trail: committed points oldest first, then the head (the particle now) when flagged.
 // Radial: the center, then the particle. Chain: walks `j` links from `slot`.
 LiberaTopologyPoint LiberaTopologyStripPoint(uint slot, uint4 meta, uint j)
@@ -352,19 +411,24 @@ void TrailMain(uint3 id)
         return;
     }
     float4 positionTime = float4(p.positionAge.xyz, LIBERA_CONST(Time));
-    meta.w = 2u;
+    meta.w = (meta.w & 4u) | 2u; // 4: this trail has committed a point (its ring keeps the last one)
     bool commit = true;
+    bool replaced = false;
+    float replacedEmitted = 0.0;
     if (meta.y > 0u)
     {
-        float4 last = LIBERA_LOAD(History, LiberaTopologyHistoryIndex(slot, meta, meta.y - 1u));
+        uint lastIndex = LiberaTopologyHistoryIndex(slot, meta, meta.y - 1u);
+        float4 last = LIBERA_LOAD(History, lastIndex);
         if (last.w == LIBERA_CONST(Time))
         {
             meta.y -= 1u; // the same time again replaces the last point
+            replaced = true;
+            replacedEmitted = LIBERA_LOAD(History, lastIndex + 2u).y;
         }
         else if (LIBERA_CONST(MinDistance) > 0.0 && distance(last.xyz, positionTime.xyz) < LIBERA_CONST(MinDistance))
         {
             commit = false; // the head follows the particle until it is MinDistance away
-            meta.w = 3u;
+            meta.w |= 1u;
         }
     }
     if (commit)
@@ -374,12 +438,23 @@ void TrailMain(uint3 id)
             meta.x = (meta.x + 1u) % points;
             meta.y -= 1u;
         }
+        // #149: the emitted length runs on from the last committed point, even one Max Age already dropped (a new
+        // trail starts at 0).
+        float emitted = replacedEmitted; // a replaced oldest point keeps its own
+        if (meta.y > 0u || (!replaced && (meta.w & 4u) != 0u))
+        {
+            uint before = LiberaTopologyHistoryIndex(slot, meta, meta.y > 0u ? meta.y - 1u : points - 1u);
+            emitted = LiberaTopologyEmitted(LIBERA_LOAD(History, before + 2u).y,
+                distance(LIBERA_LOAD(History, before).xyz, positionTime.xyz));
+        }
         uint index = LiberaTopologyHistoryIndex(slot, meta, meta.y);
         LIBERA_STORE(History, index, positionTime);
         LIBERA_STORE(History, index + 1u, p.color);
-        LIBERA_STORE(History, index + 2u, float4(p.sizeRotation.x, 0.0, 0.0, 0.0));
+        LIBERA_STORE(History, index + 2u, float4(p.sizeRotation.x, emitted, 0.0, 0.0));
         meta.y += 1u;
+        meta.w |= 4u;
     }
+    meta = LiberaTopologyCutToLength(slot, meta, p);
     LIBERA_STORE(Meta, slot, meta);
 }
 
@@ -440,6 +515,8 @@ void BuildMain(uint3 id)
     uint segments = LIBERA_ATOMIC_ADD(Counters, 1u, count - 1u);
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
+    // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
+    float origin = rule == 1u && LIBERA_CONST(UvMode) == 4u ? LIBERA_LOAD(History, LiberaTopologyHistoryIndex(slot, meta, 0u) + 2u).y : 0.0;
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     float cut = LIBERA_CONST(Neighbors).w;
@@ -462,7 +539,7 @@ void BuildMain(uint3 id)
                 LIBERA_STORE(Segments, segments + k - 1u, cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u);
         }
         float along = total > 0.0 ? (total - travelled) / total : 1.0 - float(k) / float(count - 1u);
-        float u = LiberaRibbonU(LIBERA_CONST(UvMode), LIBERA_CONST(Uv), travelled, total, float(k) / float(count - 1u));
+        float u = LiberaRibbonU(LIBERA_CONST(UvMode), LIBERA_CONST(Uv), origin + travelled, total, float(k) / float(count - 1u));
         if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).

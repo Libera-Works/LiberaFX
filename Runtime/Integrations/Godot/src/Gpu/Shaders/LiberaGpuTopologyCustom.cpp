@@ -577,7 +577,9 @@ R"LFX(            else if (op == 4u) r = x - y;
 // Runtime/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
-// mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio).
+// mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
+// 4 Tile (World) (#149): like Tile; the caller adds the strip's U origin (the length
+// already trimmed off its first point, wrapped into [0, repeat length)) to d.
 // uv packs the mode's settings: Tile (repeat length, 0, 0, 0); 3-Slice (head, tail,
 // head U, tail U) where head and tail are world lengths (Length) or fractions of
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
@@ -585,7 +587,7 @@ R"LFX(            else if (op == 4u) r = x - y;
 // together shrink proportionally. fallback is the U of a zero-length strip.
 float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
-    if (mode == 1u) return d / max(uv.x, 0.000001);
+    if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
@@ -766,7 +768,8 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(p.positionAge.xyz, width);
-    _Points[index * 3u + 1u]=color * pc.Tint;
+)LFX"
+R"LFX(    _Points[index * 3u + 1u]=color * pc.Tint;
     _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
 }
 
@@ -774,8 +777,7 @@ void BuildMain(uvec3 id)
 {
     uint i = id.x;
     uint capacity = pc.Capacity;
-)LFX"
-R"LFX(    if (i >= capacity || !LiberaCustomAlive(i)) return;
+    if (i >= capacity || !LiberaCustomAlive(i)) return;
     int target = LiberaCustomLink(i);
     if (target < 0) return;
     uint other = _Ranks[capacity + uint(target)];
@@ -1379,7 +1381,9 @@ R"LFX(            else if (op == 4u) r = x - y;
 // Runtime/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
-// mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio).
+// mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
+// 4 Tile (World) (#149): like Tile; the caller adds the strip's U origin (the length
+// already trimmed off its first point, wrapped into [0, repeat length)) to d.
 // uv packs the mode's settings: Tile (repeat length, 0, 0, 0); 3-Slice (head, tail,
 // head U, tail U) where head and tail are world lengths (Length) or fractions of
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
@@ -1387,7 +1391,7 @@ R"LFX(            else if (op == 4u) r = x - y;
 // together shrink proportionally. fallback is the U of a zero-length strip.
 float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
-    if (mode == 1u) return d / max(uv.x, 0.000001);
+    if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
@@ -1568,7 +1572,8 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(p.positionAge.xyz, width);
-    _Points[index * 3u + 1u]=color * pc.Tint;
+)LFX"
+R"LFX(    _Points[index * 3u + 1u]=color * pc.Tint;
     _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
 }
 
@@ -1576,8 +1581,7 @@ void BuildMain(uvec3 id)
 {
     uint i = id.x;
     uint capacity = pc.Capacity;
-)LFX"
-R"LFX(    if (i >= capacity || !LiberaCustomAlive(i)) return;
+    if (i >= capacity || !LiberaCustomAlive(i)) return;
     int target = LiberaCustomLink(i);
     if (target < 0) return;
     uint other = _Ranks[capacity + uint(target)];
@@ -2181,7 +2185,9 @@ R"LFX(            else if (op == 4u) r = x - y;
 // Runtime/include/liberafx/LbRibbonUv.h. Keep both in step. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 //
-// mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio).
+// mode is LIBERA_RIBBON_UV_*: 0 Stretch, 1 Tile, 2 3-Slice (Length), 3 3-Slice (Ratio),
+// 4 Tile (World) (#149): like Tile; the caller adds the strip's U origin (the length
+// already trimmed off its first point, wrapped into [0, repeat length)) to d.
 // uv packs the mode's settings: Tile (repeat length, 0, 0, 0); 3-Slice (head, tail,
 // head U, tail U) where head and tail are world lengths (Length) or fractions of
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
@@ -2189,7 +2195,7 @@ R"LFX(            else if (op == 4u) r = x - y;
 // together shrink proportionally. fallback is the U of a zero-length strip.
 float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
-    if (mode == 1u) return d / max(uv.x, 0.000001);
+    if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
@@ -2370,7 +2376,8 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
     if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
     _Points[index * 3u]=vec4(p.positionAge.xyz, width);
-    _Points[index * 3u + 1u]=color * pc.Tint;
+)LFX"
+R"LFX(    _Points[index * 3u + 1u]=color * pc.Tint;
     _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
 }
 
@@ -2378,8 +2385,7 @@ void BuildMain(uvec3 id)
 {
     uint i = id.x;
     uint capacity = pc.Capacity;
-)LFX"
-R"LFX(    if (i >= capacity || !LiberaCustomAlive(i)) return;
+    if (i >= capacity || !LiberaCustomAlive(i)) return;
     int target = LiberaCustomLink(i);
     if (target < 0) return;
     uint other = _Ranks[capacity + uint(target)];

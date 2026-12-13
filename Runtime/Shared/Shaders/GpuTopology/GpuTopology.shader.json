@@ -4,15 +4,18 @@
   // buffer; GpuTopologyDraw draws them with one indirect draw. The CPU reads nothing.
   "schemaVersion": 1,
   "id": "gpu-topology",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpuTopology",
   "source": "GpuTopology.lsl",
   "imports": [ "../GpuShared/GpuRibbonUv.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "buffer", "type": "LiberaTopologyParticle" },
-    // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, width).
+    // Trail history: per slot TrailPoints entries of 3 float4 (position + time, color, (width, emitted, 0, 0)).
+    // emitted (#149): the trail's length up to this point since it began (Tile (World) U origin; wrapped into
+    // [0, repeat length) when UvMode is 4 and Uv.y is 0).
     { "name": "History", "kind": "rwBuffer", "type": "float4" },
-    // Per slot: x ring start, y committed count, z particle seed, w flags (1 head, 2 alive).
+    // Per slot: x ring start, y committed count, z particle seed, w flags (1 head, 2 alive, 4 has committed: the
+    // ring slot before x still holds the last point Max Age dropped).
     { "name": "Meta", "kind": "rwBuffer", "type": "uint4" },
     // Per point 3 float4: position + width, color, (u, packed Normal, first, last of its strip as bits). The packed
     // Normal (#128) is 0 here; GpuTopologyRender writes a ribbon Render Graph's Normal (GpuTopologyStrip.lsl). With
@@ -35,7 +38,7 @@
     { "name": "SegmentCapacity", "type": "uint" },
     { "name": "Subdivisions", "type": "uint" },
     { "name": "Planes", "type": "uint" },
-    // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio); Uv its settings
+    // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio, 4 tile world #149); Uv its settings
     // (GpuShared/GpuRibbonUv.lsl). One float4 so the block stays at Godot's 128-byte push constant limit.
     { "name": "UvMode", "type": "uint" },
     { "name": "Reset", "type": "uint" },
@@ -48,6 +51,7 @@
     { "name": "WidthScale", "type": "float" },
     { "name": "Uv", "type": "float4" },
     { "name": "Tint", "type": "float4" },
+    // Radial: xyz the center. Trail: w Max Length (#149, 0 off).
     { "name": "Center", "type": "float4" },
     // Neighbour rules: radius, Shortest Path reach, Propagation blend; every rule: the Filter length.
     { "name": "Neighbors", "type": "float4" }

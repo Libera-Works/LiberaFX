@@ -64,6 +64,10 @@ inline float4 clamp(float4 v, float4 lo, float4 hi) { return min(max(v, lo), hi)
 template <class A, class B, class C, class = std::enable_if_t<std::is_arithmetic_v<A>>>
 inline float lerp(A a, B b, C t) { return float(a) + (float(b) - float(a)) * float(t); }
 inline float4 lerp(float4 a, float4 b, float t) { return a + (b - a) * t; }
+inline float3 lerp(float3 a, float3 b, float t)
+{
+    return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t};
+}
 inline float asfloat(uint v) { float f; std::memcpy(&f, &v, sizeof f); return f; }
 inline float4 asfloat(uint4 v) { return {asfloat(v.x), asfloat(v.y), asfloat(v.z), asfloat(v.w)}; }
 inline uint asuint(float v) { uint u; std::memcpy(&u, &v, sizeof u); return u; }

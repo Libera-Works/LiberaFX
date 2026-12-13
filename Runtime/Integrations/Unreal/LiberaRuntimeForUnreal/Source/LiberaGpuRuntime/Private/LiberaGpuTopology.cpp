@@ -115,7 +115,7 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         parameters->LiberaGpuTopologyWidthScale = draw.Width;
         parameters->LiberaGpuTopologyUv = draw.Uv;
         parameters->LiberaGpuTopologyTint = FVector4f(draw.Tint.R, draw.Tint.G, draw.Tint.B, draw.Tint.A);
-        parameters->LiberaGpuTopologyCenter = FVector4f(draw.Center.X, draw.Center.Y, draw.Center.Z, 0);
+        parameters->LiberaGpuTopologyCenter = FVector4f(draw.Center.X, draw.Center.Y, draw.Center.Z, draw.MaxLength);
         parameters->LiberaGpuTopologyNeighbors = FVector4f(draw.Radius, draw.MaxDistance, draw.BlendWeight, draw.FilterLength);
     };
     auto shaderMap = GetGlobalShaderMap(GMaxRHIFeatureLevel);
