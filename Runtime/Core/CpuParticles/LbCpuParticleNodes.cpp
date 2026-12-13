@@ -459,7 +459,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         {
             return Result::InvalidArgument;
         }
-        const auto path = system.pathIndex.query(particle, particleData.id[particle]);
+        const auto path = system.pathIndex->query(particle, particleData.id[particle]);
         const double values[9] = {path.found ? 1.0 : 0.0, path.index, path.count, path.normalized,
             path.distance, path.length, path.previousId, path.nextId, path.segmentId};
         call.outputs[0] = values[selector];
@@ -529,7 +529,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         const double position[3] = {particleData.position[0][particle], particleData.position[1][particle],
             particleData.position[2][particle]};
         auto neighbors = NeighborResult{};
-        const auto status = system.neighborIndex.query(position, call.inputs[0], call.inputs[4],
+        const auto status = system.neighborIndex->query(position, call.inputs[0], call.inputs[4],
             particleData.id[particle], neighbors);
         if (status != Result::Ok)
         {
@@ -706,8 +706,8 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         {
             return Result::Ok;
         }
-        const auto entry = system.readSnapshot.idToSlot.find(static_cast<std::uint64_t>(rawId));
-        if (entry != system.readSnapshot.idToSlot.end())
+        const auto entry = system.readSnapshot->idToSlot.find(static_cast<std::uint64_t>(rawId));
+        if (entry != system.readSnapshot->idToSlot.end())
         {
             call.outputs[0] = 1.0;
         }
@@ -729,8 +729,8 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         {
             return Result::Ok;
         }
-        const auto found = system.readSnapshot.idToSlot.find(static_cast<std::uint64_t>(rawId));
-        if (found == system.readSnapshot.idToSlot.end())
+        const auto found = system.readSnapshot->idToSlot.find(static_cast<std::uint64_t>(rawId));
+        if (found == system.readSnapshot->idToSlot.end())
         {
             return Result::Ok;
         }
@@ -738,16 +738,16 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         switch (attrKind)
         {
         case 0: call.outputs[0] = 1.0; break;
-        case 1: for (auto lane = 0u; lane < 3; ++lane) { call.outputs[lane] = system.readSnapshot.position[lane][targetSlot]; } break;
-        case 2: for (auto lane = 0u; lane < 3; ++lane) { call.outputs[lane] = system.readSnapshot.velocity[lane][targetSlot]; } break;
-        case 3: for (auto lane = 0u; lane < 4; ++lane) { call.outputs[lane] = system.readSnapshot.color[lane][targetSlot]; } break;
-        case 4: for (auto lane = 0u; lane < 2; ++lane) { call.outputs[lane] = system.readSnapshot.size[lane][targetSlot]; } break;
-        case 5: call.outputs[0] = system.readSnapshot.life[targetSlot]; break;
-        case 6: call.outputs[0] = system.readSnapshot.age[targetSlot]; break;
+        case 1: for (auto lane = 0u; lane < 3; ++lane) { call.outputs[lane] = system.readSnapshot->position[lane][targetSlot]; } break;
+        case 2: for (auto lane = 0u; lane < 3; ++lane) { call.outputs[lane] = system.readSnapshot->velocity[lane][targetSlot]; } break;
+        case 3: for (auto lane = 0u; lane < 4; ++lane) { call.outputs[lane] = system.readSnapshot->color[lane][targetSlot]; } break;
+        case 4: for (auto lane = 0u; lane < 2; ++lane) { call.outputs[lane] = system.readSnapshot->size[lane][targetSlot]; } break;
+        case 5: call.outputs[0] = system.readSnapshot->life[targetSlot]; break;
+        case 6: call.outputs[0] = system.readSnapshot->age[targetSlot]; break;
         case 7:
-            if (customSlot >= 0 && static_cast<std::size_t>(customSlot) < system.readSnapshot.custom.size())
+            if (customSlot >= 0 && static_cast<std::size_t>(customSlot) < system.readSnapshot->custom.size())
             {
-                call.outputs[0] = system.readSnapshot.custom[static_cast<std::size_t>(customSlot)][targetSlot];
+                call.outputs[0] = system.readSnapshot->custom[static_cast<std::size_t>(customSlot)][targetSlot];
             }
             break;
         default: break;

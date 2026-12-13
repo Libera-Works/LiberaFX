@@ -56,9 +56,11 @@ struct Io final {
     std::uint32_t component = 0;
     std::array<double, 4> sampled{};
 };
+// #153: shared, read-only bytecode (internProgramBytes in LbCpuParticlePackage.cpp).
+std::shared_ptr<const std::vector<std::uint8_t>> internProgramBytes(const std::uint8_t* bytes, std::size_t count);
 struct Stage final {
     Id entry{};
-    std::vector<std::uint8_t> bytes;
+    std::shared_ptr<const std::vector<std::uint8_t>> bytes;
     Program program;
     std::vector<CustomNodeBinding> bindings;
     std::vector<Io> io;
@@ -520,11 +522,12 @@ struct System final {
     }
     bool customUpdateAge = false;
     bool usesReadById = false;
-    ParticleSnapshot readSnapshot;
+    // #153: made only when the program reads them (initialize), so an ordinary system does not carry them.
+    std::unique_ptr<ParticleSnapshot> readSnapshot;
     bool usesNeighbors = false;
-    NeighborIndex neighborIndex;
+    std::unique_ptr<NeighborIndex> neighborIndex;
     bool usesPath = false;
-    PathIndex pathIndex;
+    std::unique_ptr<PathIndex> pathIndex;
     // Constraint Solver (#108): used when the Update program holds op 0xC1.
     ConstraintSolver constraints;
     // Ribbon Field (#82): another system's particles, joined in birth order,
@@ -594,6 +597,8 @@ struct System final {
     Result failure = Result::Ok;
 
     Result initialize(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching = false);
+    // #153: after the stage programs are loaded, keeps only the descriptors and callbacks they use (initialize).
+    void compactBindings();
     Result tick(Instance& root, double time, bool emitting, const HostQualitySnapshot& quality) noexcept;
     Result run(std::uint32_t slot, std::uint32_t stage, double time, const HostQualitySnapshot& quality) noexcept;
     void buildBatches();

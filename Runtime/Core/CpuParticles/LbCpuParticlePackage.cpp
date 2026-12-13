@@ -1,9 +1,44 @@
 #include "LbCpuParticlesInternal.h"
 #include <algorithm>
+#include <mutex>
+#include <unordered_map>
 #include "liberafx/LbFormatVersions.h"
 #include "liberafx/LbParticleField.h"
 
 namespace liberafx::cpu_particle_detail {
+// #153: stage bytecode never changes after loading and a Program only reads it, so every CPU world of every host made
+// from the same package shares one copy. Entries are weak: the bytes go away with the last world that holds them.
+struct ProgramBytesTable final {
+    std::mutex mutex;
+    std::unordered_multimap<std::uint64_t, std::weak_ptr<const std::vector<std::uint8_t>>> entries;
+    std::size_t sweepAt = 64;
+};
+ProgramBytesTable& programBytesTable()
+{
+    static auto* table = new ProgramBytesTable{}; // never destroyed: worlds may outlive static destruction
+    return *table;
+}
+std::shared_ptr<const std::vector<std::uint8_t>> internProgramBytes(const std::uint8_t* bytes, std::size_t count)
+{
+    auto hash = std::uint64_t{14695981039346656037ull};
+    for (auto index = std::size_t{}; index < count; ++index) hash = (hash ^ bytes[index]) * 1099511628211ull;
+    auto& table = programBytesTable();
+    const auto lock = std::lock_guard<std::mutex>(table.mutex);
+    const auto [begin, end] = table.entries.equal_range(hash);
+    for (auto entry = begin; entry != end; ++entry)
+        if (auto existing = entry->second.lock())
+            if (existing->size() == count && (count == 0 || std::memcmp(existing->data(), bytes, count) == 0))
+                return existing;
+    auto created = std::make_shared<const std::vector<std::uint8_t>>(bytes, bytes + count);
+    if (table.entries.size() >= table.sweepAt)
+    {
+        for (auto entry = table.entries.begin(); entry != table.entries.end();)
+            entry = entry->second.expired() ? table.entries.erase(entry) : std::next(entry);
+        table.sweepAt = std::max<std::size_t>(64, table.entries.size() * 2);
+    }
+    table.entries.emplace(hash, created);
+    return created;
+}
 class Reader final {
 public:
     Reader(const std::uint8_t* bytes, std::size_t count) : bytes_(bytes), left_(count) {}
@@ -42,6 +77,19 @@ public:
     auto id(Id& value) noexcept -> bool
     {
         return copy(value.data(), value.size());
+    }
+    // #153: a stage program's bytecode, shared with every other world that holds the same bytes (internProgramBytes).
+    auto sharedBlob(std::shared_ptr<const std::vector<std::uint8_t>>& out) -> bool
+    {
+        auto count = std::uint32_t{};
+        if (!u32(count) || count > left_ || count > 64 * 1024 * 1024)
+        {
+            return false;
+        }
+        out = internProgramBytes(bytes_, count);
+        bytes_ += count;
+        left_ -= count;
+        return true;
     }
     auto blob(std::vector<std::uint8_t>& out) -> bool
     {
@@ -331,7 +379,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         for (auto& stage : system->stages)
         {
             auto ioCount = std::uint32_t{};
-            if (!reader.id(stage.entry) || !reader.blob(stage.bytes) ||
+            if (!reader.id(stage.entry) || !reader.sharedBlob(stage.bytes) ||
                 !reader.u32(ioCount) || ioCount > 256)
             {
                 return Result::InvalidBinary;
@@ -453,6 +501,63 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
     if (!readLocalFields(reader, fields)) return Result::InvalidBinary;
     if (worldFields) *worldFields = std::move(fields);
     return reader.remaining() == 0 ? Result::Ok : Result::InvalidBinary;
+}
+
+// #153: the descriptor table offers every built-in particle node (about 60 of 128 bytes each) so the stage programs
+// can bind any of them, but a program uses a few. Once both stages are loaded, keep only the descriptors their
+// bindings point at and the callbacks those descriptors (and the world's signal inputs and bursts, 0x36 / 0x37) use,
+// and point the bindings and contexts at the compact copies. Values are copied unchanged, so evaluation is identical.
+void System::compactBindings()
+{
+    const auto* first = descriptors.data();
+    const auto* last = first + descriptors.size();
+    auto usedDescriptor = std::vector<std::uint8_t>(descriptors.size(), 0);
+    for (const auto& stage : stages)
+        for (const auto& binding : stage.bindings)
+            if (binding.descriptor >= first && binding.descriptor < last)
+                usedDescriptor[static_cast<std::size_t>(binding.descriptor - first)] = 1;
+    const auto* callbackFirst = callbacks.data();
+    const auto* callbackLast = callbackFirst + callbacks.size();
+    const auto callbackIndex = [&](const void* context) -> std::size_t {
+        const auto* callback = static_cast<const Callback*>(context);
+        return callback >= callbackFirst && callback < callbackLast ? static_cast<std::size_t>(callback - callbackFirst)
+                                                                    : SIZE_MAX;
+    };
+    auto usedCallback = std::vector<std::uint8_t>(callbacks.size(), 0);
+    for (auto index = std::size_t{}; index < callbacks.size(); ++index)
+        if (callbacks[index].operation == 0x36 || callbacks[index].operation == 0x37) usedCallback[index] = 1;
+    for (auto index = std::size_t{}; index < descriptors.size(); ++index)
+        if (usedDescriptor[index])
+            if (const auto callback = callbackIndex(descriptors[index].context); callback != SIZE_MAX)
+                usedCallback[callback] = 1;
+    auto keptCallbacks = std::vector<Callback>{};
+    keptCallbacks.reserve(static_cast<std::size_t>(std::count(usedCallback.begin(), usedCallback.end(), 1)));
+    auto callbackMap = std::vector<std::size_t>(callbacks.size(), SIZE_MAX);
+    for (auto index = std::size_t{}; index < callbacks.size(); ++index)
+        if (usedCallback[index])
+        {
+            callbackMap[index] = keptCallbacks.size();
+            keptCallbacks.push_back(callbacks[index]);
+        }
+    auto keptDescriptors = std::vector<CustomNodeDescriptor>{};
+    keptDescriptors.reserve(static_cast<std::size_t>(std::count(usedDescriptor.begin(), usedDescriptor.end(), 1)));
+    auto descriptorMap = std::vector<std::size_t>(descriptors.size(), SIZE_MAX);
+    for (auto index = std::size_t{}; index < descriptors.size(); ++index)
+        if (usedDescriptor[index])
+        {
+            descriptorMap[index] = keptDescriptors.size();
+            auto descriptor = descriptors[index];
+            if (const auto callback = callbackIndex(descriptor.context); callback != SIZE_MAX)
+                descriptor.context = &keptCallbacks[callbackMap[callback]];
+            keptDescriptors.push_back(descriptor);
+        }
+    for (auto& stage : stages)
+        for (auto& binding : stage.bindings)
+            if (binding.descriptor >= first && binding.descriptor < last)
+                binding.descriptor = &keptDescriptors[descriptorMap[static_cast<std::size_t>(binding.descriptor - first)]];
+    // Moving a vector keeps its elements in place, so the pointers set above stay valid.
+    callbacks = std::move(keptCallbacks);
+    descriptors = std::move(keptDescriptors);
 }
 
 auto System::initialize(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching) -> Result
@@ -580,22 +685,23 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
     {
         auto& stage = stages[stageIndex];
-        if (stage.bytes.size() < 16 || std::memcmp(stage.bytes.data(), "LFXB", 4) != 0 ||
-            stage.bytes[4] != formatVersions::kLbVfxProgram || stage.bytes[5] != 0)
+        const auto& bytes = *stage.bytes;
+        if (bytes.size() < 16 || std::memcmp(bytes.data(), "LFXB", 4) != 0 ||
+            bytes[4] != formatVersions::kLbVfxProgram || bytes[5] != 0)
         {
             return Result::InvalidBinary;
         }
         auto count = std::uint32_t{};
         for (auto lane = 0u; lane < 4; ++lane)
         {
-            count |= std::uint32_t{stage.bytes[8 + lane]} << (lane * 8);
+            count |= std::uint32_t{bytes[8 + lane]} << (lane * 8);
         }
         if (count > 10000)
         {
             return Result::InvalidBinary;
         }
         stage.bindings.resize(count);
-        auto result = Program::load(stage.bytes.data(), stage.bytes.size(), descriptors.data(),
+        auto result = Program::load(bytes.data(), bytes.size(), descriptors.data(),
             descriptors.size(), stage.bindings.data(), stage.bindings.size(), stage.program);
         if (result != Result::Ok)
         {
@@ -659,6 +765,7 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         }
         totalMemory += perSlot * capacity;
     }
+    compactBindings();
     // Nearby Particles snapshot: four position/id lanes plus up to four lazily
     // built grid levels (bucket starts at about four slots each and an order).
     constexpr std::size_t neighborBytesPerSlot = 4 * sizeof(double) + sizeof(std::uint32_t) * (4 + NeighborIndex::maximumLevels * 5);
@@ -705,13 +812,16 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
         if (const auto bound = constraints.bind(particleData, customCount); bound != Result::Ok) return bound;
         constraints.reserve(capacity);
     }
+    if (usesReadById) readSnapshot = std::make_unique<ParticleSnapshot>();
     if (usesNeighbors)
     {
-        neighborIndex.reserve(capacity);
+        neighborIndex = std::make_unique<NeighborIndex>();
+        neighborIndex->reserve(capacity);
     }
     if (usesPath)
     {
-        pathIndex.reserve(capacity);
+        pathIndex = std::make_unique<PathIndex>();
+        pathIndex->reserve(capacity);
     }
     // Queues only for what the system can produce or receive: a prepared host keeps many idle worlds, and
     // queueCapacity entries of every queue in every system of each one cost gigabytes (Unity exit stalled on the free).

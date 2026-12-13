@@ -46,9 +46,9 @@ std::uint64_t CpuParticleWorld::reservedBytes() const noexcept
                  system.events.capacity() * sizeof(CpuParticleEvent) +
                  system.descriptors.capacity() * sizeof(CustomNodeDescriptor) +
                  system.callbacks.capacity() * sizeof(system.callbacks.front());
-        // The stage programs: their bytecode, and about as much again for the parsed program.
+        // The stage programs: about as much as their bytecode for the parsed program (the bytecode itself is shared).
         for (const auto& stage : system.stages)
-            bytes += 2 * stage.bytes.capacity() + stage.bindings.capacity() * sizeof(CustomNodeBinding) +
+            bytes += (stage.bytes ? stage.bytes->size() : 0) + stage.bindings.capacity() * sizeof(CustomNodeBinding) +
                      stage.io.capacity() * sizeof(stage.io.front());
         for (const auto* plan : {&system.spawnBatch, &system.updateBatch})
             bytes += plan->uniforms.capacity() * sizeof(BatchUniform) + plan->values.capacity() * sizeof(BatchStep) +

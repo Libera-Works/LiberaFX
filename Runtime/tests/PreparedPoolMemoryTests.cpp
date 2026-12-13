@@ -52,7 +52,8 @@ void directSprite(const std::string &root)
     const auto perHost = bytes / static_cast<std::int64_t>(stats.capacity);
     std::printf("direct sprite: %lld bytes per prepared host (estimate %llu)\n", static_cast<long long>(perHost),
                 static_cast<unsigned long long>(stats.bytesPerHost));
-    LIBERAFX_CHECK(perHost < 48 * 1024);
+    // 2026-12-13: 33.8 KiB before the descriptor tables were compacted and the stage bytecode shared; now ~21.4 KiB.
+    LIBERAFX_CHECK(perHost < 24 * 1024);
     LIBERAFX_CHECK(stats.bytesPerHost * 2 > static_cast<std::uint64_t>(perHost) &&
                    stats.bytesPerHost < 2 * static_cast<std::uint64_t>(perHost));
     // Twelve of sixteen leaves a quarter chunk free, so no background growth starts: steady state allocates nothing.
@@ -162,9 +163,10 @@ void largePackage(const std::string &root)
     const auto stats = pool->stats();
     std::printf("Fireworks: %lld bytes for %zu default prepared hosts (estimate %llu)\n", static_cast<long long>(held),
                 stats.capacity, static_cast<unsigned long long>(stats.reservedBytes));
-    // 2026-12-12 before #153: 256 hosts x 11 MB (2.8 GB); now 16 hosts x about 1.2 MB.
-    LIBERAFX_CHECK(held < 48 * kLbMiB);
-    LIBERAFX_CHECK(held / static_cast<std::int64_t>(stats.capacity) < 4 * kLbMiB);
+    // 2026-12-12 before #153: 256 hosts x 11 MB (2.8 GB); then 16 hosts x about 1.2 MB; 2026-12-13 (compact
+    // descriptor tables, shared bytecode, Read By ID / Nearby / Path indexes only when used) about 0.7 MB.
+    LIBERAFX_CHECK(held < 16 * kLbMiB);
+    LIBERAFX_CHECK(held / static_cast<std::int64_t>(stats.capacity) < kLbMiB);
     LIBERAFX_CHECK(stats.reservedBytes * 2 > static_cast<std::uint64_t>(held) &&
                    stats.reservedBytes < 2 * static_cast<std::uint64_t>(held));
     pool.reset();

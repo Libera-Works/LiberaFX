@@ -520,7 +520,7 @@ auto System::spawnBatches(std::uint32_t count, double time, const HostQualitySna
     auto cursor = std::uint32_t{};
     const auto commit = [&](std::uint32_t slot) noexcept {
         lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
-        pathIndex.noteBirth(slot, particleData.id[slot]);
+        if (pathIndex) pathIndex->noteBirth(slot, particleData.id[slot]);
         if (particleData.life[slot] <= 0) lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
         particleData.active[slot] = particleData.life[slot] > 0;
         live += particleData.active[slot] ? 1 : 0;

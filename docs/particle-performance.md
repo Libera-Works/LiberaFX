@@ -552,6 +552,9 @@ Before #153 the same sprite cost 70.8 KB per host, the events package 1.36 MB,
 and a large hierarchical package (Fireworks) 11.05 MB per host with 4
 allocations per host per frame; Fireworks is now about 1.17 MB per host and
 allocation-free per frame. Preparing a sprite host takes 10–30 µs at 100+ hosts.
+The table above was measured before the 2026-12-13 reductions below; the
+prepared-pool test now counts about 21.4 KB per sprite host and about 0.7 MB per
+Fireworks host.
 Frame time per host rises past 1,000 hosts because 10,000 hosts (330 MB) no
 longer fit in cache.
 
@@ -559,23 +562,41 @@ Targets for one small effect (Direct Draw sprite or a few CPU particles):
 
 | Measure | Target | Now |
 | --- | --- | --- |
-| Memory per playback | a few KB | 33 KB (sprite), 82 KB (fountain) |
+| Memory per playback | a few KB | 21.4 KB (sprite) |
 | CPU per playback per frame | about 1 µs | 0.5–1.3 µs up to 1,000; 2.7–3.3 µs at 10,000 |
 | Allocation on acquire / return / steady frame | none | none |
 | Draws | one per card and material across playbacks | one per playback (below) |
 
 `Runtime/tests/PreparedPoolMemoryTests.cpp` (ctest
 `liberafx_prepared_pool_memory_tests`) keeps the bounds: a sprite host under
-48 KiB with the estimate within 2×, three 12-host cycles without allocation,
-growth to 40 hosts, Fireworks under 48 MiB for 16 hosts, and a 4 MiB cache
-budget that stops below 16 hosts and counts the refused acquire as `exhausted`.
+24 KiB with the estimate within 2×, three 12-host cycles without allocation,
+growth to 40 hosts, Fireworks under 16 MiB for 16 hosts (under 1 MiB a host),
+and a 4 MiB cache budget that stops below 16 hosts and counts the refused
+acquire as `exhausted`.
+
+2026-12-13 reductions (measured with a live-allocation breakdown by call stack):
+
+- **Compact descriptor tables.** Every CPU system offered all of its built-in
+  particle nodes (about 60 descriptors of 128 bytes, plus their callbacks) to its
+  stage programs. `System::compactBindings` keeps only the descriptors the loaded
+  programs bind and the callbacks they (and the world's signal inputs and bursts)
+  use, then points the bindings at the copies. Sprite: about −9 KB a host; Fireworks:
+  about −360 KB a host.
+- **Shared stage bytecode.** Stage programs never change after loading, so
+  `internProgramBytes` keeps one copy per distinct bytecode for every CPU world of
+  every host (weak entries, so the bytes go with the last world).
+- **Indexes only when used.** The Read Particle By ID snapshot, the Nearby
+  Particles index and the Particle Path index are made only for systems whose
+  programs read them (about 1.2 KB a system otherwise).
 
 Remaining memory, largest first:
 
-- **Per-host parsed programs and batch plans.** Each host parses its package
-  and builds CPU batch plans (sprite: system initialize about 10 KB, plan
-  columns about 10 KB, parse about 5 KB). Sharing the immutable parse and plans
-  across hosts of one pool would bring the sprite near the few-KB target.
+- **Per-host state that stays.** Sprite, 21.4 KB: the host itself 6.6 KB (of
+  which the effect lifecycle's fixed 128-entry schedule and signal queues are
+  4.2 KB), the CPU system object 3.4 KB, the batch plans' evaluation columns
+  3.9 KB (overwritten every block, so not shareable without per-thread scratch),
+  two shared-stage VM instances 1.8 KB. The parsed programs (bindings, work
+  layout) point at per-host callbacks and are small after compaction.
 - **CPU system event queues** are `queueCapacity`-sized whenever a system
   publishes or receives events (the events package: about 1.3 MB per host).
   They should grow from a small start like particle slots do.

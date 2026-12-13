@@ -633,7 +633,7 @@ void lifecycleJournalMixedDeathTests()
         auto systems = std::vector<std::unique_ptr<System>>{};
         LIBERAFX_CHECK(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
         auto system = std::move(systems[0]);
-        system->stages[1].bytes = updateBytes;
+        system->stages[1].bytes = std::make_shared<const std::vector<std::uint8_t>>(updateBytes);
         system->stages[1].entry[0] = 2;
         LIBERAFX_CHECK(system->initialize(nullptr, 0, batching) == Result::Ok);
         LIBERAFX_CHECK(system->updateBatch.enabled == batching);
@@ -1374,7 +1374,7 @@ void pathPositionTests()
     // Runtime reads: 0x6C Bool kind 0, 0x6B Float kinds 1-8; others rejected.
     auto system = System{};
     system.particleData = storage;
-    system.pathIndex = path;
+    system.pathIndex = std::make_unique<PathIndex>(path);
     system.current = 5;
     auto context = Callback{&system, {}, 0x6C, 0};
     alignas(16) auto inputs = std::array<float, 4>{};
@@ -1598,14 +1598,14 @@ void pathPositionWorldTests()
         auto systems = std::vector<std::unique_ptr<System>>{};
         LIBERAFX_CHECK(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
         LIBERAFX_CHECK(systems[0]->initialize(nullptr, 0, false) == Result::Ok);
-        LIBERAFX_CHECK(!systems[0]->usesPath && systems[0]->pathIndex.order.empty());
+        LIBERAFX_CHECK(!systems[0]->usesPath && !systems[0]->pathIndex);
     }
     {
         const auto bytes = pathWorldPayload(4, 1, 0, pathKindCount, pathSpawnLifeProgram(6, 0), queryProgram);
         auto systems = std::vector<std::unique_ptr<System>>{};
         LIBERAFX_CHECK(parse(bytes.data(), bytes.size(), systems) == Result::Ok);
         LIBERAFX_CHECK(systems[0]->initialize(nullptr, 0, false) == Result::Ok);
-        LIBERAFX_CHECK(systems[0]->usesPath && systems[0]->pathIndex.order.size() == 4);
+        LIBERAFX_CHECK(systems[0]->usesPath && systems[0]->pathIndex->order.size() == 4);
     }
     // Spawn placement is rejected at load: a spawning particle is never on
     // the start-of-step path, so it could only read absence.
@@ -1871,9 +1871,11 @@ void readByIdOperationTests()
     system.particleData.position[1][1] = 0.5;
     system.particleData.position[2][1] = 0.25;
     system.particleData.life[1] = 1.5;
-    system.readSnapshot.capture(system.particleData, capacity);
-    system.neighborIndex.reserve(capacity);
-    LIBERAFX_CHECK(system.neighborIndex.capture(system.particleData, capacity) == Result::Ok);
+    system.readSnapshot = std::make_unique<ParticleSnapshot>();
+    system.readSnapshot->capture(system.particleData, capacity);
+    system.neighborIndex = std::make_unique<NeighborIndex>();
+    system.neighborIndex->reserve(capacity);
+    LIBERAFX_CHECK(system.neighborIndex->capture(system.particleData, capacity) == Result::Ok);
     system.current = 0;
     auto context = Callback{&system, {}, 0x67, 0};
     alignas(16) auto inputs = std::array<float, 16>{};

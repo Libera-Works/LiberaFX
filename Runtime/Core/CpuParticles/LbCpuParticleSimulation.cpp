@@ -236,13 +236,13 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     const auto slots = static_cast<std::uint32_t>(particleData.slots);
     if (usesReadById)
     {
-        readSnapshot.capture(particleData, slots);
+        readSnapshot->capture(particleData, slots);
     }
     // Every Nearby Particles query in this step (update and spawn) reads this
     // start-of-step snapshot, matching Read Particle By ID's snapshot.
     if (usesNeighbors)
     {
-        const auto captured = neighborIndex.capture(particleData, slots);
+        const auto captured = neighborIndex->capture(particleData, slots);
         if (captured != Result::Ok)
         {
             return captured;
@@ -251,7 +251,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
     // Particle Path Position reads the same start-of-step birth-order path.
     if (usesPath)
     {
-        const auto captured = pathIndex.capture(particleData, slots);
+        const auto captured = pathIndex->capture(particleData, slots);
         if (captured != Result::Ok)
         {
             return captured;
@@ -401,7 +401,7 @@ auto System::tick(Instance& root, double time, bool emitting, const HostQualityS
             return result;
         }
         lifecycleJournal.record(CpuParticleLifecycleKind::Birth, particleData, slot);
-        pathIndex.noteBirth(slot, particleData.id[slot]);
+        if (pathIndex) pathIndex->noteBirth(slot, particleData.id[slot]);
         if (particleData.life[slot] <= 0)
         {
             lifecycleJournal.record(CpuParticleLifecycleKind::Death, particleData, slot);
