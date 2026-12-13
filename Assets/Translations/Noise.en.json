@@ -1,0 +1,16 @@
+{
+  "Editor.NodeGroup.Noise": "Noise",
+  "Noise.Node.GradientNoise": "Gradient Noise",
+  "Noise.Node.Fbm": "Fbm",
+  "Noise.Node.Turbulence": "Turbulence",
+  "Noise.Node.CurlNoise": "Curl Noise",
+  "Noise.Help.GradientNoise": "Smooth 3D gradient noise of Position, -1 to 1 (0 at whole-number positions). The same formula and hashes as the GPU gradientnoise3d, so CPU and GPU particles get the same value. Multiply Position to change the size of the pattern.",
+  "Noise.Help.Fbm": "Fractal noise: Octaves layers of Gradient Noise, each twice the frequency and Gain times the strength of the one before, averaged to -1 to 1. The same as the GPU fbm.",
+  "Noise.Help.Turbulence": "Like Fbm but adds the absolute value of each layer, 0 to 1: billowy, always positive. The same as the GPU turbulence.",
+  "Noise.Help.CurlNoise": "A swirling, divergence-free 3D vector field (it never piles particles up): the curl of three Fbm potentials. Its typical length is about 0.5 and a component rarely goes past 1.2, whatever Octaves and Gain are, so multiply it by the speed you want. The same as the GPU curlnoise. The Noise Force module wraps it with strength, frequency and flow.",
+  "Noise.Position": "Position",
+  "Noise.Seed": "Seed (whole number)",
+  "Noise.Octaves": "Octaves (1-8)",
+  "Noise.Gain": "Gain (0-1)",
+  "Noise.Value": "Value"
+}

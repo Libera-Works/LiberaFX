@@ -21,6 +21,7 @@ public static class CpuParticleModuleLibrary
     public static readonly Guid MeshShellId = Guid.Parse("29000000-0000-4000-8000-000000000014");
     public static readonly Guid WorldCpuParticleId = Guid.Parse("29000000-0000-4000-8000-000000000015");
     public static readonly Guid WorldGpuParticleId = Guid.Parse("29000000-0000-4000-8000-000000000016");
+    public static readonly Guid NoiseForceId = Guid.Parse("29000000-0000-4000-8000-000000000017");
 
     public static bool TryCreate(Guid id, out GroupAsset asset)
     {
@@ -37,6 +38,11 @@ public static class CpuParticleModuleLibrary
         if (id == GravityForceId)
         {
             asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Gravity Force", 1, true, CreateGravityForce()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
+        if (id == NoiseForceId)
+        {
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Noise Force", 1, true, CreateNoiseForce()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
         if (id == VortexForceId)
@@ -138,6 +144,38 @@ public static class CpuParticleModuleLibrary
         var deltaVec = b.Unary("ScalarToVector3", delta, "Delta Vector");
         var dv = b.Binary("MultiplyVector3", gravity, deltaVec, "Gravity * Delta");
         var outVelocity = b.Binary("AddVector3", velocity, dv, "Velocity + Gravity * Delta");
+        b.OutputVec3("Velocity", outVelocity);
+        return b.Build();
+    }
+
+    // #166: Velocity + CurlNoise(Position * Frequency + Time * Flow Speed, Seed, Octaves, 0.5) * Strength * Delta.
+    // Curl noise has an RMS length near 0.5, so Strength is about twice the typical acceleration (m/s^2); the
+    // domain flows along the diagonal as the Procedural Field's Noise does.
+    private static GraphSnapshot CreateNoiseForce()
+    {
+        var b = new Builder("NoiseForce");
+        var position = b.InputVec3("Position", new double[] { 0, 0, 0 });
+        var velocity = b.InputVec3("Velocity", new double[] { 0, 0, 0 });
+        var strength = b.InputFloat("Strength", 2d);
+        var frequency = b.InputFloat("Frequency", 0.5);
+        var flow = b.InputFloat("Flow Speed", 0.3);
+        var octaves = b.InputFloat("Octaves", 3d);
+        var seed = b.InputFloat("Seed", 0d);
+        var delta = b.InputFloat("Delta", 0d);
+        var frequencyVec = b.Unary("ScalarToVector3", frequency, "Frequency Vector");
+        var scaled = b.Binary("MultiplyVector3", position, frequencyVec, "Position * Frequency");
+        var time = b.Node("Time", "Time");
+        var drift = b.Binary("Multiply", time, flow, "Time * Flow Speed");
+        var driftVec = b.Unary("ScalarToVector3", drift, "Flow Vector");
+        var domain = b.Binary("AddVector3", scaled, driftVec, "Noise Position");
+        var curl = b.Node("CurlNoise", "Curl Noise", ("gain", "float", 0.5));
+        b.Connect(domain, curl, "position");
+        b.Connect(seed, curl, "seed");
+        b.Connect(octaves, curl, "octaves");
+        var amount = b.Binary("Multiply", strength, delta, "Strength * Delta");
+        var amountVec = b.Unary("ScalarToVector3", amount, "Amount Vector");
+        var dv = b.Binary("MultiplyVector3", curl, amountVec, "Noise Delta Velocity");
+        var outVelocity = b.Binary("AddVector3", velocity, dv, "Velocity + Noise");
         b.OutputVec3("Velocity", outVelocity);
         return b.Build();
     }

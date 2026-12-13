@@ -51,6 +51,8 @@ auto builtinNodes(std::size_t& count) noexcept -> const CustomNodeDescriptor*
         offset += emitterCount;
         // #109 quality nodes last, so the indices of the earlier nodes stay as they were.
         append(builtin_node_detail::qualityNodeDescriptors());
+        // #166 noise nodes after them.
+        append(noise_node_detail::noiseNodeDescriptors());
         return nodes;
     }();
     count = descriptors.size();

@@ -837,6 +837,13 @@ internal static class Program
             StandardModuleInterfaceTests.Run(moduleReviewDirectory);
             return;
         }
+        if (args is ["--noise-nodes"])
+        {
+            InitializeIsolatedUi();
+            NoiseNodeTests.Run();
+            Console.WriteLine("Noise node tests passed.");
+            return;
+        }
         if (args.Length is 1 or 2 && args[0] == "--standard-modules")
         {
             var root = Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT");

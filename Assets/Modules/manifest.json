@@ -292,6 +292,20 @@
     "parameters": []
   },
   {
+    "id": "29000000-0000-4000-8000-000000000017",
+    "nameKey": "Modules.NoiseForce.Name",
+    "descriptionKey": "Modules.NoiseForce.Description",
+    "categoryKey": "Modules.Category.Motion",
+    "phaseKey": "Modules.Phase.UpdateStep",
+    "unitsKey": "Modules.Units.VelocityStep",
+    "inputsKey": "Modules.Inputs.NoiseForce",
+    "outputsKey": "Modules.Outputs.VelocityStep",
+    "stateKey": "Modules.State.CallerOwned",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["noise", "curl", "turbulence", "swirl", "wind", "flow", "ノイズ", "カール", "乱流", "揺らぎ"],
+    "parameters": []
+  },
+  {
     "id": "29000000-0000-4000-8000-00000000000c",
     "nameKey": "Modules.VortexForce.Name",
     "descriptionKey": "Modules.VortexForce.Description",

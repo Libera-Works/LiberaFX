@@ -1,6 +1,7 @@
 #pragma once
 
 #include "liberafx/LbVfxRuntime.h"
+#include "Noise/LbNoiseNodes.h"
 #include "QuaternionRandom/LbQuaternionRandomNodes.h"
 #include <array>
 
@@ -25,7 +26,8 @@ using QualityNodeDescriptors = std::array<CustomNodeDescriptor, kLbQualityNodeCo
 constexpr auto kLbBuiltinNodeCount = kLbArithmeticNodeCount + kLbSignalNodeCount +
                                   kLbLifetimeNodeCount + kLbHostTimeNodeCount + kLbDelayNodeCount + kLbForceNodeCount +
                                   kLbPhaseNodeCount + kLbQualityNodeCount + kLbScalarNodeCount +
-                                  quaternion_random_node_detail::kLbQuaternionRandomNodeCount;
+                                  quaternion_random_node_detail::kLbQuaternionRandomNodeCount +
+                                  noise_node_detail::kLbNoiseNodeCount;
 
 auto arithmeticNodeDescriptors() noexcept -> const ArithmeticNodeDescriptors&;
 auto signalNodeDescriptors() noexcept -> const SignalNodeDescriptors&;

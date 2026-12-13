@@ -37,6 +37,10 @@ public static partial class ParticleSamples
         public (double Start, double End) SizeOverLife { get; init; } = (1, 1);
         public double[] Gravity { get; init; } = [0, 0, 0];
         public double Drag { get; init; }
+        // Curl noise force (#166): acceleration CurlNoise(position × NoiseFrequency + time × NoiseFlow) × NoiseStrength.
+        public double NoiseStrength { get; init; }
+        public double NoiseFrequency { get; init; } = .5;
+        public double NoiseFlow { get; init; } = .3;
         public double[] ColorStart { get; init; } = [1, 1, 1, 1];
         public double[] ColorEnd { get; init; } = [1, 1, 1, 1];
         public (double Time, double Value)[] Alpha { get; init; } = [(0, 1), (1, 0)];
@@ -56,35 +60,39 @@ public static partial class ParticleSamples
                 {
                     Rate = 70, Shape = EmitShape.Circle, ShapeSize = [.25], Velocity = [0, 1.4, 0], VelocitySpread = [.15, .3, .15],
                     Life = (.6, 1.1), Size = [.55, .55], SizeRandom = .3, SizeOverLife = (1, .25), Gravity = [0, .8, 0], Drag = .6,
+                    NoiseStrength = 2, NoiseFrequency = 1.5, NoiseFlow = .8,
                     ColorStart = [3, 1.1, .25, 1], ColorEnd = [1.2, .12, .02, 1], Alpha = [(0, 0), (.15, .9), (1, 0)]
                 });
                 AddLayer(root, new Layer("Embers")
                 {
                     Rate = 12, Shape = EmitShape.Circle, ShapeSize = [.3], Velocity = [0, 2.2, 0], VelocitySpread = [.5, .6, .5],
                     Life = (1.2, 2), Size = [.03, .03], Gravity = [0, .3, 0], Drag = .3,
+                    NoiseStrength = 4, NoiseFrequency = 1, NoiseFlow = .5,
                     ColorStart = [4, 1.6, .4, 1], ColorEnd = [2, .4, .05, 1], Alpha = [(0, 1), (.7, 1), (1, 0)]
                 });
                 AddLayer(root, new Layer("Smoke above the fire")
                 {
                     Rate = 8, Shape = EmitShape.Circle, ShapeSize = [.2], ShapeCenter = [0, .9, 0], Velocity = [0, .9, 0],
                     VelocitySpread = [.2, .2, .2], Life = (2.5, 3.5), Size = [.7, .7], SizeRandom = .2, SizeOverLife = (1, 2.2),
-                    Drag = .2, ColorStart = [.18, .16, .15, 1], ColorEnd = [.3, .3, .3, 1],
+                    Drag = .2, NoiseStrength = .8, NoiseFrequency = .7, NoiseFlow = .3, ColorStart = [.18, .16, .15, 1], ColorEnd = [.3, .3, .3, 1],
                     Alpha = [(0, 0), (.2, .45), (1, 0)], Additive = false, Texture = Look.Smoke
                 });
                 root.Comment("Reference · Fire (looping)\nFlames: circle emitter, upward speed, size shrinks and colour cools over life " +
-                    "(additive). Embers: small fast sparks. Smoke: alpha-blended puffs that grow as they rise.\n" +
-                    "炎・火の粉・上の煙の 3 層。サイズとカラーの寿命変化は Update のノードで作っています。");
+                    "(additive). Embers: small fast sparks. Smoke: alpha-blended puffs that grow as they rise. Each layer is pushed by " +
+                    "flowing Curl Noise in Update, so flames flicker and embers swirl.\n" +
+                    "炎・火の粉・上の煙の 3 層。サイズとカラーの寿命変化は Update のノードで作っています。" +
+                    "各層は Update の流れるカール ノイズで押されるので、炎は揺らぎ、火の粉は渦を巻きます。");
                 break;
             case "ReferenceSmoke":
                 AddLayer(root, new Layer("Smoke")
                 {
                     Rate = 14, Shape = EmitShape.Sphere, ShapeSize = [.3], Velocity = [0, .8, 0], VelocitySpread = [.25, .2, .25],
                     Life = (3, 4.5), Size = [1, 1], SizeRandom = .25, SizeOverLife = (.6, 2.6), Gravity = [.15, .1, 0], Drag = .3,
-                    ColorStart = [.35, .34, .33, 1], ColorEnd = [.55, .55, .55, 1], Alpha = [(0, 0), (.15, .55), (.6, .35), (1, 0)],
+                    NoiseStrength = 1, NoiseFrequency = .6, NoiseFlow = .25, ColorStart = [.35, .34, .33, 1], ColorEnd = [.55, .55, .55, 1], Alpha = [(0, 0), (.15, .55), (.6, .35), (1, 0)],
                     Additive = false, Texture = Look.Smoke
                 });
-                root.Comment("Reference · Smoke column (looping)\nAlpha-blended noisy puffs: slow rise, sideways wind, drag, grow over life.\n" +
-                    "煙の柱。アルファブレンドのノイズのパフが、ゆっくり上がりながら大きくなります。");
+                root.Comment("Reference · Smoke column (looping)\nAlpha-blended noisy puffs: slow rise, sideways wind, drag, curl noise that makes the column billow, grow over life.\n" +
+                    "煙の柱。アルファブレンドのノイズのパフが、カール ノイズで揺らぎながらゆっくり上がり、大きくなります。");
                 break;
             case "ReferenceSparks":
                 AddLayer(root, new Layer("Sparks")
@@ -295,6 +303,30 @@ public static partial class ParticleSamples
         update.Wire(input, drag, "a", "velocity");
         var acceleration = update.Add("AddVector3", "Gravity + drag", ("b", "vector3", layer.Gravity));
         update.Wire(drag, acceleration, "a");
+        if (layer.NoiseStrength != 0)
+        {
+            // Curl noise (#166): the position scaled by the frequency, flowing along the diagonal over time.
+            var scaled = update.Add("MultiplyVector3", "Position × noise frequency",
+                ("b", "vector3", new[] { layer.NoiseFrequency, layer.NoiseFrequency, layer.NoiseFrequency }));
+            update.Wire(input, scaled, "a", "position");
+            var time = update.Add("Time", "Time");
+            var drift = update.Add("Multiply", "Time × noise flow", ("b", "float", layer.NoiseFlow));
+            update.Wire(time, drift, "a");
+            var drift3 = update.Add("ScalarToVector3", "Noise flow ×3");
+            update.Wire(drift, drift3, "a");
+            var domain = update.Add("AddVector3", "Noise position");
+            update.Wire(scaled, domain, "a");
+            update.Wire(drift3, domain, "b");
+            var curl = update.Add("CurlNoise", "Curl noise", ("octaves", "float", 3d), ("gain", "float", .5));
+            update.Wire(domain, curl, "position");
+            var push = update.Add("MultiplyVector3", "Noise strength",
+                ("b", "vector3", new[] { layer.NoiseStrength, layer.NoiseStrength, layer.NoiseStrength }));
+            update.Wire(curl, push, "a", "value");
+            var withNoise = update.Add("AddVector3", "Gravity + drag + noise");
+            update.Wire(acceleration, withNoise, "a");
+            update.Wire(push, withNoise, "b");
+            acceleration = withNoise;
+        }
         var motion = update.Add("CpuParticleIntegrateMotion", "Integrate motion");
         update.Wire(input, motion, "position", "position");
         update.Wire(input, motion, "velocity", "velocity");

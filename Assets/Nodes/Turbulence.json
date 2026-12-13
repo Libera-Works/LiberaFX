@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "typeId": "5e1d0166-7a1d-4e2b-9c3f-000000000003",
+  "namespace": "LiberaFx",
+  "kind": "Turbulence",
+  "name": "Turbulence",
+  "displayNameKey": "Noise.Node.Turbulence",
+  "descriptionKey": "Noise.Help.Turbulence",
+  "group": "Noise",
+  "groupNameKey": "Editor.NodeGroup.Noise",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "runtime": {
+    "kind": "custom",
+    "abiVersion": 1,
+    "execution": "parameter"
+  },
+  "inputPorts": [
+    {
+      "id": "position",
+      "name": "Position",
+      "displayNameKey": "Noise.Position",
+      "portType": "FloatX3",
+      "category": "Parameter"
+    },
+    {
+      "id": "seed",
+      "name": "Seed",
+      "displayNameKey": "Noise.Seed",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "octaves",
+      "name": "Octaves",
+      "displayNameKey": "Noise.Octaves",
+      "portType": "Float",
+      "category": "Parameter"
+    },
+    {
+      "id": "gain",
+      "name": "Gain",
+      "displayNameKey": "Noise.Gain",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Value",
+      "displayNameKey": "Noise.Value",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "position",
+      "name": "Position",
+      "displayNameKey": "Noise.Position",
+      "type": "vector3",
+      "defaultValue": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "seed",
+      "name": "Seed",
+      "displayNameKey": "Noise.Seed",
+      "type": "float",
+      "defaultValue": 0
+    },
+    {
+      "id": "octaves",
+      "name": "Octaves",
+      "displayNameKey": "Noise.Octaves",
+      "type": "float",
+      "defaultValue": 3
+    },
+    {
+      "id": "gain",
+      "name": "Gain",
+      "displayNameKey": "Noise.Gain",
+      "type": "float",
+      "defaultValue": 0.5
+    }
+  ]
+}

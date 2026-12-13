@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "typeId": "5e1d0166-7a1d-4e2b-9c3f-000000000001",
+  "namespace": "LiberaFx",
+  "kind": "GradientNoise",
+  "name": "GradientNoise",
+  "displayNameKey": "Noise.Node.GradientNoise",
+  "descriptionKey": "Noise.Help.GradientNoise",
+  "group": "Noise",
+  "groupNameKey": "Editor.NodeGroup.Noise",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "runtime": {
+    "kind": "custom",
+    "abiVersion": 1,
+    "execution": "parameter"
+  },
+  "inputPorts": [
+    {
+      "id": "position",
+      "name": "Position",
+      "displayNameKey": "Noise.Position",
+      "portType": "FloatX3",
+      "category": "Parameter"
+    },
+    {
+      "id": "seed",
+      "name": "Seed",
+      "displayNameKey": "Noise.Seed",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "outputPorts": [
+    {
+      "id": "value",
+      "name": "Value",
+      "displayNameKey": "Noise.Value",
+      "portType": "Float",
+      "category": "Parameter"
+    }
+  ],
+  "parameters": [
+    {
+      "id": "position",
+      "name": "Position",
+      "displayNameKey": "Noise.Position",
+      "type": "vector3",
+      "defaultValue": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "seed",
+      "name": "Seed",
+      "displayNameKey": "Noise.Seed",
+      "type": "float",
+      "defaultValue": 0
+    }
+  ]
+}

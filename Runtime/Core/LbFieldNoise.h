@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdint>
 
-// Procedural Field noise (docs/design/field-kinds.md): the CPU twin of the gradient, FBM and curl noise in
+// Procedural Field noise (docs/design/field-kinds.md) and the CPU noise nodes (#166): the CPU twin of the gradient, FBM and curl noise in
 // Runtime/Shared/Shaders/WorldField/WorldField.lsl (itself a copy of GpuSupport.lsl's, so Fluid shaders that
 // import WorldField.lsl without GpuSupport.lsl have it too). Float arithmetic, as on the GPU.
 namespace liberafx::world_field::noise
@@ -103,6 +103,28 @@ inline Float4 fbmDerivative(const Float3 &p, std::uint32_t seed, std::int32_t oc
 inline float fbm(const Float3 &p, std::uint32_t seed, std::int32_t octaves, float gain) noexcept
 {
     return std::clamp(fbmDerivative(p, seed, octaves, gain)[0], -1.0f, 1.0f);
+}
+
+inline float gradient(const Float3 &p, std::uint32_t seed) noexcept
+{
+    return std::clamp(gradientDerivative(p, seed)[0], -1.0f, 1.0f);
+}
+
+// Weighted absolute gradient noise, 0..1 (GpuSupport.lsl LiberaGpuTurbulence).
+inline float turbulence(const Float3 &p, std::uint32_t seed, std::int32_t octaves, float gain) noexcept
+{
+    if (!fractalDomain(p, octaves, gain)) return 0.0f;
+    auto value = 0.0f, amplitude = 1.0f, frequency = 1.0f, weight = 0.0f;
+    for (auto octave = 0; octave < octaves; ++octave)
+    {
+        const auto n = gradientDerivative({p[0] * frequency, p[1] * frequency, p[2] * frequency},
+                                          hash(seed ^ static_cast<std::uint32_t>(octave)));
+        value += amplitude * std::abs(n[0]);
+        weight += amplitude;
+        amplitude *= gain;
+        frequency *= 2.0f;
+    }
+    return std::clamp(value / weight, 0.0f, 1.0f);
 }
 
 inline Float3 curl(const Float3 &p, std::uint32_t seed, std::int32_t octaves, float gain) noexcept

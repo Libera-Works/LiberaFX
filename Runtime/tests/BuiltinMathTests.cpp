@@ -83,7 +83,7 @@ int main(int argc, char** argv)
 #endif
     auto count = std::size_t{};
     auto registry = builtinNodes(count);
-    LIBERAFX_CHECK(registry != nullptr && count == 94); // Includes the three real-time clock primitives, the two quality nodes (#109) and Point Set Count (#101).
+    LIBERAFX_CHECK(registry != nullptr && count == 98); // Includes the three real-time clock primitives, the two quality nodes (#109), Point Set Count (#101) and the four noise nodes (#166).
     const std::uint8_t expectedPrefix[] = {0x74, 0x30, 0x5a, 0xc1, 0x91, 0xb2, 0x4c, 0x33, 0x8d, 0x44};
     LIBERAFX_CHECK(std::memcmp(registry[0].typeId, expectedPrefix, sizeof(expectedPrefix)) == 0);
     if (argc >= 2)

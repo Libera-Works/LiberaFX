@@ -1,0 +1,16 @@
+{
+  "Editor.NodeGroup.Noise": "ノイズ",
+  "Noise.Node.GradientNoise": "グラディエント ノイズ",
+  "Noise.Node.Fbm": "FBM",
+  "Noise.Node.Turbulence": "タービュランス",
+  "Noise.Node.CurlNoise": "カール ノイズ",
+  "Noise.Help.GradientNoise": "Position のなめらかな 3D グラディエント ノイズです（-1〜1、整数の位置では 0）。GPU の gradientnoise3d と同じ式・同じハッシュなので、CPU と GPU のパーティクルで同じ値になります。模様の大きさは Position に掛ける数で変えます。",
+  "Noise.Help.Fbm": "フラクタル ノイズです。グラディエント ノイズを Octaves 枚重ね、1 枚ごとに周波数を 2 倍、強さを Gain 倍にして平均します（-1〜1）。GPU の fbm と同じです。",
+  "Noise.Help.Turbulence": "FBM と同じ重ね方で、各層の絶対値を足します（0〜1）。もこもこした、いつも正の値です。GPU の turbulence と同じです。",
+  "Noise.Help.CurlNoise": "渦を巻く 3D のベクトル場です。発散がないので、パーティクルが一か所に溜まりません（3 つの FBM のポテンシャルのカール）。Octaves と Gain にかかわらず長さはだいたい 0.5、成分が 1.2 を超えることはまれなので、ほしい速さを掛けて使います。GPU の curlnoise と同じです。強さ・周波数・流れをまとめたのが Noise Force モジュールです。",
+  "Noise.Position": "位置",
+  "Noise.Seed": "シード（整数）",
+  "Noise.Octaves": "オクターブ（1〜8）",
+  "Noise.Gain": "ゲイン（0〜1）",
+  "Noise.Value": "値"
+}
