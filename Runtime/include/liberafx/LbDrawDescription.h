@@ -36,6 +36,7 @@ enum class Kind : std::uint32_t {
     Ribbon = 3,     // Ribbon Renderer (CPU / Direct)
     DebugText = 4,  // preview-only text (scene node)
     DebugModel = 5, // preview-only model (scene node)
+    Decal = 6,      // #171 Decal Renderer (CPU / Direct): engine decals placed by the Render Graph
 };
 
 enum class TargetKind : std::uint32_t { Framebuffer = 0, RenderTexture = 1 };
@@ -109,6 +110,13 @@ struct Metaball final {
     std::uint32_t maxGridResolution = 48;
 };
 
+// #171 a Decal Renderer's settings (docs/site/decal-renderer.md). Surfaces tilted more than maxAngle degrees from
+// the box's Y Axis get no decal (180 = every surface); adapters map it onto their engine's angle fade.
+inline constexpr double kLbDecalDefaultMaxAngle = 180;
+struct Decal final {
+    double maxAngle = kLbDecalDefaultMaxAngle;
+};
+
 // The model a Model renderer draws, after the Material pin merge: when the card's Material pin carries an Engine
 // Material, its slots replace the model's slots of the same number, and the model's textures and material
 // parameters for those slots are replaced by the card's.
@@ -141,6 +149,8 @@ struct Draw final {
     //   Sprite:   position 3, right 3, up 3, size 2, color 4
     //   Model:    position 3, xAxis 3, yAxis 3, zAxis 3, scale 3, color 4
     //   Metaball: position 3, radius 1, weight 1, color 4
+    //   Decal:    position 3, xAxis 3, yAxis 3, zAxis 3, size 3, color 4 (the box projects along -yAxis; size in
+    //             metres is width X, projection depth Y, length Z)
     // Ribbon graphs are checked by ribbon_adapter::loadRenderGraph (ribbon->renderGraph).
     std::array<std::int32_t, 6> renderSlots{-1, -1, -1, -1, -1, -1};
     std::optional<std::array<Id, 4>> drawMatrix;
@@ -151,6 +161,7 @@ struct Draw final {
     std::vector<Input> inputs;
     std::vector<std::int32_t> materialCustomSlots;
     Metaball metaball;           // Metaball
+    Decal decal;                 // Decal: materials / textures / inputs hold its Engine Material
     std::optional<Model> model;  // Model
     std::optional<ribbon_adapter::Definition> ribbon; // Ribbon
     // DebugText / DebugModel: inputs are row0..row3 (width 4, the world Matrix rows) and visible (width 1).

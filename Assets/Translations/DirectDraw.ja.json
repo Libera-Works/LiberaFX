@@ -8,5 +8,6 @@
   "DirectDraw.Renderer.CpuParticleSpriteDraw": "Direct Sprite Renderer",
   "DirectDraw.Renderer.CpuParticleModelDraw": "Direct Model Renderer",
   "DirectDraw.Renderer.CpuParticleMetaballRenderer": "Direct Metaball Renderer",
+  "DirectDraw.Renderer.CpuParticleDecalRenderer": "Direct Decal Renderer",
   "DirectDraw.Renderer.Ribbon": "Direct Ribbon Renderer"
 }

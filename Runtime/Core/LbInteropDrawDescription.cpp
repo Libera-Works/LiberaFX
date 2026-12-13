@@ -11,6 +11,9 @@
 namespace interop_draw_description_detail {
 using namespace liberafx::draw;
 
+static_assert(LIBERA_DRAW_METABALL == static_cast<int>(Kind::Metaball) && LIBERA_DRAW_DEBUG_MODEL == static_cast<int>(Kind::DebugModel) &&
+    LIBERA_DRAW_DECAL == static_cast<int>(Kind::Decal), "C draw kinds follow Core's");
+
 template <typename T>
 auto copyOut(const T& full, T* out) -> LiberaResult
 {
@@ -158,6 +161,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
     full.metaballVoxelSize = static_cast<float>(draw->metaball.voxelSize);
     full.metaballMaxGridResolution = draw->metaball.maxGridResolution;
     full.sortMode = static_cast<std::uint32_t>(draw->sortMode);
+    full.decalMaxAngle = draw->decal.maxAngle;
     if (draw->drawMatrix)
         for (auto row = 0u; row < 4; ++row) std::memcpy(full.drawMatrixRows[row], (*draw->drawMatrix)[row].data(), 16);
     if (draw->proceduralTexture) std::memcpy(full.proceduralTexture, draw->proceduralTexture->data(), 16);

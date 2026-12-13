@@ -319,6 +319,32 @@ void procedural()
     std::puts("procedural: ok");
 }
 
+// #171 a decal's own rules, checked before its Render Graph: the framebuffer only, an Engine Material only, maxAngle.
+void decalRules()
+{
+    auto decal = [](const std::string& extra) {
+        return std::string("{\"type\":\"render_config\",\"cpuParticleVersion\":1,\"cpuParticles\":[{\"kind\":\"decal\",") +
+            "\"nodeId\":\"" + id1 + "\",\"renderGraph\":\"\"" + extra + "}]}";
+    };
+    auto failsWith = [](const std::string& json, const char* text) {
+        auto description = RenderDescription{};
+        auto error = DescribeError{};
+        require(describe(json, description, &error) != Result::Ok);
+        if (error.message.find(text) == std::string::npos)
+        {
+            std::fprintf(stderr, "expected '%s', got '%s'\n", text, error.message.c_str());
+            std::abort();
+        }
+    };
+    failsWith(decal(",\"target\":{\"kind\":\"renderTexture\",\"slot\":\"Distortion\"}"), "framebuffer only");
+    failsWith(decal(",\"proceduralMaterial\":\"22222222-2222-2222-2222-222222222222\""), "Engine Material");
+    failsWith(decal(",\"maxAngle\":0"), "maxAngle");
+    failsWith(decal(",\"maxAngle\":181"), "maxAngle");
+    failsWith(decal(",\"maxAngle\":90"), "Render Graph"); // valid settings reach the Render Graph check
+    failsWith(decal(""), "Render Graph");
+    std::puts("decal rules: ok");
+}
+
 auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
 {
     auto file = std::ifstream(path, std::ios::binary);
@@ -329,7 +355,7 @@ auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
 void corpus(const std::filesystem::path& directory)
 {
     auto packages = 0, configs = 0, draws = 0, synthetic = 0, procedural = 0;
-    auto kinds = std::array<int, 6>{};
+    auto kinds = std::array<int, 7>{};
     for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
     {
         if (!entry.is_regular_file() || entry.path().extension() != ".lfxp") continue;
@@ -357,8 +383,8 @@ void corpus(const std::filesystem::path& directory)
         for (const auto& item : package.templates) check(item.renderConfiguration, "template");
     }
     std::printf("%d packages, %d render configurations (%d placeholders skipped), %d draws "
-        "(sprite %d, model %d, metaball %d, ribbon %d, debug %d), %d procedural resources\n", packages, configs, synthetic, draws,
-        kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5], procedural);
+        "(sprite %d, model %d, metaball %d, ribbon %d, debug %d, decal %d), %d procedural resources\n", packages, configs,
+        synthetic, draws, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5], kinds[6], procedural);
     require(packages > 0 && draws > 0);
 }
 } // namespace
@@ -368,6 +394,7 @@ int main(int argc, char** argv)
     rules();
     materialPin();
     procedural();
+    decalRules();
     if (argc >= 2) corpus(argv[1]);
     return 0;
 }

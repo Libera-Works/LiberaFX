@@ -22,7 +22,7 @@ typedef struct LiberaRenderDescription* LiberaRenderDescriptionHandle;
 
 enum {
     LIBERA_DRAW_SPRITE = 0, LIBERA_DRAW_MODEL = 1, LIBERA_DRAW_METABALL = 2, LIBERA_DRAW_RIBBON = 3,
-    LIBERA_DRAW_DEBUG_TEXT = 4, LIBERA_DRAW_DEBUG_MODEL = 5
+    LIBERA_DRAW_DEBUG_TEXT = 4, LIBERA_DRAW_DEBUG_MODEL = 5, LIBERA_DRAW_DECAL = 6
 };
 enum { LIBERA_DRAW_TARGET_FRAMEBUFFER = 0, LIBERA_DRAW_TARGET_RENDER_TEXTURE = 1 };
 enum { LIBERA_DRAW_SLOT_BLEND_SLOT = 0, LIBERA_DRAW_SLOT_BLEND_ADD = 1, LIBERA_DRAW_SLOT_BLEND_MAX = 2,
@@ -87,6 +87,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInfo {
     uint32_t sortMode; /* #168 Sprite / Model: LiberaParticleSortMode (0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first) */
     uint8_t drawMatrixRows[4][16];
     uint8_t proceduralTexture[16], proceduralMaterial[16], proceduralModel[16];
+    double decalMaxAngle; /* #171 Decal: surfaces tilted further (degrees) from the box's Y Axis get no decal; 180 = all */
 } LiberaDrawInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInput {

@@ -208,6 +208,7 @@ namespace LiberaFx.Unity
         public uint metaballMaxGridResolution, sortMode; // #168 sortMode: 0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first
         public fixed byte drawMatrixRows[64];
         public fixed byte proceduralTexture[16], proceduralMaterial[16], proceduralModel[16];
+        public double decalMaxAngle; // #171 Decal: degrees, 180 = every surface
 
         internal byte[] NodeIdBytes() { fixed (byte* id = nodeId) return NativeDescriptions.Bytes(id); }
     }
@@ -390,7 +391,7 @@ namespace LiberaFx.Unity
             Check<NativeGpuKernelInfo>(28); Check<NativeGpuResourceInfo>(144); Check<NativeGpuRendererInfo>(224);
             Check<NativeGpuTopologyInfo>(344); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(32); Check<NativeGpuFluid2DSettings>(572);
             Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
-            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(296);
+            Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(304);
             Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(280);
             layoutChecked = true;
         }

@@ -1,0 +1,35 @@
+{
+  "descriptionKey": "Cpu.Help.DecalRenderer",
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000082",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleDecalRenderer",
+  "name": "CPU Decal Renderer",
+  "displayNameKey": "Editor.Node.CpuParticleDecalRenderer",
+  "group": "Rendering",
+  "rendererTarget": "Cpu",
+  "rendererCards": {
+    "cpuParticle": { "name": "CPU Decal Renderer", "displayNameKey": "Editor.Node.CpuParticleDecalRenderer", "targets": ["framebuffer"] },
+    "directDraw": { "name": "Direct Decal Renderer", "displayNameKey": "DirectDraw.Renderer.CpuParticleDecalRenderer", "targets": ["framebuffer"] }
+  },
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": { "particle": "usable" },
+  "inputPorts": [
+    { "id": "material", "name": "Material", "portType": "Material", "category": "Parameter" }
+  ],
+  "outputPorts": [],
+  "parameters": [
+    { "id": "maxAngle", "name": "Max angle", "type": "float", "defaultValue": 180, "displayNameKey": "Decal.Parameter.MaxAngle" }
+  ],
+  "renderGraph": {
+    "outputs": [
+      { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Output.Position", "portType": "FloatX3", "space": "Position", "default": { "particle": "position" } },
+      { "id": "xAxis", "name": "X Axis", "displayNameKey": "RenderGraph.Output.XAxis", "portType": "FloatX3", "space": "Direction", "default": { "value": [1, 0, 0] } },
+      { "id": "yAxis", "name": "Y Axis", "displayNameKey": "RenderGraph.Output.YAxis", "portType": "FloatX3", "space": "Direction", "default": { "value": [0, 1, 0] } },
+      { "id": "zAxis", "name": "Z Axis", "displayNameKey": "RenderGraph.Output.ZAxis", "portType": "FloatX3", "space": "Direction", "default": { "value": [0, 0, 1] } },
+      { "id": "size", "name": "Size", "displayNameKey": "RenderGraph.Output.Size", "portType": "FloatX3", "space": "Length", "default": { "value": [1, 0.5, 1] } },
+      { "id": "color", "name": "Color", "displayNameKey": "RenderGraph.Output.Color", "portType": "Color", "space": "None", "default": { "particle": "color" } }
+    ]
+  }
+}

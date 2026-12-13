@@ -48,12 +48,13 @@ public static partial class CpuParticleCompilation
             foreach (var draw in item.Node.ChildGraph!.Nodes.Where(node => CpuParticleSchema.IsRenderer(node.Kind)))
             {
                 var renderer = GraphNodeDefinition.Find(draw.Kind);
-                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != ModelDrawTypeId && renderer.TypeId != MetaballDrawTypeId))
+                if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != ModelDrawTypeId && renderer.TypeId != MetaballDrawTypeId &&
+                                         renderer.TypeId != DecalDrawTypeId))
                 {
                     var type = renderer?.QualifiedName ?? draw.Kind.Value;
                     throw new InvalidDataException(
                         $"CPU renderer '{type}' (node {draw.Id:D}) is not supported by this compiler. " +
-                        "Replace it with a CPU Sprite Renderer, CPU Model Renderer, or CPU Metaball Renderer.");
+                        "Replace it with a CPU Sprite, Model, Metaball or Decal Renderer.");
                 }
             }
         }
@@ -97,6 +98,32 @@ public static partial class CpuParticleCompilation
                     Textures = metaballMaterial.Textures.Length > 0 ? metaballMaterial.Textures : null,
                     Inputs = metaballMaterial.Inputs.Length > 0 ? metaballMaterial.Inputs : null,
                     AttributeBindings = ParticleMaterialBindings.Read(draw.Parameters)
+                };
+            }
+            if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == DecalDrawTypeId)
+            {
+                // #171 a decal box at each particle, placed by the Render Graph and drawn by the engine's decals.
+                var maxAngle = draw.Parameters?.FirstOrDefault(p => p.Id == "maxAngle")?.Value is { ValueKind: JsonValueKind.Number } angle
+                    ? angle.GetDouble() : DecalRenderer.DefaultMaxAngle;
+                if (!double.IsFinite(maxAngle) || maxAngle <= 0 || maxAngle > 180)
+                    throw new InvalidDataException($"Decal renderer '{draw.Name}' needs a Max angle in (0, 180] degrees.");
+                var decalRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
+                    ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
+                var decalMaterial = RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
+                if (decalMaterial.Procedural is not null)
+                    throw new InvalidDataException(DecalRenderer.ProceduralMaterialUnsupported(draw.Name));
+                if (ParticleMaterialBindings.Read(draw.Parameters).Count > 0)
+                    throw new InvalidDataException(DecalRenderer.MaterialLinksUnsupported);
+                return (object)new CpuParticleDecalDescriptor(system.Id, "decal",
+                    Convert.ToBase64String(RenderGraphCompilation.Compile(draw, resources, options).Binary), decalRows, maxAngle)
+                {
+                    RendererId = draw.Id,
+                    Target = RenderTargets.Resolve(draw),
+                    Bounds = RendererBounds.Resolve(draw, gpu: false),
+                    MaterialNodeId = decalMaterial.Engine?.Id,
+                    Materials = decalMaterial.Materials.Length > 0 ? decalMaterial.Materials : null,
+                    Textures = decalMaterial.Textures.Length > 0 ? decalMaterial.Textures : null,
+                    Inputs = decalMaterial.Inputs.Length > 0 ? decalMaterial.Inputs : null
                 };
             }
             if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == ModelDrawTypeId)
@@ -197,6 +224,24 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("proceduralModel"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? ProceduralModel { get; init; }
         /// <summary>The card's Material pin: a Procedural Material, or an Engine Material's slots, textures and inputs, replacing the model's.</summary>
         [JsonPropertyName("proceduralMaterial"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? ProceduralMaterial { get; init; }
+        [JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Materials { get; init; }
+        [JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Textures { get; init; }
+        [JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Inputs { get; init; }
+    }
+
+    /// <summary>#171 a Decal Renderer (docs/site/decal-renderer.md): its Render Graph places a box per particle.</summary>
+    private sealed record CpuParticleDecalDescriptor(
+        [property: JsonPropertyName("nodeId")] Guid NodeId,
+        [property: JsonPropertyName("kind")] string Kind,
+        [property: JsonPropertyName("renderGraph")] string RenderGraph,
+        [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
+        [property: JsonPropertyName("maxAngle")] double MaxAngle)
+    {
+        [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
+        [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
+        [JsonIgnore] public Guid RendererId { get; init; }
+        /// <summary>The Engine Material on the Material pin (the engine's decal material).</summary>
+        [JsonIgnore] public Guid? MaterialNodeId { get; init; }
         [JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Materials { get; init; }
         [JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Textures { get; init; }
         [JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Inputs { get; init; }
@@ -400,6 +445,7 @@ public static partial class CpuParticleCompilation
         {
             CpuParticleModelDescriptor { MaterialNodeId: { } model } item => (item.NodeId, model),
             CpuParticleMetaballDescriptor { MaterialNodeId: { } metaball } item => (item.NodeId, metaball),
+            CpuParticleDecalDescriptor { MaterialNodeId: { } decal } item => (item.NodeId, decal),
             _ => null
         };
         var generated = descriptors.Any(d => EngineMaterialCard(d) is not null)

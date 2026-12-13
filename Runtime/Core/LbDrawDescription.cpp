@@ -235,8 +235,9 @@ auto Reader::renderGraph(const json::Value& value, std::string_view where, Kind 
     static const Slot sprite[] = {{"position", 3}, {"right", 3}, {"up", 3}, {"size", 2}, {"color", 4}};
     static const Slot model[] = {{"position", 3}, {"xAxis", 3}, {"yAxis", 3}, {"zAxis", 3}, {"scale", 3}, {"color", 4}};
     static const Slot metaball[] = {{"position", 3}, {"radius", 1}, {"weight", 1}, {"color", 4}};
-    const Slot* slots = kind == Kind::Model ? model : kind == Kind::Metaball ? metaball : sprite;
-    const auto count = kind == Kind::Model ? 6u : kind == Kind::Metaball ? 4u : 5u;
+    static const Slot decal[] = {{"position", 3}, {"xAxis", 3}, {"yAxis", 3}, {"zAxis", 3}, {"size", 3}, {"color", 4}};
+    const Slot* slots = kind == Kind::Model ? model : kind == Kind::Metaball ? metaball : kind == Kind::Decal ? decal : sprite;
+    const auto count = kind == Kind::Model || kind == Kind::Decal ? 6u : kind == Kind::Metaball ? 4u : 5u;
     for (auto slot = 0u; slot < count; ++slot)
     {
         const auto found = draw.renderGraph->find(slots[slot].id);
@@ -387,6 +388,22 @@ auto model(Reader& reader, const json::Value& item, const std::string& path, Dra
         detail::mergeMaterialPin(result, std::move(materials), std::move(textures), std::move(inputs));
     draw.model = std::move(result);
     return true;
+}
+
+auto decal(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
+{
+    draw.kind = Kind::Decal;
+    if (!common(reader, item, path, draw)) return false;
+    // Decals land on the scene the camera sees: no render-texture Target, no Procedural Material.
+    if (draw.target.kind != TargetKind::Framebuffer) return reader.fail(path, "a decal draws into the framebuffer only");
+    if (draw.proceduralMaterial || draw.proceduralModel || draw.proceduralTexture)
+        return reader.fail(path, "a decal takes an Engine Material, not a Procedural Material");
+    draw.decal = {};
+    if (item.has("maxAngle") &&
+        (!reader.finite(item["maxAngle"], draw.decal.maxAngle) || draw.decal.maxAngle <= 0 || draw.decal.maxAngle > 180))
+        return reader.fail(path, "maxAngle must be in (0, 180]");
+    return reader.renderGraph(item["renderGraph"], path, Kind::Decal, draw) &&
+        reader.resources(item, path, draw.materials, draw.textures, draw.inputs);
 }
 
 auto metaball(Reader& reader, const json::Value& item, const std::string& path, Draw& draw) -> bool
@@ -570,6 +587,7 @@ auto describeRender(const std::uint8_t* json, std::size_t byteCount, RenderDescr
                 : kind == "ribbon" ? detail::ribbon(reader, item, path, draw)
                 : kind == "model" ? model(reader, item, path, draw)
                 : kind == "metaball" ? metaball(reader, item, path, draw)
+                : kind == "decal" ? decal(reader, item, path, draw)
                 : reader.fail(path, "unknown renderer kind");
             if (!ok) return finish(false);
             result.draws.push_back(std::move(draw));
