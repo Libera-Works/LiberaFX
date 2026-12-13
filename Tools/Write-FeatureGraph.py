@@ -114,6 +114,11 @@ def render(data):
         "Tests have layers too: **ui** (the .NET switches that drive the feature's views), **logic** (the other",
         ".NET switches), **native** (ctest) and **engine** (Unreal, Godot, Unity).",
         "",
+        "Every tracked file under " + ", ".join(f"`{g}`" for g in data.get("ownership", {}).get("required", [])) +
+        " must belong to a feature (`Select-Tests.ps1 -Check` fails otherwise). Files shared by every feature, such as the C ABI,",
+        "the draw description, frame inputs, JSON and the engine plugin manifests, are listed instead under",
+        "`ownership.everything` and run every test (" + str(len(data.get("ownership", {}).get("everything", []))) + " entries).",
+        "",
         "To add a feature, add it to `Tools/test-features.json` with its files, dependencies and tests, then",
         "run `python Tools/Write-FeatureGraph.py`.",
         "",

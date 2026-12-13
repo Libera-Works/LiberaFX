@@ -40,6 +40,21 @@ jobs:
           $created = ([DateTimeOffset]$run.created_at).ToOffset([TimeSpan]::FromHours(9))
           "value=$($created.Year).$($created.Month).$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_OUTPUT
 
+  feature-graph:
+    name: Every file belongs to a feature (test selection)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check the feature graph and its page
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          pwsh -NoProfile -File Tools/Select-Tests.ps1 -Check
+          python3 Tools/Write-FeatureGraph.py --check
+
   authoring-acceptance:
     name: MCP authoring transitions (release gate)
     runs-on: windows-2022

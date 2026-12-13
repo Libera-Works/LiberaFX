@@ -367,7 +367,10 @@ if (-not $All -and -not $failSafe -and $changed.Count -and $graph) {
             $selectsKind = $pathSuites.ContainsKey($path) -and $pathSuites[$path].Contains($kindSuite[$kind])
             if ($layer -eq 'editor' -and $kind -ne 'dotnet') { continue }
             if ($selectsKind) {
-                if (-not $everyTest[$kind]) { $featureNotes.Add("every $kind test: $path is in no feature") }
+                if (-not $everyTest[$kind]) {
+                    $cause = if (Test-Everything $path) { 'is shared by every feature (ownership.everything)' } else { 'is in no feature' }
+                    $featureNotes.Add("every $kind test: $path $cause")
+                }
                 $everyTest[$kind] = $true
             }
         }
