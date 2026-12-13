@@ -1,10 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Avalonia.Controls;
+using Avalonia.Threading;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Project;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Graph;
 
 // #117: a node whose definition is missing opens as an unknown node, is kept whole on save, blocks only export,
 // and can be replaced by an installed type (ports by id or name, unmatched wires reported).
@@ -44,6 +47,19 @@ internal static class UnknownNodeTests
         reopened.InitializeFromSnapshot(loaded.Graph);
         var view = reopened.Nodes.Single(node => node.Id == unknown.Id);
         Require(view.IsUnknownNode && view.UnknownNodeText.Contains(MissingKind), "The editor marks the node with its original type.");
+        var nodeControl = new GraphNodeView { DataContext = view };
+        var host = new Window { Width = 420, Height = 320, Content = nodeControl };
+        try
+        {
+            host.Show();
+            Dispatcher.UIThread.RunJobs();
+            var unknownPanel = nodeControl.FindControl<Border>("UnknownNodePanel");
+            Require(unknownPanel is { IsVisible: true }, "GraphNodeView must show UnknownNodePanel for an unknown node.");
+        }
+        finally
+        {
+            if (host.IsVisible) host.Close();
+        }
         using var resaved = new MemoryStream();
         new ProjectFileService().SaveAsync(resaved, reopened).GetAwaiter().GetResult();
         var again = ProjectDocumentReader.LoadAsync(new MemoryStream(resaved.ToArray())).GetAwaiter().GetResult();
