@@ -62,6 +62,19 @@ computed in double precision. Two effects a few metres apart see each other the
 same way at the world origin and a million metres away. Field shapes, queries
 and physics events from the game use world coordinates as before.
 
+## Units and axes {#units}
+
+Everything the game sends or reads here is in the engine's own units and axes:
+centimetres and Z up in Unreal, metres in Unity and Godot. The effect works in
+metres, Y up; the runtime converts at the border, so the same effect is the
+same size in every engine. See [Engine differences](engine-differences.md#units)
+for what is converted and the sprite size rule.
+
+All effects that share a world use **one coordinate basis**: World Fields,
+queries and physics events are exchanged in it. Give every effect in a world
+the same axes and units per metre. If two differ, the engine warns once and the
+world uses the first effect's basis.
+
 ## Long play {#long-play}
 
 Time is kept exactly. The runtime counts time in ticks of 1/705,600,000 s (every

@@ -58,7 +58,7 @@ Because LIBERA FX separates calculation/scope from rendering, parent-child motio
 * On a **Transform** node, the **Order** dropdown (default `TRS = T * R * S`) also specifies matrix multiplication order, applied right-to-left (Scale, then Rotation, then Translation).
 
 * A **model** turns and scales with the Draw Matrix: its default Render Graph takes the model axes from the Draw Matrix (**Render Context → Orient Axes → X/Y/Z Axis**, with the identity Orientation).
-* A **sprite** faces the camera and is 1 × 1 m by default (times **Draw scale**). Change **Size**, **Right** and **Up** in its Render Graph for another size or a fixed orientation.
+* A **sprite** faces the camera and is 1 × 1 m by default (times **Draw scale**). Change **Size**, **Right** and **Up** in its Render Graph for another size or a fixed orientation. The Draw Matrix and the owner's scale move and turn sprites but do not resize them ([Units](engine-differences.md#units)).
 * A **ribbon** runs through the points wired to **Points** (a **Ribbon Point List** or **Ribbon Point History**); see [Ribbons and trails](ribbon-draw.md). Its Render Graph places each point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)), and the Direct Draw's Draw Matrix applies to it.
 
 ## 3. Animate it in the Render Graph

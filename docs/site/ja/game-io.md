@@ -66,6 +66,7 @@ Spawnable Group の **Destroy (natural)** は、同じ階層の別の Spawnable 
 | --- | --- | --- | --- |
 | 入力 Signal を送る | `FireGameSignal("Impact")` | **Fire Game Signal**（Blueprint カテゴリー *Libera Runtime \| Game I/O*） | `fire_game_signal("Impact")` |
 | 入力プロパティを設定 | `SetGameProperty("Charge", new double[] { 0.8 })`、または `SetGameProperty(name, bool)` | **Set Game Property**（double の配列） | `set_game_property("Charge", PackedFloat64Array([0.8]))`、`set_game_bool_property(name, value)` |
+| 位置・向き・トランスフォームをエンジンの座標で設定（[メートル・Y が上に変換](engine-differences.md#units)） | `SetGameSpatialProperty(name, SpatialValueKind.Position, values)` | **Set Game Spatial Property**、**Set Game Location Property**、**Set Game Transform Property** | `set_game_spatial_property(name, kind, values)` |
 | 出力を受け取る | `GameIoEventReceived` イベント（`GameIoEvent`：`PortName`・`Values`・`ContainerId`・`InstanceId`） | **On Game Io Event** | `game_io_event(event)` シグナル（辞書：`name`・`kind_name`・`values`・`container_id`・`instance_id`） |
 | ポートの一覧 | — | — | `get_game_io_ports()` |
 

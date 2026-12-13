@@ -12,7 +12,13 @@ relative to the registered skeletal target and uses exact `/`-separated
 hierarchy segments. `Bone Local` is relative to that bone's parent, `Component`
 is relative to the selected skeletal component, and `World` is engine world
 space. Matrices use LIBERA FX's existing row-major storage, column-vector
-transform convention; coordinates and units are not converted by the Core.
+transform convention. Adapters capture the matrix in engine coordinates and
+publish it with `setGameSpatialProperty(..., SpatialValueKind::Transform, ...)`,
+so the Core converts it with the host's coordinate basis like the Owner Matrix:
+the effect reads metres and its own axes (X right, Y up, Z forward), the
+translation scaled by units per metre and the rotation conjugated by the axis
+mapping (#162). An invalid pose stays a zero matrix and is published unconverted
+(a zero matrix is not a transform).
 
 `SkeletalPoseSchema.Lower` expands SOURCE to hidden `InputProperty` nodes:
 one Matrix property and one scalar validity property. The existing named-I/O

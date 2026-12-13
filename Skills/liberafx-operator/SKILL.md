@@ -143,6 +143,12 @@ graph or assuming hidden behavior.
 
 ## Placement: nothing is implicit
 
+**Units** (#162): effects are metres, X right, Y up, Z forward in every engine;
+the runtime converts to Unreal cm/Z-up, Unity and Godot at the border. Sprite
+size = Render Graph size × Draw Scale; the Draw Matrix and owner scale move and
+turn sprites but never resize them (models do scale). Effects sharing a World
+Field world must use one coordinate basis.
+
 An unconnected **Emitter Matrix** or **Draw Matrix** is the identity, which is
 the world origin, also inside Spawnable Groups. No engine applies the owning
 actor's transform for you. To follow the object that plays the effect, wire

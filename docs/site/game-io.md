@@ -66,6 +66,7 @@ A Spawnable Group's **Destroy (natural)** can only start a sibling Spawnable Gro
 | --- | --- | --- | --- |
 | Fire an Input Signal | `FireGameSignal("Impact")` | **Fire Game Signal** (Blueprint category *Libera Runtime \| Game I/O*) | `fire_game_signal("Impact")` |
 | Set an Input Property | `SetGameProperty("Charge", new double[] { 0.8 })`, or `SetGameProperty(name, bool)` | **Set Game Property** with an array of doubles | `set_game_property("Charge", PackedFloat64Array([0.8]))`, `set_game_bool_property(name, value)` |
+| Set a position, direction or transform in engine coordinates ([converted to metres, Y up](engine-differences.md#units)) | `SetGameSpatialProperty(name, SpatialValueKind.Position, values)` | **Set Game Spatial Property**, **Set Game Location Property**, **Set Game Transform Property** | `set_game_spatial_property(name, kind, values)` |
 | Receive outputs | `GameIoEventReceived` event (`GameIoEvent`: `PortName`, `Values`, `ContainerId`, `InstanceId`) | **On Game Io Event** | `game_io_event(event)` signal (dictionary: `name`, `kind_name`, `values`, `container_id`, `instance_id`) |
 | List the ports | — | — | `get_game_io_ports()` |
 

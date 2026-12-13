@@ -146,6 +146,35 @@ checked in all three engines.
   Unreal and Godot compared with Unity. Procedural Textures read the same in
   every engine.
 
+## Units {#units}
+
+Effects are authored in metres with X right, Y up and Z forward. Each engine
+plays them in its own units and axes, and the runtime converts at the border,
+so the same `.lfxp` looks the same size everywhere:
+
+| | Unreal | Unity | Godot |
+| --- | --- | --- | --- |
+| Units per metre | 100 (cm) | 1 | 1 |
+| Effect X / Y / Z in the engine | Y / Z / X | X / Y / Z | X / Y / −Z |
+
+* **Converted for you:** the Owner Matrix and Draw Matrix, World Position
+  properties, Field shapes, queries and physics events, Point Sets from engine
+  meshes, Skeletal Pose Source bones, procedural meshes, and spatial
+  Input Properties set with **Set Game Spatial Property** (Unreal),
+  `SetGameSpatialProperty` (Unity) or `set_game_spatial_property` (Godot).
+  **Set Game Property** passes numbers through unchanged: use it for
+  values that are not positions or directions.
+* **Sprite size:** a sprite's size is metres from its Render Graph times the
+  Draw Scale. The Draw Matrix (and the owner's scale) moves and turns the
+  sprites but does not resize them, in every engine. Models and their meshes
+  scale with the Draw Matrix.
+* **Fixed lengths in metres:** bounds padding (not scaled by the owner), one
+  Draw Stack position (1 mm toward the camera) and ribbon widths become the
+  engine's units the same way.
+* **One world, one basis:** effects that share a world (World Fields) must use
+  the same axes and units per metre. If they do not, the engine warns once
+  and the world uses the first effect's basis.
+
 ## Same feature, different call
 
 These are not gaps. The engines do the same thing in their own way:
