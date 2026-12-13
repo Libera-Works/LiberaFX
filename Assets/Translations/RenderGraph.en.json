@@ -90,6 +90,7 @@
   "RenderGraph.Preset.Help": "A preset rewires only the orientation pins of Render Output with ordinary nodes you can edit; the other pins stay as they are.",
   "RenderGraph.Preset.CameraBillboard": "Camera Billboard",
   "RenderGraph.Preset.ParticleFacing": "Particle Facing (velocity)",
+  "RenderGraph.Preset.StretchBySpeed": "Stretch by Speed (velocity)",
   "RenderGraph.Preset.TargetLookAt": "Target LookAt",
   "RenderGraph.Preset.DrawMatrixOrientation": "Draw Matrix x Orientation",
   "RenderGraph.Preset.FaceCamera": "Face Camera",

@@ -1,0 +1,564 @@
+using LiberaFx.Models.Graph;
+
+namespace LiberaFx.Services.Assets;
+
+// #170: the everyday modules of other engines (Initialize Particle, Add Velocity, Size / Color / Alpha / Velocity /
+// Rotation over Life, by Speed, Limit / Inherit Velocity, Spawn per Unit Distance, Point Attraction, Kill in Volume,
+// Camera Offset) as locked standard Graph Groups built from ordinary nodes. Modules that read the particle (its
+// Seed, Age and Life) use Particle Stage Input inside, so they are placed in a CPU particle's Spawn or Update.
+// Random values use Sample Indices from 1000 up so they never repeat the values of a user's own Random nodes, and
+// Size over Life / Size by Speed draw the same size variation as Initialize Particle (Sample Index 1001).
+public static partial class CpuParticleModuleLibrary
+{
+    public static readonly Guid InitializeParticleId = Guid.Parse("29000000-0000-4000-8000-000000000018");
+    public static readonly Guid AddVelocityId = Guid.Parse("29000000-0000-4000-8000-000000000019");
+    public static readonly Guid AddVelocityFromPointId = Guid.Parse("29000000-0000-4000-8000-00000000001a");
+    public static readonly Guid SizeOverLifeId = Guid.Parse("29000000-0000-4000-8000-00000000001b");
+    public static readonly Guid ColorOverLifeId = Guid.Parse("29000000-0000-4000-8000-00000000001c");
+    public static readonly Guid AlphaOverLifeId = Guid.Parse("29000000-0000-4000-8000-00000000001d");
+    public static readonly Guid VelocityOverLifeId = Guid.Parse("29000000-0000-4000-8000-00000000001e");
+    public static readonly Guid RotationOverLifeId = Guid.Parse("29000000-0000-4000-8000-00000000001f");
+    public static readonly Guid RotationRateId = Guid.Parse("29000000-0000-4000-8000-000000000020");
+    public static readonly Guid SizeBySpeedId = Guid.Parse("29000000-0000-4000-8000-000000000021");
+    public static readonly Guid ColorBySpeedId = Guid.Parse("29000000-0000-4000-8000-000000000022");
+    public static readonly Guid LimitVelocityId = Guid.Parse("29000000-0000-4000-8000-000000000023");
+    public static readonly Guid InheritVelocityId = Guid.Parse("29000000-0000-4000-8000-000000000024");
+    public static readonly Guid SpawnPerUnitDistanceId = Guid.Parse("29000000-0000-4000-8000-000000000025");
+    public static readonly Guid PointAttractionForceId = Guid.Parse("29000000-0000-4000-8000-000000000026");
+    public static readonly Guid KillInSphereId = Guid.Parse("29000000-0000-4000-8000-000000000027");
+    public static readonly Guid KillInBoxId = Guid.Parse("29000000-0000-4000-8000-000000000028");
+    public static readonly Guid CameraOffsetId = Guid.Parse("29000000-0000-4000-8000-000000000029");
+
+    /// <summary>Exposed curve items: Size over Life's scale curve and the alpha curves of Color / Alpha over Life.</summary>
+    public static readonly Guid SizeCurveItemId = Guid.Parse("291bffff-0000-4000-8000-000000000001");
+    public static readonly Guid ColorAlphaCurveItemId = Guid.Parse("291cffff-0000-4000-8000-000000000001");
+    public static readonly Guid AlphaCurveItemId = Guid.Parse("291dffff-0000-4000-8000-000000000001");
+
+    /// <summary>The Random Sample Index Initialize Particle uses for the size variation (Size over Life repeats it).</summary>
+    public const double SizeVariationSampleIndex = 1001;
+
+    private static readonly (Guid Id, string Name, Func<GraphSnapshot> Create)[] CommonModules =
+    [
+        (InitializeParticleId, "Initialize Particle", CreateInitializeParticle),
+        (AddVelocityId, "Add Velocity", CreateAddVelocity),
+        (AddVelocityFromPointId, "Add Velocity from Point", CreateAddVelocityFromPoint),
+        (SizeOverLifeId, "Size over Life", CreateSizeOverLife),
+        (ColorOverLifeId, "Color over Life", CreateColorOverLife),
+        (AlphaOverLifeId, "Alpha over Life", CreateAlphaOverLife),
+        (VelocityOverLifeId, "Velocity over Life", CreateVelocityOverLife),
+        (RotationOverLifeId, "Rotation over Life", CreateRotationOverLife),
+        (RotationRateId, "Rotation Rate", CreateRotationRate),
+        (SizeBySpeedId, "Size by Speed", CreateSizeBySpeed),
+        (ColorBySpeedId, "Color by Speed", CreateColorBySpeed),
+        (LimitVelocityId, "Limit Velocity", CreateLimitVelocity),
+        (InheritVelocityId, "Inherit Velocity", CreateInheritVelocity),
+        (SpawnPerUnitDistanceId, "Spawn per Unit Distance", CreateSpawnPerUnitDistance),
+        (PointAttractionForceId, "Point Attraction Force", CreatePointAttractionForce),
+        (KillInSphereId, "Kill in Sphere", CreateKillInSphere),
+        (KillInBoxId, "Kill in Box", CreateKillInBox),
+        (CameraOffsetId, "Camera Offset", CreateCameraOffset)
+    ];
+
+    /// <summary>The #170 modules, in menu order.</summary>
+    public static IReadOnlyList<Guid> CommonModuleIds => CommonModules.Select(module => module.Id).ToArray();
+
+    private static bool TryCreateCommon(Guid id, out GroupAsset asset)
+    {
+        foreach (var module in CommonModules)
+        {
+            if (module.Id != id) continue;
+            asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, module.Name, 1, true, module.Create()) { Origin = GroupAssetOrigin.Standard };
+            return true;
+        }
+        asset = null!;
+        return false;
+    }
+
+    private const double DegreesToRadians = Math.PI / 180.0;
+
+    // Seeded by the particle; min and max come from module inputs.
+    private static Guid RandomBetween(Builder b, Guid attrs, string name, double sampleIndex, Guid min, Guid max)
+    {
+        var random = b.Node("RandomFloat", name, ("sampleIndex", "float", sampleIndex));
+        b.Connect(attrs, random, "seed", "seed");
+        b.Connect(min, random, "min");
+        b.Connect(max, random, "max");
+        return random;
+    }
+
+    // 1 - spread and 1 + spread: the range of a ± fraction.
+    private static (Guid Low, Guid High) Spread(Builder b, Guid spread, string name)
+    {
+        var low = b.Node("Subtract", name + " Low", ("a", "float", 1d));
+        b.Connect(spread, low, "b");
+        var high = b.Node("Add", name + " High", ("a", "float", 1d));
+        b.Connect(spread, high, "b");
+        return (low, high);
+    }
+
+    // Age / Life of the particle, 0 to 1.
+    private static Guid NormalizedAge(Builder b, Guid attrs)
+    {
+        var safeLife = b.Node("Max", "Safe Life", ("b", "float", 1e-6));
+        b.Connect(attrs, safeLife, "a", "life");
+        var ratio = b.Node("Divide", "Age / Life");
+        b.Connect(attrs, ratio, "a", "age");
+        b.Connect(safeLife, ratio, "b");
+        return b.Unary("Saturate", ratio, "Normalized Age");
+    }
+
+    // A value that is 1 when the input is at least the edge (Step), so a zero setting can switch a term off.
+    private static Guid Enabled(Builder b, Guid value, string name)
+    {
+        var step = b.Node("Step", name, ("b", "float", 1e-6));
+        b.Connect(value, step, "a");
+        return step;
+    }
+
+    // Fade-in over the first Fade In of life and fade-out over the last Fade Out (fractions of life; 0 = off).
+    private static Guid Envelope(Builder b, Guid normalizedAge, Guid fadeIn, Guid fadeOut)
+    {
+        var safeIn = b.Node("Max", "Safe Fade In", ("b", "float", 1e-6));
+        b.Connect(fadeIn, safeIn, "a");
+        var rising = b.Unary("Saturate", b.Binary("Divide", normalizedAge, safeIn, "Age / Fade In"), "Fade In Ramp");
+        var inFactor = b.Node("Lerp", "Fade In Factor", ("a", "float", 1d));
+        b.Connect(rising, inFactor, "b");
+        b.Connect(Enabled(b, fadeIn, "Fade In On"), inFactor, "c");
+        var remaining = b.Node("Subtract", "1 - Normalized Age", ("a", "float", 1d));
+        b.Connect(normalizedAge, remaining, "b");
+        var safeOut = b.Node("Max", "Safe Fade Out", ("b", "float", 1e-6));
+        b.Connect(fadeOut, safeOut, "a");
+        var falling = b.Unary("Saturate", b.Binary("Divide", remaining, safeOut, "Remaining / Fade Out"), "Fade Out Ramp");
+        var outFactor = b.Node("Lerp", "Fade Out Factor", ("a", "float", 1d));
+        b.Connect(falling, outFactor, "b");
+        b.Connect(Enabled(b, fadeOut, "Fade Out On"), outFactor, "c");
+        return b.Binary("Multiply", inFactor, outFactor, "Fade Envelope");
+    }
+
+    private static Guid Scale3(Builder b, Guid vector, Guid scalar, string name) =>
+        b.Binary("MultiplyVector3", vector, b.Unary("ScalarToVector3", scalar, name + " ×3"), name);
+
+    private static Guid Scale2(Builder b, Guid vector, Guid scalar, string name) =>
+        b.Binary("MultiplyVector2", vector, b.Unary("ScalarToVector2", scalar, name + " ×2"), name);
+
+    // Saturate((Speed - Min) / (Max - Min)).
+    private static Guid SpeedRatio(Builder b, Guid velocity, Guid speedMin, Guid speedMax)
+    {
+        var speed = b.Unary("LengthVector3", velocity, "Speed");
+        var above = b.Binary("Subtract", speed, speedMin, "Speed - Min");
+        var range = b.Node("Max", "Safe Range", ("b", "float", 1e-6));
+        b.Connect(b.Binary("Subtract", speedMax, speedMin, "Max - Min"), range, "a");
+        return b.Unary("Saturate", b.Binary("Divide", above, range, "Speed Ratio Raw"), "Speed Ratio");
+    }
+
+    private static GraphSnapshot CreateInitializeParticle()
+    {
+        var b = new Builder("InitializeParticle");
+        var lifeMin = b.InputFloat("Life Min", 1d, setting: true);
+        var lifeMax = b.InputFloat("Life Max", 2d, setting: true);
+        var size = b.InputVec2("Size", [.2, .2], setting: true);
+        var sizeRandom = b.InputFloat("Size Random", 0d, setting: true);
+        var color = b.InputColor("Color", [1, 1, 1, 1], setting: true);
+        var rotationMin = b.InputFloat("Rotation Min (deg)", 0d, setting: true);
+        var rotationMax = b.InputFloat("Rotation Max (deg)", 0d, setting: true);
+        var mass = b.InputFloat("Mass", 1d, setting: true);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
+        var life = RandomBetween(b, attrs, "Random Life", 1000, lifeMin, lifeMax);
+        var (low, high) = Spread(b, sizeRandom, "Size Variation");
+        var variation = RandomBetween(b, attrs, "Random Size Scale", SizeVariationSampleIndex, low, high);
+        var startSize = Scale2(b, size, variation, "Start Size");
+        var degrees = RandomBetween(b, attrs, "Random Rotation", 1002, rotationMin, rotationMax);
+        var rotation = b.Node("Multiply", "Rotation (rad)", ("b", "float", DegreesToRadians));
+        b.Connect(degrees, rotation, "a");
+        var safeMass = b.Node("Max", "Safe Mass", ("b", "float", 1e-6));
+        b.Connect(mass, safeMass, "a");
+        var inverseMass = b.Node("Divide", "1 / Mass", ("a", "float", 1d));
+        b.Connect(safeMass, inverseMass, "b");
+        b.OutputFloat("Life", life);
+        b.OutputVec2("Size", startSize);
+        b.OutputColor("Color", color);
+        b.OutputFloat("Rotation", rotation);
+        b.OutputFloat("Inverse Mass", inverseMass);
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateAddVelocity()
+    {
+        var b = new Builder("AddVelocity");
+        var velocity = b.InputVec3("Velocity", [0, 0, 0]);
+        var direction = b.InputVec3("Direction", [0, 1, 0], setting: true);
+        var angle = b.InputFloat("Cone Angle (deg)", 20d, setting: true);
+        var speedMin = b.InputFloat("Speed Min", 1d, setting: true);
+        var speedMax = b.InputFloat("Speed Max", 2d, setting: true);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
+        var axis = b.Unary("NormalizeVector3", direction, "Axis");
+        // A direction inside the cone: cos(theta) uniform in [cos(angle), 1] gives an even spread over the cap.
+        var radians = b.Node("Multiply", "Cone Angle (rad)", ("b", "float", DegreesToRadians));
+        b.Connect(angle, radians, "a");
+        var cosAngle = b.Unary("Cos", radians, "Cos Angle");
+        var u = b.Node("RandomFloat", "Random Cap", ("sampleIndex", "float", 1010d), ("min", "float", 0d), ("max", "float", 1d));
+        b.Connect(attrs, u, "seed", "seed");
+        var cosTheta = b.Node("Lerp", "Cos Theta", ("a", "float", 1d));
+        b.Connect(cosAngle, cosTheta, "b");
+        b.Connect(u, cosTheta, "c");
+        var sinSquared = b.Node("Subtract", "1 - Cos²", ("a", "float", 1d));
+        b.Connect(b.Binary("Multiply", cosTheta, cosTheta, "Cos²"), sinSquared, "b");
+        var safeSin = b.Node("Max", "Safe Sin²", ("b", "float", 0d));
+        b.Connect(sinSquared, safeSin, "a");
+        var sinTheta = b.Unary("Sqrt", safeSin, "Sin Theta");
+        var phi = b.Node("RandomFloat", "Random Around", ("sampleIndex", "float", 1011d), ("min", "float", 0d), ("max", "float", Math.PI * 2));
+        b.Connect(attrs, phi, "seed", "seed");
+        var x = b.Binary("Multiply", sinTheta, b.Unary("Cos", phi, "Cos Phi"), "Across X");
+        var z = b.Binary("Multiply", sinTheta, b.Unary("Sin", phi, "Sin Phi"), "Across Z");
+        // A frame around the axis; the helper is X when the axis is (nearly) Y.
+        var axisLanes = b.Unary("BreakVector3", axis, "Axis Lanes");
+        var axisY = b.Node("Abs", "|Axis Y|");
+        b.Connect(axisLanes, axisY, "a", "y");
+        var nearY = b.Node("Step", "Axis Near Y", ("b", "float", .999));
+        b.Connect(axisY, nearY, "a");
+        var helper = b.Node("LerpVector3", "Helper", ("a", "vector3", new double[] { 0, 1, 0 }), ("b", "vector3", new double[] { 1, 0, 0 }));
+        b.Connect(nearY, helper, "c");
+        var side = b.Unary("NormalizeVector3", b.Binary("CrossVector3", helper, axis, "Helper × Axis"), "Side");
+        var other = b.Binary("CrossVector3", axis, side, "Other Side");
+        var along = Scale3(b, axis, cosTheta, "Along Axis");
+        var acrossX = Scale3(b, side, x, "Across Side");
+        var acrossZ = Scale3(b, other, z, "Across Other");
+        var unit = b.Binary("AddVector3", b.Binary("AddVector3", along, acrossX, "Along + Side"), acrossZ, "Cone Direction");
+        var speed = RandomBetween(b, attrs, "Random Speed", 1012, speedMin, speedMax);
+        var added = Scale3(b, unit, speed, "Cone Velocity");
+        b.OutputVec3("Velocity", b.Binary("AddVector3", velocity, added, "Velocity + Cone"));
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateAddVelocityFromPoint()
+    {
+        var b = new Builder("AddVelocityFromPoint");
+        var position = b.InputVec3("Position", [0, 0, 0]);
+        var velocity = b.InputVec3("Velocity", [0, 0, 0]);
+        var point = b.InputVec3("Point", [0, 0, 0], setting: true);
+        var speedMin = b.InputFloat("Speed Min", 1d, setting: true);
+        var speedMax = b.InputFloat("Speed Max", 2d, setting: true);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
+        var outward = b.Unary("NormalizeVector3", b.Binary("SubtractVector3", position, point, "Position - Point"), "Outward");
+        var speed = RandomBetween(b, attrs, "Random Speed", 1020, speedMin, speedMax);
+        b.OutputVec3("Velocity", b.Binary("AddVector3", velocity, Scale3(b, outward, speed, "Outward Velocity"), "Velocity + Outward"));
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateSizeOverLife()
+    {
+        var b = new Builder("SizeOverLife");
+        var size = b.InputVec2("Size", [.2, .2], setting: true);
+        var sizeRandom = b.InputFloat("Size Random", 0d, setting: true);
+        var start = b.InputFloat("Start Scale", 1d, setting: true);
+        var end = b.InputFloat("End Scale", 1d, setting: true);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Attributes");
+        var age = NormalizedAge(b, attrs);
+        var (low, high) = Spread(b, sizeRandom, "Size Variation");
+        var variation = RandomBetween(b, attrs, "Random Size Scale", SizeVariationSampleIndex, low, high);
+        var lerp = b.Node("Lerp", "Start → End");
+        b.Connect(start, lerp, "a");
+        b.Connect(end, lerp, "b");
+        b.Connect(age, lerp, "c");
+        var curve = b.ExposedCurve(SizeCurveItemId, "Scale Curve", "Multiplies the size over normalized age (0 = birth, 1 = death).", (0, 1), (1, 1));
+        b.Connect(age, curve, "time");
+        var scale = b.Binary("Multiply", b.Binary("Multiply", lerp, curve, "Lerp × Curve"), variation, "Size Scale");
+        b.OutputVec2("Size", Scale2(b, size, scale, "Size over Life"));
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateColorOverLife()
+    {
+        var b = new Builder("ColorOverLife");
+        var start = b.InputColor("Start Color", [1, 1, 1, 1], setting: true);
+        var end = b.InputColor("End Color", [1, 1, 1, 1], setting: true);
+        var fadeIn = b.InputFloat("Fade In", 0d, setting: true);
+        var fadeOut = b.InputFloat("Fade Out", 0d, setting: true);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Attributes");
+        var age = NormalizedAge(b, attrs);
+        var colour = b.Node("LerpVector4", "Start → End");
+        b.Connect(b.Unary("ColorToVector4", start, "Start RGBA"), colour, "a");
+        b.Connect(b.Unary("ColorToVector4", end, "End RGBA"), colour, "b");
+        b.Connect(age, colour, "c");
+        var curve = b.ExposedCurve(ColorAlphaCurveItemId, "Alpha Curve", "Multiplies the alpha over normalized age (0 = birth, 1 = death).", (0, 1), (1, 1));
+        b.Connect(age, curve, "time");
+        b.OutputColor("Color", WithAlpha(b, colour, b.Binary("Multiply", Envelope(b, age, fadeIn, fadeOut), curve, "Alpha Factor"), true));
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateAlphaOverLife()
+    {
+        var b = new Builder("AlphaOverLife");
+        var color = b.InputColor("Color", [1, 1, 1, 1]);
+        var opacity = b.InputFloat("Opacity", 1d, setting: true);
+        var fadeIn = b.InputFloat("Fade In", 0d, setting: true);
+        var fadeOut = b.InputFloat("Fade Out", 1d, setting: true);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Attributes");
+        var age = NormalizedAge(b, attrs);
+        var curve = b.ExposedCurve(AlphaCurveItemId, "Alpha Curve", "Multiplies the alpha over normalized age (0 = birth, 1 = death).", (0, 1), (1, 1));
+        b.Connect(age, curve, "time");
+        var alpha = b.Binary("Multiply", b.Binary("Multiply", Envelope(b, age, fadeIn, fadeOut), curve, "Envelope × Curve"), opacity, "Alpha");
+        b.OutputColor("Color", WithAlpha(b, b.Unary("ColorToVector4", color, "RGBA"), alpha, false));
+        return b.Build();
+    }
+
+    // RGB of rgba with A = rgba.a × factor (multiply) or A = factor (replace).
+    private static Guid WithAlpha(Builder b, Guid rgba, Guid factor, bool multiply)
+    {
+        var lanes = b.Unary("BreakVector4", rgba, "Lanes");
+        var compose = b.Node("ComposeVector4", "With Alpha");
+        b.Connect(lanes, compose, "r", "x");
+        b.Connect(lanes, compose, "g", "y");
+        b.Connect(lanes, compose, "b", "z");
+        if (multiply)
+        {
+            var alpha = b.Node("Multiply", "A × Factor");
+            b.Connect(lanes, alpha, "a", "w");
+            b.Connect(factor, alpha, "b");
+            b.Connect(alpha, compose, "a");
+        }
+        else b.Connect(factor, compose, "a");
+        return b.Unary("Vector4ToColor", compose, "Particle Color");
+    }
+
+    private static GraphSnapshot CreateVelocityOverLife()
+    {
+        var b = new Builder("VelocityOverLife");
+        var position = b.InputVec3("Position", [0, 0, 0]);
+        var start = b.InputVec3("Start Velocity", [0, 0, 0], setting: true);
+        var end = b.InputVec3("End Velocity", [0, 0, 0], setting: true);
+        var delta = b.InputFloat("Delta", 0d);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Attributes");
+        var age = NormalizedAge(b, attrs);
+        var extra = b.Node("LerpVector3", "Start → End");
+        b.Connect(start, extra, "a");
+        b.Connect(end, extra, "b");
+        b.Connect(age, extra, "c");
+        b.OutputVec3("Position", b.Binary("AddVector3", position, Scale3(b, extra, delta, "Extra Step"), "Position + Extra"));
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateRotationOverLife()
+    {
+        var b = new Builder("RotationOverLife");
+        var start = b.InputFloat("Start (deg)", 0d, setting: true);
+        var end = b.InputFloat("End (deg)", 360d, setting: true);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Attributes");
+        var age = NormalizedAge(b, attrs);
+        var lerp = b.Node("Lerp", "Start → End");
+        b.Connect(start, lerp, "a");
+        b.Connect(end, lerp, "b");
+        b.Connect(age, lerp, "c");
+        var radians = b.Node("Multiply", "Rotation (rad)", ("b", "float", DegreesToRadians));
+        b.Connect(lerp, radians, "a");
+        b.OutputFloat("Rotation", radians);
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateRotationRate()
+    {
+        var b = new Builder("RotationRate");
+        var rotation = b.InputFloat("Rotation", 0d);
+        var rate = b.InputFloat("Rate (deg/s)", 90d, setting: true);
+        var random = b.InputFloat("Rate Random (deg/s)", 0d, setting: true);
+        var delta = b.InputFloat("Delta", 0d);
+        var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
+        var negative = b.Node("Multiply", "-Random", ("b", "float", -1d));
+        b.Connect(random, negative, "a");
+        var offset = RandomBetween(b, attrs, "Random Rate", 1030, negative, random);
+        var perSecond = b.Node("Multiply", "Rate (rad/s)", ("b", "float", DegreesToRadians));
+        b.Connect(b.Binary("Add", rate, offset, "Rate + Random"), perSecond, "a");
+        var step = b.Binary("Multiply", perSecond, delta, "Rate × Delta");
+        b.OutputFloat("Rotation", b.Binary("Add", rotation, step, "Rotation + Step"));
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateSizeBySpeed()
+    {
+        var b = new Builder("SizeBySpeed");
+        var velocity = b.InputVec3("Velocity", [0, 0, 0]);
+        var size = b.InputVec2("Size", [.2, .2], setting: true);
+        var speedMin = b.InputFloat("Speed Min", 0d, setting: true);
+        var speedMax = b.InputFloat("Speed Max", 5d, setting: true);
+        var scaleMin = b.InputFloat("Scale at Min", 1d, setting: true);
+        var scaleMax = b.InputFloat("Scale at Max", 2d, setting: true);
+        var ratio = SpeedRatio(b, velocity, speedMin, speedMax);
+        var scale = b.Node("Lerp", "Speed Scale");
+        b.Connect(scaleMin, scale, "a");
+        b.Connect(scaleMax, scale, "b");
+        b.Connect(ratio, scale, "c");
+        b.OutputVec2("Size", Scale2(b, size, scale, "Size by Speed"));
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateColorBySpeed()
+    {
+        var b = new Builder("ColorBySpeed");
+        var velocity = b.InputVec3("Velocity", [0, 0, 0]);
+        var slow = b.InputColor("Slow Color", [1, 1, 1, 1], setting: true);
+        var fast = b.InputColor("Fast Color", [1, .4, .1, 1], setting: true);
+        var speedMin = b.InputFloat("Speed Min", 0d, setting: true);
+        var speedMax = b.InputFloat("Speed Max", 5d, setting: true);
+        var ratio = SpeedRatio(b, velocity, speedMin, speedMax);
+        var colour = b.Node("LerpVector4", "Slow → Fast");
+        b.Connect(b.Unary("ColorToVector4", slow, "Slow RGBA"), colour, "a");
+        b.Connect(b.Unary("ColorToVector4", fast, "Fast RGBA"), colour, "b");
+        b.Connect(ratio, colour, "c");
+        b.OutputColor("Color", b.Unary("Vector4ToColor", colour, "Color by Speed"));
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateLimitVelocity()
+    {
+        var b = new Builder("LimitVelocity");
+        var velocity = b.InputVec3("Velocity", [0, 0, 0]);
+        var maxSpeed = b.InputFloat("Max Speed", 5d, setting: true);
+        var dampen = b.InputFloat("Dampen", 1d, setting: true);
+        var speed = b.Node("Max", "Safe Speed", ("b", "float", 1e-6));
+        b.Connect(b.Unary("LengthVector3", velocity, "Speed"), speed, "a");
+        var limit = b.Node("Min", "Limit Factor", ("b", "float", 1d));
+        b.Connect(b.Binary("Divide", maxSpeed, speed, "Max / Speed"), limit, "a");
+        var factor = b.Node("Lerp", "Dampened Factor", ("a", "float", 1d));
+        b.Connect(limit, factor, "b");
+        b.Connect(b.Unary("Saturate", dampen, "Dampen 0-1"), factor, "c");
+        b.OutputVec3("Velocity", Scale3(b, velocity, factor, "Limited Velocity"));
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateInheritVelocity()
+    {
+        var b = new Builder("InheritVelocity");
+        var velocity = b.InputVec3("Velocity", [0, 0, 0]);
+        var amount = b.InputFloat("Amount", 1d, setting: true);
+        var emitter = b.Node("CpuParticleEmitterInput", "Emitter Input");
+        var axes = b.Node("MatrixAxes", "Emitter Axes");
+        b.Connect(emitter, axes, "matrix", "matrix");
+        var moved = b.Node("TransformPoint", "Moved by Delta Matrix");
+        b.Connect(emitter, moved, "matrix", "deltaMatrix");
+        b.Connect(axes, moved, "point", "translation");
+        var step = b.Node("SubtractVector3", "Emitter Step");
+        b.Connect(moved, step, "a", "value");
+        b.Connect(axes, step, "b", "translation");
+        var delta = b.Node("Max", "Safe Delta", ("b", "float", 1e-4));
+        b.Connect(b.Node("DeltaTime", "Delta Time"), delta, "a");
+        var inverse = b.Node("Divide", "1 / Delta", ("a", "float", 1d));
+        b.Connect(delta, inverse, "b");
+        var emitterVelocity = Scale3(b, step, inverse, "Emitter Velocity");
+        b.OutputVec3("Velocity", b.Binary("AddVector3", velocity, Scale3(b, emitterVelocity, amount, "Inherited"), "Velocity + Inherited"));
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateSpawnPerUnitDistance()
+    {
+        var b = new Builder("SpawnPerUnitDistance");
+        var perMetre = b.InputFloat("Per Metre", 10d, setting: true);
+        var maxRate = b.InputFloat("Max Rate", 1000d, setting: true);
+        var context = b.Node("EmitterContext", "Emitter Context");
+        var current = b.Node("MatrixAxes", "Current Axes");
+        b.Connect(context, current, "matrix", "matrix");
+        var previous = b.Node("MatrixAxes", "Previous Axes");
+        b.Connect(context, previous, "matrix", "previousMatrix");
+        var moved = b.Node("SubtractVector3", "Moved");
+        b.Connect(current, moved, "a", "translation");
+        b.Connect(previous, moved, "b", "translation");
+        var distance = b.Unary("LengthVector3", moved, "Distance");
+        var safeDelta = b.Node("Max", "Safe Delta", ("b", "float", 1e-6));
+        b.Connect(context, safeDelta, "a", "deltaTime");
+        var speed = b.Binary("Divide", distance, safeDelta, "Emitter Speed");
+        var rate = b.Node("Min", "Capped Rate");
+        b.Connect(b.Binary("Multiply", speed, perMetre, "Speed × Per Metre"), rate, "a");
+        b.Connect(maxRate, rate, "b");
+        var emitterRate = b.Node("EmitterRate", "Distance Rate");
+        b.Connect(rate, emitterRate, "rate");
+        b.OutputFloat("Emitted Total", emitterRate);
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreatePointAttractionForce()
+    {
+        var b = new Builder("PointAttractionForce");
+        var position = b.InputVec3("Position", [0, 0, 0]);
+        var velocity = b.InputVec3("Velocity", [0, 0, 0]);
+        var point = b.InputVec3("Point", [0, 0, 0], setting: true);
+        var strength = b.InputFloat("Strength", 5d, setting: true);
+        var radius = b.InputFloat("Radius", 0d, setting: true);
+        var delta = b.InputFloat("Delta", 0d);
+        var toPoint = b.Binary("SubtractVector3", point, position, "Point - Position");
+        var direction = b.Unary("NormalizeVector3", toPoint, "Toward Point");
+        var distance = b.Unary("LengthVector3", toPoint, "Distance");
+        var safeRadius = b.Node("Max", "Safe Radius", ("b", "float", 1e-6));
+        b.Connect(radius, safeRadius, "a");
+        var inside = b.Node("Subtract", "1 - Distance / Radius", ("a", "float", 1d));
+        b.Connect(b.Binary("Divide", distance, safeRadius, "Distance / Radius"), inside, "b");
+        var falloff = b.Node("Lerp", "Falloff", ("a", "float", 1d));
+        b.Connect(b.Unary("Saturate", inside, "Falloff Ramp"), falloff, "b");
+        b.Connect(Enabled(b, radius, "Radius On"), falloff, "c");
+        var amount = b.Binary("Multiply", b.Binary("Multiply", strength, falloff, "Strength × Falloff"), delta, "Amount");
+        b.OutputVec3("Velocity", b.Binary("AddVector3", velocity, Scale3(b, direction, amount, "Attraction"), "Velocity + Attraction"));
+        return b.Build();
+    }
+
+    // Life becomes 0 (the particle is removed) when Inside differs from Invert.
+    private static void KillOutput(Builder b, Guid life, Guid inside, Guid invert)
+    {
+        var kill = b.Unary("Abs", b.Binary("Subtract", inside, invert, "Inside - Invert"), "Kill");
+        var newLife = b.Node("Lerp", "Life or 0", ("b", "float", 0d));
+        b.Connect(life, newLife, "a");
+        b.Connect(kill, newLife, "c");
+        b.OutputFloat("Life", newLife);
+    }
+
+    private static GraphSnapshot CreateKillInSphere()
+    {
+        var b = new Builder("KillInSphere");
+        var position = b.InputVec3("Position", [0, 0, 0]);
+        var life = b.InputFloat("Life", 1d);
+        var center = b.InputVec3("Center", [0, 0, 0], setting: true);
+        var radius = b.InputFloat("Radius", 1d, setting: true);
+        var invert = b.InputFloat("Invert", 0d, setting: true);
+        var distance = b.Unary("LengthVector3", b.Binary("SubtractVector3", position, center, "Position - Center"), "Distance");
+        var inside = b.Binary("Step", radius, distance, "Inside");
+        KillOutput(b, life, inside, invert);
+        return b.Build();
+    }
+
+    private static GraphSnapshot CreateKillInBox()
+    {
+        var b = new Builder("KillInBox");
+        var position = b.InputVec3("Position", [0, 0, 0]);
+        var life = b.InputFloat("Life", 1d);
+        var center = b.InputVec3("Center", [0, 0, 0], setting: true);
+        var extent = b.InputVec3("Half Size", [.5, .5, .5], setting: true);
+        var invert = b.InputFloat("Invert", 0d, setting: true);
+        var local = b.Unary("AbsVector3", b.Binary("SubtractVector3", position, center, "Position - Center"), "|Local|");
+        var localLanes = b.Unary("BreakVector3", local, "Local Lanes");
+        var extentLanes = b.Unary("BreakVector3", extent, "Half Size Lanes");
+        Guid Axis(string lane)
+        {
+            var step = b.Node("Step", "Inside " + lane.ToUpperInvariant());
+            b.Connect(extentLanes, step, "a", lane);
+            b.Connect(localLanes, step, "b", lane);
+            return step;
+        }
+        var inside = b.Binary("Multiply", b.Binary("Multiply", Axis("x"), Axis("y"), "Inside XY"), Axis("z"), "Inside");
+        KillOutput(b, life, inside, invert);
+        return b.Build();
+    }
+
+    // Render Graph: moves the drawn position toward the camera (soft sorting against walls, glows in front of a mesh).
+    private static GraphSnapshot CreateCameraOffset()
+    {
+        var b = new Builder("CameraOffset");
+        var position = b.InputVec3("Position", [0, 0, 0]);
+        var offset = b.InputFloat("Offset", .5, setting: true);
+        var view = b.Node("RenderView", "Render View");
+        var axes = b.Node("MatrixAxes", "View Axes");
+        b.Connect(view, axes, "matrix", "matrix");
+        var toCamera = b.Node("SubtractVector3", "Camera - Position");
+        b.Connect(axes, toCamera, "a", "translation");
+        b.Connect(position, toCamera, "b");
+        var direction = b.Unary("NormalizeVector3", toCamera, "Toward Camera");
+        b.OutputVec3("Position", b.Binary("AddVector3", position, Scale3(b, direction, offset, "Offset Toward Camera"), "Offset Position"));
+        return b.Build();
+    }
+}

@@ -5,7 +5,7 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Assets;
 
-public static class CpuParticleModuleLibrary
+public static partial class CpuParticleModuleLibrary
 {
     public static readonly Guid NormalizeAgeId = Guid.Parse("29000000-0000-4000-8000-000000000009");
     public static readonly Guid DragId = Guid.Parse("29000000-0000-4000-8000-00000000000a");
@@ -100,8 +100,7 @@ public static class CpuParticleModuleLibrary
             asset = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "World GPU Particle", 1, true, CreateWorldGpuParticle()) { Origin = GroupAssetOrigin.Standard };
             return true;
         }
-        asset = null!;
-        return false;
+        return TryCreateCommon(id, out asset);
     }
 
     private static GraphSnapshot CreateNormalizeAge()
@@ -489,19 +488,21 @@ public static class CpuParticleModuleLibrary
         private int _inY = 80;
         private int _outY = 80;
 
-        public Guid InputFloat(string name, double value)
+        public Guid InputFloat(string name, double value, bool setting = false)
         {
             var id = Node("GroupInputFloat", name, ("value", "float", value));
             _nodes[^1] = _nodes[^1] with { X = 40, Y = _inY };
             _inY += 120;
+            if (setting) ExposeSetting(id, name);
             return id;
         }
 
-        public Guid InputVec3(string name, double[] value)
+        public Guid InputVec3(string name, double[] value, bool setting = false)
         {
             var id = Node("GroupInputVector3", name, ("value", "vector3", value));
             _nodes[^1] = _nodes[^1] with { X = 40, Y = _inY };
             _inY += 140;
+            if (setting) ExposeSetting(id, name);
             return id;
         }
 
@@ -553,6 +554,62 @@ public static class CpuParticleModuleLibrary
             _edges.Add(new(source, target, targetPort, sourcePort));
         }
 
-        public GraphSnapshot Build() => new([.. _nodes], [.. _edges]);
+        private readonly List<GroupExposedItem> _exposed = [];
+
+        public Guid InputVec2(string name, double[] value, bool setting = false)
+        {
+            var id = Node("GroupInputVector2", name, ("value", "vector2", value));
+            _nodes[^1] = _nodes[^1] with { X = 40, Y = _inY };
+            _inY += 140;
+            if (setting) ExposeSetting(id, name);
+            return id;
+        }
+
+        public Guid InputColor(string name, double[] value, bool setting = false)
+        {
+            var id = Node("GroupInputColor", name, ("value", "color", value));
+            _nodes[^1] = _nodes[^1] with { X = 40, Y = _inY };
+            _inY += 140;
+            if (setting) ExposeSetting(id, name);
+            return id;
+        }
+
+        public void OutputVec2(string name, Guid source)
+        {
+            var id = Node("GroupOutputVector2", name);
+            _nodes[^1] = _nodes[^1] with { X = _x + 80, Y = _outY };
+            _outY += 120;
+            Connect(source, id, null);
+        }
+
+        public void OutputColor(string name, Guid source)
+        {
+            var id = Node("GroupOutputColor", name);
+            _nodes[^1] = _nodes[^1] with { X = _x + 80, Y = _outY };
+            _outY += 120;
+            Connect(source, id, null);
+        }
+
+        // #170: a module setting (not a particle value) is an exposed parameter, so an instance of the locked module
+        // sets it in the Inspector (Group instance values) without wiring a constant.
+        private void ExposeSetting(Guid node, string name)
+        {
+            var item = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.CpuModule.{scope}.Setting.{name}")).AsSpan(0, 16), true);
+            _exposed.Add(new GroupExposedItem(item, name, "", "Settings", _exposed.Count, "parameter", [new GroupExposedTarget(node, "value")]));
+        }
+
+        // A Float F-Curve exposed on the module as a curve parameter (#170): editable on the group instance.
+        public Guid ExposedCurve(Guid itemId, string name, string description, params (double Time, double Value)[] keys)
+        {
+            var id = Node("FloatFCurve", name);
+            var curveKeys = keys.Select((key, index) => new FCurveKey(
+                new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.CpuModule.{scope}.{name}.key{index}")).AsSpan(0, 16), true),
+                key.Time, key.Value, 0, 0, CurveInterpolation.Linear)).ToArray();
+            _nodes[^1] = _nodes[^1] with { Curve = new FCurveSnapshot(curveKeys) };
+            _exposed.Add(new GroupExposedItem(itemId, name, description, "Curve", _exposed.Count, "curve", [new GroupExposedTarget(id, null)]));
+            return id;
+        }
+
+        public GraphSnapshot Build() => new([.. _nodes], [.. _edges]) { ExposedItems = _exposed.Count == 0 ? null : [.. _exposed] };
     }
 }

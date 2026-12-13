@@ -90,6 +90,7 @@
   "RenderGraph.Preset.Help": "プリセットは、Render Output の向きのピンだけを、編集できる普通のノードでつなぎ直します。ほかのピンはそのままです。",
   "RenderGraph.Preset.CameraBillboard": "Camera Billboard（カメラを向く）",
   "RenderGraph.Preset.ParticleFacing": "Particle Facing（速度の向き）",
+  "RenderGraph.Preset.StretchBySpeed": "速さで伸ばす（速度の向き）",
   "RenderGraph.Preset.TargetLookAt": "Target LookAt（対象を向く）",
   "RenderGraph.Preset.DrawMatrixOrientation": "Draw Matrix × Orientation",
   "RenderGraph.Preset.FaceCamera": "Face Camera（カメラを向く）",

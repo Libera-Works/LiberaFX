@@ -23,6 +23,10 @@ public static class RenderGraphPresets
     public const string FaceTarget = "faceTarget";
     public const string AlongGround = "alongGround";
     public const string DrawFacing = "drawFacing";
+    public const string StretchBySpeed = "stretchBySpeed";
+
+    /// <summary>Stretch by Speed (#170): the sprite grows along its velocity by this many metres per m/s.</summary>
+    public const double DefaultStretchPerSpeed = .05;
 
     /// <summary>The orientation pins a renderer contract has: sprite, model or ribbon (null: none).</summary>
     public enum Shape { Sprite, Model, Ribbon }
@@ -31,6 +35,7 @@ public static class RenderGraphPresets
     [
         new(CameraBillboard, "Camera Billboard", "RenderGraph.Preset.CameraBillboard"),
         new(ParticleFacing, "Particle Facing", "RenderGraph.Preset.ParticleFacing"),
+        new(StretchBySpeed, "Stretch by Speed", "RenderGraph.Preset.StretchBySpeed"),
         new(TargetLookAt, "Target LookAt", "RenderGraph.Preset.TargetLookAt")
     ];
     private static readonly RenderGraphPreset[] Model =
@@ -93,7 +98,9 @@ public static class RenderGraphPresets
         var slots = Slots(shape);
         var nodes = graph.Nodes.ToList();
         var edges = graph.Connections.ToList();
-        var removed = edges.Where(edge => edge.TargetNodeId == output.Id && slots.Contains(edge.TargetPortId)).ToList();
+        // Stretch by Speed also drives Size, so its old source is replaced as well.
+        IReadOnlyList<string> replaced = presetId == StretchBySpeed ? [.. slots, "size"] : slots;
+        var removed = edges.Where(edge => edge.TargetNodeId == output.Id && replaced.Contains(edge.TargetPortId)).ToList();
         edges.RemoveAll(removed.Contains);
         RemoveOrphans(nodes, edges, removed.Select(edge => edge.SourceNodeId), output.Id);
 
@@ -114,12 +121,12 @@ public static class RenderGraphPresets
         static string? Out(GraphNodeSnapshot node) => GraphNodeDefinition.Find(node.Kind)?.OutputPorts?.FirstOrDefault()?.Id;
         switch (presetId)
         {
-            case CameraBillboard or ParticleFacing or TargetLookAt when shape == Shape.Sprite:
+            case CameraBillboard or ParticleFacing or StretchBySpeed or TargetLookAt when shape == Shape.Sprite:
             {
                 var mode = presetId switch
                 {
                     CameraBillboard => RenderGraphOrientationLowering.Camera,
-                    ParticleFacing => RenderGraphOrientationLowering.Velocity,
+                    ParticleFacing or StretchBySpeed => RenderGraphOrientationLowering.Velocity,
                     _ => RenderGraphOrientationLowering.Target
                 };
                 var facing = presetId == TargetLookAt
@@ -131,6 +138,24 @@ public static class RenderGraphPresets
                 Wire(Particle(), "rotation", roll, "angle");
                 Wire(roll, "right", output, "right");
                 Wire(roll, "up", output, "up");
+                if (presetId == StretchBySpeed)
+                {
+                    // Size × (1, 1 + Speed × stretch): Up follows the velocity, so the sprite grows along it.
+                    var speed = Add("LengthVector3", -380, 240);
+                    Wire(Particle(), "velocity", speed, "a");
+                    var stretch = Add("Multiply", -180, 240, ("b", DefaultStretchPerSpeed));
+                    Wire(speed, Out(speed), stretch, "a");
+                    var length = Add("Add", 0, 240, ("b", 1d));
+                    Wire(stretch, Out(stretch), length, "a");
+                    var scale = Add("ComposeVector4", 160, 240, ("r", 1d), ("b", 1d), ("a", 1d));
+                    Wire(length, Out(length), scale, "g");
+                    var scale2 = Add("Vector4ToVector2", 320, 240);
+                    Wire(scale, Out(scale), scale2, "a");
+                    var size = Add("MultiplyVector2", 480, 240);
+                    Wire(Particle(), "size", size, "a");
+                    Wire(scale2, Out(scale2), size, "b");
+                    Wire(size, Out(size), output, "size");
+                }
                 break;
             }
             case DrawMatrixOrientation:
