@@ -549,21 +549,32 @@ public static partial class TopologyLayerTests
         }
         // W4 (Libera.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon renderer.
         var akira = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");
-        var tethers = akira.Nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind);
+        var tethers = akira.Nodes.Single(RibbonDrawer);
         // The plain copy is drawn at its owner (far away in the test); the AkiraField effect stays at the origin,
         // where its Field (effect world, #92) sits.
-        var plain = WorldFieldTests.OwnerPlaced(akira with { Nodes = akira.Nodes.Where(node => node.Id != tethers.Id).ToArray() });
+        var plain = WorldFieldTests.OwnerPlaced(Without(akira, tethers.Id));
         File.WriteAllBytes(Path.Combine(directory, "akira.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(akira))));
         File.WriteAllBytes(Path.Combine(directory, "akira-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(plain))));
         File.WriteAllText(Path.Combine(directory, "akira.txt"),
             WorldFieldTable.Extract(akira).Find(LiberaFx.Services.Samples.ParticleSamples.AkiraCapturedField).ToString());
         // #103: a Point Set topology (sourceKind "pointSet") — the CpuPointSetTopology sample, and the same without its Ribbon renderer.
         var web = LiberaFx.Services.Samples.ParticleSamples.Create("CpuPointSetTopology");
-        var webDraw = web.Nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind);
+        var webDraw = web.Nodes.Single(RibbonDrawer);
         File.WriteAllBytes(Path.Combine(directory, "point-set-topology.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(web))));
         File.WriteAllBytes(Path.Combine(directory, "point-set-topology-plain.lfxp"), SpawnableGroupPackageBinary.Serialize(
-            SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(web with { Nodes = web.Nodes.Where(node => node.Id != webDraw.Id).ToArray() }))));
+            SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Without(web, webDraw.Id)))));
     }
+
+    // The graph without one node and its wires.
+    private static GraphSnapshot Without(GraphSnapshot graph, Guid id) => graph with
+    {
+        Nodes = graph.Nodes.Where(node => node.Id != id).ToArray(),
+        Connections = graph.Connections.Where(edge => edge.SourceNodeId != id && edge.TargetNodeId != id).ToArray()
+    };
+
+    // #155: a root ribbon card, or the Direct Draw holding a Direct Ribbon Renderer.
+    private static bool RibbonDrawer(GraphNodeSnapshot node) => node.Kind == RibbonRendererSchema.CpuKind ||
+        node.Kind == DirectDrawSchema.Kind && node.ChildGraph?.Nodes.Any(card => RibbonRendererSchema.Is(card.Kind)) == true;
 
     // #92 fixtures: the producer drawn at (1000, 0, 0) by its Draw Matrix and the Ribbon renderer lifting it by
     // (0, 0, 500) with its own: the topology is built (and its points read back) in effect world, offset by both.
@@ -572,12 +583,22 @@ public static partial class TopologyLayerTests
         var transform = GraphNodeDefinition.All.Single(item => item.TypeName == "Transform").Kind;
         NodeParameterSnapshot At(double x, double z) => new("position", "vector3", JsonSerializer.SerializeToElement(new[] { x, 0, z }));
         var system = graph.Nodes.First(node => TopologyLayer.IsParticleProducer(node.Kind) || TopologyLayer.IsGpuParticleProducer(node.Kind));
-        var draw = graph.Nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind);
+        var nodes = graph.Nodes.ToList();
+        // #155: a GPU card has no Draw Matrix of its own; the GPU topology is drawn by a root card (wrapped into a
+        // Direct Draw by RibbonTestGraphs.Direct) that lifts it, as the old root Ribbon Draw did.
+        var gpuCard = system.ChildGraph?.Nodes.FirstOrDefault(node => node.Kind == RibbonRendererSchema.GpuKind);
+        if (gpuCard is not null)
+        {
+            var index = nodes.FindIndex(node => node.Id == system.Id);
+            nodes[index] = system with { ChildGraph = system.ChildGraph! with { Nodes = [.. system.ChildGraph.Nodes.Where(node => node.Id != gpuCard.Id)] } };
+            nodes.Add(Node(RibbonRendererCompiler.CpuTypeId, [.. (gpuCard.Parameters ?? []).Where(parameter => parameter.Id != "additive")]));
+        }
+        var draw = nodes.Single(node => node.Kind == RibbonRendererSchema.CpuKind);
         var place = Node(transform, At(1000, 0));
         var lift = Node(transform, At(0, 500));
         return graph with
         {
-            Nodes = [.. graph.Nodes, place, lift],
+            Nodes = [.. nodes, place, lift],
             Connections = [.. graph.Connections.Where(edge => !(edge.TargetPortId == "drawMatrix" && edge.TargetNodeId == system.Id)),
                 new(place.Id, system.Id, "drawMatrix", "value"), new(lift.Id, draw.Id, "drawMatrix", "value")]
         };
