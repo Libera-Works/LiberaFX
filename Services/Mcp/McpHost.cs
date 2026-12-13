@@ -53,6 +53,7 @@ public sealed class McpHost
             .WithTools<DrawOrderMcpTools>()
             .WithTools<StatisticsMcpTools>()
             .WithTools<RenderViewMcpTools>()
+            .WithTools<FixedStepMcpTools>()
             .WithTools<RenderGraphPresetMcpTools>()
             .WithTools<AssetMcpTools>()
             .WithTools<MissingAssetMcpTools>()

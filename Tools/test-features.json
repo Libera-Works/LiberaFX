@@ -122,7 +122,7 @@
     "DrawOrder": "draw-order",
     "Editor": "editor-shell",
     "Emission": "cpu-particles",
-    "EnumBranches": "lifecycle-signals",
+    "EnumBranches": "lifecycle-signals", "FixedStep": "lifecycle-signals",
     "ExecutionDebug": "execution-debugger",
     "Extensions": "extensions",
     "Field": "local-field",
@@ -805,7 +805,7 @@
       "paths": [
         "Runtime/HOST-SIGNAL-CONTEXT.txt",
         "Runtime/SCOPED-LIFECYCLE.txt",
-        "Models/Graph/GraphLogicalSchema.cs",
+        "Models/Graph/GraphLogicalSchema.cs", "Models/Graph/FixedStepSettings.cs", "ViewModels/Panels/NodePropertiesPaneViewModel.FixedStep.cs", "Services/Mcp/FixedStepMcpTools.cs", "Tests/FixedStepTests.cs",
         "Models/Graph/GraphEnumBranchSchema.cs",
         "Models/Graph/TemporalValueSchema.cs",
         "Runtime/Core/LbBuiltinSignalNodes.cpp",
@@ -869,7 +869,7 @@
       "dependsOn": ["runtime-host", "vfx-program"],
       "ui": ["--lifecycle-authoring-ui"],
       "tests": {
-        "dotnet": ["--logical-signals", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle"],
+        "dotnet": ["--logical-signals", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle", "--fixed-step"],
         "ctest": [
           "liberafx_enum_branch_tests",
           "liberafx_logical_node_tests",

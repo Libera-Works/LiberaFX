@@ -89,6 +89,13 @@ struct SpawnablePackageSignalRoute final {
 // #141: header flag (the u32 after packageVersion): the package ends with the 16-byte identity of the saved asset it
 // was exported from. Every other header flag bit is invalid.
 inline constexpr std::uint32_t kLbPackageHeaderAssetId = 1u;
+// #147: header flag: a fixed-step block (u16 rate in Hz, u8 most steps per advance) follows the keep-alive flags,
+// before the asset identity. Without it the effect steps once per advance (fixedStepRate 0).
+inline constexpr std::uint32_t kLbPackageHeaderFixedStep = 2u;
+// #147: the fixed-step rates an effect may choose (whole tick counts, liberafx/LbTicks.h) and the steps-per-advance cap.
+inline constexpr std::uint16_t kLbFixedStepRates[] = {30, 60, 120};
+inline constexpr std::uint8_t kLbFixedStepMaxStepsLimit = 16;
+inline constexpr std::uint8_t kLbFixedStepDefaultMaxSteps = 4;
 
 struct SpawnablePackage final {
     std::uint32_t packageVersion = 0;
@@ -103,6 +110,10 @@ struct SpawnablePackage final {
     bool hasDeferredSignals = false;
     bool hasChildDeferredSignals = false;
     bool dynamicEmissionKeepAlive = false;
+    // #147: 0 = one simulation step per advance (the frame delta); 30/60/120 = fixed steps of 1/rate s of effect
+    // time, at most fixedStepMaxSteps (1-16) per advance; time beyond that is dropped.
+    std::uint16_t fixedStepRate = 0;
+    std::uint8_t fixedStepMaxSteps = 0;
     std::optional<std::array<std::uint8_t, 16>> onStartNodeId;
     std::optional<std::array<std::uint8_t, 16>> onDestroyNodeId;
     std::vector<SpawnablePackageGameIoPort> gameIoPorts;

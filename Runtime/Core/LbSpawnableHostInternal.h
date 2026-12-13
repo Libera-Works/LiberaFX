@@ -432,6 +432,13 @@ struct SpawnableHost::Impl final {
   // #144 stage 5: the clocks accumulate in exact ticks (liberafx/LbTicks.h); realElapsed and effectElapsed are their
   // grid doubles.
   std::uint64_t realTicks = 0, effectTicks = 0;
+  // #147: fixed-step clock (packageData.fixedStepRate != 0). The engine's time arrives in fixedInputTicks; the
+  // simulation runs whole steps of effect time on its own clock (realTicks/effectTicks above), and fixedPendingTicks
+  // holds the effect time not yet stepped (always less than one step after an advance, except when a step failed).
+  std::uint64_t fixedInputTicks = 0, fixedPendingTicks = 0, fixedDroppedTicks = 0;
+  double fixedInputDelta = 0;
+  std::uint32_t fixedStepsLast = 0;
+  bool fixedStarted = false;
   auto realTimeAt(double effectAt) const noexcept -> double {
     if (timeScale == 1) {
       // Taken in ticks, so the real time of an effect grid time is a grid time too.

@@ -155,6 +155,7 @@
   "Messages.History.PublishGroupParameter": "Group パラメーターを公開",
   "Messages.History.ConfigureGroupParameter": "Group パラメーターを設定",
   "Messages.History.AutoDestroyWhenIdle": "アイドル時の自動終了を変更",
+  "Messages.History.FixedStep": "固定ステップを変更",
   "Messages.History.TargetEngines": "対象エンジンを変更",
   "Messages.History.DrawOrderMove": "描画順を変更",
   "Messages.History.SortGroupAdd": "Sort Group を追加",

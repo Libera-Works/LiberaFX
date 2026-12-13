@@ -1,0 +1,8 @@
+{
+  "FixedStep.Title": "Fixed Step",
+  "FixedStep.Rate": "Simulation rate",
+  "FixedStep.Off": "Off (every frame)",
+  "FixedStep.MaxSteps": "Max steps per frame",
+  "FixedStep.MaxStepsInvalid": "Max steps per frame must be a whole number from 1 to 16.",
+  "FixedStep.Help": "Off: the simulation takes one step per frame, so a different frame rate gives a slightly different result. 30/60/120 Hz: the CPU simulation runs in fixed steps of effect time, so the same effect looks the same at any frame rate. A frame that needs more steps than the maximum drops the rest of its time (the effect falls behind instead of slowing the game). Drawing shows the last step. GPU particles and fluids still step once per frame."
+}

@@ -89,6 +89,26 @@
         </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.FixedStep.Title}" />
+                <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                    <TextBlock Text="{DynamicResource Text.FixedStep.Rate}" VerticalAlignment="Center" />
+                    <ComboBox x:Name="RootFixedStepRateBox" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding FixedStepRateOptions}"
+                              SelectedIndex="{Binding RootFixedStepRateIndex, Mode=TwoWay}"
+                              IsEnabled="{Binding CanEditRootWarmup}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
+                    <TextBlock Text="{DynamicResource Text.FixedStep.MaxSteps}" VerticalAlignment="Center" />
+                    <TextBox x:Name="RootFixedStepMaxStepsBox" Grid.Column="1"
+                             Text="{Binding RootFixedStepMaxSteps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             IsEnabled="{Binding CanEditRootFixedStepMaxSteps}" />
+                </Grid>
+                <TextBlock Text="{DynamicResource Text.FixedStep.Help}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+            </StackPanel>
+        </Border>
+        <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
+            <StackPanel Spacing="6">
                 <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.RenderView.Title}" />
                 <TextBox x:Name="RootRenderViewBox" Text="{Binding RootRenderView, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          IsEnabled="{Binding CanEditRootWarmup}" />

@@ -393,6 +393,8 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.TargetEngines))
             foreach (var option in TargetEngineOptions) option.Refresh();
         if (e.PropertyName == nameof(GraphWorkspaceViewModel.RenderView)) RaiseRenderViewChanged();
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.FixedStepRate) or nameof(GraphWorkspaceViewModel.FixedStepMaxSteps))
+            RaiseFixedStepChanged();
         if (e.PropertyName is nameof(GraphWorkspaceViewModel.WarmupTime) or nameof(GraphWorkspaceViewModel.WarmupFps))
         {
             OnPropertyChanged(nameof(RootWarmupTime));
@@ -688,6 +690,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(ShowRootEffectSettings));
         RaiseEffectTagsChanged();
         OnPropertyChanged(nameof(CanEditRootWarmup));
+        RaiseFixedStepChanged();
         OnPropertyChanged(nameof(RootWarmupTime));
         OnPropertyChanged(nameof(RootWarmupFps));
         OnPropertyChanged(nameof(RootWarmupSummary));

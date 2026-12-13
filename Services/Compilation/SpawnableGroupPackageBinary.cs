@@ -16,6 +16,8 @@ public static class SpawnableGroupPackageBinary
     private static readonly byte[] Magic = "LFXP"u8.ToArray();
     // #141: header flag (the u32 after the package version): the package ends with the saved asset's identity.
     private const uint HeaderAssetId = 1;
+    // #147: header flag: a fixed-step block (u16 rate, u8 max steps) follows the keep-alive flags, before the identity.
+    private const uint HeaderFixedStep = 2;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -36,7 +38,8 @@ public static class SpawnableGroupPackageBinary
         writer.Write(HeaderSize);
         writer.Write(0L);
         writer.Write(package.Version);
-        writer.Write(package.AssetId == Guid.Empty ? 0u : HeaderAssetId);
+        FixedStepSettings.Validate(package.FixedStepRate, package.FixedStepMaxSteps);
+        writer.Write((package.AssetId == Guid.Empty ? 0u : HeaderAssetId) | (package.FixedStepRate == 0 ? 0u : HeaderFixedStep));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -83,6 +86,11 @@ public static class SpawnableGroupPackageBinary
         writer.Write(package.DynamicEmissionKeepAlive);
         foreach (var template in package.Templates)
             writer.Write(template.DynamicEmissionKeepAlive);
+        if (package.FixedStepRate != 0)
+        {
+            writer.Write((ushort)package.FixedStepRate);
+            writer.Write((byte)package.FixedStepMaxSteps);
+        }
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
         writer.Flush();
@@ -117,7 +125,7 @@ public static class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~HeaderAssetId) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -166,6 +174,13 @@ public static class SpawnableGroupPackageBinary
         var dynamicEmissionKeepAlive = ReadBoolean(reader);
         for (var index = 0; index < templates.Length; index++)
             templates[index] = templates[index] with { DynamicEmissionKeepAlive = ReadBoolean(reader) };
+        var (fixedStepRate, fixedStepMaxSteps) = (0, FixedStepSettings.DefaultMaxSteps);
+        if ((headerFlags & HeaderFixedStep) != 0)
+        {
+            (fixedStepRate, fixedStepMaxSteps) = (reader.ReadUInt16(), reader.ReadByte());
+            if (fixedStepRate == 0) throw new InvalidDataException("Invalid fixed step metadata.");
+            FixedStepSettings.Validate(fixedStepRate, fixedStepMaxSteps);
+        }
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
         if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)
             throw new InvalidDataException("Invalid package asset identity.");
@@ -189,7 +204,9 @@ public static class SpawnableGroupPackageBinary
             RootGpuContainers = Array.AsReadOnly(rootGpuContainers),
             RootGpuPrograms = rootGpuPrograms,
             CpuPrograms = cpuPrograms,
-            DynamicEmissionKeepAlive = dynamicEmissionKeepAlive
+            DynamicEmissionKeepAlive = dynamicEmissionKeepAlive,
+            FixedStepRate = fixedStepRate,
+            FixedStepMaxSteps = fixedStepMaxSteps
         };
     }
 

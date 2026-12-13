@@ -13,6 +13,9 @@ public sealed record GraphSnapshot(
     public bool AutoDestroyWhenIdle { get; init; } = true;
     public double WarmupTime { get; init; }
     public int WarmupFps { get; init; } = WarmupSettings.DefaultFps;
+    // #147 fixed-step simulation (root only): 0 = one step per frame, else 30/60/120 Hz (FixedStepSettings).
+    public int FixedStepRate { get; init; }
+    public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
     // Resource identities are document state, not editor preferences. Keeping them on the
     // root snapshot makes edits participate in the same undo tree as graph/material edits.
     public ResourceIdentityDocument? ResourceIdentities { get; init; }
@@ -31,6 +34,8 @@ public sealed record GraphSnapshot(
         left.AutoDestroyWhenIdle == right.AutoDestroyWhenIdle &&
         left.WarmupTime.Equals(right.WarmupTime) &&
         left.WarmupFps == right.WarmupFps &&
+        left.FixedStepRate == right.FixedStepRate &&
+        left.FixedStepMaxSteps == right.FixedStepMaxSteps &&
         RenderViews.Effective(left.RenderView) == RenderViews.Effective(right.RenderView) &&
         ResourceIdentitiesEqual(left.ResourceIdentities, right.ResourceIdentities) &&
         EngineTargets.Effective(left).SequenceEqual(EngineTargets.Effective(right)) &&
@@ -65,6 +70,8 @@ public sealed record GraphSnapshot(
         if (left.AutoDestroyWhenIdle != right.AutoDestroyWhenIdle ||
             !left.WarmupTime.Equals(right.WarmupTime) ||
             left.WarmupFps != right.WarmupFps ||
+            left.FixedStepRate != right.FixedStepRate ||
+            left.FixedStepMaxSteps != right.FixedStepMaxSteps ||
             RenderViews.Effective(left.RenderView) != RenderViews.Effective(right.RenderView) ||
             left.Nodes.Count != right.Nodes.Count || left.Connections.Count != right.Connections.Count) return false;
         var ids = new Dictionary<Guid, Guid>();

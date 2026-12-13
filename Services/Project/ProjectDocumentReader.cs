@@ -53,6 +53,8 @@ public static class ProjectDocumentReader
             AutoDestroyWhenIdle = document.AutoDestroyWhenIdle,
             WarmupTime = document.WarmupTime,
             WarmupFps = document.WarmupFps > 0 ? document.WarmupFps : WarmupSettings.DefaultFps,
+            FixedStepRate = document.FixedStepRate,
+            FixedStepMaxSteps = document.FixedStepMaxSteps,
             ResourceIdentities = document.ResourceIdentities,
             TargetEngines = EngineTargets.Normalize(document.TargetEngines),
             SortGroups = DrawOrder.Normalize(document.SortGroups),
@@ -60,6 +62,7 @@ public static class ProjectDocumentReader
             AssetId = document.AssetId is { } assetId && assetId != Guid.Empty ? assetId : null
         };
         WarmupSettings.Validate(graph.WarmupTime, graph.WarmupFps);
+        FixedStepSettings.Validate(graph.FixedStepRate, graph.FixedStepMaxSteps);
         if (document.ResourceIdentities is { } resourceIdentities)
             ResourceIdentityStore.Validate(resourceIdentities);
         graph = ParticleEmission.Migrate(graph);

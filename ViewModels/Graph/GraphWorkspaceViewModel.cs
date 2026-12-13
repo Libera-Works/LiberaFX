@@ -276,6 +276,31 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(WarmupFps));
     }
 
+    /// <summary>#147: fixed-step simulation of the effect (0 = off, else 30/60/120 Hz).</summary>
+    public int FixedStepRate
+    {
+        get => _rootSnapshot.FixedStepRate;
+        set => SetRootFixedStep(value, FixedStepMaxSteps);
+    }
+
+    public int FixedStepMaxSteps
+    {
+        get => _rootSnapshot.FixedStepMaxSteps;
+        set => SetRootFixedStep(FixedStepRate, value);
+    }
+
+    public void SetRootFixedStep(int rate, int maxSteps)
+    {
+        FixedStepSettings.Validate(rate, maxSteps);
+        var before = CreateSnapshot();
+        if (before.FixedStepRate == rate && before.FixedStepMaxSteps == maxSteps) return;
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before,
+            before with { FixedStepRate = rate, FixedStepMaxSteps = maxSteps },
+            LocalizationService.Shared.Get("Messages.History.FixedStep")));
+        OnPropertyChanged(nameof(FixedStepRate));
+        OnPropertyChanged(nameof(FixedStepMaxSteps));
+    }
+
     /// <summary>#127: the Render View the effect root draws into (null or "Game" = Game).</summary>
     public string RenderView => RenderViews.Effective(_rootSnapshot.RenderView);
 

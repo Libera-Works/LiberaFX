@@ -15,6 +15,11 @@ public sealed record LiberaFxProjectDocument
 
     public int WarmupFps { get; init; } = WarmupSettings.DefaultFps;
 
+    // #147: fixed-step simulation of the effect; 0 = off.
+    public int FixedStepRate { get; init; }
+
+    public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
+
     public List<LiberaFxProjectNode>? Nodes { get; init; } = [];
 
     public List<LiberaFxProjectConnection>? Connections { get; init; } = [];

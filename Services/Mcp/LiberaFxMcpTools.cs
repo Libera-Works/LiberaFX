@@ -185,7 +185,8 @@ public sealed partial class LiberaFxMcpTools
     public static async Task<string> CompileSpawnable(ActiveGraphProvider activeGraph)
     {
         var (snapshot, options) = await ChatMcpExecution.InvokeAsync(() =>
-            (activeGraph.Graph.CreateCurrentSnapshot() with { AutoDestroyWhenIdle = activeGraph.Graph.AutoDestroyWhenIdle },
+            (activeGraph.Graph.CreateCurrentSnapshot() with { AutoDestroyWhenIdle = activeGraph.Graph.AutoDestroyWhenIdle,
+                FixedStepRate = activeGraph.Graph.FixedStepRate, FixedStepMaxSteps = activeGraph.Graph.FixedStepMaxSteps },
              DocumentOptions(activeGraph.Graph)));
         try
         {
@@ -197,6 +198,8 @@ public sealed partial class LiberaFxMcpTools
                 packageBase64 = Convert.ToBase64String(SpawnableGroupPackageBinary.Serialize(package)),
                 signalPassthroughTypeId = SpawnableGroupPackage.SignalPassthroughTypeId,
                 package.AutoDestroyWhenIdle,
+                package.FixedStepRate,
+                package.FixedStepMaxSteps,
                 gameIoPorts = package.GameIoPorts,
                 rootRenderConfigurationBase64 = Convert.ToBase64String(package.RootRenderConfiguration),
                 rootGpuProgramsBase64 = Convert.ToBase64String(package.RootGpuPrograms),

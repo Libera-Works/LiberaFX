@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <new>
 #include <stdexcept>
@@ -290,7 +291,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
     if (!reader.readU16(formatVersion) || !reader.readU16(encodedHeaderSize) ||
         !reader.readU64(totalLength) || !reader.readU32(packageVersion) ||
         !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
-        totalLength != byteCount || (headerFlags & ~kLbPackageHeaderAssetId) != 0)
+        totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep)) != 0)
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -379,6 +380,15 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
         for (auto& item : package.templates)
         {
             if (!reader.readBoolean(item.dynamicEmissionKeepAlive))
+                return Result::InvalidBinary;
+        }
+        // #147: the fixed-step block, present only with its header flag (and then never off).
+        if (headerFlags & kLbPackageHeaderFixedStep)
+        {
+            if (!reader.readU16(package.fixedStepRate) || !reader.readU8(package.fixedStepMaxSteps) ||
+                std::find(std::begin(kLbFixedStepRates), std::end(kLbFixedStepRates), package.fixedStepRate) ==
+                    std::end(kLbFixedStepRates) ||
+                package.fixedStepMaxSteps < 1 || package.fixedStepMaxSteps > kLbFixedStepMaxStepsLimit)
                 return Result::InvalidBinary;
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).

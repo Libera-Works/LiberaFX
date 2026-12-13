@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -66,6 +67,32 @@ int main()
     put(missingFlag.data() + 8, missingFlag.size(), 8);
     require(liberafx::loadSpawnablePackage(missingFlag.data(), missingFlag.size(), package) ==
         liberafx::Result::InvalidBinary);
+    // #147: header flag 2 adds the fixed-step block (u16 rate, u8 max steps) after the keep-alive flags.
+    const auto withFixedStep = [&](std::uint16_t rate, std::uint8_t steps) {
+        auto value = bytes;
+        put(value.data() + 20, liberafx::kLbPackageHeaderFixedStep, 4);
+        value.push_back(static_cast<std::uint8_t>(rate));
+        value.push_back(static_cast<std::uint8_t>(rate >> 8));
+        value.push_back(steps);
+        put(value.data() + 8, value.size(), 8);
+        return value;
+    };
+    auto fixedStep = withFixedStep(60, 4);
+    require(liberafx::loadSpawnablePackage(fixedStep.data(), fixedStep.size(), package) == liberafx::Result::Ok);
+    require(package.fixedStepRate == 60 && package.fixedStepMaxSteps == 4);
+    require(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package) == liberafx::Result::Ok);
+    require(package.fixedStepRate == 0 && package.fixedStepMaxSteps == 0);
+    for (const auto& [rate, steps] : {std::pair<std::uint16_t, std::uint8_t>{0, 4}, {45, 4}, {60, 0}, {60, 17}})
+    {
+        auto invalid = withFixedStep(rate, steps);
+        require(liberafx::loadSpawnablePackage(invalid.data(), invalid.size(), package) == liberafx::Result::InvalidBinary);
+    }
+    auto flagOnly = bytes;
+    put(flagOnly.data() + 20, liberafx::kLbPackageHeaderFixedStep, 4);
+    require(liberafx::loadSpawnablePackage(flagOnly.data(), flagOnly.size(), package) == liberafx::Result::InvalidBinary);
+    auto unknownFlag = bytes;
+    put(unknownFlag.data() + 20, 4, 4);
+    require(liberafx::loadSpawnablePackage(unknownFlag.data(), unknownFlag.size(), package) == liberafx::Result::InvalidBinary);
     for (auto version : {0u, 2u, 5u, 6u, 14u})
     {
         auto other = bytes;

@@ -56,6 +56,10 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double WarmupTime { get; init; }
     public int WarmupFps { get; init; } = WarmupSettings.DefaultFps;
+    // #147: fixed-step simulation (header flag 2 in the binary); 0 = one step per advance.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int FixedStepRate { get; init; }
+    public int FixedStepMaxSteps { get; init; } = FixedStepSettings.DefaultMaxSteps;
     public bool HasLiveInputs => Templates.Any(template => template.Inputs.Any(input => input.IsLive));
     public bool HasSignalPorts => Templates.Any(template =>
         template.SignalInputs is { Count: > 0 } || template.SignalOutputs is { Count: > 0 });
@@ -103,6 +107,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     {
         // #141: the saved asset's identity, taken before the lowerings rebuild the root.
         var assetId = graph.AssetId ?? Guid.Empty;
+        // #147: root-only; read before the lowering passes rebuild the root snapshot.
+        var fixedStep = (Rate: graph.FixedStepRate, MaxSteps: graph.FixedStepMaxSteps);
         // #127: each scope's Render View, read from the authored document (the lowerings below rebuild scopes).
         var renderViews = RenderViews.Collect(graph);
         // Emission is the one spawn source (cpu-particles.md#emission-host-graph). A particle without its Emission
@@ -306,6 +312,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             AutoDestroyWhenIdle = graph.AutoDestroyWhenIdle,
             WarmupTime = graph.WarmupTime,
             WarmupFps = graph.WarmupFps,
+            FixedStepRate = fixedStep.Rate,
+            FixedStepMaxSteps = fixedStep.MaxSteps,
             OnStartNodeId = starts.SingleOrDefault()?.Id,
             OnDestroyNodeId = destroys.SingleOrDefault()?.Id,
             HasDeferredSignals = hasDeferredSignals,

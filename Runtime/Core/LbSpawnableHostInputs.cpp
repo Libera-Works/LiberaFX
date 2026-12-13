@@ -381,7 +381,20 @@ auto SpawnableHost::setTimeScale(double ratio) -> Result {
   return Result::Ok;
 }
 auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
+  // #147: a fixed-step effect reports the engine's time and delta as real time (what the next advance continues
+  // from); effect time and delta are the simulation's.
+  if (impl_->packageData.fixedStepRate != 0 && impl_->fixedStarted)
+    return {ticks::secondsFromTicks(impl_->fixedInputTicks), impl_->rootAge, impl_->fixedInputDelta, impl_->frameDelta,
+        impl_->timeScale};
   return {impl_->realElapsed, impl_->rootAge, impl_->realFrameDelta, impl_->frameDelta, impl_->timeScale};
+}
+auto SpawnableHost::fixedStepInfo() const noexcept -> FixedStepInfo {
+  const auto rate = impl_->packageData.fixedStepRate;
+  if (rate == 0) return {};
+  const auto stepTicks = ticks::kLbTicksPerSecond / rate;
+  return {ticks::secondsFromTicks(stepTicks),
+      static_cast<double>(std::min(impl_->fixedPendingTicks, stepTicks - 1)) / static_cast<double>(stepTicks),
+      ticks::secondsFromTicks(impl_->fixedDroppedTicks), impl_->fixedStepsLast, impl_->packageData.fixedStepMaxSteps};
 }
 
 auto SpawnableHost::dispatchSignal(const std::uint8_t nodeId[16]) -> Result {

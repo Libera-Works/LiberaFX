@@ -112,6 +112,16 @@ struct SpawnableHostOptions final {
 struct EffectTimeSnapshot final {
     double realTime = 0, effectTime = 0, realDelta = 0, effectDelta = 0, timeScale = 1;
 };
+// #147 (docs/design/time-determinism.md, "Fixed step"): the fixed-step clock of an effect that chose one.
+// stepSeconds 0 = the effect steps once per advance. alpha is the effect time not yet stepped as a fraction of a step
+// (0 to <1): where the drawn frame sits between the last step and the next, for an engine that interpolates.
+struct FixedStepInfo final {
+    double stepSeconds = 0;
+    double alpha = 0;
+    double droppedSeconds = 0;       // effect time skipped because an advance needed more than maxSteps steps
+    std::uint32_t stepsLastAdvance = 0;
+    std::uint32_t maxSteps = 0;
+};
 
 // Owner-thread lifecycle and routing host for one engine-neutral package.
 // Rendering and engine object operations remain the adapter's responsibility.
@@ -143,6 +153,7 @@ public:
     // Changing the ratio affects only future intervals, never elapsed history.
     Result setTimeScale(double ratio);
     EffectTimeSnapshot timeSnapshot() const noexcept;
+    FixedStepInfo fixedStepInfo() const noexcept;
     Result dispatchSignal(const std::uint8_t nodeId[16]);
     Result fireGameSignal(const char* name);
     Result setGameProperty(const char* name, const double* values, std::size_t width);
@@ -519,6 +530,8 @@ private:
     void releaseEffectWorldExecution() noexcept;
     Result advanceForEffectWorld(double at, double delta);
     Result advanceImpl(double at, double delta, bool effectWorld);
+    Result advanceStepImpl(double at, double delta, bool effectWorld);
+    Result advanceFixedImpl(double at, double delta, bool effectWorld);
     Result stopImpl();
     Result requestNaturalEndImpl();
     Result forceTerminateImpl(const SpawnableScope& scope);

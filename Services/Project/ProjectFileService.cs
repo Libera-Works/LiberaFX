@@ -61,6 +61,8 @@ public sealed class ProjectFileService
             AutoDestroyWhenIdle = snapshot.AutoDestroyWhenIdle,
             WarmupTime = snapshot.WarmupTime,
             WarmupFps = snapshot.WarmupFps,
+            FixedStepRate = snapshot.FixedStepRate,
+            FixedStepMaxSteps = snapshot.FixedStepMaxSteps,
             History = history,
             ResourceIdentities = snapshot.ResourceIdentities,
             TargetEngines = snapshot.TargetEngines?.ToList(),

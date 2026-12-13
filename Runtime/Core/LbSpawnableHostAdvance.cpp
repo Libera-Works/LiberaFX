@@ -292,6 +292,78 @@ auto SpawnableHost::advanceForEffectWorld(double at, double delta) -> Result {
 }
 
 auto SpawnableHost::advanceImpl(double at, double delta, bool effectWorld) -> Result {
+  return impl_->packageData.fixedStepRate != 0 ? advanceFixedImpl(at, delta, effectWorld)
+                                                : advanceStepImpl(at, delta, effectWorld);
+}
+
+// #147 (docs/design/time-determinism.md, "Fixed step"): the engine's time feeds an accumulator; the simulation runs
+// whole steps of 1/rate s of effect time on its own clock (each step is an ordinary advance with that delta), so the
+// same total time gives the same steps at any frame rate. More than fixedStepMaxSteps steps in one advance: the rest
+// of that time is dropped (counted in fixedStepInfo). The first advance starts the effect at the engine's time with
+// a zero delta, the same at every frame rate.
+auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld) -> Result {
+  auto &host = *impl_;
+  if (!std::isfinite(at) || at < 0 || !std::isfinite(delta) || delta < 0) return Result::InvalidArgument;
+  const auto inputTicks = ticks::ticksFromSeconds(at);
+  if (host.fixedStarted && inputTicks < host.fixedInputTicks) return Result::InvalidArgument;
+  const auto stepTicks = ticks::kLbTicksPerSecond / host.packageData.fixedStepRate;
+  const auto stepSeconds = ticks::secondsFromTicks(stepTicks);
+  // Steps are effect time: the time scale applies to the engine's time before it is cut into steps, and the
+  // simulation clock itself runs unscaled.
+  struct ScaleOne final {
+    Impl &host;
+    double saved;
+    explicit ScaleOne(Impl &value) : host(value), saved(value.timeScale) { host.timeScale = 1; }
+    ~ScaleOne() { host.timeScale = saved; }
+  };
+  if (!host.fixedStarted) {
+    auto result = Result::Ok;
+    {
+      ScaleOne scale(host);
+      result = advanceStepImpl(ticks::secondsFromTicks(inputTicks), 0, effectWorld);
+    }
+    if (result == Result::Ok || result == Result::QueueRejected) {
+      host.fixedStarted = true;
+      host.fixedInputTicks = inputTicks;
+      host.fixedInputDelta = delta;
+      host.fixedPendingTicks = 0;
+      host.fixedStepsLast = 0;
+    }
+    return result;
+  }
+  const auto realTicks = inputTicks - host.fixedInputTicks;
+  const auto scaledTicks = host.timeScale == 1
+      ? realTicks : ticks::ticksFromSeconds(ticks::secondsFromTicks(realTicks) * host.timeScale);
+  host.fixedInputTicks = inputTicks;
+  host.fixedInputDelta = delta;
+  host.fixedPendingTicks += scaledTicks;
+  host.fixedStepsLast = 0;
+  auto steps = host.fixedPendingTicks / stepTicks;
+  const auto maxSteps = static_cast<std::uint64_t>(host.packageData.fixedStepMaxSteps);
+  if (steps > maxSteps) {
+    const auto dropped = (steps - maxSteps) * stepTicks;
+    host.fixedPendingTicks -= dropped;
+    host.fixedDroppedTicks += dropped;
+    steps = maxSteps;
+  }
+  ScaleOne scale(host);
+  // A step left work queued (QueueRejected): finish it at the same simulation time before stepping on.
+  if (host.pendingPump) {
+    const auto result = advanceStepImpl(ticks::secondsFromTicks(host.realTicks), 0, effectWorld);
+    if (result != Result::Ok) return result;
+  }
+  for (auto step = std::uint64_t{}; step < steps; ++step) {
+    const auto result = advanceStepImpl(ticks::secondsFromTicks(host.realTicks + stepTicks), stepSeconds, effectWorld);
+    if (result == Result::Ok || result == Result::QueueRejected) {
+      host.fixedPendingTicks -= stepTicks; // the step's clock moved; queued work finishes on the next advance
+      ++host.fixedStepsLast;
+    }
+    if (result != Result::Ok) return result;
+  }
+  return Result::Ok;
+}
+
+auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -> Result {
   auto &host = *impl_;
   const auto reservation = host.executionReservation.load(std::memory_order_acquire);
   const auto expected = effectWorld ? Impl::ExecutionReservation::EffectWorld : Impl::ExecutionReservation::DirectAdvance;
