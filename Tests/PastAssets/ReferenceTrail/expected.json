@@ -1,0 +1,219 @@
+{
+  "asset": "ReferenceTrail",
+  "load": {
+    "problems": [],
+    "nodes": 132,
+    "connections": 157,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 2,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 3,
+      "proceduralResources": 4,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 43850,
+    "packageSha256": "02e705e5ad46730d17f828d91a4a5c7290dbb364171e5fa249e1b74b3e17cc45"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Head glow",
+            "count": 7,
+            "min": [
+              0.6863,
+              1.1252,
+              1.0913
+            ],
+            "max": [
+              1.0314,
+              1.454,
+              1.3359
+            ],
+            "mean": [
+              0.8563,
+              1.2984,
+              1.2233
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Trail sparks",
+            "count": 24,
+            "min": [
+              0.7493,
+              1.0563,
+              0.2945
+            ],
+            "max": [
+              1.6318,
+              1.5886,
+              1.316
+            ],
+            "mean": [
+              1.2846,
+              1.3977,
+              0.8648
+            ]
+          }
+        ]
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Head glow",
+            "count": 7,
+            "min": [
+              -0.8731,
+              0.9826,
+              1.211
+            ],
+            "max": [
+              -0.4899,
+              1.326,
+              1.4044
+            ],
+            "mean": [
+              -0.6851,
+              1.1475,
+              1.3202
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Trail sparks",
+            "count": 26,
+            "min": [
+              -0.8199,
+              0.727,
+              1.2635
+            ],
+            "max": [
+              0.8965,
+              1.2939,
+              1.6366
+            ],
+            "mean": [
+              0.0029,
+              0.9017,
+              1.5206
+            ]
+          }
+        ]
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Head glow",
+            "count": 6,
+            "min": [
+              -0.8651,
+              1.1036,
+              -1.4026
+            ],
+            "max": [
+              -0.5217,
+              1.3966,
+              -1.2481
+            ],
+            "mean": [
+              -0.6909,
+              1.2532,
+              -1.3221
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Trail sparks",
+            "count": 26,
+            "min": [
+              -1.3472,
+              0.6781,
+              -1.4057
+            ],
+            "max": [
+              -0.5049,
+              1.4133,
+              -0.0007
+            ],
+            "mean": [
+              -1.0189,
+              0.9284,
+              -0.7955
+            ]
+          }
+        ]
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": [
+          {
+            "scope": "root",
+            "system": "Head glow",
+            "count": 6,
+            "min": [
+              1.4416,
+              1.2166,
+              0.0404
+            ],
+            "max": [
+              1.502,
+              1.4922,
+              0.3965
+            ],
+            "mean": [
+              1.4708,
+              1.3712,
+              0.2242
+            ]
+          },
+          {
+            "scope": "root",
+            "system": "Trail sparks",
+            "count": 27,
+            "min": [
+              1.1702,
+              0.6112,
+              -0.9163
+            ],
+            "max": [
+              1.5664,
+              1.5325,
+              0.4645
+            ],
+            "mean": [
+              1.452,
+              0.9842,
+              -0.2337
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

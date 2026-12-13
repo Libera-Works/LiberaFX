@@ -1,0 +1,55 @@
+{
+  "asset": "GpuGlowTrails",
+  "load": {
+    "problems": [],
+    "nodes": 32,
+    "connections": 25,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 2,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuBurstTriggers": 2,
+      "gpuEmitterTransforms": 2,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 148862,
+    "packageSha256": "6ad57bb6a65c9f26f7a6eda517014b38446c84b9251c5f24a7e6c0decb0574f2"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

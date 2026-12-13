@@ -38,6 +38,9 @@ Added later (each frozen at the commit that added the sample):
 - 2026-12-13: `ReferenceFire`, `ReferenceSmoke`, `ReferenceSparks`, `ReferenceExplosion`, `ReferenceHitImpact`,
   `ReferenceMuzzleFlash`, `ReferenceMagicCircle`, `ReferenceRainSnow` and `ReferencePortal` (#163; reference effects
   built with the Effect Graph only, frozen at 58cbb205).
+- 2026-12-13: `CpuGlowTrails`, `GpuGlowTrails` and `ReferenceTrail` (#149; trails with Max Length and Tile (World)
+  UVs, tapered by Normalized Age along the strip, frozen at a21d5c2a). The same change grows the package of every
+  topology ribbon sample by the Trail's `maxLength` field (info only).
 ## What one run does
 
 For each folder, `--past-assets`:
