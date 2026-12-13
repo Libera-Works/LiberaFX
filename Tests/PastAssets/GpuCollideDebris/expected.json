@@ -1,0 +1,54 @@
+{
+  "asset": "GpuCollideDebris",
+  "load": {
+    "problems": [],
+    "nodes": 9,
+    "connections": 5,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuBurstTriggers": 1,
+      "gpuEmitterTransforms": 1
+    }
+  },
+  "info": {
+    "packageBytes": 82833,
+    "packageSha256": "f20c30d8d0d819e766cf5111e0f7dcab022d5b3bfa2e174b69723b175369ed7e"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}
