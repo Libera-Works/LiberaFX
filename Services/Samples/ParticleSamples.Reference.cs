@@ -338,7 +338,11 @@ public static partial class ParticleSamples
         var texture = root.Add("ProceduralTexture", layer.Name + " texture", layer.Texture == Look.Smoke
             ? [("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(SmokeTexture))]
             : []);
-        var procedural = root.Add("ProceduralMaterial", layer.Name + " material");
+        // Smoke and fireballs are soft particles (#169): their material fades alpha where the puff meets the scene and
+        // near the camera.
+        var procedural = layer.Texture == Look.Smoke
+            ? ProceduralNode(root, "ProceduralMaterial", layer.Name + " material", SoftSmokeMaterial)
+            : root.Add("ProceduralMaterial", layer.Name + " material");
         root.Wire(texture, procedural, "texture0", "value");
         root.Wire(procedural, node, CpuParticleSchema.PortId(material), "value");
         return node;
@@ -414,6 +418,18 @@ public static partial class ParticleSamples
             Pixel(13, 0, 0, [6, 5, .5f, .5f, 4, .5f]), Pixel(18, 3, 4, []), Pixel(24, 5, 0, [])
         ],
         OutputRegister = 6
+    };
+
+    // Texture 0 at the quad UV, its alpha times Depth Fade (0.6 m) times Camera Fade (from 0.3 m over 0.7 m): soft
+    // particles (soft-particles.md). Where an engine cannot read the scene depth both fades are 1.
+    private static readonly ProceduralRecipe SoftSmokeMaterial = ProceduralResourceSchema.Default("ProceduralMaterial") with
+    {
+        Operations =
+        [
+            Pixel(30, 0, 0, [0]), Pixel(ProceduralResourceSchema.DepthFadeKind, 0, 0, [.6f]),
+            Pixel(ProceduralResourceSchema.CameraFadeKind, 0, 0, [.3f, .7f]), Pixel(18, 2, 3, []), Pixel(29, 1, 4, [])
+        ],
+        OutputRegister = 5
     };
 
     private static ProceduralPixelOperation Pixel(uint kind, uint a, uint b, float[] values)

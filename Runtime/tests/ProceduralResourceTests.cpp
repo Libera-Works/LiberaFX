@@ -243,6 +243,35 @@ static void particlePixels()
     LIBERAFX_CHECK(libera_procedural_pixel_sample_particle(&program, compose.data(), 3, 0, 0, 3.5, nullptr, nullptr, &particle, rgba) == LIBERA_OK);
     LIBERAFX_CHECK(rgba[0] == particle.standard[1] && rgba[1] == 3.5f && rgba[2] == 0);
 }
+// Soft particles (#169, soft-particles.md): material-only fades with bounded distances; the reference has no scene, so
+// both are 1 (nothing fades).
+static void sceneFades()
+{
+    auto usesTime = std::uint32_t{};
+    auto rgba = std::array<float, 4>{};
+    auto program = LiberaProceduralPixelProgram{1, 1, 1, LIBERA_PIXEL_DOMAIN_MATERIAL};
+    auto op = LiberaProceduralPixelOperation{};
+    op.kind = LIBERA_PIXEL_DEPTH_FADE; op.values[0] = .5f;
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, rgba.data()) == LIBERA_OK);
+    LIBERAFX_CHECK(rgba[0] == 1 && rgba[1] == 1 && rgba[2] == 1 && rgba[3] == 1);
+    for (const auto bad : {0.0f, -1.0f, 101.0f})
+    {
+        op.values[0] = bad;
+        LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    }
+    op = {}; op.kind = LIBERA_PIXEL_CAMERA_FADE; op.values[0] = .2f; op.values[1] = .5f;
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_OK);
+    LIBERAFX_CHECK(libera_procedural_pixel_sample(&program, &op, 1, .2f, .3f, 0, nullptr, nullptr, rgba.data()) == LIBERA_OK &&
+        rgba[0] == 1 && rgba[3] == 1);
+    op.values[1] = 0;
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    op.values[1] = .5f; op.values[0] = -1;
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
+    op.values[0] = .2f;
+    program.domain = LIBERA_PIXEL_DOMAIN_TEXTURE;
+    LIBERAFX_CHECK(libera_procedural_pixel_validate(&program, &op, 1, &usesTime) == LIBERA_INVALID_ARGUMENT);
+}
 static void vectorComposition()
 {
     auto ops = std::array<LiberaProceduralPixelOperation, 6>{};
@@ -406,6 +435,7 @@ int main()
     procedural_tests::shapesAndModifiers(); procedural_tests::animationAndIsolation();
     procedural_tests::pivotsAndBounds(); procedural_tests::pixels();
     procedural_tests::particlePixels();
+    procedural_tests::sceneFades();
     procedural_tests::vectorComposition();
     procedural_tests::spriteFlipbook();
     procedural_tests::solidifyClosesSeams(); procedural_tests::contentSharing();

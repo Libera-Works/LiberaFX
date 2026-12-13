@@ -112,9 +112,9 @@ extern "C" LIBERA_PROCEDURAL_API LiberaResult LIBERA_INTEROP_CALL libera_procedu
         {
             return LIBERA_INVALID_ARGUMENT;
         }
-        if ((op.kind == LIBERA_PIXEL_DEPTH_FADE || op.kind == LIBERA_PIXEL_CAMERA_FADE) && program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL ||
-            op.kind == LIBERA_PIXEL_DEPTH_FADE && !(op.values[0] > 0 && op.values[0] <= 100) ||
-            op.kind == LIBERA_PIXEL_CAMERA_FADE && !(op.values[0] >= 0 && op.values[0] <= 10000 && op.values[1] > 0 && op.values[1] <= 10000))
+        if (((op.kind == LIBERA_PIXEL_DEPTH_FADE || op.kind == LIBERA_PIXEL_CAMERA_FADE) && program->domain != LIBERA_PIXEL_DOMAIN_MATERIAL) ||
+            (op.kind == LIBERA_PIXEL_DEPTH_FADE && !(op.values[0] > 0 && op.values[0] <= 100)) ||
+            (op.kind == LIBERA_PIXEL_CAMERA_FADE && !(op.values[0] >= 0 && op.values[0] <= 10000 && op.values[1] > 0 && op.values[1] <= 10000)))
         {
             return LIBERA_INVALID_ARGUMENT;
         }

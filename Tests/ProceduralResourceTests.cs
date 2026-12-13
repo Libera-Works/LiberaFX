@@ -48,6 +48,35 @@ internal static class ProceduralResourceTests
         }
         Require(ProceduralResourceSchema.SamplesTexture(43) && !ProceduralResourceSchema.SamplesTexture(44) &&
             ProceduralResourceSchema.IsMaterialOnly(45), "Sprite Flipbook samples a texture slot; all three are material only.");
+        SceneFades();
+    }
+    // Soft particles (#169): Depth Fade / Camera Fade are material-only, default on when added, and bounded.
+    private static void SceneFades()
+    {
+        var depth = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.DepthFadeKind, 0);
+        var camera = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.CameraFadeKind, 0);
+        Require(depth.Values[0] == .5f && camera.Values[0] == .2f && camera.Values[1] == .5f, "Scene fade defaults.");
+        Require(ProceduralResourceSchema.IsMaterialOnly(ProceduralResourceSchema.DepthFadeKind) &&
+            ProceduralResourceSchema.IsMaterialOnly(ProceduralResourceSchema.CameraFadeKind), "Scene fades are material only.");
+        Require(ProceduralResourceSchema.PixelNames[48] == "DepthFade" && ProceduralResourceSchema.PixelNames[49] == "CameraFade" &&
+            ProceduralResourceSchema.PixelParameterName(48, 0) == "FadeDistance" &&
+            ProceduralResourceSchema.PixelParameterName(49, 1) == "FadeLength", "Scene fade names.");
+        var recipe = new ProceduralRecipe { Operations = [depth, camera, ProceduralResourceSchema.CreatePixel(18, 1) with { InputB = 2 }], OutputRegister = 3 };
+        ProceduralResourceSchema.Validate(recipe, "ProceduralMaterial");
+        try { ProceduralResourceSchema.Validate(recipe, "ProceduralTexture"); throw new Exception("A texture accepted Depth Fade."); }
+        catch (InvalidDataException) { }
+        float[] Values(float a, float b) { var v = new float[12]; v[0] = a; v[1] = b; return v; }
+        foreach (var bad in new[]
+        {
+            recipe with { Operations = [depth with { Values = Values(0, 0) }, camera, recipe.Operations[2]] },
+            recipe with { Operations = [depth with { Values = Values(101, 0) }, camera, recipe.Operations[2]] },
+            recipe with { Operations = [depth, camera with { Values = Values(-1, .5f) }, recipe.Operations[2]] },
+            recipe with { Operations = [depth, camera with { Values = Values(.2f, 0) }, recipe.Operations[2]] }
+        })
+        {
+            try { ProceduralResourceSchema.Validate(bad, "ProceduralMaterial"); throw new Exception("Invalid scene fade accepted."); }
+            catch (InvalidDataException) { }
+        }
     }
     private static void VectorComposition()
     {
