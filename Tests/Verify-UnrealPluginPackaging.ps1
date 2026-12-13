@@ -1,5 +1,6 @@
 #Requires -Version 7.0
-param([string] $UnrealSdkRoot)
+# ScratchRoot: parent folder for the throwaway project (default: the system temp folder).
+param([string] $UnrealSdkRoot, [string] $ScratchRoot)
 
 $ErrorActionPreference = 'Stop'
 $installer = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Runtime\Integrations\Unreal\Install-LiberaRuntimeForUnreal.ps1'))
@@ -7,7 +8,9 @@ $tokens = $null
 $errors = $null
 $null = [Management.Automation.Language.Parser]::ParseFile($installer, [ref] $tokens, [ref] $errors)
 if ($errors.Count -ne 0) { throw ($errors | Out-String) }
-$root = Join-Path ([IO.Path]::GetTempPath()) ('libera-ue-plugin-test-' + [Guid]::NewGuid().ToString('N'))
+$scratchParent = if ($ScratchRoot) { [IO.Path]::GetFullPath($ScratchRoot) } else { [IO.Path]::GetTempPath() }
+[IO.Directory]::CreateDirectory($scratchParent) | Out-Null
+$root = Join-Path $scratchParent ('libera-ue-plugin-test-' + [Guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($root) | Out-Null
 try {
     $project = Join-Path $root 'Packaging.uproject'
@@ -214,7 +217,7 @@ try {
     Write-Output 'Unreal source packaging, owned-file updates, local-edit protection and manifest boundary checks passed.'
 }
 finally {
-    if ([IO.Path]::GetDirectoryName($root) -ne [IO.Path]::GetTempPath().TrimEnd([IO.Path]::DirectorySeparatorChar) -or
+    if ([IO.Path]::GetDirectoryName($root) -ne $scratchParent.TrimEnd([IO.Path]::DirectorySeparatorChar) -or
         -not [IO.Path]::GetFileName($root).StartsWith('libera-ue-plugin-test-')) {
         throw 'Unexpected test directory; cleanup refused.'
     }

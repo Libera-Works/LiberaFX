@@ -199,7 +199,7 @@ try {
         }
 
         Invoke-Step 'Unreal Source Packaging & Dry-Run Binary Stage' {
-            & (Join-Path $repository 'Tests\Verify-UnrealPluginPackaging.ps1')
+            & (Join-Path $repository 'Tests\Verify-UnrealPluginPackaging.ps1') -ScratchRoot $scratchParent
             $ueDryOut = Join-Path $workRoot 'ue-bin-dryrun'
             $dryArgs = @{ OutputDirectory = $ueDryOut; DryRun = $true; BuildVersion = '2026.11.999' }
             if (-not $StrictClean) { $dryArgs['AllowDirty'] = $true }
