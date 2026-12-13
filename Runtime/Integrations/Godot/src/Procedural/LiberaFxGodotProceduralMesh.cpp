@@ -6,13 +6,32 @@
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/array.hpp>
+#include "liberafx/LbCoordinateBasis.h"
 #include <algorithm>
 #include <cstring>
 
 namespace liberafx::godot_adapter {
 using namespace godot;
-auto ProceduralMesh::initialize(const LiberaProceduralModelView& view) -> bool
+auto ProceduralMesh::direction(const float* value) const -> Vector3
 {
+    const double source[3] = {value[0], value[1], value[2]};
+    double host[3] = {};
+    const auto basis = CoordinateBasis{axes_, 1};
+    if (convertCoordinates(basis, SpatialValueKind::Direction, true, source, 3, host) != Result::Ok) return Vector3{};
+    return Vector3(host[0], host[1], host[2]);
+}
+auto ProceduralMesh::initialize(const LiberaProceduralModelView& view, const std::array<int, 3>& axes) -> bool
+{
+    axes_ = axes;
+    auto determinant = 1;
+    for (auto i = 0; i < 3; ++i)
+    {
+        if (axes[i] < 0) determinant = -determinant;
+        for (auto j = i + 1; j < 3; ++j)
+            if (std::abs(axes[i]) > std::abs(axes[j])) determinant = -determinant;
+    }
+    flip_ = determinant > 0;
+    tangentSign_ = static_cast<float>(determinant);
     vertexCount_ = view.vertexCount; indexCount_ = view.indexCount;
     auto vertices = PackedVector3Array{}, normals = PackedVector3Array{};
     auto tangents = PackedFloat32Array{};
@@ -23,19 +42,22 @@ auto ProceduralMesh::initialize(const LiberaProceduralModelView& view) -> bool
     for (auto i = 0u; i < vertexCount_; ++i)
     {
         const auto& v = view.vertices[i];
-        vertices.set(i, Vector3(v.position[0], v.position[1], v.position[2]));
-        normals.set(i, Vector3(v.normal[0], v.normal[1], v.normal[2]));
-        for (auto c = 0u; c < 4; ++c)
+        vertices.set(i, direction(v.position));
+        normals.set(i, direction(v.normal));
+        const auto tangent = direction(v.tangent);
+        for (auto c = 0u; c < 3; ++c)
         {
-            tangents.set(i * 4 + c, v.tangent[c]);
+            tangents.set(i * 4 + c, tangent[c]);
         }
+        tangents.set(i * 4 + 3, v.tangent[3] * tangentSign_);
         uv.set(i, Vector2(v.uv[0], v.uv[1])); uv2.set(i, Vector2(v.uv2[0], v.uv2[1]));
         colors.set(i, Color(v.color[0], v.color[1], v.color[2], v.color[3]));
     }
     for (auto i = 0u; i < indexCount_; i += 3)
     {
-        // Canonical generator uses CCW; Godot front faces are clockwise.
-        indices.set(i, view.indices[i]); indices.set(i + 1, view.indices[i + 2]); indices.set(i + 2, view.indices[i + 1]);
+        indices.set(i, view.indices[i]);
+        indices.set(i + 1, view.indices[flip_ ? i + 2 : i + 1]);
+        indices.set(i + 2, view.indices[flip_ ? i + 1 : i + 2]);
     }
     auto arrays = Array{}; arrays.resize(Mesh::ARRAY_MAX);
     arrays[Mesh::ARRAY_VERTEX] = vertices; arrays[Mesh::ARRAY_NORMAL] = normals; arrays[Mesh::ARRAY_TANGENT] = tangents;
@@ -89,9 +111,12 @@ auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
         for (auto i = 0u; i < vertexCount_; ++i)
         {
             const auto& v = view.vertices[i];
-            std::memcpy(vertices + i * vertexStride_ + positionOffset_, v.position, 12);
-            packOct(vertices + normalOffset_ + i * normalStride_, Vector3(v.normal[0], v.normal[1], v.normal[2]).octahedron_encode());
-            packOct(vertices + tangentOffset_ + i * normalStride_, Vector3(v.tangent[0], v.tangent[1], v.tangent[2]).octahedron_tangent_encode(v.tangent[3]));
+            const auto position = direction(v.position);
+            const float lanes[3] = {static_cast<float>(position.x), static_cast<float>(position.y), static_cast<float>(position.z)};
+            std::memcpy(vertices + i * vertexStride_ + positionOffset_, lanes, 12);
+            packOct(vertices + normalOffset_ + i * normalStride_, direction(v.normal).octahedron_encode());
+            packOct(vertices + tangentOffset_ + i * normalStride_,
+                direction(v.tangent).octahedron_tangent_encode(v.tangent[3] * tangentSign_));
             std::memcpy(attributes + i * attributeStride_ + uvOffset_, v.uv, 8);
             std::memcpy(attributes + i * attributeStride_ + uv2Offset_, v.uv2, 8);
             for (auto c = 0u; c < 4; ++c)
@@ -110,7 +135,7 @@ auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
         {
             for (auto c = 0u; c < 3; ++c)
             {
-                const auto value = view.indices[i + (c == 0 ? 0 : 3 - c)];
+                const auto value = view.indices[i + (c == 0 || !flip_ ? c : 3 - c)];
                 if (indexStride_ == 2)
                 {
                     const auto compact = static_cast<std::uint16_t>(value);
@@ -125,10 +150,11 @@ auto ProceduralMesh::update(const LiberaProceduralModelView& view) -> bool
         server->mesh_surface_update_index_region(mesh_->get_rid(), 0, 0, indices_);
         indexRevision_ = view.indexRevision;
     }
-    const auto minimum = Vector3(view.boundsMin[0], view.boundsMin[1], view.boundsMin[2]);
-    const auto maximum = Vector3(view.boundsMax[0], view.boundsMax[1], view.boundsMax[2]);
-    mesh_->set_custom_aabb(AABB(minimum, maximum - minimum));
-    pivot_ = Vector3(view.pivot[0], view.pivot[1], view.pivot[2]);
+    // The bounds corners turn with the axes (a negated axis swaps its minimum and maximum).
+    auto box = AABB(direction(view.boundsMin), Vector3{});
+    box.expand_to(direction(view.boundsMax));
+    mesh_->set_custom_aabb(box);
+    pivot_ = direction(view.pivot);
     return true;
 }
 }

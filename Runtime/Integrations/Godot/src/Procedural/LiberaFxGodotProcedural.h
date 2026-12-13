@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/mesh.hpp>
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -15,7 +16,8 @@ public:
     ProceduralPackageRenderer();
     ~ProceduralPackageRenderer();
     auto prepare(const SpawnablePackage& package) -> Result;
-    auto attach(godot::Node3D& owner) -> Result;
+    // `axes` is the player's coordinate basis: Procedural Models are converted into it (#162).
+    auto attach(godot::Node3D& owner, const std::array<int, 3>& axes) -> Result;
     auto handleEvent(const SpawnableHostEvent& event) -> Result;
     auto update(SpawnableHost& host, double time) -> Result;
     auto hasResources() const -> bool;

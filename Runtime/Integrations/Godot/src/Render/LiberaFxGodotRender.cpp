@@ -112,7 +112,7 @@ auto PackageRenderRenderer::attach(godot::Node& owner, const CoordinateBasis& co
     owner.add_child(root_);
     root_->set_transform(frame);
     root_->setRenderer(this);
-    const auto proceduralResult = procedural_->attach(*root_);
+    const auto proceduralResult = procedural_->attach(*root_, coordinates_.axes);
     if (proceduralResult != Result::Ok)
     {
         return proceduralResult;

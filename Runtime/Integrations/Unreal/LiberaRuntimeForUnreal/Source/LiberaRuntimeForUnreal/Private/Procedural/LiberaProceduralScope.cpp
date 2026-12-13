@@ -1,5 +1,6 @@
 #include "LiberaProceduralScope.h"
 #include "liberafx/host/LbProceduralCache.h"
+#include "liberafx/LbCoordinateBasis.h"
 #include "LiberaProceduralScopeInternal.h"
 #include "LiberaProceduralGeometry.h"
 #include "LiberaProceduralMaterial.h"
@@ -35,6 +36,8 @@ struct FLiberaProceduralScope::FImpl
         uint64 Revision = 0, VertexRevision = 0, IndexRevision = 0, Dependencies[4]{};
         FVector Pivot = FVector::ZeroVector;
         FBoxSphereBounds Bounds;
+        // #162: the host basis the model's vertices were converted with (part of the cache key).
+        liberafx::CoordinateBasis Basis{};
         ~FResource()
         {
             for (auto& upload : Uploads)
@@ -59,8 +62,38 @@ struct FLiberaProceduralScope::FImpl
     };
     std::map<FString, FModelUse> ModelUses;
     TWeakObjectPtr<ULiberaSpawnableComponent> Owner;
-    static FVector Convert(const float* value) { return FVector(value[0], value[2], value[1]) * 100; }
-    static FVector3f Direction(const float* value) { return FVector3f(value[0], value[2], value[1]); }
+    // #162: effect space (metres, Y up) into the owner's host space with its real basis (axes and units per metre),
+    // like every other conversion; the model transforms around these vertices come from the same basis.
+    static FVector Convert(const liberafx::CoordinateBasis& basis, const float* value)
+    {
+        const double source[3] = {value[0], value[1], value[2]};
+        double host[3] = {};
+        if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::Position, true, source, 3, host) !=
+            liberafx::Result::Ok)
+            return FVector::ZeroVector;
+        return FVector(host[0], host[1], host[2]);
+    }
+    static FVector3f Direction(const liberafx::CoordinateBasis& basis, const float* value)
+    {
+        const double source[3] = {value[0], value[1], value[2]};
+        double host[3] = {};
+        if (liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::Direction, true, source, 3, host) !=
+            liberafx::Result::Ok)
+            return FVector3f::ZeroVector;
+        return FVector3f(host[0], host[1], host[2]);
+    }
+    // A mirroring basis (an odd number of swaps or negated axes) turns the triangles inside out: flip the winding.
+    static bool Mirrors(const liberafx::CoordinateBasis& basis)
+    {
+        auto determinant = 1;
+        for (auto i = 0; i < 3; ++i)
+        {
+            if (basis.axes[i] < 0) determinant = -determinant;
+            for (auto j = i + 1; j < 3; ++j)
+                if (FMath::Abs(basis.axes[i]) > FMath::Abs(basis.axes[j])) determinant = -determinant;
+        }
+        return determinant < 0;
+    }
     static bool UploadProgram(FResource& resource)
     {
         const auto& operations = resource.Native->operations();
@@ -96,8 +129,12 @@ struct FLiberaProceduralScope::FImpl
         {
             return false;
         }
-        resource.Pivot = Convert(view.pivot);
-        resource.Bounds = FBoxSphereBounds(FBox(Convert(view.boundsMin), Convert(view.boundsMax)));
+        const auto& basis = resource.Basis;
+        resource.Pivot = Convert(basis, view.pivot);
+        auto box = FBox(ForceInit);
+        box += Convert(basis, view.boundsMin);
+        box += Convert(basis, view.boundsMax);
+        resource.Bounds = FBoxSphereBounds(box);
         if (view.vertexRevision == resource.VertexRevision && view.indexRevision == resource.IndexRevision)
         {
             return true;
@@ -107,18 +144,22 @@ struct FLiberaProceduralScope::FImpl
         {
             return false;
         }
+        const auto mirrors = Mirrors(basis);
         for (auto i = 0u; i < view.vertexCount; ++i)
         {
             const auto& v = view.vertices[i]; auto& out = upload.Vertices[i];
-            out.Position = FVector3f(Convert(v.position));
+            out.Position = FVector3f(Convert(basis, v.position));
             out.TextureCoordinate[0] = FVector2f(v.uv[0], v.uv[1]); out.TextureCoordinate[1] = FVector2f(v.uv2[0], v.uv2[1]);
-            const auto normal = Direction(v.normal), tangent = Direction(v.tangent);
-            out.SetTangents(tangent, FVector3f::CrossProduct(normal, tangent) * -v.tangent[3], normal);
+            const auto normal = Direction(basis, v.normal), tangent = Direction(basis, v.tangent);
+            out.SetTangents(tangent, FVector3f::CrossProduct(normal, tangent) * (mirrors ? -v.tangent[3] : v.tangent[3]),
+                normal);
             out.Color = FLinearColor(v.color[0], v.color[1], v.color[2], v.color[3]).ToFColor(false);
         }
         for (auto i = 0u; i < view.indexCount; i += 3)
         {
-            upload.Indices[i] = view.indices[i]; upload.Indices[i + 1] = view.indices[i + 2]; upload.Indices[i + 2] = view.indices[i + 1];
+            upload.Indices[i] = view.indices[i];
+            upload.Indices[i + 1] = view.indices[mirrors ? i + 2 : i + 1];
+            upload.Indices[i + 2] = view.indices[mirrors ? i + 1 : i + 2];
         }
         resource.Geometry->Submit(upload.Vertices, upload.Indices, resource.IndexRevision != view.indexRevision, upload.Fence);
         resource.VertexRevision = view.vertexRevision; resource.IndexRevision = view.indexRevision;
@@ -153,6 +194,14 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
             // Core's identity (textures included) is per output; GPU outputs are also per feature level.
             auto key = data.Identity;
             if (!key.empty()) key.push_back(static_cast<uint8>(owner.GetWorld()->GetFeatureLevel()));
+            // #162: a model's vertices are converted into the owner's host basis, so the basis is part of its key.
+            const auto basis = owner.EffectCoordinateBasis();
+            if (!key.empty() && phase == 0)
+            {
+                for (const auto axis : basis.axes) key.push_back(static_cast<uint8>(static_cast<int8>(axis)));
+                const auto* units = reinterpret_cast<const uint8*>(&basis.unitsPerMetre);
+                key.insert(key.end(), units, units + sizeof(basis.unitsPerMetre));
+            }
             if (auto shared = cache.find(key))
             {
                 Impl->Resources.emplace(id, std::move(shared));
@@ -160,6 +209,7 @@ bool FLiberaProceduralScope::Create(ULiberaSpawnableComponent& owner,
             }
             auto resource = std::make_shared<FImpl::FResource>();
             resource->Key = key;
+            resource->Basis = basis;
             resource->Native = MakeUnique<liberafx::procedural_adapter::Resource>(data.Native);
             if (resource->Native->initialize() != LIBERA_OK)
             {
