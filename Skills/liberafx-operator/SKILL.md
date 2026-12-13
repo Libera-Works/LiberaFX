@@ -425,6 +425,16 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   directly, CPU readers (CPU particles, Point Set Count, tags, topologies from it)
   get a readback 2-3 frames late; at most 65536 points; no Point Set Weight or
   Point Attributes on a GPU source; source and readers in the same scope.
+- Events as points (#152): **Event Points** (`PointSetEvents`, `system` = a CPU
+  particle system's name, `events` death|emitted|all) holds the particles that
+  died (Life ran out or set to 0) or passed an **Emit Event** node
+  (`CpuParticleEmitEvent`, Signal in Spawn/Update) in the previous frame, as
+  Particle Points vertices; at most 4096 a system a frame (the rest dropped and
+  counted). K particles per event: in the reader's Emission graph, Point Set
+  Count `domain` = `events` (cumulative) × K added into the Requested total; in
+  Spawn, Point Set Sample `domain` vertex with Index = Floor(**Spawn Index**
+  (`CpuParticleSpawnIndex`) ÷ K). Samples: `CpuEventFireworks`,
+  `CpuEventRainSplash`. CPU sources only for now.
 - Texture colour per point (#102): inside a Point Attributes graph,
   **Point Texture** (`PointSetTexture`; a Procedural Texture wired into its
   `proceduralTexture` pin, or an engine texture identity in `texture`, not

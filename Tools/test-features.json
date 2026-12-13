@@ -2003,6 +2003,36 @@
       }
     },
     {
+      "id": "event-points",
+      "title": "Event Points",
+      "group": "geometry",
+      "summary": "One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set, Spawn Index, Point Set Count 'Events so far' for K particles per event, the 4096-a-frame cap.",
+      "paths": [
+        "Assets/Nodes/PointSetEvents.json",
+        "Assets/Nodes/CpuParticleEmitEvent.json",
+        "Assets/Nodes/CpuParticleSpawnIndex.json",
+        "Services/Samples/ParticleSamples.EventPoints.cs",
+        "Assets/Samples/CpuEventFireworks.lfxproj",
+        "Assets/Samples/CpuEventRainSplash.lfxproj",
+        "Tests/PointSetCompilationTests.EventPoints.cs",
+        "docs/design/event-points.md"
+      ],
+      "dependsOn": [
+        "point-sets",
+        "cpu-particles"
+      ],
+      "tests": {
+        "dotnet": [
+          "--event-points"
+        ]
+      },
+      "smoke": {
+        "dotnet": [
+          "--event-points"
+        ]
+      }
+    },
+    {
       "id": "splines-curves",
       "title": "Splines and Curves",
       "group": "geometry",

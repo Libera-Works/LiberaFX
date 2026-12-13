@@ -146,6 +146,25 @@ The shorter routes have their own samples:
 * `CpuPointSetField.lfxproj`: Attribute → Field. Sparks glow while they cross a sphere's shell.
 * `CpuPointSetTopology.lfxproj`: Attribute → Topology. A sphere's points joined to their neighbours; sparks born along the lines.
 * `CpuParticlePoints.lfxproj`: **Particle Points**. One system's live particles become a Point Set for another.
+* `CpuEventFireworks.lfxproj`, `CpuEventRainSplash.lfxproj`: **Event Points**. Particles that die or emit an event start other particles ([Events as points](#event-points)).
+
+## Events as points: deaths and Emit Event {#event-points}
+
+**Event Points** (Attribute Graph) is like Particle Points, but it holds only the particles of a CPU system that **had an event in the last frame**. Use it to start a burst where a rocket dies or a splash where a drop hits the ground.
+
+* **Events**: **Deaths** (Life ran out, or the graph set Life to 0) or **Emit Event** (the **Emit Event** node in the system's Spawn or Update graph records the particle as it is at that moment), or both.
+* Each event is one point with the same attributes as Particle Points (Position, Normal = direction of travel, Color, UV0, UV1), taken at the moment of the event.
+* Readers see the events of the **previous frame**, in the order they happened (deterministic). At most 4096 events per system per frame (`event-points-per-frame` in [Limits and costs](limits-and-costs.md)); later ones are dropped and counted.
+* The source must be a CPU particle system of the same scope. GPU particles cannot be an Event Points source yet.
+
+**K particles per event.** In the reader's **Emission** card, set a **Point Set Count** to Count **Events so far (Event Points)**, multiply it by K and add it into the Requested total. The count only grows, so every event spawns K particles one frame later. In **Spawn**, a **Point Set Sample** with Pick **Vertex** and Index = Floor(**Spawn Index** ÷ K) starts each group of K at its own event. **Spawn Index** is the particle's place among the particles spawned in this step. Read Point Attributes then gives the event's Position, direction and Color.
+
+Samples:
+
+* `CpuEventFireworks.lfxproj`: each rocket that dies becomes 40 sparks where it died (Deaths).
+* `CpuEventRainSplash.lfxproj`: in Update, a drop below the ground goes through Compare → **Emit Event** → Set Life 0, and each hit becomes 6 splash droplets.
+
+An Event Points set works everywhere a Point Set does: GPU particles can sample it, tags on its Point Set Output publish it into the World Field, and a topology can be built from it.
 
 ## GPU particles as a source {#gpu-particles-as-a-source}
 

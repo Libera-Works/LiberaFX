@@ -146,6 +146,25 @@ Point Attributes のグラフの中では、**Point Set Point** で点の **Posi
 * `CpuPointSetField.lfxproj`：Attribute → Field。火花が球の殻を通る間だけ光ります。
 * `CpuPointSetTopology.lfxproj`：Attribute → Topology。球の点を近い点とつなぎ、その線に沿って火花が生まれます。
 * `CpuParticlePoints.lfxproj`：**パーティクルの点**（Particle Points）。あるシステムの生きているパーティクルを、別のシステムの Point Set にします。
+* `CpuEventFireworks.lfxproj`、`CpuEventRainSplash.lfxproj`：**イベントの点**（Event Points）。消えたりイベントを発行したりしたパーティクルから、別のパーティクルを出します（[イベントを点にする](#event-points)）。
+
+## イベントを点にする：死亡とイベントの発行 {#event-points}
+
+**イベントの点**（Event Points、Attribute Graph）はパーティクルの点に似ていますが、CPU システムのうち **直前のフレームでイベントが起きたパーティクル** だけを持ちます。ロケットが消えた場所から花火を開かせる、雨粒が地面に当たった場所でしぶきを出す、といった使い方をします。
+
+* **イベント**：**死亡**（Life が尽きた、またはグラフが Life を 0 にした）、**イベントを発行**（システムの Spawn または Update グラフの **イベントを発行** ノードが、その時点のパーティクルを記録）、またはその両方です。
+* 各イベントは 1 つの点になり、属性はパーティクルの点と同じ（Position、Normal = 進む向き、Color、UV0、UV1）で、値はイベントの瞬間のものです。
+* 読み手には **1 フレーム前** のイベントが、起きた順（決定的）に見えます。1 システムにつき 1 フレーム最大 4096 件です（[上限とコスト](limits-and-costs.md) の `event-points-per-frame`）。それを超えた分は捨てて数えます。
+* 元は同じスコープの CPU パーティクルシステムです。GPU パーティクルはまだイベントの点の元にできません。
+
+**1 イベントにつき K 個。** 読む側の **Emission** カードで **Point Set Count** の Count を **これまでのイベント数（Event Points）** にし、K を掛けて Requested total に足します。この数は増えるだけなので、イベント 1 つにつき 1 フレーム後に K 個生まれます。**Spawn** では **Point Set Sample**（Pick を **Vertex**、Index = Floor(**生成インデックス** ÷ K)）で、K 個ずつをそれぞれのイベントから始めます。**生成インデックス** は、このステップで生まれたパーティクルの中での順番です。Read Point Attributes でイベントの Position、向き、Color が読めます。
+
+サンプル：
+
+* `CpuEventFireworks.lfxproj`：消えたロケット 1 つが、その場所で 40 個の火花になります（死亡）。
+* `CpuEventRainSplash.lfxproj`：Update で地面より下に来た雨粒が Compare → **イベントを発行** → Life を 0 に設定 を通り、当たり 1 回が 6 個のしぶきになります。
+
+イベントの点は、ほかの Point Set と同じように使えます。GPU パーティクルからサンプルでき、Point Set Output のタグで World Field に出せ、トポロジーの元にもできます。
 
 ## GPU パーティクルを元にする {#gpu-particles-as-a-source}
 
