@@ -2050,7 +2050,7 @@
       "group": "particles",
       "summary": "Collide Plane / Sphere / Box CPU nodes and the GPU Collide Shape (lowered to existing math): push-out, bounce, friction, inside containers, Hit for Emit Event (#167).",
       "paths": [
-        "Runtime/Core/Collision/LbCollideNodes.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCollideNodes.cpp", "Runtime/Core/Collision/LbCollideNodes.cpp",
         "Runtime/Core/Collision/LbCollideNodes.h",
         "Runtime/tests/CollideNodeTests.cpp",
         "Gpu/LiberaGpu.Core/GpuCollideLowering.cs",
@@ -2487,7 +2487,7 @@
       "group": "render",
       "summary": "CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topologies: width profiles, frames, UVs and the engine ribbon renderers.",
       "paths": [
-        "Runtime/Core/LbDrawDescriptionRibbon.cpp",
+        "Runtime/Core/LbRibbonTrail.h", "Runtime/Core/LbDrawDescriptionRibbon.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealDrawDescriptionRibbon.cpp",
         "Runtime/RIBBON-PROFILE-PREPARATION.txt",
         "Models/Graph/CpuRibbonWidthProfile.cs",
@@ -2712,7 +2712,7 @@
       "group": "render",
       "summary": "Procedural models, textures and materials: graph lowering, native pixel/model evaluation, caches and per-engine resources.",
       "paths": [
-        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_*",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxSoftParticles.cs", "Runtime/Integrations/Unity/Runtime/Resources/LiberaSceneView.hlsl", "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_Procedural_*",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaProceduralVerification.cs.meta",
         "Models/Graph/ProceduralResourceSchema.cs",
         "Services/Compilation/ProceduralDefinitionWriter.cs",
