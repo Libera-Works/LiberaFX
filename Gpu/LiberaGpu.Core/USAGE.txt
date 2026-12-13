@@ -213,9 +213,10 @@ Original deterministic 3D noise (no external/proprietary implementation):
   Turbulence is normalized weighted ABSOLUTE gradient noise, output [0,1].
   CurlNoise computes analytic curl of three independently seeded FBM scalar
     potentials. It is NOT normalized random vectors or a finite-difference hack.
-    Constant-per-parameters scale weightSum/(16*frequencyWeightSum) preserves
-    divergence-free behavior in the finite interior. Components lie [-1,1];
-    vector magnitude is NOT normalized to1 (conservative bound sqrt(3)).
+    Constant-per-parameters scale 0.4*weightSum/sqrt(sum((amplitude*frequency)^2))
+    preserves divergence-free behavior in the finite interior. The RMS vector
+    magnitude is about 0.5 for every octave count and gain; components rarely
+    exceed 1.2 (not clamped). Vector magnitude is NOT normalized to 1.
     The divergence-free guarantee holds for fixed spatial seed/octaves/gain;
     varying those parameters with position is not the curl of one fixed field.
   Domain: every coordinate finite, |coordinate| <= 1048576 for base noise.

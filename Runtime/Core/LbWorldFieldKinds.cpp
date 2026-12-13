@@ -125,8 +125,8 @@ void sampleProcedural(const Binding &binding, const double p[3], Sample &result,
         const auto octaves = static_cast<std::int32_t>(binding.octaves);
         const auto curl = noise::curl(q, binding.seed, octaves, 0.5f);
         const auto scalar = noise::fbm(q, noise::hash(binding.seed ^ 0x5bd1e995u), octaves, 0.5f);
-        // Curl noise is scaled conservatively (|curl| rarely reaches 0.25); 8 makes Strength about the push.
-        for (auto k = 0; k < 3; ++k) force[k] = static_cast<double>(curl[k]) * 8.0 * strength;
+        // Curl noise has an RMS magnitude near 0.5, so Strength is about twice the typical push.
+        for (auto k = 0; k < 3; ++k) force[k] = static_cast<double>(curl[k]) * strength;
         const auto length = std::sqrt(force[0] * force[0] + force[1] * force[1] + force[2] * force[2]);
         for (auto k = 0; k < 3; ++k) direction[k] = length > 0 ? force[k] / length : 0.0;
         result.influence = (static_cast<double>(scalar) + 1.0) * 0.5;

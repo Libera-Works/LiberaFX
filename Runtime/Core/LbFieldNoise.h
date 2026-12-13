@@ -115,11 +115,12 @@ inline Float3 curl(const Float3 &p, std::uint32_t seed, std::int32_t octaves, fl
     for (auto octave = 0; octave < octaves; ++octave)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0f;
     }
-    const auto scale = weight / (16.0f * frequencyWeight);
+    // RMS near 0.5 for every octave count and gain (see GpuSupport.lsl LiberaGpuCurlNoise).
+    const auto scale = 0.4f * weight / std::sqrt(frequencyWeight);
     // dx.yzw = gradient: [1]=x, [2]=y, [3]=z.
     return {(dz[2] - dy[3]) * scale, (dx[3] - dz[1]) * scale, (dy[1] - dx[2]) * scale};
 }

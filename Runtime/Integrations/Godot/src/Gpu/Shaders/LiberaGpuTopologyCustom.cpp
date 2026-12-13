@@ -359,13 +359,14 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    // Gradient components are bounded by 4.75; using 8 gives conservative roundoff margin.
-    // This parameter-only scale (not a position-dependent vector normalization) preserves div(curl)=0.
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 
@@ -474,11 +475,11 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+)LFX"
+R"LFX(            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
-)LFX"
-R"LFX(            else if (op == 4u) r = x - y;
+            else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = min(max(x, y), z);
@@ -766,10 +767,10 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     float width = p.sizeRotation.x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
     vec4 color = vec4(_Outputs[row + rowLayout.z], _Outputs[row + rowLayout.z + 1u],
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
-    if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
-    _Points[index * 3u]=vec4(p.positionAge.xyz, width);
 )LFX"
-R"LFX(    _Points[index * 3u + 1u]=color * pc.Tint;
+R"LFX(    if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
+    _Points[index * 3u]=vec4(p.positionAge.xyz, width);
+    _Points[index * 3u + 1u]=color * pc.Tint;
     _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
 }
 
@@ -1163,13 +1164,14 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    // Gradient components are bounded by 4.75; using 8 gives conservative roundoff margin.
-    // This parameter-only scale (not a position-dependent vector normalization) preserves div(curl)=0.
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 
@@ -1278,11 +1280,11 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+)LFX"
+R"LFX(            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
-)LFX"
-R"LFX(            else if (op == 4u) r = x - y;
+            else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = min(max(x, y), z);
@@ -1570,10 +1572,10 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     float width = p.sizeRotation.x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
     vec4 color = vec4(_Outputs[row + rowLayout.z], _Outputs[row + rowLayout.z + 1u],
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
-    if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
-    _Points[index * 3u]=vec4(p.positionAge.xyz, width);
 )LFX"
-R"LFX(    _Points[index * 3u + 1u]=color * pc.Tint;
+R"LFX(    if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
+    _Points[index * 3u]=vec4(p.positionAge.xyz, width);
+    _Points[index * 3u + 1u]=color * pc.Tint;
     _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
 }
 
@@ -1967,13 +1969,14 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    // Gradient components are bounded by 4.75; using 8 gives conservative roundoff margin.
-    // This parameter-only scale (not a position-dependent vector normalization) preserves div(curl)=0.
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 
@@ -2082,11 +2085,11 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+)LFX"
+R"LFX(            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
-)LFX"
-R"LFX(            else if (op == 4u) r = x - y;
+            else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
             else if (op == 6u) r = LiberaGpuDiv(x, y);
             else if (op == 9u) r = min(max(x, y), z);
@@ -2374,10 +2377,10 @@ void LiberaCustomStore(uint index, uint slot, float u, float along, uint first)
     float width = p.sizeRotation.x * (LiberaGpuIsFinite(scale) && scale >= 0.0 ? scale : 0.0) * pc.WidthScale;
     vec4 color = vec4(_Outputs[row + rowLayout.z], _Outputs[row + rowLayout.z + 1u],
         _Outputs[row + rowLayout.z + 2u], _Outputs[row + rowLayout.z + 3u]);
-    if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
-    _Points[index * 3u]=vec4(p.positionAge.xyz, width);
 )LFX"
-R"LFX(    _Points[index * 3u + 1u]=color * pc.Tint;
+R"LFX(    if (!LiberaGpuIsFinite(color)) color = vec4(1.0, 1.0, 1.0, 1.0);
+    _Points[index * 3u]=vec4(p.positionAge.xyz, width);
+    _Points[index * 3u + 1u]=color * pc.Tint;
     _Points[index * 3u + 2u]=vec4(u, 0.0, asfloat(first), asfloat(first + 1u));
 }
 

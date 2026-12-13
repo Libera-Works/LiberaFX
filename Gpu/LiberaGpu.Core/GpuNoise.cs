@@ -81,7 +81,7 @@ public static class GpuNoise
         var dz = FbmDerivative3D(p, Hash(seed ^ 0xb8d4c729), octaves, gain).Derivative;
         float weight = 0, frequencyWeight = 0, amplitude = 1, frequency = 1;
         for (int octave = 0; octave < MaximumOctaves; octave++)
-            if (octave < octaves) { weight += amplitude; frequencyWeight += amplitude * frequency; amplitude *= gain; frequency *= 2; }
-        return new Vector3(dz.Y - dy.Z, dx.Z - dz.X, dy.X - dx.Y) * (weight / (16 * frequencyWeight));
+            if (octave < octaves) { weight += amplitude; frequencyWeight += amplitude * frequency * amplitude * frequency; amplitude *= gain; frequency *= 2; }
+        return new Vector3(dz.Y - dy.Z, dx.Z - dz.X, dy.X - dx.Y) * (0.4f * weight / MathF.Sqrt(frequencyWeight));
     }
 }

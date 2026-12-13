@@ -291,13 +291,14 @@ float3 LiberaGpuCurlNoise(float3 p, uint seed, int octaves, float gain)
     [loop] for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    // Gradient components are bounded by 4.75; using 8 gives conservative roundoff margin.
-    // This parameter-only scale (not a position-dependent vector normalization) preserves div(curl)=0.
-    return float3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return float3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 

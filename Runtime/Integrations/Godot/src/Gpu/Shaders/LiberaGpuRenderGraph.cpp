@@ -349,13 +349,14 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    // Gradient components are bounded by 4.75; using 8 gives conservative roundoff margin.
-    // This parameter-only scale (not a position-dependent vector normalization) preserves div(curl)=0.
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 
@@ -470,14 +471,14 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
             else if (op == 6u) r = LiberaGpuDiv(x, y);
-            else if (op == 9u) r = min(max(x, y), z);
+)LFX"
+R"LFX(            else if (op == 9u) r = min(max(x, y), z);
             else if (op == 10u) r = min(x, y);
             else r = max(x, y);
             result = asuint(r);
         }
     }
-)LFX"
-R"LFX(    else if (op == 7u) result = asuint(sin(asfloat(a)));
+    else if (op == 7u) result = asuint(sin(asfloat(a)));
     else if (op == 8u) result = asuint(cos(asfloat(a)));
     else if (op == 12u || op == 13u)
     {

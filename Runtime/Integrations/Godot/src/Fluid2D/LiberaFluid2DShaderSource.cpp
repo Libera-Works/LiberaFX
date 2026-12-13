@@ -225,11 +225,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -269,9 +269,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -537,9 +537,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -693,7 +693,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -777,9 +777,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -1063,9 +1063,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -1314,9 +1314,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -1771,11 +1771,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -1815,9 +1815,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -2083,9 +2083,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -2239,7 +2239,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -2323,9 +2323,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -2609,9 +2609,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -2860,9 +2860,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -3317,11 +3317,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -3361,9 +3361,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -3629,9 +3629,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -3785,7 +3785,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -3869,9 +3869,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -4155,9 +4155,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -4406,9 +4406,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -4863,11 +4863,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -4907,9 +4907,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -5175,9 +5175,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -5331,7 +5331,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -5415,9 +5415,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -5701,9 +5701,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -5952,9 +5952,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -6409,11 +6409,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -6453,9 +6453,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -6721,9 +6721,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -6877,7 +6877,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -6961,9 +6961,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -7247,9 +7247,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -7498,9 +7498,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -7955,11 +7955,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -7999,9 +7999,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -8267,9 +8267,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -8423,7 +8423,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -8507,9 +8507,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -8793,9 +8793,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -9044,9 +9044,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -9501,11 +9501,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -9545,9 +9545,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -9813,9 +9813,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -9969,7 +9969,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -10053,9 +10053,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -10339,9 +10339,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -10590,9 +10590,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -11047,11 +11047,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -11091,9 +11091,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -11359,9 +11359,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -11515,7 +11515,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -11599,9 +11599,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -11885,9 +11885,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -12136,9 +12136,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -12593,11 +12593,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -12637,9 +12637,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -12905,9 +12905,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -13061,7 +13061,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -13145,9 +13145,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -13431,9 +13431,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -13682,9 +13682,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -14139,11 +14139,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -14183,9 +14183,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -14451,9 +14451,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -14607,7 +14607,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -14691,9 +14691,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -14977,9 +14977,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -15228,9 +15228,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -15685,11 +15685,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -15729,9 +15729,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -15997,9 +15997,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -16153,7 +16153,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -16237,9 +16237,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -16523,9 +16523,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -16774,9 +16774,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -17231,11 +17231,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -17275,9 +17275,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -17543,9 +17543,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -17699,7 +17699,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -17783,9 +17783,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -18069,9 +18069,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -18320,9 +18320,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -18777,11 +18777,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -18821,9 +18821,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -19089,9 +19089,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -19245,7 +19245,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -19329,9 +19329,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -19615,9 +19615,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -19866,9 +19866,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));
@@ -20323,11 +20323,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -20367,9 +20367,9 @@ vec4 LiberaWorldFieldFluid(uint header, vec3 p)
         int(LiberaWorldFieldWord(header + 14u)));
     uint cells = LiberaWorldFieldWord(header + 15u);
     vec4 h = vec4(p, 1.0);
-    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
 )LFX"
-R"LFX(    vec3 size = vec3(dims);
+R"LFX(    vec3 g = vec3(dot(r0, h), dot(r1, h), dot(r2, h));
+    vec3 size = vec3(dims);
     vec4 sum = vec4(0.0, 0.0, 0.0, 0.0);
     if (!(g.x >= 0.0 && g.y >= 0.0 && g.z >= 0.0 && g.x <= size.x && g.y <= size.y && g.z <= size.z)) return vec4(0.0, 0.0, 0.0, -1.0);
     vec3 u = clamp(g - 0.5, vec3(0.0, 0.0, 0.0), size - 1.0);
@@ -20635,9 +20635,9 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
             uint a = data + i * 24u;
             vec3 at = LiberaWorldFieldFloat3(a);
             float reach = LiberaWorldFieldFloat(a + 3u);
-            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
 )LFX"
-R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
+R"LFX(            vec3 axis0 = LiberaWorldFieldFloat3(a + 4u);
+            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 axis1 = LiberaWorldFieldFloat3(a + 8u);
             float coreShape = LiberaWorldFieldFloat(a + 11u);
             vec3 axis2 = LiberaWorldFieldFloat3(a + 12u);
@@ -20791,7 +20791,7 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -20875,9 +20875,9 @@ R"LFX(            float strength = LiberaWorldFieldFloat(a + 7u);
         worldNearest = p - normal * signedDistance;
         uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
-        if (mode == 0u) push = normal;
 )LFX"
-R"LFX(        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
+R"LFX(        if (mode == 0u) push = normal;
+        else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
         else if (mode == 2u)
         {
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
@@ -21161,9 +21161,9 @@ vec4 LiberaFluidWaterOutflow(ivec2 cell)
 float LiberaFluidWaterNetFlux(ivec2 cell)
 {
     vec4 outgoing = LiberaFluidWaterOutflow(cell);
-    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
 )LFX"
-R"LFX(    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
+R"LFX(    float volume = max(LiberaFluidLoad0(cell).w, 0.0);
+    float net = -volume * (outgoing.x + outgoing.y + outgoing.z + outgoing.w);
     ivec2 left = cell + ivec2(-1, 0), right = cell + ivec2(1, 0);
     ivec2 down = cell + ivec2(0, -1), up = cell + ivec2(0, 1);
     if (LiberaFluidInside(left)) net += LiberaFluidWaterOutflow(left).y * max(LiberaFluidLoad0(left).w, 0.0);
@@ -21412,9 +21412,9 @@ void AdvectDyeMain(uvec3 id)
     if (id.x >= uint(pc.Grid.x) || id.y >= uint(pc.Grid.y)) return;
     ivec2 cell = ivec2(id.xy);
     uint index = LiberaFluidIndex(cell);
-    vec2 velocity = LiberaFluidLoad1(cell).xy;
 )LFX"
-R"LFX(    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
+R"LFX(    vec2 velocity = LiberaFluidLoad1(cell).xy;
+    vec2 previous = vec2(cell) - pc.Grid.z * velocity / LiberaFluidCellSize();
     vec4 nextDye;
     float injection = pc.Source.w * LiberaFluidSourceWeight(cell) * pc.Grid.z;
     vec4 sampledDye = max(LiberaFluidSample0(previous), vec4(0, 0, 0, 0));

@@ -190,11 +190,11 @@ float3 LiberaWorldFieldCurl(float3 p, uint seed, int octaves, float gain)
     [loop] for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return float3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return float3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -656,7 +656,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, float3 p)
             float3 q = r * cell + float3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;

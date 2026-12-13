@@ -372,13 +372,14 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    // Gradient components are bounded by 4.75; using 8 gives conservative roundoff margin.
-    // This parameter-only scale (not a position-dependent vector normalization) preserves div(curl)=0.
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 
@@ -461,14 +462,14 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
     }
     else if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u))
     {
-        if (type == 1u || type == 2u)
+)LFX"
+R"LFX(        if (type == 1u || type == 2u)
         {
             uint x = a.x;
             uint y = b.x;
             uint z = c.x;
             uint r = 0u;
-)LFX"
-R"LFX(            if (op == 3u) r = x + y;
+            if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
             else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
@@ -726,11 +727,11 @@ vec3 LiberaWorldFieldCurl(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 // Trilinear lookup of a lingering wind block (origin.xyz, cell, dims.xyz, 0, then xyz0 per cell) at a world position.
@@ -748,10 +749,10 @@ vec3 LiberaWorldFieldGrid(uint block, vec3 p)
         vec3 f = u - vec3(i0);
        for (uint corner = 0u; corner < 8u; ++corner)
         {
-            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
-            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
 )LFX"
-R"LFX(                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
+R"LFX(            ivec3 c = i0 + ivec3(int(corner & 1u), int((corner >> 1u) & 1u), int((corner >> 2u) & 1u));
+            vec3 w3 = vec3((corner & 1u) != 0u ? f.x : 1.0 - f.x, (corner & 2u) != 0u ? f.y : 1.0 - f.y,
+                (corner & 4u) != 0u ? f.z : 1.0 - f.z);
             if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= lingerDims.x || c.y >= lingerDims.y || c.z >= lingerDims.z) continue;
             uint cellIndex = uint((c.z * lingerDims.y + c.y) * lingerDims.x + c.x);
             sum += LiberaWorldFieldFloat3(block + 8u + cellIndex * 4u) * (w3.x * w3.y * w3.z);
@@ -1009,12 +1010,12 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p)
         }
         if (hit)
         {
-            float gap = sqrt(best);
+)LFX"
+R"LFX(            float gap = sqrt(best);
             inside = 1.0;
             distanceOut = gap;
             influence = saturate(1.0 - gap / radius);
-)LFX"
-R"LFX(            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
+            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 4u + 3u);
             carried = vec4(float(packedColor & 255u), float((packedColor >> 8u) & 255u), float((packedColor >> 16u) & 255u),
                 float(packedColor >> 24u)) / 255.0;
             uint capture = LiberaWorldFieldWord(d + 16u);
@@ -1194,7 +1195,7 @@ R"LFX(            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 
             vec3 q = r * cell + vec3(drift, drift, drift); // word 11 = frequency
             int octaves = int(dims.x);                          // word 12
             uint seed = dims.y;                                 // word 13
-            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * (8.0 * strength);
+            worldForce = LiberaWorldFieldCurl(q, seed, octaves, 0.5) * strength;
             worldDirection = LiberaWorldFieldNormalize(worldForce);
             influence = (LiberaWorldFieldFbm(q, LiberaWorldFieldHash(seed ^ 0x5bd1e995u), octaves, 0.5) + 1.0) * 0.5;
             inside = 1.0;
@@ -1258,10 +1259,10 @@ R"LFX(            uint packedColor = LiberaWorldFieldWord(data + nearestIndex * 
         float local = LiberaWorldFieldSdfLocal(shape, count, data, q);
         float step = shape == 1u ? 0.5 * LiberaWorldFieldFloat(data + 15u) : 1e-3;
         vec3 gradient = vec3(
-            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(step, 0.0, 0.0)) -
-                LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(step, 0.0, 0.0)),
 )LFX"
-R"LFX(            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(0.0, step, 0.0)) -
+R"LFX(            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(step, 0.0, 0.0)) -
+                LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(step, 0.0, 0.0)),
+            LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(0.0, step, 0.0)) -
                 LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(0.0, step, 0.0)),
             LiberaWorldFieldSdfLocal(shape, count, data, q + vec3(0.0, 0.0, step)) -
                 LiberaWorldFieldSdfLocal(shape, count, data, q - vec3(0.0, 0.0, step)));
@@ -1507,15 +1508,15 @@ vec4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float s
         for (uint step = 0u; step < 32u && low < high; ++step)
         {
             uint middle = (low + high) / 2u;
-            if (LiberaPointSetFloat(table + middle) > target) high = middle;
+)LFX"
+R"LFX(            if (LiberaPointSetFloat(table + middle) > target) high = middle;
             else low = middle + 1u;
         }
         picked = min(low, count - 1u);
     }
     float u = 0.0;
     float v = 0.0;
-)LFX"
-R"LFX(    // Lines (header word 11 bit 1, Topology Points): uniform along the segment (a, b, b).
+    // Lines (header word 11 bit 1, Topology Points): uniform along the segment (a, b, b).
     if (domain == 1u && (LiberaPointSetWord(header + 11u) & 1u) != 0u) u = r1;
     else if (domain == 1u)
     {
@@ -1758,11 +1759,11 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
         else
         {
             vec3 pa = LiberaPointSetCorner(block, header, 0u, a, 3u).xyz;
-            vec3 face = cross(LiberaPointSetCorner(block, header, 0u, b, 3u).xyz - pa,
+)LFX"
+R"LFX(            vec3 face = cross(LiberaPointSetCorner(block, header, 0u, b, 3u).xyz - pa,
                 LiberaPointSetCorner(block, header, 0u, c, 3u).xyz - pa);
             float faceLength = length(face);
-)LFX"
-R"LFX(            value.xyz = faceLength > 0.0 ? face / faceLength : vec3(0.0, 1.0, 0.0);
+            value.xyz = faceLength > 0.0 ? face / faceLength : vec3(0.0, 1.0, 0.0);
         }
         value.w = 0.0;
     }
@@ -2010,12 +2011,12 @@ uvec4 LiberaGpuFlowMap(uint type, uint aux, uint dIndex, uvec4 immediate, vec4 a
         axisV == 0u ? flow.y : (axisU == 0u ? flow.x : 0.0),
         axisV == 1u ? flow.y : (axisU == 1u ? flow.x : 0.0),
         axisV == 2u ? flow.y : (axisU == 2u ? flow.x : 0.0));
-    return asuint(vec4(flowVector, 0.0));
+)LFX"
+R"LFX(    return asuint(vec4(flowVector, 0.0));
 }
 
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
-)LFX"
-R"LFX(// rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
+// rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
 // (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth.
 struct LiberaSceneHit
 {
@@ -2234,11 +2235,11 @@ void LiberaGpuRunParticle(uint i, bool tracing)
 
 void SimulateMain(uvec3 id)
 {
-    uint capacity = pc.Capacity;
+)LFX"
+R"LFX(    uint capacity = pc.Capacity;
     bool tracing = pc.TraceCount != 0u;
     if (tracing && (id.x >= capacity || !LiberaGpuTraceAdmission(capacity))) return;
-)LFX"
-R"LFX(    LiberaGpuRunParticle(id.x, tracing);
+    LiberaGpuRunParticle(id.x, tracing);
     if (tracing) LiberaGpuTraceComplete(id.x, capacity);
 }
 void main()

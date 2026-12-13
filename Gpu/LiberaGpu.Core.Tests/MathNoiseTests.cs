@@ -219,13 +219,35 @@ internal static partial class Program
                         float turbulence = LiberaGpu.Core.GpuNoise.Turbulence(p, seed, octaves);
                         var curl = LiberaGpu.Core.GpuNoise.CurlNoise(p, seed, octaves);
                         Check(fbm is >= -1 and <= 1 && turbulence is >= 0 and <= 1, "Fractal output ranges");
-                        Check(MathF.Abs(curl.X) <= 1 && MathF.Abs(curl.Y) <= 1 && MathF.Abs(curl.Z) <= 1, "Curl component bound (not vector normalization)");
+                        Check(MathF.Abs(curl.X) <= 1.6f && MathF.Abs(curl.Y) <= 1.6f && MathF.Abs(curl.Z) <= 1.6f, "Curl component bound (not vector normalization)");
                     }
                 }
             Check(seedVaries && maxDerivativeError < 0.0015f, $"Seed variation and analytic derivatives {maxDerivativeError}");
             var left = LiberaGpu.Core.GpuNoise.GradientNoiseDerivative3D(new(-0.0001f, 0.23f, 0.47f), 3);
             var right = LiberaGpu.Core.GpuNoise.GradientNoiseDerivative3D(new(0.0001f, 0.23f, 0.47f), 3);
             Check(MathF.Abs(left.Value - right.Value) < 0.001f && Vector3.Distance(left.Derivative, right.Derivative) < 0.003f, "C1 lattice boundary");
+        });
+        Run("curl noise RMS magnitude is about 0.5 for every octave count and gain", () =>
+        {
+            // The scale 0.4 * sum(amplitude) / sqrt(sum((amplitude * frequency)^2)) keeps the speed the same whatever
+            // the octaves and gain, so Strength means the same push everywhere (#166).
+            var random = new Random(17);
+            var points = new Vector3[4000];
+            for (int i = 0; i < points.Length; i++)
+                points[i] = new((float)random.NextDouble() * 20 - 10, (float)random.NextDouble() * 20 - 10, (float)random.NextDouble() * 20 - 10);
+            foreach (float gain in new[] { 0.3f, 0.5f, 0.8f, 1f })
+                for (int octaves = 1; octaves <= 8; octaves++)
+                {
+                    double sum = 0, longest = 0;
+                    foreach (var p in points)
+                    {
+                        var length = LiberaGpu.Core.GpuNoise.CurlNoise(p, 17, octaves, gain).Length();
+                        sum += length * length;
+                        longest = Math.Max(longest, length);
+                    }
+                    var rms = Math.Sqrt(sum / points.Length);
+                    Check(rms is > 0.44 and < 0.54 && longest < 1.8, $"Curl RMS {rms:F3} max {longest:F3} (octaves {octaves}, gain {gain})");
+                }
         });
         Run("curl analytic field is divergence-free inside guarded domain", () =>
         {

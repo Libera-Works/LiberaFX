@@ -351,13 +351,14 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    // Gradient components are bounded by 4.75; using 8 gives conservative roundoff margin.
-    // This parameter-only scale (not a position-dependent vector normalization) preserves div(curl)=0.
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 
@@ -463,11 +464,11 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
         }
         else
         {
-            vec4 x = LiberaGpuFloatInput(a, first.z, type);
+)LFX"
+R"LFX(            vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -738,10 +739,10 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
     if (aux == 18u) return asuint(vec4(0.0, 1.0, 0.0, 0.0));
     if (aux == 19u) return asuint(vec4(0.0, 0.0, 1.0, 0.0));
     if (aux == 20u) return asuint(vec4(0.0, 0.0, 0.0, 1.0));
-    if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
-    if (aux == 23u) return asuint(pc.ViewProjection);
 )LFX"
-R"LFX(    if (aux == 24u) return asuint(vec4(tangent, 0.0));
+R"LFX(    if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+    if (aux == 23u) return asuint(pc.ViewProjection);
+    if (aux == 24u) return asuint(vec4(tangent, 0.0));
     return uvec4(0u, 0u, 0u, 0u);
 }
 
@@ -1211,13 +1212,14 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
     for (int octave = 0; octave < octaves; octave++)
     {
         weight += amplitude;
-        frequencyWeight += amplitude * frequency;
+        frequencyWeight += amplitude * frequency * amplitude * frequency;
         amplitude *= gain;
         frequency *= 2.0;
     }
-    // Gradient components are bounded by 4.75; using 8 gives conservative roundoff margin.
-    // This parameter-only scale (not a position-dependent vector normalization) preserves div(curl)=0.
-    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (weight / (16.0 * frequencyWeight));
+    // Octave gradients add incoherently, so the raw curl's RMS grows like sqrt(sum (amplitude*frequency)^2)/weight.
+    // Dividing by that keeps the RMS magnitude near 0.5 (components rarely beyond 1.2) for every octave count and
+    // gain. The scale depends only on the parameters, so div(curl) = 0 is preserved.
+    return vec3(dz.y - dy.z, dx.z - dz.x, dy.x - dx.y) * (0.4 * weight / sqrt(frequencyWeight));
 }
 
 
@@ -1323,11 +1325,11 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
         }
         else
         {
-            vec4 x = LiberaGpuFloatInput(a, first.z, type);
+)LFX"
+R"LFX(            vec4 x = LiberaGpuFloatInput(a, first.z, type);
             vec4 y = LiberaGpuFloatInput(b, first.w, type);
             vec4 z = vec4(0.0, 0.0, 0.0, 0.0);
-)LFX"
-R"LFX(            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
+            if (op == 9u) z = LiberaGpuFloatInput(c, second.x, type);
             vec4 r;
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
@@ -1598,10 +1600,10 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
     if (aux == 18u) return asuint(vec4(0.0, 1.0, 0.0, 0.0));
     if (aux == 19u) return asuint(vec4(0.0, 0.0, 1.0, 0.0));
     if (aux == 20u) return asuint(vec4(0.0, 0.0, 0.0, 1.0));
-    if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
-    if (aux == 23u) return asuint(pc.ViewProjection);
 )LFX"
-R"LFX(    if (aux == 24u) return asuint(vec4(tangent, 0.0));
+R"LFX(    if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+    if (aux == 23u) return asuint(pc.ViewProjection);
+    if (aux == 24u) return asuint(vec4(tangent, 0.0));
     return uvec4(0u, 0u, 0u, 0u);
 }
 

@@ -44,7 +44,7 @@
 ## 5. Procedural Field（完了 2026-12-09）
 
 - ノード `WorldFieldProcedural`、`mode`（パターン）: 0 **Noise**、1 **Gradient**、2 **Radial**。共通: Offset、Strength。
-- **Noise**: q = (p − Offset) × 周波数 + 流れる速さ × 時間 ×(1,1,1)。Force = カール ノイズ(q, seed, オクターブ, gain 0.5) × 8 × Strength（カール ノイズは控えめに縮めてあるので 8 倍で Strength がおよその押す強さ）、Influence = (FBM(q, hash(seed ^ 0x5bd1e995)) + 1) / 2。Inside = 1、Distance = 0。
+- **Noise**: q = (p − Offset) × 周波数 + 流れる速さ × 時間 ×(1,1,1)。Force = カール ノイズ(q, seed, オクターブ, gain 0.5) × Strength（カール ノイズの RMS の大きさは約 0.5 なので、Strength はおよそ典型的な押す強さの 2 倍）、Influence = (FBM(q, hash(seed ^ 0x5bd1e995)) + 1) / 2。Inside = 1、Distance = 0。
 - **Gradient**: t = clamp(dot(p − Offset, End) / |End|², 0, 1)。Influence = Along = t、Force = End の向き × Strength × t、Tangent = End の向き、最寄り点 = Offset + End × t、Inside = 生の t が 0〜1 のとき 1。
 - **Radial**: d = |p − Offset|、Influence = (1 − d / Radius)^Falloff（d < Radius）、Force = 外向き × Strength × Influence。
 - ノイズは GpuSupport.lsl の勾配ノイズ / FBM / カール ノイズと同じ式。Fluid のシェーダーは WorldField.lsl だけを import するので、WorldField.lsl に `LiberaWorldField` 接頭辞で複製した。CPU は `Runtime/Core/LbFieldNoise.h`（float で同じ計算）。
