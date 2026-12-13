@@ -250,6 +250,8 @@ Positions are world positions; colors are optional, one a point. The points have
 
 * **Engine Mesh** names a static mesh in the engine, bound like any other engine asset. When the effect plays, the engine sends the mesh. In the editor the Point Set viewer shows it while an engine is connected through the engine connection.
 * **Skeletal Mesh** names a skinned mesh and follows its pose and morph targets / blend shapes on the effect's object. Sampling by area and weights use the reference pose. For built games without CPU mesh access, see [SDK and runtime reference](engine-integration.md).
+* **Axes, units and placement:** each engine sends vertices, normals, tangents, bone poses and morph deltas in its own coordinate system (Unreal: Z-up centimetres left-handed; Unity: Y-up metres left-handed; Godot: Y-up metres right-handed), and LIBERA FX converts them into effect space (metres, X right, Y up, Z forward). Points stay in **mesh local space → effect space**: the world position, rotation and scale of an actor in the level are not baked into the Point Set (attach the effect to that actor, or wire an **Owner Matrix** node).
+* **Pivot and height weights:** mesh pivots vary by asset (base, centre, etc.). To emit from the top or tip of an asset regardless of pivot, use **Point Set Weight** with **Position** and **Y / G / V** (height in effect space after conversion) as a range fraction instead of relying on the pivot.
 
 ## Freeze a Point Set
 

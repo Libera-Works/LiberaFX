@@ -514,6 +514,7 @@ public:
 private:
     friend class SpawnableHostPool;
     friend class EffectWorld;
+    friend struct SpawnableHostTestAccess;
     bool reserveEffectWorldExecution() noexcept;
     void releaseEffectWorldExecution() noexcept;
     Result advanceForEffectWorld(double at, double delta);

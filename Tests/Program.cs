@@ -409,6 +409,7 @@ internal static class Program
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.PointSetViewerTests.Run();
+            LiberaFx.Tests.PointSetMeshBasisTests.Run();
             return;
         }
         if (args is ["--graph-layers"])

@@ -1789,7 +1789,9 @@
         "Tests/PointSetCompilationTests.Attributes.cs",
         "Tests/PointSetGpuTests.cs",
         "Tests/PointSetViewerTests.cs",
+        "Tests/PointSetMeshBasisTests.cs",
         "Runtime/tests/PointSetTests.cpp",
+        "Runtime/tests/PointSetBasisTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetGpuTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetEngineMeshTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetSkeletalMeshTests.cpp",
@@ -1849,7 +1851,7 @@
       "ui": ["--point-set-viewer"],
       "tests": {
         "dotnet": ["--point-set-gpu", "--point-set-viewer", "--point-set-morph", "--gpu-point-set-sources"],
-        "ctest": ["liberafx_point_set_tests", "liberafx_gpu_point_set_tests"],
+        "ctest": ["liberafx_point_set_tests", "liberafx_point_set_basis_tests", "liberafx_gpu_point_set_tests"],
         "unreal": ["Libera.Runtime.PointSetGpu", "Libera.Runtime.GpuPointSetSource", "Libera.Runtime.PointSetEngineMesh", "Libera.Runtime.PointSetSkeletalMesh", "Libera.Editor.EngineMeshPreview"],
         "godot": ["point_set_gpu_smoke", "gpu_point_set_source_smoke", "point_set_engine_mesh_smoke", "point_set_skeletal_mesh_smoke", "engine_mesh_preview_smoke"],
         "unity": [

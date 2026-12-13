@@ -156,3 +156,9 @@ These are not gaps. The engines do the same thing in their own way:
   Property there. See [Game I/O](game-io.md).
 * **Direct Draw meshes and textures in Godot** are bound with
   `set_mesh_binding` / `set_texture_binding`. See [Direct Draw](direct-draw.md).
+* **Engine mesh Point Sets** convert each engine's native axes and units
+  (Unreal Z-up cm left-handed, Unity Y-up m left-handed, Godot Y-up m
+  right-handed) into effect space (Y-up m), so positions, normals, tangents,
+  poses, morph deltas and **Point Set Weight** height behave identically across
+  all three engines; mesh pivot placement depends on the asset. See
+  [Point Sets](point-sets.md#use-engine-meshes).

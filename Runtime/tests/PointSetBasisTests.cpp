@@ -1,0 +1,204 @@
+#include "ProgramFixture.h"
+#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/LbPointSet.h"
+#include "liberafx/LbProceduralModel.h"
+#include "liberafx/LbSpawnableHost.h"
+#include "../Core/LbSpawnableHostInternal.h"
+#include "TestCheck.h"
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <vector>
+
+namespace liberafx {
+
+struct SpawnableHostTestAccess {
+    static auto mesh(const SpawnableHost& host, const char* identity) -> std::shared_ptr<const point_set::PointSet> {
+        for (const auto& entry : host.impl_->pointSetMeshes->sets) {
+            if (entry.first == identity) return entry.second;
+        }
+        return {};
+    }
+};
+
+namespace point_set_basis_tests_detail {
+
+auto near(double a, double b, double tol = 1e-4) -> bool {
+    return std::fabs(a - b) <= tol * std::max(1.0, std::fabs(a));
+}
+
+auto near3(const double* v, double x, double y, double z, double tol = 1e-4) -> bool {
+    return near(v[0], x, tol) && near(v[1], y, tol) && near(v[2], z, tol);
+}
+
+auto clocksPackage() -> SpawnablePackage {
+    auto package = SpawnablePackage{};
+    package.autoDestroyWhenIdle = false;
+    auto& bytes = package.parentBytecode;
+    bytes.resize(16 + 6 * 256);
+    std::memcpy(bytes.data(), "LFXB", 4);
+    bytes[4] = 5;
+    bytes[6] = 1;
+    bytes[8] = 6;
+    bytes[13] = 1;
+    for (auto index = 0u; index < 6; ++index) {
+        auto* op = bytes.data() + 16 + index * 256;
+        op[15] = static_cast<std::uint8_t>(index + 1);
+        op[16] = index == 0 ? 2 : 40;
+        op[17] = 1;
+        if (index == 0) {
+            std::memset(op + 24, 255, 8);
+            continue;
+        }
+        const auto type = std::array<std::uint8_t, 16>{0xc9, 0x82, 0xe1, 0xbe, 0x8f, 0x78, 0x4d, 0x28,
+            0x9a, 0x65, 0x4f, 0x4a, 0xa4, 0x52, 0x49, static_cast<std::uint8_t>(0xe5 + index)};
+        std::copy(type.begin(), type.end(), op + 24);
+        op[40] = 1;
+        for (auto input = 0u; input < 4; ++input) std::memset(op + 48 + input * 8, 255, 4);
+        std::memset(op + 208, 255, 16);
+    }
+    package.parentBytecode = runtime_test_fixture::promoteSimpleProgram(package.parentBytecode);
+    return package;
+}
+
+struct EngineTreeSpec {
+    CoordinateBasis basis;
+    std::array<float, 3> right1m;
+    std::array<float, 3> forward1m;
+    std::array<float, 3> up2m;
+    std::array<float, 3> upHalfM;
+    std::array<float, 3> upNormal;
+    std::array<float, 3> rightDir;
+    std::array<float, 3> upShift1m;
+};
+
+void verifyBasis(const EngineTreeSpec& spec) {
+    auto host = std::unique_ptr<SpawnableHost>{};
+    LIBERAFX_CHECK(SpawnableHost::create(clocksPackage(), {}, host) == Result::Ok);
+    LIBERAFX_CHECK(host->setCoordinateBasis(spec.basis) == Result::Ok);
+
+    auto vertices = std::vector<LiberaProceduralModelVertex>(4);
+    for (auto& v : vertices) {
+        std::copy(spec.upNormal.begin(), spec.upNormal.end(), v.normal);
+        std::copy(spec.rightDir.begin(), spec.rightDir.end(), v.tangent);
+        v.tangent[3] = 1.0f;
+        v.color[0] = v.color[1] = v.color[2] = v.color[3] = 1.0f;
+    }
+    std::copy(spec.right1m.begin(), spec.right1m.end(), vertices[1].position);
+    std::copy(spec.forward1m.begin(), spec.forward1m.end(), vertices[2].position);
+    std::copy(spec.up2m.begin(), spec.up2m.end(), vertices[3].position);
+    const std::uint32_t indices[] = {0, 1, 3, 0, 2, 3};
+
+    LIBERAFX_CHECK(host->setPointSetMesh("mesh:tree", vertices.data(), 4, indices, 6) == Result::Ok);
+    auto mesh = SpawnableHostTestAccess::mesh(*host, "mesh:tree");
+    LIBERAFX_CHECK(mesh != nullptr);
+
+    double p[4] = {};
+    LIBERAFX_CHECK(mesh->read({0, point_set::Domain::Point, 0, 0, 0}, 0, p) == Result::Ok && near3(p, 0, 0, 0));
+    LIBERAFX_CHECK(mesh->read({0, point_set::Domain::Point, 1, 0, 0}, 0, p) == Result::Ok && near3(p, 1, 0, 0));
+    LIBERAFX_CHECK(mesh->read({0, point_set::Domain::Point, 2, 0, 0}, 0, p) == Result::Ok && near3(p, 0, 0, 1));
+    LIBERAFX_CHECK(mesh->read({0, point_set::Domain::Point, 3, 0, 0}, 0, p) == Result::Ok && near3(p, 0, 2, 0));
+
+    // Normal and tangent on tip vertex (index 3) in effect space.
+    LIBERAFX_CHECK(mesh->read({0, point_set::Domain::Point, 3, 0, 0}, 1, p) == Result::Ok && near3(p, 0, 1, 0));
+    LIBERAFX_CHECK(mesh->read({0, point_set::Domain::Point, 3, 0, 0}, 2, p) == Result::Ok && near3(p, 1, 0, 0));
+
+    // Point Set Weight height (effect-space Y in [1.8, 2.1]): selects only the tip vertex (index 3).
+    {
+        auto weighted = point_set::PointSet{*mesh};
+        LIBERAFX_CHECK(weighted.weight(point_set::Weighting{0, 1, 1.8f, 2.1f}) == Result::Ok && weighted.weighted());
+        for (int i = 0; i < 64; ++i) {
+            auto location = point_set::Location{};
+            LIBERAFX_CHECK(weighted.sample(0, point_set::Domain::Point, -1, (i + 0.5) / 64.0, 0, 0, location) == Result::Ok);
+            LIBERAFX_CHECK(location.index == 3);
+            LIBERAFX_CHECK(weighted.read(location, 0, p) == Result::Ok && near3(p, 0, 2, 0));
+        }
+    }
+
+    // Morphs: lift tip vertex by +0.5 m effect Y and tilt normal toward +1 effect X.
+    {
+        std::vector<float> deltas(4 * 6, 0.0f);
+        deltas[3 * 6 + 0] = spec.upHalfM[0];
+        deltas[3 * 6 + 1] = spec.upHalfM[1];
+        deltas[3 * 6 + 2] = spec.upHalfM[2];
+        deltas[3 * 6 + 3] = spec.rightDir[0];
+        deltas[3 * 6 + 4] = spec.rightDir[1];
+        deltas[3 * 6 + 5] = spec.rightDir[2];
+        LIBERAFX_CHECK(host->setPointSetMeshMorphs("mesh:tree", deltas.data(), 4, 1) == Result::Ok);
+        const float full = 1.0f;
+        LIBERAFX_CHECK(host->setPointSetMeshMorphWeights("mesh:tree", &full, 1) == Result::Ok);
+        auto morphed = SpawnableHostTestAccess::mesh(*host, "mesh:tree");
+        LIBERAFX_CHECK(morphed != nullptr);
+        LIBERAFX_CHECK(morphed->read({0, point_set::Domain::Point, 3, 0, 0}, 0, p) == Result::Ok && near3(p, 0, 2.5, 0));
+        const double invSqrt2 = 1.0 / std::sqrt(2.0);
+        LIBERAFX_CHECK(morphed->read({0, point_set::Domain::Point, 3, 0, 0}, 1, p) == Result::Ok &&
+            near3(p, invSqrt2, invSqrt2, 0));
+        const float zero = 0.0f;
+        LIBERAFX_CHECK(host->setPointSetMeshMorphWeights("mesh:tree", &zero, 1) == Result::Ok);
+    }
+
+    // Skeletal pose: bone 0 translates +1 m along host UP.
+    {
+        const std::uint16_t bones[16] = {};
+        float weights[16] = {};
+        for (int v = 0; v < 4; ++v) weights[v * 4 + 0] = 1.0f;
+        LIBERAFX_CHECK(host->setPointSetMeshSkin("mesh:tree", bones, weights, 4, 1, nullptr, 0) == Result::Ok);
+        const float pose[12] = {
+            1, 0, 0, spec.upShift1m[0],
+            0, 1, 0, spec.upShift1m[1],
+            0, 0, 1, spec.upShift1m[2]
+        };
+        LIBERAFX_CHECK(host->setPointSetMeshPose("mesh:tree", pose, 1) == Result::Ok);
+        auto posed = SpawnableHostTestAccess::mesh(*host, "mesh:tree");
+        LIBERAFX_CHECK(posed != nullptr);
+        LIBERAFX_CHECK(posed->read({0, point_set::Domain::Point, 3, 0, 0}, 0, p) == Result::Ok && near3(p, 0, 3, 0));
+    }
+}
+
+} // namespace point_set_basis_tests_detail
+} // namespace liberafx
+
+int main() {
+    using namespace liberafx;
+    using namespace liberafx::point_set_basis_tests_detail;
+
+    // Unreal: Z-up, cm, left-handed -> axes {2, 3, 1}, 100 cm/m (+X_eff=+Y_ue, +Y_eff=+Z_ue, +Z_eff=+X_ue)
+    verifyBasis(EngineTreeSpec{
+        CoordinateBasis::unreal(),
+        {0, 100, 0},
+        {100, 0, 0},
+        {0, 0, 200},
+        {0, 0, 50},
+        {0, 0, 1},
+        {0, 1, 0},
+        {0, 0, 100}
+    });
+
+    // Unity: Y-up, m, left-handed -> axes {1, 2, 3}, 1 m/m
+    verifyBasis(EngineTreeSpec{
+        CoordinateBasis::unity(),
+        {1, 0, 0},
+        {0, 0, 1},
+        {0, 2, 0},
+        {0, 0.5f, 0},
+        {0, 1, 0},
+        {1, 0, 0},
+        {0, 1, 0}
+    });
+
+    // Godot: Y-up, m, right-handed -> axes {1, 2, -3}, 1 m/m (+Z_eff=-Z_gd)
+    verifyBasis(EngineTreeSpec{
+        CoordinateBasis::godot(),
+        {1, 0, 0},
+        {0, 0, -1},
+        {0, 2, 0},
+        {0, 0.5f, 0},
+        {0, 1, 0},
+        {1, 0, 0},
+        {0, 1, 0}
+    });
+
+    return 0;
+}
