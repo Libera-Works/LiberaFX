@@ -58,6 +58,7 @@
   "Topology.TailWidth": "尾の幅",
   "Topology.TailAlpha": "尾の不透明度",
   "Topology.MinDistance": "点の間隔",
+  "Topology.MaxLength": "長さ（距離。0 で無効）",
   "Topology.Smoothing": "なめらかさ",
   "Field.Memory": "入ったものを覚える",
   "Field.Center": "中心（Offset）",

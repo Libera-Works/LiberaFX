@@ -23,6 +23,11 @@
       "value": 3,
       "name": "ThreeSliceRatio",
       "displayNameKey": "Ribbon.UvMode.ThreeSliceRatio"
+    },
+    {
+      "value": 4,
+      "name": "TileWorld",
+      "displayNameKey": "Ribbon.UvMode.TileWorld"
     }
   ]
 }

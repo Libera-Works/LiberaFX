@@ -183,6 +183,7 @@ public static class GpuPointSetSources
             Falloff = route.Falloff, Aggregate = route.Aggregate,
             Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength,
+            MaxLength = route.MaxLength,
             Custom = route.GpuProgram,
             PublishOnly = true
         };

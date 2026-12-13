@@ -17,6 +17,7 @@
   "parameters": [
     { "id": "points", "name": "Points per trail", "displayNameKey": "Topology.TrailPoints", "type": "int", "defaultValue": 32 },
     { "id": "maxAge", "name": "Length (seconds)", "displayNameKey": "Topology.TrailAge", "type": "float", "defaultValue": 0.5 },
+    { "id": "maxLength", "name": "Length (distance, 0 off)", "displayNameKey": "Topology.MaxLength", "type": "float", "defaultValue": 0 },
     { "id": "tailWidth", "name": "Width at the tail", "displayNameKey": "Topology.TailWidth", "type": "float", "defaultValue": 0 },
     { "id": "tailAlpha", "name": "Opacity at the tail", "displayNameKey": "Topology.TailAlpha", "type": "float", "defaultValue": 0 },
     { "id": "minDistance", "name": "Point spacing", "displayNameKey": "Topology.MinDistance", "type": "float", "defaultValue": 0, "advanced": true },

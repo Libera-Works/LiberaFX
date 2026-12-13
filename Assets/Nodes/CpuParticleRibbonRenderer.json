@@ -211,7 +211,10 @@
       "defaultValue": 1,
       "enabledWhen": {
         "parameter": "uvMode",
-        "equals": 1
+        "equals": [
+          1,
+          4
+        ]
       }
     },
     {

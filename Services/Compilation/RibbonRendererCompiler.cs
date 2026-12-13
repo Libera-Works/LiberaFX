@@ -29,13 +29,13 @@ public static class RibbonRendererCompiler
 
     /// <summary>
     /// #89: a Ribbon renderer's U mapping (LiberaRibbonOptions, LbRibbonUv.h). Mode 0 Stretch, 1 Tile,
-    /// 2 3-Slice (Length), 3 3-Slice (Ratio). Only the active mode's values are checked; the others
+    /// 2 3-Slice (Length), 3 3-Slice (Ratio), 4 Tile (World) (#149: U pinned where the trail laid it down). Only the active mode's values are checked; the others
     /// are written as neutral values (repeat length 1, the rest 0) so a hidden stale value never fails.
     /// </summary>
     public sealed record UvSettings(int Mode, double RepeatLength, double HeadLength, double TailLength,
         double HeadRatio, double TailRatio, double HeadU, double TailU)
     {
-        public static IReadOnlyList<string> Names { get; } = ["stretch", "tile", "threeSliceLength", "threeSliceRatio"];
+        public static IReadOnlyList<string> Names { get; } = ["stretch", "tile", "threeSliceLength", "threeSliceRatio", "tileWorld"];
         public string Name => Names[Mode];
 
         /// <summary>
@@ -44,7 +44,7 @@ public static class RibbonRendererCompiler
         /// </summary>
         public double[] GpuParams => Mode switch
         {
-            1 => [RepeatLength, 0, 0, 0],
+            1 or 4 => [RepeatLength, 0, 0, 0],
             2 => [HeadLength, TailLength, HeadU, TailU],
             3 => [HeadRatio, TailRatio, HeadU, TailU],
             _ => [0, 0, 0, 0]
@@ -54,20 +54,18 @@ public static class RibbonRendererCompiler
     private static UvSettings ReadUv(GraphNodeSnapshot node, GraphNodeDefinition definition)
     {
         var mode = Parameter(node, "uvMode", definition).GetInt32();
-        if (mode is < 0 or > 3)
+        if (mode is < 0 or > 4)
         {
             throw new InvalidDataException($"Ribbon renderer '{node.Name}' has an unknown UV mode {mode}.");
         }
-        double Read(string id, int active, double neutral) =>
-            mode == active || (active == 4 && mode >= 2) ? Number(Parameter(node, id, definition), id) : neutral;
-        var repeatLength = Read("repeatLength", 1, 1);
-        var headLength = Read("headLength", 2, 0);
-        var tailLength = Read("tailLength", 2, 0);
-        var headRatio = Read("headRatio", 3, 0);
-        var tailRatio = Read("tailRatio", 3, 0);
-        // 4: both 3-Slice modes.
-        var headU = Read("headU", 4, 0);
-        var tailU = Read("tailU", 4, 0);
+        double Read(string id, bool active, double neutral) => active ? Number(Parameter(node, id, definition), id) : neutral;
+        var repeatLength = Read("repeatLength", mode is 1 or 4, 1);
+        var headLength = Read("headLength", mode == 2, 0);
+        var tailLength = Read("tailLength", mode == 2, 0);
+        var headRatio = Read("headRatio", mode == 3, 0);
+        var tailRatio = Read("tailRatio", mode == 3, 0);
+        var headU = Read("headU", mode is 2 or 3, 0);
+        var tailU = Read("tailU", mode is 2 or 3, 0);
         if (repeatLength <= 0)
         {
             throw new InvalidDataException($"Ribbon renderer '{node.Name}': Tile needs a positive repeat length.");
@@ -262,6 +260,8 @@ public static class RibbonRendererCompiler
         Input(node, "tint", "tint", Vector(Parameter(node, "tint", definition), 4, "tint"));
         var capacity = 0;
         var maxAge = 0d;
+        var maxLength = 0d;
+        var minDistance = 0d;
         if (source is null)
         {
             // Particles: width and color per point come from the particles.
@@ -282,9 +282,15 @@ public static class RibbonRendererCompiler
             capacity = Parameter(source, "capacity").GetInt32();
             maxAge = Number(Parameter(source, "maxAge"), "maximum age");
             var pointWidth = Number(Parameter(source, "width"), "point width");
+            maxLength = Number(Parameter(source, "maxLength"), "maximum length");
+            minDistance = Number(Parameter(source, "minDistance"), "point spacing");
             if (capacity is < 2 or > 4096 || maxAge <= 0 || pointWidth < 0)
             {
                 throw new InvalidDataException("History capacity must be 2..4096, age positive and width nonnegative.");
+            }
+            if (maxLength is < 0 or > 1e15 || minDistance is < 0 or > 1e6)
+            {
+                throw new InvalidDataException("History maximum length and point spacing must be 0 or more (0 off).");
             }
             Input(source, "position", "position", Vector(Parameter(source, "position"), 3, "position"));
             Input(source, "width", "pointWidth", [pointWidth]);
@@ -360,7 +366,7 @@ public static class RibbonRendererCompiler
             ? new
             {
                 version = 1, sourceKind = isList ? "list" : "history", sourceNodeId = source!.Id,
-                points, capacity, maxAge, ribbonMode, facing, up, uvMode = uv.Name, repeatLength = uv.RepeatLength,
+                points, capacity, maxAge, maxLength, minDistance, ribbonMode, facing, up, uvMode = uv.Name, repeatLength = uv.RepeatLength,
                 headLength = uv.HeadLength, tailLength = uv.TailLength, headRatio = uv.HeadRatio,
                 tailRatio = uv.TailRatio, headU = uv.HeadU, tailU = uv.TailU
             }
@@ -384,7 +390,7 @@ public static class RibbonRendererCompiler
                     radius = particles.Radius, maxNeighbors = particles.MaxNeighbors, maxDistance = particles.MaxDistance,
                     metric = particles.Metric, falloff = particles.Falloff, aggregate = particles.Aggregate,
                     passes = particles.Passes, blendWeight = particles.BlendWeight, includeSelf = particles.IncludeSelf ? 1 : 0,
-                    filterLength = particles.FilterLength,
+                    filterLength = particles.FilterLength, maxLength = particles.MaxLength,
                     // Custom rule: the rule graph (LFTP, base64); empty for the built-in rules.
                     program = particles.Program ?? ""
                 }
@@ -516,6 +522,7 @@ public static class RibbonRendererCompiler
             Falloff = route.Falloff, Aggregate = route.Aggregate,
             Passes = route.Rule == "shortestPath" ? TopologyLayer.GpuShortestPathPasses : route.Passes,
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength,
+            MaxLength = route.MaxLength,
             Custom = route.GpuProgram,
             Target = RenderTargets.Resolve(node),
             Bounds = RendererBounds.Resolve(node, gpu: true),

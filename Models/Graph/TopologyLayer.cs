@@ -64,6 +64,8 @@ public static class TopologyLayer
         // Point Set topology (#103): the index of a Point Set in the effect's Attribute Graph table, whose points
         // are the topology's points (System is empty then); -1 for particles and Fields.
         public int PointSet { get; init; } = -1;
+        // #149 Trail: the tail is cut (interpolated) to this length; 0 off and for the other rules.
+        public double MaxLength { get; init; }
         // Neighbour rules (spatial, shortestPath, propagation) and Filter; zero for the other rules.
         public double Radius { get; init; }
         public int MaxNeighbors { get; init; }
@@ -454,10 +456,12 @@ public static class TopologyLayer
             var points = Number(rule, "points", 32);
             var age = Number(rule, "maxAge", 0.5);
             var spacing = Number(rule, "minDistance", 0);
+            var length = Number(rule, "maxLength", 0);
             if (points is < 2 or > 4096 || points != Math.Floor(points) || !double.IsFinite(age) || age <= 0 || age > 1e6 ||
-                !double.IsFinite(spacing) || spacing is < 0 or > 1e6)
-                throw new InvalidDataException($"The Trail of topology '{name}' needs 2 to 4096 points, a positive length and a point spacing of 0 or more.");
-            return new ParticleRoute(Guid.Empty, "trail", (int)points, age, 0, capacity, tailWidth, tailAlpha, spacing, (int)smoothing);
+                !double.IsFinite(spacing) || spacing is < 0 or > 1e6 || !double.IsFinite(length) || length is < 0 or > 1e15)
+                throw new InvalidDataException($"The Trail of topology '{name}' needs 2 to 4096 points, a positive length in seconds, a length in distance and a point spacing of 0 or more.");
+            return new ParticleRoute(Guid.Empty, "trail", (int)points, age, 0, capacity, tailWidth, tailAlpha, spacing, (int)smoothing)
+                { MaxLength = length };
         }
         if (rule.Kind == RadialKind)
         {

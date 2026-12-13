@@ -22,6 +22,8 @@
     { "id": "width", "name": "Width", "displayNameKey": "Ribbon.Width", "type": "float", "defaultValue": 1 },
     { "id": "color", "name": "Color", "displayNameKey": "Ribbon.Color", "type": "vector4", "defaultValue": [1, 1, 1, 1] },
     { "id": "capacity", "name": "Capacity", "displayNameKey": "Ribbon.Capacity", "type": "int", "defaultValue": 64 },
-    { "id": "maxAge", "name": "Maximum age (seconds)", "displayNameKey": "Ribbon.MaxAge", "type": "float", "defaultValue": 1 }
+    { "id": "maxAge", "name": "Maximum age (seconds)", "displayNameKey": "Ribbon.MaxAge", "type": "float", "defaultValue": 1 },
+    { "id": "maxLength", "name": "Maximum length (0 off)", "displayNameKey": "Ribbon.MaxLength", "type": "float", "defaultValue": 0 },
+    { "id": "minDistance", "name": "Point spacing", "displayNameKey": "Ribbon.MinDistance", "type": "float", "defaultValue": 0, "advanced": true }
   ]
 }

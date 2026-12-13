@@ -41,7 +41,7 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
 /// A Ribbon renderer of this program's particles (world-layers.md W6-2): the program builds the
 /// Trail / Chain / Radial strips from its particle buffer on the GPU and draws them with its fixed
 /// shader. Width is the particle's Size.x × Width; SizeScale converts it like the sprite renderer.
-/// UvMode is LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and UvParams the
+/// UvMode is LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio, 4 tile world) and UvParams the
 /// shader's Uv constant (RibbonRendererCompiler.UvSettings.GpuParams).
 /// </summary>
 public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, double MaxAge, double MaxSegment,
@@ -61,6 +61,8 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     public double BlendWeight { get; init; }
     public bool IncludeSelf { get; init; }
     public double FilterLength { get; init; }
+    /// <summary>#149 Trail: the tail is cut (interpolated) to this length; 0 off.</summary>
+    public double MaxLength { get; init; }
     /// <summary>Custom Topology: the rule graph's register packet and inputs (GpuTopologyCustom); null for the built-in rules.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LiberaFx.Services.Compilation.CustomTopologyCompilation.GpuProgram? Custom { get; init; }
