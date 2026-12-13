@@ -153,7 +153,9 @@ public static partial class ParticleSamples
         var withTopology = GraphLayers.EnsureParticleTopology(particle, out var container);
         var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
         var rules = new Builder();
-        var trail = rules.Add(TopologyLayer.TrailKind.Value, "Trail of each head", ("maxAge", "float", 4d), ("maxLength", "float", GlowMaxLength));
+        // Tail width / opacity 1: the taper comes from the card's Render Graph (Normalized Age along the strip).
+        var trail = rules.Add(TopologyLayer.TrailKind.Value, "Trail of each head", ("points", "int", 64), ("maxAge", "float", 4d),
+            ("maxLength", "float", GlowMaxLength), ("tailWidth", "float", 1d), ("tailAlpha", "float", 1d));
         var output = rules.Add(TopologyLayer.OutputKind.Value, "Topology Output", (TopologyLayer.OutputParameter, "string", GlowTopology));
         rules.Wire(trail, output, TopologyLayer.DrawPort);
         var ruleGraph = rules.Graph;

@@ -58,7 +58,7 @@
   "Topology.TailWidth": "Width at the tail",
   "Topology.TailAlpha": "Opacity at the tail",
   "Topology.MinDistance": "Point spacing",
-  "Topology.MaxLength": "Length (distance, 0 off)",
+  "Topology.TrailMaxLength": "Length (distance, 0 off)",
   "Topology.Smoothing": "Smoothing",
   "Field.Memory": "Remember what comes in",
   "Field.Center": "Center (offset)",

@@ -22,6 +22,14 @@ internal static class ParticleSamplesTests
             var package = SpawnableGroupPackage.Compile(graph);
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             if (bytes.Length == 0) throw new InvalidOperationException(name + " did not compile.");
+            if (name is "CpuGlowTrails" or "ReferenceTrail")
+            {
+                // #149: a length-limited trail with world-pinned UVs.
+                var config = System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration);
+                var length = name == "CpuGlowTrails" ? "\"maxLength\":2.5" : "\"maxLength\":3";
+                if (!config.Contains(length, StringComparison.Ordinal) || !config.Contains("\"uvMode\":\"tileWorld\"", StringComparison.Ordinal))
+                    throw new InvalidOperationException(name + " must draw a Max Length trail with Tile (World) UVs.");
+            }
             if (name is "CpuCurveRibbon" or "CpuCurveOrbit" or "CpuRibbonFaceCamera" or "CpuRibbonFaceTarget" or "CpuRibbonAlongGround")
             {
                 // Ribbon-only samples (#105): the particles are drawn by a CPU Ribbon Renderer, not a glow sprite.
