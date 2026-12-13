@@ -837,6 +837,13 @@ internal static class Program
             StandardModuleInterfaceTests.Run(moduleReviewDirectory);
             return;
         }
+        if (args is ["--collide-shapes"])
+        {
+            InitializeIsolatedUi();
+            CollideShapeTests.Run();
+            Console.WriteLine("Collide shape tests passed.");
+            return;
+        }
         if (args is ["--noise-nodes"])
         {
             InitializeIsolatedUi();

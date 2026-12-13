@@ -837,10 +837,12 @@ public sealed record GraphNodeDefinition(
                 : outputs;
             var dataOutputCount = effectiveRuntimeOutputs?.Count(port => port.Category == GraphPortCategory.Parameter) ?? 0;
             var signalOutputCount = effectiveRuntimeOutputs?.Count(port => port.Category == GraphPortCategory.Signal) ?? 0;
-            if (dataInputCount > 4 || signalInputCount > 1 ||
+            // #144 custom ABI v2 (VfxProgram.CustomNodeCompilation): up to 16 typed inputs and 8 typed outputs.
+            if (dataInputCount > 16 || signalInputCount > 1 ||
                 (runtimeFile.Execution == "parameter" &&
-                 (dataOutputCount != 1 || signalOutputCount != 0 ||
-                  !IsRuntimeNumericType(effectiveRuntimeOutputs!.Single(port => port.Category == GraphPortCategory.Parameter).PortType ?? node.PortType))) ||
+                 (dataOutputCount is < 1 or > 8 || signalOutputCount != 0 ||
+                  effectiveRuntimeOutputs!.Where(port => port.Category == GraphPortCategory.Parameter)
+                      .Any(port => !IsRuntimeNumericType(port.PortType ?? node.PortType)))) ||
                 (runtimeFile.Execution == "signal" &&
                  (dataOutputCount != 0 || signalOutputCount > 4)))
                 throw new InvalidDataException("Custom runtime ports do not match the execution declaration.");
