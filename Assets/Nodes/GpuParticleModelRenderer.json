@@ -18,23 +18,6 @@
   "inputPorts": [],
   "outputPorts": [],
   "parameters": [
-    {
-      "id": "sortMode",
-      "name": "Sort mode",
-      "type": "string",
-      "defaultValue": "None",
-      "displayNameKey": "ParticleSort.Parameter.Mode",
-      "editor": {
-        "kind": "choices",
-        "choices": [
-          { "value": "None", "name": "None", "displayNameKey": "ParticleSort.Mode.None" },
-          { "value": "ViewDepth", "name": "View depth", "displayNameKey": "ParticleSort.Mode.ViewDepth" },
-          { "value": "Distance", "name": "Distance from camera", "displayNameKey": "ParticleSort.Mode.Distance" },
-          { "value": "OldestFirst", "name": "Oldest first", "displayNameKey": "ParticleSort.Mode.OldestFirst" },
-          { "value": "YoungestFirst", "name": "Youngest first", "displayNameKey": "ParticleSort.Mode.YoungestFirst" }
-        ]
-      }
-    },
     { "id": "flowId", "name": "Flow step", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "assetPath", "name": "Model", "type": "string", "defaultValue": "" },
     { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "{\"version\":1,\"materials\":[],\"parameters\":[]}" }

@@ -769,6 +769,49 @@
       ]
     },
     {
+      "module": "gpu-particle-sort",
+      "moduleVersion": 1,
+      "profile": "compute",
+      "path": "Shaders/Private/LiberaGpuParticleSort.usf",
+      "bindings": [
+        {
+          "name": "Particles",
+          "engineName": "LiberaGpuParticleSortParticles",
+          "slot": -1
+        },
+        {
+          "name": "Outputs",
+          "engineName": "LiberaGpuParticleSortOutputs",
+          "slot": -1
+        },
+        {
+          "name": "Keys",
+          "engineName": "LiberaGpuParticleSortKeys",
+          "slot": -1
+        },
+        {
+          "name": "Capacity",
+          "engineName": "LiberaGpuParticleSortCapacity",
+          "slot": -1
+        },
+        {
+          "name": "Info",
+          "engineName": "LiberaGpuParticleSortInfo",
+          "slot": -1
+        },
+        {
+          "name": "Pass",
+          "engineName": "LiberaGpuParticleSortPass",
+          "slot": -1
+        },
+        {
+          "name": "Camera",
+          "engineName": "LiberaGpuParticleSortCamera",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "gpu-particle",
       "moduleVersion": 3,
       "profile": "compute",

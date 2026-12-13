@@ -1,0 +1,41 @@
+{
+  // #168 per-particle sort of a GPU Sprite / Model renderer (docs/design/particle-sort.md). Keys writes one
+  // sortable key and the slot index per entry of a power-of-two table (dead and padding slots sort last); Step is
+  // one compare-exchange pass of a bitonic sort (run for k = 2..Size, j = k/2..1). Ties keep ascending slot index, so
+  // every engine and GPU gets the same order. The instance kernels then read Order[rank] as the slot to draw.
+  "schemaVersion": 1,
+  "id": "gpu-particle-sort",
+  "version": 1,
+  "prefix": "LiberaGpuParticleSort",
+  "source": "GpuParticleSort.lsl",
+  "resources": [
+    { "name": "Particles", "kind": "buffer", "type": "LiberaSortParticle" },
+    // OutputStride floats per particle, written by the renderer's Render Graph kernel.
+    { "name": "Outputs", "kind": "buffer", "type": "float" },
+    // Size entries of (key bits, slot).
+    { "name": "Keys", "kind": "rwBuffer", "type": "uint2" }
+  ],
+  "constants": [
+    { "name": "Capacity", "type": "uint" },
+    // x OutputStride, y the position output offset, z the mode (1 view depth, 2 distance, 3 oldest, 4 youngest
+    // first), w the table size (a power of two >= Capacity).
+    { "name": "Info", "type": "uint4" },
+    // Step: x j, y k.
+    { "name": "Pass", "type": "uint4" },
+    // The Render View in effect space: xyz camera position, then xyz forward.
+    { "name": "Camera", "type": "float4", "arrayLength": 2 }
+  ],
+  "kernels": [
+    { "name": "Keys", "threads": [64, 1, 1] },
+    { "name": "Step", "threads": [64, 1, 1] }
+  ],
+  "profiles": {
+    "compute": {
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaGpuParticleSort.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaGpuParticleSort.compute" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaGpuParticleSort.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "gpuParticleSort" }
+      }
+    }
+  }
+}
