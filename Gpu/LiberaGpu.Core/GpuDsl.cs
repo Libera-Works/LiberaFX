@@ -197,12 +197,12 @@ public static class GpuDsl
                         parameter = Current.Text; index++; Require(",");
                         args.Add(Expression()); Require(")");
                     }
-                    else if (name is "sceneDepth" or "collide" or "pointSetSample" or "pointSetRead" or "pointSetCount")
+                    else if (name is "sceneDepth" or "collide" or "collideShape" or "pointSetSample" or "pointSetRead" or "pointSetCount")
                     {
                         // W7c / Point Sets: "Field:output", then the position (and for collide the velocity and settings).
                         if (!Current.String) throw Error($"{name} requires a fixed Scene Depth Field name string.", Current.Span);
                         parameter = Current.Text; index++;
-                        while (Take(",")) { args.Add(Expression()); if (args.Count > 3) throw Error("Function arity limit exceeded.", Current.Span); }
+                        while (Take(",")) { args.Add(Expression()); if (args.Count > (name == "collideShape" ? 5 : 3)) throw Error("Function arity limit exceeded.", Current.Span); }
                         Require(")");
                     }
                     else if (!Take(")"))
@@ -456,6 +456,17 @@ public static class GpuDsl
                 return New(new() { Op = sceneOp, Type = GpuSceneDepth.Type(sceneOp, depthSelector), Inputs = arguments.Select(argument => argument.Id).ToList(),
                     Resource = depthField, ComponentIndex = depthSelector }, c.Span);
             }
+            if (c.Name == "collideShape")
+            {
+                // #167: collideShape("shape[ inside]:output", position, velocity, settings, center, size).
+                if (c.Arguments.Count != 5 || c.Parameter is null || !GpuCollideLowering.TryParse(c.Parameter, out var shape, out var inside, out var shapeSelector))
+                    throw Error("collideShape needs \"plane|sphere|box[ inside]:position|velocity|hit\", a position, a velocity, (radius, bounce, friction), a center and a size.", c.Span, id);
+                var shapeArguments = c.Arguments.Select(Expression).ToArray();
+                if (shapeArguments.Any(argument => argument.Type != GpuType.Float3))
+                    throw Error("collideShape inputs must be Float3.", c.Span, id, shapeArguments[0].Id);
+                return New(new() { Op = GpuOp.CollideShape, Type = GpuCollideLowering.Type(shapeSelector), Inputs = shapeArguments.Select(argument => argument.Id).ToList(),
+                    Value = [shape, inside ? 1 : 0], ComponentIndex = shapeSelector }, c.Span);
+            }
             if (c.Name == "scalability")
             {
                 // #109: scalability(low, medium, high, ultra, cinematic) with five number literals; follows the live tier.
@@ -580,6 +591,7 @@ public static class GpuDsl
                 GpuOp.PointSetRead when n.Resource is not null => $"pointSetRead(\"{EscapeString(n.Resource)}:{GpuPointSets.UserTypeNames[GpuPointSets.UserWidth(n.Type) - 1]}\", {args[0]})",
                 GpuOp.PointSetRead => $"pointSetRead(\"{GpuPointSets.Attributes[n.ComponentIndex!.Value]}\", {args[0]})",
                 GpuOp.PointSetCount => $"pointSetCount(\"{EscapeString(n.Resource!)}:{(n.ComponentIndex == 0 ? "points" : "triangles")}\")",
+                GpuOp.CollideShape => $"collideShape(\"{GpuCollideLowering.Format((int)n.Value[0], n.Value[1] == 1, n.ComponentIndex!.Value)}\", {string.Join(", ", args)})",
                 GpuOp.Scalability => $"scalability({string.Join(", ", n.Value.Select(v => ((float)v).ToString("R", CultureInfo.InvariantCulture)))})",
                 GpuOp.Add => $"{args[0]} + {args[1]}",
                 GpuOp.Sub => $"{args[0]} - {args[1]}",

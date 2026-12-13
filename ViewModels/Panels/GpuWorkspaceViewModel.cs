@@ -216,7 +216,7 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         var sceneDepth = op == GpuOp.SceneCollide
             ? Graph.SceneDepthNames().FirstOrDefault() ?? throw new InvalidOperationException(LocalizationService.Shared.Get("Field.SceneDepthAddFirst"))
             : null;
-        if (sceneDepth is not null) type = GpuType.Float3;
+        if (sceneDepth is not null || op == GpuOp.CollideShape) type = GpuType.Float3;
         // Point Sets: Sample and Info start on the Attribute Graph's first Point Set (surface, triangles);
         // Read Point Attributes starts on Position.
         var pointSet = op is GpuOp.PointSetSample or GpuOp.PointSetCount
@@ -233,11 +233,13 @@ public sealed class GpuWorkspaceViewModel : ObservableObject, IDisposable
         {
             Id = "n_" + Guid.NewGuid().ToString("N"), Op = op, Type = type,
             // Scalability (#109) starts on the CPU node's defaults: Low 0.25, Medium 0.5, High/Ultra/Cinematic 1.
-            Value = op == GpuOp.Constant ? Enumerable.Repeat(0d, components).ToList() : op == GpuOp.Scalability ? [0.25, 0.5, 1, 1, 1] : [],
+            Value = op == GpuOp.Constant ? Enumerable.Repeat(0d, components).ToList() : op == GpuOp.Scalability ? [0.25, 0.5, 1, 1, 1] :
+                // #167 Collide Shape starts as a ground plane, on the corrected position.
+                op == GpuOp.CollideShape ? [GpuCollideLowering.Plane, 0] : [],
             Attribute = op == GpuOp.ReadAttribute ? ParticleAbi.Attributes.First(a => a.Type == type).Id :
                 op == GpuOp.ReadAttributeById ? (State.Program.Attributes.FirstOrDefault(a => a.Type == type)?.Id ?? "Position") : null,
             Uniform = op == GpuOp.ReadUniform ? ParticleAbi.Uniforms.First(u => u.Value == type).Key : null,
-            ComponentIndex = op is GpuOp.Component or GpuOp.WorldField or GpuOp.SceneCollide or GpuOp.PointSetRead ? 0 :
+            ComponentIndex = op is GpuOp.Component or GpuOp.WorldField or GpuOp.SceneCollide or GpuOp.CollideShape or GpuOp.PointSetRead ? 0 :
                 op is GpuOp.PointSetSample or GpuOp.PointSetCount ? 1 : null,
             Resource = op == GpuOp.SampleFlowMap
                 ? State.Program.Resources.FirstOrDefault(resource => resource.Kind == ResourceKind.FlowMap2D)?.Id

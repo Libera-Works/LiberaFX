@@ -46,7 +46,11 @@ public enum GpuOp
     Scalability = 63,
     // Arrive Color (#102, docs/design/morph-colors.md): inputs start colour, target colour (Float4), time, arrival time,
     // easing type; the Float4 lerp(start, target, saturate(eased progress)). Lowered by GpuGoalLowering like Arrive.
-    ArriveColor = 64
+    ArriveColor = 64,
+    // Collide Shape (#167, GpuCollideLowering): inputs position, velocity, settings (radius, bounce, friction), center, size;
+    // Value = [shape (0 plane, 1 sphere, 2 box), inside (0 or 1)]; ComponentIndex 0 position, 1 velocity, 2 hit (Float).
+    // Lowered to existing math before packets, so no interpreter opcode exists for it.
+    CollideShape = 65
 }
 public enum KernelStage { Spawn, Update, Render }
 public enum FlowKind { Spawn, Update, RenderSprite, RenderStartTexture, ComputePass }

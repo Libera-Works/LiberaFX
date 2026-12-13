@@ -105,7 +105,7 @@ public static class GpuCompiler
     /// scalability lowered. Its attributes fix the custom attribute layout that Render Graph kernels read.
     /// </summary>
     public static GpuProgram Lower(GpuProgram program) =>
-        GpuScalabilityLowering.Lower(GpuOrientation.Lower(GpuConstraints.Lower(GpuGoalLowering.Lower(GpuEmitterShapeLowering.Lower(program)))));
+        GpuScalabilityLowering.Lower(GpuOrientation.Lower(GpuConstraints.Lower(GpuCollideLowering.Lower(GpuGoalLowering.Lower(GpuEmitterShapeLowering.Lower(program))))));
 
     private static GpuValidationException Error(string code, string message) => new([new(code, message)]);
     private static void CheckLimits(GpuLimits l)
@@ -327,12 +327,12 @@ public static class GpuCompiler
                     Add("UndefinedNode", "Undefined input reference.", n.Id, $"in{i}");
                 else input.Add(referenced.Type);
             }
-            if (n.Op is not (GpuOp.Constant or GpuOp.Scalability) && n.Value.Count != 0 && !(n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide or GpuOp.PointSetSample && n.Value.Count == 1) ||
+            if (n.Op is not (GpuOp.Constant or GpuOp.Scalability) && n.Value.Count != 0 && !(n.Op is GpuOp.SceneDepth or GpuOp.SceneCollide or GpuOp.PointSetSample && n.Value.Count == 1) && !(n.Op == GpuOp.CollideShape && n.Value.Count == 2) ||
                 n.Op is not (GpuOp.ReadAttribute or GpuOp.ReadAttributeById) && n.Attribute is not null ||
                 n.Op != GpuOp.ReadUniform && n.Uniform is not null ||
                 n.Op is not (GpuOp.SampleFlowMap or GpuOp.SampleField or GpuOp.FieldInside or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide
                     or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount) && n.Resource is not null ||
-                n.Op is not (GpuOp.Component or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide
+                n.Op is not (GpuOp.Component or GpuOp.WorldField or GpuOp.SceneDepth or GpuOp.SceneCollide or GpuOp.CollideShape
                     or GpuOp.PointSetSample or GpuOp.PointSetRead or GpuOp.PointSetCount) && n.ComponentIndex is not null ||
                 n.Op != GpuOp.FCurve && n.Curve is not null)
                 Add("Payload", "Unexpected operation payload.", n.Id);
@@ -402,6 +402,16 @@ public static class GpuCompiler
                     Add("SceneDepthThickness", "Scene Depth thickness must be positive.", n.Id);
                 if (k.Stage == KernelStage.Render)
                     Add("SceneDepthStage", "Scene Depth is read in Spawn and Update kernels, not in render kernels.", n.Id);
+            }
+            if (n.Op == GpuOp.CollideShape)
+            {
+                // #167: Value = [shape, inside], ComponentIndex = output; the type follows the output.
+                if (!GpuCollideLowering.Valid(n))
+                    Add("CollideShape", "Collide Shape needs a shape (plane, sphere or box; inside for a sphere or box) and one of its outputs (position, velocity or hit).", n.Id);
+                else if (n.Type != GpuCollideLowering.Type(n.ComponentIndex!.Value))
+                    Add("TypeMismatch", $"Collide Shape output {n.ComponentIndex} is {GpuCollideLowering.Type(n.ComponentIndex!.Value)}.", n.Id, "out");
+                if (k.Stage == KernelStage.Render)
+                    Add("CollideShapeStage", "Collide Shape moves particles in Spawn and Update kernels, not in render kernels.", n.Id);
             }
             if (GpuGoalLowering.IsGoalOp(n.Op) && k.Stage == KernelStage.Render)
                 Add("GoalStage", "Spring and Arrive move particles in Spawn and Update kernels, not in render kernels.", n.Id);

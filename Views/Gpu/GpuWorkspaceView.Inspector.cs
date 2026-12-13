@@ -274,6 +274,15 @@ public partial class GpuWorkspaceView : UserControl
             SelectedItem = GpuSceneDepth.CollideOutputs.FirstOrDefault(pair => pair.Value == (n.ComponentIndex ?? 0)).Key,
             IsEnabled = !vm.Graph.IsReadOnly
         };
+        // #167 Collide Shape: the shape (plane, sphere, box, inside a sphere or a box) and the output.
+        (double Shape, double Inside)[] collideShapes = [(0, 0), (1, 0), (2, 0), (1, 1), (2, 1)];
+        var collideShapeBox = new ComboBox
+        {
+            ItemsSource = Enumerable.Range(0, collideShapes.Length).Select(index => LocalizationService.Shared.Get($"Collide.ShapeOption.{index}")).ToArray(),
+            SelectedIndex = n.Op == GpuOp.CollideShape && n.Value.Count == 2
+                ? Math.Max(0, Array.IndexOf(collideShapes, (n.Value[0], n.Value[1]))) : 0,
+            IsEnabled = !vm.Graph.IsReadOnly
+        };
         // Point Sets: Sample and Info name a Point Set of the Attribute Graph and a pick (vertex / surface, or points /
         // triangles); Read Point Attributes picks the attribute, which decides the type.
         var pointSetBox = new ComboBox { ItemsSource = vm.Graph.PointSetNames(), SelectedItem = n.Resource, IsEnabled = !vm.Graph.IsReadOnly };
@@ -343,6 +352,14 @@ public partial class GpuWorkspaceView : UserControl
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
             NodeInspector.Children.Add(collideOutputBox);
             NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.CollideHelp"), TextWrapping = TextWrapping.Wrap });
+        }
+        if (n.Op == GpuOp.CollideShape)
+        {
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Collide.Shape") });
+            NodeInspector.Children.Add(collideShapeBox);
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.WorldOutput") });
+            NodeInspector.Children.Add(collideOutputBox);
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Collide.ShapeHelp"), TextWrapping = TextWrapping.Wrap });
         }
         if (n.Op == GpuOp.WorldField)
         {
@@ -425,7 +442,7 @@ public partial class GpuWorkspaceView : UserControl
             var nextField = n.Op is GpuOp.SampleField or GpuOp.FieldInside ? fieldBox.SelectedItem as string : null;
             var nextSelector = n.Op == GpuOp.WorldField && worldOutputBox.SelectedItem is string output
                 ? GpuWorldFields.Outputs[output]
-                : n.Op == GpuOp.SceneCollide && collideOutputBox.SelectedItem is string collideOutput
+                : n.Op is GpuOp.SceneCollide or GpuOp.CollideShape && collideOutputBox.SelectedItem is string collideOutput
                     ? GpuSceneDepth.CollideOutputs[collideOutput]
                 : n.Op is GpuOp.PointSetSample or GpuOp.PointSetCount ? Math.Clamp(pointSetPickBox.SelectedIndex, 0, pickCount)
                 : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute() is null ? Math.Clamp(pointSetAttributeBox.SelectedIndex, 0, GpuPointSets.Attributes.Count - 1) : null
@@ -434,6 +451,7 @@ public partial class GpuWorkspaceView : UserControl
                 ? n.Type
                 : n.Op == GpuOp.WorldField ? GpuWorldFields.Type(nextSelector ?? 0)
                 : n.Op == GpuOp.SceneCollide ? GpuSceneDepth.Type(n.Op, nextSelector ?? 0)
+                : n.Op == GpuOp.CollideShape ? GpuCollideLowering.Type(nextSelector ?? 0)
                 : n.Op == GpuOp.PointSetRead ? SelectedUserAttribute()?.Type ?? GpuPointSets.AttributeType(nextSelector ?? 0)
                 : n.Op == GpuOp.PointSetSample ? GpuType.Float4
                 : n.Op == GpuOp.PointSetCount ? GpuType.Float
@@ -448,6 +466,8 @@ public partial class GpuWorkspaceView : UserControl
                 Type = nextType,
                 Value = n.Op == GpuOp.Constant ? ReadConstantValues(nextType)
                     : n.Op == GpuOp.Scalability ? ReadTierValues()
+                    : n.Op == GpuOp.CollideShape ? [collideShapes[Math.Clamp(collideShapeBox.SelectedIndex, 0, collideShapes.Length - 1)].Shape,
+                        collideShapes[Math.Clamp(collideShapeBox.SelectedIndex, 0, collideShapes.Length - 1)].Inside]
                     : n.Op == GpuOp.PointSetSample ? nextSelector switch
                     {
                         <= 1 => pointSetStreamBox.Value is { } stream && stream > 0 ? [(double)stream] : [],
@@ -497,6 +517,7 @@ public partial class GpuWorkspaceView : UserControl
         worldOutputBox.SelectionChanged += (_, _) => CommitInspector();
         collideFieldBox.SelectionChanged += (_, _) => CommitInspector();
         collideOutputBox.SelectionChanged += (_, _) => CommitInspector();
+        collideShapeBox.SelectionChanged += (_, _) => CommitInspector();
 
         for (var i = 0; i < n.Inputs.Count; i++)
         {
