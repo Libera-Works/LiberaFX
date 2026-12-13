@@ -14,7 +14,8 @@ namespace LiberaFx.Services.Samples;
 //   GpuGlowTrails: six GPU particles on swirling paths; the sparks are born on the same paths.
 public static partial class ParticleSamples
 {
-    public static IReadOnlyList<string> GlowTrailNames { get; } = ["CpuGlowTrails", "GpuGlowTrails"];
+    // A computed property: Names (another part of this class) reads it while its own static fields initialise.
+    public static IReadOnlyList<string> GlowTrailNames => ["CpuGlowTrails", "GpuGlowTrails"];
 
     private const string GlowTopology = "Glow";
     private const double GlowMaxLength = 2.5;

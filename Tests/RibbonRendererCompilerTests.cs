@@ -101,6 +101,21 @@ public static class RibbonRendererCompilerTests
             "History defaults must reach metadata.");
         Reject(() => RibbonRendererCompiler.CreateDraw(draw, nodes,
             Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
+        // #149: Max Length, Point spacing and Tile (World) reach the history plane; out-of-range values are rejected.
+        var limited = history with { Parameters = [Parameter("maxLength", "float", 2.5), Parameter("minDistance", "float", .05)] };
+        var worldDraw = draw with { Parameters = [.. draw.Parameters!, Parameter("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 4),
+            Parameter("repeatLength", "float", .5)] };
+        var limitedNodes = new[] { worldDraw, limited, position }.ToDictionary(node => node.Id);
+        var limitedEdges = new GraphConnectionSnapshot[] { new(limited.Id, worldDraw.Id, "points"), new(position.Id, limited.Id, "position") };
+        result = JsonSerializer.SerializeToElement(RibbonRendererCompiler.CreateDraw(worldDraw,
+            limitedNodes, limitedEdges.ToLookup(edge => edge.TargetNodeId)), options);
+        var plane = result.GetProperty("ribbon");
+        Require(plane.GetProperty("maxLength").GetDouble() == 2.5 && plane.GetProperty("minDistance").GetDouble() == .05 &&
+            plane.GetProperty("uvMode").GetString() == "tileWorld" && plane.GetProperty("repeatLength").GetDouble() == .5,
+            "History Max Length, Point spacing and Tile (World) must reach the ribbon plane.");
+        Reject(() => RibbonRendererCompiler.CreateDraw(worldDraw,
+            new[] { worldDraw, limited with { Parameters = [Parameter("maxLength", "float", -1d)] }, position }.ToDictionary(node => node.Id),
+            limitedEdges.ToLookup(edge => edge.TargetNodeId)));
 
         var procTexDef = GraphNodeDefinition.All.Single(d => d.TypeName == "ProceduralTexture");
         var procMatDef = GraphNodeDefinition.All.Single(d => d.TypeName == "ProceduralMaterial");

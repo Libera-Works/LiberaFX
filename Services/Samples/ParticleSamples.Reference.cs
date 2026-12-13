@@ -8,13 +8,13 @@ namespace LiberaFx.Services.Samples;
 // Direct Draw, procedural textures / models / materials, curves and Render Graph presets; no Field, Topology or
 // Attribute graphs). Each layer is an ordinary CPU Particle whose Spawn and Update read like the usual modules:
 // shape, start speed, lifetime, gravity, drag, size over life and colour over life. They are starting points to tune.
-// The trail reference waits for the Ribbon renderer rework (#155).
+// The trail reference draws a Ribbon Point History with a Direct Ribbon Renderer (Max Length, Tile (World)).
 public static partial class ParticleSamples
 {
     // A computed property: Names (another part of this class) reads it while its own static fields initialise.
     public static IReadOnlyList<string> ReferenceNames =>
         ["ReferenceFire", "ReferenceSmoke", "ReferenceSparks", "ReferenceExplosion", "ReferenceHitImpact",
-         "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal"];
+         "ReferenceMuzzleFlash", "ReferenceMagicCircle", "ReferenceRainSnow", "ReferencePortal", "ReferenceTrail"];
 
     private enum EmitShape { Point, Sphere, Box, Circle }
     private enum Look { Glow, Smoke }
@@ -210,6 +210,15 @@ public static partial class ParticleSamples
                     "Swirl) turning against each other, with motes drawn into the centre.\n" +
                     "ポータル。立てたリングと渦が逆向きに回り、光の粒が中心へ吸い込まれます。");
                 break;
+            case "ReferenceTrail":
+                AddReferenceTrail(root);
+                root.Comment("Reference · Trail (looping)\nA glowing head circles and bobs (position from Effect Age). Ribbon " +
+                    "Point History keeps its path with Max Length 3 m and Point spacing 0.05 m; a Direct Ribbon Renderer draws it " +
+                    "with UV mode Tile (World), and its Render Graph thins and dims the trail toward the tail (1 − Normalized " +
+                    "Age). The head glow and the sparks are CPU Particles emitted at the head.\n" +
+                    "光の頭が回りながら上下し（位置は Effect Age から）、Ribbon Point History が最大の長さ 3 m で通り道を覚え、" +
+                    "Direct Ribbon Renderer がタイル（ワールド）で描きます。Render Graph で末尾へ向かって細く暗くします。頭の光と火花は頭から出る CPU パーティクルです。");
+                break;
             default:
                 throw new ArgumentException("Unknown reference effect.", nameof(name));
         }
@@ -359,6 +368,67 @@ public static partial class ParticleSamples
         root.Wire(texture, procedural, "texture0", "value");
         root.Wire(procedural, node, CpuParticleSchema.PortId(material), "value");
         return node;
+    }
+
+    // The trail reference: a head on a circle (radius 1.5 m, 2.2 rad/s) bobbing 0.4 m, its path in a Ribbon Point History
+    // drawn by a Direct Ribbon Renderer, with a head glow and sparks emitted where the head is.
+    private static void AddReferenceTrail(Builder root)
+    {
+        var age = root.Add("EffectAge", "Trail age");
+        var angle = root.Add("Multiply", "Angle", ("b", "float", 2.2));
+        root.Wire(age, angle, "a", "value");
+        var cos = root.Add("Cos", "cos");
+        root.Wire(angle, cos, "a");
+        var sin = root.Add("Sin", "sin");
+        root.Wire(angle, sin, "a");
+        var bobAngle = root.Add("Multiply", "Bob angle", ("b", "float", 3d));
+        root.Wire(angle, bobAngle, "a");
+        var bob = root.Add("Sin", "Bob");
+        root.Wire(bobAngle, bob, "a");
+        Guid Lane(Guid scalar, string label, double[] axis)
+        {
+            var spread = root.Add("ScalarToVector3", label + " ×3");
+            root.Wire(scalar, spread, "a", "value");
+            var scaled = root.Add("MultiplyVector3", label, ("b", "vector3", axis));
+            root.Wire(spread, scaled, "a");
+            return scaled;
+        }
+        var xz = root.Add("AddVector3", "Circle");
+        root.Wire(Lane(cos, "Circle x", [1.5, 0, 0]), xz, "a");
+        root.Wire(Lane(sin, "Circle z", [0, 0, 1.5]), xz, "b");
+        var head = root.Add("AddVector3", "Head position", ("b", "vector3", new[] { 0, 1.2, 0d }));
+        var withBob = root.Add("AddVector3", "Circle + bob");
+        root.Wire(xz, withBob, "a");
+        root.Wire(Lane(bob, "Bob y", [0, .4, 0]), withBob, "b");
+        root.Wire(withBob, head, "a");
+
+        var history = root.Add("RibbonPointHistory", "Head path", ("capacity", "int", 128), ("maxAge", "float", 2d),
+            ("maxLength", "float", 3d), ("minDistance", "float", .05), ("width", "float", .3),
+            ("color", "vector4", new[] { 2.5, 1.4, .5, 1 }));
+        root.Wire(head, history, "position");
+        var draw = root.DirectRibbon("Trail ribbon", ("assetPath", "string", RibbonRendererSchema.WhiteTexture),
+            ("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 4), ("repeatLength", "float", .5));
+        var drawNode = root.Node(draw);
+        var card = drawNode.ChildGraph!.Nodes.Single();
+        root.Replace(draw, drawNode with
+        {
+            ChildGraph = drawNode.ChildGraph with { Nodes = [card with { ChildGraph = TaperAlongRibbon(card.ChildGraph!) }] }
+        });
+        root.Wire(history, draw, RibbonRendererSchema.PointsPin(card.Id));
+
+        var place = root.Add("Transform", "At the head");
+        root.Wire(head, place, "position");
+        root.Wire(place, AddLayer(root, new Layer("Head glow")
+        {
+            Rate = 40, Life = (.15, .15), Size = [.45, .45], SizeOverLife = (1, .6),
+            ColorStart = [3, 2, .9, 1], ColorEnd = [2, 1, .3, 1], Alpha = [(0, .8), (1, 0)]
+        }), "emitterMatrix", "value");
+        root.Wire(place, AddLayer(root, new Layer("Trail sparks")
+        {
+            Rate = 50, Velocity = [0, .5, 0], VelocitySpread = [1, 1, 1], Life = (.3, .6), Size = [.02, .12],
+            Gravity = [0, -4, 0], Drag = .5, ColorStart = [4, 2.4, .8, 1], ColorEnd = [2, .5, .1, 1],
+            Alpha = [(0, 1), (.7, 1), (1, 0)], AlongVelocity = true
+        }), "emitterMatrix", "value");
     }
 
     // A soft round mask times fractal noise: an alpha puff for smoke and fireballs.

@@ -19,7 +19,7 @@ public static partial class ParticleSamples
             "CpuConstraintRope", "CpuConstraintCloth", "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
-            .. ReferenceNames];
+            .. GlowTrailNames, .. ReferenceNames];
 
     public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
 
@@ -33,6 +33,7 @@ public static partial class ParticleSamples
         if (name == "DistortionShockwave") return DistortionShockwave();
         if (name == "DistortionTrailFade") return DistortionTrailFade();
         if (RibbonFacingNames.Contains(name, StringComparer.Ordinal)) return RibbonFacing(name);
+        if (GlowTrailNames.Contains(name, StringComparer.Ordinal)) return GlowTrails(name);
         if (name == "Fireworks") return Fireworks();
         if (name is CameraRainVolume or CameraSnowFollow or CameraDustAhead) return Weather(name);
         if (name is GpuCameraSnowFollow or GpuCameraDustAhead) return WeatherGpu(name);
