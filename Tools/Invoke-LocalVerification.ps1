@@ -11,12 +11,17 @@ param(
     [string] $GodotExe,
     [switch] $StrictClean,
     [switch] $KeepScratch,
-    [string] $ReportPath
+    [string] $ReportPath,
+    # Where scratch exports and the Unreal plugin build go (default: the system temp folder). Select-Tests passes its
+    # work root so nothing is written to the system drive.
+    [string] $ScratchRoot
 )
 
 $ErrorActionPreference = 'Stop'
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$workRoot = Join-Path ([IO.Path]::GetTempPath()) ('lfx-verify-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$scratchParent = if ($ScratchRoot) { [IO.Path]::GetFullPath($ScratchRoot) } else { [IO.Path]::GetTempPath() }
+[IO.Directory]::CreateDirectory($scratchParent) | Out-Null
+$workRoot = Join-Path $scratchParent ('lfx-verify-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 [IO.Directory]::CreateDirectory($workRoot) | Out-Null
 
 $results = [System.Collections.Generic.List[object]]::new()
@@ -238,7 +243,7 @@ try {
         } else {
             Invoke-Step "Engine: Unreal RunUAT BuildPlugin ($(Split-Path $ueRoot -Leaf))" {
                 # Keep path short because UnrealBuildTool enforces a 260-char action path limit on Windows.
-                $ueOut = Join-Path ([IO.Path]::GetTempPath()) ('lfx-ue-' + [Guid]::NewGuid().ToString('N').Substring(0, 6))
+                $ueOut = Join-Path $scratchParent ('lfx-ue-' + [Guid]::NewGuid().ToString('N').Substring(0, 6))
                 $buildArgs = @{ UnrealEngineRoot = $ueRoot; OutputDirectory = $ueOut; BuildVersion = '2026.11.999' }
                 if (-not $StrictClean) { $buildArgs['AllowDirty'] = $true }
                 & (Join-Path $repository 'Tools\Build-UnrealBinaryPlugin.ps1') @buildArgs

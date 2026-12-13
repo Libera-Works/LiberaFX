@@ -122,7 +122,7 @@
       "tier": "L2",
       "title": "SDK export and packaging verification (Core, Unity binary, Godot source, Unreal source + dry-run); no engine launch",
       "steps": [
-        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-LocalVerification.ps1", "-SkipDotNetTests", "-SkipRuntimeTests"] }
+        { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-LocalVerification.ps1", "-SkipDotNetTests", "-SkipRuntimeTests", "-ScratchRoot", "{work}/pkg"] }
       ]
     },
     "unreal": {
