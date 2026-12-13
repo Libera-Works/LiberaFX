@@ -4,7 +4,7 @@
   "Ribbon.List": "リボン点リスト",
   "Ribbon.ListDescription": "位置の順序付きリストを Direct Ribbon Renderer（Direct Draw の Points ピンにつなぐ）や名前付きの Topology に渡します。ノード上またはインスペクターで Position ピン（2〜64）を増減して動的に接続できます。",
   "Ribbon.History": "リボン点履歴",
-  "Ribbon.HistoryDescription": "位置・幅・色を時間ごとに記録し、点数と保持時間を制限した軌跡を Direct Ribbon Renderer や名前付きの Topology に渡します。",
+  "Ribbon.HistoryDescription": "位置・幅・色を時間ごとに記録し、点数・保持時間・最大の長さで制限した軌跡（先に達した制限が効き、末尾はなめらかに切れる）を Direct Ribbon Renderer や名前付きの Topology に渡します。",
   "Ribbon.Points": "点",
   "Ribbon.ProceduralTexture": "プロシージャルテクスチャ",
   "Ribbon.ProceduralMaterial": "プロシージャルマテリアル",

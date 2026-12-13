@@ -87,7 +87,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Feature | Status | In LIBERA FX |
 |---|---|---|
 | Lights module | ✗ Missing | No light renderer yet (#150). |
-| Trails module | ✓ Same idea | **CPU Ribbon Renderer** along a particle topology; see [Ribbons and trails](ribbon-renderer.md). More ribbon options: #149. |
+| Trails module | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
 | Render Mode: Billboard, Stretched Billboard | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
 | Render Mode: Horizontal / Vertical Billboard | ↔ Different way | **Facing (Axis)** in the Render Graph (for example a horizontal or vertical billboard). |
 | Render Mode: Mesh | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
@@ -123,8 +123,9 @@ Bundled samples build the classic effects with the Effect Graph only. Open them 
 | `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles and rising motes. |
 | `ReferenceRainSnow.lfxproj` | Rain and snow: a box of rain streaks and drifting snow. |
 | `ReferencePortal.lfxproj` | Portal: an upright turning rim and swirl, with motes pulled into the centre. |
+| `ReferenceTrail.lfxproj` | Trail: a glowing head circles and bobs, leaving a 3 m trail with a world-pinned texture, a head glow and sparks. |
 
-For trails, see [Ribbons and trails](ribbon-renderer.md).
+For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 
 ## Beyond: what other tools do not have
 

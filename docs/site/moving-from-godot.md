@@ -78,7 +78,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Draw Pass meshes (quad, mesh) | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
 | Particle billboard mode | ✓ Same idea | **CPU / GPU Sprite Renderer** card, with its [Render Graph](render-graph.md). |
 | Align Y to Velocity | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
-| Trails (ribbon / tube) | ✓ Same idea | **CPU Ribbon Renderer** along a particle topology; see [Ribbons and trails](ribbon-renderer.md). More ribbon options: #149. |
+| Trails (ribbon / tube) | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). Not yet: a tube shape (follow-up in #149). |
 | Draw Order (View Depth, Lifetime) | ✗ Missing | Particles of one renderer are not sorted by depth yet (#168). Order between renderers and effects: [Draw order](draw-order.md). |
 | Proximity Fade / Distance Fade | ✗ Missing | No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it. |
 | Decal node | ✗ Missing | No decal renderer yet (#171). |
@@ -114,8 +114,9 @@ Bundled samples build the classic effects with the Effect Graph only. Open them 
 | `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles and rising motes. |
 | `ReferenceRainSnow.lfxproj` | Rain and snow: a box of rain streaks and drifting snow. |
 | `ReferencePortal.lfxproj` | Portal: an upright turning rim and swirl, with motes pulled into the centre. |
+| `ReferenceTrail.lfxproj` | Trail: a glowing head circles and bobs, leaving a 3 m trail with a world-pinned texture, a head glow and sparks. |
 
-For trails, see [Ribbons and trails](ribbon-renderer.md).
+For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 
 ## Beyond: what other tools do not have
 

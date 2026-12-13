@@ -42,6 +42,14 @@ How Core keeps that promise:
    the ordinal of this update and Max Age the distance in ordinals to the oldest update whose time is still within
    Max Age (double comparison on the CPU side). The kernel's `w >= Time - MaxAge` then keeps exactly the points the CPU
    keeps. The same time twice replaces the last point; a time that goes back resets, as on the CPU.
+   **Max Length (#149)** travels in `Center.w` (Trail has no centre). After the age cut, whole segments past the
+   length drop and the oldest kept point moves toward the next one (position, width, colour) but keeps its time, so
+   the ordinal comparison above still agrees. The last committed point is never dropped. Every length cut is added to
+   the slot's emitted length: the History width row is `(width, emitted, 0, 0)` and Meta.w gains bit 4 ("the ring slot
+   before x still holds the last dropped point", so a trail emptied by age adds the gap to that point when it
+   restarts). Build adds the strip's emitted length to U in UV mode 4 (Tile (World)), wrapped by the repeat length
+   (`Uv.y == 0`); the compute path asks for the raw value instead (`uvMode 4, uv = {1, 1}`) and Core reads it back as
+   the strip's origin, so `generate_points` sets `uvOrigin` like the CPU path.
 5. **Strip order is canonical.** The Build kernel allocates strips with atomics, so their order on the GPU is not
    fixed. With rule bit 15 ("identify") set, Build writes each point's source slot into the point's spare lane (as a
    float value, exact below 2^24: raw slot bits would be denormals, which D3D11 shader compilers may flush); Core
@@ -126,7 +134,7 @@ The adapter keeps the last reason and counts updates per backend (`libera_ribbon
 - `liberafx_topology_compute_parity_tests` (ctest): compiles `GpuTopology.lsl` as C++ through an HLSL shim (as the
   constraint parity test does), plays the frames Core prepares like an engine and compares every update's strips
   with the CPU path for Chain (with Max Segment and long strips), Sequential, Radial, Trail (Min Distance, deaths,
-  slot reuse, same time twice, time going back), Spatial, Shortest Path (both metrics, falloff, Max Distance),
+  slot reuse, same time twice, time going back, Max Length with and without Min Distance, world U), Spatial, Shortest Path (both metrics, falloff, Max Distance),
   Propagation (every aggregate, Include Self) and the Filter, Subdivisions and taper; plus the fallbacks.
 - `liberafx_interop_topology_backend_tests` (ctest): three players of `CpuTopologyRibbons.lfxp` through the C ABI
   (Parent, ComputeOnly with the emulated kernels, ComputeOnly without an executor) draw the same geometry for 120

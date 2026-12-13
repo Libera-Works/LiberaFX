@@ -84,7 +84,7 @@ title: Niagara から移る
 | Sprite Renderer | ✓ あり | **CPU / GPU Sprite Renderer** のカードと、その [Render Graph](render-graph.md)。 |
 | Facing and alignment modes | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
 | Mesh Renderer | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
-| Ribbon Renderer | ✓ あり | パーティクルのトポロジーに沿う **CPU Ribbon Renderer**。[帯・軌跡を作る](ribbon-renderer.md) を参照。リボンの機能追加は #149。 |
+| Ribbon Renderer | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
 | Light Renderer | ✗ なし | ライトのレンダラーはまだない（#150）。 |
 | Decal Renderer | ✗ なし | デカールのレンダラーはまだない（#171）。 |
 | Component Renderer | ✗ なし | パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。 |
@@ -136,8 +136,9 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 | `ReferenceMagicCircle.lfxproj` | 魔法陣：回る 2 つの Direct Draw の円と、上がる光の粒。 |
 | `ReferenceRainSnow.lfxproj` | 雨と雪：箱の中の雨の筋と、漂う雪。 |
 | `ReferencePortal.lfxproj` | ポータル：立てて回るリングと渦、中心へ吸い込まれる粒。 |
+| `ReferenceTrail.lfxproj` | 軌跡：光る頭が回りながら上下し、テクスチャがワールドに固定された 3 m の軌跡と、頭の光と火花を残す。 |
 
-軌跡（トレイル）は [帯・軌跡を作る](ribbon-renderer.md) を参照してください。
+ほかの軌跡や帯は [リボンレンダラー](ribbon-renderer.md) を参照してください。
 
 ## その先：ほかのエンジンにないもの
 

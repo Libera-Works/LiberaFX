@@ -259,7 +259,7 @@ active document as undoable edits and leaves existing nodes alone.
   World Topology and Attribute graphs. Read the tool description for the
   current style list; `CpuFountain` is the simple starter.
   The `Reference*` styles (fire, smoke, sparks, explosion, hit impact, muzzle
-  flash, magic circle, rain and snow, portal) use the Effect Graph only and
+  flash, magic circle, rain and snow, portal, trail) use the Effect Graph only and
   show how modules from other tools are built from nodes. For a user coming
   from Niagara, VFX Graph, Unity's Particle System or Godot, read
   `moving-from-niagara.md`, `moving-from-vfx-graph.md`,
@@ -384,6 +384,15 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   `TopologyCustom`, and `TopologyOutput`) and wire them through their
   `points` ports, top to bottom. The Topology Output's `name` is the ◆ name;
   pick it on a CPU/GPU Ribbon Renderer card or a Direct Ribbon Renderer card.
+- Trails (#149): `TopologyTrail.maxLength` and `RibbonPointHistory.maxLength`
+  (scene units, 0 off) cap a trail's length alongside its age and point count
+  (first limit wins, tail cut smoothly); `RibbonPointHistory.minDistance`
+  stores a point only every that distance. Ribbon card `uvMode` 4 = Tile
+  (World): `repeatLength` tiles counted from where the trail started, so the
+  texture stays in the world. In a ribbon Render Graph, Render Particle
+  `normalizedAge` runs 0 at the newest point to 1 at the tail: multiply
+  Size/Color by 1 - it to taper. Samples `CpuGlowTrails`, `GpuGlowTrails`,
+  `ReferenceTrail`.
   `libera_graph_particle_capabilities` lists the current node kinds.
 - Trail / Chain *drafts* and the topology "DAG" from early previews cannot
   compile, and the tools that write them are legacy. Use

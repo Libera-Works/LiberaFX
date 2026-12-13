@@ -86,7 +86,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Output Particle Quad | ✓ Same idea | **CPU / GPU Sprite Renderer** card, with its [Render Graph](render-graph.md). |
 | Orient: Face Camera, Along Velocity, Fixed Axis | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
 | Output Particle Mesh | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
-| Output Particle Strip | ✓ Same idea | **CPU Ribbon Renderer** along a particle topology; see [Ribbons and trails](ribbon-renderer.md). More ribbon options: #149. |
+| Output Particle Strip | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
 | Output Point / Line | ↔ Different way | **Particle Facing (velocity)** sprite with a thin Size. |
 | Output Decal | ✗ Missing | No decal renderer yet (#171). |
 | Sort | ✗ Missing | Particles of one renderer are not sorted by depth yet (#168). Order between renderers and effects: [Draw order](draw-order.md). |
@@ -135,8 +135,9 @@ Bundled samples build the classic effects with the Effect Graph only. Open them 
 | `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles and rising motes. |
 | `ReferenceRainSnow.lfxproj` | Rain and snow: a box of rain streaks and drifting snow. |
 | `ReferencePortal.lfxproj` | Portal: an upright turning rim and swirl, with motes pulled into the centre. |
+| `ReferenceTrail.lfxproj` | Trail: a glowing head circles and bobs, leaving a 3 m trail with a world-pinned texture, a head glow and sparks. |
 
-For trails, see [Ribbons and trails](ribbon-renderer.md).
+For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 
 ## Beyond: what other tools do not have
 

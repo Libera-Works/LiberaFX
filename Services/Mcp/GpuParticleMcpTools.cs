@@ -30,7 +30,7 @@ public sealed class GpuParticleMcpTools
         attributes = ParticleAbi.Attributes, uniforms = ParticleAbi.Uniforms, limits = new GpuLimits(),
         flowKinds = new[] { "Spawn", "Update", "RenderSprite" },
         trailChain = ParticleAuthoringCapabilities.TrailChain,
-        gpuRibbons = "Draw a GPU Particle's particles as a ribbon from a Topology: put its Source name in a Trail, Chain or Radial and draw it with a GPU Ribbon Renderer card (" + LiberaFx.Models.Graph.RibbonRendererSchema.GpuKindName + ") in the GPU Particle.",
+        gpuRibbons = "Draw a GPU Particle's particles as a ribbon from a Topology: put its Source name in a Trail, Chain or Radial and draw it with a GPU Ribbon Renderer card (" + LiberaFx.Models.Graph.RibbonRendererSchema.GpuKindName + ") in the GPU Particle. Trail maxLength caps a trail's length; the card's uvMode 4 (Tile (World)) pins the texture to the world.",
         futureUnsupported = new[] { "RenderStartTexture", "ComputePass", "Quaternion" },
         goal = new
         {

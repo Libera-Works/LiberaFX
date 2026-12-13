@@ -4,7 +4,7 @@
   "Ribbon.List": "Ribbon Point List",
   "Ribbon.ListDescription": "Provides an ordered list of positions for a Direct Ribbon Renderer (wire it to the Direct Draw's Points pin) or a named topology; add or remove Position pins (2-64) on the node or inspector to connect them dynamically.",
   "Ribbon.History": "Ribbon Point History",
-  "Ribbon.HistoryDescription": "Samples position, width and color over time to provide a capacity- and age-bounded trail to a Direct Ribbon Renderer or a named topology.",
+  "Ribbon.HistoryDescription": "Samples position, width and color over time to provide a trail bounded by capacity, age and Maximum length (first limit wins, the tail cut smoothly) to a Direct Ribbon Renderer or a named topology.",
   "Ribbon.Points": "Points",
   "Ribbon.ProceduralTexture": "Procedural Texture",
   "Ribbon.ProceduralMaterial": "Procedural Material",
