@@ -971,7 +971,7 @@
         "Services/Compilation/CpuParticleCompilation.RenderAttributes.cs",
         "Services/Compilation/ParticleEmissionLowering.cs",
         "Services/Compilation/EmitterContextLowering.cs",
-        "Services/Assets/CpuParticleModuleLibrary.cs",
+        "Services/Assets/CpuParticleModuleLibrary*.cs",
         "Services/Assets/StandardGroupAssetLibrary.cs",
         "Assets/Modules/**",
         "Runtime/Core/CpuParticles/CpuParticles.cmake",
@@ -3554,13 +3554,14 @@
         "Tests/GroupLibraryTests.cs",
         "Tests/GroupCompilationTests.cs",
         "Tests/GroupBoundaryTests.cs",
+        "Tests/CommonModuleTests.cs",
         "Assets/Nodes/Group*.json",
         "Assets/Nodes/GraphGroup.json"
       ],
       "dependsOn": ["graph-model", "vfx-program", "graph-editor"],
       "ui": ["--inline-groups-ui", "--group-exposed-schema", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups"]
+        "dotnet": ["--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules"]
       },
       "smoke": {
         "dotnet": ["--inline-groups", "--group-exposed-schema"]
