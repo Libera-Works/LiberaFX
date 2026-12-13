@@ -404,6 +404,8 @@ inline auto translateLegacyProgram(const std::vector<std::uint8_t>& legacy,
             auto type = TypeKey{};
             std::memcpy(type.bytes.data(), current + 24, 20);
             const auto inputCount = current[18];
+            // The record holds four inputs (connections at 48, defaults at 80); see CustomNodeProgramFixture.h.
+            if (inputCount > 4) throw std::runtime_error("Legacy program: more than four custom inputs.");
             auto inputTypes = std::array<std::uint8_t, 4>{};
             auto inputColors = std::array<std::uint8_t, 4>{};
             if (opcode == 47)

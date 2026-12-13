@@ -127,6 +127,9 @@ inline auto promoteSimpleProgram(const std::vector<std::uint8_t>& input,
                 }
             }
             outputType = opcode == 41 ? 0u : shapeType(bytes[offset + 17], bytes[offset + 20] & 1);
+            // A legacy record has four input slots (and LFTY room for six); larger nodes use
+            // CustomNodeProgramFixture.h. Writing past them corrupted the heap (#143).
+            if (bytes[offset + 18] > 4) throw std::runtime_error("Custom test node has more than four inputs.");
             types[index * 8 + 1] = bytes[offset + 18];
             if (bytes[offset + 18] && !descriptor)
             {
