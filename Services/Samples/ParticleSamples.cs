@@ -18,6 +18,7 @@ public static partial class ParticleSamples
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes", "CpuPointSetMorph", "GpuPointSetMorph", "CpuLogoMorph", "GpuLogoMorph",
             "CpuConstraintRope", "CpuConstraintCloth", "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
+            "CpuEventFireworks", "CpuEventRainSplash",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
             .. GlowTrailNames, .. ReferenceNames];
 
@@ -62,6 +63,7 @@ public static partial class ParticleSamples
         if (name is "CpuConstraintRope" or "CpuConstraintCloth") return ConstraintSample(name == "CpuConstraintRope");
         if (name.StartsWith("CpuCurve", StringComparison.Ordinal)) return Curve(name);
         if (name == "CpuPointSetTopology") return PointSetTopology();
+        if (name is "CpuEventFireworks" or "CpuEventRainSplash") return EventPointsSample(name);
         if (name == "CpuPointSetFieldTopology") return PointSetFieldTopology();
         if (name.StartsWith("Fluid3D", StringComparison.Ordinal)) return Fluid3D(name);
         var root = new Builder();

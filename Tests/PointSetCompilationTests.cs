@@ -91,6 +91,7 @@ internal static partial class PointSetCompilationTests
             for (var lane = 0; lane < 3; ++lane)
                 Require(Math.Abs(stuck[lane] - first[lane]) < 1e-12, "The same random stream must give the same place.");
             ParticlePoints();
+            EventPoints(library);
             FieldRoute();
             TopologyRoute();
             FieldTopologyRoute();
