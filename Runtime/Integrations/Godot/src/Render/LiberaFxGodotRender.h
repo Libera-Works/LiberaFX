@@ -155,6 +155,10 @@ private:
         float metaballVoxelSize = 0.1f;
         std::int32_t metaballMaxGridResolution = 48;
         std::vector<GeneratedGpuDrawTexture> generatedTextures;
+        // #171 a decal renderer: one RenderingServer decal per particle, placed by its Render Graph (position,
+        // xAxis, yAxis, zAxis, size, color); material is its Engine Material (a BaseMaterial3D's textures).
+        bool decal = false;
+        double decalMaxAngle = 180;
     };
     struct CpuParticleRenderInstance final {
         // The quad's (or procedural model's) material; procedural materials bind their program to it.
@@ -217,6 +221,12 @@ private:
         std::unique_ptr<render_targets::Handle> renderTarget;
         // A model, metaball or Engine Material sprite under a Render Texture target: its layer (#132).
         std::unique_ptr<render_targets::LayerHandle> layer;
+        // #171 a decal renderer's decals and their instances (instances last: freed first), the first activeCount
+        // shown; the textures and tint its Engine Material gives every decal.
+        std::vector<OwnedRenderingRid> decals;
+        std::vector<OwnedRenderingRid> decalInstances;
+        godot::Ref<godot::Texture2D> decalAlbedo, decalNormal, decalEmission;
+        godot::Color decalTint{1, 1, 1, 1};
     };
     // The mirror of a model batch's second MultiMesh: x -> -x (its own inverse).
     static inline const godot::Transform3D kMirror{godot::Basis(-1, 0, 0, 0, 1, 0, 0, 0, 1), godot::Vector3{}};
@@ -301,6 +311,13 @@ private:
     // Marching Cubes mesh in that draw space; visibility stays with synchronizeCpuScope.
     auto updateCpuMetaball(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
                            CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
+    // #171 CPU decals (LiberaFxGodotCpuDecals.cpp): reading, the decal pool, one frame of placement and visibility.
+    static auto readCpuDecal(const draw::Draw& described, const TextureBindings& textureBindings,
+        const MaterialBindings& materialBindings, CpuParticleDraw& draw) -> Result;
+    auto makeCpuDecalRenderable(const CpuParticleDraw& draw, CpuParticleRenderInstance& out) -> Result;
+    auto updateCpuDecals(SpawnableHost& host, const SpawnableScope& scope, const CpuParticleDraw& draw,
+        CpuParticleRenderInstance& renderable, godot::Node3D& node) -> Result;
+    static void showCpuDecals(CpuParticleRenderInstance& renderable, godot::Node3D& scope, bool visible, bool exiting);
     // renderStats' "cpu_metaballs": one entry per CPU metaball surface of the root and child scopes.
     auto metaballStats() const -> godot::Array;
     // renderStats' "draw_bounds" (bounds.md): per CPU batch, metaball and ribbon of every scope, the custom AABB

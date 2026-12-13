@@ -117,6 +117,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
         out.layer->apply(out.mirrorInstance.get());
         return result;
     };
+    if (draw.decal) return makeCpuDecalRenderable(draw, out); // #171 framebuffer only (Core)
     if (draw.metaball) return layered(makeCpuMetaballRenderable(parent, draw, out, container, instance));
     if (draw.model) return layered(makeCpuModelRenderable(parent, draw, out, container, instance));
     auto quad = godot::Ref<godot::QuadMesh>{};

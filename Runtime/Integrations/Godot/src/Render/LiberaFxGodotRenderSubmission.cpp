@@ -66,6 +66,11 @@ void PackageRenderRenderer::synchronizeCpuScope(godot::Node3D& scope,
 {
     for (auto& renderable : renderables)
     {
+        if (!renderable.decals.empty())
+        {
+            showCpuDecals(renderable, scope, enabled, exiting); // #171
+            continue;
+        }
         // A hidden or exiting scope draws nothing into its render target slots (#131).
         if (renderable.renderTarget && (!enabled || exiting)) renderable.renderTarget->clear();
         // Outside the tree (spawned before entering it, or exiting) the scope has no global transform. After an

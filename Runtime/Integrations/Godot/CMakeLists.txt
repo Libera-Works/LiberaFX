@@ -33,6 +33,7 @@ add_library(liberafx_godot SHARED
     src/Render/LiberaFxGodotRender.cpp
     src/Render/LiberaFxGodotRenderables.cpp
     src/Render/LiberaFxGodotCpuParticles.cpp
+    src/Render/LiberaFxGodotCpuDecals.cpp
     src/Render/LiberaFxGodotCpuMetaball.cpp
     src/Render/LiberaFxGodotMetaballShaders.cpp
     src/Render/LiberaFxGodotSprites.cpp

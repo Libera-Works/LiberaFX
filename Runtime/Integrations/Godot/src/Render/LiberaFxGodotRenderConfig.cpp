@@ -111,7 +111,7 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
             result = readRibbon(described, view, textureBindings, materialBindings, generated, draws.back());
         }
         else if (described.kind == draw::Kind::Sprite || described.kind == draw::Kind::Model ||
-            described.kind == draw::Kind::Metaball)
+            described.kind == draw::Kind::Metaball || described.kind == draw::Kind::Decal)
         {
             particles.emplace_back();
             auto& particle = particles.back();
@@ -119,6 +119,8 @@ auto PackageRenderRenderer::readDraws(const std::vector<std::uint8_t>& bytes,
                 ? readCpuSprite(described, textureBindings, materialBindings, particle)
                 : described.kind == draw::Kind::Model
                 ? readCpuModel(described, meshBindings, textureBindings, materialBindings, generated, particle)
+                : described.kind == draw::Kind::Decal
+                ? readCpuDecal(described, textureBindings, materialBindings, particle)
                 : readCpuMetaball(described, textureBindings, materialBindings, generated, particle);
             // Under a Render Texture target, sprites with the default or a Procedural Material draw into the slot
             // with the RenderTargetSprite pass (#131); models, metaballs and Engine Material sprites draw through

@@ -139,6 +139,13 @@ auto PackageRenderRenderer::updateCpuParticles(SpawnableHost& host, const Spawna
         const auto& draw = draws[index];
         auto& renderable = renderables[index];
         const auto instanceStride = renderable.instanceStride;
+        if (draw.decal)
+        {
+            // #171 engine decals: no batch instance; each particle places its own decal (LiberaFxGodotCpuDecals.cpp).
+            const auto result = updateCpuDecals(host, scope, draw, renderable, node);
+            if (result != Result::Ok) return result;
+            continue;
+        }
         if (!renderable.instance.isValid() || (!draw.metaball && !renderable.multiMesh.isValid()) ||
             (draw.metaball && renderable.metaballMesh.is_null())) {
             return Result::InvalidBinary;
