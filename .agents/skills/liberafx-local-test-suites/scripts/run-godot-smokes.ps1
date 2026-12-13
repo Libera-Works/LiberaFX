@@ -67,10 +67,16 @@ Get-ChildItem -LiteralPath (Join-Path $godot 'Tests') -Filter '*.gd' -File | Cop
 function Invoke-Godot([string[]] $Arguments, [string] $Log, [int] $Seconds) {
     $process = Start-Process -FilePath $GodotExe -ArgumentList $Arguments -PassThru -NoNewWindow `
         -RedirectStandardOutput $Log -RedirectStandardError "$Log.err"
-    if (-not $process.WaitForExit($Seconds * 1000)) {
-        $process.Kill($true)
-        $process.WaitForExit()
-        return 'timeout'
+    # Godot keeps running after a GDScript error, so a script error ends the run at once.
+    $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
+    while (-not $process.WaitForExit(1000)) {
+        $scriptError = (Test-Path -LiteralPath "$Log.err") -and
+            (Select-String -LiteralPath "$Log.err" -Pattern 'SCRIPT ERROR' -SimpleMatch -Quiet)
+        if ($scriptError -or [DateTime]::UtcNow -gt $deadline) {
+            $process.Kill($true)
+            $process.WaitForExit()
+            return $(if ($scriptError) { 'script error' } else { 'timeout' })
+        }
     }
     $process.WaitForExit()
     $process.ExitCode
@@ -132,7 +138,7 @@ foreach ($smoke in $wanted) {
         try { $exit = Invoke-Godot $arguments $log $timeout }
         finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
         $passed = $exit -is [int] -and $exit -eq 0
-        $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } else { "exit $exit; $log" }
+        $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } elseif ($exit -eq 'script error') { "script error; $log.err" } else { "exit $exit; $log" }
         $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = $method; Result = if ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail })
         Write-Host ("{0,-4} {1} ({2}) {3}s {4}" -f $results[-1].Result, $smoke, $method, $results[-1].Seconds, $detail)
         if (-not $passed -and (Test-Path -LiteralPath $log)) { Get-Content -LiteralPath $log -Tail 12 | ForEach-Object { Write-Host "     $_" -ForegroundColor DarkGray } }
