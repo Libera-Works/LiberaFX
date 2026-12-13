@@ -33,7 +33,7 @@ title: Unity VFX Graph から移る
 | Exposed properties / Property Binders | ゲーム I/O の入力・Owner Matrix |
 | イベント（OnPlay・OnStop・独自） | Signal、ゲーム I/O の **入力 Signal** |
 
-1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。モジュールの多くは、数個のノードの組み合わせとして Spawn や Update に置きます。よく使う組み合わせは Graph Group にして再利用できます。
+1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。
 
 ## 機能の対応表
 
@@ -44,14 +44,14 @@ title: Unity VFX Graph から移る
 | Constant Spawn Rate | ✓ あり | パーティクルの [Emission](cpu-particles.md#emission-host-graph) グラフの **連続放出 Emitter**。 |
 | Single Burst | ✓ あり | Emission グラフの **Initial Burst**（開始時に 1 回）か、Signal を入れる **Burst**。 |
 | Periodic Burst | ↔ 別のやり方 | 繰り返す Signal（タイムラインのキー、**遅延**）を **Burst** に入れる。Burst 自体に回数・確率の設定はない。 |
-| Spawn over distance | ↔ 別のやり方 | Emission グラフで **Emitter Context**（今と前の変換）から計算して作る。1 つのモジュールはまだない（#170）。 |
+| Spawn over distance | ✓ あり | Emission グラフの **Spawn per Unit Distance** 標準モジュール。Emitted Total を Spawn requests に足す。 |
 | Set Position (AABox, Sphere, Circle, Cone, Torus) | ✓ あり | Spawn の **Emitter Box / Sphere / Circle** と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
 | Set Position (Line, Sequential) | ↔ 別のやり方 | 2 点の間を **浮動小数点乱数** か Particle ID で **線形補間**。 |
 | Set Position (Mesh, Skinned Mesh), Point Cache | ✓ あり | [Point Set](point-sets.md)：Procedural Model・Engine Mesh・Skeletal Mesh の上で **Point Set Sample**（ボーンのグループ・セクション・重み）。 |
 | Set Position (Depth) | ✗ なし | Effect Graph だけではできない。Scene Depth の Field でカメラに映る面の位置が取れる（「その先」参照）。 |
-| Set Lifetime / Size / Color Random | ↔ 別のやり方 | **Spawn** ステージのノード：**浮動小数点乱数 / 3D ベクトル乱数**（パーティクルの Seed）を **パーティクルステージ出力**（Life・Size・Color・Rotation）へ。1 つのモジュールはまだない（#170）。 |
-| Set Velocity Random / from Direction & Speed | ↔ 別のやり方 | **3D ベクトル乱数** と基本の向きを **方向を変換**（Emitter Input の行列）で Velocity へ。外向きの速さは **放射初速 (Radial Velocity)**。コーン状の広がりはノードで作る（#170）。 |
-| Inherit source velocity | ↔ 別のやり方 | **Emitter Input → Delta Matrix**、または標準モジュール **Emitter 追従 (Follow Emitter)**。 |
+| Set Lifetime / Size / Color Random | ✓ あり | Spawn の **Initialize Particle** 標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
+| Set Velocity Random / from Direction & Speed | ✓ あり | **Add Velocity** 標準モジュール（Direction のまわりのコーン、ランダムな速さ）、外向きの速さは **Add Velocity from Point**。エミッターの向きには **方向を変換** で合わせる。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
+| Inherit source velocity | ✓ あり | Spawn の **Inherit Velocity** 標準モジュール（Amount）。追いかけ続けるには Update の **Emitter 追従 (Follow Emitter)**。 |
 | Local / World space | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter Matrix** に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
 | Prewarm | ✓ あり | CPU Particle の **ウォームアップ時間 (秒)**、ルートの **Effect Warmup**。 |
 | Capacity | ✓ あり | パーティクルの **Capacity**（固定。超えるとエラーで止まる）。 |
@@ -67,12 +67,12 @@ title: Unity VFX Graph から移る
 | Force (constant) | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
 | Turbulence | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカール ノイズ）、または Update の **カール ノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
 | Vector Field Force | ✗ なし | Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。 |
-| Conform to Sphere / Attractor | ↔ 別のやり方 | GPU：**Spring / Arrive**（[Goal](particle-goals.md)）。CPU：向き × 強さを加速度に作る。モジュールはまだない（#170）。 |
-| Set Color over Life (gradient) | ↔ 別のやり方 | Update で **年齢の正規化 (Normalize Age)**（または Age ÷ Life と **Saturate**）を **線形補間** / **LerpVector4** や **Fカーブ（スカラー）** へ。グラデーションのモジュールはまだない（#170）。 |
-| Set Size over Life | ↔ 別のやり方 | Update で **年齢の正規化 (Normalize Age)**（または Age ÷ Life と **Saturate**）を **線形補間** / **LerpVector4** や **Fカーブ（スカラー）** へ。グラデーションのモジュールはまだない（#170）。 |
-| Set Size / Color by Speed | ↔ 別のやり方 | Update で Velocity の **LengthVector3** を変換して Size や Color へ。 |
-| Angular velocity / Orient | ↔ 別のやり方 | Update で **Rotation**（ロール、ラジアン）か **Orientation**（クォータニオン）を書く。クォータニオンの補助ノードは #156。 |
-| Kill (AABox, Sphere) | ↔ 別のやり方 | Update で **数値比較**（または **ステップ**）と **線形補間** を使い Life を今の Age（または 0）にする。消す範囲のモジュールはまだない（#170）。 |
+| Conform to Sphere / Attractor | ✓ あり | CPU：**Point Attraction Force** 標準モジュール（Strength、Radius で減衰）。GPU：**Spring / Arrive**（[Goal](particle-goals.md)）。 |
+| Set Color over Life (gradient) | ✓ あり | Update の **Color over Life**（Start → End Color、Fade In / Out、Alpha Curve）または **Alpha over Life** 標準モジュール。 |
+| Set Size over Life | ✓ あり | **Size over Life** 標準モジュール（Start / End Scale と Scale Curve）。速さでは **Size by Speed**。 |
+| Set Size / Color by Speed | ✓ あり | Update の **Size by Speed** / **Color by Speed** 標準モジュール。 |
+| Angular velocity / Orient | ✓ あり | ロールは **Rotation Rate**（毎秒の度、± 乱数）か **Rotation over Life** 標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |
+| Kill (AABox, Sphere) | ✓ あり | Update の **Kill in Sphere** / **Kill in Box** 標準モジュール（Invert で外側を消す）。 |
 | Collide with Plane / Sphere / AABox | ✓ あり | CPU の Update で **平面に衝突**・**球に衝突**・**箱に衝突**（Field なし）、GPU の Update で **Collide Shape**。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。 |
 | Collide with Depth Buffer / SDF | ↔ 別のやり方 | GPU パーティクル：Scene Depth の Field（カメラに映る物）か SDF の Field に **Collide**。CPU パーティクルはまだシーンの深度を読めない（#167）。平面・球・箱なら Field はいらない。 |
 | Flipbook Player | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |

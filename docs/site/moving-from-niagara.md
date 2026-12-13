@@ -32,7 +32,7 @@ Marks in the tables: **✓ Same idea** (a feature that works the same way), **�
 | User Parameters | Game I/O inputs, Spawn Input, Owner Matrix |
 | Niagara Component | The engine's Spawnable component (SDK) |
 
-One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. Many modules you know become a few nodes in Spawn or Update; save combinations you reuse as Graph Groups.
+One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups.
 
 ## Feature map
 
@@ -42,13 +42,13 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 |---|---|---|
 | Spawn Rate | ✓ Same idea | **Emitter Rate** in the particle's [Emission](cpu-particles.md#emission-host-graph) graph. |
 | Spawn Burst Instantaneous | ✓ Same idea | **Initial Burst** (once at start) or **Burst** fed by a Signal, in the Emission graph. |
-| Spawn Per Unit | ↔ Different way | Build it from **Emitter Context** (current and previous transform) in the Emission graph; no one-node module yet (#170). |
+| Spawn Per Unit | ✓ Same idea | **Spawn per Unit Distance** standard module in the Emission graph; add its Emitted Total into Spawn requests. |
 | Shape Location (box, sphere, torus, cone) | ✓ Same idea | **Emitter Box / Sphere / Circle** nodes and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
 | Shape Location (cylinder) | ↔ Different way | **Emitter Circle** plus a random height (**Random Float**). |
 | Static / Skeletal Mesh Location | ✓ Same idea | [Point Sets](point-sets.md): **Point Set Sample** on a Procedural Model, Engine Mesh or Skeletal Mesh (bone groups, sections, weights). |
-| Initialize Particle (lifetime, size, colour…) | ↔ Different way | Nodes in the **Spawn** stage: **Random Float / Random Vector3** (seeded by the particle) into **Particle Stage Output** (Life, Size, Color, Rotation). No single module yet (#170). |
-| Add Velocity / Add Velocity in Cone | ↔ Different way | **Random Vector3** plus a base direction, through **Transform Direction** (Emitter Input matrix), into Velocity; **Radial Velocity** for outward speed. Cone spread is built with nodes (#170). |
-| Inherit Velocity | ↔ Different way | **Emitter Input → Delta Matrix**, or the **Follow Emitter** standard module. |
+| Initialize Particle (lifetime, size, colour…) | ✓ Same idea | **Initialize Particle** standard module in Spawn: random Life, Size (± Size Random), Color, random Rotation and Inverse Mass in one node. See [Standard modules](cpu-particles.md#standard-modules). |
+| Add Velocity / Add Velocity in Cone | ✓ Same idea | **Add Velocity** standard module (a cone around Direction, random speed), **Add Velocity from Point** for outward speed; turn with the emitter through **Transform Direction**. See [Standard modules](cpu-particles.md#standard-modules). |
+| Inherit Velocity | ✓ Same idea | **Inherit Velocity** standard module in Spawn (Amount); **Follow Emitter** in Update to keep following. |
 | Local Space | ↔ Different way | Particles live in effect space. Wire a transform to **Emitter Matrix** and add **Follow Emitter** in Update to move them with the emitter. |
 | Warmup Time | ✓ Same idea | **Warmup time (s)** on the CPU Particle, **Effect Warmup** on the root. |
 | Max particles (fixed allocation) | ✓ Same idea | **Capacity** on the particle (fixed; going over stops the effect with an error). |
@@ -63,13 +63,13 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Drag | ✓ Same idea | **Drag** standard module. |
 | Vortex Velocity / Force | ✓ Same idea | **Vortex Force** standard module. |
 | Acceleration Force / Linear Force | ✓ Same idea | Add any acceleration vector into **Integrate Motion**'s Acceleration. |
-| Point Attraction Force | ↔ Different way | GPU: **Spring / Arrive** ([Particle Goals](particle-goals.md)). CPU: build direction × strength into the acceleration; no module yet (#170). |
+| Point Attraction Force | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: **Spring / Arrive** ([Particle Goals](particle-goals.md)). |
 | Curl Noise Force | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
-| Scale Color / Color from curve | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |
-| Scale Sprite Size / Scale Mesh Size | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |
-| Sprite Rotation Rate / Mesh Rotation | ↔ Different way | Write **Rotation** (roll, radians) or **Orientation** (quaternion) in Update; quaternion helpers are coming (#156). |
-| Limit velocity | ↔ Different way | Build it with **LengthVector3**, **Minimum** and **NormalizeVector3**; no module yet (#170). |
-| Kill Particles in Volume | ↔ Different way | Set Life to the current Age (or 0) with **Compare** (or **Step**) and **Linear interpolation** in Update; no kill-volume module yet (#170). |
+| Scale Color / Color from curve | ✓ Same idea | **Color over Life** (Start → End Color, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
+| Scale Sprite Size / Scale Mesh Size | ✓ Same idea | **Size over Life** standard module (Start / End Scale and a Scale Curve); **Size by Speed** for speed. |
+| Sprite Rotation Rate / Mesh Rotation | ✓ Same idea | **Rotation Rate** (degrees per second, ± random) or **Rotation over Life** standard modules for the roll; write **Orientation** (quaternion) for meshes. |
+| Limit velocity | ✓ Same idea | **Limit Velocity** standard module (Max Speed, Dampen). |
+| Kill Particles in Volume | ✓ Same idea | **Kill in Sphere** / **Kill in Box** standard modules in Update (Invert to kill outside). |
 | Collision | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
 | Sub UV Animation | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Dynamic Material Parameters / custom attributes | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
@@ -89,7 +89,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Decal Renderer | ✗ Missing | No decal renderer yet (#171). |
 | Component Renderer | ✗ Missing | No per-particle scene objects; call game code with Game I/O script actions. |
 | Sort mode (view depth, distance) | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). GPU renderers: not yet. Order between renderers and effects: [Draw order](draw-order.md). |
-| Camera Offset | ↔ Different way | Offset Position toward **Render View** in the Render Graph; no module yet (#170). |
+| Camera Offset | ✓ Same idea | **Camera Offset** standard module in the Render Graph. |
 | Materials, dynamic parameters | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
 | Distortion / custom render targets | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render targets](render-targets.md)). |
 | Soft particles / depth fade (material) | ✗ Missing | No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it. |

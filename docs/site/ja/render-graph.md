@@ -61,6 +61,8 @@ CPU では、それ以外の値ノード（数学・ベクトル・行列・ノ�
 Signal を持つノード、Game I/O、ライフサイクルノード、パーティクルステージ、
 シミュレーションコンテナは使えません。描画がシミュレーションの状態を変えることはありません。
 
+標準モジュールの **Camera Offset** は、描く Position をカメラの方へ **Offset** m ずらします（メッシュの手前に出す光、壁にめり込まないスプライト）。Render Particle の Position を入れ、出力の Position を Render Output につなぎます。
+
 ## Sprite の契約
 
 | 出力 | 型 | 空間 | 既定値 |
@@ -104,6 +106,7 @@ GPU では Rotation は組み込みで、Orientation はパーティクルが宣
 |---|---|---|
 | Sprite（CPU・GPU） | **Camera Billboard（カメラを向く）** | `Facing（Camera）→ Roll Axes（Rotation）→ Right, Up`（既定のグラフ） |
 | | **Particle Facing（速度の向き）** | `Facing（Velocity）→ Roll Axes（Rotation）`：Up をパーティクルの Velocity に沿わせます |
+| | **速さで伸ばす（速度の向き）** | Particle Facing に加えて、`Size × (1, 1 + 速さ × 0.05)` を **Size** につなぎます。速度の向きに伸び、速いほど長くなる筋になります（0.05 は Multiply ノードで変えられます） |
 | | **Target LookAt（対象を向く）** | `Facing（Target, (0, 1, 0)）→ Roll Axes（Rotation）`：スプライトが目標点を向きます |
 | Model（CPU・GPU） | **Draw Matrix × Orientation** | `Render Context の Draw Matrix ＋ Render Particle の Orientation → Orient Axes`（既定のグラフ） |
 | | **Target LookAt（対象を向く）** | `Facing（Target）`：X = -Right、Y = Up、Z = X × Y。モデルの Z が目標を向き、Y は上のままです |

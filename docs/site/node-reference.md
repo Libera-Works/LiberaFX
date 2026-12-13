@@ -70,7 +70,7 @@ This reference covers 385 built-in authoring definitions. Some typed variants ar
   - [Procedural (3)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
-- [Standard Group Modules (26)](#standard-modules)
+- [Standard Group Modules (44)](#standard-modules)
 
 <span id="category-control"></span>
 ## Flow and lifecycle
@@ -5018,5 +5018,206 @@ Editable Graph Group pre-wired with an Emitter Matrix input and Identity -> Draw
 - **Outputs:** None (renders particles directly in world space).
 - **Phase:** Initialization / caller-selected phase
 - **Units:** Position and radius/size parameters use caller-defined position units; Normal and Direction are dimensionless unit vectors.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Initialize Particle
+
+Sets the start values of a particle in Spawn: a random Life between Life Min and Life Max, Size scaled by a random 1 ± Size Random, Color, a random Rotation between Rotation Min and Max (degrees, output in radians) and Inverse Mass (1 / Mass). Wire the outputs to Particle Stage Output. Size over Life and Size by Speed repeat the same size variation.
+
+- **Inputs:** Life Min, Life Max (s), Size (Vector2, m), Size Random (fraction), Color, Rotation Min / Max (degrees), Mass.
+- **Outputs:** Life, Size (Vector2), Color, Rotation (radians), Inverse Mass.
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Life in seconds; Size and Mass in metres and kilograms; Rotation inputs in degrees, output in radians.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Add Velocity
+
+Adds a velocity in a random direction inside a cone around Direction (Cone Angle in degrees, 0 = straight, 180 = every direction) with a random speed between Speed Min and Speed Max. The directions spread evenly over the cone.
+
+- **Inputs:** Velocity, Direction, Cone Angle (degrees), Speed Min, Speed Max (m/s).
+- **Outputs:** Velocity (Vector3).
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Velocity in m/s; angles in degrees; Delta in seconds.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Add Velocity from Point
+
+Adds a velocity pointing away from Point with a random speed between Speed Min and Speed Max (use a negative speed to point toward it).
+
+- **Inputs:** Position, Velocity, Point, Speed Min, Speed Max (m/s).
+- **Outputs:** Velocity (Vector3).
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Velocity in m/s; angles in degrees; Delta in seconds.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Size over Life
+
+Sets Size from the start size over the particle's life: Size × the same random variation as Initialize Particle × Lerp(Start Scale, End Scale, normalized age) × Scale Curve. The size is recomputed each step, so it never compounds.
+
+- **Inputs:** Size (Vector2, m), Size Random, Start Scale, End Scale; Scale Curve (exposed).
+- **Outputs:** Size (Vector2).
+- **Phase:** Update step (caller invoked)
+- **Units:** Normalized age 0 (birth) to 1 (death) from the particle's Age / Life; fades are fractions of life.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+- **Scale Curve:** Multiplies the size over normalized age (0 = birth, 1 = death).
+
+### Color over Life
+
+Blends Start Color to End Color over the particle's life, fades alpha in over the first Fade In and out over the last Fade Out (fractions of life, 0 = off) and multiplies alpha by Alpha Curve.
+
+- **Inputs:** Start Color, End Color, Fade In, Fade Out (fractions of life); Alpha Curve (exposed).
+- **Outputs:** Color.
+- **Phase:** Update step (caller invoked)
+- **Units:** Normalized age 0 (birth) to 1 (death) from the particle's Age / Life; fades are fractions of life.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+- **Alpha Curve:** Multiplies the alpha over normalized age (0 = birth, 1 = death).
+
+### Alpha over Life
+
+Keeps the RGB of Color and sets its alpha to Opacity × fade envelope × Alpha Curve: in over the first Fade In, out over the last Fade Out (fractions of life; the default fades out over the whole life).
+
+- **Inputs:** Color, Opacity, Fade In, Fade Out (fractions of life); Alpha Curve (exposed).
+- **Outputs:** Color.
+- **Phase:** Update step (caller invoked)
+- **Units:** Normalized age 0 (birth) to 1 (death) from the particle's Age / Life; fades are fractions of life.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+- **Alpha Curve:** Multiplies the alpha over normalized age (0 = birth, 1 = death).
+
+### Velocity over Life
+
+Moves Position by an extra velocity that blends from Start Velocity to End Velocity over life. The extra velocity is not stored in the particle's Velocity, so gravity and drag are not affected (as in other engines' Velocity over Lifetime).
+
+- **Inputs:** Position, Start Velocity, End Velocity (m/s), Delta.
+- **Outputs:** Position (Vector3).
+- **Phase:** Update step (caller invoked)
+- **Units:** Velocity in m/s; angles in degrees; Delta in seconds.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Rotation over Life
+
+Sets Rotation from Start to End (degrees) over the particle's life; the output is in radians for Particle Stage Output.
+
+- **Inputs:** Start, End (degrees).
+- **Outputs:** Rotation (radians).
+- **Phase:** Update step (caller invoked)
+- **Units:** Normalized age 0 (birth) to 1 (death) from the particle's Age / Life; fades are fractions of life.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Rotation Rate
+
+Turns Rotation by Rate (degrees per second) plus a random ± Rate Random per particle each step.
+
+- **Inputs:** Rotation (radians), Rate, Rate Random (degrees/s), Delta.
+- **Outputs:** Rotation (radians).
+- **Phase:** Update step (caller invoked)
+- **Units:** Velocity in m/s; angles in degrees; Delta in seconds.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Size by Speed
+
+Scales Size between Scale at Min and Scale at Max as the speed goes from Speed Min to Speed Max.
+
+- **Inputs:** Velocity, Size (Vector2), Speed Min, Speed Max (m/s), Scale at Min, Scale at Max.
+- **Outputs:** Size (Vector2).
+- **Phase:** Update step (caller invoked)
+- **Units:** Speed in m/s.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Color by Speed
+
+Blends Slow Color to Fast Color as the speed goes from Speed Min to Speed Max.
+
+- **Inputs:** Velocity, Slow Color, Fast Color, Speed Min, Speed Max (m/s).
+- **Outputs:** Color.
+- **Phase:** Update step (caller invoked)
+- **Units:** Speed in m/s.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Limit Velocity
+
+Keeps the speed at or below Max Speed. Dampen 1 clamps at once; a smaller Dampen moves only that fraction of the way toward the limit each step.
+
+- **Inputs:** Velocity, Max Speed (m/s), Dampen (0-1).
+- **Outputs:** Velocity (Vector3).
+- **Phase:** Update step (caller invoked)
+- **Units:** Velocity in m/s; angles in degrees; Delta in seconds.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Inherit Velocity
+
+Adds the emitter's velocity times Amount, measured from the Emitter Input's Delta Matrix over Delta Time. Use it in Spawn so particles of a moving emitter keep its motion.
+
+- **Inputs:** Velocity, Amount.
+- **Outputs:** Velocity (Vector3).
+- **Phase:** Initialization / caller-selected phase
+- **Units:** Velocity in m/s; angles in degrees; Delta in seconds.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Spawn per Unit Distance
+
+An Emission module: emits Per Metre particles for each metre the emitter moves (from Emitter Context), at most Max Rate per second. Add its Emitted Total into the Spawn requests (for example with Add next to the Emitter Rate).
+
+- **Inputs:** Per Metre (particles/m), Max Rate (particles/s).
+- **Outputs:** Emitted Total (Float, like Emitter Rate).
+- **Phase:** Emission graph
+- **Units:** Distances in metres; rates per second.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Point Attraction Force
+
+Pulls Velocity toward Point by Strength (m/s²). With Radius above 0 the pull fades to zero at Radius.
+
+- **Inputs:** Position, Velocity, Point, Strength (m/s²), Radius (m, 0 = no falloff), Delta.
+- **Outputs:** Velocity (Vector3).
+- **Phase:** Update step (caller invoked)
+- **Units:** Velocity is position-units/second; acceleration is position-units/second²; delta time is seconds.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Kill in Sphere
+
+Sets Life to 0 (the particle is removed) while it is inside the sphere, or outside it when Invert is 1.
+
+- **Inputs:** Position, Life, Center, Radius (m), Invert (0 or 1).
+- **Outputs:** Life.
+- **Phase:** Update step (caller invoked)
+- **Units:** Positions and sizes in metres.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Kill in Box
+
+Sets Life to 0 (the particle is removed) while it is inside the box, or outside it when Invert is 1. Half Size is half the box's size on each axis.
+
+- **Inputs:** Position, Life, Center, Half Size (m), Invert (0 or 1).
+- **Outputs:** Life.
+- **Phase:** Update step (caller invoked)
+- **Units:** Positions and sizes in metres.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Camera Offset
+
+A Render Graph module: moves the drawn Position toward the camera by Offset metres (a glow in front of a mesh, sprites that do not cut into walls). The simulation is not changed.
+
+- **Inputs:** Position (world effect space), Offset (m).
+- **Outputs:** Position (Vector3).
+- **Phase:** Render Graph
+- **Units:** Distances in metres; rates per second.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.

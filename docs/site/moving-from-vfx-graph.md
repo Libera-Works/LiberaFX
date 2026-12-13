@@ -33,7 +33,7 @@ Marks in the tables: **✓ Same idea** (a feature that works the same way), **�
 | Exposed properties / Property Binders | Game I/O inputs, Owner Matrix |
 | Events (OnPlay, OnStop, custom) | Signals, Game I/O **Input Signal** |
 
-One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. Many modules you know become a few nodes in Spawn or Update; save combinations you reuse as Graph Groups.
+One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups.
 
 ## Feature map
 
@@ -44,14 +44,14 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Constant Spawn Rate | ✓ Same idea | **Emitter Rate** in the particle's [Emission](cpu-particles.md#emission-host-graph) graph. |
 | Single Burst | ✓ Same idea | **Initial Burst** (once at start) or **Burst** fed by a Signal, in the Emission graph. |
 | Periodic Burst | ↔ Different way | **Burst** fed by a repeating Signal (Timeline keys, **Delay**); no cycle count or probability setting on the Burst itself. |
-| Spawn over distance | ↔ Different way | Build it from **Emitter Context** (current and previous transform) in the Emission graph; no one-node module yet (#170). |
+| Spawn over distance | ✓ Same idea | **Spawn per Unit Distance** standard module in the Emission graph; add its Emitted Total into Spawn requests. |
 | Set Position (AABox, Sphere, Circle, Cone, Torus) | ✓ Same idea | **Emitter Box / Sphere / Circle** nodes and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
 | Set Position (Line, Sequential) | ↔ Different way | **Linear interpolation** between two points by **Random Float** or Particle ID. |
 | Set Position (Mesh, Skinned Mesh), Point Cache | ✓ Same idea | [Point Sets](point-sets.md): **Point Set Sample** on a Procedural Model, Engine Mesh or Skeletal Mesh (bone groups, sections, weights). |
 | Set Position (Depth) | ✗ Missing | Not in the Effect Graph alone; a Scene Depth Field gives positions on what the camera sees (see Beyond). |
-| Set Lifetime / Size / Color Random | ↔ Different way | Nodes in the **Spawn** stage: **Random Float / Random Vector3** (seeded by the particle) into **Particle Stage Output** (Life, Size, Color, Rotation). No single module yet (#170). |
-| Set Velocity Random / from Direction & Speed | ↔ Different way | **Random Vector3** plus a base direction, through **Transform Direction** (Emitter Input matrix), into Velocity; **Radial Velocity** for outward speed. Cone spread is built with nodes (#170). |
-| Inherit source velocity | ↔ Different way | **Emitter Input → Delta Matrix**, or the **Follow Emitter** standard module. |
+| Set Lifetime / Size / Color Random | ✓ Same idea | **Initialize Particle** standard module in Spawn: random Life, Size (± Size Random), Color, random Rotation and Inverse Mass in one node. See [Standard modules](cpu-particles.md#standard-modules). |
+| Set Velocity Random / from Direction & Speed | ✓ Same idea | **Add Velocity** standard module (a cone around Direction, random speed), **Add Velocity from Point** for outward speed; turn with the emitter through **Transform Direction**. See [Standard modules](cpu-particles.md#standard-modules). |
+| Inherit source velocity | ✓ Same idea | **Inherit Velocity** standard module in Spawn (Amount); **Follow Emitter** in Update to keep following. |
 | Local / World space | ↔ Different way | Particles live in effect space. Wire a transform to **Emitter Matrix** and add **Follow Emitter** in Update to move them with the emitter. |
 | Prewarm | ✓ Same idea | **Warmup time (s)** on the CPU Particle, **Effect Warmup** on the root. |
 | Capacity | ✓ Same idea | **Capacity** on the particle (fixed; going over stops the effect with an error). |
@@ -67,12 +67,12 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Force (constant) | ✓ Same idea | Add any acceleration vector into **Integrate Motion**'s Acceleration. |
 | Turbulence | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Vector Field Force | ✗ Missing | Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond). |
-| Conform to Sphere / Attractor | ↔ Different way | GPU: **Spring / Arrive** ([Particle Goals](particle-goals.md)). CPU: build direction × strength into the acceleration; no module yet (#170). |
-| Set Color over Life (gradient) | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |
-| Set Size over Life | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |
-| Set Size / Color by Speed | ↔ Different way | **LengthVector3** of Velocity, remapped, into Size or Color in Update. |
-| Angular velocity / Orient | ↔ Different way | Write **Rotation** (roll, radians) or **Orientation** (quaternion) in Update; quaternion helpers are coming (#156). |
-| Kill (AABox, Sphere) | ↔ Different way | Set Life to the current Age (or 0) with **Compare** (or **Step**) and **Linear interpolation** in Update; no kill-volume module yet (#170). |
+| Conform to Sphere / Attractor | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: **Spring / Arrive** ([Particle Goals](particle-goals.md)). |
+| Set Color over Life (gradient) | ✓ Same idea | **Color over Life** (Start → End Color, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
+| Set Size over Life | ✓ Same idea | **Size over Life** standard module (Start / End Scale and a Scale Curve); **Size by Speed** for speed. |
+| Set Size / Color by Speed | ✓ Same idea | **Size by Speed** / **Color by Speed** standard modules in Update. |
+| Angular velocity / Orient | ✓ Same idea | **Rotation Rate** (degrees per second, ± random) or **Rotation over Life** standard modules for the roll; write **Orientation** (quaternion) for meshes. |
+| Kill (AABox, Sphere) | ✓ Same idea | **Kill in Sphere** / **Kill in Box** standard modules in Update (Invert to kill outside). |
 | Collide with Plane / Sphere / AABox | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
 | Collide with Depth Buffer / SDF | ↔ Different way | GPU particles: **Collide** with a Scene Depth Field (what the camera sees) or an SDF Field. CPU particles cannot read the scene depth yet (#167). Plane / sphere / box shapes need no Field. |
 | Flipbook Player | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |

@@ -112,7 +112,7 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 * **Emitter Box / Sphere / Circle**：箱の中・球の中・円周上のランダムな点。外向きの **Normal** も出るので、放射状の速度や向きにそのまま使えます。
 * **Emitter Input**：**Emitter Matrix**・**Delta Matrix**・**Effect Time**・**Seed**・**Rate**・**Capacity**。
 * **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **Procedural Model** 上の点。[プロシージャルメッシュから放出する](#emit-from-a-procedural-mesh-point-sets)を参照。
-* **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Noise Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。Spawn の開始位置には **Sphere / Box / Torus / Cone Location** と **Mesh Shell** を使います。
+* **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Noise Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。Spawn の開始位置には **Sphere / Box / Torus / Cone Location** と **Mesh Shell** を使います。よく使うモジュールの並び（Initialize Particle、Add Velocity、Size / Color over Life など）は [標準モジュール](#standard-modules) を参照してください。
 
 パーティクルはそれぞれ、CPU パーティクルの **シード** とパーティクル ID から作った自分の **シード** を持つので、同じグラフとシードなら再生のたびに同じ結果になります。Spawn や Update に置いた Random ノードはつなぐ必要がありません。つながっていない Seed はパーティクルのシードになり、Sample Index もノードごとに決まります（[シード付き乱数](quaternion-random.md#unconnected-seed)）。すべてのパーティクルで同じ値にしたいときは、Seed に定数をつなぎます。
 
@@ -125,6 +125,32 @@ Emission グラフが連続放出 Emitter と Initial Burst だけなら、パ�
 * 年齢が寿命に達したパーティクルは消えます。
 
 <a id="emit-from-a-procedural-mesh-point-sets"></a>
+
+<a id="standard-modules"></a>
+
+## 標準モジュール：よく使うモジュールの並び
+
+たいていの層は、同じいくつかの手順でできています。それらは標準モジュール（ふつうのノードでできたロックされた Graph Group。[グループ](groups.md) を参照）として用意されています。ノード一覧から入れて、パーティクルの値（Position・Velocity・Life・Delta）をつなぎ、**設定** はインスペクターで変えます（Group のインスタンスの値なので、定数のノードはいりません）。**Alpha Curve** などのカーブも同じように編集します。
+
+| ステージ | モジュール | すること |
+| --- | --- | --- |
+| Spawn | **Initialize Particle** | Life（Min〜Max の乱数）、Size ×（1 ± Size Random）、Color、Rotation の乱数（度で入力、ラジアンで出力）、Inverse Mass をまとめて作り、Particle Stage Output につなげます |
+| Spawn | **Add Velocity** | Direction のまわりのコーン（Cone Angle は度）の中のランダムな向きに、Speed Min〜Max の速さ |
+| Spawn | **Add Velocity from Point** | Point から離れる向きにランダムな速さ（負の速さで Point に向かいます） |
+| Spawn | **Inherit Velocity** | エミッターの速度 × Amount を足します（Delta Matrix と Delta Time から求めます） |
+| Update | **Size over Life** | Size × Initialize Particle と同じばらつき × Lerp(Start Scale, End Scale) × Scale Curve。毎ステップ計算し直します |
+| Update | **Color over Life** | Start Color から End Color へ。アルファは Fade In / Fade Out（寿命の割合）と Alpha Curve |
+| Update | **Alpha over Life** | RGB はそのまま、アルファ = Opacity × フェード × Alpha Curve |
+| Update | **Velocity over Life** | Velocity には残らない追加の速度（Start → End）で Position を動かします |
+| Update | **Rotation over Life** / **Rotation Rate** | Rotation を Start から End（度）へ、または毎秒 Rate ± Rate Random 度で回します |
+| Update | **Size by Speed** / **Color by Speed** | Speed Min から Speed Max の速さで、サイズの倍率や色を変えます |
+| Update | **Limit Velocity** | 速さを Max Speed 以下にします（Dampen 1 ですぐに抑えます） |
+| Update | **Point Attraction Force** | Point の方へ Strength（m/s²）で引き寄せます。Radius が 0 より大きいと Radius で 0 になります |
+| Update | **Kill in Sphere** / **Kill in Box** | 範囲の中（Invert 1 なら外）で Life を 0 にして消します |
+| Emission | **Spawn per Unit Distance** | エミッターが 1 m 動くごとに Per Metre 個（1 秒に最大 Max Rate 個）。Emitted Total を Spawn requests に足します |
+| Render Graph | **Camera Offset** | 描く Position をカメラの方へずらします。[Render Graph](render-graph.md) を参照 |
+
+パーティクルの Seed・Age・Life を読むモジュール（Initialize Particle、Add Velocity、寿命で変えるモジュール）は、CPU パーティクルの Spawn か Update で使います。乱数は Sample Index 1000 以上を使うので、自分で置いた Random ノードと同じ値にはなりません。速いほど長く伸びる筋には、スプライトの Render Graph のプリセット **速さで伸ばす** を使います。`Reference*` のサンプルはこれらのモジュールで作っていて、1 層が 15 ノードほどです。
 
 ## プロシージャルメッシュから放出する（Point Set）
 

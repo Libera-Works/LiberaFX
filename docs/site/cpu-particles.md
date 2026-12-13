@@ -111,7 +111,7 @@ Use these nodes in Spawn and Update:
 * **Emitter Box / Sphere / Circle**: a random point in a box, inside a sphere or on a circle, with an outward **Normal** for radial velocity or orientation.
 * **Emitter Input**: the **Emitter Matrix**, **Delta Matrix**, **Effect Time**, **Seed**, **Rate** and **Capacity**.
 * **Point Set Sample** and **Read Point Attributes**: points on a **Procedural Model** named in the Attribute Graph. See [Emit from a procedural mesh](#emit-from-a-procedural-mesh-point-sets).
-* **Standard modules**: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, **Noise Force**, **Radial Velocity** and **Follow Emitter**, used with **Integrate Motion**; **Sphere / Box / Torus / Cone Location** and **Mesh Shell** for start positions in Spawn.
+* **Standard modules**: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, **Noise Force**, **Radial Velocity** and **Follow Emitter**, used with **Integrate Motion**; **Sphere / Box / Torus / Cone Location** and **Mesh Shell** for start positions in Spawn; and the usual module stack (Initialize Particle, Add Velocity, Size / Color over Life and more), see [Standard modules](#standard-modules).
 
 Each particle has its own **Seed**, made from the CPU Particle's **Seed** and the particle's ID, so the same graph and seed give the same result each time it plays. A Random node placed in Spawn or Update needs no wiring: an unconnected Seed is the particle's Seed, and each node gets its own Sample Index (see [seeded random nodes](quaternion-random.md#unconnected-seed)). Connect a constant to Seed when every particle should get the same value.
 
@@ -122,6 +122,32 @@ Inside Spawn and Update:
 * Readers such as Position give the value at the start of the stage, not a value written earlier in the same stage.
 * **Particle Step Delta** is the simulation step time (zero at birth). **Frame Delta** is the game frame time.
 * A particle is removed when its age reaches its life.
+
+<a id="standard-modules"></a>
+
+## Standard modules: the usual module stack
+
+Most layers need the same few steps. They are standard modules (locked Graph Groups of ordinary nodes, see [Groups](groups.md)): insert one from the node list, wire the particle values (Position, Velocity, Life, Delta) and set its **settings** in the Inspector (they are Group instance values, so no constant nodes are needed). Curves such as **Alpha Curve** are edited the same way.
+
+| Stage | Module | What it does |
+| --- | --- | --- |
+| Spawn | **Initialize Particle** | Random Life (Min–Max), Size × (1 ± Size Random), Color, random Rotation (degrees in, radians out) and Inverse Mass, ready for Particle Stage Output |
+| Spawn | **Add Velocity** | A random direction inside a cone around Direction (Cone Angle in degrees) with a random speed (Speed Min–Max) |
+| Spawn | **Add Velocity from Point** | Away from Point with a random speed (a negative speed points toward it) |
+| Spawn | **Inherit Velocity** | Adds the emitter's velocity × Amount (from the Delta Matrix over Delta Time) |
+| Update | **Size over Life** | Size × the same variation as Initialize Particle × Lerp(Start Scale, End Scale) × Scale Curve, recomputed each step |
+| Update | **Color over Life** | Start Color → End Color, alpha with Fade In / Fade Out (fractions of life) and an Alpha Curve |
+| Update | **Alpha over Life** | Keeps the RGB, alpha = Opacity × fade × Alpha Curve |
+| Update | **Velocity over Life** | Moves Position by an extra velocity (Start → End) that is not kept in Velocity |
+| Update | **Rotation over Life** / **Rotation Rate** | Rotation from Start to End (degrees), or turning at Rate ± Rate Random degrees per second |
+| Update | **Size by Speed** / **Color by Speed** | Size scale or colour from Speed Min to Speed Max |
+| Update | **Limit Velocity** | Keeps the speed at or below Max Speed (Dampen 1 clamps at once) |
+| Update | **Point Attraction Force** | Pulls toward Point by Strength (m/s²), fading to zero at Radius when Radius is above 0 |
+| Update | **Kill in Sphere** / **Kill in Box** | Sets Life to 0 inside the volume (outside with Invert 1), so the particle is removed |
+| Emission | **Spawn per Unit Distance** | Per Metre particles for each metre the emitter moves (at most Max Rate per second); add its Emitted Total into Spawn requests |
+| Render Graph | **Camera Offset** | Moves the drawn Position toward the camera; see [Render Graph](render-graph.md) |
+
+Modules that read the particle's Seed, Age or Life (Initialize Particle, Add Velocity, the over-life modules) work in a CPU particle's Spawn or Update. Their random values use Sample Indices from 1000 up, so they never repeat a Random node of your own. For streaks that grow longer when fast, use the sprite Render Graph preset **Stretch by Speed**. The `Reference*` samples are built from these modules: a layer is about 15 nodes.
 
 ## Emit from a procedural mesh (Point Sets)
 

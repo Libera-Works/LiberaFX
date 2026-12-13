@@ -29,7 +29,7 @@ Marks in the tables: **✓ Same idea** (a feature that works the same way), **�
 | Amount, Explosiveness | The particle's **Emission** graph and **Capacity** |
 | Draw Passes + material | Renderer cards, each with a **Render Graph** |
 
-One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. Many modules you know become a few nodes in Spawn or Update; save combinations you reuse as Graph Groups.
+One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups.
 
 ## Feature map
 
@@ -38,7 +38,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Feature | Status | In LIBERA FX |
 |---|---|---|
 | Amount | ↔ Different way | **Capacity** on the particle (fixed; going over stops the effect with an error). |
-| Lifetime | ↔ Different way | Nodes in the **Spawn** stage: **Random Float / Random Vector3** (seeded by the particle) into **Particle Stage Output** (Life, Size, Color, Rotation). No single module yet (#170). |
+| Lifetime | ✓ Same idea | **Initialize Particle** standard module in Spawn: random Life, Size (± Size Random), Color, random Rotation and Inverse Mass in one node. See [Standard modules](cpu-particles.md#standard-modules). |
 | One Shot / Explosiveness | ✓ Same idea | **Initial Burst** (once at start) or **Burst** fed by a Signal, in the Emission graph. |
 | Preprocess | ✓ Same idea | **Warmup time (s)** on the CPU Particle, **Effect Warmup** on the root. |
 | Speed Scale | ↔ Different way | The game advances the effect with its own time (pause and slow motion follow it); no per-effect speed setting in the graph. |
@@ -54,20 +54,20 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 
 | Feature | Status | In LIBERA FX |
 |---|---|---|
-| Direction, Spread, Initial Velocity | ↔ Different way | **Random Vector3** plus a base direction, through **Transform Direction** (Emitter Input matrix), into Velocity; **Radial Velocity** for outward speed. Cone spread is built with nodes (#170). |
-| Angle, Angular Velocity | ↔ Different way | Write **Rotation** (roll, radians) or **Orientation** (quaternion) in Update; quaternion helpers are coming (#156). |
+| Direction, Spread, Initial Velocity | ✓ Same idea | **Add Velocity** standard module (a cone around Direction, random speed), **Add Velocity from Point** for outward speed; turn with the emitter through **Transform Direction**. See [Standard modules](cpu-particles.md#standard-modules). |
+| Angle, Angular Velocity | ✓ Same idea | **Rotation Rate** (degrees per second, ± random) or **Rotation over Life** standard modules for the roll; write **Orientation** (quaternion) for meshes. |
 | Orbit Velocity, Radial / Tangential Accel | ↔ Different way | **Vortex Force** (around an axis) or **Radial Velocity** (outward). |
 | Linear Accel | ✓ Same idea | Add any acceleration vector into **Integrate Motion**'s Acceleration. |
 | Gravity | ✓ Same idea | **Gravity Force** standard module, into **Integrate Motion**. |
 | Damping | ✓ Same idea | **Drag** standard module. |
-| Velocity Limit | ↔ Different way | Build it with **LengthVector3**, **Minimum** and **NormalizeVector3**; no module yet (#170). |
-| Scale, Scale Curve, Scale over Velocity | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |
-| Color, Color Ramp, Initial Ramp | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |
+| Velocity Limit | ✓ Same idea | **Limit Velocity** standard module (Max Speed, Dampen). |
+| Scale, Scale Curve, Scale over Velocity | ✓ Same idea | **Size over Life** standard module (Start / End Scale and a Scale Curve); **Size by Speed** for speed. |
+| Color, Color Ramp, Initial Ramp | ✓ Same idea | **Color over Life** (Start → End Color, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
 | Hue Variation | ↔ Different way | Random hue: **Random Float** into a colour **LerpVector4** in Spawn. |
 | Animation (Anim Speed, Offset) | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Turbulence | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Collision + GPUParticlesCollision nodes | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
-| GPUParticlesAttractor (sphere, box) | ↔ Different way | GPU: **Spring / Arrive** ([Particle Goals](particle-goals.md)). CPU: build direction × strength into the acceleration; no module yet (#170). |
+| GPUParticlesAttractor (sphere, box) | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: **Spring / Arrive** ([Particle Goals](particle-goals.md)). |
 | GPUParticlesAttractor (vector field) | ✗ Missing | Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond). |
 | Custom process shader / custom data | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
 

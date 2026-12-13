@@ -284,6 +284,16 @@ active document as undoable edits and leaves existing nodes alone.
   Compare → Emit Event for Event Points. GPU programs use
   `collideShape("plane|sphere|box[ inside]:position|velocity|hit", p, v,
   float3(radius, bounce, friction), center, size)`, the same results.
+  The everyday modules of other engines are standard modules too (#170):
+  Spawn **Initialize Particle** (Life, Size, Color, Rotation, Inverse Mass),
+  **Add Velocity** (cone), **Add Velocity from Point**, **Inherit Velocity**;
+  Update **Size / Color / Alpha / Velocity / Rotation over Life**, **Rotation
+  Rate**, **Size / Color by Speed**, **Limit Velocity**, **Point Attraction
+  Force**, **Kill in Sphere / Box**; Emission **Spawn per Unit Distance** (add its
+  Emitted Total into Spawn requests); Render Graph **Camera Offset**. Their
+  settings are Group instance values (Inspector), not pins to wire with
+  constants; particle values (Position, Velocity, Life, Delta) are pins. The
+  Reference* samples are built from them.
 
 Read the result afterwards and explain what was added in terms of the concepts
 above.
@@ -585,7 +595,8 @@ and refreshes the graph context before the next shared message.
   Render Particle / View / Context values they read, the ribbon fallback) and its
   presets; `libera_render_graph_preset {nodeId, preset, target?}` rewires only those
   pins with ordinary nodes (one undo step). Presets: sprite `cameraBillboard`,
-  `particleFacing`, `targetLookAt`; model `drawMatrixOrientation`, `targetLookAt`;
+  `particleFacing`, `stretchBySpeed` (also rewires Size: longer when fast),
+  `targetLookAt`; model `drawMatrixOrientation`, `targetLookAt`;
   CPU ribbon `faceCamera`, `faceTarget`, `alongGround`, `drawFacing`. **Ribbon
   Facing** (ribbon graphs only) keeps the strip Tangent (Render Particle
   `tangent`, ribbon graphs only) and turns the Normal toward the camera, a target

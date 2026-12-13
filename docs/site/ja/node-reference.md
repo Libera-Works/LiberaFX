@@ -70,7 +70,7 @@ title: 標準ノード図鑑
   - [プロシージャル (3)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (12)](#family-group-topology)
-- [標準 Group モジュール (26)](#standard-modules)
+- [標準 Group モジュール (44)](#standard-modules)
 
 <span id="category-control"></span>
 ## 実行フローと寿命
@@ -5018,5 +5018,206 @@ Emitter Matrix 入力と Identity → Draw Matrix を接続済みの編集可能
 - **出力:** なし（ワールド空間に直接パーティクルを描画します）
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### パーティクルの初期化
+
+Spawn で、パーティクルの最初の値をまとめて決めます。Life は Life Min〜Life Max の乱数、Size は 1 ± Size Random の乱数を掛けた値、Color、Rotation は Rotation Min〜Max（度、出力はラジアン）の乱数、Inverse Mass は 1 / Mass です。出力を Particle Stage Output につなぎます。Size over Life と Size by Speed は同じサイズのばらつきを使います。
+
+- **入力:** Life Min、Life Max（秒）、Size（Vector2、m）、Size Random（割合）、Color、Rotation Min / Max（度）、Mass。
+- **出力:** Life、Size（Vector2）、Color、Rotation（ラジアン）、Inverse Mass。
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** Life は秒、Size と Mass は m と kg、Rotation の入力は度で出力はラジアン。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 速度を足す
+
+Direction のまわりのコーンの中のランダムな向き（Cone Angle は度。0 でまっすぐ、180 で全方向）に、Speed Min〜Speed Max のランダムな速さの速度を足します。向きはコーンの中に均等に散らばります。
+
+- **入力:** Velocity、Direction、Cone Angle（度）、Speed Min、Speed Max（m/s）。
+- **出力:** Velocity（Vector3）。
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 速度は m/s、角度は度、Delta は秒。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 点から速度を足す
+
+Point から離れる向きに、Speed Min〜Speed Max のランダムな速さの速度を足します（負の速さで Point に向かいます）。
+
+- **入力:** Position、Velocity、Point、Speed Min、Speed Max（m/s）。
+- **出力:** Velocity（Vector3）。
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 速度は m/s、角度は度、Delta は秒。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 寿命でサイズ
+
+寿命に沿って Size を決めます。Size × Initialize Particle と同じ乱数のばらつき × Lerp(Start Scale, End Scale, 正規化した年齢) × Scale Curve。毎ステップ最初のサイズから計算し直すので、掛け算がたまりません。
+
+- **入力:** Size（Vector2、m）、Size Random、Start Scale、End Scale。Scale Curve（公開パラメーター）。
+- **出力:** Size（Vector2）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 正規化した年齢は Age / Life の 0（誕生）〜1（消滅）。フェードは寿命に対する割合。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+- **Scale Curve:** 正規化した年齢（0 = 誕生、1 = 消滅）に沿ってサイズに掛けます。
+
+### 寿命で色
+
+寿命に沿って Start Color から End Color へ変えます。アルファは最初の Fade In で現れ、最後の Fade Out で消えます（寿命に対する割合。0 で無効）。さらに Alpha Curve を掛けます。
+
+- **入力:** Start Color、End Color、Fade In、Fade Out（寿命の割合）。Alpha Curve（公開パラメーター）。
+- **出力:** Color。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 正規化した年齢は Age / Life の 0（誕生）〜1（消滅）。フェードは寿命に対する割合。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+- **Alpha Curve:** 正規化した年齢（0 = 誕生、1 = 消滅）に沿ってアルファに掛けます。
+
+### 寿命でアルファ
+
+Color の RGB はそのまま、アルファを Opacity × フェード × Alpha Curve にします。最初の Fade In で現れ、最後の Fade Out で消えます（寿命の割合。既定は寿命全体で消えていきます）。
+
+- **入力:** Color、Opacity、Fade In、Fade Out（寿命の割合）。Alpha Curve（公開パラメーター）。
+- **出力:** Color。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 正規化した年齢は Age / Life の 0（誕生）〜1（消滅）。フェードは寿命に対する割合。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+- **Alpha Curve:** 正規化した年齢（0 = 誕生、1 = 消滅）に沿ってアルファに掛けます。
+
+### 寿命で速度
+
+寿命に沿って Start Velocity から End Velocity へ変わる追加の速度で Position を動かします。追加の速度はパーティクルの Velocity には残らないので、重力やドラッグには影響しません（ほかのエンジンの Velocity over Lifetime と同じです）。
+
+- **入力:** Position、Start Velocity、End Velocity（m/s）、Delta。
+- **出力:** Position（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速度は m/s、角度は度、Delta は秒。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 寿命で回転
+
+寿命に沿って Rotation を Start から End（度）へ変えます。出力は Particle Stage Output 用のラジアンです。
+
+- **入力:** Start、End（度）。
+- **出力:** Rotation（ラジアン）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 正規化した年齢は Age / Life の 0（誕生）〜1（消滅）。フェードは寿命に対する割合。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 回転の速さ
+
+毎ステップ、Rotation を Rate（度/秒）とパーティクルごとの乱数 ± Rate Random だけ回します。
+
+- **入力:** Rotation（ラジアン）、Rate、Rate Random（度/秒）、Delta。
+- **出力:** Rotation（ラジアン）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速度は m/s、角度は度、Delta は秒。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 速さでサイズ
+
+速さが Speed Min から Speed Max になるにつれて、Size を Scale at Min から Scale at Max 倍にします。
+
+- **入力:** Velocity、Size（Vector2）、Speed Min、Speed Max（m/s）、Scale at Min、Scale at Max。
+- **出力:** Size（Vector2）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速さは m/s。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 速さで色
+
+速さが Speed Min から Speed Max になるにつれて、Slow Color から Fast Color へ変えます。
+
+- **入力:** Velocity、Slow Color、Fast Color、Speed Min、Speed Max（m/s）。
+- **出力:** Color。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速さは m/s。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 速度の制限
+
+速さを Max Speed 以下にします。Dampen 1 ですぐに抑え、小さい値では毎ステップその割合だけ近づけます。
+
+- **入力:** Velocity、Max Speed（m/s）、Dampen（0〜1）。
+- **出力:** Velocity（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速度は m/s、角度は度、Delta は秒。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 速度の継承
+
+エミッターの速度 × Amount を足します。エミッターの速度は Emitter Input の Delta Matrix と Delta Time から求めます。Spawn で使うと、動くエミッターのパーティクルがその動きを受け継ぎます。
+
+- **入力:** Velocity、Amount。
+- **出力:** Velocity（Vector3）。
+- **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
+- **単位:** 速度は m/s、角度は度、Delta は秒。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 距離で発生
+
+Emission のモジュールです。エミッターが 1 m 動くごとに Per Metre 個のパーティクルを出します（Emitter Context から測ります）。1 秒あたり最大 Max Rate 個です。Emitted Total を Spawn requests に足します（たとえば Emitter Rate の隣の Add で）。
+
+- **入力:** Per Metre（個/m）、Max Rate（個/秒）。
+- **出力:** Emitted Total（Float、Emitter Rate と同じ）。
+- **フェーズ:** Emission グラフ
+- **単位:** 距離は m、レートは 1 秒あたり。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 点への引力
+
+Velocity を Point の方へ Strength（m/s²）で引き寄せます。Radius が 0 より大きいと、Radius で 0 になるように弱まります。
+
+- **入力:** Position、Velocity、Point、Strength（m/s²）、Radius（m、0 で減衰なし）、Delta。
+- **出力:** Velocity（Vector3）。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 速度は位置単位/秒、加速度は位置単位/秒²、delta time は秒です。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 球の中で消す
+
+球の中にいる間（Invert が 1 なら外にいる間）、Life を 0 にしてパーティクルを消します。
+
+- **入力:** Position、Life、Center、Radius（m）、Invert（0 か 1）。
+- **出力:** Life。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 位置と大きさは m。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 箱の中で消す
+
+箱の中にいる間（Invert が 1 なら外にいる間）、Life を 0 にしてパーティクルを消します。Half Size は各軸の箱の大きさの半分です。
+
+- **入力:** Position、Life、Center、Half Size（m）、Invert（0 か 1）。
+- **出力:** Life。
+- **フェーズ:** 更新ステップ（呼び出し側が実行）
+- **単位:** 位置と大きさは m。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### カメラ方向へずらす
+
+Render Graph のモジュールです。描く Position をカメラの方へ Offset m ずらします（メッシュの手前に出す光、壁にめり込まないスプライト）。シミュレーションは変わりません。
+
+- **入力:** Position（ワールドのエフェクト空間）、Offset（m）。
+- **出力:** Position（Vector3）。
+- **フェーズ:** Render Graph
+- **単位:** 距離は m、レートは 1 秒あたり。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。

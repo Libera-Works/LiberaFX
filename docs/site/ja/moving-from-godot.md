@@ -29,7 +29,7 @@ title: Godot のパーティクルから移る
 | Amount, Explosiveness | パーティクルの **Emission** グラフと **Capacity** |
 | Draw Passes とマテリアル | レンダラーのカード（それぞれ **Render Graph** つき） |
 
-1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。モジュールの多くは、数個のノードの組み合わせとして Spawn や Update に置きます。よく使う組み合わせは Graph Group にして再利用できます。
+1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。
 
 ## 機能の対応表
 
@@ -38,7 +38,7 @@ title: Godot のパーティクルから移る
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
 | Amount | ↔ 別のやり方 | パーティクルの **Capacity**（固定。超えるとエラーで止まる）。 |
-| Lifetime | ↔ 別のやり方 | **Spawn** ステージのノード：**浮動小数点乱数 / 3D ベクトル乱数**（パーティクルの Seed）を **パーティクルステージ出力**（Life・Size・Color・Rotation）へ。1 つのモジュールはまだない（#170）。 |
+| Lifetime | ✓ あり | Spawn の **Initialize Particle** 標準モジュール：Life の乱数、Size（± Size Random）、Color、Rotation の乱数、Inverse Mass を 1 つのノードで。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
 | One Shot / Explosiveness | ✓ あり | Emission グラフの **Initial Burst**（開始時に 1 回）か、Signal を入れる **Burst**。 |
 | Preprocess | ✓ あり | CPU Particle の **ウォームアップ時間 (秒)**、ルートの **Effect Warmup**。 |
 | Speed Scale | ↔ 別のやり方 | ゲームが自分の時間でエフェクトを進める（一時停止・スローも従う）。グラフの中にエフェクトごとの速さの設定はない。 |
@@ -54,20 +54,20 @@ title: Godot のパーティクルから移る
 
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
-| Direction, Spread, Initial Velocity | ↔ 別のやり方 | **3D ベクトル乱数** と基本の向きを **方向を変換**（Emitter Input の行列）で Velocity へ。外向きの速さは **放射初速 (Radial Velocity)**。コーン状の広がりはノードで作る（#170）。 |
-| Angle, Angular Velocity | ↔ 別のやり方 | Update で **Rotation**（ロール、ラジアン）か **Orientation**（クォータニオン）を書く。クォータニオンの補助ノードは #156。 |
+| Direction, Spread, Initial Velocity | ✓ あり | **Add Velocity** 標準モジュール（Direction のまわりのコーン、ランダムな速さ）、外向きの速さは **Add Velocity from Point**。エミッターの向きには **方向を変換** で合わせる。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
+| Angle, Angular Velocity | ✓ あり | ロールは **Rotation Rate**（毎秒の度、± 乱数）か **Rotation over Life** 標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |
 | Orbit Velocity, Radial / Tangential Accel | ↔ 別のやり方 | **渦フォース (Vortex Force)**（軸の周り）か **放射初速 (Radial Velocity)**（外向き）。 |
 | Linear Accel | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
 | Gravity | ✓ あり | 標準モジュール **重力 (Gravity Force)** を **移動積分** へ。 |
 | Damping | ✓ あり | 標準モジュール **ドラッグ (Drag)**。 |
-| Velocity Limit | ↔ 別のやり方 | **LengthVector3**・**最小値**・**NormalizeVector3** で作る。モジュールはまだない（#170）。 |
-| Scale, Scale Curve, Scale over Velocity | ↔ 別のやり方 | Update で **年齢の正規化 (Normalize Age)**（または Age ÷ Life と **Saturate**）を **線形補間** / **LerpVector4** や **Fカーブ（スカラー）** へ。グラデーションのモジュールはまだない（#170）。 |
-| Color, Color Ramp, Initial Ramp | ↔ 別のやり方 | Update で **年齢の正規化 (Normalize Age)**（または Age ÷ Life と **Saturate**）を **線形補間** / **LerpVector4** や **Fカーブ（スカラー）** へ。グラデーションのモジュールはまだない（#170）。 |
+| Velocity Limit | ✓ あり | **Limit Velocity** 標準モジュール（Max Speed、Dampen）。 |
+| Scale, Scale Curve, Scale over Velocity | ✓ あり | **Size over Life** 標準モジュール（Start / End Scale と Scale Curve）。速さでは **Size by Speed**。 |
+| Color, Color Ramp, Initial Ramp | ✓ あり | Update の **Color over Life**（Start → End Color、Fade In / Out、Alpha Curve）または **Alpha over Life** 標準モジュール。 |
 | Hue Variation | ↔ 別のやり方 | 色相のばらつき：Spawn で **浮動小数点乱数** を色の **LerpVector4** へ。 |
 | Animation (Anim Speed, Offset) | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
 | Turbulence | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカール ノイズ）、または Update の **カール ノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
 | Collision + GPUParticlesCollision nodes | ✓ あり | CPU の Update で **平面に衝突**・**球に衝突**・**箱に衝突**（Field なし）、GPU の Update で **Collide Shape**。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。 |
-| GPUParticlesAttractor (sphere, box) | ↔ 別のやり方 | GPU：**Spring / Arrive**（[Goal](particle-goals.md)）。CPU：向き × 強さを加速度に作る。モジュールはまだない（#170）。 |
+| GPUParticlesAttractor (sphere, box) | ✓ あり | CPU：**Point Attraction Force** 標準モジュール（Strength、Radius で減衰）。GPU：**Spring / Arrive**（[Goal](particle-goals.md)）。 |
 | GPUParticlesAttractor (vector field) | ✗ なし | Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。 |
 | Custom process shader / custom data | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU は 64 スロット、GPU は名前つき）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
 

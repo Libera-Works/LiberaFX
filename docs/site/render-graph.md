@@ -63,6 +63,10 @@ can be used on CPU. Nodes with Signals, Game I/O, lifecycle nodes, particle
 stages and simulation containers are rejected: drawing never changes
 simulation state.
 
+The standard module **Camera Offset** moves the drawn Position toward the
+camera by **Offset** metres (a glow in front of a mesh, sprites that do not cut
+into walls); wire Render Particle Position in and its Position to Render Output.
+
 ## Sprite contract
 
 | Output | Type | Space | Default |
@@ -105,6 +109,7 @@ Graph to see and edit what the preset built.
 |---|---|---|
 | Sprite (CPU, GPU) | **Camera Billboard** | `Facing (Camera) → Roll Axes (Rotation) → Right, Up` (the default graph) |
 | | **Particle Facing (velocity)** | `Facing (Velocity) → Roll Axes (Rotation)`: Up along the particle's Velocity |
+| | **Stretch by Speed (velocity)** | Particle Facing, plus `Size × (1, 1 + Speed × 0.05)` into **Size**: streaks along the velocity that grow longer the faster the particle moves (change the 0.05 in the Multiply node) |
 | | **Target LookAt** | `Facing (Target, (0, 1, 0)) → Roll Axes (Rotation)`: the sprite faces the target point |
 | Model (CPU, GPU) | **Draw Matrix × Orientation** | `Render Context Draw Matrix + Render Particle Orientation → Orient Axes` (the default graph) |
 | | **Target LookAt** | `Facing (Target)`: X = -Right, Y = Up, Z = X × Y, so the model's Z points at the target and Y stays up |

@@ -30,7 +30,7 @@ Marks in the tables: **✓ Same idea** (a feature that works the same way), **�
 | …over Lifetime modules | **Update** stage |
 | Renderer module | Renderer cards, each with a **Render Graph** |
 
-One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. Many modules you know become a few nodes in Spawn or Update; save combinations you reuse as Graph Groups.
+One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups.
 
 ## Feature map
 
@@ -41,7 +41,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Duration, Looping | ↔ Different way | A **Spawnable Group** with **Life Time**, or Emitter Rate 0 and **End automatically when idle**. |
 | Prewarm | ✓ Same idea | **Warmup time (s)** on the CPU Particle, **Effect Warmup** on the root. |
 | Start Delay | ✓ Same idea | **Delay** node before the particle's start Signal. |
-| Start Lifetime / Speed / Size / Rotation / Color | ↔ Different way | Nodes in the **Spawn** stage: **Random Float / Random Vector3** (seeded by the particle) into **Particle Stage Output** (Life, Size, Color, Rotation). No single module yet (#170). |
+| Start Lifetime / Speed / Size / Rotation / Color | ✓ Same idea | **Initialize Particle** standard module in Spawn: random Life, Size (± Size Random), Color, random Rotation and Inverse Mass in one node. See [Standard modules](cpu-particles.md#standard-modules). |
 | Gravity Modifier | ✓ Same idea | **Gravity Force** standard module, into **Integrate Motion**. |
 | Simulation Space (Local / World) | ↔ Different way | Particles live in effect space. Wire a transform to **Emitter Matrix** and add **Follow Emitter** in Update to move them with the emitter. |
 | Simulation Speed | ↔ Different way | The game advances the effect with its own time (pause and slow motion follow it); no per-effect speed setting in the graph. |
@@ -55,7 +55,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Feature | Status | In LIBERA FX |
 |---|---|---|
 | Rate over Time | ✓ Same idea | **Emitter Rate** in the particle's [Emission](cpu-particles.md#emission-host-graph) graph. |
-| Rate over Distance | ↔ Different way | Build it from **Emitter Context** (current and previous transform) in the Emission graph; no one-node module yet (#170). |
+| Rate over Distance | ✓ Same idea | **Spawn per Unit Distance** standard module in the Emission graph; add its Emitted Total into Spawn requests. |
 | Bursts (cycles, interval, probability) | ↔ Different way | **Burst** fed by a repeating Signal (Timeline keys, **Delay**); no cycle count or probability setting on the Burst itself. |
 | Shape: Sphere, Cone, Donut, Box, Circle | ✓ Same idea | **Emitter Box / Sphere / Circle** nodes and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
 | Shape: Edge, Rectangle | ↔ Different way | **Linear interpolation** between two points by **Random Float** or Particle ID. |
@@ -65,19 +65,19 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 
 | Feature | Status | In LIBERA FX |
 |---|---|---|
-| Velocity over Lifetime (linear, orbital, radial) | ↔ Different way | **Vortex Force** (around an axis) or **Radial Velocity** (outward). |
+| Velocity over Lifetime (linear, orbital, radial) | ✓ Same idea | **Velocity over Life** (an extra velocity, Start → End), **Vortex Force** (around an axis) or **Radial Velocity** (outward). |
 | Limit Velocity over Lifetime (Drag) | ✓ Same idea | **Drag** standard module. |
-| Limit Velocity over Lifetime (speed limit) | ↔ Different way | Build it with **LengthVector3**, **Minimum** and **NormalizeVector3**; no module yet (#170). |
-| Inherit Velocity | ↔ Different way | **Emitter Input → Delta Matrix**, or the **Follow Emitter** standard module. |
+| Limit Velocity over Lifetime (speed limit) | ✓ Same idea | **Limit Velocity** standard module (Max Speed, Dampen). |
+| Inherit Velocity | ✓ Same idea | **Inherit Velocity** standard module in Spawn (Amount); **Follow Emitter** in Update to keep following. |
 | Force over Lifetime | ✓ Same idea | Add any acceleration vector into **Integrate Motion**'s Acceleration. |
-| Color over Lifetime | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |
-| Color by Speed / Size by Speed | ↔ Different way | **LengthVector3** of Velocity, remapped, into Size or Color in Update. |
-| Size over Lifetime | ↔ Different way | **Normalize Age** (or Age ÷ Life, **Saturate**) into **Linear interpolation** / **LerpVector4** or an **Float F-Curve** in Update. No gradient module yet (#170). |
-| Rotation over Lifetime / by Speed | ↔ Different way | Write **Rotation** (roll, radians) or **Orientation** (quaternion) in Update; quaternion helpers are coming (#156). |
+| Color over Lifetime | ✓ Same idea | **Color over Life** (Start → End Color, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
+| Color by Speed / Size by Speed | ✓ Same idea | **Size by Speed** / **Color by Speed** standard modules in Update. |
+| Size over Lifetime | ✓ Same idea | **Size over Life** standard module (Start / End Scale and a Scale Curve); **Size by Speed** for speed. |
+| Rotation over Lifetime / by Speed | ✓ Same idea | **Rotation Rate** (degrees per second, ± random) or **Rotation over Life** standard modules for the roll; write **Orientation** (quaternion) for meshes. |
 | External Forces | ✗ Missing | Not in the Effect Graph alone; wind and force zones across effects are [World Fields](fields.md) (see Beyond). |
 | Noise | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Collision (Planes, World) | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
-| Triggers | ↔ Different way | Set Life to the current Age (or 0) with **Compare** (or **Step**) and **Linear interpolation** in Update; no kill-volume module yet (#170). |
+| Triggers | ✓ Same idea | **Kill in Sphere** / **Kill in Box** standard modules in Update (Invert to kill outside). |
 | Sub Emitters (Birth, Collision, Death) | ✗ Missing | Per particle: not yet (#152). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
 | Texture Sheet Animation | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Custom Data | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
@@ -88,7 +88,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 |---|---|---|
 | Lights module | ✗ Missing | No light renderer yet (#150). |
 | Trails module | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
-| Render Mode: Billboard, Stretched Billboard | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
+| Render Mode: Billboard, Stretched Billboard | ✓ Same idea | Render Graph presets: **Camera Billboard**, **Particle Facing (velocity)**, **Stretch by Speed (velocity)** (longer when fast), **Target LookAt**; the **Facing** node for a fixed axis. |
 | Render Mode: Horizontal / Vertical Billboard | ↔ Different way | **Facing (Axis)** in the Render Graph (for example a horizontal or vertical billboard). |
 | Render Mode: Mesh | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
 | Material, Trail Material | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
