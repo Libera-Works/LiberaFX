@@ -99,7 +99,7 @@ title: Unity VFX Graph から移る
 
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
-| GPU Events (Trigger on Die / Collide / Always) | ✗ なし | パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
+| GPU Events (Trigger on Die / Collide / Always) | ↔ 別のやり方 | パーティクルごと：CPU パーティクルでは Update の **Emit Event** でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントはまだない。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
 | OnPlay / OnStop / custom events | ✓ あり | エフェクトへの入力：[ゲーム I/O](game-io.md) の **入力 Signal** を **Burst** などへ。 |
 | Exposed properties | ✓ あり | [ゲーム I/O](game-io.md) の入力、Spawnable Group の **Spawn Input**、エンジンが渡す **親の行列**。 |
 | Output Event (to scripts) | ↔ 別のやり方 | [ゲーム I/O](game-io.md) の出力とイベント。プログラマーは SDK で CPU パーティクルを読める。 |
@@ -116,7 +116,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 * 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。
 * 組み込みのスプライトのマテリアルには、ソフトパーティクルとカメラのフェードの設定がまだない（#169）。[Procedural Material](procedural-resources.md#soft-particles) の **深度フェード** / **カメラフェード** を使う。
 * GPU の Sprite / Model レンダラーは、まだ粒を並べ替えない（#168）。CPU のレンダラーは並べ替えられる（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
-* パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
+* パーティクルごと：CPU パーティクルでは Update の **Emit Event** でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントはまだない。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
 * Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。
 
 ## 参考エフェクトを開く

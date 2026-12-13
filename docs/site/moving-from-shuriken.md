@@ -78,7 +78,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Noise | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
 | Collision (Planes, World) | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). |
 | Triggers | ✓ Same idea | **Kill in Sphere** / **Kill in Box** standard modules in Update (Invert to kill outside). |
-| Sub Emitters (Birth, Collision, Death) | ✗ Missing | Per particle: not yet (#152). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
+| Sub Emitters (Birth, Collision, Death) | ✓ Same idea | Per particle: in CPU particles, **Emit Event** in an Update marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions; GPU particles have no events yet. Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
 | Texture Sheet Animation | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Custom Data | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute** (64 CPU slots; named GPU attributes); read in the Render Graph with **Render Particle Custom**. |
 
@@ -106,7 +106,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 * No light renderer yet (#150).
 * The built-in sprite material has no soft-particle or camera fade setting yet (#169); use **Depth Fade** / **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles).
 * GPU Sprite / Model renderers do not sort their particles yet (#168); CPU renderers do ([Draw smoke back to front](cpu-particles.md#sort-particles)).
-* Per particle: not yet (#152). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.
+* Per particle: in CPU particles, **Emit Event** in an Update marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions; GPU particles have no events yet. Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.
 
 ## Open the reference effects
 

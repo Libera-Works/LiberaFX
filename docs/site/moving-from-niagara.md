@@ -99,7 +99,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 
 | Feature | Status | In LIBERA FX |
 |---|---|---|
-| Event handlers (death, collision, location) | ✗ Missing | Per particle: not yet (#152). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
+| Event handlers (death, collision, location) | ✓ Same idea | Per particle: in CPU particles, **Emit Event** in an Update marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions; GPU particles have no events yet. Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
 | Emitter / System State (loop, inactive, complete) | ✓ Same idea | [Signals and lifecycle](signals-and-lifecycle.md): **On Start**, **Delay**, Phases (Start, Loop, End), **End automatically when idle**, **On Destroy**. |
 | User Parameters | ✓ Same idea | [Game I/O](game-io.md) inputs, **Spawn Input** of a Spawnable Group, and the **Owner Matrix** fed by the engine. |
 | Export particle data / Data Channels | ↔ Different way | [Game I/O](game-io.md) outputs and events; programmers can read CPU particles through the SDK. |
@@ -118,7 +118,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 * Not in the Effect Graph alone; neighbour queries are Topology and World Field features (see Beyond).
 * The built-in sprite material has no soft-particle or camera fade setting yet (#169); use **Depth Fade** / **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles).
 * GPU Sprite / Model renderers do not sort their particles yet (#168); CPU renderers do ([Draw smoke back to front](cpu-particles.md#sort-particles)).
-* Per particle: not yet (#152). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.
+* Per particle: in CPU particles, **Emit Event** in an Update marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions; GPU particles have no events yet. Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.
 
 ## Open the reference effects
 

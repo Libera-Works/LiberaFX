@@ -341,8 +341,9 @@ Spawning one effect per bullet is supported and is the simplest pattern:
 2. **Bullets as particles of one effect.** One effect owns all bullets of a
    weapon or a level and spawns a particle per bullet from Game IO. One update
    and one draw per card serve every bullet, which is cheaper at thousands of
-   bullets. Bullet-to-effect events (#152) are not available yet, so game
-   collision still has to stay on the game side.
+   bullets. Particles can raise events for other parts of the effect
+   ([Event Points](point-sets.md#event-points)), but there are no events from
+   particles to the game, so game collision still has to stay on the game side.
 
 Choose 1 while the count is in the hundreds or each bullet needs its own
 effect; choose 2 for dense patterns.

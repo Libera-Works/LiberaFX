@@ -99,7 +99,7 @@ title: Niagara から移る
 
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
-| Event handlers (death, collision, location) | ✗ なし | パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
+| Event handlers (death, collision, location) | ✓ あり | パーティクルごと：CPU パーティクルでは Update の **Emit Event** でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントはまだない。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。 |
 | Emitter / System State (loop, inactive, complete) | ✓ あり | [Signal とライフサイクル](signals-and-lifecycle.md)：**開始時**・**遅延**・フェーズ（Start・Loop・End）・**アイドル時に自動終了**・**自然終了時**。 |
 | User Parameters | ✓ あり | [ゲーム I/O](game-io.md) の入力、Spawnable Group の **Spawn Input**、エンジンが渡す **親の行列**。 |
 | Export particle data / Data Channels | ↔ 別のやり方 | [ゲーム I/O](game-io.md) の出力とイベント。プログラマーは SDK で CPU パーティクルを読める。 |
@@ -118,7 +118,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 * Effect Graph だけではできない。近くのパーティクルを調べるのは Topology と World Field（「その先」参照）。
 * 組み込みのスプライトのマテリアルには、ソフトパーティクルとカメラのフェードの設定がまだない（#169）。[Procedural Material](procedural-resources.md#soft-particles) の **深度フェード** / **カメラフェード** を使う。
 * GPU の Sprite / Model レンダラーは、まだ粒を並べ替えない（#168）。CPU のレンダラーは並べ替えられる（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。
-* パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
+* パーティクルごと：CPU パーティクルでは Update の **Emit Event** でパーティクルに印を付け（死亡時・**Hit** 時・任意の条件）、[Event Points](point-sets.md#event-points) でその位置から生む。GPU パーティクルのイベントはまだない。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。
 
 ## 参考エフェクトを開く
 
