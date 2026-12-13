@@ -686,6 +686,13 @@ public static partial class ParticleSamples
                         ? element.Clone() : JsonSerializer.SerializeToElement(value.Value))).ToArray())));
             return id;
         }
+        // #170: a standard module with its settings as Group instance values.
+        public LiberaFx.Services.Assets.StandardModuleInstance Module(Guid moduleId, string? name, params (string Setting, object Value)[] settings)
+        {
+            var module = LiberaFx.Services.Assets.StandardModuleInstance.Create(moduleId, Guid.NewGuid(), name, 0, 0, settings);
+            _nodes.Add(module.Node);
+            return module;
+        }
         public Guid AddChild(string kind, string name, GraphSnapshot child,
             params (string Id, string Type, object Value)[] values)
         {

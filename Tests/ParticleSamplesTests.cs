@@ -192,6 +192,15 @@ internal static class ParticleSamplesTests
             if (report.PeakCpuParticles == 0 || silent.Length > 0 || report.HasDrops)
                 throw new InvalidOperationException($"{name}: every layer must make particles without drops (silent: " +
                     string.Join(", ", silent) + "; " + string.Join("; ", report.Lines()) + ").");
+            // #170: each layer is a short module stack (a module counts as one node), started by Initialize Particle.
+            foreach (var layer in graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)))
+            {
+                var stages = layer.ChildGraph!.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) is "CpuParticleSpawn" or "CpuParticleUpdate").ToArray();
+                var nodes = stages.Sum(stage => stage.ChildGraph!.Nodes.Count);
+                if (nodes > 20 || !stages.Any(stage => stage.ChildGraph!.Nodes.Any(node =>
+                        node.GroupAsset?.Id == LiberaFx.Services.Assets.CpuParticleModuleLibrary.InitializeParticleId)))
+                    throw new InvalidOperationException($"{name} / {layer.Name}: a layer is a short module stack ({nodes} stage nodes) with Initialize Particle.");
+            }
             Console.WriteLine($"Reference effect {name}: {report.Systems.Count} layers, peak {report.PeakCpuParticles} particles, " +
                               $"{report.AdvanceAverageMs:0.000} ms a frame.");
         }

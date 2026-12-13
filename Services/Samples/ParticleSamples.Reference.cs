@@ -6,8 +6,9 @@ namespace LiberaFx.Services.Samples;
 
 // #163 reference effects: the everyday effects of other engines built with the Effect Graph only (CPU particles,
 // Direct Draw, procedural textures / models / materials, curves and Render Graph presets; no Field, Topology or
-// Attribute graphs). Each layer is an ordinary CPU Particle whose Spawn and Update read like the usual modules:
-// shape, start speed, lifetime, gravity, drag, size over life and colour over life. They are starting points to tune.
+// Attribute graphs). Each layer is an ordinary CPU Particle whose Spawn and Update are the usual module stack, built
+// from the standard modules (#170): Initialize Particle, Add Velocity from Point, Drag, Noise Force, Size over Life and
+// Color over Life around a shape and Integrate Motion. They are starting points to tune.
 // The trail reference draws a Ribbon Point History with a Direct Ribbon Renderer (Max Length, Tile (World)).
 public static partial class ParticleSamples
 {
@@ -79,9 +80,9 @@ public static partial class ParticleSamples
                 });
                 root.Comment("Reference · Fire (looping)\nFlames: circle emitter, upward speed, size shrinks and colour cools over life " +
                     "(additive). Embers: small fast sparks. Smoke: alpha-blended puffs that grow as they rise. Each layer is pushed by " +
-                    "flowing Curl Noise in Update, so flames flicker and embers swirl.\n" +
-                    "炎・火の粉・上の煙の 3 層。サイズとカラーの寿命変化は Update のノードで作っています。" +
-                    "各層は Update の流れるカール ノイズで押されるので、炎は揺らぎ、火の粉は渦を巻きます。");
+                    "the Noise Force module (flowing curl noise) in Update, so flames flicker and embers swirl; Size over Life and Color over Life shape each layer.\n" +
+                    "炎・火の粉・上の煙の 3 層。サイズと色の寿命変化は Update の標準モジュール（Size over Life、Color over Life）です。" +
+                    "各層は Update の Noise Force（流れるカール ノイズ）で押されるので、炎は揺らぎ、火の粉は渦を巻きます。");
                 break;
             case "ReferenceSmoke":
                 AddLayer(root, new Layer("Smoke")
@@ -101,8 +102,8 @@ public static partial class ParticleSamples
                     Life = (.5, 1.2), Size = [.025, .22], Gravity = [0, -9.81, 0], Drag = .4,
                     ColorStart = [4, 2.4, .8, 1], ColorEnd = [2.5, .5, .08, 1], Alpha = [(0, 1), (.8, 1), (1, 0)], AlongVelocity = true
                 });
-                root.Comment("Reference · Sparks fountain (looping)\nStreaks drawn along their velocity (Render Graph preset Particle " +
-                    "Facing), gravity and drag.\n火花の噴水。速度の向きに伸ばして描きます（Render Graph のプリセット）。");
+                root.Comment("Reference · Sparks fountain (looping)\nStreaks drawn along their velocity and longer when fast (Render " +
+                    "Graph preset Stretch by Speed), gravity and drag.\n火花の噴水。速度の向きに、速いほど長く伸ばして描きます（Render Graph のプリセット「速さで伸ばす」）。");
                 break;
             case "ReferenceExplosion":
                 loop = false;
@@ -235,6 +236,9 @@ public static partial class ParticleSamples
 
     // A CPU Particle from a layer: Emission (rate + burst), Spawn (shape, speed, life, size, colour), Update (gravity,
     // drag, size and colour over life) and a CPU Sprite Renderer with a procedural texture.
+    // #170: each layer is the module stack of other engines: a shape, Initialize Particle, start velocity (Add
+    // Velocity from Point for a radial burst) in Spawn; Drag, Noise Force, Integrate Motion (gravity), Size over Life
+    // and Color over Life (its Alpha Curve holds the layer's alpha keys) in Update.
     private static Guid AddLayer(Builder root, Layer layer)
     {
         var spawn = new Builder();
@@ -242,10 +246,6 @@ public static partial class ParticleSamples
         var output = spawn.Add("CpuParticleAttributesOutput", "Spawn output");
         spawn.Wire(entry, output, "signal", "then");
         var emitter = spawn.Add("CpuParticleEmitterInput", "Emitter input");
-        // #172: an unconnected Seed is the particle's. The Sample Indices are typed only so the samples, whose node
-        // ids are new each time, compile the same every time; left at 0 each node would take its own.
-        Guid Random(string label, double index, double min, double max) =>
-            spawn.Add("RandomFloat", label, ("sampleIndex", "float", index), ("min", "float", min), ("max", "float", max));
         // Shape → position, moved with the emitter.
         var (kind, sizeId) = layer.Shape switch
         {
@@ -260,119 +260,63 @@ public static partial class ParticleSamples
         spawn.Wire(emitter, position, "matrix", "matrix");
         spawn.Wire(shape, position, "point", "value");
         spawn.Wire(position, output, "position", "value");
-        // Start velocity: base + random spread + radial speed from the shape centre, turned with the emitter.
+        // Start velocity: base + random spread (+ radial speed from the shape centre), turned with the emitter.
+        // #172: the Sample Index is typed only so the samples, whose node ids are new each time, compile the same.
         var spread = spawn.Add("RandomVector3", "Velocity spread", ("sampleIndex", "float", 3d),
             ("min", "vector3", layer.VelocitySpread.Select(value => -value).ToArray()), ("max", "vector3", layer.VelocitySpread));
         var velocity = spawn.Add("AddVector3", "Start velocity", ("b", "vector3", layer.Velocity));
         spawn.Wire(spread, velocity, "a", "value");
-        var total = velocity;
+        var (total, totalPort) = (velocity, (string?)null);
         if (layer.RadialSpeed != (0, 0))
         {
-            var offset = spawn.Add("SubtractVector3", "From the shape centre", ("b", "vector3", layer.ShapeCenter));
-            spawn.Wire(shape, offset, "a", "value");
-            var direction = spawn.Add("NormalizeVector3", "Outward direction");
-            spawn.Wire(offset, direction, "a");
-            var speed = Random("Radial speed", 4, layer.RadialSpeed.Min, layer.RadialSpeed.Max);
-            var speed3 = spawn.Add("ScalarToVector3", "Radial speed ×3");
-            spawn.Wire(speed, speed3, "a", "value");
-            var radial = spawn.Add("MultiplyVector3", "Radial velocity");
-            spawn.Wire(direction, radial, "a", "value");
-            spawn.Wire(speed3, radial, "b");
-            total = spawn.Add("AddVector3", "Start + radial velocity");
-            spawn.Wire(velocity, total, "a");
-            spawn.Wire(radial, total, "b");
+            var radial = spawn.Module(Assets.CpuParticleModuleLibrary.AddVelocityFromPointId, "Radial speed",
+                ("Point", layer.ShapeCenter), ("Speed Min", layer.RadialSpeed.Min), ("Speed Max", layer.RadialSpeed.Max));
+            spawn.Wire(shape, radial.Node.Id, radial.In("Position"), "value");
+            spawn.Wire(velocity, radial.Node.Id, radial.In("Velocity"));
+            (total, totalPort) = (radial.Node.Id, radial.Out("Velocity"));
         }
         var turned = spawn.Add("TransformDirection", "Turn with the emitter");
         spawn.Wire(emitter, turned, "matrix", "matrix");
-        spawn.Wire(total, turned, "direction");
+        spawn.Wire(total, turned, "direction", totalPort);
         spawn.Wire(turned, output, "velocity", "value");
-        spawn.Wire(Random("Lifetime", 7, layer.Life.Min, layer.Life.Max), output, "life", "value");
-        var sizeScale = Random("Size variation", 9, 1 - layer.SizeRandom, 1 + layer.SizeRandom);
-        var size2 = spawn.Add("ScalarToVector2", "Size scale ×2");
-        spawn.Wire(sizeScale, size2, "a", "value");
-        var size = spawn.Add("MultiplyVector2", "Start size", ("a", "vector2", layer.Size));
-        spawn.Wire(size2, size, "b");
-        spawn.Wire(size, output, "size");
-        spawn.Wire(spawn.Add("Color", "Start colour", ("value", "color", layer.ColorStart)), output, "color");
+        var init = spawn.Module(Assets.CpuParticleModuleLibrary.InitializeParticleId, null,
+            ("Life Min", layer.Life.Min), ("Life Max", layer.Life.Max), ("Size", layer.Size), ("Size Random", layer.SizeRandom),
+            ("Color", layer.ColorStart));
+        spawn.Wire(init.Node.Id, output, "life", init.Out("Life"));
+        spawn.Wire(init.Node.Id, output, "size", init.Out("Size"));
+        spawn.Wire(init.Node.Id, output, "color", init.Out("Color"));
 
         var update = new Builder();
         var tick = update.Add("CpuParticleStageEvent", "Update");
         var input = update.Add("CpuParticleAttributesInput", "Particle attributes");
-        // Gravity + drag: acceleration = gravity - drag × velocity.
-        var drag = update.Add("MultiplyVector3", "Drag", ("b", "vector3", new[] { -layer.Drag, -layer.Drag, -layer.Drag }));
-        update.Wire(input, drag, "a", "velocity");
-        var acceleration = update.Add("AddVector3", "Gravity + drag", ("b", "vector3", layer.Gravity));
-        update.Wire(drag, acceleration, "a");
+        var drag = update.Module(Assets.CpuParticleModuleLibrary.DragId, null, ("Drag", layer.Drag));
+        update.Wire(input, drag.Node.Id, drag.In("Velocity"), "velocity");
+        update.Wire(input, drag.Node.Id, drag.In("Delta"), "stepDelta");
+        var (moving, movingPort) = (drag.Node.Id, drag.Out("Velocity"));
         if (layer.NoiseStrength != 0)
         {
-            // Curl noise (#166): the position scaled by the frequency, flowing along the diagonal over time.
-            var scaled = update.Add("MultiplyVector3", "Position × noise frequency",
-                ("b", "vector3", new[] { layer.NoiseFrequency, layer.NoiseFrequency, layer.NoiseFrequency }));
-            update.Wire(input, scaled, "a", "position");
-            var time = update.Add("Time", "Time");
-            var drift = update.Add("Multiply", "Time × noise flow", ("b", "float", layer.NoiseFlow));
-            update.Wire(time, drift, "a");
-            var drift3 = update.Add("ScalarToVector3", "Noise flow ×3");
-            update.Wire(drift, drift3, "a");
-            var domain = update.Add("AddVector3", "Noise position");
-            update.Wire(scaled, domain, "a");
-            update.Wire(drift3, domain, "b");
-            var curl = update.Add("CurlNoise", "Curl noise", ("octaves", "float", 3d), ("gain", "float", .5));
-            update.Wire(domain, curl, "position");
-            var push = update.Add("MultiplyVector3", "Noise strength",
-                ("b", "vector3", new[] { layer.NoiseStrength, layer.NoiseStrength, layer.NoiseStrength }));
-            update.Wire(curl, push, "a", "value");
-            var withNoise = update.Add("AddVector3", "Gravity + drag + noise");
-            update.Wire(acceleration, withNoise, "a");
-            update.Wire(push, withNoise, "b");
-            acceleration = withNoise;
+            // Curl noise (#166): the position scaled by the frequency, flowing over time.
+            var noise = update.Module(Assets.CpuParticleModuleLibrary.NoiseForceId, null, ("Strength", layer.NoiseStrength),
+                ("Frequency", layer.NoiseFrequency), ("Flow Speed", layer.NoiseFlow));
+            update.Wire(input, noise.Node.Id, noise.In("Position"), "position");
+            update.Wire(moving, noise.Node.Id, noise.In("Velocity"), movingPort);
+            update.Wire(input, noise.Node.Id, noise.In("Delta"), "stepDelta");
+            (moving, movingPort) = (noise.Node.Id, noise.Out("Velocity"));
         }
-        var motion = update.Add("CpuParticleIntegrateMotion", "Integrate motion");
+        var motion = update.Add("CpuParticleIntegrateMotion", "Integrate motion (gravity)", ("acceleration", "vector3", layer.Gravity));
         update.Wire(input, motion, "position", "position");
-        update.Wire(input, motion, "velocity", "velocity");
+        update.Wire(moving, motion, "velocity", movingPort);
         update.Wire(input, motion, "delta", "stepDelta");
-        update.Wire(acceleration, motion, "acceleration");
-        var age = update.Add("Divide", "Age / life");
-        update.Wire(input, age, "a", "age");
-        update.Wire(input, age, "b", "life");
-        var normalized = update.Add("Saturate", "Normalized age");
-        update.Wire(age, normalized, "a");
-        // Size over life: the size grows from Start to End times the size it had at the previous step's age.
-        var sizeNow = update.Add("Lerp", "Size over life", ("a", "float", layer.SizeOverLife.Start), ("b", "float", layer.SizeOverLife.End));
-        update.Wire(normalized, sizeNow, "c", "value");
-        var baseSize = update.Add("RandomFloat", "Size variation", ("sampleIndex", "float", 9d),
-            ("min", "float", 1 - layer.SizeRandom), ("max", "float", 1 + layer.SizeRandom));
-        var factor = update.Add("Multiply", "Size factor");
-        update.Wire(sizeNow, factor, "a", "value");
-        update.Wire(baseSize, factor, "b", "value");
-        var factor2 = update.Add("ScalarToVector2", "Size factor ×2");
-        update.Wire(factor, factor2, "a");
-        var newSize = update.Add("MultiplyVector2", "Size", ("a", "vector2", layer.Size));
-        update.Wire(factor2, newSize, "b");
-        // Colour over life: Start → End, alpha from a curve.
-        var colour = update.Add("LerpVector4", "Colour over life", ("a", "vector4", layer.ColorStart), ("b", "vector4", layer.ColorEnd));
-        update.Wire(normalized, colour, "c", "value");
-        var lanes = update.Add("BreakVector4", "Colour lanes");
-        update.Wire(colour, lanes, "a", "value");
-        var curve = update.AddCurve("Alpha over life", new FCurveSnapshot(layer.Alpha.Select(key =>
-            new FCurveKey(Guid.NewGuid(), key.Time, key.Value, 0, 0, CurveInterpolation.Linear)).ToArray()));
-        update.Wire(normalized, curve, "time", "value");
-        var alpha = update.Add("Multiply", "Alpha × curve");
-        update.Wire(lanes, alpha, "a", "w");
-        update.Wire(curve, alpha, "b");
-        var rgba = update.Add("ComposeVector4", "Colour with alpha");
-        update.Wire(lanes, rgba, "r", "x");
-        update.Wire(lanes, rgba, "g", "y");
-        update.Wire(lanes, rgba, "b", "z");
-        update.Wire(alpha, rgba, "a");
-        var asColor = update.Add("Vector4ToColor", "Particle colour");
-        update.Wire(rgba, asColor, "a", "value");
+        var size = update.Module(Assets.CpuParticleModuleLibrary.SizeOverLifeId, null, ("Size", layer.Size),
+            ("Size Random", layer.SizeRandom), ("Start Scale", layer.SizeOverLife.Start), ("End Scale", layer.SizeOverLife.End));
+        var colour = update.Module(Assets.CpuParticleModuleLibrary.ColorOverLifeId, null, ("Start Color", layer.ColorStart),
+            ("End Color", layer.ColorEnd), ("Alpha Curve", layer.Alpha));
         var updated = update.Add("CpuParticleAttributesOutput", "Update output");
         update.Wire(tick, updated, "signal", "then");
         update.Wire(motion, updated, "position", "position");
         update.Wire(motion, updated, "velocity", "velocity");
-        update.Wire(newSize, updated, "size");
-        update.Wire(asColor, updated, "color");
+        update.Wire(size.Node.Id, updated, "size", size.Out("Size"));
+        update.Wire(colour.Node.Id, updated, "color", colour.Out("Color"));
 
         var particle = new Builder();
         var emission = ParticleEmission.Create(Guid.NewGuid(), layer.Rate, layer.Burst);
@@ -382,7 +326,7 @@ public static partial class ParticleSamples
         var material = particle.Add("CpuParticleInputMaterial", "Material");
         var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
         var render = layer.AlongVelocity
-            ? RenderGraphPresets.Apply(sprite.Kind, null, RenderGraphPresets.ParticleFacing)
+            ? RenderGraphPresets.Apply(sprite.Kind, null, RenderGraphPresets.StretchBySpeed)
             : RenderGraphSchema.CreateDefault(sprite.Kind);
         var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", render,
             ("blendMode", "string", layer.Additive ? "Additive" : "Alpha"));

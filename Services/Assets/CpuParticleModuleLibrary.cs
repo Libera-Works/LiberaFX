@@ -121,7 +121,7 @@ public static partial class CpuParticleModuleLibrary
     {
         var b = new Builder("Drag");
         var velocity = b.InputVec3("Velocity", new double[] { 0, 0, 0 });
-        var drag = b.InputFloat("Drag", 2d);
+        var drag = b.InputFloat("Drag", 2d, setting: true);
         var delta = b.InputFloat("Delta", 0d);
         var damping = b.Binary("Multiply", drag, delta, "Drag * Delta");
         var factor = b.Node("Subtract", "1 - Drag * Delta", ("a", "float", 1d));
@@ -138,7 +138,7 @@ public static partial class CpuParticleModuleLibrary
     {
         var b = new Builder("GravityForce");
         var velocity = b.InputVec3("Velocity", new double[] { 0, 0, 0 });
-        var gravity = b.InputVec3("Gravity", new double[] { 0, -9.81, 0 });
+        var gravity = b.InputVec3("Gravity", new double[] { 0, -9.81, 0 }, setting: true);
         var delta = b.InputFloat("Delta", 0d);
         var deltaVec = b.Unary("ScalarToVector3", delta, "Delta Vector");
         var dv = b.Binary("MultiplyVector3", gravity, deltaVec, "Gravity * Delta");
@@ -155,11 +155,11 @@ public static partial class CpuParticleModuleLibrary
         var b = new Builder("NoiseForce");
         var position = b.InputVec3("Position", new double[] { 0, 0, 0 });
         var velocity = b.InputVec3("Velocity", new double[] { 0, 0, 0 });
-        var strength = b.InputFloat("Strength", 2d);
-        var frequency = b.InputFloat("Frequency", 0.5);
-        var flow = b.InputFloat("Flow Speed", 0.3);
-        var octaves = b.InputFloat("Octaves", 3d);
-        var seed = b.InputFloat("Seed", 0d);
+        var strength = b.InputFloat("Strength", 2d, setting: true);
+        var frequency = b.InputFloat("Frequency", 0.5, setting: true);
+        var flow = b.InputFloat("Flow Speed", 0.3, setting: true);
+        var octaves = b.InputFloat("Octaves", 3d, setting: true);
+        var seed = b.InputFloat("Seed", 0d, setting: true);
         var delta = b.InputFloat("Delta", 0d);
         var frequencyVec = b.Unary("ScalarToVector3", frequency, "Frequency Vector");
         var scaled = b.Binary("MultiplyVector3", position, frequencyVec, "Position * Frequency");
@@ -184,9 +184,9 @@ public static partial class CpuParticleModuleLibrary
         var b = new Builder("VortexForce");
         var position = b.InputVec3("Position", new double[] { 0, 0, 0 });
         var velocity = b.InputVec3("Velocity", new double[] { 0, 0, 0 });
-        var center = b.InputVec3("Center", new double[] { 0, 0, 0 });
-        var axis = b.InputVec3("Axis", new double[] { 0, 1, 0 });
-        var strength = b.InputFloat("Strength", 3d);
+        var center = b.InputVec3("Center", new double[] { 0, 0, 0 }, setting: true);
+        var axis = b.InputVec3("Axis", new double[] { 0, 1, 0 }, setting: true);
+        var strength = b.InputFloat("Strength", 3d, setting: true);
         var delta = b.InputFloat("Delta", 0d);
         var offset = b.Binary("SubtractVector3", position, center, "Position - Center");
         var tangent = b.Binary("CrossVector3", axis, offset, "Tangent");
@@ -203,8 +203,8 @@ public static partial class CpuParticleModuleLibrary
     {
         var b = new Builder("RadialVelocity");
         var position = b.InputVec3("Position", new double[] { 0, 0, 0 });
-        var center = b.InputVec3("Center", new double[] { 0, 0, 0 });
-        var speed = b.InputFloat("Speed", 3d);
+        var center = b.InputVec3("Center", new double[] { 0, 0, 0 }, setting: true);
+        var speed = b.InputFloat("Speed", 3d, setting: true);
         var direction = b.Binary("SubtractVector3", position, center, "Position - Center");
         var unitDir = b.Unary("NormalizeVector3", direction, "Outward Direction");
         var speedVec = b.Unary("ScalarToVector3", speed, "Speed Vector");
@@ -218,7 +218,7 @@ public static partial class CpuParticleModuleLibrary
         var b = new Builder("TransformSpawn");
         var localPos = b.InputVec3("Local Position", [0, 0, 0]);
         var localVel = b.InputVec3("Local Velocity", [0, 0, 0]);
-        var applyScale = b.InputFloat("Apply Scale", 1.0);
+        var applyScale = b.InputFloat("Apply Scale", 1.0, setting: true);
         var emitter = b.Node("CpuParticleEmitterInput", "Emitter Input");
         var trMatrix = b.Node("ExtractTRMatrix", "TR Matrix");
         b.Connect(emitter, trMatrix, "matrix", "matrix");
@@ -247,7 +247,7 @@ public static partial class CpuParticleModuleLibrary
     {
         var b = new Builder("FollowEmitter");
         var position = b.InputVec3("Position", [0, 0, 0]);
-        var weight = b.InputFloat("Follow Weight", 1.0);
+        var weight = b.InputFloat("Follow Weight", 1.0, setting: true);
         var emitter = b.Node("CpuParticleEmitterInput", "Emitter Input");
         var moved = b.Node("TransformPoint", "Apply Delta Matrix");
         b.Connect(emitter, moved, "matrix", "deltaMatrix");
@@ -283,8 +283,8 @@ public static partial class CpuParticleModuleLibrary
     private static GraphSnapshot CreateSphereLocation()
     {
         var b = new Builder("SphereLocation");
-        var radius = b.InputFloat("Radius", 1.0);
-        var innerRatio = b.InputFloat("Inner Radius Ratio", 0.0);
+        var radius = b.InputFloat("Radius", 1.0, setting: true);
+        var innerRatio = b.InputFloat("Inner Radius Ratio", 0.0, setting: true);
         var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
         var dir = b.Node("RandomUnitSphere", "Random Direction", ("sampleIndex", "float", 0d));
         b.Connect(attrs, dir, "seed", "seed");
@@ -310,7 +310,7 @@ public static partial class CpuParticleModuleLibrary
     private static GraphSnapshot CreateBoxLocation()
     {
         var b = new Builder("BoxLocation");
-        var size = b.InputVec3("Size", [1, 1, 1]);
+        var size = b.InputVec3("Size", [1, 1, 1], setting: true);
         var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
         var rx = b.Node("RandomFloat", "Random X", ("sampleIndex", "float", 0d), ("min", "float", -0.5), ("max", "float", 0.5));
         b.Connect(attrs, rx, "seed", "seed");
@@ -330,9 +330,9 @@ public static partial class CpuParticleModuleLibrary
     private static GraphSnapshot CreateTorusLocation()
     {
         var b = new Builder("TorusLocation");
-        var major = b.InputFloat("Major Radius", 1.0);
-        var minor = b.InputFloat("Minor Radius", 0.25);
-        var innerRatio = b.InputFloat("Inner Ratio", 0.0);
+        var major = b.InputFloat("Major Radius", 1.0, setting: true);
+        var minor = b.InputFloat("Minor Radius", 0.25, setting: true);
+        var innerRatio = b.InputFloat("Inner Ratio", 0.0, setting: true);
         var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
         var theta = b.Node("RandomFloat", "Ring Angle", ("sampleIndex", "float", 0d), ("min", "float", 0d), ("max", "float", Math.PI * 2));
         b.Connect(attrs, theta, "seed", "seed");
@@ -368,9 +368,9 @@ public static partial class CpuParticleModuleLibrary
     private static GraphSnapshot CreateConeLocation()
     {
         var b = new Builder("ConeLocation");
-        var angleDeg = b.InputFloat("Angle (deg)", 25.0);
-        var length = b.InputFloat("Length", 2.0);
-        var innerRatio = b.InputFloat("Inner Ratio", 0.0);
+        var angleDeg = b.InputFloat("Angle (deg)", 25.0, setting: true);
+        var length = b.InputFloat("Length", 2.0, setting: true);
+        var innerRatio = b.InputFloat("Inner Ratio", 0.0, setting: true);
         var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
         var uLen = b.Node("RandomFloat", "Height Rand", ("sampleIndex", "float", 0d), ("min", "float", 0d), ("max", "float", 1d));
         b.Connect(attrs, uLen, "seed", "seed");
@@ -412,8 +412,8 @@ public static partial class CpuParticleModuleLibrary
         var b = new Builder("MeshShell");
         var surfPos = b.InputVec3("Surface Position", [0, 0, 0]);
         var surfNorm = b.InputVec3("Surface Normal", [0, 1, 0]);
-        var thickMin = b.InputFloat("Thickness Min", -0.1);
-        var thickMax = b.InputFloat("Thickness Max", 0.0);
+        var thickMin = b.InputFloat("Thickness Min", -0.1, setting: true);
+        var thickMax = b.InputFloat("Thickness Max", 0.0, setting: true);
         var attrs = b.Node("CpuParticleAttributesInput", "Particle Seed");
         var t = b.Node("RandomFloat", "Shell Rand", ("sampleIndex", "float", 0d), ("min", "float", 0d), ("max", "float", 1d));
         b.Connect(attrs, t, "seed", "seed");
