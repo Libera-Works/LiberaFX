@@ -132,9 +132,11 @@ public static partial class ParticleSamples
                     Additive = false, Texture = Look.Smoke
                 });
                 AddRing(root, "Shock ring", [3, .4, .9], growth: 9, startScale: .5, duration: .5, height: .05);
-                root.Comment("Reference · Explosion (one shot)\nFlash, fireball, debris sparks (along velocity), smoke and a ground " +
-                    "shock ring (Direct Draw of a Procedural Ring scaled by Effect Age).\n" +
-                    "閃光・火の玉・破片の火花・煙・地面の衝撃波の 5 層。1 回だけ再生します。");
+                AddDecal(root, "Scorch mark", size: [4.5, 2, 4.5], color: [.04, .03, .025], fadeSeconds: 6);
+                root.Comment("Reference · Explosion (one shot)\nFlash, fireball, debris sparks (along velocity), smoke, a ground " +
+                    "shock ring (Direct Draw of a Procedural Ring scaled by Effect Age) and a scorch mark (Direct Decal Renderer) " +
+                    "fading over 6 s.\n" +
+                    "閃光・火の玉・破片の火花・煙・地面の衝撃波・焦げ跡（デカール、6 秒で消える）の 6 層。1 回だけ再生します。");
                 break;
             case "ReferenceHitImpact":
                 loop = false;
@@ -179,6 +181,7 @@ public static partial class ParticleSamples
             case "ReferenceMagicCircle":
                 AddCircle(root, "Outer circle", shape: 20, radius: 1.6, color: [.6, 1.4, 3], degreesPerSecond: 25);
                 AddCircle(root, "Inner circle", shape: 4, radius: 1.0, color: [1.2, 2, 3.5], degreesPerSecond: -45);
+                AddDecal(root, "Ground glow", size: [3.6, 1, 3.6], color: [.5, 1.1, 2.4], fadeSeconds: 1e6);
                 AddLayer(root, new Layer("Rising motes")
                 {
                     Rate = 40, Shape = EmitShape.Circle, ShapeSize = [1.5], Velocity = [0, .9, 0], VelocitySpread = [.05, .3, .05],
@@ -186,8 +189,8 @@ public static partial class ParticleSamples
                     ColorStart = [1.5, 2.4, 4, 1], ColorEnd = [.6, 1, 3, 1], Alpha = [(0, 0), (.2, 1), (1, 0)]
                 });
                 root.Comment("Reference · Magic circle (looping)\nTwo ground-aligned procedural rings (Direct Draw) turning in " +
-                    "opposite directions by Effect Age, and motes rising from the rim.\n" +
-                    "魔法陣。地面に沿った 2 つのリングが逆向きに回り、縁から光の粒が上がります。");
+                    "opposite directions by Effect Age, a glow projected on the ground (Direct Decal Renderer) and motes rising from the rim.\n" +
+                    "魔法陣。地面に沿った 2 つのリングが逆向きに回り、地面に光を投影し（デカール）、縁から光の粒が上がります。");
                 break;
             case "ReferenceRainSnow":
                 AddLayer(root, new Layer("Rain")
@@ -437,6 +440,28 @@ public static partial class ParticleSamples
         root.Wire(modelNode, draw, modelPin, "value");
         root.Wire(material, draw, materialPin, "value");
         root.Wire(placement, draw, "drawMatrix", "value");
+    }
+
+    // #171 a decal projected down onto the ground at the effect origin: a Direct Decal Renderer whose box is size metres
+    // (width, depth, length) and whose color fades out over fadeSeconds. No material: the engine's default decal look.
+    private static void AddDecal(Builder root, string name, double[] size, double[] color, double fadeSeconds)
+    {
+        var child = DirectDrawSchema.CreateDecalChild(out var card, out _);
+        var render = child.Nodes.Single(node => node.Id == card).ChildGraph!;
+        var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var sizeDefinition = GraphNodeDefinition.All.Single(item => item.Kind.Value == "FloatX3");
+        var sizeNode = new GraphNodeSnapshot(Guid.NewGuid(), sizeDefinition.Kind, name + " size", 600, 300,
+            sizeDefinition.PortType, sizeDefinition.PortCategory,
+            Parameters: [new("value", "vector3", JsonSerializer.SerializeToElement(size))]);
+        render = render with
+        {
+            Nodes = [.. render.Nodes, sizeNode],
+            Connections = [.. render.Connections.Where(edge => !(edge.TargetNodeId == output.Id && edge.TargetPortId == "size")),
+                new(sizeNode.Id, output.Id, "size")]
+        };
+        child = child with { Nodes = child.Nodes.Select(node => node.Id == card ? node with { ChildGraph = render } : node).ToArray() };
+        var draw = root.AddChild(DirectDrawSchema.KindName, name, child);
+        root.Replace(draw, DirectDrawAuthoring.WithFade(root.Node(draw), fadeSeconds, color));
     }
 
     // A ground ring that grows from startScale by growth m/s and fades over duration.

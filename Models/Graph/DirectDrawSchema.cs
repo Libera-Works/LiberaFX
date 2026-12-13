@@ -64,6 +64,23 @@ public static class DirectDrawSchema
     }
 
     /// <summary>
+    /// #171 a Direct Draw child with one Decal renderer (Direct Decal Renderer) and its Material pin;
+    /// <paramref name="materialPin"/> is the outer pin id (wire an Engine Material, or leave it for the engine default).
+    /// </summary>
+    public static GraphSnapshot CreateDecalChild(out Guid card, out string materialPin)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == DecalRenderer.TypeName);
+        var materialDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleInputMaterial");
+        var draw = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80,
+            definition.PortType, definition.PortCategory, ChildGraph: RenderGraphSchema.CreateDefault(definition.Kind));
+        var material = new GraphNodeSnapshot(Guid.NewGuid(), materialDefinition.Kind, materialDefinition.Name, 480, 220,
+            materialDefinition.PortType, materialDefinition.PortCategory);
+        card = draw.Id;
+        materialPin = CpuParticleSchema.PortId(material.Id);
+        return new([draw, material], [new(material.Id, draw.Id, "material", "value")]);
+    }
+
+    /// <summary>
     /// A Direct Draw child with one Ribbon card (Direct Ribbon Renderer) that draws <paramref name="topology"/> (◆ name),
     /// or, with an empty name, the point list wired to its Points pin (<see cref="RibbonRendererSchema.PointsPin"/>).
     /// </summary>

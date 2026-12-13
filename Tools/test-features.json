@@ -2683,6 +2683,30 @@
       }
     },
     {
+      "id": "decal",
+      "title": "Decal Renderer",
+      "group": "render",
+      "summary": "CPU / Direct Decal Renderer (#171): a box per particle projected by the engine's decals (Unreal deferred decal, Unity URP Decal Projector, Godot Decal).",
+      "paths": [
+        "Assets/Nodes/CpuParticleDecalRenderer.json",
+        "Models/Graph/DecalRenderer.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDecalPool.h",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuDecals.cpp",
+        "Runtime/Integrations/Godot/src/Render/LiberaFxGodotCpuDecals.cpp",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxCpuDecalRenderer.cs",
+        "Tests/DecalRendererTests.cs"
+      ],
+      "dependsOn": ["render-graph", "cpu-particles"],
+      "tests": {
+        "dotnet": ["--decal-renderer"],
+        "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"]
+      },
+      "smoke": {
+        "dotnet": ["--decal-renderer"],
+        "ctest": ["liberafx_draw_description_tests"]
+      }
+    },
+    {
       "id": "procedural-resources",
       "title": "Procedural Resources",
       "group": "render",

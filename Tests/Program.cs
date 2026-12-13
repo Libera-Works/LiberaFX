@@ -202,6 +202,12 @@ internal static class Program
             LiberaFx.Tests.GpuModelRendererTests.Run();
             return;
         }
+        if (args is ["--decal-renderer"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.DecalRendererTests.Run();
+            return;
+        }
         if (args is ["--metaball"])
         {
             InitializeIsolatedUi();

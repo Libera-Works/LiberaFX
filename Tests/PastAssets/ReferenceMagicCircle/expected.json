@@ -2,8 +2,8 @@
   "asset": "ReferenceMagicCircle",
   "load": {
     "problems": [],
-    "nodes": 95,
-    "connections": 104,
+    "nodes": 173,
+    "connections": 187,
     "historyEntries": 1
   },
   "compile": {
@@ -14,14 +14,14 @@
     "gameIoPorts": 1,
     "warmupTime": 0,
     "render": {
-      "cpuParticles": 3,
+      "cpuParticles": 4,
       "proceduralResources": 8,
       "sortGroups": 1
     }
   },
   "info": {
-    "packageBytes": 57734,
-    "packageSha256": "cbd96e82c5560c90d4f0466dd7f4bc41027a8e1d32d5650faadf77428aaa7ed9"
+    "packageBytes": 77041,
+    "packageSha256": "419c19f549ab25d6c2d1ec815236328340db020a4d67907bb17e884210295483"
   },
   "play": {
     "step": "1/60",
@@ -88,21 +88,21 @@
           {
             "scope": "root",
             "system": "Rising motes",
-            "count": 65,
+            "count": 63,
             "min": [
               -1.5162,
               -1.415,
-              -0.0642
+              -0.0794
             ],
             "max": [
               1.5685,
-              3.4837,
-              0.0876
+              2.9319,
+              0.0692
             ],
             "mean": [
-              0.2756,
-              0.5383,
-              0.0007
+              0.2683,
+              0.5466,
+              -0.0066
             ]
           }
         ]
@@ -115,7 +115,7 @@
           {
             "scope": "root",
             "system": "Rising motes",
-            "count": 60,
+            "count": 64,
             "min": [
               -1.4984,
               -1.3382,
@@ -123,13 +123,13 @@
             ],
             "max": [
               1.4984,
-              2.6556,
-              0.0704
+              2.8035,
+              0.0762
             ],
             "mean": [
-              0.1073,
-              0.539,
-              0
+              0.1389,
+              0.5846,
+              -0.0037
             ]
           }
         ]
