@@ -104,7 +104,7 @@ title: Unity VFX Graph から移る
 | Exposed properties | ✓ あり | [ゲーム I/O](game-io.md) の入力、Spawnable Group の **Spawn Input**、エンジンが渡す **親の行列**。 |
 | Output Event (to scripts) | ↔ 別のやり方 | [ゲーム I/O](game-io.md) の出力とイベント。プログラマーは SDK で CPU パーティクルを読める。 |
 | Quality settings / LOD | ✓ あり | **スケーラビリティ** ノードとプラットフォームのプロファイル（[品質とプラットフォームの上限](scalability.md)）。 |
-| Fixed delta time | ✗ なし | 固定のシミュレーションステップはまだない（#147）。 |
+| Fixed delta time | ↔ 別のやり方 | エフェクトのルートの **固定ステップ**：30・60・120 Hz、既定はオフ（[固定ステップ](time-and-determinism.md#fixed-step)）。CPU のシミュレーションが対象で、GPU パーティクルと流体はフレームごとに進み、描画は最後のステップを表示する（補間なし）。 |
 | Instancing and batching | ✓ あり | レンダラーごとに全パーティクルをまとめて描く。パーティクルごとのシーンオブジェクトは作らない。 |
 
 ## まだないもの
@@ -114,7 +114,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 * Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。
 * デカールのレンダラーはまだない（#171）。
 * Effect Graph だけではできない。Scene Depth の Field でカメラに映る面の位置が取れる（「その先」参照）。
-* 固定のシミュレーションステップはまだない（#147）。
+* 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。
 * 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。
 * 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。
 * パーティクルごと：まだない（#152）。エフェクトの部品ごと：**Destroy (natural)** で [Spawnable Group](groups.md) を生み、入力を受け渡す。

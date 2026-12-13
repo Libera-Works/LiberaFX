@@ -564,6 +564,15 @@ and refreshes the graph context before the next shared message.
   `libera_view_<Name>`) or mapped with SetCameraView / MenuCamera draws those.
   The simulation runs once; view-dependent Render Graph inputs, facing and
   Camera bounds evaluate for the view's camera. A view no camera draws is logged.
+- **Fixed Step** (#147, effect root only, off by default): `libera_fixed_step`
+  reads it, or sets `rate` 0 / 30 / 60 / 120 Hz and `maxSteps` 1-16 (default 4),
+  undoable. On: the CPU simulation (CPU particles, topologies, constraints, World
+  Field, effect graph, Signals, timeline, spawns) runs whole steps of 1/rate s of
+  effect time, so it looks the same at any frame rate; a frame needing more than
+  maxSteps drops the rest of its time. Drawing shows the last step (no
+  interpolation); GPU particles and fluids still step per frame. Suggest it for
+  effects that must match across frame rates (gameplay-visible, cutscenes), with
+  a rate at or above the display rate. See time-and-determinism.md#fixed-step.
 - CPU and GPU particles draw through **renderer cards** in their Flow (sprite,
   model, metaball, ribbon; the available cards come from the node definitions). Use
   **Direct Draw** to draw without particles (sprite, model, metaball or ribbon card). A

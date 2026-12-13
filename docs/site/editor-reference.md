@@ -159,7 +159,7 @@ Topology, Point Attributes) has an **Edit Graph** button.
 
 Select **Edit Graph** on a card to open that graph; the breadcrumb at the top
 returns to the root. Saved documents open on the same cards. Click empty space
-on the root to show the effect's **Effect tags**, **Effect Warmup** and **Target engines** settings in
+on the root to show the effect's **Effect tags**, **Effect Warmup**, **Fixed Step** ([fixed step](time-and-determinism.md#fixed-step)) and **Target engines** settings in
 the Inspector. **Target engines** chooses the engines the effect is made for; each engine asset is set once per
 target engine and **Export VFX...** writes one package per engine (see
 [Engine resources per engine](production-workflow.md#engine-resources)).

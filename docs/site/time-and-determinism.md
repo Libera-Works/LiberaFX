@@ -19,7 +19,8 @@ Each frame the engine calls the effect with two numbers:
 Effect time is built from the change in **time**, multiplied by the effect's
 time scale. Nothing in the runtime caps a long frame: a one-second hitch is one
 one-second step. Fluids split a long frame into equal substeps up to their
-substep limit and drop the rest; warmup runs in 1/60 s chunks.
+substep limit and drop the rest; warmup runs in 1/60 s chunks. An effect with a
+[fixed step](#fixed-step) instead runs whole steps of its own length.
 
 ## What is promised
 
@@ -35,11 +36,45 @@ substep limit and drop the rest; warmup runs in 1/60 s chunks.
 | **Time does not drift** (promised) | Time is counted in exact ticks. A Delay, a timeline key or a Life Time that is a whole number of frames ends on that frame after any length of play, and ages and phase times stay exact. See [Long play](large-worlds.md#long-play). |
 | **Position does not change the result** (promised) | An effect far from the world origin gives the same CPU results as at the origin. See [Large worlds](large-worlds.md). |
 
+## Fixed step {#fixed-step}
+
+An effect can choose to run its simulation in fixed steps, so the same effect
+looks the same at any frame rate. It is **off by default**; turn it on in the
+effect's settings (**Fixed Step** card in the Inspector of the effect root) or
+with the MCP tool `libera_fixed_step`.
+
+| Setting | Values |
+|---|---|
+| **Simulation rate** | Off (one step per frame, the default), 30, 60 or 120 Hz. |
+| **Max steps per frame** | 1 to 16 (default 4). |
+
+* Each frame adds its time (times the time scale) to an account, and the
+  simulation runs as many whole steps of 1/rate s as the account holds. 60 Hz at
+  144 fps runs a step on some frames and none on others; at 30 fps it runs two
+  per frame. After the same total time the result is the same, bit for bit.
+* A frame that would need more steps than the maximum runs the maximum and
+  **drops** the rest of its time: after a long hitch the effect falls behind
+  instead of making the frame slower still.
+* Drawing shows the **last step**; it is not interpolated yet. With a step rate
+  below the display rate, motion moves in steps (a 30 Hz effect on a 144 Hz
+  display). Choose a rate at or above the frame rate you show.
+* What runs in fixed steps: CPU particles, CPU topologies and constraints, the
+  World Field, the effect graph, Signals, the timeline, Delays and spawned
+  instances. Each step is an ordinary step of that length.
+* What still steps once per frame: **GPU particles** and **fluids**, which the
+  engine runs on the GPU with the frame's time.
+* The effect root's setting covers the whole effect, its Spawnable Groups
+  included.
+* Real Time nodes read the simulation's clock, which runs behind the engine's
+  clock by the time not yet stepped and by any dropped time.
+
 ## What is not promised
 
 * **Different steps give different results.** 60 frames of 1/60 s and
   30 frames of 1/30 s cover the same second but are not equal. A frame rate
-  change, a hitch or a different preview speed changes the result slightly.
+  change, a hitch or a different preview speed changes the result slightly,
+  unless the effect uses a [fixed step](#fixed-step) (then only a dropped
+  hitch changes it).
 * **The editor's continuous play and a seek use different steps.** Continuous
   play uses the real frame lengths; a seek replays in 1/60 s steps. They agree
   closely but not bit for bit.
@@ -54,5 +89,7 @@ substep limit and drop the rest; warmup runs in 1/60 s chunks.
 
 * Pass a time that only goes forward, and the real frame delta.
 * For a repeatable effect (a replay system, a cutscene), feed the same steps
-  and the same inputs; a fixed frame rate makes this easy.
+  and the same inputs; a fixed frame rate makes this easy. An effect that must
+  look the same on machines with different frame rates can use a
+  [fixed step](#fixed-step) instead.
 * To restart an effect, play it again; do not move time backwards.

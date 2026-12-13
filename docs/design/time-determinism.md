@@ -23,16 +23,52 @@ Status: decided 2026-12-10 (pillar batch). Public page: `docs/site/time-and-dete
 3. Worker count does not change results (EffectWorldTests).
 4. A timeline loop does not rewind effect time; N-pass loops end with the last pass (#113, `PlaybackLoopTests`).
 5. Time is monotonic inside one play (`--time-contract`).
+6. An effect with a fixed step gives the same CPU results at any frame rate for the same total time, when no time is
+   dropped (`--fixed-step`, #147).
 
 ## Not promised
 
-Different step sequences (frame rate, hitches, preview speed); continuous editor play vs seek replay (wall-clock
+Different step sequences (frame rate, hitches, preview speed) without a fixed step; continuous editor play vs seek replay (wall-clock
 steps vs 1/60 chunks); GPU vs CPU; bits across platforms/compilers; inputs not recorded (hand-sent Signals, game
 values, camera, scene depth, physics).
 
+## Fixed step (#147)
+
+Decided 2026-12-12 (user): per effect, off by default; a hitch may spoil the look, but what happens then is defined.
+Built 2026-12-14.
+
+- **Setting.** Effect root only: rate 0 (off) / 30 / 60 / 120 Hz (whole tick counts, `LbTicks.h`) and max steps per
+  advance 1-16 (default 4). `GraphSnapshot.FixedStepRate/FixedStepMaxSteps`, project fields of the same names,
+  package header flag 2 (`kLbPackageHeaderFixedStep`): a u16 rate and a u8 max steps after the keep-alive flags,
+  before the asset identity. Packages without it are unchanged byte for byte, so no format version moves.
+- **Clock.** `SpawnableHost::advance` → `advanceFixedImpl` when the package has a rate. The engine's time (ticks)
+  feeds an accumulator after the time scale; each whole step is an ordinary `advanceStepImpl(simTime, 1/rate)` with
+  the inner time scale at 1, so promise 1 ("same steps, same result") gives frame-rate independence for free. The
+  first advance starts the effect at the engine's time with delta 0 (the same at every frame rate). The simulation
+  clock (`realTicks`/`effectTicks`) is the sum of steps; `fixedInputTicks` keeps the engine's time, which
+  `timeSnapshot().realTime` reports so an engine retry with that time continues where it was.
+- **Can't keep up.** More than max steps in one advance: run max steps, drop the rest of the time
+  (`fixedStepInfo().droppedSeconds`). The effect falls behind instead of making the frame heavier. A step that ends
+  QueueRejected has moved its clock; the queued work finishes at the same simulation time on the next advance.
+- **Drawing.** Not interpolated in this stage: renderers draw the last step. `fixedStepInfo().alpha` (time not yet
+  stepped / step) is exposed for a later interpolating stage. Interpolating needs the previous step's position,
+  rotation, colour and size per particle id; velocity is not a safe stand-in because graphs set positions freely.
+- **Events, Signals, spawns.** They happen inside steps, at step times, exactly as in a step-per-frame effect with
+  that delta. Signals sent by the engine between steps are handled at the next step (as between frames today).
+- **Parent / child.** The root's setting covers the whole host (root, Spawnable Groups, nested instances). A child
+  has no setting of its own.
+- **Per system.** CPU particles, CPU topologies and constraints, World Field (the self-field frame settles per step),
+  effect graph, timeline, Delays: fixed. GPU particles, GPU topologies and fluids: the engines dispatch them once
+  per frame with the frame delta, so they are not fixed yet (engine work: dispatch per step, or per frame with the
+  summed steps). In an EffectWorld the shared World Field frame is captured once per engine frame.
+- **Tests.** `--fixed-step`: settings, package block, CpuFountain at 60 Hz bit-identical at 30/60/144 fps over 2 s
+  (and different without the fixed step), a 1 s hitch runs 4 steps. Native: `liberafx_spawnable_package_version_tests`
+  covers the header flag.
+- **Not yet.** Render interpolation; GPU particles and fluids in fixed steps; an editor preview at another frame
+  rate (the preview runs in the engines, so it needs a preview-protocol frame-rate field); engine-side checks of
+  bit-identical results at different frame rates.
+
 ## Later
 
-- A fixed-step option for effects that must match across frame rates (accumulator with interpolation) — not before
-  a user need.
 - #117 stage 4 (frozen past assets compared at fixed times) builds on promise 1 and 2 with fixed 1/60 steps:
   done as `--past-assets`, see [past-assets.md](past-assets.md).

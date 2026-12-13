@@ -43,7 +43,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Preprocess | ✓ Same idea | **Warmup time (s)** on the CPU Particle, **Effect Warmup** on the root. |
 | Speed Scale | ↔ Different way | The game advances the effect with its own time (pause and slow motion follow it); no per-effect speed setting in the graph. |
 | Randomness / Seed | ✓ Same idea | **Seed** on the particle; same graph and seed give the same result ([Time and determinism](time-and-determinism.md)). |
-| Fixed FPS / Interpolate | ✗ Missing | No fixed simulation step yet (#147). |
+| Fixed FPS / Interpolate | ↔ Different way | **Fixed Step** on the effect root: 30, 60 or 120 Hz, off by default ([Fixed step](time-and-determinism.md#fixed-step)). It covers the CPU simulation; GPU particles and fluids still step per frame, and drawing shows the last step (no interpolation). |
 | Visibility AABB | ✓ Same idea | Bounds on the [Draw order](draw-order.md#bounds) card. |
 | Local Coords | ↔ Different way | Particles live in effect space. Wire a transform to **Emitter Matrix** and add **Follow Emitter** in Update to move them with the emitter. |
 | Emission Shape: Point, Sphere, Box, Ring | ✓ Same idea | **Emitter Box / Sphere / Circle** nodes and the **Sphere / Box / Torus / Cone Location** standard modules in Spawn. |
@@ -92,7 +92,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 
 * No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond).
 * No decal renderer yet (#171).
-* No fixed simulation step yet (#147).
+* Fixed Step does not cover GPU particles and fluids yet, and drawing is not interpolated between steps (#147).
 * No light renderer yet (#150).
 * No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it.
 * Particles of one renderer are not sorted by depth yet (#168). Order between renderers and effects: [Draw order](draw-order.md).

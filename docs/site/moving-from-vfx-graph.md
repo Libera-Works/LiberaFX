@@ -104,7 +104,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Exposed properties | ✓ Same idea | [Game I/O](game-io.md) inputs, **Spawn Input** of a Spawnable Group, and the **Owner Matrix** fed by the engine. |
 | Output Event (to scripts) | ↔ Different way | [Game I/O](game-io.md) outputs and events; programmers can read CPU particles through the SDK. |
 | Quality settings / LOD | ✓ Same idea | **Scalability** node and platform profiles ([Quality and platform limits](scalability.md)). |
-| Fixed delta time | ✗ Missing | No fixed simulation step yet (#147). |
+| Fixed delta time | ↔ Different way | **Fixed Step** on the effect root: 30, 60 or 120 Hz, off by default ([Fixed step](time-and-determinism.md#fixed-step)). It covers the CPU simulation; GPU particles and fluids still step per frame, and drawing shows the last step (no interpolation). |
 | Instancing and batching | ✓ Same idea | Each renderer draws all its particles in one batch; no scene object per particle. |
 
 ## Not there yet
@@ -114,7 +114,7 @@ What the Effect Graph alone cannot do yet, with the issue that tracks it. The ri
 * No Field-free collision yet (#167). GPU particles collide with what the camera sees through a Scene Depth Field (see Beyond).
 * No decal renderer yet (#171).
 * Not in the Effect Graph alone; a Scene Depth Field gives positions on what the camera sees (see Beyond).
-* No fixed simulation step yet (#147).
+* Fixed Step does not cover GPU particles and fluids yet, and drawing is not interpolated between steps (#147).
 * No soft-particle or camera fade in the built-in materials yet (#169); an Engine Material can do it.
 * Particles of one renderer are not sorted by depth yet (#168). Order between renderers and effects: [Draw order](draw-order.md).
 * Per particle: not yet (#152). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs.

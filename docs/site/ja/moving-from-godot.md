@@ -43,7 +43,7 @@ title: Godot のパーティクルから移る
 | Preprocess | ✓ あり | CPU Particle の **ウォームアップ時間 (秒)**、ルートの **Effect Warmup**。 |
 | Speed Scale | ↔ 別のやり方 | ゲームが自分の時間でエフェクトを進める（一時停止・スローも従う）。グラフの中にエフェクトごとの速さの設定はない。 |
 | Randomness / Seed | ✓ あり | パーティクルの **Seed**。同じグラフと Seed なら同じ結果（[時間と決定性](time-and-determinism.md)）。 |
-| Fixed FPS / Interpolate | ✗ なし | 固定のシミュレーションステップはまだない（#147）。 |
+| Fixed FPS / Interpolate | ↔ 別のやり方 | エフェクトのルートの **固定ステップ**：30・60・120 Hz、既定はオフ（[固定ステップ](time-and-determinism.md#fixed-step)）。CPU のシミュレーションが対象で、GPU パーティクルと流体はフレームごとに進み、描画は最後のステップを表示する（補間なし）。 |
 | Visibility AABB | ✓ あり | [描画順](draw-order.md#bounds) のカードの Bounds。 |
 | Local Coords | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter Matrix** に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
 | Emission Shape: Point, Sphere, Box, Ring | ✓ あり | Spawn の **Emitter Box / Sphere / Circle** と、標準モジュール **Sphere / Box / Torus / Cone Location**。 |
@@ -92,7 +92,7 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 
 * Field を使わない衝突はまだない（#167）。GPU パーティクルは Scene Depth の Field でカメラに映る物と衝突できる（「その先」参照）。
 * デカールのレンダラーはまだない（#171）。
-* 固定のシミュレーションステップはまだない（#147）。
+* 固定ステップは、まだ GPU パーティクルと流体には効かず、ステップの間の描画の補間もない（#147）。
 * ライトのレンダラーはまだない（#150）。
 * 組み込みのマテリアルにはソフトパーティクル・カメラのフェードはまだない（#169）。Engine Material ならできる。
 * 1 つのレンダラーの中のパーティクルは奥行きで並べ替えない（#168）。レンダラー・エフェクトどうしの順番は [描画順](draw-order.md)。
