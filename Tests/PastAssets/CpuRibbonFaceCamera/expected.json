@@ -14,13 +14,13 @@
     "gameIoPorts": 1,
     "warmupTime": 0,
     "render": {
-      "nodes": 1,
+      "cpuParticles": 1,
       "sortGroups": 1
     }
   },
   "info": {
-    "packageBytes": 13746,
-    "packageSha256": "18a4a3d62212823623288e6c5eb96de3543f76f438c1833110c28252ce959a0f"
+    "packageBytes": 13716,
+    "packageSha256": "c57f371af026fc6c098e8b7630ad4ebc93faca7ebe34ce67c01c6499ccf7f8f2"
   },
   "play": {
     "step": "1/60",

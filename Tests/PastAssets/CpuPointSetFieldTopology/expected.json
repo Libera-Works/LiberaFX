@@ -2,8 +2,8 @@
   "asset": "CpuPointSetFieldTopology",
   "load": {
     "problems": [],
-    "nodes": 61,
-    "connections": 50,
+    "nodes": 62,
+    "connections": 53,
     "historyEntries": 1
   },
   "compile": {
@@ -14,15 +14,14 @@
     "gameIoPorts": 1,
     "warmupTime": 0,
     "render": {
-      "cpuParticles": 1,
-      "nodes": 1,
+      "cpuParticles": 2,
       "proceduralResources": 2,
       "sortGroups": 1
     }
   },
   "info": {
-    "packageBytes": 19372,
-    "packageSha256": "528a127841e8972fe51211d943c00207b5907f904c71519d9686922a38fcdc0b"
+    "packageBytes": 21584,
+    "packageSha256": "e746b959d67a70f87afd752bd9b44be2d153fac511360ecd33ed7a1d53c5ca0e"
   },
   "play": {
     "step": "1/60",

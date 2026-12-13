@@ -1,6 +1,6 @@
 {
   "source": "Assets/Samples/CpuCurveRibbon.lfxproj",
-  "frozen": "2026-12-11",
-  "commit": "ff5d1dae",
-  "covers": "bundled sample"
+  "frozen": "2026-12-13",
+  "commit": "60f9d2c4",
+  "covers": "bundled sample; re-frozen for #155 (Ribbon renderers: Direct Ribbon Renderer / CPU Ribbon Renderer cards)"
 }

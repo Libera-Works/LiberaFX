@@ -2,8 +2,8 @@
   "asset": "FieldPlasmaBall",
   "load": {
     "problems": [],
-    "nodes": 56,
-    "connections": 49,
+    "nodes": 57,
+    "connections": 52,
     "historyEntries": 1
   },
   "compile": {
@@ -14,15 +14,14 @@
     "gameIoPorts": 1,
     "warmupTime": 0,
     "render": {
-      "cpuParticles": 1,
-      "nodes": 1,
+      "cpuParticles": 2,
       "proceduralResources": 2,
       "sortGroups": 1
     }
   },
   "info": {
-    "packageBytes": 17904,
-    "packageSha256": "66a821f5312cf6917290103b6f8b14308ecbba6c6a7a1be3411237996a822533"
+    "packageBytes": 20116,
+    "packageSha256": "d090abdb568f9df7daa10f5e057b331747c27a9329efa84ceef656d595bdab6e"
   },
   "play": {
     "step": "1/60",

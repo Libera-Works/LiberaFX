@@ -2,8 +2,8 @@
   "asset": "FieldWebLines",
   "load": {
     "problems": [],
-    "nodes": 96,
-    "connections": 84,
+    "nodes": 97,
+    "connections": 89,
     "historyEntries": 1
   },
   "compile": {
@@ -14,15 +14,14 @@
     "gameIoPorts": 1,
     "warmupTime": 0,
     "render": {
-      "cpuParticles": 2,
-      "nodes": 1,
+      "cpuParticles": 3,
       "proceduralResources": 4,
       "sortGroups": 1
     }
   },
   "info": {
-    "packageBytes": 30730,
-    "packageSha256": "349a63e43c78fd87781e75fd2123520eda5f5dba36b53535c8926403977d1f8e"
+    "packageBytes": 34528,
+    "packageSha256": "58197c3f5743b2934c0b27d1755047b21e628a5f8a6cfe44ad2d45f11111f239"
   },
   "play": {
     "step": "1/60",
