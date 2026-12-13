@@ -31,7 +31,7 @@ namespace LiberaFx.Unity.Editor
             var invitation = Guid.NewGuid().ToString("N");
             using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
             using (var pipe = new NamedPipeServerStream("LiberaFx.ExecutionDebug." + invitation,
-                PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+                PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous)) // Unity Mono: CurrentUserOnly throws NotImplementedException
             {
                 var owner = new GameObject("LIBERA FX isolated package debugger");
                 owner.SetActive(false);
@@ -181,7 +181,7 @@ namespace LiberaFx.Unity.Editor
                 var invitation = Guid.NewGuid().ToString("N");
                 using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
                 using (var pipe = new NamedPipeServerStream("LiberaFx.ExecutionDebug." + invitation,
-                    PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+                    PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous)) // Unity Mono: CurrentUserOnly throws NotImplementedException
                 {
                     Check(component.GetDebuggerGeneration(out var generation));
                     var connect = pipe.WaitForConnectionAsync(deadline.Token);
