@@ -19,7 +19,7 @@ godot::Transform3D LiberaEffectPlayer::ownerHostTransform() const
         ancestor = ancestor->get_parent();
     if (const auto* spatial = Object::cast_to<godot::Node3D>(ancestor); spatial && spatial->is_inside_tree())
         owner = spatial->get_global_transform();
-    owner.origin += owner.basis.xform(previewOffset_);
+    owner = owner * previewTransform_;
     return owner;
 }
 

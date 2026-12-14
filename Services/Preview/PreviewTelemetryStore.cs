@@ -295,17 +295,21 @@ public sealed class PreviewTelemetryStore
         }
     }
 
-    private static bool ValidPreviewMatrix(JsonElement matrix)
+    private static bool ValidPreviewMatrices(JsonElement matrices)
     {
-        if (matrix.ValueKind != JsonValueKind.Array || matrix.GetArrayLength() != 16) return false;
-        var lanes = new double[16];
+        if (matrices.ValueKind != JsonValueKind.Array) return false;
+        var count = matrices.GetArrayLength();
+        if (count == 0 || count % 16 != 0 || count > 16 * 64) return false;
+        var lanes = new double[count];
         var index = 0;
-        foreach (var value in matrix.EnumerateArray())
+        foreach (var value in matrices.EnumerateArray())
         {
             if (!value.TryGetDouble(out lanes[index]) || !double.IsFinite(lanes[index]) || Math.Abs(lanes[index]) > 1000) return false;
             index++;
         }
-        return lanes[12] == 0 && lanes[13] == 0 && lanes[14] == 0 && lanes[15] == 1;
+        for (var matrix = 0; matrix < count; matrix += 16)
+            if (lanes[matrix + 12] != 0 || lanes[matrix + 13] != 0 || lanes[matrix + 14] != 0 || lanes[matrix + 15] != 1) return false;
+        return true;
     }
 
     internal static void ValidateControl(JsonElement root)
@@ -314,11 +318,11 @@ public sealed class PreviewTelemetryStore
         switch (Text(root, "type", 32))
         {
             case "preview_motion":
-                // #179 1-64 owner matrices (row-major, column vectors, effect space, metres; last row 0 0 0 1).
-                if (root.EnumerateObject().Count() != 2 || !root.TryGetProperty("instances", out var instances) ||
-                    instances.ValueKind != JsonValueKind.Array || instances.GetArrayLength() is < 1 or > 64 ||
-                    instances.EnumerateArray().Any(matrix => !ValidPreviewMatrix(matrix)))
-                    throw new InvalidOperationException("Invalid preview motion instances.");
+                // #179 1-64 owner matrices, 16 numbers each in one flat array (row-major, column vectors, effect
+                // space, metres; last row 0 0 0 1).
+                if (root.EnumerateObject().Count() != 2 || !root.TryGetProperty("matrices", out var matrices) ||
+                    !ValidPreviewMatrices(matrices))
+                    throw new InvalidOperationException("Invalid preview motion matrices.");
                 break;
             case "preview_reset":
                 if (root.EnumerateObject().Count() != 1) throw new InvalidOperationException("Invalid preview reset.");

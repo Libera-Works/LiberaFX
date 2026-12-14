@@ -292,7 +292,7 @@ public:
     // matches, contraction_off (bools), functions, operations, expected_functions, expected_operations (hex strings).
     static Dictionary math_determinism_check();
 
-    int set_preview_offset(const PackedFloat64Array& values);
+    int set_preview_transform(const PackedFloat64Array& values);
 
     int set_mesh_binding(const String& identity, const Ref<Mesh>& mesh);
 
@@ -443,7 +443,7 @@ private:
 
     std::unique_ptr<Playback> playback_;
     CoordinateBasis coordinateBasis_ = CoordinateBasis::godot();
-    godot::Vector3 previewOffset_{};
+    godot::Transform3D previewTransform_{};
     double timeScale_ = 1;
     bool paused_ = false;
     host::PlaybackHost completedCpuEventHost_;

@@ -469,7 +469,9 @@ public sealed class PreviewHost : IDisposable
                 var instances = EditorPlayback.PreviewInstances(playback);
                 if (message?.Kind == CompiledPreviewKind.Program || lastMotion is null || !SameInstances(instances, lastMotion))
                 {
-                    var motion = CompiledPreviewProtocol.CreateControl(JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_motion", instances }));
+                    // Flat: 16 numbers per instance, so every engine's JSON reader takes it as one number array.
+                    var matrices = instances.SelectMany(matrix => matrix).ToArray();
+                    var motion = CompiledPreviewProtocol.CreateControl(JsonSerializer.SerializeToUtf8Bytes(new { type = "preview_motion", matrices }));
                     await SendSerializedAsync(socket, client, motion, WebSocketMessageType.Binary, cancellation);
                     lastMotion = Moves(playback) ? instances : null;
                 }

@@ -16,6 +16,11 @@ namespace LiberaFx.Unity
         private LiberaFxSpawnableAsset package;
         private LiberaFxUnityBindingAsset bindings;
         private LiberaFxSpawnableComponent effect;
+        // #179 the editor's preview motion: one owner matrix per instance (row-major, column vectors, effect space =
+        // Unity space). Instance 0 is `effect`; Random scatter adds copies of the same package, each its own instance.
+        private readonly System.Collections.Generic.List<LiberaFxSpawnableComponent> copies =
+            new System.Collections.Generic.List<LiberaFxSpawnableComponent>();
+        private Matrix4x4[] instanceMatrices = { Matrix4x4.identity };
         private readonly LiberaFxPreviewClient client = new LiberaFxPreviewClient();
         private double time;
         private double targetTime;
@@ -27,6 +32,8 @@ namespace LiberaFx.Unity
         private bool resyncSent;
 
         internal GameObject PreviewObject => effect ? effect.gameObject : null;
+        internal int InstanceCount => effect ? 1 + copies.Count : 0;
+        internal LiberaFxSpawnableComponent Instance(int index) => index == 0 ? effect : copies[index - 1];
         internal bool IsSeeking => effect && !effect.IsRootFinished && effect.ElapsedTime + 1e-6 < targetTime;
         internal double TargetTime => targetTime;
         internal int QualityTier => qualityTier;
@@ -98,14 +105,24 @@ namespace LiberaFx.Unity
             var control = JsonUtility.FromJson<PreviewControl>(json);
             if (control?.type == "preview_motion")
             {
-                if (control.offset == null || control.offset.Length != 3 ||
-                    Array.Exists(control.offset, lane => double.IsNaN(lane) || double.IsInfinity(lane) || Math.Abs(lane) > 1000))
+                var lanes = control.matrices;
+                if (lanes == null || lanes.Length == 0 || lanes.Length % 16 != 0 || lanes.Length > 16 * 64 ||
+                    Array.Exists(lanes, lane => double.IsNaN(lane) || double.IsInfinity(lane) || Math.Abs(lane) > 1000))
                     return false;
-                if (effect)
+                var matrices = new Matrix4x4[lanes.Length / 16];
+                for (var index = 0; index < matrices.Length; index++)
                 {
-                    effect.transform.localPosition = new Vector3((float)control.offset[0], (float)control.offset[1], (float)control.offset[2]);
-                    effect.SynchronizeOwnerTransform();
+                    var matrix = new Matrix4x4();
+                    for (var row = 0; row < 4; row++)
+                        for (var column = 0; column < 4; column++)
+                            matrix[row, column] = (float)lanes[index * 16 + row * 4 + column];
+                    if (matrix.GetRow(3) != new Vector4(0, 0, 0, 1)) return false;
+                    matrices[index] = matrix;
                 }
+                var recreate = matrices.Length != instanceMatrices.Length;
+                instanceMatrices = matrices;
+                if (recreate && effect && package) Restart();
+                else PlaceInstances();
                 return true;
             }
             if (control?.type == "preview_quality")
@@ -113,7 +130,7 @@ namespace LiberaFx.Unity
                 // #109 editor tier preview: -1 returns to the project's quality mapping.
                 if (control.tier < -1 || control.tier > 4) return false;
                 qualityTier = control.tier;
-                if (effect) effect.PreviewQualityTier = qualityTier;
+                foreach (var instance in Instances()) instance.PreviewQualityTier = qualityTier;
                 return true;
             }
             if (control?.type == "unity_preview_signals")
@@ -123,13 +140,14 @@ namespace LiberaFx.Unity
                     foreach (var req in control.requests)
                     {
                         if (req != null && !string.IsNullOrEmpty(req.nodeId))
-                            effect.DispatchSignal(req.nodeId);
+                            foreach (var instance in Instances()) instance.DispatchSignal(req.nodeId);
                     }
                 }
                 return true;
             }
             if (control?.type != "preview_reset") return false;
             Clear();
+            instanceMatrices = new[] { Matrix4x4.identity };
             client.Reset();
             return true;
         }
@@ -161,39 +179,48 @@ namespace LiberaFx.Unity
         NativeResult ILiberaFxPreviewTarget.ApplyParameterDelta(byte[] json)
         {
             if (!effect) return NativeResult.NotReady;
-            var result = effect.ApplyParameterDelta(json);
-            if (result != NativeResult.Ok) return result;
-            var refresh = effect.RefreshPreview();
-            if (refresh != NativeResult.Ok)
-                throw new InvalidOperationException("Could not refresh paused Unity preview after parameter delta: " + refresh);
+            foreach (var instance in Instances())
+            {
+                var result = instance.ApplyParameterDelta(json);
+                if (result != NativeResult.Ok) return result;
+                var refresh = instance.RefreshPreview();
+                if (refresh != NativeResult.Ok)
+                    throw new InvalidOperationException("Could not refresh paused Unity preview after parameter delta: " + refresh);
+            }
             return NativeResult.Ok;
         }
 
         internal void StepTowardTarget()
         {
-            if (!effect || effect.IsRootFinished || effect.ElapsedTime >= targetTime)
+            if (!effect) return;
+            foreach (var instance in Instances()) StepTowardTarget(instance);
+            time = effect.ElapsedTime;
+        }
+
+        private void StepTowardTarget(LiberaFxSpawnableComponent instance)
+        {
+            if (instance.IsRootFinished || instance.ElapsedTime >= targetTime)
             {
                 return;
             }
             var stopwatch = Stopwatch.StartNew();
             var steps = 0;
-            while (effect.ElapsedTime < targetTime && !effect.IsRootFinished)
+            while (instance.ElapsedTime < targetTime && !instance.IsRootFinished)
             {
                 if (steps >= MaxCatchupStepsPerFrame || steps > 0 && stopwatch.Elapsed.TotalMilliseconds >= MaxCatchupMilliseconds)
                 {
                     break;
                 }
-                if (effect.AdvancePreview(Math.Min(targetTime, effect.ElapsedTime + 1.0 / 60)) != NativeResult.Ok)
+                if (instance.AdvancePreview(Math.Min(targetTime, instance.ElapsedTime + 1.0 / 60)) != NativeResult.Ok)
                 {
-                    throw new InvalidOperationException("Could not advance Unity preview: " + effect.LastError);
+                    throw new InvalidOperationException("Could not advance Unity preview: " + instance.LastError);
                 }
                 ++steps;
             }
-            if (!string.IsNullOrEmpty(effect.LastError))
+            if (!string.IsNullOrEmpty(instance.LastError))
             {
-                throw new InvalidOperationException(effect.LastError);
+                throw new InvalidOperationException(instance.LastError);
             }
-            time = effect.ElapsedTime;
         }
 
         internal void Draw(Rect rect)
@@ -211,30 +238,62 @@ namespace LiberaFx.Unity
         private void Restart()
         {
             DestroyEffect();
-            var owner = new GameObject("LIBERA FX WSS preview") { hideFlags = HideFlags.HideAndDontSave };
+            effect = CreateInstance(0);
+            for (var index = 1; index < instanceMatrices.Length; index++) copies.Add(CreateInstance(index));
+            time = 0;
+        }
+
+        private LiberaFxSpawnableComponent CreateInstance(int index)
+        {
+            var owner = new GameObject(index == 0 ? "LIBERA FX WSS preview" : "LIBERA FX WSS preview " + index) { hideFlags = HideFlags.HideAndDontSave };
             viewport.AddSingleGO(owner);
             owner.SetActive(false);
-            effect = owner.AddComponent<LiberaFxSpawnableComponent>();
-            effect.EffectCameraOverride = viewport.camera;
-            effect.PreviewQualityTier = qualityTier;
-            if (effect.ConfigureForSession(package, bindings, true) != NativeResult.Ok)
+            Place(owner.transform, instanceMatrices[index]);
+            var instance = owner.AddComponent<LiberaFxSpawnableComponent>();
+            instance.EffectCameraOverride = viewport.camera;
+            instance.PreviewQualityTier = qualityTier;
+            if (instance.ConfigureForSession(package, bindings, true) != NativeResult.Ok)
             {
                 throw new InvalidOperationException("Could not configure Unity preview.");
             }
             owner.SetActive(true);
-            if (effect.Play() != NativeResult.Ok)
+            if (instance.Play() != NativeResult.Ok)
             {
-                throw new InvalidOperationException("Could not play Unity preview: " + effect.LastError);
+                throw new InvalidOperationException("Could not play Unity preview: " + instance.LastError);
             }
-            time = 0;
+            return instance;
+        }
+
+        private System.Collections.Generic.IEnumerable<LiberaFxSpawnableComponent> Instances()
+        {
+            if (effect) yield return effect;
+            foreach (var copy in copies)
+                if (copy) yield return copy;
+        }
+
+        private void PlaceInstances()
+        {
+            var index = 0;
+            foreach (var instance in Instances())
+            {
+                Place(instance.transform, instanceMatrices[Math.Min(index++, instanceMatrices.Length - 1)]);
+                instance.SynchronizeOwnerTransform();
+            }
+        }
+
+        private static void Place(Transform owner, Matrix4x4 matrix)
+        {
+            owner.localPosition = matrix.GetColumn(3);
+            owner.localRotation = matrix.rotation;
         }
 
         private void DestroyEffect()
         {
-            if (effect)
+            foreach (var instance in Instances())
             {
-                UnityEngine.Object.DestroyImmediate(effect.gameObject);
+                UnityEngine.Object.DestroyImmediate(instance.gameObject);
             }
+            copies.Clear();
             effect = null;
         }
 
@@ -262,7 +321,7 @@ namespace LiberaFx.Unity
             viewport.Cleanup();
         }
         [Serializable] private sealed class SignalRequest { public string nodeId; }
-        [Serializable] private sealed class PreviewControl { public string type; public double[] offset; public SignalRequest[] requests; public int tier = -1; }
+        [Serializable] private sealed class PreviewControl { public string type; public double[] matrices; public SignalRequest[] requests; public int tier = -1; }
     }
 }
 #endif

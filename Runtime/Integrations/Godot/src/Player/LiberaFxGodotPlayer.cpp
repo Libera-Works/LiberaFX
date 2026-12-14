@@ -472,18 +472,25 @@ void LiberaEffectPlayer::set_effect_origin(const godot::Vector3& world_position)
 
 void LiberaEffectPlayer::clear_effect_origin() { hasEffectOrigin_ = false; }
 
-// Editor preview motion moves the owner, as Unity and Unreal move the preview actor. It reaches the effect
-// only through its Owner Matrix: the owner's transform never places a draw implicitly (#92), so an effect
-// without an Owner Matrix node does not move.
-int LiberaEffectPlayer::set_preview_offset(const PackedFloat64Array& values)
+// Editor preview motion (#179) places the owner: one effect-space matrix (row-major, column vectors, metres) applied
+// in the owner's frame, as Unity and Unreal place the preview actor. It reaches the effect only through its Owner
+// Matrix: the owner's transform never places a draw implicitly (#92), so an effect without an Owner Matrix node does
+// not move. Random scatter gives every copy of the preview player its own matrix.
+int LiberaEffectPlayer::set_preview_transform(const PackedFloat64Array& values)
 {
     if (!Thread::is_main_thread() || !playback_ || !playback_->packageHost) return code(Result::NotReady);
-    if (values.size() != 3) return code(Result::InvalidArgument);
-    auto lanes = std::array<double,3>{values[0], values[1], values[2]};
-    for (const auto value : lanes) if (!std::isfinite(value) || std::abs(value) > 1000) return code(Result::InvalidArgument);
-    const auto result = convertCoordinates(coordinateBasis_, SpatialValueKind::Position, true, lanes.data(), 3, lanes.data());
+    if (values.size() != 16) return code(Result::InvalidArgument);
+    auto lanes = std::array<double,16>{};
+    for (auto index = 0; index < 16; ++index) {
+        lanes[index] = values[index];
+        if (!std::isfinite(lanes[index]) || std::abs(lanes[index]) > 1000) return code(Result::InvalidArgument);
+    }
+    if (lanes[12] != 0 || lanes[13] != 0 || lanes[14] != 0 || lanes[15] != 1) return code(Result::InvalidArgument);
+    const auto result = convertCoordinates(coordinateBasis_, SpatialValueKind::Transform, true, lanes.data(), lanes.size(), lanes.data());
     if (result != Result::Ok) return code(result);
-    previewOffset_ = godot::Vector3(lanes[0], lanes[1], lanes[2]);
+    previewTransform_ = godot::Transform3D(
+        godot::Basis(lanes[0], lanes[1], lanes[2], lanes[4], lanes[5], lanes[6], lanes[8], lanes[9], lanes[10]),
+        godot::Vector3(lanes[3], lanes[7], lanes[11]));
     frameInputs_.setOwner(hostTransform(ownerHostTransform()), ownerParentIdentity());
     return code(frameInputs_.publish(*playback_->packageHost));
 }

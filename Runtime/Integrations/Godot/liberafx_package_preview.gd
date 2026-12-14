@@ -8,6 +8,7 @@ const MAX_SIGNAL_REQUESTS := 32
 const STEP := 1.0 / 60.0
 const STEPS_PER_FRAME := 60
 const MAX_CATCHUP_MS := 8.0
+const IDENTITY := [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
 
 var _player: Node
 var _generation: int = -1
@@ -22,7 +23,12 @@ var _seeking := false
 # #109 editor tier preview: the editor's tier (-1: none) and the player's own quality_tier before the preview set it.
 var _quality_tier := -1
 var _saved_quality: Variant = null
+# #179 preview motion: one owner matrix per instance (16 numbers, row-major, column vectors, effect space, metres).
+# Instance 0 is the reserved player; Random scatter adds copies of it (same package, same play frame) next to it.
+var _matrices: Array = [IDENTITY]
+var _copies: Array[Node] = []
 var error := ""
+
 
 
 func is_seeking() -> bool:
@@ -34,6 +40,8 @@ func initialize(player: Node) -> void:
 
 
 func close() -> void:
+	_free_copies()
+	_matrices = [IDENTITY]
 	if _owns_player() and _player.call("is_playing"):
 		_player.call("stop")
 	# The preview's tier leaves with it: the player gets its own quality_tier back.
@@ -82,8 +90,66 @@ func _parse_nonnegative_i64(text: String) -> int:
 	return text.to_int()
 
 
+## The preview copies (Random scatter), in instance order 1..N-1.
+func get_copies() -> Array[Node]:
+	return _copies
+
+
+func _free_copies() -> void:
+	for copy in _copies:
+		if is_instance_valid(copy):
+			if copy.call("is_playing"):
+				copy.call("stop")
+			copy.queue_free()
+	_copies.clear()
+
+
+# One copy of the reserved player per extra instance, each playing the current package from the start and caught
+# up to the preview time with the same steps the reserved player took.
+func _build_copies(resources: Dictionary) -> int:
+	_free_copies()
+	var parent := _player.get_parent()
+	for index in range(1, _matrices.size()):
+		var copy: Node = _player.duplicate()
+		copy.name = "%s_preview_%d" % [_player.name, index]
+		parent.add_child(copy)
+		copy.set_process(false)
+		if not resources.is_empty():
+			ResourceAdapter.bind_resources(copy, resources)
+		if _quality_tier >= 0:
+			copy.set("quality_tier", _quality_tier)
+		var result: int = copy.call("play_package", _package, -1.0)
+		if result != 0:
+			return result
+		_copies.append(copy)
+		result = int(copy.call("advance", 0.0))
+		var elapsed := 0.0
+		while result == 0 and elapsed + 0.000000001 < _time:
+			var delta: float = minf(STEP, _time - elapsed)
+			result = int(copy.call("advance", delta))
+			elapsed += delta
+		if result != 0:
+			return result
+	return _place_instances()
+
+
+func _place_instances() -> int:
+	var players: Array[Node] = [_player]
+	players.append_array(_copies)
+	for index in range(players.size()):
+		if index > 0 or _owns_player():
+			var result: int = players[index].call("set_preview_transform",
+					PackedFloat64Array(_matrices[mini(index, _matrices.size() - 1)]))
+			if result != 0:
+				return result
+	return 0
+
+
 # Applies the editor's tier to the reserved player (-1 gives the player its own quality_tier back).
 func _apply_quality() -> void:
+	for copy in _copies:
+		if is_instance_valid(copy) and _quality_tier >= 0:
+			copy.set("quality_tier", _quality_tier)
 	if not is_instance_valid(_player):
 		return
 	if _quality_tier >= 0:
@@ -124,14 +190,25 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 	if kind == 4:
 		var control: Variant = JSON.parse_string(bytes.slice(HEADER_BYTES).get_string_from_utf8())
 		if control is Dictionary and control.get("type") == "preview_motion" and control.size() == 2:
-			var offset: Variant = control.get("offset")
-			if not offset is Array or offset.size() != 3:
-				return _fail("Invalid preview motion offset.")
-			for lane in offset:
+			var lanes: Variant = control.get("matrices")
+			if not lanes is Array or lanes.is_empty() or lanes.size() % 16 != 0 or lanes.size() > 16 * 64:
+				return _fail("Invalid preview motion matrices.")
+			for lane in lanes:
 				if not (lane is float or lane is int) or not is_finite(float(lane)) or abs(float(lane)) > 1000.0:
-					return _fail("Invalid preview motion offset.")
-			if _owns_player():
-				var result: int = _player.call("set_preview_offset", PackedFloat64Array(offset))
+					return _fail("Invalid preview motion matrices.")
+			var matrices: Array = []
+			for start in range(0, lanes.size(), 16):
+				var matrix: Array = []
+				for lane in range(16):
+					matrix.append(float(lanes[start + lane]))
+				if matrix[12] != 0.0 or matrix[13] != 0.0 or matrix[14] != 0.0 or matrix[15] != 1.0:
+					return _fail("Invalid preview motion matrices.")
+				matrices.append(matrix)
+			var recreate := matrices.size() != _matrices.size()
+			_matrices = matrices
+			if _has_program and _owns_player():
+				var result := _build_copies(ResourceAdapter.resolve_package_resources(_package)) if recreate \
+						else _place_instances()
 				if result != 0:
 					return _fail("Cannot move the preview effect.", result)
 			return {"result": 0, "resync": false}
@@ -146,6 +223,8 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 				_apply_quality()
 			return {"result": 0, "resync": false}
 		if control is Dictionary and control.get("type") == "preview_reset" and control.size() == 1:
+			_free_copies()
+			_matrices = [IDENTITY]
 			if _owns_player():
 				_player.call("stop")
 			_package = PackedByteArray()
@@ -168,6 +247,10 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 			return _fail("Parameter delta sequence does not match its preview frame.")
 		if int(_player.call("apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0:
 			return {"result": 0, "resync": true}
+		for copy in _copies:
+			if int(copy.call("apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0 \
+					or int(copy.call("advance", 0.0)) != 0:
+				return {"result": 0, "resync": true}
 		# The dedicated preview player is paused between explicit editor ticks.
 		# Re-evaluate the current time and refresh render adapters without advancing.
 		if int(_player.call("advance", 0.0)) != 0:
@@ -210,6 +293,9 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 		result = _advance(0.0)
 		if result != 0:
 			return _fail("Initial package evaluation failed (result %d)." % result, result)
+		result = _build_copies(resources)
+		if result != 0:
+			return _fail("Godot could not place the preview instances (result %d)." % result, result)
 		_has_program = true
 	_target = time
 	_sequence = sequence
@@ -255,6 +341,9 @@ func _consume_signals(payload: PackedByteArray) -> Dictionary:
 		if result != 0:
 			return _fail("Godot rejected Editor Send signal %s (result %d)." % [
 					request["nodeId"], result], result)
+		for copy in _copies:
+			copy.call("dispatch_signal", request["nodeId"])
+			copy.call("advance", 0.0)
 	var advance_result: int = _player.call("advance", 0.0)
 	if advance_result != 0:
 		return _fail("Godot failed to evaluate an Editor Send signal (result %d)." % advance_result,
@@ -284,6 +373,10 @@ func tick() -> int:
 		result = _advance(0.0)
 		if result != 0:
 			return result
+		result = _build_copies(ResourceAdapter.resolve_package_resources(_package))
+		if result != 0:
+			error = "Could not restart the preview instances (result %d)." % result
+			return result
 	var start_usec := Time.get_ticks_usec()
 	for step_index in range(STEPS_PER_FRAME):
 		if _finished or _time + 0.000000001 >= _target:
@@ -302,6 +395,11 @@ func tick() -> int:
 
 
 func _advance(delta: float) -> int:
+	for copy in _copies:
+		if is_instance_valid(copy) and copy.call("is_playing"):
+			var copy_result: int = copy.call("advance", delta)
+			if copy_result != 0:
+				return copy_result
 	var result: int = _player.call("advance", delta)
 	if result == 0 and _player.call("is_playing") and not _owns_player():
 		error = "Preview player was replaced during evaluation."
