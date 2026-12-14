@@ -85,10 +85,12 @@ internal static class GpuProgramExportTests
         if (repositoryRoot is null) throw new InvalidOperationException("Run --gpu-program-export from the repository.");
         var fixture = Path.Combine(repositoryRoot, "Runtime", "Integrations", "Unreal", "LiberaRuntimeForUnreal", "Source",
             "LiberaGpuRuntime", "Private", "Tests", "Fixtures", "white-emitter.lfxgpu");
+        if (Environment.GetEnvironmentVariable("LIBERAFX_UPDATE_WHITE_FIXTURE") == "1")
+            File.WriteAllBytes(fixture, whiteBytes);
         var fixtureBytes = File.ReadAllBytes(fixture);
         ReadAndCheck("committed white-emitter.lfxgpu", fixtureBytes, _ => { });
         Check(JsonNode.DeepEquals(JsonNode.Parse(fixtureBytes), JsonNode.Parse(whiteBytes)),
-            "white-emitter.lfxgpu matches the exporter (regenerate it with --white-fixture)");
+            "white-emitter.lfxgpu matches the exporter (regenerate it: --gpu-program-export with LIBERAFX_UPDATE_WHITE_FIXTURE=1)");
 
         // gpu_export_bundle returns the same delivery for a GPU Particle node (with programSequence and nodeId).
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager()) { AutoDestroyWhenIdle = false };
