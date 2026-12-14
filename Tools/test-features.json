@@ -4228,6 +4228,8 @@
         "Runtime/Integrations/Unity/Editor/Importers/LiberaFxSpawnableImporter.cs",
         "Runtime/Integrations/Unity/Editor/Icons/**",
         "Tests/EngineResourceTests.cs",
+        "Tests/AssetPickEndToEndTests.cs",
+        "Runtime/Integrations/Godot/Tests/asset_pick_play_smoke.gd",
         "Tests/ResourceIdentity*Tests.cs",
         "Tests/AssetReferenceTests.cs",
         "Tests/ResourceWorkspaceTests.cs",
@@ -4243,7 +4245,8 @@
       "dependsOn": ["graph-model", "spawnable-package"],
       "ui": ["--resource-workspace", "--asset-references"],
       "tests": {
-        "dotnet": ["--engine-resources", "--resource-identity", "--asset-references", "--resource-workspace", "--asset-render", "--missing-assets"],
+        "dotnet": ["--engine-resources", "--resource-identity", "--asset-references", "--resource-workspace", "--asset-render", "--missing-assets", "--asset-pick"],
+        "godot": ["asset_pick_play_smoke"],
         "unreal": [
           "Libera.Editor.Resources.Identity",
           "Libera.Editor.Resources.SourceProjectPath",

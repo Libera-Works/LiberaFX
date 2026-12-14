@@ -428,6 +428,18 @@ internal static class Program
             LiberaFx.Tests.PointSetGpuTests.WriteFixtures(pointSetDirectory);
             return;
         }
+        // #210: the editor's asset pick end to end; with a directory it also leaves AssetPick.godot.lfxp there for
+        // Godot's asset_pick_play_smoke.
+        if (args is ["--asset-pick"] or ["--asset-pick", _])
+        {
+            InitializeIsolatedUi();
+            var keep = args.Length == 2;
+            var assetPickDirectory = keep ? args[1]
+                : Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")!, "asset-pick-" + Guid.NewGuid().ToString("N"));
+            try { LiberaFx.Tests.AssetPickEndToEndTests.Run(assetPickDirectory); }
+            finally { if (!keep) try { Directory.Delete(assetPickDirectory, true); } catch (IOException) { } }
+            return;
+        }
         if (args is ["--engine-resources"])
         {
             InitializeIsolatedUi();

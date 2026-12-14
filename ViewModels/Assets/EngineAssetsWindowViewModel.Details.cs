@@ -128,7 +128,8 @@ public sealed partial class EngineAssetsWindowViewModel
             Rows = metadata.AtlasRows.ToString(CultureInfo.InvariantCulture);
             Fps = metadata.FramesPerSecond.ToString("G", CultureInfo.InvariantCulture);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or
+                                           ArgumentException)
         {
             Status = LocalizationService.Shared.Get("Asset.MetadataReadFailed", exception.Message);
         }

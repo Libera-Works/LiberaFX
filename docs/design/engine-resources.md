@@ -76,3 +76,21 @@ holds one `ProjectResourceBinding` per engine project; a `ResourceUse` ties a no
 - **Live preview and Live Game** use the assets recorded for the peer's engine (`EnginePackageExport.PreviewContext`,
   no live probe); a slot with nothing recorded for that engine keeps its graph value, so a preview keeps working
   while assets are still being set for each engine. The Godot package preview takes them too.
+
+## End-to-end check (#210)
+
+`CommentImageSmokeTests --asset-pick [dir]` (`Tests/AssetPickEndToEndTests.cs`) takes the path a user takes, with the
+test playing the Godot editor:
+
+- **Connect:** the Godot editor connects to the preview host over its WebSocket (TLS, token) with `assets` and
+  `resourceIdentity`. The editor asks for its project without being told to.
+- **Pick:** the project opens from disk. The Content window opens for the Engine Model's asset slot, searches the
+  engine, loads the model's details and assigns it. The pick is recorded for that Godot project.
+- **Export:** Export VFX writes `AssetPick.godot.lfxp` through the file picker.
+- **Play:** with a directory given, the package stays there. Godot's `asset_pick_play_smoke` then does what the
+  `.lfxp` importer does: it checks the target engine and resolves `res://` references. A `LiberaFxEffect` node plays
+  the result and draws the picked mesh.
+
+The test found one bug. The Content window's asset metadata accepted only Unreal paths, so it never loaded details
+for a Godot `res://` model (nor a Unity `Assets/` one), and Assign stayed disabled. The metadata store now uses the
+engine path rule (`EngineAssetPath`).

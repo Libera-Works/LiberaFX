@@ -186,8 +186,10 @@ public sealed class AssetMetadataStore
     private static void ValidateIdentity(string engine, string path)
     {
         ValidateEngine(engine);
-        if (!RenderNodeSchema.IsSafeAssetPath(path))
-            throw new ArgumentException("The engine asset path is invalid.", nameof(path));
+        // Any engine's asset path (Unreal, Unity or Godot), as the engine's catalog gives it (#210: Godot res:// paths
+        // were refused here, so the Content window never loaded their details and could not assign them).
+        try { EngineAssetPath.Validate(path); }
+        catch (ArgumentException) { throw new ArgumentException("The engine asset path is invalid.", nameof(path)); }
     }
 
     private static void ValidateEngine(string engine)

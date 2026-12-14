@@ -244,6 +244,10 @@ internal static class AssetAuthoringTests
                 new AssetMetadataStore(file).Search("flame hitmark", "Unreal").Count != 1 ||
                 Directory.Exists(Path.Combine(directory, "Game")))
                 throw new InvalidOperationException("Local semantic/atlas metadata did not persist independently of engine asset files.");
+            // #210: every engine's asset path has metadata (the Content window reads it before an asset's details).
+            foreach (var (engine, path) in new[] { ("Godot", "res://fx/rock.tres"), ("Unity", "Assets/FX/Rock.fbx") })
+                if (store.Get(engine, path).Path != path)
+                    throw new InvalidOperationException($"No metadata for the {engine} asset {path}.");
         }
         finally
         {
