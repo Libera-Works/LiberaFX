@@ -45,6 +45,10 @@ Compare (Hit > 0.5) → Emit Event feeds [Event Points](event-points.md) (#152),
 **Collide Scene Depth** (CPU op `0x76`) is the CPU form of the GPU `LiberaGpuSceneDepth` / `LiberaGpuSceneCollide`
 steps (`Runtime/Core/Collision/LbSceneDepthCollide.cpp`, the same projection, neighbour normal, thickness and
 response), computed in the particle's space so distances stay in effect units.
+Contact and push-out use the height above the plane through the surface point (along its normal), not the
+distance along the view ray: pushing to the view-ray point moved a resting particle sideways, off the view axis,
+on every step it touched, so at high frame rates sparks slid out of the view (found in Unity batchmode). The
+GPU `LiberaGpuSceneCollide` uses the same rule; `--collide-shapes` checks 3000 steps a second against 60.
 
 * The depth belongs to the **EffectWorld**, not to an effect: `EffectWorld::setSceneDepth` / C ABI
   `libera_effect_world_set_scene_depth` take a linear depth image (host units along the view, row 0 at the top,

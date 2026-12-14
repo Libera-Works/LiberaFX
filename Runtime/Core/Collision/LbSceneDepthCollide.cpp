@@ -113,9 +113,15 @@ auto collide(const Image* image, const Matrix& localToWorld, const Matrix& world
     if (!image) return response;
     const auto hit = sample(*image, localToWorld, worldToLocal, position);
     const auto reach = std::max(radius, 0.0);
-    if (!(hit.valid && hit.distance < reach && hit.distance > -thickness)) return response;
+    if (!hit.valid) return response;
+    // #175: contact and push-out along the surface normal (the plane through the surface point), so a resting
+    // particle keeps its place along the surface; the view-ray point alone moved it sideways off the view axis
+    // every step it touched.
+    const auto height = (position[0] - hit.surface[0]) * hit.normal[0] + (position[1] - hit.surface[1]) * hit.normal[1] +
+                        (position[2] - hit.surface[2]) * hit.normal[2];
+    if (!(height < reach && height > -thickness)) return response;
     response.hit = 1;
-    for (auto k = 0; k < 3; ++k) response.position[k] = hit.surface[k] + hit.normal[k] * reach;
+    for (auto k = 0; k < 3; ++k) response.position[k] = position[k] + hit.normal[k] * (reach - height);
     const auto normalSpeed = velocity[0] * hit.normal[0] + velocity[1] * hit.normal[1] + velocity[2] * hit.normal[2];
     if (normalSpeed < 0.0)
     {

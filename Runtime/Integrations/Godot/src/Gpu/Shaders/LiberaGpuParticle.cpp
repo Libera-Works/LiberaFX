@@ -2264,9 +2264,12 @@ uvec4 LiberaGpuSceneCollide(uint aux, uint selector, float thickness, vec3 posit
 {
     LiberaSceneHit hit = LiberaGpuSceneDepth(aux, position);
     float radius = max(settings.x, 0.0);
-    bool touching = hit.valid && hit.distance < radius && hit.distance > -thickness;
+    // #175: contact and push-out along the surface normal (the plane through the surface point), as the CPU
+    // Collide Scene Depth: a resting particle keeps its place along the surface.
+    float height = dot(position - hit.surface, hit.normal);
+    bool touching = hit.valid && height < radius && height > -thickness;
     if (selector == 2u) return asuint(vec4(touching ? 1.0 : 0.0, 0.0, 0.0, 0.0));
-    if (selector == 0u) return asuint(vec4(touching ? hit.surface + hit.normal * radius : position, 0.0));
+    if (selector == 0u) return asuint(vec4(touching ? position + hit.normal * (radius - height) : position, 0.0));
     float normalSpeed = dot(velocity, hit.normal);
     vec3 tangent = velocity - hit.normal * normalSpeed;
     vec3 bounced = tangent * (1.0 - saturate(settings.z)) - hit.normal * (normalSpeed * max(settings.y, 0.0));

@@ -103,8 +103,10 @@ internal static class CollideShapeTests
             var advanceWorld = Export<AdvanceWorld>("libera_effect_world_advance");
             var releaseWorld = Export<ReleaseWorld>("libera_effect_world_release");
             var setSceneDepth = Export<SetSceneDepth>("libera_effect_world_set_scene_depth");
-            float SceneLowest(string sample, bool depth, out uint uses)
+            var farthest = 0.0;
+            float SceneLowest(string sample, bool depth, out uint uses, double step = 1 / 60.0, double seconds = 2.5)
             {
+                farthest = 0;
                 var graph = ParticleSamples.Create(sample);
                 GraphValidator.ValidateDocument(graph);
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
@@ -125,9 +127,10 @@ internal static class CollideShapeTests
                     Check(setSceneDepth(world, ref image, ref basis));
                     var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id.ToByteArray(true);
                     var lowest = float.MaxValue;
-                    for (var frame = 0; frame <= 150; ++frame)
+                    var steps = (int)Math.Round(seconds / step);
+                    for (var frame = 0; frame <= steps; ++frame)
                     {
-                        var frames = new[] { new EffectFrame { Host = host, Time = frame / 60.0, Delta = frame == 0 ? 0 : 1 / 60.0 } };
+                        var frames = new[] { new EffectFrame { Host = host, Time = frame * step, Delta = frame == 0 ? 0 : step } };
                         Check(advanceWorld(world, frames, 1));
                         Check(frames[0].Result);
                         Check(count(host, system, out var alive));
@@ -135,6 +138,8 @@ internal static class CollideShapeTests
                         {
                             Check(particle(host, system, index, memory));
                             lowest = Math.Min(lowest, (float)CpuParticleSnapshotLayout.Lane(memory, 1));
+                            farthest = Math.Max(farthest, Math.Max(Math.Abs(CpuParticleSnapshotLayout.Lane(memory, 0)),
+                                Math.Abs(CpuParticleSnapshotLayout.Lane(memory, 2))));
                         }
                     }
                     return lowest;
@@ -147,6 +152,11 @@ internal static class CollideShapeTests
                 }
             }
             var onFloor = SceneLowest("CpuCollideSceneDepth", depth: true, out var sceneUses);
+            var farthestNormal = farthest;
+            var onFloorFast = SceneLowest("CpuCollideSceneDepth", depth: true, out _, step: 1 / 3000.0, seconds: 2);
+            Require(onFloorFast >= 0.02f - 2e-3f && farthest < farthestNormal + 1,
+                $"At 3000 frames a second sparks rest on the depth floor as at 60 (lowest {onFloorFast:F4} m, farthest {farthest:F2} m against {farthestNormal:F2} m): " +
+                "the push-out is along the surface normal, so touching every step does not slide them off the view axis.");
             Require(sceneUses == 1, "CpuCollideSceneDepth reports that it reads the scene depth.");
             Require(onFloor >= 0.02f - 2e-3f, $"With the depth image no spark goes below the floor (lowest {onFloor:F4} m).");
             var through = SceneLowest("CpuCollideSceneDepth", depth: false, out _);
