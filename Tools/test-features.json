@@ -660,10 +660,18 @@
         "ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs",
         "ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs",
         "Tests/EffectNodeTests.cs",
-        "docs/design/effect-node.md"
+        "docs/design/effect-node.md",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEffectNodeTests.cpp",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaEffectNodeVerification.cs",
+        "Runtime/Integrations/Godot/Tests/effect_node_smoke.gd"
       ],
       "dependsOn": ["spawnable-package", "graph-groups"],
-      "tests": { "dotnet": ["--effect-node"] },
+      "tests": {
+        "dotnet": ["--effect-node"],
+        "unreal": ["Libera.Runtime.EffectNode"],
+        "godot": ["effect_node_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run"]
+      },
       "smoke": { "dotnet": ["--effect-node"] }
     },
     {

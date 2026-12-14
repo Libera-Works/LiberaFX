@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// #180 Effect node (docs/design/effect-node.md). effect-node.lfxp (LIBERAFX_EFFECT_NODE_FIXTURES, written by
+    /// --effect-node-fixtures) spawns two Effect nodes of one sample effect at x = -1.5 and x = +1.5 from On Start; the
+    /// package stores their template body once (header flag 8). Checks that both spawn as their own instances, draw on
+    /// their own sides of the camera, and end by themselves (a Stop notice each), after which the effect ends and
+    /// releases its draws. Exits the Editor (0 = pass).
+    /// </summary>
+    public static class LiberaEffectNodeVerification
+    {
+        public static void Run()
+        {
+            Exception failure = null;
+            try { Verify(); }
+            catch (Exception error) { failure = error; }
+            if (failure != null) Debug.LogError("Effect node FAILED: " + failure);
+            else Debug.Log("PASS: Unity Effect node: shared body, two instances, drawing and natural end");
+            EditorApplication.Exit(failure == null ? 0 : 1);
+        }
+
+        static void Verify()
+        {
+            var directory = Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_FIXTURES");
+            Require(Path.IsPathRooted(directory ?? "") && Directory.Exists(directory), "Supply LIBERAFX_EFFECT_NODE_FIXTURES.");
+            var output = Environment.GetEnvironmentVariable("LIBERAFX_EFFECT_NODE_OUTPUT");
+            var bytes = File.ReadAllBytes(Path.Combine(directory, "effect-node.lfxp"));
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var cameraObject = new GameObject("Effect node camera");
+            var camera = cameraObject.AddComponent<Camera>();
+            camera.transform.position = new Vector3(0, 0, -10);
+            camera.orthographic = true;
+            camera.orthographicSize = 2;
+            camera.nearClipPlane = .1f;
+            camera.farClipPlane = 50;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.cullingMask = 1 << 8;
+            var target = new RenderTexture(256, 128, 16, RenderTextureFormat.ARGB32);
+            target.Create();
+            camera.targetTexture = target;
+            var pixels = new Texture2D(256, 128, TextureFormat.RGBA32, false);
+            var previous = RenderTexture.active;
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(bytes);
+            var owner = new GameObject("Effect node owner") { layer = 8 };
+            owner.SetActive(false);
+            try
+            {
+                var component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                Require(component.ConfigureForSession(asset, null, true) == NativeResult.Ok, "configuration failed.");
+                component.SkipUnseenDraws = false;
+                owner.SetActive(true);
+                var spawned = new HashSet<string>();
+                var ended = new HashSet<string>();
+                component.HostEventReceived += item =>
+                {
+                    var key = BitConverter.ToString(item.ContainerId) + "/" + item.InstanceId;
+                    if (item.EventKind == SpawnableHostEventKind.Spawn) spawned.Add(key);
+                    else if (item.EventKind is SpawnableHostEventKind.Stop or SpawnableHostEventKind.Destroy) ended.Add(key);
+                };
+                Require(component.Play() == NativeResult.Ok, "effect-node.lfxp does not play: " + component.LastError);
+                var time = 0d;
+                for (var frame = 1; frame <= 6; ++frame)
+                    Require(component.AdvancePreview(time = frame / 60d) == NativeResult.Ok, "advance failed: " + component.LastError);
+                var statistics = component.GetEffectStatistics();
+                Debug.Log($"EFFECT NODE spawned {spawned.Count} ({string.Join(", ", spawned)}), CPU particles {statistics.CpuParticles}, " +
+                    $"render scopes {component.ActiveRenderScopeCount}");
+                Require(spawned.Count == 2 && spawned.Select(key => key.Split('/')[0]).Distinct().Count() == 2,
+                    "Both Effect nodes must spawn their own instance.");
+                Require(statistics.CpuParticles > 0, "The instances must run their particles.");
+                var (left, right) = Capture(camera, target, pixels);
+                if (!string.IsNullOrEmpty(output) && Path.IsPathRooted(output))
+                    File.WriteAllBytes(Path.Combine(output, "unity-effect-node.png"), pixels.EncodeToPNG());
+                Debug.Log($"EFFECT NODE pixels left {left}, right {right}");
+                Require(left > 0 && right > 0, "Each instance must draw on its own side.");
+                for (var frame = 7; frame <= 600 && !component.IsRootFinished; ++frame)
+                    Require(component.AdvancePreview(time = frame / 60d) == NativeResult.Ok, "advance failed: " + component.LastError);
+                Debug.Log($"EFFECT NODE ended {ended.Count} by {time:0.00} s, root finished {component.IsRootFinished}");
+                Require(ended.Count == 2 && spawned.SetEquals(ended), "Both instances must end by themselves.");
+                Require(component.IsRootFinished, "The effect must end after its Effect nodes.");
+                Require(component.ActiveRenderScopeCount == 0 && component.RenderStatistics.activeSubmissions == 0,
+                    "The ended effect must release its draws.");
+                var (afterLeft, afterRight) = Capture(camera, target, pixels);
+                Require(afterLeft + afterRight == 0, "Nothing may be drawn after the end.");
+                Require(component.Stop() == NativeResult.Ok, "Stop failed.");
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                Object.DestroyImmediate(owner);
+                Object.DestroyImmediate(cameraObject);
+                target.Release();
+                Object.DestroyImmediate(target);
+                Object.DestroyImmediate(pixels);
+                Object.DestroyImmediate(asset);
+            }
+        }
+
+        static (int Left, int Right) Capture(Camera camera, RenderTexture target, Texture2D pixels)
+        {
+            camera.Render();
+            RenderTexture.active = target;
+            pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            pixels.Apply();
+            var colors = pixels.GetPixels32();
+            int left = 0, right = 0;
+            for (var index = 0; index < colors.Length; ++index)
+            {
+                var pixel = colors[index];
+                if (pixel.r <= 25 && pixel.g <= 25 && pixel.b <= 25) continue;
+                if (index % target.width < target.width / 2) ++left;
+                else ++right;
+            }
+            return (left, right);
+        }
+
+        static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+    }
+}

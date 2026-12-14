@@ -35,7 +35,7 @@ $a = @(
  "-LiberaGpuModelFixture=$S\gpu-model.lfxp", "-LiberaDrivenModelMaterialFixture=$S\driven-gpu-model.lfxp", "-LiberaDirectModelFixture=$S\direct-model.lfxp", "-LiberaDirectRibbonFixture=$S\direct-ribbon.lfxp",
  "-LiberaMetaballFixtures=$S\metaball", "-LiberaMetaballOutput=$O\metaball", "-LiberaGpuConstraintFixtures=$S\gpu-constraint",
  "-LiberaFluidFixtures=$S\f2d", "-LiberaFluidSamples=$S\samples",
- "-LiberaWorldFieldFixtures=$S\wf", "-LiberaPostProcessFixtures=$S\pp", "-LiberaRenderTargetFixtures=$S\rt", "-LiberaDrawOrderFixtures=$S\draw-order", "-LiberaSceneDepthFixtures=$S\sd", "-LiberaTopologyFixtures=$S\topo", "-LiberaPointSetFixtures=$S\point-set", "-LiberaMorphColorFixtures=$S\morph",
+ "-LiberaWorldFieldFixtures=$S\wf", "-LiberaPostProcessFixtures=$S\pp", "-LiberaRenderTargetFixtures=$S\rt", "-LiberaDrawOrderFixtures=$S\draw-order", "-LiberaEffectNodeFixtures=$S\effect-node", "-LiberaSceneDepthFixtures=$S\sd", "-LiberaTopologyFixtures=$S\topo", "-LiberaPointSetFixtures=$S\point-set", "-LiberaMorphColorFixtures=$S\morph",
  "-LiberaResourceProject=`"$Project`"", "-LiberaInitializeResourceProject", "-LiberaModelDrawVerificationProject=`"$Project`"")
 if ($Extra) { $a += $Extra }
 $a += "-ExecCmds=`"Automation RunTests $Filter; Quit`""

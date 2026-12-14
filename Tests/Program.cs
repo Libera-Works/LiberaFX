@@ -990,6 +990,12 @@ internal static class Program
             PreviewRangeTests.ListSampleLengths();
             return;
         }
+        if (args is ["--effect-node-fixtures", var effectNodeDirectory])
+        {
+            InitializeIsolatedUi();
+            EffectNodeTests.WriteFixtures(effectNodeDirectory);
+            return;
+        }
         if (args is ["--effect-node"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

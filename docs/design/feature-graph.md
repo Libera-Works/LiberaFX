@@ -492,12 +492,15 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 
 - Depends on: `spawnable-package`, `graph-groups`
 - Used by: nothing
-- Files: `Models/Graph/EffectNodeSchema.cs`, `Services/Assets/EffectNodeAssets.cs`, `Services/Mcp/EffectNodeMcpTools.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs`, `ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs`, `Tests/EffectNodeTests.cs`, `docs/design/effect-node.md`
+- Files: `Models/Graph/EffectNodeSchema.cs`, `Services/Assets/EffectNodeAssets.cs`, `Services/Mcp/EffectNodeMcpTools.cs`, `ViewModels/Graph/GraphWorkspaceViewModel.Effects.cs`, `ViewModels/Panels/NodePropertiesPaneViewModel.Effect.cs`, `Tests/EffectNodeTests.cs`, `docs/design/effect-node.md`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaEffectNodeTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaEffectNodeVerification.cs`, `Runtime/Integrations/Godot/Tests/effect_node_smoke.gd`
 - Translations: `Effect.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | Logic | .NET | `--effect-node` (smoke) |
+| Engine | Unreal | `Libera.Runtime.EffectNode` |
+| Engine | Godot | `effect_node_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run` |
 
 #### Graph Editor UI (`graph-editor`)
 

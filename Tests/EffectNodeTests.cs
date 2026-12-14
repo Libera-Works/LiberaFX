@@ -194,26 +194,7 @@ internal static class EffectNodeTests
     // Two Effect nodes share one body but play as separate instances, each placed by its own Matrix.
     private static void SharedPlayback(string folder)
     {
-        var effect = EffectNodeAssets.Load(Write(folder, "shared.lfxproj", Burst()));
-        var start = Node("OnStart", "On Start", Guid.NewGuid());
-        var sequence = Node("Sequence", "Both", Guid.NewGuid());
-        var left = EffectNodeAssets.CreateNode(effect, null, null, 0, 0);
-        var right = EffectNodeAssets.CreateNode(effect, null, null, 0, 300);
-        GraphNodeSnapshot Place(string name, double x)
-        {
-            var definition = GraphNodeDefinition.All.Single(item => item.Kind.Value == "MatrixCompose");
-            return new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,
-                Parameters: [new("row0", "vector4", JsonSerializer.SerializeToElement(new[] { 1, 0, 0, x }))]); // translation = column 3
-        }
-        var leftPlace = Place("Left", -10);
-        var rightPlace = Place("Right", 10);
-        string Matrix(GraphNodeSnapshot node) => SpawnableGroupSchema.PortId(EffectNodeSchema.MatrixInput(node.ChildGraph)!.Id);
-        var graph = new GraphSnapshot([start, sequence, left, right, leftPlace, rightPlace],
-        [
-            new(start.Id, sequence.Id, "signal", "then"),
-            new(sequence.Id, left.Id, "spawn", SequenceSchema.OutputId(0)), new(sequence.Id, right.Id, "spawn", SequenceSchema.OutputId(1)),
-            new(leftPlace.Id, left.Id, Matrix(left), "value"), new(rightPlace.Id, right.Id, Matrix(right), "value")
-        ]);
+        var (graph, left, right) = SharedGraph(folder, 10);
         var package = SpawnableGroupPackage.Compile(graph);
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
         Require((BitConverter.ToUInt32(bytes, 20) & 8) != 0 && package.AssetId == Guid.Empty, "The two placed effects share one body.");
@@ -233,6 +214,43 @@ internal static class EffectNodeTests
         var rightX = result.MeanX[(right.Id, result.Spawned.Single(item => item.Container == right.Id).Instance)];
         Require(leftX < -5 && rightX > 5, $"Each instance plays at its own Matrix ({leftX:0.00}, {rightX:0.00}).");
         Require(result.Ended == 2 && result.Finished, $"Both instances end by themselves ({result.Ended}, {result.Finished}).");
+    }
+
+    /// <summary>The engine smokes' package: On Start spawns two Effect nodes of the bundled hit-impact sample, which
+    /// share one body, at x = -offset and x = +offset. Both end by themselves, and then the effect ends.</summary>
+    public static void WriteFixtures(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var (graph, _, _) = SharedGraph(directory, 1.5);
+        var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+        Require((BitConverter.ToUInt32(bytes, 20) & 8) != 0, "The fixture's two Effect nodes share one body.");
+        File.WriteAllBytes(Path.Combine(directory, "effect-node.lfxp"), bytes);
+        File.Delete(Path.Combine(directory, "shared.lfxproj"));
+    }
+
+    private static (GraphSnapshot Graph, GraphNodeSnapshot Left, GraphNodeSnapshot Right) SharedGraph(string folder, double offset)
+    {
+        var effect = EffectNodeAssets.Load(Write(folder, "shared.lfxproj", Burst()));
+        var start = Node("OnStart", "On Start", Guid.NewGuid());
+        var sequence = Node("Sequence", "Both", Guid.NewGuid());
+        var left = EffectNodeAssets.CreateNode(effect, null, null, 0, 0);
+        var right = EffectNodeAssets.CreateNode(effect, null, null, 0, 300);
+        GraphNodeSnapshot Place(string name, double x)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.Kind.Value == "MatrixCompose");
+            return new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,
+                Parameters: [new("row0", "vector4", JsonSerializer.SerializeToElement(new[] { 1, 0, 0, x }))]); // translation = column 3
+        }
+        var leftPlace = Place("Left", -offset);
+        var rightPlace = Place("Right", offset);
+        string Matrix(GraphNodeSnapshot node) => SpawnableGroupSchema.PortId(EffectNodeSchema.MatrixInput(node.ChildGraph)!.Id);
+        var graph = new GraphSnapshot([start, sequence, left, right, leftPlace, rightPlace],
+        [
+            new(start.Id, sequence.Id, "signal", "then"),
+            new(sequence.Id, left.Id, "spawn", SequenceSchema.OutputId(0)), new(sequence.Id, right.Id, "spawn", SequenceSchema.OutputId(1)),
+            new(leftPlace.Id, left.Id, Matrix(left), "value"), new(rightPlace.Id, right.Id, Matrix(right), "value")
+        ]) { AutoDestroyWhenIdle = true };
+        return (graph, left, right);
     }
 
     // A short burst: one CPU system that emits 8 particles at start, each living 0.5 s.

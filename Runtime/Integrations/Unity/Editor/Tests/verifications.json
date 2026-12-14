@@ -41,6 +41,15 @@
       "timeoutSeconds": 600,
       "$comment": "Per-view drawing (#128): render-view-game / render-view-minimap fixtures at one owner; an untagged camera shows only the Game scope, a camera with LiberaFxRenderViews { Minimap } only the Minimap scope; filter rules and SetCameraView mapping."
     },
+    "LiberaFx.Unity.Editor.LiberaEffectNodeVerification.Run": {
+      "env": {
+        "LIBERAFX_EFFECT_NODE_FIXTURES": "{fixtures}/effect-node",
+        "LIBERAFX_EFFECT_NODE_OUTPUT": "{artifacts}"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#180 Effect node: two Effect nodes sharing one template body spawn, draw on their own sides and end by themselves (Stop notices, root finished)."
+    },
     "LiberaFx.Unity.Editor.LiberaVisibilitySkipVerification.Run": {
       "env": {
         "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order"
