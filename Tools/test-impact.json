@@ -25,7 +25,7 @@
       "title": "Build Runtime/ with tests and the liberafx_native interop library",
       "steps": [
         { "run": ["cmake", "-S", "Runtime", "-B", "{nativeBuild}", "-DLIBERAFX_BUILD_TESTS=ON", "-DLIBERAFX_BUILD_INTEROP=ON"] },
-        { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel", "4"] }
+        { "run": ["cmake", "--build", "{nativeBuild}", "--config", "Release", "--parallel"] }
       ]
     }
   },
