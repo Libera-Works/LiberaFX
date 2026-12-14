@@ -2813,6 +2813,7 @@
         "Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuTopologyDraw.*",
         "Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuTopologyDraw.shader",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRibbonRenderer.*",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaRibbon*",
         "Runtime/Integrations/Godot/src/Render/LiberaFxGodotRibbon.*",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxRibbon.cs",
         "Tests/RibbonRendererCompilerTests.cs",
