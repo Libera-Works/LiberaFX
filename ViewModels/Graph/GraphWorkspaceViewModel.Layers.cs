@@ -100,44 +100,6 @@ public sealed partial class GraphWorkspaceViewModel
             ? scope.VisibleFields().Where(item => item.Field.Node.Id != particleId).ToArray() : [];
     }
 
-    // Adds a Fluid 2D / Fluid 3D to a scope's Local Field graph (#183; the graph is added first when the scope has
-    // none), then returns to the Local Field screen or stays in the Local Field graph.
-    public GraphNodeViewModel? AddLocalFieldFluid(IReadOnlyList<Guid> scopePath, bool volume, bool enterLocalFieldGraph = false)
-    {
-        if (!ReferenceEquals(_document, this)) return _document.AddLocalFieldFluid(scopePath, volume, enterLocalFieldGraph);
-        if (IsReadOnly) return null;
-        GraphNodeViewModel? node = null;
-        // One undoable step, also when the scope's Local Field graph is added for it.
-        _history.RunCompound(volume ? "Add Fluid 3D" : "Add Fluid 2D", () =>
-        {
-            if (!EnterLocalFieldGraph(scopePath)) return;
-            var (x, y) = NextLocalFieldSlot();
-            node = volume ? LiberaFx.Services.Gpu.GpuParticleEditorService.CreateFluid3D(this, x, y)
-                : LiberaFx.Services.Gpu.GpuParticleEditorService.CreateFluid(this, x, y);
-        });
-        if (!enterLocalFieldGraph) ShowLocalFieldOverview();
-        return node;
-    }
-
-    // Adds a Flow Map Field (a Local Field from a texture) to a scope's Local Field graph and selects it for the Inspector.
-    public GraphNodeViewModel? AddLocalFieldFlowMap(IReadOnlyList<Guid> scopePath)
-    {
-        if (!ReferenceEquals(_document, this)) return _document.AddLocalFieldFlowMap(scopePath);
-        if (IsReadOnly) return null;
-        GraphNodeViewModel? node = null;
-        _history.RunCompound("Add Flow Map Field", () =>
-        {
-            if (!EnterLocalFieldGraph(scopePath)) return;
-            var (x, y) = NextLocalFieldSlot();
-            node = CreateNode(FlowMapFieldSchema.Kind, x, y);
-        });
-        if (node is not null) SelectNode(node);
-        return node;
-    }
-
-    private (double X, double Y) NextLocalFieldSlot() =>
-        (Nodes.Count == 0 ? 80 : Nodes.Max(node => node.X) + 260, Nodes.Count == 0 ? 80 : Nodes.Min(node => node.Y));
-
     // Shows a Local Field provider without a Flow of its own (Flow Map Field): its Local Field graph, node selected.
     public void OpenLocalFieldNode(IReadOnlyList<Guid> containerPath, Guid nodeId)
     {

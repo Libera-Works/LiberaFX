@@ -126,7 +126,20 @@ public sealed partial class GraphWorkspaceViewModel
         var effect = snapshot with { Nodes = snapshot.Nodes.Where(node => !Merged(node)).ToArray() };
         if (layers.Length > 0 && (_graphPath.Count != 0 || !ReferenceEquals(_document, this)))
             throw new InvalidOperationException("A document with World Field or World Topology graphs is pasted at the root graph.");
-        if (effect.Nodes.Count > 0) PasteSnapshot(effect, x, y);
+        // #183: fluids in the Local Field graph and the GPU particles / draws of the effect refer to each other by node id
+        // (field providers, generated texture consumers). Both sides take the same new ids.
+        var localIds = new Dictionary<Guid, Guid>();
+        void Collect(GraphSnapshot graph)
+        {
+            foreach (var node in graph.Nodes)
+            {
+                localIds.Add(node.Id, Guid.NewGuid());
+                if (node.ChildGraph is { } child) Collect(child);
+            }
+        }
+        foreach (var local in layers.Where(layer => layer.Kind == GraphLayers.LocalFieldKind && layer.ChildGraph is not null))
+            Collect(local.ChildGraph!);
+        var ids = effect.Nodes.Count > 0 ? PasteSnapshotCore(effect, x, y, localIds) : localIds;
         if (layers.Length == 0) return;
         var before = CreateSnapshot();
         var after = before;
@@ -135,7 +148,9 @@ public sealed partial class GraphWorkspaceViewModel
             GraphNodeSnapshot container;
             if (layer.Kind == GraphLayers.LocalFieldKind) after = GraphLayers.EnsureLocalField(after, out container);
             else after = GraphLayers.Ensure(after, GraphLayers.LayerOf(new GraphSnapshot([layer], []), [layer.Id]), out container);
-            var merged = CloneGraph(layer.ChildGraph ?? new GraphSnapshot([], []));
+            var merged = layer.Kind == GraphLayers.LocalFieldKind
+                ? RemapGraph(layer.ChildGraph ?? new GraphSnapshot([], []), ids)
+                : CloneGraph(layer.ChildGraph ?? new GraphSnapshot([], []));
             var graph = container.ChildGraph ?? new GraphSnapshot([], []);
             var updated = container with { ChildGraph = graph with
             {
@@ -146,7 +161,27 @@ public sealed partial class GraphWorkspaceViewModel
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("Messages.History.PasteNodes")));
     }
 
-    public void PasteSnapshot(GraphSnapshot snapshot, double x, double y)
+    // A copy of a graph with every node id (at every depth) and every id reference taken from ids.
+    private static GraphSnapshot RemapGraph(GraphSnapshot graph, IReadOnlyDictionary<Guid, Guid> ids) => graph with
+    {
+        Nodes = graph.Nodes.Select(node => node with
+        {
+            Id = ids[node.Id],
+            Parameters = ParticleTopology.CloneIdentity(CpuSpriteTopology.RemapReferences(
+                GpuParticleEditorService.RemapReferences(node, ids, cloneRendererIdentity: true), ids)),
+            ChildGraph = node.ChildGraph is { } child ? RemapGraph(child, ids) : null
+        }).ToArray(),
+        Connections = graph.Connections.Select(edge => edge with
+        {
+            SourceNodeId = ids[edge.SourceNodeId], TargetNodeId = ids[edge.TargetNodeId]
+        }).ToArray()
+    };
+
+    public void PasteSnapshot(GraphSnapshot snapshot, double x, double y) => PasteSnapshotCore(snapshot, x, y, null);
+
+    // Returns old id -> new id of every pasted node. outside: ids of nodes pasted elsewhere in the same edit, so
+    // references to them are remapped too (PasteDocument's Local Field graph).
+    private IReadOnlyDictionary<Guid, Guid> PasteSnapshotCore(GraphSnapshot snapshot, double x, double y, IReadOnlyDictionary<Guid, Guid>? outside)
     {
         // Node creation migrates particle containers (Emission stage); migrate the source the same way so
         // the copies and the originals have the same children and ports.
@@ -187,6 +222,7 @@ public sealed partial class GraphWorkspaceViewModel
         // migrated into a particle container), so the copied child graph can differ from the original.
         var pastedNodeIds = nodesByOldId.ToDictionary(pair => pair.Key, pair => pair.Value.Id);
         foreach (var (oldId, newId) in nestedIds) pastedNodeIds.TryAdd(oldId, newId);
+        foreach (var (oldId, newId) in outside ?? new Dictionary<Guid, Guid>()) pastedNodeIds.TryAdd(oldId, newId);
         GraphSnapshot RewriteNested(GraphSnapshot original, GraphSnapshot replacement)
         {
             var originals = original.Nodes.ToDictionary(node => pastedNodeIds.GetValueOrDefault(node.Id, node.Id));
@@ -228,6 +264,7 @@ public sealed partial class GraphWorkspaceViewModel
         _nextNodeIndex += snapshot.Nodes.Count;
         SetSelection(snapshot.Nodes.Select(node => nodesByOldId[node.Id]));
         SetConnectionStatus("Messages.NodesPasted", snapshot.Nodes.Count);
+        return pastedNodeIds;
     }
 
     public void DeleteNodes(IEnumerable<GraphNodeViewModel> nodes)

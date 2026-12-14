@@ -76,6 +76,7 @@ internal static class LocalFieldTests
         Require(Throws(() => SpawnableGroupPackage.Compile(parentReadsChild)), "The root cannot read a child scope's fluid.");
 
         VerifyStorage(document, rootFluid, consumer.Id);
+        VerifyPasteDocument();
         VerifyScreen(document, consumer.Id, groupC.Id);
         VerifyFlowMap(factory, spawn);
         Console.WriteLine("Local Field: scopes, ancestor visibility, ancestor producers in packages, sibling/child rejection, storage in the Local Field graph (save/load, undo/redo, compile), Flow Map Field lowering and the Local Field screen passed.");
@@ -166,13 +167,32 @@ internal static class LocalFieldTests
 
         // Undo / redo of adding a fluid to the root's Local Field graph.
         var before = graph.CreateSnapshot();
-        var added = graph.AddLocalFieldFluid([], volume: false, enterLocalFieldGraph: true);
-        Require(added is not null && graph.IsLocalFieldLayer && LocalFieldTestGraphs.LocalGraph(graph.Document.CreateSnapshot())!.Nodes.Any(node => node.Id == added.Id),
-            "+ Fluid 2D in the Local Field graph adds the fluid there.");
+        graph.EnterLocalFieldGraph([]);
+        var added = graph.CreateNode(GpuParticleEditorService.FluidKind, 80, 80);
+        Require(graph.IsLocalFieldLayer && LocalFieldTestGraphs.LocalGraph(graph.Document.CreateSnapshot())!.Nodes.Any(node => node.Id == added.Id),
+            "Add Node ▸ Fluid 2D in the Local Field graph adds the fluid there.");
         var after = graph.Document.CreateSnapshot();
         Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.Document.CreateSnapshot()), "Undo removes the added fluid.");
         Require(history.Redo() && GraphSnapshot.ContentEquals(after, graph.Document.CreateSnapshot()), "Redo adds it back.");
         Require(graph.VisibleLocalFields(consumerId).Count == 3, "The consumer sees the added root fluid next to the root and A fluids.");
+    }
+
+    // A sample pasted into a document (MCP create_particle_sample) keeps its GPU particle reading its own fluid: the
+    // fluid in the Local Field graph and the particle in the Effect Graph take new ids together.
+    private static void VerifyPasteDocument()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        for (var copy = 0; copy < 2; copy++)
+            graph.PasteDocument(LiberaFx.Services.Samples.ParticleSamples.Create("GpuFluidVelocity"), 40 + copy * 600, 40);
+        var document = graph.CreateSnapshot();
+        var fluids = LocalFieldTestGraphs.LocalGraph(document)!.Nodes.Where(node => node.Kind == GpuParticleEditorService.FluidKind).ToArray();
+        var readers = document.Nodes.Where(node => node.Kind == GpuParticleEditorService.Kind).ToArray();
+        var providers = readers.SelectMany(node => GpuParticleEditorService.ReadState(node).Program.Fields ?? [])
+            .Select(field => field.Provider!.ProducerNodeId).Distinct().ToArray();
+        Require(fluids.Length == 2 && readers.Length == 2 && providers.Length == 2 && providers.All(id => fluids.Any(fluid => fluid.Id == id)),
+            "Two pasted copies of a fluid sample share one Local Field graph, and each particle reads its own copy of the fluid.");
+        Require(SpawnableGroupPackage.Compile(document).RootGpuContainers.Count(node => GpuParticleEditorService.IsFluid(node.Kind)) == 2,
+            "The pasted document compiles with both fluids.");
     }
 
     private static GraphNodeSnapshot Primitive(string name) => Node(new GraphNodeKind("WorldFieldPublishAttractor"), null) with
@@ -205,13 +225,17 @@ internal static class LocalFieldTests
             Require(view.GetLogicalDescendants().OfType<StackPanel>().Count(panel => panel.Tag is LocalFieldScope) == 4,
                 "Root, A, B and C each have a column.");
             var before = graph.CreateSnapshot();
-            graph.AddLocalFieldFluid([groupC], volume: true);
+            graph.EnterLocalFieldGraph([groupC]);
+            graph.CreateNode(GpuParticleEditorService.Fluid3DKind, 80, 80);
             Pump(window);
             var c = LocalFieldScopes.Build(graph.CreateSnapshot(), "Root").Children.Single(scope => scope.GroupId == groupC);
-            Require(graph.IsLocalFieldOverview && c.Fields.Count == 2 && c.Fields.Any(field => GpuParticleEditorService.IsFluid3D(field.Node.Kind)) &&
-                c.Fields.All(field => field.ParentPath.SequenceEqual([groupC, c.Container!.Id])),
-                "+ Fluid 3D adds a fluid to C's Local Field graph and returns to the Local Field screen.");
+            Require(graph.IsLocalFieldLayer && c.Fields.Count == 2 && c.Fields.Any(field => GpuParticleEditorService.IsFluid3D(field.Node.Kind)) &&
+                c.Fields.All(field => field.ParentPath.SequenceEqual([groupC, c.Container!.Id])) &&
+                window.GetLogicalDescendants().OfType<LayerFlowView>().Single().GetLogicalDescendants().OfType<Border>()
+                    .Count(card => card.Tag is GraphNodeViewModel { Definition.Kind.Value: "Fluid2D" or "Fluid3D" }) == 2,
+                "A fluid added in C's Local Field graph is stored there and shown as a card next to C's fluid.");
             Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "Undo removes the added fluid.");
+            graph.ShowLocalFieldOverview();
             graph.ShowRootOverview();
             Require(graph.IsRootOverview && !graph.IsLocalFieldOverview, "The document crumb returns to the overview cards.");
             graph.NavigateBack();
@@ -273,11 +297,12 @@ internal static class LocalFieldTests
         var graph = new GraphWorkspaceViewModel(history);
         graph.InitializeFromSnapshot(document);
         var groupPath = new[] { groupId };
-        var added = graph.AddLocalFieldFlowMap(groupPath);
-        Require(added is not null && graph.LocalFieldScopeTree().Children.Single().Fields.Any(field => field.Node.Id == added.Id),
-            "+ Flow Map adds a Flow Map Field to that scope.");
+        graph.EnterLocalFieldGraph(groupPath);
+        var added = graph.CreateNode(FlowMapFieldSchema.Kind, 80, 80);
+        Require(graph.LocalFieldScopeTree().Children.Single().Fields.Any(field => field.Node.Id == added.Id),
+            "Add Node ▸ Flow Map Field in A's Local Field graph adds it to that scope.");
         history.Undo();
-        Require(graph.LocalFieldScopeTree().Children.Single().Fields.Count == 0, "Adding a Flow Map Field is one undoable step.");
+        Require(graph.LocalFieldScopeTree().Children.Single().Fields.Count == 0, "Undo removes the Flow Map Field.");
     }
 
     private static GraphNodeSnapshot Snapshot(GraphWorkspaceViewModel graph, Guid id) => LocalFieldTestGraphs.Find(graph, id);

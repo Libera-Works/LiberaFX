@@ -554,19 +554,6 @@ public sealed partial class LayerFlowView : UserControl
             });
             add.Items.Add(item);
         }
-        if (graph.IsLocalFieldLayer && graph.CurrentLocalFieldScope is { } localScope)
-        {
-            add.Items.Add(new Separator());
-            void AddScopeItem(string key, Action act)
-            {
-                var mi = new MenuItem { Header = text.Get(key) };
-                mi.Click += (_, _) => { graph.RunAuthoringAction(act); QueueRefresh(); };
-                add.Items.Add(mi);
-            }
-            AddScopeItem("LocalField.AddFluid2D", () => graph.AddLocalFieldFluid(localScope.GraphPath, volume: false, enterLocalFieldGraph: true));
-            AddScopeItem("LocalField.AddFluid3D", () => graph.AddLocalFieldFluid(localScope.GraphPath, volume: true, enterLocalFieldGraph: true));
-            AddScopeItem("LocalField.AddFlowMap", () => graph.AddLocalFieldFlowMap(localScope.GraphPath));
-        }
         add.IsEnabled = editable && add.Items.Count > 0;
         var hasSelection = graph.SelectedNodes.Count > 0 || graph.SelectedConnections.Count > 0;
         var delete = new MenuItem { Header = text.Get("Layers.Context.Delete"), IsEnabled = editable && hasSelection, InputGesture = new KeyGesture(Key.Delete) };
