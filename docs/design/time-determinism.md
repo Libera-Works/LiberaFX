@@ -10,9 +10,9 @@ Status: decided 2026-12-10 (pillar batch). Public page: `docs/site/time-and-dete
 - CPU particles take one step per advance (`time − lastTime`), no subdivision. Warmup runs in 1/60 s chunks.
   Constraints divide the step by their authored substeps. Fluids split a frame into equal substeps up to
   `maxSubsteps` and drop the remainder.
-- CPU random is a stateless hash `randomWord(seed, sampleIndex, stream)`; per-system seed from the package,
-  per-instance seed from slot id and container id (LbGeneratorPool.cpp). GPU random uses the same mixing constants
-  but hashes `FrameIndex` into spawn seeds, so it depends on the frame count and differs from CPU.
+- Random is a stateless hash `randomWord(seed, sampleIndex, stream)`, the same rule on the CPU and the GPU (#213,
+  [shared-random.md](shared-random.md)); per-system seed from the package, particle Seeds from the system seed and the
+  birth order on both sides; per-instance seed from slot id and container id (LbGeneratorPool.cpp).
 - EffectWorld workers produce the same bytes as single-threaded hosts (EffectWorldTests).
 
 ## Promises (tested)

@@ -17,11 +17,10 @@ format and no new package field.
   join into one kernel text (`GpuModuleLibrary.Compose`).
 - `Writes` lists the attributes a snippet writes, read from its template.
 
-**(b) Random modules: same distribution, not the same values.** Initialize Particle, Add Velocity, Add Velocity from
-Point, Size over Life and Rotation Rate draw `random(@Seed + n)`, where n is the CPU module's Sample Index (1000 up).
-Size over Life repeats Initialize Particle's draw (1001), as on the CPU. The GPU hash is not the CPU hash, so a GPU
-particle does not get the values its CPU twin would get. The hash stays as it is: sharing one hash between CPU and GPU
-is a separate change, proposed as its own issue.
+**(b) Random modules: the same values (#213).** Initialize Particle, Add Velocity, Add Velocity from Point, Size over
+Life and Rotation Rate draw `random(@Seed, n)`, where n is the CPU module's Sample Index (1000 up). Size over Life repeats
+Initialize Particle's draw (1001), as on the CPU. Since #213 the GPU and the CPU share one random rule and the particle
+Seed (docs/design/shared-random.md), so a GPU particle gets the values its CPU twin of the same birth order gets.
 
 **(c) No editor menu yet** (features before UI). The library, the MCP tool `gpu_modules` (list, or one joined text
 with settings, ready for a `gpu_apply_plan` text edit), the docs and the `GpuStandardModules` sample. An "Add module"
@@ -42,7 +41,7 @@ menu in the GPU kernel editor is UI-phase work, proposed as its own issue.
 ## Parity check
 
 The `GpuStandardModules` sample runs one module stack on a CPU row (CPU modules) and a GPU row (snippets), 2 m apart in
-Z: Initialize Particle (Life Min = Max, no Size Random, so deterministic), Point Attraction Force, Limit Velocity, the
+Z: Initialize Particle (random Life 2–3 s, Size Random 0.3, rotation ±45°; #213), Point Attraction Force, Limit Velocity, the
 position step, Velocity over Life, Color over Life (fades), Size over Life and Rotation over Life.
 
 - .NET `--gpu-modules`: every snippet compiles alone, with changed settings and twice in one kernel; the settings are
@@ -54,4 +53,6 @@ position step, Velocity over Life, Color over Life (fades), Size over Life and R
   - Godot `gpu_modules_smoke` (mobile, forward_plus)
   - Unity `LiberaGpuModulesVerification`
 
-Random modules are checked only by compiling: their values differ by design (decision b).
+Random modules are checked by the same comparison: the sample's random Life, size and rotation give each GPU particle the
+CPU values of its birth order (decision b, #213). `--gpu-modules` also checks the CPU row's Life against the C# twin of
+the rule.

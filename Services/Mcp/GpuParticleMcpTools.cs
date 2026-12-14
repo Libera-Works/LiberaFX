@@ -151,7 +151,7 @@ public sealed class GpuParticleMcpTools
         }
     });
 
-    [McpServerTool(Name = "gpu_modules"), Description("#175: the GPU standard modules, the GPU counterparts of the CPU standard modules (#170: Initialize Particle, Add Velocity, Size / Color / Alpha / Velocity / Rotation over Life, Rotation Rate, by Speed, Limit / Inherit Velocity, Point Attraction Force, Kill in Sphere / Box) as kernel text snippets with the same math and setting names. Without moduleId: every module (id, CPU module id, stage Spawn|Update, settings with defaults, attributes written, random or not) and the CPU modules GPU particles use as they are (Spawn per Unit Distance in Emission, Camera Offset in the Render Graph). With moduleIds: one kernel text joining those modules (one stage) with the given settings, ready for a gpu_apply_plan text edit; append it to the kernel's own text in place. Random modules draw the CPU module's distribution with the GPU hash (random(@Seed + n)), not the CPU's values. Snippets leave out the CPU modules' curves (Scale Curve, Alpha Curve) and Mass.")]
+    [McpServerTool(Name = "gpu_modules"), Description("#175: the GPU standard modules, the GPU counterparts of the CPU standard modules (#170: Initialize Particle, Add Velocity, Size / Color / Alpha / Velocity / Rotation over Life, Rotation Rate, by Speed, Limit / Inherit Velocity, Point Attraction Force, Kill in Sphere / Box) as kernel text snippets with the same math and setting names. Without moduleId: every module (id, CPU module id, stage Spawn|Update, settings with defaults, attributes written, random or not) and the CPU modules GPU particles use as they are (Spawn per Unit Distance in Emission, Camera Offset in the Render Graph). With moduleIds: one kernel text joining those modules (one stage) with the given settings, ready for a gpu_apply_plan text edit; append it to the kernel's own text in place. Random modules draw random(@Seed, n) with the CPU module's Sample Index n, so they give the CPU module's values for the particle born in the same order with the same Seed (#213). Snippets leave out the CPU modules' curves (Scale Curve, Alpha Curve) and Mass.")]
     public static string Modules(
         [Description("Optional comma-separated module ids or names to join into one kernel text, in order (all of one stage).")] string? moduleIds = null,
         [Description("Optional JSON object: module id -> {setting key or name: number or array of numbers}. Missing settings keep their defaults.")] string? settingsJson = null)
@@ -167,7 +167,7 @@ public sealed class GpuParticleMcpTools
                     text = GpuModuleLibrary.Text(module.Id)
                 }),
                 sharedWithCpu = GpuModuleLibrary.SharedWithCpu.Select(item => new { item.CpuModuleId, item.Name, item.Use }),
-                random = "Random modules use random(@Seed + n) with the CPU module's Sample Index n: the same distribution as the CPU module, not the same values.",
+                random = "Random modules use random(@Seed, n) with the CPU module's Sample Index n: the same values as the CPU module for the particle born in the same order with the same Seed (#213).",
                 sample = "GpuStandardModules: the same stack on a CPU row and a GPU row."
             });
         try

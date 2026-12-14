@@ -260,17 +260,25 @@ GPU Model Renderer では、モデルとマテリアルの種類をそろえま�
 たとえば、既定の設定の Initialize Particle：
 
 ```
-@Lifetime = lerp(1, 2, random(@Seed + 1000u));
-let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed + 1001u));
+@Lifetime = lerp(1, 2, random(@Seed, 1000u));
+let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 @Size = float2(0.2, 0.2) * initializeParticle_variation;
 @Color = float4(1, 1, 1, 1);
-@Rotation = lerp(0, 0, random(@Seed + 1002u)) * 0.017453292519943295;
+@Rotation = lerp(0, 0, random(@Seed, 1002u)) * 0.017453292519943295;
 ```
 
-* 乱数を使わないモジュールは、CPU のモジュールと同じ結果になります。3 つのエンジンで、サンプルを使って確かめています。
-* 乱数を使うモジュールは、CPU と同じ範囲に散らばりますが、値は同じになりません。GPU は自分の乱数を使います。
+* モジュールは、乱数を使うものも含めて、CPU のモジュールと同じ結果になります。同じ Seed で同じ順番に生まれた CPU のパーティクルと、同じ乱数を引くからです（[乱数](#random)を参照）。3 つのエンジンで、サンプルを使って確かめています。
 * CPU のモジュールのカーブ（**Scale Curve**、**Alpha Curve**）は文に入っていません。カーネルのグラフで FCurve を足してください。
 * **Spawn per Unit Distance** と **Camera Offset** に GPU の文はありません。GPU Particle の Emission グラフと、レンダラーの Render Graph で CPU のモジュールをそのまま使います。
+
+### 乱数 {#random}
+
+GPU と CPU のパーティクルは、同じ乱数を引きます。パーティクルの **Seed** は、システムの **Seed** と、パーティクルが生まれた順番から作られます。たとえば Seed 1 の GPU Particle の 5 番目のパーティクルは、Seed 1 の CPU Particle の 5 番目と同じ Seed を持ちます。`random(@Seed, n)` は、同じ Seed で **Sample Index** が n の CPU の **Random Float** ノードと同じ値になります。エフェクトを CPU から GPU に移しても、乱数による見た目は変わりません。
+
+* システムの Seed は、MCP の編集 `seed` で決めます（0〜16777215、既定は 1。CPU Particle と同じ）。エンジンがインスタンスごとに渡す seed は、パーティクルの Seed には使いません。
+* `random(seed)`、`random(seed, sampleIndex)`、`random(seed, sampleIndex, stream)` は整数（`uint`）を取ります。省いた入力は 0 です。値は 0 以上 1 未満です。
+* エミッターの形、Point Set のサンプル、レンダラーのパーティクルの乱数（Render Particle の **Seed**、Particle Points の UV0.y）も同じ決まりに従います。
+* 乱数のあとの計算は、浮動小数の丸めでわずかに違うことがあります（GPU は 32 ビット、CPU は一部 64 ビットで計算します）。
 
 ### 行列
 

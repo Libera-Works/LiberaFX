@@ -966,8 +966,11 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
 - `gpu_modules` lists the GPU standard modules (the CPU standard modules as
   kernel text: same math, same setting names); with `moduleIds` and
   `settingsJson` it returns one joined text for a `gpu_apply_plan` text edit
-  (append it to the kernel's text). Random modules match the CPU's spread, not
-  its values. Spawn per Unit Distance and Camera Offset: use the CPU modules
+  (append it to the kernel's text). Random modules give the CPU module's values:
+  CPU and GPU share one random rule and the particle Seed (system Seed + birth
+  order; GPU system Seed via the `seed` edit of `gpu_apply_plan`, default 1).
+  GPU `random(seed, sampleIndex, stream)` equals a CPU Random Float with that
+  Seed and Sample Index. Spawn per Unit Distance and Camera Offset: use the CPU modules
   in Emission and in the Render Graph (sample GpuStandardModules).
 - `gpu_create_particle` creates a valid starter; `gpu_open_workspace` opens the
   workspace for the user.

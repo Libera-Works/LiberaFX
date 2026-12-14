@@ -283,17 +283,25 @@ The [CPU standard modules](cpu-particles.md#standard-modules) have GPU counterpa
 For example, Initialize Particle with the defaults:
 
 ```
-@Lifetime = lerp(1, 2, random(@Seed + 1000u));
-let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed + 1001u));
+@Lifetime = lerp(1, 2, random(@Seed, 1000u));
+let initializeParticle_variation = lerp(1 - 0, 1 + 0, random(@Seed, 1001u));
 @Size = float2(0.2, 0.2) * initializeParticle_variation;
 @Color = float4(1, 1, 1, 1);
-@Rotation = lerp(0, 0, random(@Seed + 1002u)) * 0.017453292519943295;
+@Rotation = lerp(0, 0, random(@Seed, 1002u)) * 0.017453292519943295;
 ```
 
-* Modules with no random values give the same result as the CPU module. The three engines check this on the sample.
-* Random modules give the same spread as the CPU module, but not the same values: the GPU draws its own random numbers.
+* The modules give the same result as the CPU module, random ones included: a GPU particle draws the same random numbers as the CPU particle born in the same order with the same Seed (see [Random numbers](#random)). The three engines check this on the sample.
 * The texts leave out the CPU modules' curves (**Scale Curve**, **Alpha Curve**): add an FCurve in the kernel graph.
 * **Spawn per Unit Distance** and **Camera Offset** need no GPU text: use the CPU modules in the GPU Particle's Emission graph and in its renderer's Render Graph.
+
+### Random numbers {#random}
+
+GPU and CPU particles draw the same random numbers. A particle's **Seed** comes from the system's **Seed** and the order the particle was born in, so the fifth particle of a GPU Particle with Seed 1 has the same Seed as the fifth particle of a CPU Particle with Seed 1. `random(@Seed, n)` then gives the value a CPU **Random Float** node with that Seed and **Sample Index** n gives. Moving an effect from CPU to GPU keeps its random look.
+
+* Set the system Seed with the MCP edit `seed` (0 to 16777215, default 1, as a CPU Particle). The engine's per-instance seed does not change particle Seeds.
+* `random(seed)`, `random(seed, sampleIndex)` and `random(seed, sampleIndex, stream)` take whole numbers (`uint`); a left-out input is 0. The value is between 0 and 1, never 1.
+* Emitter shapes, Point Set sampling and the particle's random value in a renderer (Render Particle **Seed**, Particle Points UV0.y) follow the same rule.
+* Values after the random number can differ by float rounding (the GPU computes in 32-bit floats, the CPU partly in 64-bit).
 
 ### Matrices
 

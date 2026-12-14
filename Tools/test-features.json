@@ -1186,6 +1186,7 @@
         "Gpu/LiberaGpu.Core/GpuHash.cs",
         "Gpu/LiberaGpu.Core/GpuMath.cs",
         "Gpu/LiberaGpu.Core/GpuNoise.cs",
+        "Gpu/LiberaGpu.Core/GpuRandom.cs",
         "Gpu/LiberaGpu.Core/GpuOperationRegistry.cs",
         "Gpu/LiberaGpu.Core/GpuRenderKernel.cs",
         "Gpu/LiberaGpu.Core/GpuSamples.cs",
@@ -3047,6 +3048,7 @@
         "Assets/Samples/GpuStandardModules.lfxproj",
         "Tests/GpuModuleTests.cs",
         "docs/design/gpu-standard-modules.md",
+        "docs/design/shared-random.md",
         "Runtime/Integrations/Godot/Tests/gpu_modules_smoke.gd",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuModulesVerification.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuModulesTests.cpp"

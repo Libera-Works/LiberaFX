@@ -78,8 +78,10 @@ with the MCP tool `libera_fixed_step`.
 * **The editor's continuous play and a seek use different steps.** Continuous
   play uses the real frame lengths; a seek replays in 1/60 s steps. They agree
   closely but not bit for bit.
-* **GPU particles** repeat on the same GPU and driver, but their random values
-  also depend on the frame count, and they do not match CPU particles.
+* **GPU particles** repeat on the same GPU and driver. They draw the same
+  random numbers as CPU particles born in the same order with the same Seed
+  ([GPU random numbers](gpu-particles.md#random)), but the math after them is
+  32-bit, so GPU and CPU results differ slightly.
 * **Across platforms and compilers** minor numerical differences can occur.
 * **Inputs the replay cannot know**: Signals sent by hand from the editor,
   values sent by the game, the camera, scene depth and engine physics are not
