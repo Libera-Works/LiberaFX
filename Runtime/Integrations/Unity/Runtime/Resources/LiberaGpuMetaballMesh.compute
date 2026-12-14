@@ -3,7 +3,9 @@
 // Unity glue of the GPU Metaball Renderer (hand-written; the surface itself is built by the Shader SDK's
 // LiberaGpuMetaball.compute). CopyVertices moves the SDK's Vertices (64 bytes a vertex) into the surface
 // Mesh's raw vertex buffer (48 bytes: float3 position, float3 normal, float4 color, float2 uv0), reversing
-// each triangle's winding when the effect-to-Unity basis mirrors. WriteArgs turns the SDK's DrawArgs into
+// each triangle's winding when the effect-to-Unity basis mirrors (_FlipWinding 1), or, for a GPU ribbon surface
+// (_FlipWinding 2, #181), wherever the triangle's front (clockwise in Unity) does not face the side its vertex normal
+// points to. WriteArgs turns the SDK's DrawArgs into
 // RenderMeshIndirect's IndirectDrawIndexedArgs (the mesh's index buffer is 0, 1, 2, ...).
 
 struct LiberaMetaballVertex
@@ -37,7 +39,15 @@ void CopyVertices(uint3 id : SV_DispatchThreadID)
     uint i = id.x;
     if (i >= count) return;
     uint corner = i % 3u;
-    uint source = _FlipWinding != 0u && corner != 0u ? (corner == 1u ? i + 1u : i - 1u) : i;
+    bool flip = _FlipWinding == 1u;
+    if (_FlipWinding == 2u)
+    {
+        uint first = i - corner;
+        float3 a = _Vertices[first].position.xyz;
+        float3 front = cross(_Vertices[first + 1u].position.xyz - a, _Vertices[first + 2u].position.xyz - a);
+        flip = dot(front, _Vertices[first].normal.xyz) < 0.0;
+    }
+    uint source = flip && corner != 0u ? (corner == 1u ? i + 1u : i - 1u) : i;
     LiberaMetaballVertex v = _Vertices[source];
     uint o = i * 48u;
     _MeshVertices.Store3(o, asuint(v.position.xyz));

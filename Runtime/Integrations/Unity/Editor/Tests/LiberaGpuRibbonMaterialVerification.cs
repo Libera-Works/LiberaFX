@@ -9,7 +9,7 @@ namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// #181: a GPU Ribbon Renderer takes its look through the Material pin on the GPU Particle. With an Engine Material
-    /// (Libera/Metaball tinted red, bound to /Game/LiberaTests/M_RibbonSurface) the strips the GPU builds are expanded
+    /// (Unlit/Color red, bound to /Game/LiberaTests/M_RibbonSurface) the strips the GPU builds are expanded
     /// into a surface drawn with it; with a Procedural Material the strip pass samples its texture. A camera render of
     /// each must show it (red for the Engine Material). Same contract as Unreal's Libera.Editor.GpuRibbonMaterial and
     /// Godot's gpu_ribbon_material_smoke.gd.
@@ -20,10 +20,12 @@ namespace LiberaFx.Unity.Editor
     public static class LiberaGpuRibbonMaterialVerification
     {
         const string Key = "LiberaGpuRibbonMaterialVerification.Active";
-        static LiberaFxSpawnableComponent[] effects;
-        static string[] names;
+        static string[][] lines;
+        static string directory, report;
+        static Material red;
+        static LiberaFxSpawnableComponent effect;
+        static int current, startFrame;
         static Camera camera;
-        static int startFrame;
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-ribbon-material-verification.txt");
 
         static LiberaGpuRibbonMaterialVerification() => EditorApplication.playModeStateChanged += Changed;
@@ -41,81 +43,95 @@ namespace LiberaFx.Unity.Editor
             if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
             try
             {
-                var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_TOPOLOGY_FIXTURES");
+                directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_TOPOLOGY_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_TOPOLOGY_FIXTURES.");
-                var lines = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-material.txt")).Select(line => line.Split(' ')).ToArray();
+                lines = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-material.txt")).Select(line => line.Split(' ')).ToArray();
                 Require(lines.Length == 2, "Two GPU ribbon material fixtures (engine, procedural).");
                 camera = new GameObject("GPU ribbon camera").AddComponent<Camera>();
-                camera.transform.position = new Vector3(0, 1, -10);
+                camera.transform.position = new Vector3(0, 0, -4); // close: the strips are thin, and Unlit/Color culls back faces
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = Color.black;
                 camera.tag = "MainCamera";
                 var light = new GameObject("GPU ribbon light").AddComponent<Light>();
                 light.type = LightType.Directional;
                 light.transform.rotation = Quaternion.Euler(30, 20, 0);
-                var shader = Shader.Find("Libera/Metaball");
-                Require(shader != null && shader.isSupported, "The Libera/Metaball shader is unavailable.");
-                var red = new Material(shader) { color = Color.red };
-                names = lines.Select(parts => parts[0]).ToArray();
-                effects = new LiberaFxSpawnableComponent[lines.Length];
-                for (var i = 0; i < lines.Length; ++i)
-                {
-                    var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-                    Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = lines[i][1], spawnRate = 1, sizeScale = 1 } });
-                    Set(bindings, "renderAssets", Array.Empty<LiberaFxUnityRenderAssetBinding>());
-                    Set(bindings, "materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "/Game/LiberaTests/M_RibbonSurface",
-                        material = red, tintPropertyName = "_Color" } });
-                    var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
-                    asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, names[i] + ".lfxp")));
-                    var owner = new GameObject(names[i]);
-                    owner.SetActive(false);
-                    effects[i] = owner.AddComponent<LiberaFxSpawnableComponent>();
-                    Require(effects[i].ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure " + names[i] + ": " + effects[i].LastError);
-                    owner.SetActive(true);
-                    Require(effects[i].Play() == NativeResult.Ok, "Play " + names[i] + ": " + effects[i].LastError);
-                }
-                startFrame = Time.frameCount;
+                // Unlit and untouched by the strips' vertex colour (Libera/Metaball multiplies by it): the picture is red where the surface is.
+                var shader = Shader.Find("Unlit/Color");
+                Require(shader != null && shader.isSupported, "The Unlit/Color shader is unavailable.");
+                red = new Material(shader) { color = Color.red };
+                report = "";
+                current = 0;
+                Spawn();
                 EditorApplication.update += Check;
             }
             catch (Exception error) { Finish(error); }
         }
 
+        // One effect at a time in the picture: the fixture `current` names.
+        static void Spawn()
+        {
+            var name = lines[current][0];
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = lines[current][1], spawnRate = 1, sizeScale = 1 } });
+            Set(bindings, "renderAssets", Array.Empty<LiberaFxUnityRenderAssetBinding>());
+            Set(bindings, "materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "/Game/LiberaTests/M_RibbonSurface",
+                material = red, tintPropertyName = "_Color" } });
+            var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            asset.SetPackageBytes(File.ReadAllBytes(Path.Combine(directory, name + ".lfxp")));
+            var owner = new GameObject(name);
+            owner.SetActive(false);
+            effect = owner.AddComponent<LiberaFxSpawnableComponent>();
+            Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure " + name + ": " + effect.LastError);
+            owner.SetActive(true);
+            Require(effect.Play() == NativeResult.Ok, "Play " + name + ": " + effect.LastError);
+            startFrame = Time.frameCount;
+        }
+
         static void Check()
         {
-            if (Time.frameCount < startFrame + 30 || Array.Exists(effects, effect => effect.ElapsedTime < 0.5)) return;
-            EditorApplication.update -= Check;
+            if (Time.frameCount < startFrame + 30 || effect.ElapsedTime < 0.5) return;
             try
             {
-                var report = "";
-                for (var i = 0; i < effects.Length; ++i)
+                var name = lines[current][0];
+                Require(string.IsNullOrEmpty(effect.LastError), name + " has no error: " + effect.LastError);
+                var engine = name.EndsWith("engine", StringComparison.Ordinal);
+                var topologies = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>()
+                    .SelectMany(gpu => Enumerable.Range(0, gpu.TopologyCount).Select(gpu.Topology)).ToArray();
+                // The Engine Material draws the strips as a surface; the Procedural Material keeps the strip pass.
+                Require(topologies.Length == 1 && (topologies[0].Surface != null) == engine,
+                    name + (engine ? " draws its ribbon as an Engine Material surface" : " draws strips") + $" ({topologies.Length} GPU topologies).");
+                var (lit, redPixels) = Coverage();
+                report += $"{name}: lit={lit} red={redPixels}\n";
+                if (engine) Require(redPixels > 50, name + ": the Engine Material draws the ribbon surface: " + report);
+                else Require(lit > 50, name + ": the Procedural Material's strips are visible: " + report);
+                UnityEngine.Object.Destroy(effect.gameObject);
+                if (++current < lines.Length)
                 {
-                    Require(string.IsNullOrEmpty(effects[i].LastError), names[i] + " has no error: " + effects[i].LastError);
-                    // One effect at a time in the picture.
-                    for (var other = 0; other < effects.Length; ++other) effects[other].gameObject.SetActive(other == i);
-                    var (lit, red) = Coverage();
-                    report += $"{names[i]}: lit={lit} red={red}\n";
-                    if (names[i].EndsWith("engine", StringComparison.Ordinal))
-                        Require(red > 50, names[i] + ": the Engine Material draws the ribbon surface: " + report);
-                    else
-                        Require(lit > 50, names[i] + ": the Procedural Material's strips are visible: " + report);
+                    Spawn();
+                    return;
                 }
+                EditorApplication.update -= Check;
                 File.WriteAllText(ResultPath, report + "PASS: Unity draws GPU ribbons with their Material pin\n");
                 Finish(null);
             }
-            catch (Exception error) { Finish(error); }
+            catch (Exception error)
+            {
+                EditorApplication.update -= Check;
+                Finish(error);
+            }
         }
 
         static (int Lit, int Red) Coverage()
         {
-            var target = new RenderTexture(128, 128, 24);
-            var pixels = new Texture2D(128, 128, TextureFormat.RGBA32, false);
+            var target = new RenderTexture(512, 512, 24);
+            var pixels = new Texture2D(512, 512, TextureFormat.RGBA32, false);
             var previous = RenderTexture.active;
             try
             {
                 camera.targetTexture = target;
                 camera.Render();
                 RenderTexture.active = target;
-                pixels.ReadPixels(new Rect(0, 0, 128, 128), 0, 0);
+                pixels.ReadPixels(new Rect(0, 0, 512, 512), 0, 0);
                 pixels.Apply();
                 int lit = 0, red = 0;
                 foreach (var pixel in pixels.GetPixels32())
