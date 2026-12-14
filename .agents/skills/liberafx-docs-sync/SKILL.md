@@ -28,6 +28,26 @@ Map what changed to everything that describes it, and update all of them:
 | Something removed or replaced | Remove or rewrite every mention; do not leave "old" instructions that no longer work. Sweep with `liberafx-change-completeness` (old → new list, grep, delete the old UI and code) |
 | Release | Release notes per `liberafx-documentation` |
 
+### Site search is generated
+
+The site search needs no manual upkeep. At build time Jekyll writes
+`search.json` and `ja/search.json` from every staged page
+(`docs/site/_includes/search-index.json`): one entry per h1–h5 heading with
+its anchor, the first 400 characters of the section and the section's **bold**
+terms; node reference entries keep the node name and description. So:
+
+- New pages are indexed once they are in `navigation.json` (or are release
+  notes). `index.md` is not indexed (cards only).
+- A heading's search link is its anchor. Put a language-neutral
+  `<a id="...">` (or `{#id}`) on headings other pages or the search should
+  reach in both languages; an `<a id>` on the line right before a heading
+  wins over the generated id.
+- Put what a reader would search for early in the section or in **bold**:
+  later plain text is not in the index.
+- `assets/js/search.js` and the box in `_layouts/bilingual.html` read it;
+  `Tools/Test-RenderedDocumentation.py` checks that both indexes exist, their
+  anchors resolve and every page has the box.
+
 Write EN and JA together. Keep the JA text natural Japanese, not a word-by-word
 translation. Distinguish implemented, verified and not yet supported.
 
@@ -83,7 +103,7 @@ it to the user instead of documenting the bug as intended behavior.
 
 - `.\Tools\Test-DocumentationLinks.ps1` after editing `docs/` or README.
 - `Tools/Test-RenderedDocumentation.py` on a Jekyll build when headings or
-  navigation changed.
+  navigation changed (it also checks the generated search indexes).
 - `OperatorSkillTests` (`--operator-skill`) checks that every tool the operator
   skill names exists and that the bundled guides can be listed, searched and
   read. Run it when an MCP tool, the skill or the docs layout changed.

@@ -1,5 +1,6 @@
 """Check staged Jekyll output, including local images, links and heading anchors."""
 import argparse
+import json
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -11,6 +12,8 @@ class Page(HTMLParser):
         self.links = []
         self.ids = set()
         self.lang = None
+        self.search_index = None
+        self.search_input = False
         self.cards = []
         self.card_depth = 0
         self.card_title_tag = None
@@ -34,6 +37,10 @@ class Page(HTMLParser):
                 self.cards[-1]["code"] = True
         if tag == "html":
             self.lang = attrs.get("lang")
+        if tag == "form" and attrs.get("id") == "site-search":
+            self.search_index = attrs.get("data-index")
+        if tag == "input" and self.search_index is not None:
+            self.search_input = True
         if "id" in attrs:
             self.ids.add(attrs["id"])
         for key in ("href", "src"):
@@ -47,6 +54,37 @@ class Page(HTMLParser):
             self.card_depth -= 1
             if not self.card_depth:
                 self.card_title_tag = None
+
+
+def check_search(root, pages):
+    """Each language has a generated search index whose links resolve, and every page has the search box."""
+    errors = []
+    for prefix in ("", "ja/"):
+        index = root / f"{prefix}search.json"
+        if not index.is_file():
+            errors.append(f"{prefix}search.json: missing search index")
+            continue
+        entries = json.loads(index.read_text(encoding="utf-8"))
+        sections = 0
+        for entry in entries:
+            target = entry["u"][len("/LiberaFX/"):] if entry["u"].startswith("/LiberaFX/") else None
+            if target is None or target not in pages or (prefix and not target.startswith(prefix)) or (
+                    not prefix and target.startswith("ja/")):
+                errors.append(f"{prefix}search.json: page outside the site or language: {entry['u']}")
+                continue
+            for anchor, heading, *_ in entry["s"]:
+                sections += 1
+                if anchor and anchor not in pages[target].ids:
+                    errors.append(f"{prefix}search.json: missing anchor {entry['u']}#{anchor}")
+                if not heading:
+                    errors.append(f"{prefix}search.json: empty heading in {entry['u']}")
+        if sections < 100:
+            errors.append(f"{prefix}search.json: only {sections} sections indexed")
+    for name, page in pages.items():
+        expected = "/LiberaFX/ja/search.json" if name.startswith("ja/") else "/LiberaFX/search.json"
+        if page.search_index != expected or not page.search_input:
+            errors.append(f"{name}: missing search box for {expected}")
+    return errors
 
 
 def main():
@@ -82,6 +120,7 @@ def main():
                 errors.append(f"{name}: missing target {link}")
             elif url.fragment and target in pages and unquote(url.fragment) not in pages[target].ids:
                 errors.append(f"{name}: missing anchor {link}")
+    errors += check_search(root, pages)
     if errors:
         raise SystemExit("\n".join(sorted(set(errors))))
     print(f"Verified local links, images, anchors and languages across {len(pages)} rendered pages")

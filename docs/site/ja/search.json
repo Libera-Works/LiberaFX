@@ -1,0 +1,6 @@
+---
+layout: null
+permalink: /ja/search.json
+sitemap: false
+---
+{% include search-index.json lang='ja' %}

@@ -28,6 +28,24 @@
           <img src="{{ '/assets/libera-fx.ico' | relative_url }}" width="32" height="32" alt="">
           {{ site.title }}
         </a>
+        {% if page.lang == 'ja' %}
+        <form class="site-search order-last order-md-0" id="site-search" role="search" hidden
+              data-index="{{ '/ja/search.json' | relative_url }}" data-count="{0} 件見つかりました"
+              data-empty="見つかりませんでした" data-failed="検索の索引を読み込めませんでした">
+          <input class="form-control form-control-sm" type="search" placeholder="ドキュメントを検索（/ キー）"
+                 aria-label="ドキュメントを検索" autocomplete="off" spellcheck="false" role="combobox"
+                 aria-expanded="false" aria-controls="site-search-results" aria-autocomplete="list">
+        {% else %}
+        <form class="site-search order-last order-md-0" id="site-search" role="search" hidden
+              data-index="{{ '/search.json' | relative_url }}" data-count="{0} results"
+              data-empty="No results" data-failed="The search index could not be loaded">
+          <input class="form-control form-control-sm" type="search" placeholder="Search the docs (press /)"
+                 aria-label="Search the documentation" autocomplete="off" spellcheck="false" role="combobox"
+                 aria-expanded="false" aria-controls="site-search-results" aria-autocomplete="list">
+        {% endif %}
+          <ul class="site-search-results" id="site-search-results" role="listbox" hidden></ul>
+          <span class="visually-hidden" id="site-search-status" role="status" aria-live="polite"></span>
+        </form>
         <nav class="btn-group btn-group-sm language-switch" aria-label="{% if page.lang == 'ja' %}言語{% else %}Language{% endif %}">
           {% if page.lang == 'ja' %}
             <a class="btn btn-language" href="{{ english | relative_url }}" hreflang="en" lang="en">English</a>
@@ -60,5 +78,6 @@
         </main>
       </div>
     </div>
+    <script src="{{ '/assets/js/search.js' | relative_url }}" defer></script>
   </body>
 </html>

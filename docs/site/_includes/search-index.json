@@ -1,0 +1,61 @@
+{%- comment -%}
+Search index for one language (include.lang). One entry per page: its URL (with
+baseurl), title and sections; one section per h1-h5 heading: [anchor, heading,
+short text, bold terms]. The anchor is the heading id, or the language-neutral
+<a id>/<span id> placed right before the heading. Sections keep the first
+`limit` characters of their text, plus the bold terms (UI labels, key ideas)
+found after that, so the index stays small; node reference entries keep the
+node's description only.
+Pages render in no fixed order, so p.content is either the converted HTML or
+still Markdown: convert it here when it has not been converted yet.
+{%- endcomment -%}
+{%- assign mark = '<!--libera-section-->' -%}
+{%- assign close = '<!--/libera-section-->' -%}
+{%- assign limit = 400 -%}
+{%- assign separator = '' -%}
+[
+{%- for p in site.pages -%}
+  {%- assign extension = p.name | split: '.' | last -%}
+  {%- if p.lang != include.lang or extension != 'md' or p.name == 'index.md' -%}{%- continue -%}{%- endif -%}
+  {%- if p.content contains '<h1 id="' -%}
+    {%- assign html = p.content -%}
+  {%- else -%}
+    {%- assign html = p.content | markdownify -%}
+  {%- endif -%}
+  {%- assign html = html | replace: '<h1 id="', mark | replace: '<h2 id="', mark | replace: '<h3 id="', mark | replace: '<h4 id="', mark | replace: '<h5 id="', mark -%}
+  {%- assign html = html | replace: '</h1>', close | replace: '</h2>', close | replace: '</h3>', close | replace: '</h4>', close | replace: '</h5>', close -%}
+  {%- assign chunks = html | split: mark -%}
+  {%- assign reference = false -%}
+  {%- if p.name == 'node-reference.md' -%}{%- assign reference = true -%}{%- endif -%}
+  {{- separator -}}{"u":{{ p.url | relative_url | jsonify }},"t":{{ p.title | jsonify }},"s":[
+  {%- assign previous = chunks[0] -%}
+  {%- assign comma = '' -%}
+  {%- for chunk in chunks offset: 1 -%}
+    {%- assign anchor = chunk | split: '">' | first -%}
+    {%- assign rest = chunk | remove_first: anchor | remove_first: '">' | split: close -%}
+    {%- assign heading = rest[0] | strip_html | normalize_whitespace | strip -%}
+    {%- assign body = rest[1] | default: '' -%}
+    {%- assign tail = previous | strip | split: ' id="' | last -%}
+    {%- assign explicit = tail | split: '"' | first -%}
+    {%- assign as_link = explicit | append: '"></a></p>' -%}
+    {%- assign as_span = explicit | append: '"></span></p>' -%}
+    {%- if tail == as_link or tail == as_span -%}{%- assign anchor = explicit -%}{%- endif -%}
+    {%- assign previous = body -%}
+    {%- if reference -%}{%- assign body = body | split: '</p>' | first -%}{%- endif -%}
+    {%- assign text = body | strip_html | normalize_whitespace | strip | truncate: limit, '' -%}
+    {%- assign terms = '' -%}
+    {%- assign bold = body | split: '<strong>' -%}
+    {%- for part in bold offset: 1 -%}
+      {%- assign term = part | split: '</strong>' | first | strip_html | normalize_whitespace | strip -%}
+      {%- if term == '' or text contains term or terms contains term -%}{%- continue -%}{%- endif -%}
+      {%- if terms == '' -%}{%- assign terms = term -%}{%- else -%}{%- assign terms = terms | append: ' · ' | append: term -%}{%- endif -%}
+    {%- endfor -%}
+    {%- if forloop.first -%}{%- assign anchor = '' -%}{%- endif -%}
+    {{- comma -}}[{{ anchor | jsonify }},{{ heading | jsonify }},{{ text | jsonify }}
+    {%- if terms != '' -%},{{ terms | jsonify }}{%- endif -%}]
+    {%- assign comma = ',' -%}
+  {%- endfor -%}
+  ]}
+  {%- assign separator = ',' -%}
+{%- endfor -%}
+]

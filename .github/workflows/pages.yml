@@ -59,6 +59,17 @@ jobs:
           done
           python3 Tools/Test-RenderedDocumentation.py pages-output
           test -s pages-output/assets/css/liberadark.css
+          # Search: Jekyll generates one index per language; every page loads the script and has the box.
+          test -s pages-output/assets/js/search.js
+          grep -Fq '"/LiberaFX/cpu-particles.html"' pages-output/search.json
+          grep -Fq '"sort-particles"' pages-output/search.json
+          grep -Fq '"/LiberaFX/ja/cpu-particles.html"' pages-output/ja/search.json
+          grep -Fq '並べ替え' pages-output/ja/search.json
+          for lang in '' ja/; do
+            grep -Fq 'id="site-search"' "pages-output/${lang}index.html"
+            grep -Fq "data-index=\"/LiberaFX/${lang}search.json\"" "pages-output/${lang}cpu-particles.html"
+            grep -Fq 'src="/LiberaFX/assets/js/search.js"' "pages-output/${lang}cpu-particles.html"
+          done
           python3 Tools/Stage-ReleaseNotes.py pages-output --verify-rendered
           test -s pages-output/assets/libera-fx.ico
           test -s pages-output/images/afterimage-gate-editor.png
