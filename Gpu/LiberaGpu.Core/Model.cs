@@ -37,6 +37,9 @@ public enum GpuOp
     // PointSetRead: input Location; ComponentIndex = attribute (0 Position, 1 Normal, 2 Tangent, 3 UV0, 4 UV1, 5 Color, 6 Binormal, 7 Scale).
     // PointSetCount: no input; ComponentIndex 0 points, 1 triangles.
     PointSetSample = 57, PointSetRead = 58, PointSetCount = 59,
+    // #175 Emit Event: input condition; when it is > 0.5 the particle as it is now (the step's start, after aging, as
+    // on the CPU) becomes a GPU Event Points event. The result is 0 and unused.
+    EmitEvent = 60,
     // Particle Goal (#99, docs/design/particle-goal.md): authoring ops lowered to existing math before packets
     // (GpuGoalLowering), so no interpreter opcode exists for them.
     // Spring: inputs position, velocity, target (Float3), stiffness, damping ratio; the Float3 acceleration.

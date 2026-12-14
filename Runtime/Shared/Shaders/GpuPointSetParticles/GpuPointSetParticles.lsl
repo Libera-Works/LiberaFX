@@ -34,6 +34,15 @@ void LiberaPointSetParticleStore(uint first, uint count, float4 value)
     if (count > 3u) LIBERA_STORE(Region, first + 3u, asuint(value.w));
 }
 
+// #175: an Event Points copy (Source.w != 0) counts when it is set, finite and of a wanted kind (the first half of the
+// copies are Emit Events, kind 2; the second half deaths, kind 1).
+bool LiberaPointSetParticleTaken(LiberaPointSetParticle p, uint slot, uint4 source)
+{
+    if (source.w == 0u) return LiberaPointSetParticleLive(p);
+    uint kind = slot < source.x / 2u ? 2u : 1u;
+    return (source.w & kind) != 0u && LiberaPointSetParticleLive(p);
+}
+
 LIBERA_KERNELS
 
 void CountMain(uint3 id)
@@ -44,7 +53,7 @@ void CountMain(uint3 id)
     uint live = 0u;
     uint end = min(source.x, (chunk + 1u) * 64u);
     LIBERA_LOOP for (uint slot = chunk * 64u; slot < end; ++slot)
-        if (LiberaPointSetParticleLive(LIBERA_LOAD(Particles, slot))) live += 1u;
+        if (LiberaPointSetParticleTaken(LIBERA_LOAD(Particles, slot), slot, source)) live += 1u;
     LIBERA_STORE(Scratch, chunk, live);
 }
 
@@ -76,10 +85,17 @@ void WriteMain(uint3 id)
     uint written = LIBERA_LOAD(Scratch, source.z + chunk);
     uint end = min(source.x, (chunk + 1u) * 64u);
     uint points = source.y;
-    LIBERA_LOOP for (uint slot = chunk * 64u; slot < end && written < points; ++slot)
+    LIBERA_LOOP for (uint slot = chunk * 64u; slot < end; ++slot)
     {
         LiberaPointSetParticle p = LIBERA_LOAD(Particles, slot);
-        if (!LiberaPointSetParticleLive(p)) continue;
+        if (source.w != 0u && p.seedAlive.y != 0u)
+        {
+            // Events are published once: clear the copy (written or dropped by the cap).
+            LiberaPointSetParticle cleared = p;
+            cleared.seedAlive.y = 0u;
+            LIBERA_STORE(Particles, slot, cleared);
+        }
+        if (written >= points || !LiberaPointSetParticleTaken(p, slot, source)) continue;
         float3 velocity = p.velocityLifetime.xyz;
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
         float3 normal = speed > 0.0 ? velocity / speed : float3(0.0, 1.0, 0.0);

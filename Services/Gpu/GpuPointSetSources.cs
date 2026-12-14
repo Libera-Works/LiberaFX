@@ -21,7 +21,7 @@ public static class GpuPointSetSources
     /// <summary>Compile-time only: the Point Sets a GPU particle node publishes, as JSON text.</summary>
     public const string ParameterId = "liberafxPointSetPublishes";
 
-    private sealed record Pending(int Set, string? Route);
+    private sealed record Pending(int Set, string? Route, int Events = 0);
 
     /// <summary>Region words of a source (Core gpu_point_set::regionWords).</summary>
     public static long RegionWords(int points, int primitives) => 8 + 18L * points + 4L * primitives;
@@ -91,7 +91,7 @@ public static class GpuPointSetSources
             var set = table.Sets[index];
             GraphNodeSnapshot? source = null;
             string? route = null;
-            if (set.ParticleSystem is { } name && set.Events == 0)
+            if (set.ParticleSystem is { } name)
             {
                 var found = WorldFieldTable.ScopeParticleSystems(scope).Where(node => node.Name == name).Take(2).ToArray();
                 if (found.Length == 1 && IsGpuSystem(found[0])) source = found[0];
@@ -104,7 +104,7 @@ public static class GpuPointSetSources
             if (source is null) continue;
             RequireNoCpuRules(set);
             if (!publishes.TryGetValue(source.Id, out var list)) publishes[source.Id] = list = [];
-            list.Add(new Pending(index, route));
+            list.Add(new Pending(index, route, set.Events));
             if (list.Count > MaximumPublishes)
                 throw new InvalidDataException($"GPU particle '{source.Name}' publishes more than {MaximumPublishes} Point Sets.");
         }
@@ -158,7 +158,7 @@ public static class GpuPointSetSources
         {
             if (item.Route is null)
             {
-                entries.Add(new GpuPointSetPublish(item.Set, -1, (int)Math.Min(capacity, (uint)MaximumPoints), 0));
+                entries.Add(new GpuPointSetPublish(item.Set, -1, (int)Math.Min(capacity, (uint)MaximumPoints), 0) { Events = item.Events });
                 continue;
             }
             var route = JsonSerializer.Deserialize<TopologyLayer.ParticleRoute>(item.Route, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
@@ -201,11 +201,13 @@ public static class GpuPointSetSources
         foreach (var item in pending)
         {
             var topology = item.Route is null ? null : JsonSerializer.Deserialize<TopologyLayer.ParticleRoute>(item.Route, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-            var slots = topology is null ? (int)capacity : TopologyPointCapacity(topology, (int)capacity);
-            var points = Math.Min(slots, MaximumPoints);
+            var slots = topology is null ? (int)capacity * (item.Events != 0 ? 2 : 1) : TopologyPointCapacity(topology, (int)capacity);
+            var points = Math.Min(topology is null ? (int)capacity : slots, MaximumPoints);
             var region = RegionWords(points, topology is null ? 0 : points);
             bytes += (ulong)(region + ScratchWords(slots, topology is null ? 0 : slots) + region * MaximumLatencyFrames) * 4;
         }
+        // #175: the system's Events buffer (two 80-byte copies per slot) when an Event Points set reads it.
+        if (pending.Any(item => item.Events != 0)) bytes += (ulong)capacity * 2 * 80;
         return bytes;
     }
 

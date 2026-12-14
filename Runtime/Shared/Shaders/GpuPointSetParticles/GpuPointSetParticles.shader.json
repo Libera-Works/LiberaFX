@@ -6,18 +6,22 @@
   // Region: words 0 points, 1 primitives (0), 2 total length (0), 3 capacity, 4 0, 5 kind (0); then the columns
   // Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 words a point, each Source.y points long.
   // Scratch: chunk counts, then chunk offsets (Source.z words each).
+  // #175 Event Points (Source.w = kinds, 1 deaths | 2 Emit Event): Particles is the system's Events buffer (2 x capacity
+  // copies, Source.x of them: Emit Event copies, then deaths); a copy is live when its alive word is set and its half is
+  // a wanted kind. Write clears every copy it walked, so the next frame starts empty. publishEvents is the reference.
   "schemaVersion": 1,
   "id": "gpu-point-set-particles",
-  "version": 1,
+  "version": 2,
   "prefix": "LiberaGpuPointSetParticles",
   "source": "GpuPointSetParticles.lsl",
   "resources": [
-    { "name": "Particles", "kind": "buffer", "type": "LiberaPointSetParticle" },
+    { "name": "Particles", "kind": "rwBuffer", "type": "LiberaPointSetParticle" },
     { "name": "Region", "kind": "rwBuffer", "type": "uint" },
     { "name": "Scratch", "kind": "rwBuffer", "type": "uint" }
   ],
   "constants": [
-    // x particle slots (the capacity), y region points (min(capacity, 65536)), z chunks of 64 slots.
+    // x particle slots (the capacity; 2 x capacity for events), y region points (min(capacity, 65536)), z chunks of
+    // 64 slots, w event kinds (0: the live particles).
     { "name": "Source", "type": "uint4" }
   ],
   "kernels": [

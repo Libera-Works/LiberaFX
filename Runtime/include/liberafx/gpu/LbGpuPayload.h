@@ -246,6 +246,9 @@ struct FieldSource final {
 struct PointSetPublish final {
     std::uint32_t set = 0, topology = kLbNoTopologyDraw, points = 0, primitives = 0;
     std::uint32_t slots = 0, regionWords = 0, scratchWords = 0;
+    // #175 Event Points: the kinds published (1 deaths | 2 Emit Event; 0 = the live particles). The kernels then walk
+    // the system's Events buffer (slots = 2 x capacity copies) and the packets record events (header word 14).
+    std::uint32_t events = 0;
 };
 
 // A Particle Field row this system feeds (GPU gather and readback).

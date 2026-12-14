@@ -124,13 +124,15 @@ auto topologyLines(const LiberaRibbonPoint* points, std::uint32_t pointCount, co
     return Result::Ok;
 }
 
-void publishParticles(const Particle* particles, std::uint32_t slots, std::uint32_t points, std::vector<std::uint32_t>& region) {
+void publishParticles(const Particle* particles, std::uint32_t slots, std::uint32_t points, std::vector<std::uint32_t>& region,
+    std::uint32_t events) {
     region.assign(regionWords(points, 0), 0u);
     // Count, Scan and Write of the shader: chunks of kLbChunk slots, each written from its running offset.
     auto written = std::uint32_t{};
     for (auto slot = 0u; slot < slots; ++slot) {
         const auto& p = particles[slot];
         if (!liveParticle(p)) continue;
+        if (events != 0 && (events & (slot < slots / 2 ? 2u : 1u)) == 0) continue;
         if (written < points) {
             const float velocity[3] = {p.velocityLifetime[0], p.velocityLifetime[1], p.velocityLifetime[2]};
             const auto speed = std::sqrt(velocity[0] * velocity[0] + velocity[1] * velocity[1] + velocity[2] * velocity[2]);

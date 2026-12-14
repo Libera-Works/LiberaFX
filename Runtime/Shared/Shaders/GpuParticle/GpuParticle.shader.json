@@ -6,12 +6,12 @@
   // Binding budget (docs/design/gpu-particles.md "Binding budget"; recount before adding a resource):
   //   read-only buffers (SRV, kind "buffer"): Instructions, VolumeFields, WorldFieldData, FieldMappings = 4
   //   textures (SRV): FlowMap0-3 = 4 (limit gpu-texture-slots: at most 4 texture reads per GPU Particle program)
-  //   read-write buffers (UAV, kind "rwBuffer"): Particles, CustomData, Registers, Trace = 4
-  //   Unreal SM5: 8 of 64 SRVs, 4 of 8 UAVs. Unity D3D11: 4 of 8 UAVs, 8 of 128 SRVs. Godot: 12 storage/sampler bindings.
+  //   read-write buffers (UAV, kind "rwBuffer"): Particles, CustomData, Registers, Trace, Events = 5
+  //   Unreal SM5: 8 of 64 SRVs, 5 of 8 UAVs. Unity D3D11: 5 of 8 UAVs, 8 of 128 SRVs. Godot: 13 storage/sampler bindings.
   // A buffer the kernel only reads is a "buffer" (SRV); only buffers it writes are "rwBuffer" (UAV).
   "schemaVersion": 1,
   "id": "gpu-particle",
-  "version": 3,
+  "version": 4,
   "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
   "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
@@ -27,6 +27,10 @@
     // World Fields (W6-1): the packed bindings of world_field::pack (Runtime/Core/LbWorldField.h),
     // then the scope's Point Sets (point_set::packGpu, header word 26).
     { "name": "WorldFieldData", "kind": "buffer", "type": "uint" },
+    // #175 GPU Event Points (docs/design/event-points.md §6): 2 x Capacity particle copies when header word 14
+    // (Instructions[3].z) is 1, else one unused element. [i] = slot i at its Emit Event (op 60), [Capacity + i] =
+    // slot i as it died; the copy's alive word is 1 until the Point Set publisher has written and cleared it.
+    { "name": "Events", "kind": "rwBuffer", "type": "LiberaParticle" },
     // Execution trace of a recorded frame, two words per slot (passes, births); [2 * Capacity] = failure flags.
     { "name": "Trace", "kind": "rwBuffer", "type": "uint" },
     // Four rows per texture slot: 2D fields map effect space to uv (rows 0-1) with the texel size in

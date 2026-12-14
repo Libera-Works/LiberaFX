@@ -422,6 +422,8 @@ public static class GpuCompiler
                 else if (n.Type != GpuOperationRegistry.DecomposeType(n.ComponentIndex.Value))
                     Add("TypeMismatch", $"Decompose Transform output {GpuOperationRegistry.DecomposeOutputs[n.ComponentIndex.Value]} is {GpuOperationRegistry.DecomposeType(n.ComponentIndex.Value)}.", n.Id, "out");
             }
+            if (n.Op == GpuOp.EmitEvent && k.Stage == KernelStage.Render)
+                Add("EmitEventStage", "Emit Event records particles in Spawn and Update kernels, not in render kernels.", n.Id);
             if (GpuGoalLowering.IsGoalOp(n.Op) && k.Stage == KernelStage.Render)
                 Add("GoalStage", "Spring and Arrive move particles in Spawn and Update kernels, not in render kernels.", n.Id);
             if (n.Op == GpuOp.Scalability)

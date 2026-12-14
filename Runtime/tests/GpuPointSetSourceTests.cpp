@@ -91,6 +91,16 @@ int main() {
     LIBERAFX_CHECK(region[0] == 4 && decode(region.data(), region.size(), 4, 0, kLbKindParticles, set) == Result::Ok);
     same(set, std::vector<LiberaProceduralModelVertex>(expected.begin(), expected.begin() + 4), {});
 
+    // #175 Event Points: 2 x 5 copies (Emit Event copies 0..4, deaths 5..9) of the same particles; the kinds pick halves.
+    publishParticles(slots.data(), 10, 16, region, 1u); // deaths: copies 5..9 that are set and finite (7, 8)
+    LIBERAFX_CHECK(region[0] == 2 && decode(region.data(), region.size(), 16, 0, kLbKindParticles, set) == Result::Ok);
+    same(set, std::vector<LiberaProceduralModelVertex>(expected.begin() + 4, expected.end()), {});
+    publishParticles(slots.data(), 10, 16, region, 2u); // Emit Event: copies 0..4 (0, 2, 3, 4)
+    LIBERAFX_CHECK(region[0] == 4 && decode(region.data(), region.size(), 16, 0, kLbKindParticles, set) == Result::Ok);
+    same(set, std::vector<LiberaProceduralModelVertex>(expected.begin(), expected.begin() + 4), {});
+    publishParticles(slots.data(), 10, 16, region, 3u); // both, Emit Events first
+    LIBERAFX_CHECK(region[0] == 6);
+
     // Decode rejects regions that do not match the package or are damaged.
     LIBERAFX_CHECK(decode(region.data(), region.size(), 5, 0, kLbKindParticles, set) == Result::InvalidArgument);
     LIBERAFX_CHECK(decode(region.data(), region.size(), 4, 0, kLbKindTopology, set) == Result::InvalidArgument);

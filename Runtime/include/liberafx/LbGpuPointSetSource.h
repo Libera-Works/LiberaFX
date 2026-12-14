@@ -58,8 +58,10 @@ LIBERA_RUNTIME_CORE_API Result topologyLines(const LiberaRibbonPoint* points, st
 
 // The reference of GpuPointSetParticles: the live particles of `slots` slots (alive word != 0, finite) in slot order, the
 // first `points` of them, written into `region` (resized to regionWords(points, 0)). Float arithmetic, as the shader.
+// #175 Event Points: with `events` (1 deaths | 2 Emit Event) `particles` are the system's 2 x capacity event copies
+// (`slots` of them: the Emit Event copies, then the deaths) and only the copies of a wanted kind count.
 LIBERA_RUNTIME_CORE_API void publishParticles(const Particle* particles, std::uint32_t slots, std::uint32_t points,
-    std::vector<std::uint32_t>& region);
+    std::vector<std::uint32_t>& region, std::uint32_t events = 0);
 // The reference of GpuPointSetTopology: `built` points (Counters[0]) and `segments` (Counters[1]) of a topology whose
 // buffers hold `pointCapacity` points; the region keeps at most `points` points and `primitives` segments.
 LIBERA_RUNTIME_CORE_API void publishTopology(const TopologyPoint* points, std::uint32_t built, const std::uint32_t* segments,

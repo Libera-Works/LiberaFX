@@ -608,6 +608,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set_publish(
     full.slots = row->slots;
     full.regionWords = row->regionWords;
     full.scratchWords = row->scratchWords;
+    full.events = row->events;
     return copyOut(full, publish);
 }
 

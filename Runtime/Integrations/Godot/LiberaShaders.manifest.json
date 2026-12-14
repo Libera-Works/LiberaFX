@@ -786,7 +786,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 3,
+      "moduleVersion": 4,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuParticle.h",
       "sources": [
@@ -824,34 +824,39 @@
           "slot": 5
         },
         {
+          "name": "Events",
+          "engineName": "_Events",
+          "slot": 6
+        },
+        {
           "name": "Trace",
           "engineName": "_Trace",
-          "slot": 6
+          "slot": 7
         },
         {
           "name": "FieldMappings",
           "engineName": "_FieldMappings",
-          "slot": 7
+          "slot": 8
         },
         {
           "name": "FlowMap0",
           "engineName": "_FlowMap0",
-          "slot": 8
+          "slot": 9
         },
         {
           "name": "FlowMap1",
           "engineName": "_FlowMap1",
-          "slot": 9
+          "slot": 10
         },
         {
           "name": "FlowMap2",
           "engineName": "_FlowMap2",
-          "slot": 10
+          "slot": 11
         },
         {
           "name": "FlowMap3",
           "engineName": "_FlowMap3",
-          "slot": 11
+          "slot": 12
         },
         {
           "name": "Capacity",
@@ -948,7 +953,7 @@
     },
     {
       "module": "gpu-point-set-particles",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "src/Gpu/Shaders/LiberaGpuPointSetParticles.h",
       "sources": [

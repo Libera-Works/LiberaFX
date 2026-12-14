@@ -275,6 +275,17 @@ void LiberaGpuTraceComplete(uint i, uint capacity)
     if (tracePass == 0u || previous != tracePass - 1u) LiberaGpuTraceFail(capacity);
 }
 
+// #175 GPU Event Points: header word 14 = 1 when an Event Points set reads this system.
+bool LiberaGpuRecordsEvents()
+{
+    return LIBERA_LOAD(Instructions, 3u).z != 0u;
+}
+void LiberaGpuRecordEvent(uint index, LiberaParticle p)
+{
+    p.seedAlive.y = 1u;
+    LIBERA_STORE(Events, index, p);
+}
+
 void LiberaGpuRunParticle(uint i, bool tracing)
 {
     uint capacity = LIBERA_CONST(Capacity);
@@ -302,6 +313,8 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         {
             p.seedAlive.y = 0u;
             LIBERA_STORE(Particles, i, p);
+            // A death with its last values (the publisher skips a copy that is not finite, as the CPU does).
+            if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
             return;
         }
         // Header word 12: Update ages particles by DeltaTime before the packet runs.
@@ -364,6 +377,11 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer.x, asfloat(a).x, p.seedAlive.x, asfloat(immediate).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer.x));
         else if (op == 59u) result = asuint(float4(LiberaPointSetCount(aux, integer.x), 0.0, 0.0, 0.0));
+        // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step).
+        else if (op == 60u)
+        {
+            if (asfloat(a).x > 0.5 && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(i, p);
+        }
         if (op != 18u)
         {
             LIBERA_STORE(Registers, registerBase + first.y, result);
@@ -375,6 +393,8 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         p.seedAlive.y = 0u;
     p.seedAlive.y = p.seedAlive.y != 0u ? 1u : 0u;
     LIBERA_STORE(Particles, i, p);
+    // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
+    if (p.seedAlive.y == 0u && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p);
 }
 
 LIBERA_KERNELS

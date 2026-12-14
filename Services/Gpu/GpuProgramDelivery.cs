@@ -124,8 +124,14 @@ public sealed record GpuFieldSource(IReadOnlyList<string> Tags, double Cell, int
 /// One Point Set a GPU particle program publishes (#140, docs/design/gpu-point-set-sources.md): the scope table index
 /// Set, from its particles (Topology = -1) or from its publish-only TopologyDraws[Topology]; Points and Primitives are
 /// the region's capacities (Core's liberafx/LbGpuPointSetSource.h and the engines' snapshot use the same numbers).
+/// #175 Events: Event Points kinds (1 deaths | 2 Emit Event) published from the system's Events buffer; 0 = its live
+/// particles.
 /// </summary>
-public sealed record GpuPointSetPublish(int Set, int Topology, int Points, int Primitives);
+public sealed record GpuPointSetPublish(int Set, int Topology, int Points, int Primitives)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Events { get; init; }
+}
 public sealed record GpuProgramDelivery(
     long ProgramSequence, Guid NodeId, string CanonicalJson, GpuExportMetadata Metadata,
     IReadOnlyList<GpuKernelPacket> RegisterKernels,
@@ -544,7 +550,16 @@ public static class GpuProgramDeliveryService
             if (GpuParticleFieldBinding.Resolve(node, delivery.Metadata.CustomAttributes) is { Count: > 0 } particleFields)
                 delivery = delivery with { ParticleFields = particleFields };
             if (GpuPointSetSources.Deliver(node, delivery.TopologyDraws, compiled.Capacity) is { } published)
+            {
                 delivery = delivery with { TopologyDraws = published.Draws, PointSetPublishes = published.Publishes };
+                // #175: the packets record deaths and Emit Events only when an Event Points set reads this system.
+                if (published.Publishes.Any(publish => publish.Events != 0))
+                    delivery = delivery with
+                    {
+                        RegisterKernels = compiled.RegisterKernels.Select(k => new GpuKernelPacket(k.KernelId, k.Stage,
+                            Convert.ToBase64String(k.SerializeLittleEndian(recordsEvents: true)))).ToArray()
+                    };
+            }
             if (flatIncoming[node.Id].Any(edge => edge.TargetPortId == "spawnRate"))
                 delivery = delivery with
                 {

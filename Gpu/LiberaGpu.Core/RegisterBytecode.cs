@@ -24,6 +24,8 @@ public enum GpuInstructionOpcode : uint
     SceneDepth = 55, SceneCollide = 56,
     // Aux = index in the scope's Point Set table (Sample, Count); Integer0 = domain or attribute; Float0 = random stream.
     PointSetSample = 57, PointSetRead = 58, PointSetCount = 59,
+    // #175: a = Float condition; records the particle into the Events buffer (header word 14).
+    EmitEvent = 60,
     // #182: a, b, c, d = the four Float4 rows of a matrix; Aux = output (0 position, 1 rotation degrees, 2 scale,
     // 3 valid, 4 quaternion), in the CPU Decompose Transform's port order.
     DecomposeTransform = 66
@@ -311,12 +313,13 @@ public sealed class CompiledRegisterKernel
     /// <summary>
     /// LE packet header: magic 'LGPK'@0, version1@4, stride64@8, instruction count@12,
     /// register count@16, stage@20, particle stride80@24, uniform bytes48@28,
-    /// canonical big-endian GUID@32, default-age flag@48, custom float stride@52, reserved zeros@56..63.
+    /// canonical big-endian GUID@32, default-age flag@48, custom float stride@52, records-events flag@56 (#175: 1 when
+    /// an Event Points set reads the system), reserved zeros@60..63.
     /// Instruction data starts at64; int/bool immediates never pass through float conversion.
     /// This is a bounded evaluate-only packet, not a shipped interpreter or runtime-execution claim.
     /// Host lifecycle initialization/age/death rules must match the exported compute entry points.
     /// </summary>
-    public byte[] SerializeLittleEndian()
+    public byte[] SerializeLittleEndian(bool recordsEvents = false)
     {
         if (Instructions.Count > 65536 + 1024 || RegisterCount > 65536)
             throw new InvalidOperationException("Register packet limit exceeded.");
@@ -329,6 +332,7 @@ public sealed class CompiledRegisterKernel
         KernelKey.TryWriteBytes(s.Slice(32, 16), bigEndian: true, out _);
         UInt(48, AdvanceDefaultAge ? 1u : 0u);
         UInt(52, CustomFloatStride);
+        UInt(56, recordsEvents ? 1u : 0u);
         for (int i = 0; i < Instructions.Count; i++)
         {
             var n = Instructions[i]; int o = HeaderBytes + i * InstructionStride;

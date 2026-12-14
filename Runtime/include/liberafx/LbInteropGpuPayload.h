@@ -232,10 +232,12 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleField {
 
 /* #140 a Point Set the program publishes (docs/design/gpu-point-set-sources.md): scope table index `set`, from the
    particles (topology = 0xffffffff) or topology draw `topology` (publish-only); the region's point and primitive
-   capacities, the element count the publish kernels walk (slots) and the snapshot's region and scratch words. */
+   capacities, the element count the publish kernels walk (slots) and the snapshot's region and scratch words.
+   #175 events: Event Points kinds (1 deaths | 2 Emit Event; 0 = the live particles). With events the kernels walk the
+   system's Events buffer (2 x capacity particle copies; slots = 2 x capacity) with Source.w = events. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuPointSetPublish {
     uint32_t structSize;
-    uint32_t set, topology, points, primitives, slots, regionWords, scratchWords;
+    uint32_t set, topology, points, primitives, slots, regionWords, scratchWords, events;
 } LiberaGpuPointSetPublish;
 
 /* A force graph node of a fluid (z is 0 for Fluid 2D). */

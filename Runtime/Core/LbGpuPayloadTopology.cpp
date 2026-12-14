@@ -165,18 +165,22 @@ auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::s
     for (auto index = 0u; index < entries.size(); ++index)
     {
         const auto& entry = entries.at(index);
-        auto set = std::int64_t{}, topology = std::int64_t{}, points = std::int64_t{}, primitives = std::int64_t{};
+        auto set = std::int64_t{}, topology = std::int64_t{}, points = std::int64_t{}, primitives = std::int64_t{}, events = std::int64_t{};
         if (!entry.isObject() || !reader.whole(entry["set"], 0, 63, set) || !reader.whole(entry["topology"], -1, kLbMaxTopologyDraws - 1, topology) ||
             !reader.whole(entry["points"], 1, gpu_point_set::kLbMaxPoints, points) ||
             !reader.whole(entry["primitives"], 0, gpu_point_set::kLbMaxPrimitives, primitives))
             return reader.fail(path(where, index), "needs a set below 64, a topology draw or -1, and 1..65536 points");
+        if (!entry["events"].isNull() && (!reader.whole(entry["events"], 1, 3, events) || topology >= 0))
+            return reader.fail(path(where, index), "events are 1 (deaths), 2 (Emit Event) or 3, of the particles");
         auto row = PointSetPublish{};
         row.set = static_cast<std::uint32_t>(set);
         row.points = static_cast<std::uint32_t>(points);
         row.primitives = static_cast<std::uint32_t>(primitives);
+        row.events = static_cast<std::uint32_t>(events);
         if (topology < 0)
         {
-            row.slots = capacity;
+            // #175: Event Points walk 2 x capacity copies (Emit Event, then deaths) into the same region.
+            row.slots = events != 0 ? capacity * 2 : capacity;
             if (row.points != std::min(capacity, gpu_point_set::kLbMaxPoints) || row.primitives != 0)
                 return reader.fail(path(where, index), "particles publish min(capacity, 65536) points and no primitives");
         }
@@ -199,6 +203,21 @@ auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::s
     for (const auto& draw : draws)
         if (draw.publishOnly && std::none_of(out.begin(), out.end(), [&](const PointSetPublish& row) { return row.topology == static_cast<std::uint32_t>(&draw - draws.data()); }))
             return reader.fail(where, "a publish-only topology draw needs a pointSetPublishes entry");
+    return true;
+}
+
+auto recordsEvents(Reader& reader, const std::string& where, const Program& program) -> bool
+{
+    const auto wanted = std::any_of(program.pointSetPublishes.begin(), program.pointSetPublishes.end(),
+        [](const PointSetPublish& row) { return row.events != 0; });
+    for (const auto& kernel : program.kernels)
+    {
+        const auto& packet = kernel.packet;
+        const auto flag = packet.size() >= 60 ? std::uint32_t{packet[56]} | std::uint32_t{packet[57]} << 8 |
+                                                    std::uint32_t{packet[58]} << 16 | std::uint32_t{packet[59]} << 24 : 0u;
+        if ((flag != 0) != wanted)
+            return reader.fail(where + ".registerKernels", "the packets record events only for Event Points (pointSetPublishes events)");
+    }
     return true;
 }
 

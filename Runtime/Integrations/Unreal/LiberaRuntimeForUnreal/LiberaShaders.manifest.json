@@ -818,7 +818,7 @@
     },
     {
       "module": "gpu-particle",
-      "moduleVersion": 3,
+      "moduleVersion": 4,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
       "bindings": [
@@ -850,6 +850,11 @@
         {
           "name": "WorldFieldData",
           "engineName": "LiberaGpuWorldFieldData",
+          "slot": -1
+        },
+        {
+          "name": "Events",
+          "engineName": "LiberaGpuEvents",
           "slot": -1
         },
         {
@@ -979,7 +984,7 @@
     },
     {
       "module": "gpu-point-set-particles",
-      "moduleVersion": 1,
+      "moduleVersion": 2,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuPointSetParticles.usf",
       "bindings": [

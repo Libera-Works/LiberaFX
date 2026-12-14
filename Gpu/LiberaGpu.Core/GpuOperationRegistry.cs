@@ -9,7 +9,9 @@ public enum TypePolicy
     ReadById, ReadByIdFound, EmitterShape, FieldSample, WorldField, SceneDepth, SceneCollide,
     PointSetSample, PointSetRead, PointSetCount, Spring, Arrive, ArriveProgress, Scalability, ArriveColor, CollideShape,
     // #182: Decompose Transform (Matrix, or its four Float4 rows once lowered) and Transform Point / Direction (Matrix, Float3).
-    Decompose, MatrixTransform
+    Decompose, MatrixTransform,
+    // #175 Emit Event (one Float condition).
+    EmitEvent
 }
 public sealed record GpuInputDescriptor(string Id, GpuType DefaultType, IReadOnlyList<double> DefaultValue,
     bool OptionalInDsl = false, double? Minimum = null, double? Maximum = null);
@@ -44,6 +46,7 @@ public static class GpuOperationRegistry
             TypePolicy.PointSetSample => new[] { Input("index", GpuType.Float, -1) },
             TypePolicy.PointSetRead => new[] { Input("location", GpuType.Float4) },
             TypePolicy.PointSetCount or TypePolicy.Scalability => Array.Empty<GpuInputDescriptor>(),
+            TypePolicy.EmitEvent => new[] { Input("condition", GpuType.Float, 1) },
             TypePolicy.SceneCollide => new[] { Input("position", GpuType.Float3), Input("velocity", GpuType.Float3),
                 new GpuInputDescriptor("settings", GpuType.Float3, Array.AsReadOnly(new double[] { 0.05, 0.5, 0.1 })) },
             TypePolicy.CollideShape => new[] { Input("position", GpuType.Float3), Input("velocity", GpuType.Float3),
@@ -83,8 +86,8 @@ public static class GpuOperationRegistry
         if (d.Op is GpuOp.Div or GpuOp.Mod or GpuOp.Pow) inputs = [Input("a", GpuType.Float), Input("b", GpuType.Float, 1)];
         return d with
         {
-            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", GpuOp.SampleField => "Sample Field", GpuOp.FieldInside => "Field Inside", GpuOp.WorldField => "World Field", GpuOp.SceneDepth => "Scene Depth", GpuOp.SceneCollide => "Collide", GpuOp.CollideShape => "Collide Shape", GpuOp.PointSetSample => "Point Set Sample", GpuOp.PointSetRead => "Read Point Attributes", GpuOp.PointSetCount => "Point Set Info", GpuOp.ArriveProgress => "Arrive Progress", GpuOp.ArriveColor => "Arrive Color", GpuOp.DecomposeTransform => "Decompose Transform", GpuOp.TransformPoint => "Transform Point", GpuOp.TransformDirection => "Transform Direction", _ => d.Op.ToString() },
-            DslName = d.Op switch { GpuOp.SampleFlowMap => "sampleFlowMap", GpuOp.SampleField => "sampleField", GpuOp.FieldInside => "fieldInside", GpuOp.WorldField => "worldField", GpuOp.SceneDepth => "sceneDepth", GpuOp.SceneCollide => "collide", GpuOp.CollideShape => "collideShape", GpuOp.PointSetSample => "pointSetSample", GpuOp.PointSetRead => "pointSetRead", GpuOp.PointSetCount => "pointSetCount", GpuOp.ArriveProgress => "arriveProgress", GpuOp.ArriveColor => "arriveColor", GpuOp.DecomposeTransform => "decompose", GpuOp.TransformPoint => "transformPoint", GpuOp.TransformDirection => "transformDirection", _ => d.Op.ToString().ToLowerInvariant() },
+            DisplayName = d.Op switch { GpuOp.GradientNoise3D => "Gradient Noise 3D", GpuOp.Fbm => "FBM", GpuOp.CurlNoise => "Curl Noise", GpuOp.SampleFlowMap => "Flow Map", GpuOp.FCurve => "F-Curve", GpuOp.ReadAttributeById => "Read By ID", GpuOp.ReadParticleFound => "Exists By ID", GpuOp.EmitterBox => "Emitter Box", GpuOp.EmitterSphere => "Emitter Sphere", GpuOp.EmitterCircle => "Emitter Circle", GpuOp.SampleField => "Sample Field", GpuOp.FieldInside => "Field Inside", GpuOp.WorldField => "World Field", GpuOp.SceneDepth => "Scene Depth", GpuOp.SceneCollide => "Collide", GpuOp.CollideShape => "Collide Shape", GpuOp.PointSetSample => "Point Set Sample", GpuOp.PointSetRead => "Read Point Attributes", GpuOp.PointSetCount => "Point Set Info", GpuOp.EmitEvent => "Emit Event", GpuOp.ArriveProgress => "Arrive Progress", GpuOp.ArriveColor => "Arrive Color", GpuOp.DecomposeTransform => "Decompose Transform", GpuOp.TransformPoint => "Transform Point", GpuOp.TransformDirection => "Transform Direction", _ => d.Op.ToString() },
+            DslName = d.Op switch { GpuOp.SampleFlowMap => "sampleFlowMap", GpuOp.SampleField => "sampleField", GpuOp.FieldInside => "fieldInside", GpuOp.WorldField => "worldField", GpuOp.SceneDepth => "sceneDepth", GpuOp.SceneCollide => "collide", GpuOp.CollideShape => "collideShape", GpuOp.PointSetSample => "pointSetSample", GpuOp.PointSetRead => "pointSetRead", GpuOp.PointSetCount => "pointSetCount", GpuOp.EmitEvent => "emitEvent", GpuOp.ArriveProgress => "arriveProgress", GpuOp.ArriveColor => "arriveColor", GpuOp.DecomposeTransform => "decompose", GpuOp.TransformPoint => "transformPoint", GpuOp.TransformDirection => "transformDirection", _ => d.Op.ToString().ToLowerInvariant() },
             Inputs = Array.AsReadOnly(inputs)
         };
     }
@@ -130,6 +133,7 @@ public static class GpuOperationRegistry
             new(GpuOp.PointSetSample,1,1,TypePolicy.PointSetSample),
             new(GpuOp.PointSetRead,1,1,TypePolicy.PointSetRead),
             new(GpuOp.PointSetCount,0,0,TypePolicy.PointSetCount),
+            new(GpuOp.EmitEvent,1,1,TypePolicy.EmitEvent),
             new(GpuOp.Spring,5,5,TypePolicy.Spring),
             new(GpuOp.Arrive,5,5,TypePolicy.Arrive),
             new(GpuOp.ArriveProgress,3,3,TypePolicy.ArriveProgress),
@@ -160,7 +164,7 @@ public static class GpuOperationRegistry
             TypePolicy.Cross or TypePolicy.EmitterShape or TypePolicy.Spring or TypePolicy.Arrive or TypePolicy.MatrixTransform => GpuType.Float3,
             TypePolicy.ArriveProgress => GpuType.Float,
             TypePolicy.PointSetSample or TypePolicy.ArriveColor => GpuType.Float4,
-            TypePolicy.PointSetCount or TypePolicy.Scalability => GpuType.Float,
+            TypePolicy.PointSetCount or TypePolicy.Scalability or TypePolicy.EmitEvent => GpuType.Float,
             TypePolicy.FractalNoise => op == GpuOp.CurlNoise ? GpuType.Float3 : GpuType.Float,
             TypePolicy.FlowMapSample => inputs[0],
             TypePolicy.ScalarComparison or TypePolicy.ReadByIdFound => GpuType.Bool,
@@ -210,6 +214,7 @@ public static class GpuOperationRegistry
             TypePolicy.PointSetSample => inputs[0] == GpuType.Float && result == GpuType.Float4,
             TypePolicy.PointSetRead => inputs[0] == GpuType.Float4 && result is GpuType.Float or GpuType.Float2 or GpuType.Float3 or GpuType.Float4,
             TypePolicy.PointSetCount or TypePolicy.Scalability => inputs.Count == 0 && result == GpuType.Float,
+            TypePolicy.EmitEvent => inputs.Count == 1 && inputs[0] == GpuType.Float && result == GpuType.Float,
             TypePolicy.Spring => result == GpuType.Float3 && inputs.Count == 5 && inputs.Take(3).All(type => type == GpuType.Float3) &&
                 inputs.Skip(3).All(type => type == GpuType.Float),
             TypePolicy.Arrive => result == GpuType.Float3 && inputs.Count == 5 && inputs.Take(2).All(type => type == GpuType.Float3) &&

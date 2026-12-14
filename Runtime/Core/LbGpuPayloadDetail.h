@@ -65,6 +65,8 @@ auto particleFields(Reader& reader, const json::Value& delivery, const std::stri
     std::vector<ParticleField>& out) -> bool;
 auto pointSetPublishes(Reader& reader, const json::Value& delivery, const std::string& where, std::uint32_t capacity,
     const std::vector<TopologyDraw>& draws, std::vector<PointSetPublish>& out) -> bool;
+// #175: both packets record events (header word 14 = 1) exactly when an Event Points entry publishes this system.
+auto recordsEvents(Reader& reader, const std::string& where, const Program& program) -> bool;
 // A fluidPrograms / fluid3DPrograms entry (settings, renderer, World force lowering, fieldGrid, fieldSource).
 auto fluid2D(Reader& reader, const json::Value& entry, const std::string& where, Fluid2D& out) -> bool;
 auto fluid3D(Reader& reader, const json::Value& entry, const std::string& where, Fluid3D& out) -> bool;
