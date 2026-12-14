@@ -12,8 +12,9 @@ title: デカールのレンダラー
 
 * CPU パーティクルの **CPU Decal Renderer**：生きているパーティクルごとに 1 枚のデカールを描きます。たとえば火花が落ちた場所ごとの焦げ跡です。[CPU パーティクル](cpu-particles.md)を見てください。
 * [Direct Draw](direct-draw.md) の **Direct Decal Renderer**：1 枚のデカールを描きます。たとえば爆発の下の焦げ跡や、魔法陣の下の光です。
+* GPU パーティクルの **GPU Decal Renderer**：CPU のカードと同じく、生きているパーティクルごとに 1 枚描きます。下の [GPU パーティクル](#gpu-パーティクル)を見てください。
 
-描くのはエンジン自身のデカールです。Unreal Engine は Deferred Decal、Unity は URP の Decal Projector、Godot は Decal を使います。GPU パーティクルには Decal のカードはまだありません。
+描くのはエンジン自身のデカールです。Unreal Engine は Deferred Decal、Unity は URP の Decal Projector、Godot は Decal を使います。
 
 今は各エンジン標準のデカールで描きます。LIBERA FX 自前のスクリーンスペースデカール（Unity のビルトインと GPU パーティクルでも描ける）とメッシュデカールは、今後方式として足します（#173）。
 
@@ -66,6 +67,14 @@ Material ピンには、エンジンのデカール用に作った **Engine Mate
 
 エンジンによってはない設定があります。[エンジンの違い](engine-differences.md#notes)を見てください。Unity のビルトインのレンダーパイプラインにはデカールがありません。そこでは Decal のレンダラーは何も描かず、警告を 1 回だけ出します。
 
+## GPU パーティクル
+
+**GPU Decal Renderer** のカードは CPU のカードと同じように働きます。箱・Max angle・Material の決まりも同じです。Render Graph は GPU で動き、エンジンはその箱を CPU に読み戻して、そこにデカールを置きます。エンジンのデカールは CPU 側のオブジェクトだからです。そのため：
+
+* デカールはパーティクルから**数フレーム遅れて**ついていきます（ふつうは 2〜3 フレーム）。読み戻しは待ちません。GPU が混んでいるときは、デカールは前のフレームの場所にもう 1 フレームとどまります。
+* 読み戻しは毎フレーム、パーティクルのスロットごとに 1 行の数値をコピーします。Particle capacity は必要な分だけにしてください。
+* サンプル **GpuDecalSplats** は、並んだ GPU パーティクルの下に焦げ跡を 16 個置きます。
+
 ## コスト
 
-デカール 1 枚がエンジンのデカール 1 つです。CPU Decal Renderer は 65,536 パーティクルまでで、数百枚くらいが目安です。画面の多くを覆う大きな箱がいちばん重くなります。
+デカール 1 枚がエンジンのデカール 1 つです。CPU と GPU の Decal Renderer は 65,536 パーティクルまでで、数百枚くらいが目安です。画面の多くを覆う大きな箱がいちばん重くなります。

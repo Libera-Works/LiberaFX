@@ -2982,9 +2982,19 @@
       "id": "decal",
       "title": "Decal Renderer",
       "group": "render",
-      "summary": "CPU / Direct Decal Renderer (#171): a box per particle projected by the engine's decals (Unreal deferred decal, Unity URP Decal Projector, Godot Decal).",
+      "summary": "CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by the engine's decals (Unreal deferred decal, Unity URP Decal Projector, Godot Decal); GPU rows are read back.",
       "paths": [
         "Assets/Nodes/CpuParticleDecalRenderer.json",
+        "Assets/Nodes/GpuParticleDecalRenderer.json",
+        "Services/Samples/ParticleSamples.GpuDecal.cs",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalProjectors.cs",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Decal.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuDecalVerification.cs",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDecals.h",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuDecals.cpp",
+        "Runtime/Integrations/Godot/Tests/gpu_decal_smoke.gd",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuDecalRows.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuDecalTests.cpp",
         "Models/Graph/DecalRenderer.cs",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDecalPool.h",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderCpuDecals.cpp",
@@ -2992,10 +3002,13 @@
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxCpuDecalRenderer.cs",
         "Tests/DecalRendererTests.cs"
       ],
-      "dependsOn": ["render-graph", "cpu-particles"],
+      "dependsOn": ["render-graph", "cpu-particles", "gpu-particles"],
       "tests": {
         "dotnet": ["--decal-renderer"],
-        "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"]
+        "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"],
+        "unreal": ["Libera.Runtime.GpuDecal"],
+        "godot": ["gpu_decal_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaGpuDecalVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--decal-renderer"],

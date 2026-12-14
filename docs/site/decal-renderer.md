@@ -12,8 +12,9 @@ A **Decal renderer** projects a material onto the surfaces inside a box: the gro
 
 * **CPU Decal Renderer** in a CPU particle: one decal for each live particle, for example a scorch mark where each spark lands. See [CPU particles](cpu-particles.md).
 * **Direct Decal Renderer** in a [Direct Draw](direct-draw.md): one decal, for example the scorch mark under an explosion or the glow under a magic circle.
+* **GPU Decal Renderer** in a GPU particle: one decal for each live particle, like the CPU card. See [GPU particles](#gpu-particles) below.
 
-The engine draws the decal with its own decals: a deferred decal in Unreal Engine, a URP Decal Projector in Unity and a Decal in Godot. GPU particles have no Decal card yet.
+The engine draws the decal with its own decals: a deferred decal in Unreal Engine, a URP Decal Projector in Unity and a Decal in Godot.
 
 Today the renderer uses each engine's own decal. More methods — a LIBERA FX screen-space decal (also for Unity's built-in pipeline and GPU particles) and mesh decals — are planned (#173).
 
@@ -66,6 +67,14 @@ A decal draws into the scene only, not into a [Render Texture target](render-tar
 
 Some settings do not exist in every engine; see [Engine differences](engine-differences.md#notes). The Unity built-in render pipeline has no decals: a Decal renderer draws nothing there and logs a warning once.
 
+## GPU particles
+
+A **GPU Decal Renderer** card works like the CPU card: the same box, Max angle and Material rules. The GPU runs its Render Graph, then the engine reads the boxes back to the CPU and places its decals there, because engine decals are CPU objects. So:
+
+* The decals follow the particles **a few frames late** (usually 2–3). The read-back never waits: when the GPU is busy, the decals keep last frame's place for one more frame.
+* The readback copies one row of floats per particle slot every frame, so keep the Particle capacity to what you need.
+* The sample **GpuDecalSplats** puts 16 scorch marks under a row of GPU particles.
+
 ## Cost
 
-Every decal is one engine decal, so a CPU Decal Renderer is limited to 65,536 particles, and a few hundred decals is a sensible budget. Large boxes that overlap a lot of the screen cost the most.
+Every decal is one engine decal, so a CPU or GPU Decal Renderer is limited to 65,536 particles, and a few hundred decals is a sensible budget. Large boxes that overlap a lot of the screen cost the most.

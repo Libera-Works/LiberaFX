@@ -764,12 +764,14 @@ and refreshes the graph context before the next shared message.
   effects that must match across frame rates (gameplay-visible, cutscenes), with
   a rate at or above the display rate. See time-and-determinism.md#fixed-step.
 - CPU and GPU particles draw through **renderer cards** in their Flow (sprite,
-  model, metaball, ribbon, decal on CPU; the available cards come from the node definitions). Use
+  model, metaball, ribbon, decal on CPU and GPU; the available cards come from the node definitions). Use
   **Direct Draw** to draw without particles (sprite, model, metaball, ribbon or decal card). A
-  **Decal** card (CPU Decal Renderer / Direct Decal Renderer) projects a box per particle
+  **Decal** card (CPU / GPU Decal Renderer, Direct Decal Renderer) projects a box per particle
   along its −Y Axis onto the scene (Render Graph: position, xAxis, yAxis, zAxis, size in
   metres width/depth/length, color whose alpha fades it); setting `maxAngle` (0, 180]; its
-  Material pin takes an Engine Material only, and it draws into the Framebuffer only. A
+  Material pin takes an Engine Material only, and it draws into the Framebuffer only. A GPU Decal
+  Renderer's boxes are read back to the CPU, so its decals follow the particles a few frames late
+  (sample GpuDecalSplats). A
   Direct Draw has no lifetime: it lasts as long as its scope and never keeps
   the effect from ending (use a Spawnable Group with Lifetime to time it).
 - **Every renderer card takes its Material (and a Model card its Model) through pins** (#181): CPU,
