@@ -339,9 +339,18 @@ float LiberaGpuTurbulence(vec3 p, uint seed, int octaves, float gain)
 vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return vec3(0.0, 0.0, 0.0);
-    vec3 dx = LiberaGpuFbmDerivative3D(p, LiberaGpuHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
-    vec3 dy = LiberaGpuFbmDerivative3D(p, LiberaGpuHash(seed ^ 0x63d83595u), octaves, gain).yzw;
-    vec3 dz = LiberaGpuFbmDerivative3D(p, LiberaGpuHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    // The three potentials from one call site (#195): fewer inlined copies, a faster first shader compile.
+    vec3 dx = vec3(0.0, 0.0, 0.0);
+    vec3 dy = vec3(0.0, 0.0, 0.0);
+    vec3 dz = vec3(0.0, 0.0, 0.0);
+    for (uint axis = 0u; axis < 3u; ++axis)
+    {
+        uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
+        vec3 derivative = LiberaGpuFbmDerivative3D(p, LiberaGpuHash(seed ^ salt), octaves, gain).yzw;
+        if (axis == 0u) dx = derivative;
+        else if (axis == 1u) dy = derivative;
+        else dz = derivative;
+    }
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
@@ -439,12 +448,12 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     vec3 d1 = abs(r1 - row1.xyz);
     vec3 d2 = abs(r2 - row2.xyz);
     if (!(d0.x <= allowed.x) || !(d0.y <= allowed.y) || !(d0.z <= allowed.z) ||
-        !(d1.x <= allowed.x) || !(d1.y <= allowed.y) || !(d1.z <= allowed.z) ||
+)LFX"
+R"LFX(        !(d1.x <= allowed.x) || !(d1.y <= allowed.y) || !(d1.z <= allowed.z) ||
         !(d2.x <= allowed.x) || !(d2.y <= allowed.y) || !(d2.z <= allowed.z)) return failure;
     if (selector == 0u) return vec4(row0.w, row1.w, row2.w, 0.0);
     if (selector == 1u) return vec4(rotation, 0.0);
-)LFX"
-R"LFX(    if (selector == 2u) return vec4(scale, 0.0);
+    if (selector == 2u) return vec4(scale, 0.0);
     if (selector == 3u) return vec4(1.0, 0.0, 0.0, 0.0);
     vec3 halfAngles = rotation * (0.5 * 0.017453292519943295);
     vec4 qx = vec4(sin(-halfAngles.x), 0.0, 0.0, cos(-halfAngles.x));
@@ -711,13 +720,13 @@ void RenderMain(uvec3 id)
         else if (op == 18u)
         {
             vec4 v = asfloat(a);
-            uint width = type >= 4u ? type - 2u : 1u;
+)LFX"
+R"LFX(            uint width = type >= 4u ? type - 2u : 1u;
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
             if (width > 1u) _Outputs[base + 1u]=v.y;
             if (width > 2u) _Outputs[base + 2u]=v.z;
-)LFX"
-R"LFX(            if (width > 3u) _Outputs[base + 3u]=v.w;
+            if (width > 3u) _Outputs[base + 3u]=v.w;
         }
         if (op != 18u) _Registers[registerBase + first.y]=result;
     }

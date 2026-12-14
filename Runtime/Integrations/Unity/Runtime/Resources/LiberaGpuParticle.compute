@@ -306,9 +306,18 @@ float LiberaGpuTurbulence(float3 p, uint seed, int octaves, float gain)
 float3 LiberaGpuCurlNoise(float3 p, uint seed, int octaves, float gain)
 {
     if (!LiberaGpuFractalDomain(p, octaves, gain)) return float3(0.0, 0.0, 0.0);
-    float3 dx = LiberaGpuFbmDerivative3D(p, LiberaGpuHash(seed ^ 0xa511e9b3u), octaves, gain).yzw;
-    float3 dy = LiberaGpuFbmDerivative3D(p, LiberaGpuHash(seed ^ 0x63d83595u), octaves, gain).yzw;
-    float3 dz = LiberaGpuFbmDerivative3D(p, LiberaGpuHash(seed ^ 0xb8d4c729u), octaves, gain).yzw;
+    // The three potentials from one call site (#195): fewer inlined copies, a faster first shader compile.
+    float3 dx = float3(0.0, 0.0, 0.0);
+    float3 dy = float3(0.0, 0.0, 0.0);
+    float3 dz = float3(0.0, 0.0, 0.0);
+    [loop] for (uint axis = 0u; axis < 3u; ++axis)
+    {
+        uint salt = axis == 0u ? 0xa511e9b3u : axis == 1u ? 0x63d83595u : 0xb8d4c729u;
+        float3 derivative = LiberaGpuFbmDerivative3D(p, LiberaGpuHash(seed ^ salt), octaves, gain).yzw;
+        if (axis == 0u) dx = derivative;
+        else if (axis == 1u) dy = derivative;
+        else dz = derivative;
+    }
     float weight = 0.0;
     float frequencyWeight = 0.0;
     float amplitude = 1.0;
