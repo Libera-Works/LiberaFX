@@ -10,7 +10,10 @@
 #include <godot_cpp/variant/transform3d.hpp>
 #include <godot_cpp/variant/vector4.hpp>
 #include <array>
+#include <atomic>
 #include <cstdint>
+#include <mutex>
+#include <vector>
 
 namespace godot { class Viewport; }
 
@@ -26,6 +29,21 @@ struct SceneDepthState final {
     bool valid() const { return texture.is_valid() && p00 > 0 && p11 > 0 && width > 0; }
 };
 SceneDepthState& kLbSceneDepth();
+
+// #175 CPU scene-depth collision: while an effect of the shared world collides with the scene depth, the capture
+// effect also writes a small copy (every step-th texel, at most kLbCpuSceneDepthSide a side) and reads it back
+// asynchronously; the shared world hands the newest one to Core. Camera: row-major, column vectors (Right, Up,
+// Forward, Position) in Godot world coordinates, Forward = the camera's -Z.
+inline constexpr int kLbCpuSceneDepthSide = 256;
+struct CpuSceneDepthImage final {
+    std::vector<float> depth;
+    int width = 0, height = 0;
+    double camera[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    double p00 = 0, p11 = 0;
+};
+void setCpuSceneDepthWanted(bool wanted);
+// Main thread: the newest finished copy, once.
+bool consumeCpuSceneDepth(CpuSceneDepthImage& out);
 
 // The four mapping rows of a SceneDepth slot: simulation space to view rows, then (P00, P11,
 // depth scale, 1 / width). All zero (nothing collides) without depth.
@@ -43,9 +61,13 @@ void registerSceneDepthClasses();
 class LiberaSceneDepthEffect final : public godot::CompositorEffect {
     GDCLASS(LiberaSceneDepthEffect, godot::CompositorEffect)
     godot::RID shader_, pipeline_, sampler_;
+    void recordCpuCopy(godot::RenderingDevice& rd, const godot::RID& depth, godot::Vector2i size, const float transform[4],
+        const godot::Transform3D& camera, float p00, float p11);
 protected:
-    static void _bind_methods() {}
+    static void _bind_methods();
 public:
+    // texture_get_data_async callback: the small copy's texels.
+    void _libera_cpu_depth(const godot::PackedByteArray& texels);
     LiberaSceneDepthEffect();
     ~LiberaSceneDepthEffect() override;
     void _render_callback(int32_t type, godot::RenderData* data) override;

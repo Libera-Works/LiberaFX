@@ -16,6 +16,7 @@
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotDebugPlayback.h"
 #include "LiberaFxGodotFluid2D.h"
+#include "LiberaFxGodotSceneDepth.h"
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/object.hpp>
 #include <godot_cpp/classes/thread.hpp>
@@ -84,6 +85,10 @@ class LiberaSharedEffectWorld final : public Node {
     bool mixedBasisWarned_ = false; // #162: one world = one basis
     std::vector<FieldPhysicsEvent> physics_;
     void applyPhysicsEvents();
+    // #175: hands the newest scene depth to the effect world while one of the frames' effects collides with it.
+    CpuSceneDepthImage sceneDepth_;
+    bool sceneDepthSet_ = false, sceneDepthTest_ = false;
+    void updateSceneDepth(const EffectFrame* frames, std::size_t count, godot::Viewport* viewport);
 protected:
     static void _bind_methods() {}
 public:
@@ -93,6 +98,8 @@ public:
     void remove_external_shape(uint64_t id);
     bool query_fields(const godot::PackedStringArray& tags, int mode, int combine, const godot::Vector3& position, FieldQueryResult& out) const;
     const std::vector<FieldPhysicsEvent>& last_physics_events() const { return physics_; }
+    // Tests (#175): from the next advance on, this image instead of the readback (width 0 ends it).
+    void set_scene_depth_for_test(const CpuSceneDepthImage& image);
     host::PreparedPlaybackCache prepared;
     LiberaSharedEffectWorld()
     {

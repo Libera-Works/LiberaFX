@@ -49,6 +49,8 @@ void LiberaSharedEffectWorld::_process(double)
             frameIndices_[entry] = count; frames_[count++] = {host, next.time, next.delta};
         }
     }
+    auto* firstPlayer = ready_.empty() ? nullptr : godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(ready_[0].player));
+    updateSceneDepth(frames_.data(), count, firstPlayer && firstPlayer->is_inside_tree() ? firstPlayer->get_viewport() : nullptr);
     const auto status = world_->advance(frames_.data(), count);
     physics_.clear();
     if (status == Result::Ok) applyPhysicsEvents();
@@ -91,6 +93,7 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
         frames.push_back({host, entry.time, delta});
         entries.push_back(entry);
     }
+    updateSceneDepth(frames.data(), frames.size(), players.empty() || !players[0]->is_inside_tree() ? nullptr : players[0]->get_viewport());
     const auto status = world_->advance(frames.data(), frames.size());
     physics_.clear();
     if (status == Result::Ok) applyPhysicsEvents();
@@ -111,6 +114,36 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
         if (first == 0) first = result;
     }
     return first;
+}
+
+void LiberaSharedEffectWorld::updateSceneDepth(const EffectFrame* frames, std::size_t count, godot::Viewport* viewport)
+{
+    auto uses = false;
+    for (auto i = std::size_t{}; i < count && !uses; ++i) uses = frames[i].host->usesSceneDepth();
+    setCpuSceneDepthWanted(uses && !sceneDepthTest_);
+    if (!uses) {
+        if (sceneDepthSet_) (void)world_->setSceneDepth({}, basis_);
+        sceneDepthSet_ = false;
+        return;
+    }
+    if (!sceneDepthTest_) {
+        ensureSceneDepthCapture(viewport);
+        if (!consumeCpuSceneDepth(sceneDepth_)) return;
+    }
+    auto image = SceneDepthImage{};
+    std::copy_n(sceneDepth_.camera, 16, image.cameraTransform);
+    image.p00 = sceneDepth_.p00;
+    image.p11 = sceneDepth_.p11;
+    image.width = static_cast<std::uint32_t>(sceneDepth_.width);
+    image.height = static_cast<std::uint32_t>(sceneDepth_.height);
+    image.depth = sceneDepth_.depth.data();
+    sceneDepthSet_ = world_->setSceneDepth(image, basis_) == Result::Ok;
+}
+
+void LiberaSharedEffectWorld::set_scene_depth_for_test(const CpuSceneDepthImage& image)
+{
+    sceneDepth_ = image;
+    sceneDepthTest_ = image.width > 0 && image.height > 0;
 }
 
 void initialize(godot::ModuleInitializationLevel level)
