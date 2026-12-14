@@ -76,6 +76,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuSort.cpp
     src/Gpu/LiberaFxGodotGpuParticleField.cpp
     src/Gpu/LiberaFxGodotGpuPointSets.cpp
+    src/Gpu/LiberaFxGodotGpuDecals.cpp
     src/Gpu/LiberaFxGodotGpuSprites.cpp
     src/Gpu/LiberaFxGodotGpuDrawOrder.cpp
     src/Gpu/LiberaFxGodotGpuVisibility.cpp

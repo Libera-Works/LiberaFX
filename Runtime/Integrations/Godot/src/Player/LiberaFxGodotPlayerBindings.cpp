@@ -217,6 +217,8 @@ void LiberaEffectPlayer::_bind_methods()
         &LiberaEffectPlayer::_test_read_gpu_metaball);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_gpu_point_sets", "emitter"),
         &LiberaEffectPlayer::_test_read_gpu_point_sets);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_read_gpu_decals", "emitter"),
+        &LiberaEffectPlayer::_test_read_gpu_decals);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_gpu_particle_sort", "particles", "outputs", "camera", "info"),
         &LiberaEffectPlayer::_test_gpu_particle_sort);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_set_cpu_scene_depth", "depth", "width", "height", "camera", "p00", "p11"),

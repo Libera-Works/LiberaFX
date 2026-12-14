@@ -3,6 +3,7 @@
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotGpuTopology.h"
 #include "LiberaFxGodotGpuMetaball.h"
+#include "LiberaFxGodotGpuDecals.h"
 #include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuSort.h"
 #include "LiberaFxGodotGpuFieldReadback.h"
@@ -100,6 +101,10 @@ struct EmitterConfig {
     float metaballIsoLevel = 0.5f;
     float metaballVoxelSize = 0.1f;
     std::int32_t metaballMaxGridResolution = 48;
+    // #175 a GPU Decal Renderer ("builtin:decal"): position, xAxis, yAxis, zAxis, size and color (modelSlots), read
+    // back and placed as Decal nodes (LiberaFxGodotGpuDecals.cpp); Max angle in degrees.
+    bool decal = false;
+    double decalMaxAngle = 180;
     // GPU constraint solver (#108, metadata.constraints); disabled = no solver passes.
     GpuConstraintConfig constraints;
     draw::Model modelSource;
@@ -266,6 +271,7 @@ struct EmitterResources {
         swap(verificationHost, other.verificationHost);
         swap(topologies, other.topologies);
         swap(metaballSurface, other.metaballSurface);
+        swap(decals, other.decals);
         swap(constraintSolver, other.constraintSolver);
         swap(fieldReadback, other.fieldReadback);
         swap(particleGathers, other.particleGathers);
@@ -320,6 +326,8 @@ struct EmitterResources {
     std::vector<GpuTopologyResources> topologies; // One per EmitterConfig::topologyDraws once set up.
     // A GPU Metaball Renderer's surface (EmitterConfig::metaball); released by releaseMetaball.
     GpuMetaballResources metaballSurface;
+    // A GPU Decal Renderer's readback ring and Decal nodes (EmitterConfig::decal); released by releaseGpuDecals.
+    std::shared_ptr<GpuDecalState> decals;
     // The constraint solver's scratch and uniform sets (EmitterConfig::constraints); released by releaseConstraints.
     GpuConstraintResources constraintSolver;
     std::shared_ptr<GpuFieldReadbackState> fieldReadback; // When EmitterConfig::fieldSource has tags.

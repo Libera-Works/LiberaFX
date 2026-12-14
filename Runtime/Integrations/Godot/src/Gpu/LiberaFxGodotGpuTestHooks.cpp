@@ -2,6 +2,7 @@
 #include "LiberaFxGodotGpuImpl.h"
 #include "liberafx/LbGpuPointSetSource.h"
 
+
 namespace liberafx::godot_adapter {
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
@@ -121,6 +122,30 @@ auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dict
         publishes.push_back(item);
     }
     fields["publishes"] = publishes;
+    return Result::Ok;
+}
+
+auto PackageGpuRenderer::testReadDecals(std::size_t emitterIndex, godot::Dictionary& fields, godot::String& error) -> Result
+{
+    if (!Thread::is_main_thread() || !impl_ || emitterIndex >= impl_->emitters.size())
+        return fail(error, "Decal readback requires an active emitter", Result::InvalidArgument);
+    const auto& emitter = impl_->emitters[emitterIndex];
+    const auto& state = emitter.particleResources().decals;
+    if (!emitter.decal || !state) return fail(error, "Not a GPU decal emitter", Result::InvalidArgument);
+    auto positions = PackedVector3Array{}, sizes = PackedVector3Array{};
+    for (auto index = 0u; index < state->active && index < state->placed.size(); ++index)
+    {
+        const auto& transform = state->placed[index];
+        positions.push_back(transform.origin);
+        sizes.push_back(Vector3(transform.basis.get_column(0).length(), transform.basis.get_column(1).length(),
+            transform.basis.get_column(2).length()));
+    }
+    std::lock_guard<std::mutex> guard(state->lock);
+    fields["active"] = static_cast<std::int64_t>(state->active);
+    fields["queued"] = static_cast<std::int64_t>(state->queued);
+    fields["received"] = static_cast<std::int64_t>(state->received);
+    fields["positions"] = positions;
+    fields["sizes"] = sizes;
     return Result::Ok;
 }
 

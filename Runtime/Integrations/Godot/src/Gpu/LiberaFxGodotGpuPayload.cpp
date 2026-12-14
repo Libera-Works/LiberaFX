@@ -165,6 +165,8 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     }
     out.model = renderer.kind == payload::RendererKind::Model;
     out.metaball = renderer.kind == payload::RendererKind::Metaball;
+    out.decal = renderer.kind == payload::RendererKind::Decal;
+    out.decalMaxAngle = renderer.decal.maxAngle;
     for (const auto& resource : program.resources)
     {
         const auto slot = resource.slot;
@@ -196,7 +198,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
             break;
         }
     }
-    if (const auto read = target(renderer.target, out.model || out.metaball || renderer.material == "builtin:engine-material",
+    if (const auto read = target(renderer.target, out.model || out.metaball || out.decal || renderer.material == "builtin:engine-material",
             out.target, error); read != Result::Ok)
         return read;
     out.sort = draw_order::fromCore(renderer.target, view);

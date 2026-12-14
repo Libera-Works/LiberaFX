@@ -1026,6 +1026,24 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "gpu_decal_smoke": {
+      "files": [
+        {
+          "from": "point-set/gpu-decal.lfxp",
+          "to": "gpu-decal.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "gpu_event_points_smoke": {
       "files": [
         {

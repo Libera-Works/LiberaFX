@@ -11,6 +11,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
     emitter.visualId = 0;
     detachTopologies(emitter.topologies);
     detachMetaball(emitter.metaballSurface);
+    releaseGpuDecals(emitter.decals.get());
     if (emitter.outputTexture.is_valid())
     {
         emitter.outputTexture->set_texture_rd_rid(RID{});

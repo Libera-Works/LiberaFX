@@ -86,6 +86,20 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                 if (read != Result::Ok)
                     return fail(error, "The GPU ribbon renderer's material or its textures are unbound", read);
             }
+            if (config.decal)
+            {
+                // #175 a decal: the built-in soft disc, or the textures of a bound Engine Material (BaseMaterial3D).
+                if (config.spriteSource.material == "builtin:default-decal")
+                {
+                    config.spriteMaterial = sprites::MaterialChoice{};
+                    continue;
+                }
+                const auto read = resolveSpriteMaterial ? resolveSpriteMaterial(config.spriteSource, config.spriteMaterial)
+                    : sprites::readMaterial(config.spriteSource, {}, {}, config.spriteMaterial);
+                if (read != Result::Ok)
+                    return fail(error, "The GPU decal renderer's material is unbound", read);
+                continue;
+            }
             if (config.metaball)
             {
                 // A metaball surface: the built-in default (lit vertex colour), a Procedural Material, or an
@@ -434,6 +448,13 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
                 Result::NotReady);
         }
         auto& resourceOwner = emitter.particleResources();
+        if (emitter.decal)
+        {
+            // #175 a GPU Decal Renderer: no draw node; Decal nodes under root follow the read-back rows.
+            attachGpuDecals(emitter);
+            attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);
+            return Result::Ok;
+        }
         if (emitter.metaball)
         {
             // A GPU Metaball Renderer: the surface the metaball kernels write, drawn by index from the
@@ -953,6 +974,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
             }
+            if (emitter.decal && !recordGpuDecalReadback(device, emitter)) // #175
+                return fail(error, "Could not read back the GPU decal rows", Result::NotReady);
             // #181: GPU ribbons with an Engine Material expand their built strips for this frame's camera.
             if (!recordTopologySurfaces(device, impl_->topologyPipelines, emitter.topologyDraws, emitter.particleResources().topologies))
             {
@@ -1071,6 +1094,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     {
         return dispatchResult;
     }
+    for (auto& emitter : impl_->emitters)
+        if (emitter.decal) placeGpuDecals(emitter, *root); // #175: the newest rows that arrived
     return Result::Ok;
 }
 
