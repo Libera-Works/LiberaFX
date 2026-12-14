@@ -302,16 +302,25 @@ public static class GpuParticleEditorService
         return graph.CreateNode(Kind, x, y);
     }
 
-    public static GraphNodeViewModel CreateFluid(GraphWorkspaceViewModel graph, double x = 80, double y = 80)
-    {
-        if (!double.IsFinite(x) || !double.IsFinite(y)) throw new ArgumentException("Fluid node coordinates must be finite.");
-        return graph.CreateNode(FluidKind, x, y);
-    }
+    /// <summary>Adds a Fluid 2D to the Local Field graph of the scope <paramref name="graph"/> shows (#183). Outside a Local
+    /// Field graph the document opens that scope's Local Field graph first (adding it when the scope has none) and the node
+    /// is created there: the returned node belongs to <c>graph.Document</c>.</summary>
+    public static GraphNodeViewModel CreateFluid(GraphWorkspaceViewModel graph, double x = 80, double y = 80) =>
+        CreateLocalFieldProvider(graph, FluidKind, x, y);
 
-    public static GraphNodeViewModel CreateFluid3D(GraphWorkspaceViewModel graph, double x = 80, double y = 80)
+    /// <summary>Adds a Fluid 3D the same way as <see cref="CreateFluid"/>.</summary>
+    public static GraphNodeViewModel CreateFluid3D(GraphWorkspaceViewModel graph, double x = 80, double y = 80) =>
+        CreateLocalFieldProvider(graph, Fluid3DKind, x, y);
+
+    private static GraphNodeViewModel CreateLocalFieldProvider(GraphWorkspaceViewModel graph, GraphNodeKind kind, double x, double y)
     {
         if (!double.IsFinite(x) || !double.IsFinite(y)) throw new ArgumentException("Fluid node coordinates must be finite.");
-        return graph.CreateNode(Fluid3DKind, x, y);
+        if (graph.IsLocalFieldLayer) return graph.CreateNode(kind, x, y);
+        var document = graph.Document;
+        var scope = LocalFieldScopes.ScopeOfPath(document.LocalFieldScopeTree(), graph.GraphPath);
+        if (!document.EnterLocalFieldGraph(scope.GraphPath))
+            throw new InvalidOperationException("A fluid belongs in a Local Field graph; this scope's Local Field graph could not be opened.");
+        return document.CreateNode(kind, x, y);
     }
 #endif
 

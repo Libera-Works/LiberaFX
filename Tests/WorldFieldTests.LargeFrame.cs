@@ -55,7 +55,7 @@ internal static partial class WorldFieldTests
             Parameters = [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(
                 new GpuEditorState { Fluid3D = settings }, GpuParticleEditorService.Json))]
         };
-        var graph = WithField(WithField(WithField(new GraphSnapshot([crowd, smoke], []), crowdField), core), pull);
+        var graph = WithField(WithField(WithField(new GraphSnapshot([crowd, LocalFieldTestGraphs.Container(smoke)], []), crowdField), core), pull);
         var container = GraphLayers.Find(graph, GraphLayer.Field)!;
         graph = graph with
         {

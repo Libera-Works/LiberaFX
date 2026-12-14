@@ -100,41 +100,49 @@ public sealed partial class GraphWorkspaceViewModel
             ? scope.VisibleFields().Where(item => item.Field.Node.Id != particleId).ToArray() : [];
     }
 
-    // Adds a Fluid 2D / Fluid 3D to a scope's graph as one undoable edit, then returns to the Local Field screen (or stays in graph).
+    // Adds a Fluid 2D / Fluid 3D to a scope's Local Field graph (#183; the graph is added first when the scope has
+    // none), then returns to the Local Field screen or stays in the Local Field graph.
     public GraphNodeViewModel? AddLocalFieldFluid(IReadOnlyList<Guid> scopePath, bool volume, bool enterLocalFieldGraph = false)
     {
         if (!ReferenceEquals(_document, this)) return _document.AddLocalFieldFluid(scopePath, volume, enterLocalFieldGraph);
         if (IsReadOnly) return null;
-        if (scopePath.Count > 0) NavigateToNode(scopePath, Guid.Empty, frameSelection: false);
-        else if (_graphPath.Count > 0) NavigateToGraph(0);
-        var x = Nodes.Count == 0 ? 80 : Nodes.Max(node => node.X) + 260;
-        var y = Nodes.Count == 0 ? 80 : Nodes.Min(node => node.Y);
-        var node = volume ? LiberaFx.Services.Gpu.GpuParticleEditorService.CreateFluid3D(this, x, y)
-            : LiberaFx.Services.Gpu.GpuParticleEditorService.CreateFluid(this, x, y);
-        if (enterLocalFieldGraph) EnterLocalFieldGraph(scopePath);
-        else ShowLocalFieldOverview();
+        GraphNodeViewModel? node = null;
+        // One undoable step, also when the scope's Local Field graph is added for it.
+        _history.RunCompound(volume ? "Add Fluid 3D" : "Add Fluid 2D", () =>
+        {
+            if (!EnterLocalFieldGraph(scopePath)) return;
+            var (x, y) = NextLocalFieldSlot();
+            node = volume ? LiberaFx.Services.Gpu.GpuParticleEditorService.CreateFluid3D(this, x, y)
+                : LiberaFx.Services.Gpu.GpuParticleEditorService.CreateFluid(this, x, y);
+        });
+        if (!enterLocalFieldGraph) ShowLocalFieldOverview();
         return node;
     }
 
-    // Adds a Flow Map Field (a Local Field from a texture) to a scope's graph and selects it for the Inspector (or stays in graph).
-    public GraphNodeViewModel? AddLocalFieldFlowMap(IReadOnlyList<Guid> scopePath, bool enterLocalFieldGraph = false)
+    // Adds a Flow Map Field (a Local Field from a texture) to a scope's Local Field graph and selects it for the Inspector.
+    public GraphNodeViewModel? AddLocalFieldFlowMap(IReadOnlyList<Guid> scopePath)
     {
-        if (!ReferenceEquals(_document, this)) return _document.AddLocalFieldFlowMap(scopePath, enterLocalFieldGraph);
+        if (!ReferenceEquals(_document, this)) return _document.AddLocalFieldFlowMap(scopePath);
         if (IsReadOnly) return null;
-        EnterScopeGraph(scopePath);
-        var x = Nodes.Count == 0 ? 80 : Nodes.Max(node => node.X) + 260;
-        var y = Nodes.Count == 0 ? 80 : Nodes.Min(node => node.Y);
-        var node = CreateNode(FlowMapFieldSchema.Kind, x, y);
-        if (enterLocalFieldGraph) EnterLocalFieldGraph(scopePath);
-        SelectNode(node);
+        GraphNodeViewModel? node = null;
+        _history.RunCompound("Add Flow Map Field", () =>
+        {
+            if (!EnterLocalFieldGraph(scopePath)) return;
+            var (x, y) = NextLocalFieldSlot();
+            node = CreateNode(FlowMapFieldSchema.Kind, x, y);
+        });
+        if (node is not null) SelectNode(node);
         return node;
     }
 
-    // Shows a Local Field provider that has no Flow of its own (Flow Map Field): its scope graph, node selected.
-    public void OpenLocalFieldNode(IReadOnlyList<Guid> scopePath, Guid nodeId)
+    private (double X, double Y) NextLocalFieldSlot() =>
+        (Nodes.Count == 0 ? 80 : Nodes.Max(node => node.X) + 260, Nodes.Count == 0 ? 80 : Nodes.Min(node => node.Y));
+
+    // Shows a Local Field provider without a Flow of its own (Flow Map Field): its Local Field graph, node selected.
+    public void OpenLocalFieldNode(IReadOnlyList<Guid> containerPath, Guid nodeId)
     {
-        if (!ReferenceEquals(_document, this)) { _document.OpenLocalFieldNode(scopePath, nodeId); return; }
-        EnterScopeGraph(scopePath);
+        if (!ReferenceEquals(_document, this)) { _document.OpenLocalFieldNode(containerPath, nodeId); return; }
+        EnterScopeGraph(containerPath);
         SelectNode(Nodes.FirstOrDefault(node => node.Id == nodeId));
     }
 
@@ -143,7 +151,7 @@ public sealed partial class GraphWorkspaceViewModel
     public int WorldTopologyCount => TopologyNames().Count;
     public int PointSetCount => PointSetNames().Count;
     public int EffectNodeCount => _document._rootSnapshot.Nodes.Count(node => !GraphLayers.IsLayer(node.Kind));
-    // Local Field providers today: the Fluid 2D / Fluid 3D nodes anywhere in the Effect Graph.
+    // Local Field entries: Field kinds, fluids and Flow Map Fields of every scope's Local Field graph.
     public int LocalFieldProviderCount => CountFluids(_document._rootSnapshot);
 
     private static int CountFluids(GraphSnapshot graph) => graph.Nodes.Where(node => !GraphLayers.IsLayer(node.Kind))
@@ -480,19 +488,6 @@ public sealed partial class GraphWorkspaceViewModel
         var after = MapNode(before, nodeId, item => item with { Parameters = parameters });
         if (GraphSnapshot.ContentEquals(before, after)) return;
         ExecuteEdit(new ReplaceGraphSnapshotCommand(_document, before, after, $"Edit {node.Name}: tags"));
-    }
-
-    // Renames a node inside any scope graph without leaving the active view (used for Local Field scope cards).
-    public void RenameScopeNode(Guid nodeId, string name)
-    {
-        if (!ReferenceEquals(_document, this)) { _document.RenameScopeNode(nodeId, name); return; }
-        if (IsReadOnly) return;
-        var trimmed = name.Trim();
-        if (string.IsNullOrEmpty(trimmed)) return;
-        var before = _document.CreateSnapshot();
-        var after = MapNode(before, nodeId, item => item with { Name = trimmed });
-        if (GraphSnapshot.ContentEquals(before, after)) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(_document, before, after, $"Rename {trimmed}"));
     }
 
     private static GraphSnapshot MapNode(GraphSnapshot scope, Guid id, Func<GraphNodeSnapshot, GraphNodeSnapshot> map) => scope with

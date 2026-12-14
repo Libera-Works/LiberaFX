@@ -2,7 +2,8 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Models.Graph;
 
-/// <summary>A field provider (Fluid 2D / Fluid 3D / Flow Map Field) and the graph path of the graph that holds it.</summary>
+/// <summary>A field provider (Fluid 2D / Fluid 3D / Flow Map Field) and the graph path of the graph that holds it:
+/// its scope's Local Field graph (the scope path, then the Local Field container).</summary>
 public sealed record LocalFieldEntry(GraphNodeSnapshot Node, IReadOnlyList<Guid> ParentPath);
 
 /// <summary>
@@ -27,6 +28,7 @@ public sealed class LocalFieldScope
     public LocalFieldScope? Parent { get; }
     public int Depth { get; }
     public bool IsRoot => Parent is null;
+    /// <summary>The Fluid 2D / Fluid 3D / Flow Map Field nodes of the scope's Local Field graph (#183).</summary>
     public List<LocalFieldEntry> Fields { get; } = [];
     /// <summary>The scope's Local Field graph container (#120), or null when the scope has none.</summary>
     public GraphNodeSnapshot? Container { get; internal set; }
@@ -62,6 +64,11 @@ public sealed class LocalFieldScope
 
 public static class LocalFieldScopes
 {
+    /// <summary>Whether a node kind is a Local Field provider (Fluid 2D, Fluid 3D, Flow Map Field). Providers live in a
+    /// scope's Local Field graph next to the Field kinds (#183); Services.Compilation.LocalFieldLowering moves them into the scope
+    /// graph when the effect compiles.</summary>
+    public static bool IsProvider(GraphNodeKind kind) => GpuParticleEditorService.IsFluid(kind) || FlowMapFieldSchema.Is(kind);
+
     /// <summary>The field outputs a Local Field provider publishes.</summary>
     public static IReadOnlyList<LiberaGpu.Core.Fields.FieldProviderOutput> Outputs(GraphNodeKind kind) =>
         FlowMapFieldSchema.Is(kind) ? LiberaGpu.Core.Fields.FieldProviders.FlowMap
@@ -107,15 +114,16 @@ public static class LocalFieldScopes
             if (node.Kind == GraphLayers.LocalFieldKind)
             {
                 // Only directly in the scope graph (GraphLayers.Validate); the first one wins in a broken document.
-                if (scope.GraphPath.SequenceEqual(path)) scope.Container ??= node;
+                if (scope.GraphPath.SequenceEqual(path) && scope.Container is null)
+                {
+                    scope.Container = node;
+                    IReadOnlyList<Guid> containerPath = [.. path, node.Id];
+                    foreach (var provider in node.ChildGraph?.Nodes.Where(item => IsProvider(item.Kind)) ?? [])
+                        scope.Fields.Add(new(provider, containerPath));
+                }
                 continue;
             }
             if (GraphLayers.IsLayer(node.Kind) || GraphLayers.IsHidden(node.Kind)) continue;
-            if (GpuParticleEditorService.IsFluid(node.Kind) || FlowMapFieldSchema.Is(node.Kind))
-            {
-                scope.Fields.Add(new(node, path));
-                continue;
-            }
             if (node.ChildGraph is not { } child || GpuParticleEditorService.IsGpu(node.Kind) || CpuParticleSchema.HasChild(node.Kind))
                 continue;
             if (node.Kind == GraphNodeKind.SpawnableGroup)

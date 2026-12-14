@@ -96,11 +96,12 @@ internal static partial class WorldFieldTests
                     GpuParticleEditorService.Json)),
                 Parameter(WorldFieldTable.WriteParameter, "bool", true)], ["Libera.Smoke"])
         };
-        return OwnerPlaced(graph with { Nodes = [.. graph.Nodes, ink with { Name = "Ink" }, smoke], AutoDestroyWhenIdle = false });
+        return OwnerPlaced(LiberaFx.Services.Samples.SampleOwnerWiring.MoveProviders(
+            graph with { Nodes = [.. graph.Nodes, ink with { Name = "Ink" }, smoke], AutoDestroyWhenIdle = false }));
     }
 
     private static void Fluid(GraphSnapshot graph, string kind, out GraphNodeSnapshot node) =>
-        node = graph.Nodes.Single(item => item.Kind.Value == kind);
+        node = LocalFieldTestGraphs.LocalGraph(graph)!.Nodes.Single(item => item.Kind.Value == kind);
 
     private static GraphSnapshot TaggedFluid2D()
     {
@@ -111,7 +112,7 @@ internal static partial class WorldFieldTests
                     new GpuEditorState { Fluid2D = new Fluid2DSettings() }, GpuParticleEditorService.Json)),
                 Parameter(WorldFieldTable.WriteParameter, "bool", true)], ["Libera.Ink"])
         };
-        return GraphLayers.Ensure(new GraphSnapshot([fluid], []), GraphLayer.Field, out _);
+        return GraphLayers.Ensure(new GraphSnapshot([LocalFieldTestGraphs.Container(fluid)], []), GraphLayer.Field, out _);
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetFluidSource(ulong host, uint source,

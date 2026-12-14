@@ -297,7 +297,7 @@ public partial class GpuWorkspaceView
         var text = LocalizationService.Shared;
         BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.DrawConsumers"), FontWeight = FontWeight.SemiBold });
         BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.DrawConsumersHint"), TextWrapping = TextWrapping.Wrap });
-        var targets = GpuProgramDeliveryService.DrawTextureTargets(vm.Graph.CreateCurrentSnapshot());
+        var targets = GpuProgramDeliveryService.DrawTextureTargets(vm.Graph.CreateFluidScopeSnapshot());
         if (targets.Count != 0)
         {
             var target = new ComboBox { ItemsSource = targets.Select(item => item.NodeName + " · " +

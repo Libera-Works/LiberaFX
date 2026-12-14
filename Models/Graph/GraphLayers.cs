@@ -297,6 +297,9 @@ public static class GraphLayers
                 if (layer != GraphLayer.Effect) throw new InvalidDataException("A Local Field graph belongs directly in the Effect Graph root or in a Spawnable Group.");
                 return;
             }
+            // #183: a fluid or Flow Map Field is authored in a Local Field graph; compilation moves it into its scope graph
+            // (LocalFieldLowering). Where it may be authored is the node places' job (NodeAvailability).
+            if (layer == GraphLayer.Effect && LocalFieldScopes.IsProvider(node.Kind)) return;
             if (GraphNodeDefinition.Find(node.Kind) is { } definition && !Allows(definition, layer))
                 throw new InvalidDataException($"'{definition.Name}' cannot be placed in the {Name(layer)} graph.");
         }
@@ -312,8 +315,8 @@ public static class GraphLayers
             GraphLayer.Field => $"'{definition.Name}' belongs in the Effect Graph. The World Field graph holds fields and their sources.",
             GraphLayer.Topology => $"'{definition.Name}' belongs in the Effect Graph. The World Topology graph holds point sources and connection rules.",
             GraphLayer.Attribute => $"'{definition.Name}' belongs in the Effect Graph. The Attribute Graph holds Point Sets and their sources.",
-            GraphLayer.LocalField => $"'{definition.Name}' cannot be placed in a Local Field graph. It holds Primitive, Procedural, Composite, SDF and Derived Fields.",
-            _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : definition.Layers.Contains("topology") ? "World Topology" : "Attribute")} graph."
+            GraphLayer.LocalField => $"'{definition.Name}' cannot be placed in a Local Field graph. It holds Primitive, Procedural, Composite, SDF, Derived and Particle Fields, fluids, Flow Map Fields and Owner Matrix.",
+            _ => $"'{definition.Name}' belongs in the {(definition.Layers.Contains("field") ? "World Field" : definition.Layers.Contains("topology") ? "World Topology" : definition.Layers.Contains("localField") ? "Local Field" : "Attribute")} graph."
         };
     }
 }

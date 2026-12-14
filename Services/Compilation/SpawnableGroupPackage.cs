@@ -137,6 +137,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         if (HasLegacyBurst(graph) || MissingEmission(graph)) graph = ParticleEmission.Migrate(graph);
         // #121: every node is usable where it sits (node places); the error names the node.
         NodeAvailability.RequireUsable(graph);
+        // #183: fluids and Flow Maps are stored in their scope's Local Field graph; they run as the scope's GPU work.
+        graph = LocalFieldLowering.HoistProviders(graph);
         // #112: Post Process Screen nodes only at the top of the Effect Graph.
         PostProcessLowering.Validate(GraphLayers.StripLayers(graph));
         // #128: Camera Anchor becomes matrix math; each particle's On Camera Cut becomes Update / Emission nodes.

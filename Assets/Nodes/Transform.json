@@ -4,6 +4,7 @@
   "namespace": "LiberaFx", "kind": "Transform", "name": "Transform",
   "displayNameKey": "Matrix.Node.Transform", "group": "Matrices", "groupNameKey": "Matrix.Group",
   "portType": "Matrix", "portCategory": "Parameter",
+  "places": { "default": "usable", "localField": "usable" },
   "inputPorts": [
     { "id": "position", "name": "Position", "portType": "FloatX3" },
     { "id": "rotation", "name": "Rotation", "portType": "FloatX3" },

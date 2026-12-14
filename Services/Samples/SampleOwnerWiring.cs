@@ -9,6 +9,8 @@ namespace LiberaFx.Services.Samples;
 /// Each scope that holds an unplaced system gets one Owner Matrix: particle systems emit from it in world
 /// space (Emitter Matrix), so World Fields and topologies see world positions; fluids and Direct Draws,
 /// which have no emitter, are placed by it (Draw Matrix). Pins that are already wired are left alone.
+/// Fluids and Flow Map Fields are authored in a scope graph for brevity and moved into that scope's Local Field graph
+/// first (#183); the Local Field graph gets its own Owner Matrix for them.
 /// </summary>
 public static class SampleOwnerWiring
 {
@@ -18,12 +20,34 @@ public static class SampleOwnerWiring
         ["Fluid2D"] = "drawMatrix", ["Fluid3D"] = "drawMatrix", [DirectDrawSchema.KindName] = "drawMatrix"
     };
 
-    public static GraphSnapshot Wire(GraphSnapshot graph, string sample) => Scope(graph, sample);
+    public static GraphSnapshot Wire(GraphSnapshot graph, string sample) => Scope(MoveProviders(graph), sample);
+
+    /// <summary>Moves the Fluid 2D / Fluid 3D / Flow Map Field nodes of each scope graph (the root, Spawnable Groups and the
+    /// Graph Groups in them) into the scope's Local Field graph, adding it when needed.</summary>
+    public static GraphSnapshot MoveProviders(GraphSnapshot graph) => MoveProviders(graph, scope: true);
+
+    private static GraphSnapshot MoveProviders(GraphSnapshot graph, bool scope)
+    {
+        var nodes = graph.Nodes.Select(node => node.ChildGraph is { } child &&
+                (node.Kind == GraphNodeKind.SpawnableGroup || node.Kind == GraphNodeKind.GraphGroup)
+            ? node with { ChildGraph = MoveProviders(child, node.Kind == GraphNodeKind.SpawnableGroup) } : node).ToList();
+        var moved = nodes.Where(node => LocalFieldScopes.IsProvider(node.Kind)).ToArray();
+        if (moved.Length == 0) return graph with { Nodes = nodes.ToArray() };
+        if (!scope) throw new InvalidOperationException("Sample fluids belong directly in the effect root or a Spawnable Group.");
+        var ids = moved.Select(node => node.Id).ToHashSet();
+        if (graph.Connections.Any(edge => ids.Contains(edge.SourceNodeId) || ids.Contains(edge.TargetNodeId)))
+            throw new InvalidOperationException("Wire sample fluids after they are moved into the Local Field graph.");
+        var rest = graph with { Nodes = nodes.Where(node => !ids.Contains(node.Id)).ToArray() };
+        rest = GraphLayers.EnsureLocalField(rest, out var container);
+        var local = container.ChildGraph ?? new GraphSnapshot([], []);
+        var filled = container with { ChildGraph = local with { Nodes = [.. local.Nodes, .. moved] } };
+        return rest with { Nodes = rest.Nodes.Select(node => node.Id == container.Id ? filled : node).ToArray() };
+    }
 
     private static GraphSnapshot Scope(GraphSnapshot graph, string scope)
     {
         var nodes = graph.Nodes.Select(node => node.ChildGraph is { } child &&
-                (node.Kind == GraphNodeKind.SpawnableGroup || node.Kind == GraphNodeKind.GraphGroup)
+                (node.Kind == GraphNodeKind.SpawnableGroup || node.Kind == GraphNodeKind.GraphGroup || node.Kind == GraphLayers.LocalFieldKind)
             ? node with { ChildGraph = Scope(child, scope + "/" + node.Id.ToString("N")) } : node).ToList();
         var edges = graph.Connections.ToList();
         var targets = nodes.Where(node => Pins.TryGetValue(node.Kind.Value, out var pin) &&

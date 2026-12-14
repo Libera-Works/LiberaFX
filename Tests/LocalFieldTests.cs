@@ -13,6 +13,7 @@ namespace LiberaFx.Tests;
 
 // Local Field (ui-root-cards §3): scopes = root + Spawnable Groups; a scope reads its own and
 // its ancestors' fluids, never a sibling's; packages name the ancestor fluids a scope reads.
+// #183: fluids and Flow Map Fields are stored in their scope's Local Field graph (LocalFieldTestGraphs.Container).
 internal static class LocalFieldTests
 {
     public static void Run()
@@ -24,14 +25,14 @@ internal static class LocalFieldTests
         var consumer = Consumer(factory, (rootFluid.Id, "rootVelocity"), (aFluid.Id, "aVelocity"));
 
         var groupB = Spawnable("B", new GraphSnapshot([consumer], []));
-        var groupA = Spawnable("A", new GraphSnapshot([aFluid, groupB], []));
-        var groupC = Spawnable("C", new GraphSnapshot([cFluid], []));
+        var groupA = Spawnable("A", new GraphSnapshot([LocalFieldTestGraphs.Container(aFluid), groupB], []));
+        var groupC = Spawnable("C", new GraphSnapshot([LocalFieldTestGraphs.Container(cFluid)], []));
         var spawn = Node(GraphNodeKind.InputSignal, null) with
         {
             Parameters = [new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement("spawn"))]
         };
         var spawnC = spawn with { Id = Guid.NewGuid(), Parameters = [new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement("spawnC"))] };
-        var document = new GraphSnapshot([spawn, spawnC, rootFluid, groupA, groupC],
+        var document = new GraphSnapshot([spawn, spawnC, LocalFieldTestGraphs.Container(rootFluid), groupA, groupC],
             [new(spawn.Id, groupA.Id, "spawn", "then"), new(spawnC.Id, groupC.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false };
 
         var tree = LocalFieldScopes.Build(document, "Root");
@@ -64,7 +65,7 @@ internal static class LocalFieldTests
         var wrong = document with
         {
             Nodes = document.Nodes.Select(node => node.Id == groupA.Id
-                ? node with { ChildGraph = new GraphSnapshot([aFluid, groupB with { ChildGraph = new GraphSnapshot([sibling], []) }], []) }
+                ? node with { ChildGraph = new GraphSnapshot([LocalFieldTestGraphs.Container(aFluid), groupB with { ChildGraph = new GraphSnapshot([sibling], []) }], []) }
                 : node).ToArray()
         };
         Require(Throws(() => SpawnableGroupPackage.Compile(wrong)), "B cannot read the fluid of its parent's sibling C.");
@@ -74,9 +75,10 @@ internal static class LocalFieldTests
         };
         Require(Throws(() => SpawnableGroupPackage.Compile(parentReadsChild)), "The root cannot read a child scope's fluid.");
 
+        VerifyStorage(document, rootFluid, consumer.Id);
         VerifyScreen(document, consumer.Id, groupC.Id);
         VerifyFlowMap(factory, spawn);
-        Console.WriteLine("Local Field: scopes, ancestor visibility, ancestor producers in packages, sibling/child rejection, Flow Map Field lowering and the Local Field screen passed.");
+        Console.WriteLine("Local Field: scopes, ancestor visibility, ancestor producers in packages, sibling/child rejection, storage in the Local Field graph (save/load, undo/redo, compile), Flow Map Field lowering and the Local Field screen passed.");
     }
 
     // Engine fixture: root fluid; OnStart spawns A (its own fluid), whose OnStart spawns B; B's
@@ -101,15 +103,88 @@ internal static class LocalFieldTests
         var onStart = GraphNodeDefinition.Core.Single(item => item.TypeName == "OnStart").Kind;
         var startB = Node(onStart, null);
         var groupB = Spawnable("B", new GraphSnapshot([consumer], []) { AutoDestroyWhenIdle = false });
-        var groupA = Spawnable("A", new GraphSnapshot([aFluid, startB, groupB], [new(startB.Id, groupB.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false });
+        var groupA = Spawnable("A", new GraphSnapshot([LocalFieldTestGraphs.Container(aFluid), startB, groupB], [new(startB.Id, groupB.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false });
         var startA = Node(onStart, null);
-        var document = new GraphSnapshot([startA, rootFluid, groupA], [new(startA.Id, groupA.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false };
+        var document = new GraphSnapshot([startA, LocalFieldTestGraphs.Container(rootFluid), groupA], [new(startA.Id, groupA.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false };
         var package = SpawnableGroupPackage.Compile(document);
         using (var payload = JsonDocument.Parse(package.Templates.Single(item => item.ContainerId == groupB.Id).GpuPrograms))
             Require(payload.RootElement.GetProperty("ancestorProducers").GetArrayLength() == 2, "The nested fixture names both ancestor fluids.");
         File.WriteAllBytes(Path.Combine(directory, "local-field-nested.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         // B's GPU programs payload: engine tests bind its consumer by node id and renderer material.
         File.WriteAllBytes(Path.Combine(directory, "local-field-nested.json"), package.Templates.Single(item => item.ContainerId == groupB.Id).GpuPrograms);
+    }
+
+    // #183: a fluid is stored in its scope's Local Field graph. Saving and loading keeps it there, the compiler runs it as the
+    // scope's GPU work, a fluid left in the Effect Graph is refused (no old-format reader), and an Owner Matrix in the Local
+    // Field graph places it.
+    private static void VerifyStorage(GraphSnapshot document, GraphNodeSnapshot rootFluid, Guid consumerId)
+    {
+        var history = new UndoRedoManager();
+        var graph = new GraphWorkspaceViewModel(history);
+        graph.InitializeFromSnapshot(document);
+        using var stream = new MemoryStream();
+        new LiberaFx.Services.Project.ProjectFileService().SaveAsync(stream, graph).GetAwaiter().GetResult();
+        stream.Position = 0;
+        var loaded = LiberaFx.Services.Project.ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
+        Require(LocalFieldTestGraphs.LocalGraph(loaded)?.Nodes.Any(node => node.Id == rootFluid.Id) == true &&
+            loaded.Nodes.All(node => node.Id != rootFluid.Id),
+            "A saved and loaded document keeps the root fluid in the root's Local Field graph.");
+        var package = SpawnableGroupPackage.Compile(loaded);
+        Require(package.RootGpuContainers.Any(node => node.Id == rootFluid.Id),
+            "The compiler runs a Local Field graph's fluid as GPU work of its scope.");
+
+        var old = document with { Nodes = [.. document.Nodes.Where(node => node.Kind != GraphLayers.LocalFieldKind), rootFluid] };
+        Require(ThrowsWith(() => SpawnableGroupPackage.Compile(old), "Fluid 2D"),
+            "A fluid left directly in the Effect Graph is refused and named (no old-format reader).");
+        graph.EnterScopeGraph([]);
+        Require(!graph.CanCreateNode(GpuParticleEditorService.FluidKind, out _) && !graph.CanCreateNode(FlowMapFieldSchema.Kind, out _),
+            "Add Node in the Effect Graph does not offer a fluid or a Flow Map Field.");
+        graph.EnterLocalFieldGraph([]);
+        Require(graph.CanCreateNode(GpuParticleEditorService.Fluid3DKind, out _) && graph.CanCreateNode(FlowMapFieldSchema.Kind, out _) &&
+            graph.CanCreateNode(new GraphNodeKind(OwnerMatrixLowering.KindName), out _) && !graph.CanCreateNode(GpuParticleEditorService.Kind, out _),
+            "The Local Field graph offers fluids, Flow Map Fields and Owner Matrix, not GPU particles.");
+        graph.EnterScopeGraph([]);
+
+        var owner = Node(new GraphNodeKind(OwnerMatrixLowering.KindName), null);
+        var placed = document with
+        {
+            Nodes = document.Nodes.Select(node => node.Kind == GraphLayers.LocalFieldKind
+                ? LocalFieldTestGraphs.Container([rootFluid, owner], [new(owner.Id, rootFluid.Id, "drawMatrix", "value")]) with { Id = node.Id }
+                : node).ToArray()
+        };
+        Require(SpawnableGroupPackage.Compile(placed).RootGpuContainers.Any(node => node.Id == rootFluid.Id),
+            "An Owner Matrix in the Local Field graph places the fluid and compiles.");
+        var crossing = placed with
+        {
+            Nodes = placed.Nodes.Select(node => node.Kind == GraphLayers.LocalFieldKind
+                ? node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, Primitive("Push")],
+                    Connections = [.. node.ChildGraph.Connections] } }
+                : node).ToArray()
+        };
+        Require(SpawnableGroupPackage.Compile(crossing).RootGpuContainers.Any(node => node.Id == rootFluid.Id),
+            "A fluid and a Primitive Field share one Local Field graph.");
+
+        // Undo / redo of adding a fluid to the root's Local Field graph.
+        var before = graph.CreateSnapshot();
+        var added = graph.AddLocalFieldFluid([], volume: false, enterLocalFieldGraph: true);
+        Require(added is not null && graph.IsLocalFieldLayer && LocalFieldTestGraphs.LocalGraph(graph.Document.CreateSnapshot())!.Nodes.Any(node => node.Id == added.Id),
+            "+ Fluid 2D in the Local Field graph adds the fluid there.");
+        var after = graph.Document.CreateSnapshot();
+        Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.Document.CreateSnapshot()), "Undo removes the added fluid.");
+        Require(history.Redo() && GraphSnapshot.ContentEquals(after, graph.Document.CreateSnapshot()), "Redo adds it back.");
+        Require(graph.VisibleLocalFields(consumerId).Count == 3, "The consumer sees the added root fluid next to the root and A fluids.");
+    }
+
+    private static GraphNodeSnapshot Primitive(string name) => Node(new GraphNodeKind("WorldFieldPublishAttractor"), null) with
+    {
+        Name = name,
+        Parameters = [new NodeParameterSnapshot("fieldName", "string", JsonSerializer.SerializeToElement(name))]
+    };
+
+    private static bool ThrowsWith(Action action, string text)
+    {
+        try { action(); return false; }
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException) { return ex.Message.Contains(text, StringComparison.Ordinal); }
     }
 
     private static void VerifyScreen(GraphSnapshot document, Guid consumerId, Guid groupC)
@@ -133,8 +208,9 @@ internal static class LocalFieldTests
             graph.AddLocalFieldFluid([groupC], volume: true);
             Pump(window);
             var c = LocalFieldScopes.Build(graph.CreateSnapshot(), "Root").Children.Single(scope => scope.GroupId == groupC);
-            Require(graph.IsLocalFieldOverview && c.Fields.Count == 2 && c.Fields.Any(field => GpuParticleEditorService.IsFluid3D(field.Node.Kind)),
-                "+ Fluid 3D adds a fluid to C and returns to the Local Field screen.");
+            Require(graph.IsLocalFieldOverview && c.Fields.Count == 2 && c.Fields.Any(field => GpuParticleEditorService.IsFluid3D(field.Node.Kind)) &&
+                c.Fields.All(field => field.ParentPath.SequenceEqual([groupC, c.Container!.Id])),
+                "+ Fluid 3D adds a fluid to C's Local Field graph and returns to the Local Field screen.");
             Require(history.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "Undo removes the added fluid.");
             graph.ShowRootOverview();
             Require(graph.IsRootOverview && !graph.IsLocalFieldOverview, "The document crumb returns to the overview cards.");
@@ -162,7 +238,7 @@ internal static class LocalFieldTests
         var consumer = Consumer(factory, LiberaGpu.Core.Fields.FieldProviders.FlowMap[0], (flow.Id, "wind"));
         var groupId = Guid.NewGuid();
         GraphSnapshot Document(GraphNodeSnapshot map, GraphNodeSnapshot reader) =>
-            new GraphSnapshot([spawn, map, Spawnable("A", new GraphSnapshot([reader], [])) with { Id = groupId }],
+            new GraphSnapshot([spawn, LocalFieldTestGraphs.Container(map), Spawnable("A", new GraphSnapshot([reader], [])) with { Id = groupId }],
                 [new(spawn.Id, groupId, "spawn", "then")]) { AutoDestroyWhenIdle = false };
         var document = Document(flow, consumer);
 
@@ -190,13 +266,13 @@ internal static class LocalFieldTests
             Require(!payload.RootElement.TryGetProperty("ancestorProducers", out _), "A lowered flow map needs no runtime ancestor lookup.");
         Require(Throws(() => SpawnableGroupPackage.Compile(Document(FlowMap(""), consumer))), "A Flow Map Field without a texture is an error.");
         var rootReadsChild = new GraphSnapshot([spawn, Consumer(factory, LiberaGpu.Core.Fields.FieldProviders.FlowMap[0], (flow.Id, "wind")),
-            Spawnable("A", new GraphSnapshot([flow], []))], []) { AutoDestroyWhenIdle = false };
+            Spawnable("A", new GraphSnapshot([LocalFieldTestGraphs.Container(flow)], []))], []) { AutoDestroyWhenIdle = false };
         Require(Throws(() => SpawnableGroupPackage.Compile(rootReadsChild)), "The root cannot read a child scope's Flow Map Field.");
 
         var history = new UndoRedoManager();
         var graph = new GraphWorkspaceViewModel(history);
         graph.InitializeFromSnapshot(document);
-        var groupPath = new[] { document.Nodes[2].Id };
+        var groupPath = new[] { groupId };
         var added = graph.AddLocalFieldFlowMap(groupPath);
         Require(added is not null && graph.LocalFieldScopeTree().Children.Single().Fields.Any(field => field.Node.Id == added.Id),
             "+ Flow Map adds a Flow Map Field to that scope.");
@@ -204,7 +280,7 @@ internal static class LocalFieldTests
         Require(graph.LocalFieldScopeTree().Children.Single().Fields.Count == 0, "Adding a Flow Map Field is one undoable step.");
     }
 
-    private static GraphNodeSnapshot Snapshot(GraphWorkspaceViewModel graph, Guid id) => graph.CreateSnapshot().Nodes.Single(node => node.Id == id);
+    private static GraphNodeSnapshot Snapshot(GraphWorkspaceViewModel graph, Guid id) => LocalFieldTestGraphs.Find(graph, id);
 
     private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, params (Guid Producer, string Name)[] fields) =>
         Consumer(graph, LiberaGpu.Core.Fields.FieldProviders.Fluid2D[0], fields);
@@ -212,6 +288,7 @@ internal static class LocalFieldTests
     private static GraphNodeSnapshot Consumer(GraphWorkspaceViewModel graph, LiberaGpu.Core.Fields.FieldProviderOutput output,
         params (Guid Producer, string Name)[] fields)
     {
+        graph.EnterScopeGraph([]);
         var consumer = GpuParticleEditorService.Create(graph, 420, 80);
         var edits = new List<GpuEdit> { new() { Action = "capacity", Capacity = 1 } };
         foreach (var (producer, name) in fields)

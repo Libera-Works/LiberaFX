@@ -210,12 +210,13 @@ internal static class Fluid2DAuthoringTests
                 var lifetime = scope.CreateNode(new("LifeTime"));
                 scope.SetParameter(lifetime, "seconds", JsonSerializer.SerializeToElement(2d));
             }
-            var fluid = GpuParticleEditorService.CreateFluid(scope);
-            scope.RenameNode(fluid, "2D Smoke");
+            // #183: the fluid lives in the scope's Local Field graph; fluid edits go through that graph's workspace.
+            var (fluidGraph, fluid) = LocalFieldTestGraphs.AddFluid(scope);
+            fluidGraph.RenameNode(fluid, "2D Smoke");
             // Engine render smokes frame a 100-unit plane (1 m domain x 100): the default metre scale
             // would draw it a few pixels wide in Godot and Unity, whose units are metres.
-            GpuParticleEditorService.Apply(scope, fluid.Id, [new() { Action = "fluid-renderer", SizeScale = 100 }], requireValid: true);
-            GpuParticleEditorService.Apply(scope, fluid.Id, [new()
+            GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new() { Action = "fluid-renderer", SizeScale = 100 }], requireValid: true);
+            GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
             {
                 Action = "fluid-settings",
                 Fluid2D = new()
@@ -229,7 +230,7 @@ internal static class Fluid2DAuthoringTests
             var isShallowWater = mode.StartsWith("shallow-water", StringComparison.Ordinal);
             if (isFreeSurface || isShallowWater)
             {
-                GpuParticleEditorService.Apply(scope, fluid.Id, [new()
+                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-settings", Fluid2D = GpuParticleEditorService.ReadState(fluid).Fluid2D! with
                     {
@@ -249,7 +250,7 @@ internal static class Fluid2DAuthoringTests
             }
             if (mode is "combustion" or "cold-fuel" or "combustion-oracle")
             {
-                GpuParticleEditorService.Apply(scope, fluid.Id, [new()
+                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-settings", Fluid2D = GpuParticleEditorService.ReadState(fluid).Fluid2D! with
                     {
@@ -266,7 +267,7 @@ internal static class Fluid2DAuthoringTests
             {
                 var kind = mode == "force-acceleration" ? Fluid2DForceKind.Acceleration
                     : mode == "force-noise" ? Fluid2DForceKind.Noise : Fluid2DForceKind.CurlNoise;
-                GpuParticleEditorService.Apply(scope, fluid.Id, [new()
+                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-force-add", FluidForce = new()
                     {
@@ -283,7 +284,7 @@ internal static class Fluid2DAuthoringTests
                 var noise = Guid.Parse("c125c6b8-4428-4f2d-9d4f-38a6cf5bdc40");
                 var density = Guid.Parse("57b99dd1-366d-45b6-b410-f818f93f45dd");
                 var multiply = Guid.Parse("cd74abed-63d7-457e-a92d-aa5d30b31d7e");
-                GpuParticleEditorService.Apply(scope, fluid.Id, [new()
+                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-settings", Fluid2D = GpuParticleEditorService.ReadState(fluid).Fluid2D! with
                     {
@@ -306,7 +307,7 @@ internal static class Fluid2DAuthoringTests
                     "[{\"position\":[-50,0,0],\"width\":100,\"color\":[1,1,1,1]},{\"position\":[50,0,0],\"width\":100,\"color\":[1,1,1,1]}]"));
                 Require(scope.TryConnectNodes(points, direct, out var error, targetPortId: RibbonRendererSchema.PointsPin(card)),
                     error ?? "Cannot connect the generated Ribbon point source.");
-                GpuParticleEditorService.Apply(scope, fluid.Id, [new()
+                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-consumer-bind", GeneratedConsumer = new(card, "assetPath", "ColorOutput")
                 }], requireValid: true);
@@ -316,7 +317,7 @@ internal static class Fluid2DAuthoringTests
             if (mode.StartsWith("generated-material", StringComparison.Ordinal))
             {
                 generatedMaterial = CreateGeneratedMaterialDraw();
-                GpuParticleEditorService.Apply(scope, fluid.Id, [new()
+                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-consumer-bind", GeneratedConsumer = new(generatedMaterial.Material.Id, generatedMaterial.ParameterId,
                         mode.EndsWith("-fields", StringComparison.Ordinal) ? "FieldOutput" : mode.EndsWith("-dye", StringComparison.Ordinal) ? "DyeOutput" : "ColorOutput")
@@ -334,12 +335,13 @@ internal static class Fluid2DAuthoringTests
             if (mode == "generated-output") CreateGeneratedConsumer(scope, fluid.Id);
             if (mode is "draw-matrix" or "owner-matrix")
             {
-                var matrix = scope.CreateNode(new(mode == "draw-matrix" ? "Transform" : "OwnerMatrix"));
+                // The matrix that places the fluid sits next to it in the Local Field graph.
+                var matrix = fluidGraph.CreateNode(new(mode == "draw-matrix" ? "Transform" : "OwnerMatrix"));
                 if (mode == "draw-matrix")
                 {
-                    scope.SetParameter(matrix, "position", JsonSerializer.SerializeToElement(new[] { 25d, 0, 0 }));
+                    fluidGraph.SetParameter(matrix, "position", JsonSerializer.SerializeToElement(new[] { 25d, 0, 0 }));
                 }
-                Require(scope.TryConnectNodes(matrix, fluid, out var error,
+                Require(fluidGraph.TryConnectNodes(matrix, fluidGraph.GetNode(fluid.Id), out var error,
                     targetPortId: "drawMatrix", sourcePortId: "value"),
                     error ?? "Cannot connect the compiled fluid Draw Matrix fixture.");
             }
@@ -371,7 +373,8 @@ internal static class Fluid2DAuthoringTests
             }
             File.WriteAllBytes(Path.Combine(directory, mode + ".lfxp"), SpawnableGroupPackageBinary.Serialize(compiled));
             File.WriteAllBytes(Path.Combine(directory, mode + ".json"),
-                GpuProgramDeliveryService.CreateExecutablePayload(generatedMaterial is not null ? snapshot : scope.CreateCurrentSnapshot()));
+                GpuProgramDeliveryService.CreateExecutablePayload(LocalFieldLowering.HoistProviders(generatedMaterial is not null || owner is null
+                    ? snapshot : snapshot.Nodes.Single(item => item.Id == owner.Id).ChildGraph!)));
         }
         LocalFieldTests.WriteFixture(directory);
     }
@@ -381,20 +384,20 @@ internal static class Fluid2DAuthoringTests
         foreach (var model in Enum.GetValues<Fluid2DModel>())
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-            var producer = GpuParticleEditorService.CreateFluid(graph);
-            GpuParticleEditorService.Apply(graph, producer.Id, [new() { Action = "fluid-settings", Fluid2D = Fluid2DPresets.Create(model, 24, 40) }], requireValid: true);
+            var (fluidGraph, producer) = LocalFieldTestGraphs.AddFluid(graph);
+            GpuParticleEditorService.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-settings", Fluid2D = Fluid2DPresets.Create(model, 24, 40) }], requireValid: true);
             var force = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.CurlNoise, Frequency = 3 };
-            GpuParticleEditorService.Apply(graph, producer.Id, [new() { Action = "fluid-force-add", FluidForce = force }], requireValid: true);
+            GpuParticleEditorService.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-force-add", FluidForce = force }], requireValid: true);
             Require(GpuParticleEditorService.ReadState(producer).Fluid2D!.Forces!.Single() == force,
                 "Cell forces must be part of the authored, undoable solver state.");
-            Require(graph.History.Undo() && GpuParticleEditorService.ReadState(graph.GetNode(producer.Id)).Fluid2D!.Forces is null && graph.History.Redo(),
+            Require(graph.History.Undo() && GpuParticleEditorService.ReadState(fluidGraph.GetNode(producer.Id)).Fluid2D!.Forces is null && graph.History.Redo(),
                 "Force nodes must support Undo/Redo.");
             var before = graph.CreateSnapshot();
             var directDraw = graph.CreateDirectRibbonNode([new("assetPath", "string",
                 JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"))], out var drawId);
             var drawPoints = graph.CreateNode(new("RibbonPointList"));
             Require(graph.TryConnectNodes(drawPoints, directDraw, out _, targetPortId: RibbonRendererSchema.PointsPin(drawId)), "The generated Ribbon needs points.");
-            GpuParticleEditorService.Apply(graph, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(drawId, "assetPath") }], requireValid: true);
+            GpuParticleEditorService.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(drawId, "assetPath") }], requireValid: true);
             var snapshot = graph.CreateSnapshot();
             var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(snapshot));
             using var payload = JsonDocument.Parse(package.RootGpuPrograms);
@@ -407,7 +410,7 @@ internal static class Fluid2DAuthoringTests
                 "Ordinary draws must carry explicit generated references and suppress the source renderer.");
             var replacementProducer = Guid.NewGuid();
             var replacementDraw = Guid.NewGuid();
-            var source = snapshot.Nodes.Single(node => node.Id == producer.Id);
+            var source = LocalFieldTestGraphs.Find(snapshot, producer.Id);
             var mapped = GpuParticleEditorService.RemapReferences(source, new Dictionary<Guid, Guid> { [producer.Id] = replacementProducer, [drawId] = replacementDraw });
             var mappedState = GpuParticleEditorService.ReadState(source with { Id = replacementProducer, Parameters = mapped });
             Require(mappedState.GeneratedConsumers!.Single().TargetNodeId == replacementDraw, "Cloning a producer and draw must remap the consumer identity.");
@@ -483,7 +486,7 @@ internal static class Fluid2DAuthoringTests
     private static void VerifyFieldBindings()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var producer = GpuParticleEditorService.CreateFluid(graph);
+        var (fluidGraph, producer) = LocalFieldTestGraphs.AddFluid(graph);
         Require(GpuParticleEditorService.ReadState(producer).Fluid2D is not null, "A new Fluid 2D node simulates a fluid.");
         var consumer = CreateGeneratedFieldConsumer(graph, producer.Id, mask: false);
         var state = GpuParticleEditorService.ReadState(graph.GetNode(consumer.Id));
@@ -546,7 +549,7 @@ internal static class Fluid2DAuthoringTests
             Parameters = GpuParticleEditorService.RemapReferences(source, new Dictionary<Guid, Guid> { [producer.Id] = copy, [consumer.Id] = Guid.NewGuid() })
         });
         Require(remapped.Program.Fields!.Single().Provider!.ProducerNodeId == copy, "Copying a provider with its consumer remaps the field.");
-        graph.DeleteNode(graph.GetNode(producer.Id));
+        graph.DeleteNode(fluidGraph.GetNode(producer.Id));
         Require(GpuProgramDeliveryService.Validate(graph.CreateSnapshot()).Any(item => item.Diagnostic.Code == "FieldProvider"),
             "A field without its Fluid 2D provider is diagnosed.");
     }
@@ -554,7 +557,7 @@ internal static class Fluid2DAuthoringTests
     private static void VerifyGeneratedBindings()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var producer = GpuParticleEditorService.CreateFluid(graph);
+        var (fluidGraph, producer) = LocalFieldTestGraphs.AddFluid(graph);
         var consumer = CreateGeneratedConsumer(graph, producer.Id);
         var snapshot = graph.CreateSnapshot();
         using (var payload = JsonDocument.Parse(GpuProgramDeliveryService.CreateExecutablePayload(snapshot)))

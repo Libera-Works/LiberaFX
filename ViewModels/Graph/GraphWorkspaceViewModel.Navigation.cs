@@ -427,9 +427,10 @@ public sealed partial class GraphWorkspaceViewModel
             return LocalizationService.Shared.Get("Messages.OnDestroyPlacement");
         }
 
-        // Owner Matrix may also sit in a Graph Group or Spawnable Group (GraphValidator, OwnerMatrixLowering).
+        // Owner Matrix may also sit in a Graph Group, a Spawnable Group or a Local Field graph (GraphValidator, OwnerMatrixLowering).
         if (additions.Any(kind => GameIoSchema.IsNode(kind) && !GameIoSchema.IsInstanceNode(kind) &&
-                !(OwnerMatrixLowering.IsNode(kind) && (owner?.Kind == GraphNodeKind.GraphGroup || owner?.Kind == GraphNodeKind.SpawnableGroup))) &&
+                !(OwnerMatrixLowering.IsNode(kind) && (owner?.Kind == GraphNodeKind.GraphGroup || owner?.Kind == GraphNodeKind.SpawnableGroup ||
+                    owner?.Kind == GraphLayers.LocalFieldKind))) &&
             owner is not null)
         {
             return "Game I/O nodes must be placed directly in the root graph.";

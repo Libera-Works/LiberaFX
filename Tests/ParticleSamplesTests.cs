@@ -66,7 +66,10 @@ internal static class ParticleSamplesTests
                 package.Templates.Any(template => template.CpuPrograms.Length == 0)))
                 throw new InvalidOperationException("Fireworks must execute a launch-to-burst CPU particle lifecycle.");
             // Fluid 2D is its own node kind (#82): never a GPU Particle carrying a fluid.
-            foreach (var gpu in graph.Nodes.Where(node => GpuParticleEditorService.IsGpu(node.Kind)))
+            // #183: fluids and Flow Map Fields are stored in their scope's Local Field graph, never directly in the scope graph.
+            if (graph.Nodes.Any(node => LocalFieldScopes.IsProvider(node.Kind)))
+                throw new InvalidOperationException(name + " must keep its fluids in the Local Field graph.");
+            foreach (var gpu in graph.Nodes.Concat(LiberaFx.Tests.LocalFieldTestGraphs.LocalGraph(graph)?.Nodes ?? []).Where(node => GpuParticleEditorService.IsGpu(node.Kind)))
                 if ((gpu.Kind == GpuParticleEditorService.FluidKind) != (GpuParticleEditorService.ReadState(gpu).Fluid2D is not null))
                     throw new InvalidOperationException(name + " must keep fluids on Fluid 2D nodes and particles on GPU Particle nodes.");
             if (name == "GpuCurlTurbulence")
@@ -95,7 +98,7 @@ internal static class ParticleSamplesTests
             }
             if (name == "GpuFluidVelocity")
             {
-                var producer = graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.FluidKind);
+                var producer = LiberaFx.Tests.LocalFieldTestGraphs.LocalGraph(graph)!.Nodes.Single(node => node.Kind == GpuParticleEditorService.FluidKind);
                 var consumer = graph.Nodes.Single(node => node.Name == "Particles following fluid");
                 var state = GpuParticleEditorService.ReadState(consumer);
                 var fields = state.Program.Fields ?? [];
@@ -126,7 +129,7 @@ internal static class ParticleSamplesTests
                 // Fluid 3D (fluid-3d.md §10): one fixed-kernel program per Fluid3D node in the GPU payload.
                 using var gpu = JsonDocument.Parse(package.RootGpuPrograms);
                 var volumes = gpu.RootElement.GetProperty("fluid3DPrograms");
-                var producer = graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.Fluid3DKind);
+                var producer = LiberaFx.Tests.LocalFieldTestGraphs.LocalGraph(graph)!.Nodes.Single(node => node.Kind == GpuParticleEditorService.Fluid3DKind);
                 if (volumes.GetArrayLength() != 1 || volumes[0].GetProperty("nodeId").GetGuid() != producer.Id ||
                     GpuParticleEditorService.ReadState(producer).Fluid3D is null || GpuParticleEditorService.ReadState(producer).Fluid2D is not null)
                     throw new InvalidOperationException(name + " must deliver its Fluid 3D node as one fluid3DPrograms entry.");

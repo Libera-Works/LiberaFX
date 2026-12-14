@@ -18,6 +18,11 @@ public sealed partial class GraphWorkspaceViewModel
             ? LocalFieldScopes.ScopeOfPath(LocalFieldScopeTree(), _document._graphPath.Take(_document._graphPath.Count - 1).ToArray())
             : null;
 
+    /// <summary>The graph a fluid of the open graph draws into (#183): the scope graph that holds the open Local Field graph;
+    /// outside a Local Field graph, the open graph.</summary>
+    public GraphSnapshot CreateFluidScopeSnapshot() =>
+        CurrentLocalFieldScope is { } scope && GraphAt(_document.CreateSnapshot(), scope.GraphPath) is { } graph ? graph : CreateCurrentSnapshot();
+
     // Opens a scope's Local Field graph, adding it (one undoable step) the first time.
     public bool EnterLocalFieldGraph(IReadOnlyList<Guid> scopePath)
     {

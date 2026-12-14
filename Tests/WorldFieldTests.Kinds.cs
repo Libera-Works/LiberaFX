@@ -248,7 +248,7 @@ internal static partial class WorldFieldTests
         var flowMap = new GraphNodeSnapshot(Guid.NewGuid(), flowDefinition.Kind, "Wind map", 0, 0, flowDefinition.PortType, flowDefinition.PortCategory,
             Parameters: [Parameter("bakeField", "string", "Push"), Parameter("bakeResolution", "int", 8),
                 Parameter("worldMinimum", "vector2", new[] { -2d, -2 }), Parameter("worldMaximum", "vector2", new[] { 2d, 2 })]);
-        var withMap = live with { Nodes = [.. live.Nodes, flowMap] };
+        var withMap = live with { Nodes = [.. live.Nodes, LocalFieldTestGraphs.Container(flowMap)] };
         var map = FlowMapBaker.Bake(withMap, flowMap, native);
         var mapData = BakeFile.Read(map.Baked);
         Require(mapData.Header.Kind == BakeFile.BakeKind.FlowMap && mapData.Header.Dims.SequenceEqual([8, 8, 1]) && Close(map.Scale, 4, 1e-6) &&

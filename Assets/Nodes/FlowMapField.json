@@ -9,7 +9,7 @@
   "group": "GPU",
   "portType": "Float",
   "portCategory": "Parameter",
-  "places": { "default": "usable", "cpuRender": "unusable", "customTopology": "unusable", "pointAttributes": "unusable" },
+  "places": { "localField": "usable" },
   "inputPorts": [],
   "outputPorts": [],
   "parameters": [

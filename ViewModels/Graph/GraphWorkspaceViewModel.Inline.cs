@@ -161,7 +161,9 @@ public sealed partial class GraphWorkspaceViewModel
         return workspace;
     }
 
-    internal GraphWorkspaceViewModel WorkspaceAtPath(IReadOnlyList<Guid> path)
+    /// <summary>The workspace of the graph at <paramref name="path"/> (owner ids from the document root): the document when it
+    /// shows that graph, else an inline workspace of it.</summary>
+    public GraphWorkspaceViewModel WorkspaceAtPath(IReadOnlyList<Guid> path)
     {
         Dispatcher.UIThread.VerifyAccess();
         if (_document._graphPath.SequenceEqual(path)) return _document;
