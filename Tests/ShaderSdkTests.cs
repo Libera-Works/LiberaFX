@@ -390,6 +390,7 @@ ParticleMaterialValues MakeParticle()
     return particle;
 }
 """;
+            var compiles = new List<(string Backend, string Variant, string Source, string Entry, string Profile, string Version)>();
             foreach (var shader in shaders.Where(item => item.Backend.Id is "unreal" or "unity"))
             {
                 // Unreal's Platform.ush only exists inside the engine.
@@ -471,22 +472,31 @@ ParticleMaterialValues MakeParticle()
                 }
                 foreach (var (variant, source, entry, profile) in variants)
                 foreach (var version in versions)
-                {
-                    var path = Path.Combine(folder, $"{shader.Backend.Id}-{variant}.hlsl");
-                    File.WriteAllText(path, source);
-                    var start = new ProcessStartInfo(dxc) { RedirectStandardError = true, RedirectStandardOutput = true };
-                    foreach (var argument in new[] { "-nologo", "-HV", version, "-T", profile, "-E", entry, "-Fo", path + ".cso", path }) start.ArgumentList.Add(argument);
-                    // Unity outputs may include the package's hand-written headers (particle custom data, pixel interpreter).
-                    if (shader.Backend.Id == "unity")
-                        foreach (var argument in new[] { "-I", Path.Combine(RepositoryRoot(), "Runtime", "Integrations", "Unity", "Runtime", "Resources") })
-                            start.ArgumentList.Add(argument);
-                    using var process = Process.Start(start)!;
-                    var errors = process.StandardError.ReadToEnd() + process.StandardOutput.ReadToEnd();
-                    process.WaitForExit();
-                    Require(process.ExitCode == 0, $"DXC (HLSL {version}) compiles {shader.Backend.Id}/{variant}:\n{errors}");
-                }
+                    compiles.Add((shader.Backend.Id, variant, source, entry, profile, version));
             }
-            Console.WriteLine("DXC compiled every HLSL output.");
+            // Every compile has its own file, so they run in parallel (DXC is single-threaded per file).
+            var unityInclude = Path.Combine(RepositoryRoot(), "Runtime", "Integrations", "Unity", "Runtime", "Resources");
+            var failures = new System.Collections.Concurrent.ConcurrentBag<(int Index, string Message)>();
+            Parallel.For(0, compiles.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, index =>
+            {
+                var (backend, variant, source, entry, profile, version) = compiles[index];
+                var path = Path.Combine(folder, $"{index:D4}-{backend}-{variant}.hlsl");
+                File.WriteAllText(path, source);
+                var start = new ProcessStartInfo(dxc) { RedirectStandardError = true, RedirectStandardOutput = true };
+                foreach (var argument in new[] { "-nologo", "-HV", version, "-T", profile, "-E", entry, "-Fo", path + ".cso", path }) start.ArgumentList.Add(argument);
+                // Unity outputs may include the package's hand-written headers (particle custom data, pixel interpreter).
+                if (backend == "unity")
+                    foreach (var argument in new[] { "-I", unityInclude }) start.ArgumentList.Add(argument);
+                using var process = Process.Start(start)!;
+                var errorsTask = process.StandardError.ReadToEndAsync();
+                var output = process.StandardOutput.ReadToEnd();
+                process.WaitForExit();
+                if (process.ExitCode != 0)
+                    failures.Add((index, $"DXC (HLSL {version}) compiles {backend}/{variant}:\n{errorsTask.Result}{output}"));
+            });
+            // The first failure in the serial order, so the message is the same on every run.
+            if (!failures.IsEmpty) Require(false, failures.OrderBy(failure => failure.Index).First().Message);
+            Console.WriteLine($"DXC compiled every HLSL output ({compiles.Count} compiles).");
         }
         finally
         {
@@ -502,9 +512,11 @@ ParticleMaterialValues MakeParticle()
 
     private static string RepositoryRoot()
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-            if (File.Exists(Path.Combine(directory.FullName, "LiberaFx.slnx"))) return directory.FullName;
-        throw new DirectoryNotFoundException("LiberaFx.slnx was not found above the test output.");
+        // The working directory first: the suite runner starts the built test binary from the repository root.
+        foreach (var start in new[] { Environment.CurrentDirectory, AppContext.BaseDirectory })
+            for (var directory = new DirectoryInfo(start); directory is not null; directory = directory.Parent)
+                if (File.Exists(Path.Combine(directory.FullName, "LiberaFx.slnx"))) return directory.FullName;
+        throw new DirectoryNotFoundException("LiberaFx.slnx was not found above the working directory or the test output.");
     }
 
     // A one-resource compute module in a temporary folder (for declaration errors).
