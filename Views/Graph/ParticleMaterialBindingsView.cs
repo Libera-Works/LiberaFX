@@ -15,7 +15,6 @@ public sealed class ParticleMaterialBindingsView : UserControl
 {
     private readonly GraphWorkspaceViewModel _graph;
     private readonly Guid _renderer;
-    private readonly string? _flow;
     private bool _attached, _refreshQueued;
     private readonly Expander _expander = new() { HorizontalAlignment = HorizontalAlignment.Stretch, IsExpanded = true };
     private readonly StackPanel _rows = new() { Spacing = 8 };
@@ -25,9 +24,9 @@ public sealed class ParticleMaterialBindingsView : UserControl
         public override string ToString() => Label;
     }
 
-    public ParticleMaterialBindingsView(GraphWorkspaceViewModel graph, Guid renderer, string? flow = null)
+    public ParticleMaterialBindingsView(GraphWorkspaceViewModel graph, Guid renderer)
     {
-        _graph = graph; _renderer = renderer; _flow = flow;
+        _graph = graph; _renderer = renderer;
         _expander.Content = _rows; Content = _expander;
         AttachedToVisualTree += (_, _) =>
         {
@@ -59,9 +58,9 @@ public sealed class ParticleMaterialBindingsView : UserControl
         _rows.IsEnabled = !_graph.IsReadOnly && _graph.Nodes.Any(n => n.Id == _renderer && !n.IsLocked);
         try
         {
-            var context = ParticleMaterialBindingAuthoring.Resolve(_graph.CreateSnapshot(), _renderer, _flow);
+            var context = ParticleMaterialBindingAuthoring.Resolve(_graph.CreateSnapshot(), _renderer);
             if (context is null) return;
-            var bindings = ParticleMaterialBindings.Read(context.Renderer.Parameters, _flow);
+            var bindings = ParticleMaterialBindings.Read(context.Renderer.Parameters);
             if (context.Material is null || ProceduralResourceSchema.Name(context.Material.Kind) != "ProceduralMaterial")
             {
                 _rows.Children.Add(Label(T("ConnectMaterial"))); ClearUnavailable(); return;
@@ -77,7 +76,7 @@ public sealed class ParticleMaterialBindingsView : UserControl
                 sources.Add(new(name, 0, name == "Color" ? 4 : 1, T(name)));
             if (context.IsGpu)
             {
-                var custom = ParticleMaterialBindings.GpuSources(LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(context.Renderer).Program.Attributes);
+                var custom = ParticleMaterialBindings.GpuSources(LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(context.System!).Program.Attributes);
                 sources.AddRange(custom.Select(s => new Source(s.Attribute, s.Slot, s.Width, s.Label)));
                 bindings = bindings.Select(b => custom.FirstOrDefault(s => s.Attribute == b.Attribute) is { } source ? b with { Slot = source.Slot } : b).ToArray();
                 sources.Add(new("Custom", 0, 3, "Custom0 / Custom1 / Custom2"));
@@ -209,7 +208,7 @@ public sealed class ParticleMaterialBindingsView : UserControl
         if (_graph.IsReadOnly || !_graph.Nodes.Any(n => n.Id == _renderer)) return;
         var target = _graph.GetNode(_renderer);
         _graph.SetParameter(target, ParticleMaterialBindings.ParameterId,
-            ParticleMaterialBindings.Write(target.Parameters, bindings, _flow));
+            ParticleMaterialBindings.Write(target.Parameters, bindings));
     }
 
     private static TextBlock Label(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };

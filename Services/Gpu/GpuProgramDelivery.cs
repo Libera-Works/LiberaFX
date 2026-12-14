@@ -501,7 +501,7 @@ public static class GpuProgramDeliveryService
 
             var delivery = CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence,
                 (child, renderer) => RendererPins(node, child, renderer, flatNodes, flatIncoming, emptyScopes, resources),
-                node.Parameters, resources);
+                resources);
             if (topologyDraws.TryGetValue(node.Id, out var draws))
             {
                 if (draws.Length > 8) throw new InvalidDataException($"GPU node '{node.Id:D}' supports at most 8 Ribbon renderers of its particles." + LimitRegistry.Cite("gpu-ribbon-draws"));
@@ -727,7 +727,7 @@ public static class GpuProgramDeliveryService
     private static GpuProgramDelivery CreateDelivery(Guid nodeId, GraphSnapshot? child, GpuEditorState state,
         CompiledGpuProgram compiled, long programSequence,
         Func<GraphSnapshot, GraphNodeSnapshot, GpuRendererPinData>? pins = null,
-        IReadOnlyList<NodeParameterSnapshot>? nodeParameters = null, IRenderResourceBindingContext? resources = null)
+        IRenderResourceBindingContext? resources = null)
     {
         // A GPU Particle built in code (samples, tools) gets the default Render Graph for any sprite
         // step without a renderer node, exactly as the editor creates it.
@@ -782,7 +782,7 @@ public static class GpuProgramDeliveryService
                 {
                     throw new InvalidDataException($"GPU Metaball Renderer '{f.Id}' of node '{nodeId:D}' requires positive isoLevel/voxelSize and maxGridResolution in 8..96.");
                 }
-                if (ParticleMaterialBindings.Read(nodeParameters, f.Id).Count > 0)
+                if (ParticleMaterialBindings.Read(renderer.Parameters).Count > 0)
                     throw new InvalidDataException(CpuParticleCompilation.MetaballMaterialLinksUnsupported);
                 var metaballMat = proceduralMaterial is not null ? SpriteMaterial.Procedural
                     : drawMaterials is not null ? SpriteMaterial.Engine : "builtin:default-metaball";
@@ -803,7 +803,7 @@ public static class GpuProgramDeliveryService
             return new GpuRendererBinding(f.Id, "builtin:sprite", material, settings.SizeScale,
                 sprite,
                 null,
-                proceduralMaterial is { } procedural && ParticleMaterialBindings.Read(nodeParameters, f.Id).Count > 0
+                proceduralMaterial is { } procedural && ParticleMaterialBindings.Read(renderer.Parameters).Count > 0
                     ? ParticleMaterialRenderCompilation.MaterialId(nodeId, f.Id, procedural) : proceduralMaterial,
                 hasMaterials ? drawMaterials!.Materials : null,
                 drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,

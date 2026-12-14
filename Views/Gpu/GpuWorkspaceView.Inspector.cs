@@ -95,7 +95,12 @@ public partial class GpuWorkspaceView : UserControl
             WritesSeparator.IsVisible = WritesHeading.IsVisible = WritesPanel.IsVisible = BindingsPanel.IsVisible = false;
             if (flowStep.Kind == FlowKind.RenderSprite)
             {
-                NodeInspector.Children.Add(new LiberaFx.Views.Graph.ParticleMaterialBindingsView(vm.Graph, vm.ContainerId, flow));
+                // #181: the links live on the renderer card in the GPU Particle's graph, as on a CPU renderer.
+                var particleGraph = ParticleGraph(vm);
+                if (particleGraph.Nodes.FirstOrDefault(node => GpuRenderGraph.IsRenderer(node.Definition.Kind) &&
+                        node.Parameters?.FirstOrDefault(p => p.Id == GpuRenderGraph.FlowIdParameter)?.Value is { } value &&
+                        value.ToString() == flow) is { } card)
+                    NodeInspector.Children.Add(new LiberaFx.Views.Graph.ParticleMaterialBindingsView(particleGraph, card.Id));
             }
             return;
         }

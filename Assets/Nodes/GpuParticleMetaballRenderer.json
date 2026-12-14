@@ -20,6 +20,7 @@
   ],
   "outputPorts": [],
   "parameters": [
+    { "id": "particleMaterialBindings", "name": "Particle material links", "type": "string", "defaultValue": "[]", "hidden": true },
     { "id": "flowId", "name": "Flow step", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "isoLevel", "name": "Iso Level", "type": "float", "defaultValue": 0.5 },
     { "id": "voxelSize", "name": "Voxel Size", "type": "float", "defaultValue": 0.1 },

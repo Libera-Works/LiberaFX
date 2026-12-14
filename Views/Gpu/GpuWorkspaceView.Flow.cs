@@ -147,13 +147,14 @@ public partial class GpuWorkspaceView : UserControl
             else if (flow.Kind == FlowKind.RenderSprite)
             {
                 // #181: the renderer's own Material pin on the GPU Particle.
-                var materialPin = GpuRenderGraph.Renderer(particleChild, flow.Id) is { } rendererNode
-                    ? RendererInputs.OuterPin(particleChild, rendererNode.Id, RendererInputs.MaterialPort) : null;
+                var rendererCard = GpuRenderGraph.Renderer(particleChild, flow.Id);
+                var materialPin = rendererCard is not null
+                    ? RendererInputs.OuterPin(particleChild, rendererCard.Id, RendererInputs.MaterialPort) : null;
                 var boundMaterialName = materialPin is null ? null : vm.Graph.CreateCurrentSnapshot().Connections
                     .Where(e => e.TargetNodeId == vm.ContainerId && e.TargetPortId == materialPin)
                     .Select(e => vm.Graph.Nodes.FirstOrDefault(n => n.Id == e.SourceNodeId)?.DisplayName)
                     .FirstOrDefault(name => !string.IsNullOrEmpty(name));
-                var customBindingCount = ParticleMaterialBindings.Read(owner?.Parameters, flow.Id).Count;
+                var customBindingCount = ParticleMaterialBindings.Read(rendererCard?.Parameters).Count;
                 var materialSummary = boundMaterialName is not null
                     ? $"Material: {boundMaterialName}" + (customBindingCount > 0 ? $" ({customBindingCount} bindings)" : "")
                     : customBindingCount > 0

@@ -98,13 +98,6 @@
       "name": "GPU workspace",
       "type": "gpuState",
       "defaultValue": {}
-    },
-    {
-      "id": "particleMaterialBindings",
-      "name": "Particle material links",
-      "type": "string",
-      "defaultValue": "[]",
-      "hidden": true
     }
   ]
 }

@@ -20,6 +20,7 @@
   ],
   "outputPorts": [],
   "parameters": [
+    { "id": "particleMaterialBindings", "name": "Particle material links", "type": "string", "defaultValue": "[]", "hidden": true },
     {
       "id": "flowId",
       "name": "Flow step",

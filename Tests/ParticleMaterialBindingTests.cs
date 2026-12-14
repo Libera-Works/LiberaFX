@@ -141,8 +141,8 @@ internal static class ParticleMaterialBindingTests
         var state = new GpuEditorState();
         state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
         var flow = state.Program.Flow.Single(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite);
-        var gpu = Node("GpuParticle", new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
-            new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links, flow.Id)));
+        var gpu = WithGpuLinks(Node("GpuParticle", new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))),
+            links, flow.Id);
         var (gpuWithPins, gpuPin) = GpuRenderGraph.RendererPin(gpu);
         CheckPackage(SpawnableGroupPackage.Compile(new([material, gpuWithPins], [new(material.Id, gpu.Id, gpuPin, "value")])));
         // Selecting the disconnected node as output activates its retained link.
@@ -182,8 +182,8 @@ internal static class ParticleMaterialBindingTests
         var state = new GpuEditorState();
         state = state with { ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white") };
         var flow = state.Program.Flow.Single(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite);
-        var gpu = Node("GpuParticle", new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
-            new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(parameter, "Custom", 0, "XZ")], flow.Id)));
+        var gpu = WithGpuLinks(Node("GpuParticle", new NodeParameterSnapshot(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))),
+            [new(parameter, "Custom", 0, "XZ")], flow.Id);
         var (gpuWithPins, gpuPin) = GpuRenderGraph.RendererPin(gpu);
         var package = SpawnableGroupPackage.Compile(new([material, gpuWithPins], [new(material.Id, gpu.Id, gpuPin, "value")]));
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
@@ -209,8 +209,8 @@ internal static class ParticleMaterialBindingTests
             var scalar = ProceduralResourceSchema.CreatePixel(38, 0) with { ParameterName = "Brightness" };
             var gpuMaterial = Node("ProceduralMaterial", Param("proceduralState", "proceduralState",
                 ProceduralResourceSchema.Encode(new() { Operations = [scalar], OutputRegister = 1 })));
-            var gpuNode = gpu with { Parameters = [Param("burstCount", "float", 1d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(gpuState, GpuParticleEditorService.Json)),
-                new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(scalar.Id, "Custom", 0, "Z")], flow.Id))] };
+            var gpuNode = WithGpuLinks(gpu with { ChildGraph = null, Parameters = [Param("burstCount", "float", 1d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(gpuState, GpuParticleEditorService.Json))] },
+                [new(scalar.Id, "Custom", 0, "Z")], flow.Id);
             var compiled = GpuParticleEditorService.Compile(gpuState);
             File.WriteAllText(Path.Combine(output, "GpuRendererLinked.node.txt"), gpuNode.Id.ToString("D"));
             var start = Node("OnStart");
@@ -267,8 +267,8 @@ internal static class ParticleMaterialBindingTests
         }).ToArray();
         var flow = state.Program.Flow.Single(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite);
         var material = Node("ProceduralMaterial", Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe)));
-        var gpu = Node("GpuParticle", Param("burstCount", "float", 2d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
-            new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links, flow.Id)));
+        var gpu = WithGpuLinks(Node("GpuParticle", Param("burstCount", "float", 2d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))),
+            links, flow.Id);
         var start = Node("OnStart"); var sequence = Node("Sequence"); var delay = Node("Delay", Param("seconds", "float", 5d));
         var graph = new GraphSnapshot([material, GpuRenderGraph.RendererPin(gpu).Node, start, sequence, delay],
             [new(material.Id, gpu.Id, GpuRenderGraph.RendererPin(gpu).Pin, "value"), new(start.Id, sequence.Id, "signal", "then"),
@@ -289,6 +289,20 @@ internal static class ParticleMaterialBindingTests
             File.WriteAllBytes(Path.Combine(output, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         }
     }
+
+    /// <summary>#181: a GPU Particle whose render step <paramref name="flowId"/> keeps <paramref name="links"/> on its renderer card.</summary>
+    internal static GraphNodeSnapshot WithGpuLinks(GraphNodeSnapshot gpu, IReadOnlyList<ParticleMaterialBinding> links, string? flowId = null)
+    {
+        var node = GpuRenderGraph.RendererPin(gpu, flowId: flowId).Node;
+        var flow = flowId ?? GpuParticleEditorService.ReadState(node).Program.Flow.First(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite).Id;
+        var card = GpuRenderGraph.Renderer(node.ChildGraph!, flow)!;
+        var linked = card with { Parameters = [.. (card.Parameters ?? []).Where(p => p.Id != ParticleMaterialBindings.ParameterId),
+            new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(card.Parameters, links))] };
+        return node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes.Select(n => n.Id == card.Id ? linked : n)] } };
+    }
+
+    private static IReadOnlyList<ParticleMaterialBinding> GpuLinks(GraphWorkspaceViewModel graph, Guid node, string flow) =>
+        ParticleMaterialBindings.Read(GpuRenderGraph.Renderer(graph.CreateSnapshot().Nodes.Single(n => n.Id == node).ChildGraph!, flow)!.Parameters);
 
     private static void VerifyGpuUi(GraphSnapshot snapshot, Guid node, string flow, Guid parameter, ParticleMaterialBinding original)
     {
@@ -317,7 +331,7 @@ internal static class ParticleMaterialBindingTests
             Require(source.SelectedItem?.ToString() == "Data19", "GPU cards must show the authored custom name.");
             source.SelectedItem = source.Items.Cast<object>().Single(item => item.ToString() == "Data00");
             Dispatcher.UIThread.RunJobs();
-            Require(ParticleMaterialBindings.Read(graph.GetNode(node).Parameters, flow).Single(b => b.ParameterId == parameter).Attribute != original.Attribute,
+            Require(GpuLinks(graph, node, flow).Single(b => b.ParameterId == parameter).Attribute != original.Attribute,
                 "Selecting a GPU custom field must save its stable identity.");
             graph.History.Undo(); Dispatcher.UIThread.RunJobs();
             var editor = workspace.Workspace!;
@@ -325,7 +339,7 @@ internal static class ParticleMaterialBindingTests
             Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
             source = Panel().GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ParticleMaterialSource" && Equals(c.Tag, parameter));
             Require(source.SelectedItem?.ToString() == "Brightness" &&
-                ParticleMaterialBindings.Read(graph.GetNode(node).Parameters, flow).Single(b => b.ParameterId == parameter).Attribute == original.Attribute,
+                GpuLinks(graph, node, flow).Single(b => b.ParameterId == parameter).Attribute == original.Attribute,
                 "GPU card links must survive attribute rename and storage reorder.");
         }
         finally { workspace.CloseWorkspace(); window.Close(); }

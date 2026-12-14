@@ -154,12 +154,7 @@ public static class MetaballRendererTests
         RequireMetaballLinksRejected(() => SpawnableGroupPackage.Compile(new GraphSnapshot([linkedSystem], []) { AutoDestroyWhenIdle = false }),
             "CPU Metaball Renderer");
         var flowId = GpuParticleEditorService.ReadState(gpu).Program.Flow.Single(item => item.Kind == FlowKind.RenderSprite).Id;
-        var linkedGpu = gpu with
-        {
-            Parameters = [.. (gpu.Parameters ?? []).Where(p => p.Id != ParticleMaterialBindings.ParameterId),
-                new(ParticleMaterialBindings.ParameterId, "Particle material links",
-                    ParticleMaterialBindings.Write(gpu.Parameters, [link with { RendererId = flowId }], flowId))]
-        };
+        var linkedGpu = ParticleMaterialBindingTests.WithGpuLinks(gpu, [link], flowId);
         RequireMetaballLinksRejected(() => SpawnableGroupPackage.Compile(new GraphSnapshot([linkedGpu], []) { AutoDestroyWhenIdle = false }),
             "GPU Metaball Renderer");
     }

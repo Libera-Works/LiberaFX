@@ -117,14 +117,14 @@ internal static class ParticleMaterialRenderCompilation
             var state = GpuParticleEditorService.ReadState(node);
             foreach (var flow in state.Program.Flow.Where(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite))
             {
-                var bindings = ParticleMaterialBindings.Read(node.Parameters, flow.Id);
+                // #181: the links and the Procedural Material live on this renderer's card and its own Material pin.
+                var child = GpuRenderGraph.Synchronize(node.ChildGraph, state, node.Id);
+                var renderer = GpuRenderGraph.Renderer(child, flow.Id);
+                var bindings = ParticleMaterialBindings.Read(renderer?.Parameters);
                 if (bindings.Count == 0) continue;
                 if (state.RendererSettings.GetValueOrDefault(flow.Id)?.Renderer == GpuSpriteRenderer.Metaball)
                     throw new InvalidDataException(CpuParticleCompilation.MetaballMaterialLinksUnsupported);
-                // #181: the Procedural Material on this renderer's own Material pin.
-                var child = GpuRenderGraph.Synchronize(node.ChildGraph, state, node.Id);
-                var pin = GpuRenderGraph.Renderer(child, flow.Id) is { } renderer
-                    ? RendererInputs.OuterPin(child, renderer.Id, RendererInputs.MaterialPort) : null;
+                var pin = renderer is not null ? RendererInputs.OuterPin(child, renderer.Id, RendererInputs.MaterialPort) : null;
                 var material = pin is null ? null : ProceduralProgramBindings.Source(node, pin, "ProceduralMaterial", nodes,
                     incoming, new Dictionary<Guid, IReadOnlyList<Guid>>());
                 if (material is null) throw new InvalidDataException("Particle material links require a Procedural Material.");
