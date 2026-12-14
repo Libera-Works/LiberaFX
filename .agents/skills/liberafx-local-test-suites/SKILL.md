@@ -20,6 +20,7 @@ Use isolated projects under the test workspace **`G:\libera_agent_test_work_spac
 2. **.NET test binary.**
    - Build with `dotnet build Tests/CommentImageSmokeTests.csproj -c Release -o <bin>`.
    - Run with `<bin>/CommentImageSmokeTests.exe --<switch> [args]`. Each switch is one suite; list them with `grep -o '"--[a-z0-9-]*"' Tests/Program.cs`.
+   - A switch the program does not know, or one given without the arguments it needs, exits 1 with `Unknown switch or missing arguments`. Until 2026-12-14 it silently ran the editor checks instead and passed. The editor checks (comment images, group library, node catalog, preview protocol, timeline and more) run with no arguments or with `--editor-checks`.
    - Rebuild the binary after every C# change. A stale binary is the most common reason a fix seems not to work.
 3. **Environment.**
    - `LIBERAFX_DATA_ROOT`: an isolated absolute folder.
@@ -38,7 +39,9 @@ Use isolated projects under the test workspace **`G:\libera_agent_test_work_spac
 5. **Engines.** Rebuild the engine plugin and run its automation against those fixtures (see below). Run UE first; Godot and Unity use the same fixture folders.
 
 `scripts/run-dotnet-suites.sh <results> [--switch ...]` runs the .NET switches (all of them, except the fixture writers and the engine-bound ones, when none are given) and writes a summary of exit codes.
-- Suites run in parallel: `LIBERAFX_DOTNET_JOBS` (default 8; 1 runs them one at a time). A suite that fails in parallel runs again alone at the end. If it passes alone, the summary marks it `parallel-only`: two suites clash (a pipe name, a shared file). Fix the clash; do not count it as a pass.
+- Suites run in parallel: `LIBERAFX_DOTNET_JOBS` (default 8; 1 runs them one at a time). A suite that fails in parallel runs again alone at the end. If it passes alone, the summary marks it `parallel-only`: two suites clash (a pipe name, a shared file) or the suite depends on timing or window focus. Fix it; do not count it as a pass.
+- Switches that take arguments get them from `suite_args` in the script: documentation captures, fixture writers and the live-game suites write into `<results>/data/<suite>/output`, `--extension-host` loads the `Samples/Extensions.AddComment` build the script makes first, and `--language-startup` runs once per startup fixture (`ja`, `invalid`, `unsupported`, `save-failure`). A new switch with arguments needs a line there.
+- Known parallel pitfalls, fixed 2026-12-14: a light-dismiss popup (the quick node search) closes when another suite's window takes the activation, so a check on an open popup turns off light dismiss; a test double that replaces a file the editor may be reading retries the move, because Windows refuses to replace an open file.
 
 Three false failures it avoids:
 - Some suites create projects and collide in a shared data root ("Project names must be unique"). Give each suite its own data root.

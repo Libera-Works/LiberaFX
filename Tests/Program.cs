@@ -1223,7 +1223,8 @@ internal static class Program
         var dataRoot = args.Length > 0 && args[0] == "--solar-system" ||
             args is ["--window-layout"] or ["--gpu-editor"] or ["--runtime-integration"] or ["--spawnable-group"] or ["--graph-type-diagnostics"]
             ? Path.Combine(Environment.CurrentDirectory, "build", "window-layout-data-" + Guid.NewGuid().ToString("N"))
-            : Path.Combine(Path.GetTempPath(), "liberafx-comment-test-" + Guid.NewGuid().ToString("N"));
+            : Path.Combine(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT") is { } isolated && Path.IsPathFullyQualified(isolated)
+                ? isolated : Path.GetTempPath(), "liberafx-comment-test-" + Guid.NewGuid().ToString("N"));
         Environment.SetEnvironmentVariable("LIBERAFX_DATA_ROOT", dataRoot);
         try { Run(args); }
         finally
@@ -1421,6 +1422,11 @@ internal static class Program
             Console.WriteLine("Language startup and settings protection checks passed.");
             return;
         }
+        // The editor checks below run with no arguments or with --editor-checks. Anything else is a switch this
+        // program does not know or one given without its arguments: running the editor checks in its place would
+        // report a pass for a suite that never ran.
+        if (args.Length > 0 && args is not ["--editor-checks"])
+            throw new ArgumentException($"Unknown switch or missing arguments: {string.Join(' ', args)}");
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         var node = workspace.CreateNode(GraphNodeKind.Comment);
         var view = new GraphNodeView { DataContext = node };

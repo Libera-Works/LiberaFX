@@ -293,7 +293,7 @@
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--tags", "--history-archives", "--graph-layers"]
+        "dotnet": ["--graph-type-diagnostics", "--conversion-registry", "--unknown-nodes", "--tags", "--history-archives", "--graph-layers", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-type-diagnostics", "--unknown-nodes"]
@@ -385,7 +385,7 @@
       ],
       "dependsOn": ["graph-model", "format-versions"],
       "tests": {
-        "dotnet": ["--effect-binary", "--int32", "--custom-node-compilation", "--time-contract"],
+        "dotnet": ["--effect-binary", "--int32", "--custom-node-compilation", "--time-contract", "--editor-checks"],
         "ctest": ["liberafx_runtime_tests", "liberafx_int32_tests", "liberafx_program_layout_validation_tests"],
         "godot": ["smoke"]
       },
@@ -574,7 +574,7 @@
       ],
       "dependsOn": ["runtime-host", "game-io", "world-field"],
       "tests": {
-        "dotnet": ["--game-io", "--world-fields", "--signal-timeline"],
+        "dotnet": ["--game-io", "--world-fields", "--signal-timeline", "--editor-checks"],
         "ctest": ["liberafx_large_world_tests"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.Run", "LiberaFx.Unity.Editor.LiberaFxLargeWorldVerification.RunMathDeterminism"],
         "godot": ["far_origin_smoke", "math_determinism_smoke"],
@@ -940,7 +940,7 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "dotnet": ["--game-io", "--source-batch-contracts"],
+        "dotnet": ["--game-io", "--source-batch-contracts", "--editor-checks"],
         "ctest": ["liberafx_instance_game_io_tests", "liberafx_scene_binding_tests"],
         "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.SkeletalPose.AnimatedPackage"],
         "unity": [
@@ -2284,7 +2284,7 @@
       ],
       "dependsOn": ["runtime-host", "vfx-program"],
       "tests": {
-        "dotnet": ["--render-graph"],
+        "dotnet": ["--render-graph", "--editor-checks"],
         "ctest": ["liberafx_render_graph_tests", "liberafx_render_queue_tests"],
         "unreal": [
           "Libera.Runtime.Rendering.NativePrimitiveContracts",
@@ -2339,7 +2339,7 @@
       "dependsOn": ["render-graph", "engine-resources"],
       "ui": ["--material-authoring"],
       "tests": {
-        "dotnet": ["--material-authoring"],
+        "dotnet": ["--material-authoring", "--editor-checks"],
         "unreal": ["Libera.Runtime.ParticleMaterial.RealRhi"],
         "godot": ["particle_material_smoke", "material_smoke"],
         "unity": ["LiberaFx.Unity.Editor.LiberaParticleMaterialVerification.Run"]
@@ -3170,7 +3170,7 @@
       "dependsOn": ["runtime-host", "spawnable-package"],
       "ui": ["--runtime-integration"],
       "tests": {
-        "dotnet": ["--preview-protocol", "--compiled-preview-protocol", "--runtime-integration"],
+        "dotnet": ["--preview-protocol", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"],
         "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_prepared_execution_tests"],
         "unreal": [
           "Libera.Editor.Preview.ConnectionInvitation",
@@ -3216,7 +3216,7 @@
       "dependsOn": ["lifecycle-signals", "live-preview"],
       "ui": ["--signal-timeline"],
       "tests": {
-        "dotnet": ["--signal-timeline"],
+        "dotnet": ["--signal-timeline", "--editor-checks"],
         "unreal": ["Libera.Runtime.Spawnable.SignalTimeline"],
         "unity": ["LiberaFx.Unity.Editor.LiberaFxSignalTimelineVerification.Run"]
       },
@@ -3527,7 +3527,7 @@
       "dependsOn": ["graph-model"],
       "ui": ["--graph-ux", "--graph-reroute"],
       "tests": {
-        "dotnet": ["--graph-ux", "--graph-reroute", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render"]
+        "dotnet": ["--graph-ux", "--graph-reroute", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-reroute"]
@@ -3587,7 +3587,7 @@
       "dependsOn": ["graph-model", "vfx-program", "graph-editor"],
       "ui": ["--inline-groups-ui", "--group-exposed-schema", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules"]
+        "dotnet": ["--inline-groups", "--inline-groups-ui", "--group-exposed-schema", "--standard-modules", "--standard-modules-ui", "--billboard-groups", "--common-modules", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--inline-groups", "--group-exposed-schema"]
@@ -3840,7 +3840,7 @@
       "dependsOn": ["graph-editor", "project-files"],
       "ui": ["--operator-skill"],
       "tests": {
-        "dotnet": ["--mcp-project-files", "--operator-skill", "--mcp-authoring-transitions", "--runtime-integration"]
+        "dotnet": ["--mcp-project-files", "--operator-skill", "--mcp-authoring-transitions", "--runtime-integration", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--mcp-project-files"]

@@ -329,7 +329,7 @@ Node definitions, value types, polymorphism, conversions, validation, tags and t
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--graph-type-diagnostics` (smoke), `--conversion-registry`, `--unknown-nodes` (smoke), `--tags`, `--history-archives`, `--graph-layers` |
+| Logic | .NET | `--graph-type-diagnostics` (smoke), `--conversion-registry`, `--unknown-nodes` (smoke), `--tags`, `--history-archives`, `--graph-layers`, `--editor-checks` |
 
 #### Shader SDK (`shader-sdk`)
 
@@ -354,7 +354,7 @@ Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes,
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--effect-binary` (smoke), `--int32`, `--custom-node-compilation`, `--time-contract` |
+| Logic | .NET | `--effect-binary` (smoke), `--int32`, `--custom-node-compilation`, `--time-contract`, `--editor-checks` |
 | Native | ctest | `liberafx_runtime_tests` (smoke), `liberafx_int32_tests`, `liberafx_program_layout_validation_tests` (smoke) |
 | Engine | Godot | `smoke` (smoke) |
 
@@ -397,7 +397,7 @@ Scalar, vector, integer, quaternion and random nodes with their native implement
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--game-io`, `--world-fields`, `--signal-timeline` |
+| Logic | .NET | `--game-io`, `--world-fields`, `--signal-timeline`, `--editor-checks` |
 | Native | ctest | `liberafx_large_world_tests` (smoke) |
 | Engine | Unreal | `Libera.Runtime.LargeWorld.FarOriginPlacement`, `Libera.Runtime.MathDeterminism` |
 | Engine | Godot | `far_origin_smoke`, `math_determinism_smoke` |
@@ -476,7 +476,7 @@ Named game inputs/outputs, instance properties and signals, scene bindings and s
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--game-io` (smoke), `--source-batch-contracts` |
+| Logic | .NET | `--game-io` (smoke), `--source-batch-contracts`, `--editor-checks` |
 | Native | ctest | `liberafx_instance_game_io_tests` (smoke), `liberafx_scene_binding_tests` |
 | Engine | Unreal | `Libera.Runtime.Spawnable.GameIoRendering`, `Libera.Runtime.Spawnable.InstanceGameIoFacade` (smoke), `Libera.Runtime.SkeletalPose.AnimatedPackage` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoPlayModeBatch`, `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch` (smoke), `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletalPoseEditorBatch`, `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletalPosePlayModeAcceptance`, `LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSynchronousRegressionBatch` |
@@ -495,7 +495,7 @@ Node graph editor: workspace view models, node views, connections and snapping, 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--graph-ux`, `--graph-reroute` (smoke) |
-| Logic | .NET | `--authoring-batch`, `--mcp-authoring-transitions`, `--asset-render` |
+| Logic | .NET | `--authoring-batch`, `--mcp-authoring-transitions`, `--asset-render`, `--editor-checks` |
 
 #### Node availability (places) (`node-availability`)
 
@@ -522,7 +522,7 @@ Inline groups, group assets/library, exposed group parameters and the standard m
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--inline-groups-ui`, `--group-exposed-schema` (smoke), `--standard-modules-ui` |
-| Logic | .NET | `--inline-groups` (smoke), `--standard-modules`, `--billboard-groups`, `--common-modules` |
+| Logic | .NET | `--inline-groups` (smoke), `--standard-modules`, `--billboard-groups`, `--common-modules`, `--editor-checks` |
 
 #### Editor Shell and Settings (`editor-shell`)
 
@@ -935,7 +935,7 @@ Mandatory Render Graph between simulation and renderers: contract, compilation, 
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--render-graph` (smoke) |
+| Logic | .NET | `--render-graph` (smoke), `--editor-checks` |
 | Native | ctest | `liberafx_render_graph_tests` (smoke), `liberafx_render_queue_tests` |
 | Engine | Unreal | `Libera.Runtime.Rendering.NativePrimitiveContracts` (smoke), `Libera.Runtime.Rendering.OpaqueBatchCompatibility`, `Libera.Runtime.Rendering.RealRhiAcceptance`, `Libera.Runtime.Spawnable.GeneratedDrawFramebuffer` |
 | Engine | Godot | `real_graphics_render_smoke` (smoke) |
@@ -952,6 +952,7 @@ Material bindings, per-particle material parameters and Render Graph colour pass
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--material-authoring` (smoke) |
+| Logic | .NET | `--editor-checks` |
 | Engine | Unreal | `Libera.Runtime.ParticleMaterial.RealRhi` (smoke) |
 | Engine | Godot | `particle_material_smoke`, `material_smoke` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaParticleMaterialVerification.Run` (smoke) |
@@ -1206,7 +1207,7 @@ Editor-to-engine preview protocol, compiled package preview, viewer discovery, c
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--runtime-integration` |
-| Logic | .NET | `--preview-protocol` (smoke), `--compiled-preview-protocol` |
+| Logic | .NET | `--preview-protocol` (smoke), `--compiled-preview-protocol`, `--editor-checks` |
 | Native | ctest | `liberafx_live_preview_tests` (smoke), `liberafx_live_package_tests`, `liberafx_preview_invitation_tests`, `liberafx_prepared_execution_tests` |
 | Engine | Unreal | `Libera.Editor.Preview.ConnectionInvitation`, `Libera.Editor.Preview.DeferredTabRestoration`, `Libera.Editor.Preview.EmptySceneAndDeferredConnection`, `Libera.Editor.Preview.LocalDiscovery`, `Libera.Editor.Preview.MenuShowLifecycle`, `Libera.Editor.Preview.NativeCameraNavigation`, `Libera.Editor.Preview.ProfileRestart`, `Libera.Runtime.EditorTransport.ReceiveQueueBurst`, `Libera.Runtime.EditorTransport.Validation` (smoke) |
 | Engine | Godot | `package_preview_smoke` (smoke), `godot_wss_editor_send_smoke` |
@@ -1224,6 +1225,7 @@ Timeline keys that send signals during preview playback, curve editor and playba
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--signal-timeline` (smoke) |
+| Logic | .NET | `--editor-checks` |
 | Engine | Unreal | `Libera.Runtime.Spawnable.SignalTimeline` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxSignalTimelineVerification.Run` (smoke) |
 
@@ -1347,7 +1349,7 @@ Model Context Protocol tools for graph editing, catalog, layout, docs, assets an
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--operator-skill` |
-| Logic | .NET | `--mcp-project-files` (smoke), `--mcp-authoring-transitions`, `--runtime-integration` |
+| Logic | .NET | `--mcp-project-files` (smoke), `--mcp-authoring-transitions`, `--runtime-integration`, `--editor-checks` |
 
 #### Extensions and Inspector Plugins (`extensions`)
 
