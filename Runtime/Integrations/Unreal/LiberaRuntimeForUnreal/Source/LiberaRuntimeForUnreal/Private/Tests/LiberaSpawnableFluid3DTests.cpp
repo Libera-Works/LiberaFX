@@ -277,8 +277,8 @@ bool FLiberaSpawnableFluid3DSamplesTest::RunTest(const FString&)
     return success && !HasAnyErrors();
 }
 
-// #191: a Fluid 3D whose World force (Pull) collects 1500 still CPU particles in a row beside the box, so every
-// World Field frame is over 4096 words. Every engine uploads the whole frame (Godot used to drop it); Godot's
+// #191: a Fluid 3D pulled towards +x by its World force (Pull, the Core attractor), in a World Field frame over
+// 4096 words: Crowd's 1500 still CPU particles are packed before Pull. Every engine uploads the whole frame (Godot used to drop it); Godot's
 // fluid_3d_world_field_smoke compares its totals with the values this test prints. Fixture: fluid-world-large.lfxp
 // from `CommentImageSmokeTests --world-field-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaSpawnableFluid3DLargeWorldFieldTest,

@@ -815,15 +815,16 @@ Fields made from one CPU or GPU particle system (density, velocity, custom attri
 
 - Depends on: `gpu-particles`, `shader-sdk`, `world-field`
 - Used by: `fluid-field`, `fluid-grid-pool`
-- Files: `Runtime/Core/LbInteropFluid.cpp`, `Runtime/include/liberafx/LbInteropFluid.h`, `Runtime/tests/InteropFluidTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluidTestManifest.cs`, `Gpu/LiberaGpu.Core/Fluid3D/**`, `Runtime/Shared/Shaders/Fluid3D/**`, `Runtime/Shared/Shaders/Fluid3DVolume/**`, `Runtime/Shared/Shaders/Fluid3DVolumeTexture/**`, `Runtime/include/liberafx/gpu/LbFluid3D.h`, `Views/Gpu/GpuWorkspaceView.Fluid3D.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3D*`, `Runtime/Integrations/Godot/src/Fluid3D/**`, `Runtime/Core/LbGpuPayloadFluid.cpp`, `Runtime/Integrations/Unity/Runtime/Fluid3D/**`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaFluid3D*`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderScope.Fluid3D.cs`, `Tests/Fluid3DTests.cs`, `Runtime/tests/Fluid3DContractTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluid3DTests.cpp`, `Runtime/Integrations/Godot/Tests/fluid_3d_samples_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluid3DVerification.cs`, `Assets/Nodes/Fluid3D.json`
+- Files: `Runtime/Core/LbInteropFluid.cpp`, `Runtime/include/liberafx/LbInteropFluid.h`, `Runtime/tests/InteropFluidTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluidTestManifest.cs`, `Gpu/LiberaGpu.Core/Fluid3D/**`, `Runtime/Shared/Shaders/Fluid3D/**`, `Runtime/Shared/Shaders/Fluid3DVolume/**`, `Runtime/Shared/Shaders/Fluid3DVolumeTexture/**`, `Runtime/include/liberafx/gpu/LbFluid3D.h`, `Views/Gpu/GpuWorkspaceView.Fluid3D.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluid3D.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaFluid3D*`, `Runtime/Integrations/Godot/src/Fluid3D/**`, `Runtime/Core/LbGpuPayloadFluid.cpp`, `Runtime/Integrations/Unity/Runtime/Fluid3D/**`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeFluid.cs`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaFluid3D*`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderScope.Fluid3D.cs`, `Tests/Fluid3DTests.cs`, `Runtime/tests/Fluid3DContractTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSpawnableFluid3DTests.cpp`, `Runtime/Integrations/Godot/Tests/fluid_3d_samples_smoke.gd`, `Runtime/Integrations/Godot/Tests/fluid_3d_world_field_smoke.gd`, `Tests/WorldFieldTests.LargeFrame.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaFluid3DVerification.cs`, `Assets/Nodes/Fluid3D.json`
 - Translations: `Fluid3D.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--fluid-3d` (smoke) |
+| Logic | .NET | `--world-fields` |
 | Native | ctest | `liberafx_fluid3d_contract_tests` (smoke) |
-| Engine | Unreal | `Libera.Runtime.Spawnable.Fluid3DSamples` (smoke) |
-| Engine | Godot | `fluid_3d_samples_smoke` (smoke) |
+| Engine | Unreal | `Libera.Runtime.Spawnable.Fluid3DSamples` (smoke), `Libera.Runtime.Spawnable.Fluid3DLargeWorldField` |
+| Engine | Godot | `fluid_3d_samples_smoke` (smoke), `fluid_3d_world_field_smoke` |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFluid3DVerification.Run` (smoke) |
 
 #### Fluid grid pool and prewarm (`fluid-grid-pool`)

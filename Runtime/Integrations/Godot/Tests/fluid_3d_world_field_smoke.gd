@@ -1,13 +1,14 @@
 extends "res://fluid_2d_gpu_smoke.gd"
 
-# #191: a Fluid 3D whose World force (Pull) collects 1500 still CPU particles in a row beside the box, so
-# every World Field frame is over 4096 words. Godot used to drop such frames (a fixed 4096-word buffer); now
-# the buffer starts at the first frame's size and grows. Same frames as Unreal's
+# #191: a Fluid 3D pulled towards +x by its World force (Pull, the Core attractor), in a World Field frame
+# over 4096 words: Crowd's 1500 still CPU particles are packed before Pull. Godot used to drop such frames
+# (a fixed 4096-word buffer) and the smoke rose straight up; now the buffer starts at the first frame's size
+# and grows. Same frames as Unreal's
 # Libera.Runtime.Spawnable.Fluid3DLargeWorldField (one start frame, then 66 of 1/30 s), whose totals are below.
 # Stage fluid-world-large.lfxp (CommentImageSmokeTests --world-field-fixtures <dir>) next to this script.
 
 # Unreal 5.9 D3D12 after 2.2 s: total density, density-weighted velocity x and density-weighted cell x.
-const UNREAL := {"density": 0.0, "drift": 0.0, "centre": 0.0}
+const UNREAL := {"density": 80.908, "drift": 34.7802, "centre": 20.9307}
 
 
 func run() -> void:
