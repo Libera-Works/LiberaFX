@@ -42,8 +42,12 @@ internal static class InProcessInput
     {
         var point = control.TranslatePoint(positionInControl ?? new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
             ?? throw new InvalidOperationException("The control is not in the window.");
-        // Hit testing reads the rendered scene, which trails layout until the next frame: when it does not (yet) land on the
-        // requested control, the click goes to the control itself, which is what the click is meant for.
+        // Hit testing reads the rendered scene, which trails layout until the next frame, and a busy machine (suites run in
+        // parallel) can leave it several frames behind. A Button only clicks when its release hit-tests onto itself, so wait
+        // (bounded) until the rendered scene has the control under the point. If it never does, the click goes to the
+        // control itself, which is what the click is meant for.
+        bool Lands() => window.InputHitTest(point) is InputElement found && (found == control || control.IsVisualAncestorOf(found));
+        for (var attempt = 0; attempt < 20 && !Lands(); ++attempt) (pump ?? (() => Pump(window)))();
         var source = window.InputHitTest(point) is InputElement hit && (hit == control || control.IsVisualAncestorOf(hit)) ? hit : control;
         var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         source.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, source, pointer, window, point, ++_time,
