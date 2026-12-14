@@ -66,8 +66,8 @@ internal static class PointSetSortTests
         var describe = Export<Describe>("libera_render_describe");
         var json = package.RootRenderConfiguration;
         var message = new byte[256];
-        var described = describe(json, (ulong)json.Length, 0, out var description, message, (uint)message.Length);
-        Check(described, "describe: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
+        Check(describe(json, (ulong)json.Length, 0, out var description, message, (uint)message.Length),
+            "describe: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
         var create = Export<AdapterCreate>("libera_ribbon_adapter_create");
         var adapters = new List<IntPtr>();
         for (var draw = 0u; draw < 16; draw++)
@@ -86,9 +86,6 @@ internal static class PointSetSortTests
         {
             var time = frame / 60.0;
             Check(advance(host, time, 1 / 60.0), "advance");
-            var snap = new double[5];
-            Export<TimeSnap>("libera_spawnable_host_time_snapshot")(host, snap);
-            if (frame % 10 == 0) Console.WriteLine($"DBG {frame} {string.Join(' ', snap)}");
             for (var index = 0; index < adapters.Count; index++)
             {
                 Check(update(adapters[index], host, IntPtr.Zero, time, ref camera), "update");
@@ -218,7 +215,6 @@ internal static class PointSetSortTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int TimeSnap(ulong host, double[] snapshot);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Describe(byte[] json, ulong bytes, uint preview, out IntPtr description, byte[] message, uint capacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void DescriptionDestroy(IntPtr description);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdapterCreate(IntPtr description, uint draw, out IntPtr adapter);
