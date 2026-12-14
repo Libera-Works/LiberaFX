@@ -191,7 +191,7 @@ cannot pull a point through a wall. The shapes are explicit inputs of the Constr
 - 2026-12-15: stage B made landable: full .NET suite, past assets re-frozen (rope, cloth) and DirectRubberBand frozen,
   Unreal build + automation, Unity and Godot (77 smokes) green.
 
-### Stage C plan (in progress)
+### Stage C plan (landable)
 
 Progress (worktree feat/193-constraint-pillar, WIP commits c33c04ea, 6b53d7fd, fa8916f6):
 
@@ -207,8 +207,9 @@ Progress (worktree feat/193-constraint-pillar, WIP commits c33c04ea, 6b53d7fd, f
 - [x] Engine cloth checks: Godot and the twin take the pinned row's vertical rests after two steps of fall (0.108);
   Unreal spawns the burst in the Play frame, so its first tick already links (rest 0.103). Links below the pinned row
   agree in all engines (worst 6.911 %), so the engine checks measure those, within 10 %.
-- [ ] Engine runs (UE, Godot, Unity), docs EN/JA (constraints, node reference, engine differences), operator skill,
-  feature graph, Select-Tests -Check and the engine run.
+- [x] Engine runs (2026-12-15, Select-Tests -Base main -Run -IncludeEngines): Unreal 130/130, Godot all smokes, Unity
+  all verifications but the URP decal check (the scratch project has no URP package); the three engines agree on rope
+  2.67 %, cloth 6.91 %, rules 0.048 %. Docs EN/JA, operator skill, feature graph, Select-Tests -Check done.
 
 
 What the GPU side has today: `GpuConstraintSettings` (Pattern/Strand/Width/Bend) and `GpuConstraint.lsl` derive a
