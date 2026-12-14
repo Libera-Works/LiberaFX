@@ -21,6 +21,13 @@ namespace liberafx::prepared_pool_memory_tests
 {
 namespace counting = counting_allocator;
 inline constexpr std::int64_t kLbMiB = 1024 * 1024;
+// MSVC's checked iterators (Debug) give every container a heap-allocated proxy, which the counting allocator sees:
+// 2026-12-14 the direct sprite host counted 23.0 KiB in Release and 25.5 KiB in Debug.
+#if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL > 0
+inline constexpr std::int64_t kLbDirectSpriteHostBytes = 28 * 1024;
+#else
+inline constexpr std::int64_t kLbDirectSpriteHostBytes = 24 * 1024;
+#endif
 
 std::vector<std::uint8_t> read(const std::string &path)
 {
@@ -53,7 +60,7 @@ void directSprite(const std::string &root)
     std::printf("direct sprite: %lld bytes per prepared host (estimate %llu)\n", static_cast<long long>(perHost),
                 static_cast<unsigned long long>(stats.bytesPerHost));
     // 2026-12-13: 33.8 KiB before the descriptor tables were compacted and the stage bytecode shared; now ~21.4 KiB.
-    LIBERAFX_CHECK(perHost < 24 * 1024);
+    LIBERAFX_CHECK(perHost < kLbDirectSpriteHostBytes);
     LIBERAFX_CHECK(stats.bytesPerHost * 2 > static_cast<std::uint64_t>(perHost) &&
                    stats.bytesPerHost < 2 * static_cast<std::uint64_t>(perHost));
     // Twelve of sixteen leaves a quarter chunk free, so no background growth starts: steady state allocates nothing.

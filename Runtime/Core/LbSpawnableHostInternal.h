@@ -113,14 +113,28 @@ struct AlignedBuffer final {
   }
 };
 
-// #153: borrows a host-owned scratch vector for one call, so per-frame scratch keeps its capacity instead of
-// allocating every frame. A nested call finds the home empty and allocates its own; the larger one is kept.
+// #153: host-owned per-frame scratch. The vector keeps its capacity across frames; leased marks it borrowed.
+template <class T> struct ScratchVector final {
+  std::vector<T> items;
+  bool leased = false;
+};
+
+// #153: borrows a host's scratch vector for one call, so per-frame scratch allocates nothing once warm. The common
+// call uses the host's vector in place: no vector object is built or moved, which also matters in MSVC Debug
+// builds, where every new vector allocates an iterator-debug proxy. A nested call finds the scratch leased and
+// uses its own vector for that call.
 template <class T> struct ScratchLease final {
-  std::vector<T> &home;
-  std::vector<T> value;
-  explicit ScratchLease(std::vector<T> &owner) noexcept : home(owner), value(std::move(owner)) { value.clear(); }
+  spawnable_host_detail::ScratchVector<T> &home;
+  const bool nested;
+  std::optional<std::vector<T>> own;
+  std::vector<T> &value;
+  explicit ScratchLease(ScratchVector<T> &scratch) noexcept
+      : home(scratch), nested(scratch.leased), value(nested ? own.emplace() : scratch.items) {
+    home.leased = true;
+    value.clear();
+  }
   ~ScratchLease() {
-    if (value.capacity() >= home.capacity()) home = std::move(value);
+    if (!nested) home.leased = false;
   }
   ScratchLease(const ScratchLease &) = delete;
   ScratchLease &operator=(const ScratchLease &) = delete;
@@ -350,9 +364,9 @@ struct SpawnableHost::Impl final {
   std::size_t childGameCount = 0;
   std::vector<OwnerNotice> ownerNotices;
   // #153: per-frame scratch of evaluateFrame and notifyOwnerDestroy (ScratchLease).
-  std::vector<OwnerNotice> scratchEvaluated, scratchPending;
-  std::vector<std::uint64_t> scratchOwnerTags;
-  std::vector<GeneratorInstanceId> scratchInstanceIds;
+  spawnable_host_detail::ScratchVector<OwnerNotice> scratchEvaluated, scratchPending;
+  spawnable_host_detail::ScratchVector<std::uint64_t> scratchOwnerTags;
+  spawnable_host_detail::ScratchVector<GeneratorInstanceId> scratchInstanceIds;
   std::vector<RetiredCpuEvent> retiredCpuEvents;
   std::vector<ScheduledRoute> scheduledRoutes;
   double time = -1;
