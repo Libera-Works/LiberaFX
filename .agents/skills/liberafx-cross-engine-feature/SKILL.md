@@ -65,6 +65,10 @@ Every feature must work on each target below. Record new per-engine decisions in
   - Watch the coordinate conventions: Draw Matrix rows are column-vector with the translation in w.
   - Fixtures authored in host units with Z up need `EffectAxes = (1,2,3)` and `HostUnitsPerMetre = 1`.
   - Fixed-up ribbons lie in the XZ plane, so test cameras must look down.
+- **Look at pixels, not only placement.** A placed engine object can still draw nothing (#175, `docs/design/visual-checks.md`):
+  - Unity: URP skips a DecalProjector whose GameObject has `HideFlags.DontSaveInEditor`; pooled play-mode objects use `DontSaveInBuild | NotEditable`.
+  - Unity URP: `_CameraDepthTexture` is not bound yet at `beginCameraRendering`; read the camera's Depth Texture setting instead.
+  - Unity pixel checks set URP up as a user would (`LiberaVisualScene`: saved URP asset + renderer with the feature as a sub-asset), not a pipeline built in memory.
 - **Generated Unreal assets.** For shipped materials and functions created by code, generate stable expression ids and verify a saved and reloaded copy (see `liberafx-local-test-suites`).
 - **Parity.** Record each engine's state in `docs/ENGINE_PARITY_MATRIX.md`. In the user docs, an engine that is missing, unverified or limited goes only in `docs/site/engine-differences.md` (EN + JA) per `.agents/skills/liberafx-engine-differences/SKILL.md`; when all three engines work, write nothing. Do not claim an engine you did not run.
 

@@ -1,0 +1,140 @@
+using System;
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace LiberaFx.Unity.Editor
+{
+    /// <summary>
+    /// Shared pieces of the Unity pixel checks (#175, docs/design/visual-checks.md): a URP asset with a Decal renderer
+    /// feature saved in the project as a user sets it up, a gray lit ground with a sun, a camera capture to PNG and the
+    /// footprint of the pixels that differ from the ground.
+    /// </summary>
+    internal static class LiberaVisualScene
+    {
+        const string UrpFolder = "Assets/LiberaFxVisualCheckUrp";
+        const string UrpPath = UrpFolder + "/VisualCheckUrp.asset";
+        const string RendererPath = UrpFolder + "/VisualCheckUrp_Renderer.asset";
+
+        // URP as a user sets it up, saved in the project: a URP asset with the Universal Renderer, a Decal renderer
+        // feature stored as a sub-asset of the renderer (as the renderer's "Add Renderer Feature" does) and the camera
+        // depth texture (soft particles read it). Reached through reflection: the Editor assembly does not reference URP.
+        internal static RenderPipelineAsset CreateUrp(out string note)
+        {
+            note = "";
+            var assetType = Type.GetType("UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset, Unity.RenderPipelines.Universal.Runtime");
+            var dataBase = Type.GetType("UnityEngine.Rendering.Universal.ScriptableRendererData, Unity.RenderPipelines.Universal.Runtime");
+            var decalType = Type.GetType("UnityEngine.Rendering.Universal.DecalRendererFeature, Unity.RenderPipelines.Universal.Runtime");
+            var rendererType = Type.GetType("UnityEngine.Rendering.Universal.RendererType, Unity.RenderPipelines.Universal.Runtime");
+            if (assetType == null || dataBase == null || decalType == null || rendererType == null) { note = "com.unity.render-pipelines.universal is not installed"; return null; }
+            AssetDatabase.DeleteAsset(UrpFolder);
+            AssetDatabase.CreateFolder("Assets", "LiberaFxVisualCheckUrp");
+            var createRenderer = assetType.GetMethod("CreateRendererAsset", BindingFlags.NonPublic | BindingFlags.Static);
+            if (createRenderer == null) { note = "UniversalRenderPipelineAsset.CreateRendererAsset not found"; return null; }
+            var data = (ScriptableObject)createRenderer.Invoke(null, new object[] { RendererPath, Enum.ToObject(rendererType, 1), false, "Renderer" });
+            var feature = ScriptableObject.CreateInstance(decalType);
+            feature.name = "Decal";
+            AssetDatabase.AddObjectToAsset(feature, data);
+            AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out var _, out long localId);
+            var serialized = new SerializedObject(data);
+            var features = serialized.FindProperty("m_RendererFeatures");
+            features.arraySize++;
+            features.GetArrayElementAtIndex(features.arraySize - 1).objectReferenceValue = feature;
+            var map = serialized.FindProperty("m_RendererFeatureMap");
+            map.arraySize++;
+            map.GetArrayElementAtIndex(map.arraySize - 1).longValue = localId;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(data);
+            var create = assetType.GetMethod("Create", BindingFlags.Public | BindingFlags.Static, null, new[] { dataBase }, null);
+            var asset = (RenderPipelineAsset)create.Invoke(null, new object[] { data });
+            AssetDatabase.CreateAsset(asset, UrpPath);
+            var settings = new SerializedObject(asset);
+            foreach (var (name, value) in new (string, int)[] { ("m_RequireDepthTexture", 1), ("m_MSAA", 1), ("m_SupportsHDR", 0) })
+            {
+                var property = settings.FindProperty(name);
+                if (property == null) { note += "no " + name + "; "; continue; }
+                if (property.propertyType == SerializedPropertyType.Boolean) property.boolValue = value != 0;
+                else property.intValue = value;
+            }
+            var renderScale = settings.FindProperty("m_RenderScale");
+            if (renderScale != null) renderScale.floatValue = 1f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            var technique = decalType.GetMethod("GetTechnique", BindingFlags.NonPublic | BindingFlags.Instance, null, new[] { dataBase }, null);
+            note += "saved " + UrpPath + "; technique " + technique?.Invoke(feature, new object[] { data }) + "; ";
+            return asset;
+        }
+
+        internal static RenderPipelineAsset SavedUrp() => AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(UrpPath);
+
+        internal static void UsePipeline(RenderPipelineAsset pipeline)
+        {
+            GraphicsSettings.defaultRenderPipeline = pipeline;
+            QualitySettings.renderPipeline = pipeline;
+        }
+
+        // A 30 x 30 m gray URP Lit ground at y = 0, flat ambient light and a sun straight down.
+        internal static void GroundAndSun()
+        {
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.transform.localScale = new Vector3(3, 1, 3);
+            var lit = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            lit.SetColor("_BaseColor", new Color(.25f, .25f, .25f));
+            lit.SetFloat("_Smoothness", 0);
+            ground.GetComponent<MeshRenderer>().sharedMaterial = lit;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(.2f, .2f, .2f);
+            var light = new GameObject("Sun").AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = .6f;
+            light.transform.rotation = Quaternion.Euler(90, 0, 0);
+        }
+
+        internal static Texture2D Capture(Camera camera, int width, int height, string label)
+        {
+            var target = new RenderTexture(width, height, 24);
+            var previous = RenderTexture.active;
+            camera.targetTexture = target;
+            try
+            {
+                camera.Render();
+                RenderTexture.active = target;
+                var image = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                image.Apply();
+                File.WriteAllBytes(Path.Combine(Directory.GetParent(Application.dataPath).FullName, label + ".png"), image.EncodeToPNG());
+                return image;
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                RenderTexture.active = previous;
+                Object.DestroyImmediate(target);
+            }
+        }
+
+        // Pixels in columns [x0, x1) that differ from the ground: count, principal-axis angle (degrees) and elongation.
+        internal static (int Count, double Angle, double Elongation) Footprint(Texture2D image, int x0, int x1, Color ground)
+        {
+            double n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+            for (var y = 0; y < image.height; y++)
+                for (var x = Math.Max(0, x0); x < Math.Min(image.width, x1); x++)
+                {
+                    var colour = image.GetPixel(x, y);
+                    if (Math.Abs(colour.r - ground.r) + Math.Abs(colour.g - ground.g) + Math.Abs(colour.b - ground.b) < .15f) continue;
+                    n++; sx += x; sy += y; sxx += x * (double)x; syy += y * (double)y; sxy += x * (double)y;
+                }
+            if (n == 0) return (0, 0, 0);
+            var (mx, my) = (sx / n, sy / n);
+            var (cxx, cyy, cxy) = (sxx / n - mx * mx, syy / n - my * my, sxy / n - mx * my);
+            var spread = Math.Sqrt(Math.Max((cxx - cyy) * (cxx - cyy) / 4 + cxy * cxy, 0));
+            var longAxis = (cxx + cyy) / 2 + spread;
+            var shortAxis = Math.Max((cxx + cyy) / 2 - spread, 1e-6);
+            return ((int)n, .5 * Math.Atan2(2 * cxy, cxx - cyy) * 180 / Math.PI, Math.Sqrt(longAxis / shortAxis));
+        }
+    }
+}

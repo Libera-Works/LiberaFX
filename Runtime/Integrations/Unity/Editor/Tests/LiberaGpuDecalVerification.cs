@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LiberaFx.Unity.Editor
 {
@@ -13,7 +14,9 @@ namespace LiberaFx.Unity.Editor
     /// over 120 frames (60 fps game time): readbacks happen; once rows arrive exactly 16 decals are active (dead slots'
     /// zero rows place nothing); sorted along the row they are 0.5 m apart on one line, each 1 x 0.5 x 1 m (the default
     /// Size); and the row has moved along +Z by about 0.1 m/s of game time (within 20 frames of the expected drift: the readback lag varies).
-    /// Without URP (the built-in pipeline) no decal can be placed: then only the readbacks are checked.
+    /// With URP the check saves a URP asset with a Decal feature in the project (LiberaVisualScene), lays a gray ground
+    /// and at the end looks top-down: the 16 default-material decals show as one strip along X. Without URP (the
+    /// built-in pipeline) no decal can be placed: then only the readbacks are checked.
     /// Fixtures: CommentImageSmokeTests --point-set-fixtures DIR; set LIBERAFX_UNITY_POINT_SET_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaGpuDecalVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -26,6 +29,9 @@ namespace LiberaFx.Unity.Editor
         static string decalsId;
         static int startFrame, lastFrame;
         static float firstZ = float.NaN, firstTime, maxLag;
+        static Camera camera;
+        static RenderPipelineAsset previousPipeline;
+        static string urpNote = "";
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "gpu-decal-verification.txt");
 
         static LiberaGpuDecalVerification() => EditorApplication.playModeStateChanged += Changed;
@@ -33,6 +39,9 @@ namespace LiberaFx.Unity.Editor
         public static void Run()
         {
             File.WriteAllText(ResultPath, "STARTED\n");
+            // URP with a Decal feature saved in the project (as the visual check does), so the decals can be seen.
+            try { SessionState.SetString(Key + ".Urp", LiberaVisualScene.CreateUrp(out var note) != null ? "" : note); }
+            catch (Exception error) { SessionState.SetString(Key + ".Urp", error.GetBaseException().Message); }
             SessionState.SetBool(Key, true);
             EditorSettings.enterPlayModeOptionsEnabled = false;
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
@@ -48,7 +57,15 @@ namespace LiberaFx.Unity.Editor
                 decalsId = File.ReadAllLines(Path.Combine(directory, "gpu-decal.nodes.txt"))
                     .Select(line => line.Trim().Split(' ')).Single(parts => parts.Length == 2 && parts[0] == "Decals")[1];
                 Time.captureFramerate = 60;
-                var camera = new GameObject("GPU decal camera").AddComponent<Camera>();
+                previousPipeline = GraphicsSettings.defaultRenderPipeline;
+                urpNote = SessionState.GetString(Key + ".Urp", "");
+                var urp = LiberaVisualScene.SavedUrp();
+                if (urp != null)
+                {
+                    LiberaVisualScene.UsePipeline(urp);
+                    LiberaVisualScene.GroundAndSun();
+                }
+                camera = new GameObject("GPU decal camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 5, -10);
                 camera.transform.LookAt(Vector3.zero);
                 camera.tag = "MainCamera";
@@ -116,6 +133,22 @@ namespace LiberaFx.Unity.Editor
                 var report = $"{decals.DecalReadbacks} readbacks ({pending} pending at the end), {decals.ActiveDecals} decals after a flush, URP {LiberaFxDecalProjectors.Available}, first z {firstZ:F4}, lag change up to {maxLag:F1} frames\n";
                 Require(decals.DecalReadbacks > 0, "The decal rows are read back: " + report);
                 Require(!LiberaFxDecalProjectors.Available || decals.ActiveDecals == 16 && !float.IsNaN(firstZ), "16 decals are placed: " + report);
+                if (LiberaFxDecalProjectors.Available)
+                {
+                    // Pixels: top-down over the row, the 16 default-material decals (1 x 1 m footprints, 0.5 m apart
+                    // along X, so they join into one 8.5 x 1 m strip) show on the gray ground.
+                    Require(LiberaVisualScene.SavedUrp() != null, "URP with a Decal renderer feature: " + urpNote);
+                    camera.orthographic = true;
+                    camera.orthographicSize = 3f;
+                    var rowZ = decals.DecalPosition(0).z;
+                    camera.transform.SetPositionAndRotation(new Vector3(0, 10, rowZ), Quaternion.LookRotation(Vector3.down, Vector3.forward));
+                    var top = LiberaVisualScene.Capture(camera, 1152, 648, "gpu-decal-top");
+                    var strip = LiberaVisualScene.Footprint(top, 0, top.width, top.GetPixel(2, 2));
+                    report += $"top-down: {strip.Count} decal px, {strip.Angle:F1} deg, x{strip.Elongation:F1}\n";
+                    // 108 px per m: the full 8.5 x 1 m strip is about 99,000 px; ask for a fifth of it.
+                    Require(strip.Count > 20000, "The GPU decals draw on the ground: " + report);
+                    Require(Math.Abs(strip.Angle) < 5 && strip.Elongation > 4, "The decals form one strip along X: " + report);
+                }
                 File.WriteAllText(ResultPath, report + "PASS: Unity GPU Decal Renderer places the read-back rows\n");
                 Finish(null);
             }
@@ -131,6 +164,8 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             Time.captureFramerate = 0;
+            GraphicsSettings.defaultRenderPipeline = previousPipeline;
+            QualitySettings.renderPipeline = null;
             SessionState.EraseBool(Key);
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
             EditorApplication.isPlaying = false;

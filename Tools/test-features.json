@@ -3009,11 +3009,15 @@
         "Tests/VisualCheckFixtures.cs",
         "docs/design/visual-checks.md",
         "Runtime/Integrations/Godot/Tests/visual_decal_soft_smoke.gd",
-        "Runtime/Integrations/Unity/Editor/Tests/LiberaVisualDecalSoftVerification.cs"
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaVisualDecalSoftVerification.cs",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaVisualScene.cs",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxSoftParticles.cs",
+        "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalProjectors.cs"
       ],
       "dependsOn": ["decal", "cpu-particles"],
       "tests": {
-        "godot": ["visual_decal_soft_smoke"]
+        "godot": ["visual_decal_soft_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run"]
       }
     },
     {

@@ -115,12 +115,17 @@ namespace LiberaFx.Unity
                 value(colorSlot + 3));
         }
 
+        internal static HideFlags ProjectorHideFlags(bool playing) =>
+            playing ? HideFlags.DontSaveInBuild | HideFlags.NotEditable : HideFlags.DontSave | HideFlags.NotEditable;
+
         private Component Projector(int index)
         {
             while (projectors.Count <= index)
             {
+                // Not DontSaveInEditor while playing: URP skips projectors whose GameObject carries it in the Editor
+                // (the decal is placed but never drawn; #175 visual check). Play-mode objects are not saved anyway.
                 var gameObject = new GameObject("Libera FX decal " + nodeId)
-                    { hideFlags = HideFlags.DontSave | HideFlags.NotEditable, layer = parent.gameObject.layer };
+                    { hideFlags = ProjectorHideFlags(Application.isPlaying), layer = parent.gameObject.layer };
                 gameObject.transform.SetParent(parent, false);
                 var projector = gameObject.AddComponent(ProjectorType);
                 pivotProperty?.SetValue(projector, Vector3.zero);

@@ -31,15 +31,21 @@ is written.
 | Engine | Decal | Soft particles |
 | --- | --- | --- |
 | Godot (mobile, forward_plus) | Pass: 30.0–30.6° against 30.0°, elongation 4.0 (the Z flip is handled) | Pass: soft 0.06 against hard 0.16 near the ground; 0.62 = 0.62 at 0.8 m |
-| Unity 6.3 URP | Open: the marker passes (30.0°, 3.99), but no decal pixels | Not reached |
+| Unity 6.3 URP (DBuffer) | Pass: 30.0° against 30.0°, elongation 4.00; 5184 px = the 2 × 0.5 m box at 72 px/m | Pass: soft 0.024 against hard 0.067 near the ground; 0.129 = 0.129 at 0.8 m |
 | Unreal | Not written yet | Not written yet |
 
-Unity finding:
+The Unity check (`LiberaVisualDecalSoftVerification`) saves a URP asset and Universal Renderer under
+`Assets/LiberaFxVisualCheckUrp`, with a Decal renderer feature stored as a sub-asset of the renderer and Depth Texture
+on, as a user sets it up. `LiberaVisualScene` holds the shared ground, capture and footprint code.
 
-- The LIBERA FX side is correct. The DecalProjector sits at (−2.5, 0, 0), faces down, has size (2, 0.5, 0.5),
-  fade 1 and material `Shader Graphs/Decal`.
-- URP still draws nothing. The URP asset and its DecalRendererFeature are built at runtime through reflection.
-- Setting the feature's technique to Screen Space by reflection made the whole image black.
-- Next step: repeat with a URP asset and renderer saved in the test project with a Decal feature (as a user would set
-  it up), to decide between a test-setup limit and a product bug.
-- `LiberaGpuDecalVerification` checks projector placement only, not pixels.
+Unity findings (two product bugs, both fixed):
+
+- **Decals were placed but not drawn.** The pooled projector GameObjects carried `HideFlags.DontSave`. In the Editor,
+  URP skips a DecalProjector whose GameObject has `DontSaveInEditor`: a plain projector with only that flag draws
+  nothing, and the same projector without it draws. `LiberaFxDecalProjectors` now uses `DontSaveInBuild | NotEditable`
+  while playing; play-mode objects are not saved anyway. Edit mode keeps `DontSave`. The verification checks the flag.
+- **Soft particles never faded under URP.** `LiberaFxSoftParticles` decided "depth ready" from
+  `Shader.GetGlobalTexture("_CameraDepthTexture")` at `beginCameraRendering`, before the render graph publishes it.
+  It now reads the camera's Depth Texture setting (camera override, else the URP asset's).
+- `LiberaGpuDecalVerification` now also looks at pixels. Using the same saved URP, it views the 16 decals top-down;
+  they make one strip, 99 144 px, 0.0°, elongation 8.5, as expected for 8.5 × 1 m.

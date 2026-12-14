@@ -694,6 +694,14 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaVisualDecalSoftVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_VISUAL_CHECK_FIXTURES": "{fixtures}/visual-check"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#175: top-down, the Direct Decal lies along a same-footprint marker model; from the side, the soft sprite fades where it cuts the ground (docs/design/visual-checks.md). Needs URP; the check saves its own URP asset with a Decal feature."
+    },
     "LiberaFx.Unity.Editor.LiberaGpuEventPointsVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
