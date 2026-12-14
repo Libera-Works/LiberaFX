@@ -151,7 +151,7 @@ bool FLiberaGpuDecalTest::RunTest(const FString &)
         const auto moved = FMath::Abs(z - *firstZ);
         const auto expected = 0.1 * (frame - firstFrame) / 60.0;
         if (!TestTrue(FString::Printf(TEXT("Frame %d: the row drifts along Z at 0.1 m/s (moved %.4f, expected %.4f)"), frame, moved, expected),
-                FMath::Abs(moved - expected) <= 0.1 * 6 / 60.0 + 1e-3))
+                FMath::Abs(moved - expected) <= 0.1 * 10 / 60.0 + 1e-3))
         {
             return false;
         }

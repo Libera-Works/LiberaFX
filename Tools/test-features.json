@@ -2986,7 +2986,7 @@
       "paths": [
         "Assets/Nodes/CpuParticleDecalRenderer.json",
         "Assets/Nodes/GpuParticleDecalRenderer.json",
-        "Services/Samples/ParticleSamples.GpuDecal.cs",
+        "Assets/Samples/GpuDecalSplats.lfxproj", "Services/Samples/ParticleSamples.GpuDecal.cs",
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxDecalProjectors.cs",
         "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Decal.cs",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuDecalVerification.cs",

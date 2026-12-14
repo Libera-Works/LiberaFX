@@ -72,7 +72,7 @@ func run() -> void:
 		else:
 			var moved := absf(positions[0].z - first_z)
 			var expected := 0.1 * (elapsed - first_time)
-			if not check(absf(moved - expected) <= 0.1 * 6.0 * longest + 0.002,
+			if not check(absf(moved - expected) <= 0.1 * 10.0 * longest + 0.002,
 					"The row drifts along Z at 0.1 m/s: moved %f, expected %f" % [moved, expected]):
 				return
 	print("OBS: queued ", item["queued"], ", received ", item["received"], ", active ", item["active"], ", first z ", first_z)

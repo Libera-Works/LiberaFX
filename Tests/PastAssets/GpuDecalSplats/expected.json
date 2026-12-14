@@ -1,0 +1,55 @@
+{
+  "asset": "GpuDecalSplats",
+  "load": {
+    "problems": [],
+    "nodes": 14,
+    "connections": 13,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuBurstTriggers": 1,
+      "gpuEmitterTransforms": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 42841,
+    "packageSha256": "e4d22f9fd2ac9bde0d610e1c6d0c0affb1e3314b70be7ae544b8dacbde738949"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

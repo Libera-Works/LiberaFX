@@ -160,6 +160,10 @@ checked in all three engines.
   albedo, normal and emission textures and its albedo color, not its shader.
   A LIBERA FX screen-space decal that works the same everywhere is planned
   (#173).
+  The GPU Decal Renderer places decals from rows read back from the GPU, so
+  they trail the particles: 2 to 3 frames in Unreal Engine and Godot, and
+  up to about 13 frames in Unity batch runs. A frame whose readback is not
+  ready keeps the previous decals.
 
 ## Soft particles {#soft-particles}
 
