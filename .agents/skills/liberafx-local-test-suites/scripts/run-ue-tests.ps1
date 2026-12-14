@@ -32,7 +32,7 @@ $a = @(
  "-LiberaProceduralFixtures=$S\procedural", "-LiberaProceduralOutput=$O\proc",
  "-LiberaParticleMaterialFixtures=$S\pm", "-LiberaParticleMaterialOutput=$O\pm",
  "-LiberaInstanceGameIoFixture=$S\gameio\InstanceGameIo.lfxp",
- "-LiberaGpuModelFixture=$S\gpu-model.lfxp", "-LiberaDrivenModelMaterialFixture=$S\driven-gpu-model.lfxp", "-LiberaDirectModelFixture=$S\direct-model.lfxp", "-LiberaDirectRibbonFixture=$S\direct-ribbon.lfxp",
+ "-LiberaGpuModelFixture=$S\gpu-model.lfxp", "-LiberaGpuProceduralModelFixture=$S\gpu-procedural-model.lfxp", "-LiberaDrivenModelMaterialFixture=$S\driven-gpu-model.lfxp", "-LiberaDirectModelFixture=$S\direct-model.lfxp", "-LiberaDirectRibbonFixture=$S\direct-ribbon.lfxp",
  "-LiberaMetaballFixtures=$S\metaball", "-LiberaMetaballOutput=$O\metaball", "-LiberaGpuConstraintFixtures=$S\gpu-constraint",
  "-LiberaFluidFixtures=$S\f2d", "-LiberaFluidSamples=$S\samples",
  "-LiberaWorldFieldFixtures=$S\wf", "-LiberaPostProcessFixtures=$S\pp", "-LiberaRenderTargetFixtures=$S\rt", "-LiberaDrawOrderFixtures=$S\draw-order", "-LiberaEffectNodeFixtures=$S\effect-node", "-LiberaEmitterDeltaFixtures=$S\emitter-delta", "-LiberaSceneDepthFixtures=$S\sd", "-LiberaTopologyFixtures=$S\topo", "-LiberaPointSetFixtures=$S\point-set", "-LiberaMorphColorFixtures=$S\morph",

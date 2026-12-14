@@ -26,22 +26,46 @@
 // and nothing before the effect plays. Fixture: CommentImageSmokeTests --gpu-model-fixture PATH.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuModelTest, "Libera.Editor.GpuModel",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+// #181: the same with a Procedural Model on the Model pin (its default box, white): the scope's model is built into a
+// static mesh and instanced; the translucent procedural master shows in the final colour.
+// Fixture: CommentImageSmokeTests --gpu-procedural-model-fixture PATH.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuProceduralModelTest, "Libera.Editor.GpuProceduralModel",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FLiberaGpuModelTest::RunTest(const FString& parameters)
+// #181: GPU Ribbon Renderers with a Material on the card's pin (gpu-ribbon-engine / gpu-ribbon-procedural in the
+// topology fixtures): an Engine Material (an unlit red one, bound to /Game/LiberaTests/M_RibbonSurface) draws the
+// strips as a surface the GPU expands, and a Procedural Material's texture shows on the strips.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuRibbonMaterialTest, "Libera.Editor.GpuRibbonMaterial",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+namespace
+{
+struct FGpuCaptureCase
+{
+    const TCHAR* Argument = nullptr; // -Argument=<absolute .lfxp>, or a folder when File is set
+    const TCHAR* File = nullptr;
+    ESceneCaptureSource Source = ESceneCaptureSource::SCS_BaseColor;
+    FString Key; // an asset binding for the effect, if any
+    UObject* Bound = nullptr;
+    bool bRed = false; // count red pixels only (the Engine Material) instead of any lit pixel
+};
+
+bool RunGpuModelCapture(FAutomationTestBase& test, const FGpuCaptureCase& use)
 {
     auto source = FString{};
-    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuModelFixture="), source) || FPaths::IsRelative(source))
+    if (!FParse::Value(FCommandLine::Get(), use.Argument, source) || FPaths::IsRelative(source))
     {
-        AddError(TEXT("Supply -LiberaGpuModelFixture=<absolute gpu-model.lfxp>."));
+        test.AddError(FString::Printf(TEXT("Supply -%s<absolute path>."), use.Argument));
         return false;
     }
+    if (use.File) source = FPaths::Combine(source, use.File);
     auto bytes = TArray<uint8>{};
-    if (!TestTrue(TEXT("GPU model fixture loads"), FFileHelper::LoadFileToArray(bytes, *source))) return false;
+    if (!test.TestTrue(TEXT("GPU model fixture loads"), FFileHelper::LoadFileToArray(bytes, *source))) return false;
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false)
         .CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false)
         .ShouldSimulatePhysics(false).SetTransactional(false);
     auto world = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
-    if (!TestNotNull(TEXT("Isolated world"), world)) return false;
+    if (!test.TestNotNull(TEXT("Isolated world"), world)) return false;
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(world);
     ON_SCOPE_EXIT
     {
@@ -57,8 +81,9 @@ bool FLiberaGpuModelTest::RunTest(const FString& parameters)
     camera->TextureTarget = target;
     camera->bCaptureEveryFrame = false;
     camera->bCaptureOnMovement = false;
-    // Base colour needs no light: the Cube's material shows wherever an instance is drawn.
-    camera->CaptureSource = ESceneCaptureSource::SCS_BaseColor;
+    // Base colour needs no light: the Cube's material shows wherever an instance is drawn (a translucent material
+    // shows in the final colour instead).
+    camera->CaptureSource = use.Source;
     camera->ShowFlags.SetTemporalAA(false);
     camera->ShowFlags.SetFog(false);
     camera->ShowFlags.SetAtmosphere(false);
@@ -75,21 +100,23 @@ bool FLiberaGpuModelTest::RunTest(const FString& parameters)
         if (!target->GameThread_GetRenderTargetResource()->ReadFloat16Pixels(pixels) || pixels.Num() != 256 * 256) return false;
         count = 0;
         for (const auto& pixel : pixels)
-            count += pixel.R.GetFloat() + pixel.G.GetFloat() + pixel.B.GetFloat() > 0.05f;
+            count += use.bRed ? pixel.R.GetFloat() > 0.5f && pixel.G.GetFloat() < 0.2f && pixel.B.GetFloat() < 0.2f
+                : pixel.R.GetFloat() + pixel.G.GetFloat() + pixel.B.GetFloat() > 0.05f;
         return true;
     };
     auto actor = world->SpawnActor<ALiberaEffectActor>();
     auto component = actor->EffectComponent;
     component->bAutoPlay = false;
+    if (use.Bound) component->AssetBindings.Add({use.Key, use.Bound});
     auto asset = NewObject<ULiberaSpawnableAsset>(actor);
-    if (!TestEqual(TEXT("GPU model package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
+    if (!test.TestEqual(TEXT("GPU model package validates"), asset->SetPackageBytes(bytes), ELiberaRuntimeResult::Ok))
         return false;
     component->Package = asset;
     auto before = 0;
-    if (!TestTrue(TEXT("Capture before play"), covered(before)) ||
-        !TestEqual(TEXT("Nothing is drawn before play"), before, 0))
+    if (!test.TestTrue(TEXT("Capture before play"), covered(before)) ||
+        !test.TestEqual(TEXT("Nothing is drawn before play"), before, 0))
         return false;
-    if (!TestEqual(*FString::Printf(TEXT("GPU model effect plays: %s"), *component->LastError),
+    if (!test.TestEqual(*FString::Printf(TEXT("GPU model effect plays: %s"), *component->LastError),
         component->Play(), ELiberaRuntimeResult::Ok)) return false;
     auto after = 0;
     const auto deadline = FPlatformTime::Seconds() + 30;
@@ -99,17 +126,46 @@ bool FLiberaGpuModelTest::RunTest(const FString& parameters)
         FWorldDelegates::OnWorldPostActorTick.Broadcast(world, LEVELTICK_All, 0.1f);
         FAssetCompilingManager::Get().ProcessAsyncTasks(true);
         if (GShaderCompilingManager) GShaderCompilingManager->ProcessAsyncResults(false, false);
-        if (!TestTrue(*FString::Printf(TEXT("Capture while playing: %s"), *component->LastError), covered(after)))
+        if (!test.TestTrue(*FString::Printf(TEXT("Capture while playing: %s"), *component->LastError), covered(after)))
             return false;
         if (after > 50) break;
         FPlatformProcess::Sleep(0.01f);
     } while (FPlatformTime::Seconds() < deadline);
-    if (!TestTrue(*FString::Printf(TEXT("GPU particles draw engine Cubes (%d covered pixels): %s"), after,
+    if (!test.TestTrue(*FString::Printf(TEXT("GPU particles draw their models (%d covered pixels): %s"), after,
             *component->LastError), after > 50))
         return false;
-    AddInfo(FString::Printf(TEXT("GPU model coverage: %d pixels"), after));
+    test.AddInfo(FString::Printf(TEXT("GPU model coverage: %d pixels"), after));
     component->Stop();
     return true;
+}
+}
+
+bool FLiberaGpuModelTest::RunTest(const FString& parameters)
+{
+    return RunGpuModelCapture(*this, {TEXT("LiberaGpuModelFixture=")});
+}
+
+bool FLiberaGpuProceduralModelTest::RunTest(const FString& parameters)
+{
+    return RunGpuModelCapture(*this, {TEXT("LiberaGpuProceduralModelFixture="), nullptr, ESceneCaptureSource::SCS_FinalColorLDR});
+}
+
+bool FLiberaGpuRibbonMaterialTest::RunTest(const FString& parameters)
+{
+    // An unlit red Engine Material: the surface shows red wherever a strip is drawn.
+    auto* red = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
+    red->SetShadingModel(MSM_Unlit);
+    auto* color = NewObject<UMaterialExpressionVectorParameter>(red);
+    color->ParameterName = TEXT("Color");
+    color->DefaultValue = FLinearColor::Red;
+    red->GetExpressionCollection().AddExpression(color);
+    red->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
+    red->PostEditChange();
+    const auto engine = RunGpuModelCapture(*this, {TEXT("LiberaTopologyFixtures="), TEXT("gpu-ribbon-engine.lfxp"),
+        ESceneCaptureSource::SCS_FinalColorLDR, TEXT("/Game/LiberaTests/M_RibbonSurface"), red, true});
+    const auto procedural = RunGpuModelCapture(*this, {TEXT("LiberaTopologyFixtures="), TEXT("gpu-ribbon-procedural.lfxp"),
+        ESceneCaptureSource::SCS_FinalColorLDR});
+    return engine && procedural;
 }
 // #122: a GPU Model Renderer's Material pin input driven by the graph updates every frame. The fixture draws the
 // engine Cube with builtin:unlit-color whose Color = (frac(Time), 0.25, 0.5, 1); the material instance the

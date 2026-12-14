@@ -19,6 +19,7 @@ public static partial class TopologyLayerTests
         VerifyParticles();
         VerifyRestoredRules();
         VerifyGpuParticles();
+        VerifyGpuRibbonMaterials();
         VerifyParticleRibbonRenderer();
         VerifyParticleTopologyGraph();
         TopologyDrawMatrixTests.Run();
@@ -546,6 +547,13 @@ public static partial class TopologyLayerTests
             // Unity binds GPU programs by node id (W8-4).
             var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
             File.AppendAllText(Path.Combine(directory, "gpu-topology.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
+        }
+        // #181: GPU Trails with a Material on the Ribbon card's pin (gpu-ribbon-material.txt: name and GPU node id).
+        foreach (var (name, graph) in GpuRibbonMaterialFixtures(trail))
+        {
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph))));
+            var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
+            File.AppendAllText(Path.Combine(directory, "gpu-ribbon-material.txt"), $"{name} {system.Id:D}" + Environment.NewLine);
         }
         // W4 (Libera.Runtime.AkiraField): the AkiraField sample, and the same effect without its Ribbon renderer.
         var akira = LiberaFx.Services.Samples.ParticleSamples.Create("AkiraField");

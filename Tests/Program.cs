@@ -257,6 +257,13 @@ internal static class Program
                 LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(LiberaFx.Tests.GpuModelRendererTests.Sample(out _))));
             return;
         }
+        if (args is ["--gpu-procedural-model-fixture", var gpuProceduralModelPath])
+        {
+            InitializeIsolatedUi();
+            File.WriteAllBytes(gpuProceduralModelPath, LiberaFx.Services.Compilation.SpawnableGroupPackageBinary.Serialize(
+                LiberaFx.Services.Compilation.SpawnableGroupPackage.Compile(LiberaFx.Tests.GpuModelRendererTests.ProceduralSample(out _))));
+            return;
+        }
         if (args is ["--direct-draw"])
         {
             InitializeIsolatedUi();
