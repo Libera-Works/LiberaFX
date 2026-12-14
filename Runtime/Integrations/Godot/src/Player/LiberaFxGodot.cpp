@@ -53,7 +53,10 @@ void LiberaSharedEffectWorld::_process(double)
     updateSceneDepth(frames_.data(), count, firstPlayer && firstPlayer->is_inside_tree() ? firstPlayer->get_viewport() : nullptr);
     const auto status = world_->advance(frames_.data(), count);
     physics_.clear();
-    if (status == Result::Ok) applyPhysicsEvents();
+    if (status == Result::Ok) {
+        applyPhysicsEvents();
+        reportDanglingReads(); // #203 stage C
+    }
     for (auto entry = std::size_t{}; entry < ready_.size(); ++entry) {
         const auto& next = ready_[entry];
         const auto index = frameIndices_[entry];
@@ -96,7 +99,10 @@ int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>&
     updateSceneDepth(frames.data(), frames.size(), players.empty() || !players[0]->is_inside_tree() ? nullptr : players[0]->get_viewport());
     const auto status = world_->advance(frames.data(), frames.size());
     physics_.clear();
-    if (status == Result::Ok) applyPhysicsEvents();
+    if (status == Result::Ok) {
+        applyPhysicsEvents();
+        reportDanglingReads(); // #203 stage C
+    }
     auto first = 0;
     for (const auto& entry : entries) {
         // Event handlers may stop/free/restart another player after the join.
@@ -156,6 +162,7 @@ void initialize(godot::ModuleInitializationLevel level)
         godot::ClassDB::register_internal_class<LiberaSharedEffectWorld>();
         godot::ClassDB::register_class<LiberaEffectPlayer>();
         registerFieldNodes();
+        registerPointSourceNodes();
         registerSceneDepthClasses();
         registerPostProcessClasses();
         registerGodotDebugPlayback();

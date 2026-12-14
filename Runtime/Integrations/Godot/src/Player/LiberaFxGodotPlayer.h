@@ -73,6 +73,10 @@ inline constexpr auto kLbTopologyBackendSetting = "libera_fx/runtime/topology_ba
 class LiberaEffectPlayer;
 // LiberaFieldSource / LiberaFieldReceiver (LiberaFxGodotFieldNodes.cpp).
 void registerFieldNodes();
+void registerPointSourceNodes();
+// #203 stage C: logs a package's dependency table the first time this process plays it, and warns about res://
+// resources it needs that do not exist (LiberaFxGodotPointSource.cpp).
+void reportPackageDependencies(const SpawnablePackage& package, const std::uint8_t* bytes, std::size_t count);
 class LiberaSharedEffectWorld final : public Node {
     GDCLASS(LiberaSharedEffectWorld, Node)
     struct Pending { uint64_t player = 0, generation = 0; double time = 0, delta = 0; uint64_t revision = 0; };
@@ -89,6 +93,11 @@ class LiberaSharedEffectWorld final : public Node {
     CpuSceneDepthImage sceneDepth_;
     bool sceneDepthSet_ = false, sceneDepthTest_ = false;
     void updateSceneDepth(const EffectFrame* frames, std::size_t count, godot::Viewport* viewport);
+    // #203 stage C: shared names effects read that nothing publishes, by the advance they were first seen.
+    int64_t advances_ = 0;
+    std::map<std::string, int64_t> danglingSince_;
+    std::vector<std::string> danglingWarned_;
+    void reportDanglingReads();
 protected:
     static void _bind_methods() {}
 public:
@@ -100,6 +109,14 @@ public:
     const std::vector<FieldPhysicsEvent>& last_physics_events() const { return physics_; }
     // Tests (#175): from the next advance on, this image instead of the readback (width 0 ends it).
     void set_scene_depth_for_test(const CpuSceneDepthImage& image);
+    // #201 Shared Point Sets (shared-point-sets.md §8): Godot positions and the world's basis; values: count x
+    // attribute count x 4 floats. An empty point list leaves the name.
+    bool set_shared_points(uint64_t publisher, const std::string& name, const std::vector<double>& positions,
+                           const std::vector<std::string>& attributes, const std::vector<float>& values);
+    void remove_shared_point_publisher(uint64_t publisher);
+    bool shared_point_stats(const std::string& name, shared_points::NameStats& out) const;
+    // #203 stage C: names effects read at the last advance that nothing publishes.
+    std::vector<std::string> dangling_shared_reads() const;
     host::PreparedPlaybackCache prepared;
     LiberaSharedEffectWorld()
     {

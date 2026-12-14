@@ -329,6 +329,27 @@
       "timeoutSeconds": 300,
       "testHooks": false
     },
+    "shared_chandelier_smoke": {
+      "files": [
+        {
+          "from": "shared-chandelier/shared-chandelier.lfxp",
+          "to": "shared-chandelier.lfxp"
+        },
+        {
+          "from": "shared-chandelier/shared-chandelier.txt",
+          "to": "shared-chandelier.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "moving_home_smoke": {
       "files": [
         {

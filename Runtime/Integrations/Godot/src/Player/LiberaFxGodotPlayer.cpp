@@ -80,6 +80,7 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
     if (result != Result::Ok) {
         return code(result);
     }
+    reportPackageDependencies(package, played.bytes, played.count);
     if (played.assetOverride) {
         bindTransferredResources(*this, played);
         LiberaAssetOverrideMarker::ensure(*this);
