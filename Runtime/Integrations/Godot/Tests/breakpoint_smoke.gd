@@ -37,9 +37,12 @@ func run() -> void:
 		await create_timer(0.1).timeout
 		var status: Dictionary = player.poll()
 		while status["busy"] and Time.get_ticks_msec() < deadline:
+			# The root Cube is a Direct Draw: one MultiMesh submitted through the RenderingServer (no scene nodes).
 			var scope := player.get_node_or_null("LiberaFxRootScope") as Node3D
-			if not check(scope != null and scope.visible and scope.get_child_count() == 1
-					and scope.get_child(0) is MeshInstance3D, "Debug scene stays visible while paused"):
+			var stats: Dictionary = player.get_render_stats()
+			if not check(scope != null and scope.is_visible_in_tree() and stats.get("cpu_multimesh_batches") == 1
+					and stats.get("render_server_instances") == 1,
+					"Debug scene stays visible while paused: %s" % stats):
 				return
 			if not FileAccess.file_exists("res://breakpoint-visual.flag"):
 				var marker := FileAccess.open("res://breakpoint-visual.flag", FileAccess.WRITE)

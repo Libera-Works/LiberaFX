@@ -1179,7 +1179,10 @@ internal static class Program
         }
         if (args is ["--godot-breakpoint", var godotExecutable, var godotProject])
         {
-            GodotBreakpointTests.Run(godotExecutable, godotProject).GetAwaiter().GetResult();
+            InitializeIsolatedUi(); // the graph view model reads the editor localisation
+            // Avalonia owns this thread's synchronisation context: pump it while the debugger session runs.
+            RunOnUiThread(GodotBreakpointTests.Run(godotExecutable, godotProject), TimeSpan.FromSeconds(60),
+                "The Godot breakpoint check did not finish within 60 s.");
             return;
         }
         if (args is ["--godot-package-preview", var previewExecutable, var extensionDll])

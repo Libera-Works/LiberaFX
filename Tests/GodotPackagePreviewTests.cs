@@ -92,10 +92,9 @@ internal static class GodotPackagePreviewTests
             Directory.CreateDirectory(Path.Combine(projectRoot, "bin"));
             File.Copy(Path.Combine(godotSource, "liberafx.gdextension"),
                 Path.Combine(projectRoot, "liberafx.gdextension"));
-            File.Copy(Path.Combine(godotSource, "liberafx_live_preview.gd"),
-                Path.Combine(projectRoot, "liberafx_live_preview.gd"));
-            File.Copy(Path.Combine(godotSource, "liberafx_package_preview.gd"),
-                Path.Combine(projectRoot, "liberafx_package_preview.gd"));
+            // Every addon script, as a game project has them: the preview scripts preload their helpers.
+            foreach (var script in Directory.GetFiles(godotSource, "liberafx_*.gd"))
+                File.Copy(script, Path.Combine(projectRoot, Path.GetFileName(script)));
             File.Copy(Path.Combine(godotSource, "Tests", "godot_wss_editor_send_smoke.gd"),
                 Path.Combine(projectRoot, "godot_wss_editor_send_smoke.gd"));
             var extensionHash = SHA256.HashData(File.ReadAllBytes(existingExtensionDll));
