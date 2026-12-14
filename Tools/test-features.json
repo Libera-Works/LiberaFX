@@ -963,7 +963,11 @@
         "Runtime/tests/InstanceGameIoTests.cpp",
         "Runtime/tests/SceneBindingTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaInstanceGameIoFacadeTests.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSignalValueTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSkeletalPoseTests.cpp",
+        "Runtime/Integrations/Godot/Tests/signal_value_smoke.gd",
+        "Assets/Enums/SignalValueType.json",
+        "docs/design/signal-values.md",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaFxSourceBatchAcceptanceVerification*.cs",
         "Assets/Nodes/GameIoRuntimeOutputSignal.json",
         "Assets/Nodes/InputProperty.json",
@@ -979,9 +983,11 @@
       "tests": {
         "dotnet": ["--game-io", "--source-batch-contracts", "--editor-checks"],
         "ctest": ["liberafx_instance_game_io_tests", "liberafx_scene_binding_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.SkeletalPose.AnimatedPackage"],
+        "unreal": ["Libera.Runtime.Spawnable.GameIoRendering", "Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues", "Libera.Runtime.SkeletalPose.AnimatedPackage"],
+        "godot": ["signal_value_smoke"],
         "unity": [
           "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoPlayModeBatch",
+          "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch",
           "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch",
           "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletalPoseEditorBatch",
           "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSkeletalPosePlayModeAcceptance",
@@ -991,8 +997,9 @@
       "smoke": {
         "dotnet": ["--game-io"],
         "ctest": ["liberafx_instance_game_io_tests"],
-        "unreal": ["Libera.Runtime.Spawnable.InstanceGameIoFacade"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch"]
+        "unreal": ["Libera.Runtime.Spawnable.InstanceGameIoFacade", "Libera.Runtime.Spawnable.SignalValues"],
+        "godot": ["signal_value_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoEditorBatch", "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch"]
       }
     },
     {

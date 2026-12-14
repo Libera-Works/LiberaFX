@@ -31,7 +31,7 @@ $a = @(
  "-LiberaLiveFixture=$S\live", "-LiberaLiveSessionRoot=$O\live", "-LiberaModelDrawFixture=$S\model-draw",
  "-LiberaProceduralFixtures=$S\procedural", "-LiberaProceduralOutput=$O\proc",
  "-LiberaParticleMaterialFixtures=$S\pm", "-LiberaParticleMaterialOutput=$O\pm",
- "-LiberaInstanceGameIoFixture=$S\gameio\InstanceGameIo.lfxp",
+ "-LiberaInstanceGameIoFixture=$S\gameio\InstanceGameIo.lfxp", "-LiberaSignalValueFixture=$S\gameio\SignalValueGameIo.lfxp",
  "-LiberaGpuModelFixture=$S\gpu-model.lfxp", "-LiberaGpuProceduralModelFixture=$S\gpu-procedural-model.lfxp", "-LiberaDrivenModelMaterialFixture=$S\driven-gpu-model.lfxp", "-LiberaDirectModelFixture=$S\direct-model.lfxp", "-LiberaDirectRibbonFixture=$S\direct-ribbon.lfxp",
  "-LiberaMetaballFixtures=$S\metaball", "-LiberaMetaballOutput=$O\metaball", "-LiberaGpuConstraintFixtures=$S\gpu-constraint",
  "-LiberaFluidFixtures=$S\f2d", "-LiberaFluidSamples=$S\samples",

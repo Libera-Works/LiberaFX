@@ -441,9 +441,13 @@ public static class GameIoCompilationTests
         var atOutput = Node(new GraphNodeKind("InstanceOutputProperty"), ("name", "at"), ("valueType", 2));
         var kick = Node(new GraphNodeKind("InstanceInputSignal"), ("name", "kick"), ("valueType", 1));
         var kicked = Node(new GraphNodeKind("InstanceOutputSignal"), ("name", "kicked"), ("valueType", 1));
-        var child = new GraphSnapshot([at, atOutput, kick, kicked],
+        // report -> where hands the Spawn Input back as an Instance Output Signal value (engines without a getter).
+        var report = Node(new GraphNodeKind("InstanceInputSignal"), ("name", "report"));
+        var where = Node(new GraphNodeKind("InstanceOutputSignal"), ("name", "where"), ("valueType", 3));
+        var child = new GraphSnapshot([at, atOutput, kick, kicked, report, where],
             [new(at.Id, atOutput.Id, "value"), new(kick.Id, kicked.Id, "signal", "then"),
-             new(kick.Id, kicked.Id, "value", "value")]);
+             new(kick.Id, kicked.Id, "value", "value"), new(report.Id, where.Id, "signal", "then"),
+             new(at.Id, where.Id, "value")]);
         var spawnable = Node(GraphNodeKind.SpawnableGroup) with { ChildGraph = child };
         var graph = new GraphSnapshot([hit, ping, pong, count, plain, spawnable],
             [new(hit.Id, spawnable.Id, "spawn", "then"),

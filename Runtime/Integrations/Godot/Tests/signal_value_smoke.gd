@@ -1,0 +1,101 @@
+extends SceneTree
+
+# #196 signals that carry a value (docs/design/signal-values.md): SignalValueGameIo.lfxp of
+# CommentImageSmokeTests --game-io (GameIoCompilationTests.VerifySignalValues).
+#   - two "hit" firings in one frame at Godot positions spawn two instances that each keep their own value
+#     (read back through the instance signal "report" -> "where"; Godot (x, y, z) is effect (x, y, -z));
+#   - "ping" -> "pong" carries each firing's number, in order;
+#   - an Instance Input Signal "kick" -> "kicked" answers with its own instance's value;
+#   - a valued signal fired without its value, or a plain one with a value, is refused (11, InvalidValueType).
+var failures := 0
+var events: Array[Dictionary] = []
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	const EXTENSION = "res://liberafx.gdextension"
+	if not GDExtensionManager.is_extension_loaded(EXTENSION):
+		if GDExtensionManager.load_extension(EXTENSION) != GDExtensionManager.LOAD_STATUS_OK:
+			push_error("FAIL: extension library not loaded")
+			quit(1)
+			return
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	root.add_child(player)
+	player.game_io_event.connect(func(event: Dictionary) -> void: events.append(event))
+	var bytes := FileAccess.get_file_as_bytes("res://SignalValueGameIo.lfxp")
+	if bytes.is_empty() or player.play_package(bytes) != 0 or not player.is_playing():
+		push_error("FAIL: SignalValueGameIo.lfxp does not play")
+		quit(1)
+		return
+	player.set_process(false)
+	var container := uuid(FileAccess.get_file_as_bytes("res://SignalValueGameIo.container"))
+	check(player.advance(1.0 / 60.0) == 0, "first advance")
+
+	check(player.fire_game_signal_at("hit", Vector3(1, 2, 3)) == 0, "first hit at a Godot position")
+	check(player.fire_game_signal_at("hit", Vector3(4, 5, 6)) == 0, "second hit in the same frame")
+	check(player.fire_game_signal("hit") == 11, "a valued signal needs its value")
+	check(player.fire_game_signal_value("plain", PackedFloat64Array([1.0])) == 11, "a plain signal takes no value")
+	check(player.fire_game_signal_value("hit", PackedFloat64Array([1.0, 2.0])) == 11, "the value needs its width")
+	check(player.fire_game_signal_value("ping", PackedFloat64Array([1.5])) == 0, "first ping")
+	check(player.fire_game_signal_value("ping", PackedFloat64Array([2.5])) == 0, "second ping")
+	check(player.advance(1.0 / 60.0) == 0, "advance after the firings")
+	var pongs := named("pong")
+	check(pongs.size() == 2 and values_of(pongs[0]) == PackedFloat64Array([1.5])
+		and values_of(pongs[1]) == PackedFloat64Array([2.5]), "pong carries each firing's value in order")
+
+	# The two spawned instances: find them by reporting from every candidate id.
+	events.clear()
+	var instances: Array[int] = []
+	for instance_id in range(1, 65):
+		if player.fire_instance_signal(container, instance_id, "report") == 0:
+			instances.append(instance_id)
+	check(player.advance(1.0 / 60.0) == 0, "advance after the reports")
+	var where := named("where")
+	check(instances.size() == 2 and where.size() == 2, "both instances report (%d, %d)" % [instances.size(), where.size()])
+	if where.size() == 2:
+		check(values_of(where[0]) == PackedFloat64Array([1, 2, -3])
+			and values_of(where[1]) == PackedFloat64Array([4, 5, -6]),
+			"each instance keeps its own firing's position, converted once")
+
+	events.clear()
+	if instances.size() == 2:
+		check(player.fire_instance_signal_value(container, instances[0], "kick", PackedFloat64Array([7.0])) == 0
+			and player.fire_instance_signal_value(container, instances[1], "kick", PackedFloat64Array([8.0])) == 0,
+			"instance signals with a value")
+		check(player.fire_instance_signal(container, instances[0], "kick") == 11, "a valued instance signal needs its value")
+		check(player.advance(1.0 / 60.0) == 0, "advance after the kicks")
+		var kicked := named("kicked")
+		check(kicked.size() == 2 and values_of(kicked[0]) == PackedFloat64Array([7.0])
+			and values_of(kicked[1]) == PackedFloat64Array([8.0])
+			and kicked[0]["instance_id"] == str(instances[0]) and kicked[1]["instance_id"] == str(instances[1]),
+			"each instance answers with its own value")
+	player.queue_free()
+	if failures == 0:
+		print("PASS: signal values")
+	quit(0 if failures == 0 else 1)
+
+
+func named(port: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for event in events:
+		if event["name"] == port and event["kind_name"] == "output_signal":
+			result.append(event)
+	return result
+
+
+func values_of(event: Dictionary) -> PackedFloat64Array:
+	return event["values"]
+
+
+func uuid(bytes: PackedByteArray) -> String:
+	var hex := bytes.hex_encode()
+	return "%s-%s-%s-%s-%s" % [hex.substr(0, 8), hex.substr(8, 4), hex.substr(12, 4), hex.substr(16, 4), hex.substr(20, 12)]
+
+
+func check(condition: bool, message: String) -> void:
+	if not condition:
+		failures += 1
+		push_error("FAIL: " + message)

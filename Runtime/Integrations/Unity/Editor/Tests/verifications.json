@@ -461,6 +461,15 @@
       "timeoutSeconds": 600,
       "quit": true
     },
+    "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunSignalValueEditorBatch": {
+      "env": {
+        "LIBERAFX_VERIFICATION_PROJECT": "{project}",
+        "LIBERAFX_SIGNAL_VALUE_FIXTURE": "{fixtures}/gameio/SignalValueGameIo.lfxp"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "quit": true
+    },
     "LiberaFx.Unity.Editor.LiberaFxSourceBatchAcceptanceVerification.RunInstanceGameIoPlayModeBatch": {
       "env": {
         "LIBERAFX_VERIFICATION_PROJECT": "{project}",

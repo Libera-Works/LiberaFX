@@ -161,6 +161,13 @@ void verifySignalValues(const std::filesystem::path& folder)
             kicked[0].values[0] == seven && kicked[1].instanceId == instances[1] && kicked[1].values[0] == eight,
         "An Instance Output Signal must carry its own firing's value.");
 
+    // An Instance Output Signal value read from a Spawn Input: each instance reports its own.
+    require(libera_spawnable_host_fire_instance_signal(host.value, generation, container.data(), instances[1],
+                "report") == LIBERA_OK, "Instance report failed.");
+    const auto where = signalEvents(host, "where");
+    require(where.size() == 1 && where[0].width == 3 && where[0].values[0] == 4 && where[0].values[1] == 5 &&
+            where[0].values[2] == 6, "An Instance Output Signal must carry its instance's Spawn Input.");
+
     // The per-frame cap counts valued firings between advances (Limits).
     auto accepted = 0u;
     while (accepted < 1000 &&

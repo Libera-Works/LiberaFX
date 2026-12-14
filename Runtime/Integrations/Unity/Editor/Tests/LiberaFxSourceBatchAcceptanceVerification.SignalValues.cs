@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace LiberaFx.Unity.Editor
+{
+    // #196 signals that carry a value (docs/design/signal-values.md), through the public component API.
+    public static partial class LiberaFxSourceBatchAcceptanceVerification
+    {
+        public static void RunSignalValueEditorBatch()
+        {
+            RequireIsolatedProject();
+            const string resultFile = "source-batch-signal-value-result.txt";
+            try
+            {
+                VerifySignalValues(resultFile);
+            }
+            catch (Exception error)
+            {
+                File.WriteAllText(Path.Combine(ProjectRoot, resultFile), "FAIL\n" + error);
+                Debug.LogException(error);
+                EditorApplication.Exit(2);
+            }
+        }
+
+        private static void VerifySignalValues(string resultFile)
+        {
+            var fixture = Environment.GetEnvironmentVariable("LIBERAFX_SIGNAL_VALUE_FIXTURE");
+            Require(Path.IsPathRooted(fixture ?? "") && File.Exists(fixture),
+                "Supply compiler-produced SignalValueGameIo.lfxp.");
+            var container = File.ReadAllBytes(Path.ChangeExtension(fixture, ".container"));
+            Require(container.Length == 16, "SignalValueGameIo.container must hold 16 GUID bytes.");
+
+            var owner = new GameObject("Signal value acceptance owner");
+            owner.SetActive(false);
+            var package = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            LiberaFxSpawnableComponent component = null;
+            var hostEvents = new List<SpawnableHostEvent>();
+            var ioEvents = new List<GameIoEvent>();
+            try
+            {
+                package.SetPackageBytes(File.ReadAllBytes(fixture));
+                component = owner.AddComponent<LiberaFxSpawnableComponent>();
+                Require(component.ConfigureForSession(package, bindings) == NativeResult.Ok,
+                    "Could not configure the signal value package.");
+                component.HostEventReceived += hostEvents.Add;
+                component.GameIoEventReceived += ioEvents.Add;
+                owner.SetActive(true);
+                Require(component.Play() == NativeResult.Ok, "Signal value package failed to play: " + component.LastError);
+
+                // Two firings in one frame, each at its own Unity world position (Unity axes = effect axes, metres).
+                Require(component.FireGameSignalAt("hit", new Vector3(1, 2, 3)) == NativeResult.Ok &&
+                    component.FireGameSignalAt("hit", new Vector3(4, 5, 6)) == NativeResult.Ok,
+                    "Two valued hits in one frame were rejected.");
+                var spawned = hostEvents.Where(item => item.Kind == 1 && item.ContainerId.SequenceEqual(container))
+                    .Select(item => item.InstanceId).ToArray();
+                Require(spawned.Length == 2, "Each valued hit must spawn one instance.");
+                Require(component.FireGameSignal("hit") == NativeResult.InvalidValueType &&
+                    component.FireGameSignal("hit", new double[] { 1, 2 }) == NativeResult.InvalidValueType &&
+                    component.FireGameSignal("plain", 1f) == NativeResult.InvalidValueType,
+                    "A valued signal must take exactly its value and a plain one none.");
+
+                ioEvents.Clear();
+                Require(component.FireGameSignal("ping", 1.5f) == NativeResult.Ok &&
+                    component.FireGameSignal("ping", 2.5f) == NativeResult.Ok, "Valued pings were rejected.");
+                var pongs = ioEvents.Where(item => item.PortName == "pong").ToArray();
+                Require(pongs.Length == 2 && pongs[0].Width == 1 && pongs[0].Values[0] == 1.5 &&
+                    pongs[1].Values[0] == 2.5, "pong must carry each firing's value in order.");
+
+                var expected = new[] { new double[] { 1, 2, 3 }, new double[] { 4, 5, 6 } };
+                for (var index = 0; index < 2; ++index)
+                {
+                    Require(component.GetInstanceTarget(container, spawned[index], out var generation) == NativeResult.Ok,
+                        "Could not target a spawned instance.");
+                    ioEvents.Clear();
+                    Require(component.FireInstanceSignal(generation, container, spawned[index], "report") == NativeResult.Ok,
+                        "Instance report was rejected.");
+                    var where = ioEvents.Where(item => item.PortName == "where").ToArray();
+                    Require(where.Length == 1 && where[0].Width == 3 && where[0].InstanceId == spawned[index] &&
+                        where[0].Values.Take(3).SequenceEqual(expected[index]),
+                        "Each instance must keep its own firing's position.");
+                    ioEvents.Clear();
+                    Require(component.FireInstanceSignal(generation, container, spawned[index], "kick",
+                        new double[] { 7 + index }) == NativeResult.Ok, "Instance kick with a value was rejected.");
+                    var kicked = ioEvents.Where(item => item.PortName == "kicked").ToArray();
+                    Require(kicked.Length == 1 && kicked[0].Values[0] == 7 + index,
+                        "An Instance Output Signal must carry its own firing's value.");
+                }
+
+                Require(component.Stop() == NativeResult.Ok, "Signal value cleanup Stop failed.");
+                File.WriteAllText(Path.Combine(ProjectRoot, resultFile),
+                    "PASS: two valued firings per frame; pong values; per-instance where/kicked values; validation\n");
+                Debug.Log("PASS source-batch signal value acceptance.");
+            }
+            finally
+            {
+                if (component) component.Stop();
+                if (owner) { owner.SetActive(false); Object.DestroyImmediate(owner); }
+                Object.DestroyImmediate(package);
+                Object.DestroyImmediate(bindings);
+            }
+        }
+    }
+}
