@@ -66,7 +66,9 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 
 **Sort particles** on a CPU Sprite or Model renderer ([Draw smoke back to front](cpu-particles.md#sort-particles))
 sorts that renderer's particles every frame on the CPU: about 0.7 ms for 10,000 particles and 9 ms for 100,000 on
-one core. It allocates nothing once the particle count stops growing. **No** costs nothing.
+one core. It allocates nothing once the particle count stops growing. **No** costs nothing. Sorting orders whole
+particles, so it cannot fix crossed quads or particles that cut through each other
+([What sorting cannot fix](cpu-particles.md#sort-particles)).
 
 <a id="effect-nodes"></a>
 

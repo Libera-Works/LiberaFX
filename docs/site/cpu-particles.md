@@ -276,6 +276,18 @@ Sorting costs time every frame: about 0.7 ms for 10,000 particles and 9 ms for 1
 [Limits and costs](limits-and-costs.md#sorting-cost)). Additive sprites look the same in any order, so leave them at
 **No**. The order between renderers and between effects is set in the [Draw Stack](draw-order.md).
 
+**What sorting cannot fix.** The sort orders whole particles by one point each (the position the renderer draws), so
+it cannot order the triangles inside one particle or between particles that cut through each other. Two cases come up
+often:
+
+* **Crossed quads**: a model made of two or three quads crossing at the same center (a cheap "3D" puff or plant). All its
+  quads share one depth, so half of each quad is always drawn in the wrong order, from every angle.
+* **Particles that intersect**: large overlapping quads or models whose centers are close. Whichever is drawn first,
+  part of it is in front of the other.
+
+No sort mode helps here. Instead use **Additive** blending (order does not matter), alpha test / cutout with depth
+writing (no blending), camera-facing sprites instead of crossed quads, or soft particles to hide the cut lines.
+
 ## Limits
 
 * CPU Particles work at the root, in Graph Groups and in Spawnable Groups. A particle stage cannot contain another particle, a Draw node or lifetime nodes such as Delay or Life Time.
