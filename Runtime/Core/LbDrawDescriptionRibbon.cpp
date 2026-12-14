@@ -146,6 +146,10 @@ auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Dr
     if (!mode.isNull() && mode.string() != "single" && mode.string() != "cross")
         return reader.fail(where, "ribbonMode must be single or cross");
     definition.crossRibbon = mode.string() == "cross";
+    // #186 Loop (optional, default off): every strip is closed.
+    const auto loop = plane["loop"];
+    if (!loop.isNull() && !loop.isBool()) return reader.fail(where, "loop must be true or false");
+    definition.loop = !loop.isNull() && loop.boolean();
     auto capacity = std::int64_t{};
     if (!reader.whole(plane["capacity"], 0, 0xFFFFFFFF, capacity) || !reader.finite(plane["maxAge"], definition.maxAge))
         return reader.fail(where, "bad capacity or maxAge");

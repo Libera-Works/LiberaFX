@@ -2609,6 +2609,7 @@
         "Runtime/Integrations/Unity/Runtime/Render/LiberaFxRibbon.cs",
         "Tests/RibbonRendererCompilerTests.cs",
         "Runtime/tests/RibbonDrawTests.cpp",
+        "Runtime/tests/RibbonLoopTests.cpp",
         "Runtime/tests/RibbonProfileTests.cpp",
         "Runtime/tests/RibbonTopologyTests.cpp",
         "Runtime/tests/RibbonAdapterTests.cpp",

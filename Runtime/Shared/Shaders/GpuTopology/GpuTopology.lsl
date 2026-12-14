@@ -494,9 +494,14 @@ void BuildMain(uint3 id)
         }
     }
     if (count < 2u) return;
-    // Pass 1: the strip's length (u and the taper run along it).
+    // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    bool closed = (LIBERA_CONST(Planes) & 256u) != 0u && count >= 3u;
+    uint stored = closed ? count + 1u : count;
+    // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     LIBERA_LOOP for (uint j = 1u; j < count; ++j)
     {
@@ -510,9 +515,13 @@ void BuildMain(uint3 id)
         total += distance(previous.position, next.position);
         previous = next;
     }
-    uint first = LIBERA_ATOMIC_ADD(Counters, 0u, count);
-    if (first + count > LIBERA_CONST(PointCapacity)) return;
-    uint segments = LIBERA_ATOMIC_ADD(Counters, 1u, count - 1u);
+    // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
+    float openLength = total;
+    if (closed) total += distance(previous.position, opening.position);
+    uint first = LIBERA_ATOMIC_ADD(Counters, 0u, stored);
+    if (first + stored > LIBERA_CONST(PointCapacity)) return;
+    uint segments = LIBERA_ATOMIC_ADD(Counters, 1u, stored - 1u);
+    uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
@@ -520,8 +529,22 @@ void BuildMain(uint3 id)
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     float cut = LIBERA_CONST(Neighbors).w;
-    LIBERA_LOOP for (uint k = 0u; k < count; ++k)
+    LIBERA_LOOP for (uint k = 0u; k < stored; ++k)
     {
+        if (k == count)
+        {
+            // The seam of a ring: the first point again (as stored), with U at the loop length.
+            float closing = distance(strand.position, opening.position);
+            travelled += closing;
+            if (segments + k - 1u < LIBERA_CONST(SegmentCapacity))
+                LIBERA_STORE(Segments, segments + k - 1u, cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u);
+            float seamU = LiberaRibbonU(LIBERA_CONST(UvMode), LIBERA_CONST(Uv), origin + travelled, total, 1.0);
+            uint seam = (first + k) * 3u;
+            LIBERA_STORE(Points, seam, LIBERA_LOAD(Points, first * 3u));
+            LIBERA_STORE(Points, seam + 1u, LIBERA_LOAD(Points, first * 3u + 1u));
+            LIBERA_STORE(Points, seam + 2u, float4(seamU, LIBERA_LOAD(Points, first * 3u + 2u).y, asfloat(firstBits), asfloat(first + count)));
+            break;
+        }
         if (k > 0u)
         {
             LiberaTopologyPoint next;
@@ -538,8 +561,8 @@ void BuildMain(uint3 id)
             if (segments + k - 1u < LIBERA_CONST(SegmentCapacity))
                 LIBERA_STORE(Segments, segments + k - 1u, cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u);
         }
-        float along = total > 0.0 ? (total - travelled) / total : 1.0 - float(k) / float(count - 1u);
-        float u = LiberaRibbonU(LIBERA_CONST(UvMode), LIBERA_CONST(Uv), origin + travelled, total, float(k) / float(count - 1u));
+        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float u = LiberaRibbonU(LIBERA_CONST(UvMode), LIBERA_CONST(Uv), origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
@@ -552,7 +575,7 @@ void BuildMain(uint3 id)
         uint index = (first + k) * 3u;
         LIBERA_STORE(Points, index, float4(strand.position, width));
         LIBERA_STORE(Points, index + 1u, color);
-        LIBERA_STORE(Points, index + 2u, float4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u)));
+        LIBERA_STORE(Points, index + 2u, float4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u)));
     }
 }
 
@@ -683,7 +706,7 @@ void ArgsMain(uint3 id)
 {
     if (id.x != 0u) return;
     uint segments = min(LIBERA_LOAD(Counters, 1u), LIBERA_CONST(SegmentCapacity));
-    LIBERA_STORE(Counters, 4u, segments * LIBERA_CONST(Subdivisions) * LIBERA_CONST(Planes) * 6u);
+    LIBERA_STORE(Counters, 4u, segments * LIBERA_CONST(Subdivisions) * (LIBERA_CONST(Planes) & 255u) * 6u);
     LIBERA_STORE(Counters, 5u, 1u);
     LIBERA_STORE(Counters, 6u, 0u);
     LIBERA_STORE(Counters, 7u, 0u);

@@ -103,7 +103,7 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         parameters->LiberaGpuTopologyPointCapacity = pointCapacity;
         parameters->LiberaGpuTopologySegmentCapacity = pointCapacity;
         parameters->LiberaGpuTopologySubdivisions = FMath::Clamp(draw.Subdivisions, 1u, 16u);
-        parameters->LiberaGpuTopologyPlanes = draw.Planes();
+        parameters->LiberaGpuTopologyPlanes = draw.BuildPlanes();
         parameters->LiberaGpuTopologyUvMode = draw.UvMode;
         parameters->LiberaGpuTopologyReset = reset;
         parameters->LiberaGpuTopologyTime = time;

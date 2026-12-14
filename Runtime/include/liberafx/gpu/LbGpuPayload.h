@@ -184,6 +184,9 @@ struct TopologyDraw final {
     bool cameraFacing = true, crossRibbon = false, additive = false;
     // #140: built only to publish GPU Topology Points (a pointSetPublishes entry names it); never drawn.
     bool publishOnly = false;
+    // #186 Loop: every strip of three or more points is closed (one more segment, last -> first; GpuTopology's Build
+    // marks the strip closed in its points and adds a seam point).
+    bool loop = false;
     // #181: the Material pin. "builtin:default-ribbon" draws with the fixed strip shader (white, Alpha / Additive);
     // "builtin:engine-material" (exactly one material) and "builtin:procedural-material" (proceduralMaterial) draw the
     // built strips as a surface with that material.
@@ -208,13 +211,20 @@ struct TopologyDraw final {
     std::optional<draw::Bounds> bounds;
 
     // Worst-case built points (the engines' point and segment buffers): a trail's history plus its head, two per radial
-    // line, path link or custom link, two per neighbour pair, one per chain point; at least 2.
+    // line, path link or custom link, two per neighbour pair, one per chain point; at least 2. A Loop (#186) adds a
+    // seam point per ring, and a ring has at least three points.
     auto pointCapacity(std::uint32_t capacity) const noexcept -> std::uint32_t
     {
         const auto kind = static_cast<std::uint32_t>(rule);
-        const auto points = capacity * (kind == 1 ? trailPoints + 1u : kind == 2 || kind == 4 || kind == 7 ? 2u :
+        auto points = capacity * (kind == 1 ? trailPoints + 1u : kind == 2 || kind == 4 || kind == 7 ? 2u :
             kind == 3 || kind == 5 ? 2u * maxNeighbors : 1u);
+        if (loop) points += points / 3u + 1u;
         return points < 2u ? 2u : points;
+    }
+    // The GpuTopology Planes constant of the Build and Args kernels: the planes, with bit 8 the Loop (#186).
+    auto buildPlanes() const noexcept -> std::uint32_t
+    {
+        return (crossRibbon ? 2u : 1u) | (loop ? 256u : 0u);
     }
     auto neighbours() const noexcept -> bool
     {

@@ -246,7 +246,7 @@ auto recordTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipel
         const auto neighbours = draw.neighbours();
         putWords(bytes, {capacity, draw.packedRule(0), trail ? draw.trailPoints : neighbours ? draw.maxNeighbors : 1u,
             topology.pointCapacity, topology.pointCapacity,
-            std::clamp(draw.subdivisions, 1u, 16u), draw.planes(), draw.uvMode, topology.reset ? 1u : 0u});
+            std::clamp(draw.subdivisions, 1u, 16u), draw.buildPlanes(), draw.uvMode, topology.reset ? 1u : 0u});
         putFloats(bytes + 36, {time, draw.maxAge, draw.minDistance, draw.maxSegment, draw.tailWidth, draw.tailAlpha,
             draw.width});
         putFloats(bytes + 64, {draw.uv[0], draw.uv[1], draw.uv[2], draw.uv[3]});

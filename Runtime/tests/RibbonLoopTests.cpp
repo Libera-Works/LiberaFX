@@ -1,0 +1,284 @@
+// #186 Ribbon loop: closed strips (LIBERA_RIBBON_STRIP_CLOSED) and the renderer's Loop.
+#include "liberafx/LbRibbonDraw.h"
+#include "liberafx/LbRibbonUv.h"
+#include "liberafx/host/LbRibbonAdapter.h"
+#include "../Core/LbRibbonTopologyInternal.h"
+#include "TestCheck.h"
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <vector>
+
+namespace ribbon_loop_tests {
+
+auto near(double a, double b) -> bool
+{
+    return std::abs(a - b) < 1e-5;
+}
+
+auto sameVertex(const LiberaSpriteVertex& a, const LiberaSpriteVertex& b) -> bool
+{
+    return a.x == b.x && a.y == b.y && a.z == b.z && a.v == b.v && a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+}
+
+struct Strip final {
+    std::vector<LiberaSpriteVertex> vertices;
+    std::vector<std::uint32_t> indices;
+    LiberaRibbonCounts counts{};
+    LiberaResult result = LIBERA_OK;
+};
+
+auto generate(const LiberaRibbonPoint* points, std::uint32_t count, const LiberaRibbonOptions& options,
+    std::uint32_t mode, std::uint32_t flags) -> Strip
+{
+    auto strip = Strip{};
+    strip.result = libera_ribbon_generate_strip(points, count, nullptr, &options, mode, flags, nullptr, 0, nullptr, 0,
+        &strip.counts);
+    if (strip.result != LIBERA_INSUFFICIENT_WORK) return strip;
+    strip.vertices.resize(strip.counts.vertices);
+    strip.indices.resize(strip.counts.indices);
+    strip.result = libera_ribbon_generate_strip(points, count, nullptr, &options, mode, flags, strip.vertices.data(),
+        strip.counts.vertices, strip.indices.data(), strip.counts.indices, &strip.counts);
+    return strip;
+}
+
+// A square of side 2 in the XZ plane, drawn with a fixed up (Y), so every side lies flat.
+constexpr std::array<LiberaRibbonPoint, 4> kLbSquare{{
+    {0, 0, 0, 0.5f, 1, 0, 0, 1},
+    {2, 0, 0, 0.5f, 0, 1, 0, 1},
+    {2, 0, 2, 0.5f, 0, 0, 1, 1},
+    {0, 0, 2, 0.5f, 1, 1, 0, 1}
+}};
+
+void loopOffIsUnchanged()
+{
+    auto options = LiberaRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    for (auto mode = 0u; mode < 2u; ++mode)
+    {
+        const auto open = generate(kLbSquare.data(), 4, options, mode, 0);
+        auto counts = LiberaRibbonCounts{};
+        auto vertices = std::vector<LiberaSpriteVertex>(open.counts.vertices);
+        auto indices = std::vector<std::uint32_t>(open.counts.indices);
+        LIBERAFX_CHECK(open.result == LIBERA_OK);
+        LIBERAFX_CHECK(libera_ribbon_generate_ribbon(kLbSquare.data(), 4, &options, mode, vertices.data(),
+            static_cast<std::uint32_t>(vertices.size()), indices.data(), static_cast<std::uint32_t>(indices.size()), &counts) == LIBERA_OK);
+        LIBERAFX_CHECK(counts.vertices == open.counts.vertices && counts.indices == open.counts.indices);
+        LIBERAFX_CHECK(std::memcmp(vertices.data(), open.vertices.data(), vertices.size() * sizeof(LiberaSpriteVertex)) == 0);
+        LIBERAFX_CHECK(indices == open.indices);
+        LIBERAFX_CHECK(open.counts.vertices == 4u * 2u * (mode + 1u) && open.counts.indices == 3u * 6u * (mode + 1u));
+    }
+    // Two points (or two distinct ones) never close.
+    const auto two = generate(kLbSquare.data(), 2, options, 0, LIBERA_RIBBON_STRIP_CLOSED);
+    const auto twoOpen = generate(kLbSquare.data(), 2, options, 0, 0);
+    LIBERAFX_CHECK(two.result == LIBERA_OK && two.counts.vertices == 4 && two.counts.indices == 6);
+    LIBERAFX_CHECK(std::memcmp(two.vertices.data(), twoOpen.vertices.data(), 4 * sizeof(LiberaSpriteVertex)) == 0);
+    auto repeated = std::array<LiberaRibbonPoint, 3>{kLbSquare[0], kLbSquare[1], kLbSquare[0]};
+    const auto collapsed = generate(repeated.data(), 3, options, 0, LIBERA_RIBBON_STRIP_CLOSED);
+    LIBERAFX_CHECK(collapsed.result == LIBERA_OK && collapsed.counts.vertices == 6 && collapsed.counts.indices == 12);
+    // Unknown flags are refused.
+    auto counts = LiberaRibbonCounts{};
+    LIBERAFX_CHECK(libera_ribbon_generate_strip(kLbSquare.data(), 4, nullptr, &options, 0, 2, nullptr, 0, nullptr, 0,
+        &counts) == LIBERA_INVALID_ARGUMENT);
+}
+
+void closedSquare()
+{
+    auto options = LiberaRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    for (auto mode = 0u; mode < 2u; ++mode)
+    {
+        const auto planes = mode + 1u;
+        const auto ring = generate(kLbSquare.data(), 4, options, mode, LIBERA_RIBBON_STRIP_CLOSED);
+        LIBERAFX_CHECK(ring.result == LIBERA_OK);
+        // One more segment than the open strip: 4 segments, 5 vertex rings per plane.
+        LIBERAFX_CHECK(ring.counts.vertices == 5u * 2u * planes && ring.counts.indices == 4u * 6u * planes);
+        for (auto plane = 0u; plane < planes; ++plane)
+        {
+            const auto* v = ring.vertices.data() + plane * 10u;
+            // The seam ring repeats the first ring (place, side, colour), only U runs on.
+            LIBERAFX_CHECK(sameVertex(v[8], v[0]) && sameVertex(v[9], v[1]));
+            LIBERAFX_CHECK(v[0].u == 0 && v[8].u == 1 && near(v[2].u, 0.25) && near(v[6].u, 0.75));
+            // The last quad joins the last point's ring to the seam ring.
+            const auto* index = ring.indices.data() + plane * 24u + 18u;
+            const auto base = plane * 10u;
+            LIBERAFX_CHECK(index[0] == base + 6 && index[1] == base + 7 && index[2] == base + 8 && index[5] == base + 9);
+        }
+        // Corner directions wrap: the first point's side follows the diagonal (last -> second), so the seam does not
+        // kink. Its ring is at x = z = +-0.25 / sqrt(2) around the origin, mirrored across the corner.
+        const auto& left = ring.vertices[0];
+        const auto& right = ring.vertices[1];
+        LIBERAFX_CHECK(near(std::abs(left.x), std::abs(left.z)) && near(left.x, -right.x) && near(left.z, -right.z));
+        LIBERAFX_CHECK(near(std::sqrt(left.x * left.x + left.z * left.z), 0.25));
+    }
+    // Tile repeats per loop length (8): the seam ring's U is 8 / repeat.
+    options.uvMode = LIBERA_RIBBON_UV_TILE;
+    options.repeatLength = 2;
+    const auto tiled = generate(kLbSquare.data(), 4, options, 0, LIBERA_RIBBON_STRIP_CLOSED);
+    LIBERAFX_CHECK(tiled.result == LIBERA_OK && near(tiled.vertices[8].u, 4.0) && near(tiled.vertices[2].u, 1.0));
+    // A last point that repeats the first is the seam, not a segment of its own.
+    auto closedByHand = std::array<LiberaRibbonPoint, 5>{kLbSquare[0], kLbSquare[1], kLbSquare[2], kLbSquare[3], kLbSquare[0]};
+    options.uvMode = LIBERA_RIBBON_UV_STRETCH;
+    const auto same = generate(closedByHand.data(), 5, options, 0, LIBERA_RIBBON_STRIP_CLOSED);
+    const auto reference = generate(kLbSquare.data(), 4, options, 0, LIBERA_RIBBON_STRIP_CLOSED);
+    LIBERAFX_CHECK(same.counts.vertices == reference.counts.vertices && same.indices == reference.indices);
+    LIBERAFX_CHECK(std::memcmp(same.vertices.data(), reference.vertices.data(), 10 * sizeof(LiberaSpriteVertex)) == 0);
+}
+
+void tangentsWrap()
+{
+    auto tangents = std::array<float, 15>{};
+    auto closedByHand = std::array<LiberaRibbonPoint, 5>{kLbSquare[0], kLbSquare[1], kLbSquare[2], kLbSquare[3], kLbSquare[0]};
+    LIBERAFX_CHECK(libera_ribbon_tangents_strip(closedByHand.data(), 5, LIBERA_RIBBON_STRIP_CLOSED, tangents.data()) == LIBERA_OK);
+    const auto diagonal = 1.0 / std::sqrt(2.0);
+    // Point 0: from point 3 (0, 0, 2) to point 1 (2, 0, 0); the repeated seam point takes the same direction.
+    LIBERAFX_CHECK(near(tangents[0], diagonal) && near(tangents[1], 0) && near(tangents[2], -diagonal));
+    LIBERAFX_CHECK(tangents[12] == tangents[0] && tangents[13] == tangents[1] && tangents[14] == tangents[2]);
+    // Point 3: from point 2 (2, 0, 2) to point 0.
+    LIBERAFX_CHECK(near(tangents[9], -diagonal) && near(tangents[11], -diagonal));
+    // Open: one-sided ends.
+    LIBERAFX_CHECK(libera_ribbon_tangents_strip(kLbSquare.data(), 4, 0, tangents.data()) == LIBERA_OK);
+    LIBERAFX_CHECK(near(tangents[0], 1) && near(tangents[2], 0) && near(tangents[9], -1) && near(tangents[11], 0));
+}
+
+// A Chain topology of four particles on a square: the strips carry no flags, and the renderer's Loop closes them.
+void topologyLoop()
+{
+    auto desc = LiberaRibbonTopologyDesc{};
+    desc.rule = LIBERA_RIBBON_TOPOLOGY_CHAIN;
+    desc.maxParticles = 16;
+    desc.tailWidth = 1;
+    desc.tailAlpha = 1;
+    desc.subdivisions = 1;
+    auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    auto particles = std::array<LiberaCpuParticleSnapshot, 4>{};
+    for (auto index = 0u; index < 4u; ++index)
+    {
+        particles[index].id = index + 1;
+        particles[index].position[0] = kLbSquare[index].x;
+        particles[index].position[2] = kLbSquare[index].z;
+        particles[index].size[0] = 0.5;
+        particles[index].color[0] = particles[index].color[1] = particles[index].color[2] = particles[index].color[3] = 1;
+    }
+    LIBERAFX_CHECK(libera_ribbon_topology_update(topology, 0, particles.data(), 4) == LIBERA_OK);
+    const std::uint32_t* flags = nullptr;
+    auto stripCount = 0u;
+    LIBERAFX_CHECK(libera_ribbon_topology_strip_flags(topology, &flags, &stripCount) == LIBERA_OK);
+    LIBERAFX_CHECK(stripCount == 1 && flags[0] == 0);
+    auto options = LiberaRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const float tint[4] = {1, 1, 1, 1};
+    auto counts = LiberaRibbonCounts{};
+    LIBERAFX_CHECK(libera_ribbon_topology_generate_strips(topology, nullptr, 0, nullptr, &options, 0, 0, 1, tint, nullptr, 0,
+        nullptr, 0, &counts) == LIBERA_INSUFFICIENT_WORK);
+    LIBERAFX_CHECK(counts.vertices == 8 && counts.indices == 18);
+    LIBERAFX_CHECK(libera_ribbon_topology_generate_strips(topology, nullptr, 0, nullptr, &options, 0, LIBERA_RIBBON_STRIP_CLOSED,
+        1, tint, nullptr, 0, nullptr, 0, &counts) == LIBERA_INSUFFICIENT_WORK);
+    LIBERAFX_CHECK(counts.vertices == 10 && counts.indices == 24);
+    auto vertices = std::vector<LiberaSpriteVertex>(counts.vertices);
+    auto indices = std::vector<std::uint32_t>(counts.indices);
+    LIBERAFX_CHECK(libera_ribbon_topology_generate_strips(topology, nullptr, 0, nullptr, &options, 0, LIBERA_RIBBON_STRIP_CLOSED,
+        1, tint, vertices.data(), counts.vertices, indices.data(), counts.indices, &counts) == LIBERA_OK);
+    const auto direct = generate(kLbSquare.data(), 4, options, 0, LIBERA_RIBBON_STRIP_CLOSED);
+    // The particles are white: compare the geometry and U.
+    for (auto index = 0u; index < 10u; ++index)
+        LIBERAFX_CHECK(vertices[index].x == direct.vertices[index].x && vertices[index].y == direct.vertices[index].y &&
+            vertices[index].z == direct.vertices[index].z && vertices[index].u == direct.vertices[index].u &&
+            vertices[index].v == direct.vertices[index].v);
+    LIBERAFX_CHECK(libera_ribbon_topology_generate_strips(topology, nullptr, 0, nullptr, &options, 0, 4, 1, tint, nullptr, 0,
+        nullptr, 0, &counts) == LIBERA_INVALID_ARGUMENT);
+    libera_ribbon_topology_destroy(topology);
+}
+
+// The adapter's Loop on a Point List ribbon (Direct Ribbon Renderer): one more segment, seam on the first ring.
+void adapterLoop()
+{
+    auto definition = liberafx::ribbon_adapter::Definition{};
+    definition.points.assign(kLbSquare.begin(), kLbSquare.end());
+    definition.options = LiberaRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    for (auto name : {"width", "tint"})
+    {
+        auto input = liberafx::ribbon_adapter::Input{};
+        input.id = name;
+        input.defaults = {1, 1, 1, 1};
+        input.width = std::string(name) == "width" ? 1u : 4u;
+        definition.inputs.push_back(input);
+    }
+    for (auto index = 0u; index < 4u; ++index)
+    {
+        auto input = liberafx::ribbon_adapter::Input{};
+        input.id = "position" + std::to_string(index);
+        input.defaults = {kLbSquare[index].x, kLbSquare[index].y, kLbSquare[index].z, 0};
+        input.width = 3;
+        definition.inputs.push_back(input);
+    }
+    for (const auto loop : {false, true})
+    {
+        definition.loop = loop;
+        auto geometry = liberafx::ribbon_adapter::Geometry{definition};
+        auto history = liberafx::ribbon_adapter::HistoryScope{};
+        const auto read = liberafx::ribbon_adapter::Read{};
+        LIBERAFX_CHECK(geometry.update(definition, history, read, 0, liberafx::ribbon_adapter::cameraAt(0, 5, 0)) == LIBERA_OK);
+        const auto counts = geometry.counts();
+        LIBERAFX_CHECK(counts.vertices == (loop ? 10u : 8u) && counts.indices == (loop ? 24u : 18u));
+        if (loop)
+        {
+            const auto& v = geometry.vertices();
+            LIBERAFX_CHECK(sameVertex(v[8], v[0]) && sameVertex(v[9], v[1]) && v[8].u == 1);
+        }
+    }
+}
+
+// The strip-flag API #183 uses: a rule adds a ring with addStyledStrip(..., LIBERA_RIBBON_STRIP_CLOSED).
+void topologyRingStrip()
+{
+    auto desc = LiberaRibbonTopologyDesc{};
+    desc.rule = LIBERA_RIBBON_TOPOLOGY_CHAIN;
+    desc.maxParticles = 16;
+    desc.tailWidth = 1;
+    desc.tailAlpha = 1;
+    desc.subdivisions = 1;
+    auto* topology = static_cast<LiberaRibbonTopologyHandle>(nullptr);
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &topology) == LIBERA_OK);
+    const auto ring = std::vector<LiberaRibbonPoint>(kLbSquare.begin(), kLbSquare.end());
+    liberafx::ribbon_topology::addStyledStrip(*topology, ring, 0, LIBERA_RIBBON_STRIP_CLOSED);
+    // Two points cannot close: the flag is dropped.
+    liberafx::ribbon_topology::addStyledStrip(*topology, {kLbSquare[0], kLbSquare[1]}, 0, LIBERA_RIBBON_STRIP_CLOSED);
+    const std::uint32_t* flags = nullptr;
+    auto stripCount = 0u;
+    LIBERAFX_CHECK(libera_ribbon_topology_strip_flags(topology, &flags, &stripCount) == LIBERA_OK);
+    LIBERAFX_CHECK(stripCount == 2 && flags[0] == LIBERA_RIBBON_STRIP_CLOSED && flags[1] == 0);
+    auto options = LiberaRibbonOptions{0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const float tint[4] = {1, 1, 1, 1};
+    auto counts = LiberaRibbonCounts{};
+    // The ring's own flag closes it without the renderer's Loop: 5 rings + the open pair's 2.
+    LIBERAFX_CHECK(libera_ribbon_topology_generate_strips(topology, nullptr, 0, nullptr, &options, 0, 0, 1, tint, nullptr, 0,
+        nullptr, 0, &counts) == LIBERA_INSUFFICIENT_WORK);
+    LIBERAFX_CHECK(counts.vertices == 10 + 4 && counts.indices == 24 + 6);
+    // Subdivisions smooth the closing segment too: 4 segments x 4 steps, the last point before the first.
+    topology->desc.subdivisions = 4;
+    topology->points.clear();
+    topology->starts.clear();
+    liberafx::ribbon_topology::addStyledStrip(*topology, ring, 0, LIBERA_RIBBON_STRIP_CLOSED);
+    LIBERAFX_CHECK(topology->points.size() == 16 && liberafx::ribbon_topology::stripFlags(*topology, 0) == LIBERA_RIBBON_STRIP_CLOSED);
+    // A Filter shorter than a side cuts the ring into open runs.
+    topology->desc.subdivisions = 1;
+    topology->desc.filterLength = 1;
+    topology->points.clear();
+    topology->starts.clear();
+    liberafx::ribbon_topology::addStyledStrip(*topology, ring, 0, LIBERA_RIBBON_STRIP_CLOSED);
+    LIBERAFX_CHECK(libera_ribbon_topology_strip_flags(topology, &flags, &stripCount) == LIBERA_OK);
+    for (auto strip = 0u; strip < stripCount; ++strip) LIBERAFX_CHECK(flags[strip] == 0);
+    libera_ribbon_topology_destroy(topology);
+}
+
+}
+
+int main()
+{
+    ribbon_loop_tests::loopOffIsUnchanged();
+    ribbon_loop_tests::closedSquare();
+    ribbon_loop_tests::tangentsWrap();
+    ribbon_loop_tests::topologyLoop();
+    ribbon_loop_tests::adapterLoop();
+    ribbon_loop_tests::topologyRingStrip();
+    return 0;
+}

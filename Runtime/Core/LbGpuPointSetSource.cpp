@@ -157,7 +157,7 @@ void publishTopology(const TopologyPoint* points, std::uint32_t built, const std
     auto starts = std::uint32_t{};
     for (auto index = 0u; index < kept; ++index) {
         const auto& p = points[index];
-        const auto first = bits(p.extra[2]);
+        const auto first = bits(p.extra[2]) & 0x7fffffffu; // bit 31: a closed strip (#186)
         auto last = bits(p.extra[3]);
         if (first == index) ++starts;
         last = std::min(last, kept - 1);

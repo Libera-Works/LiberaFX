@@ -51,6 +51,7 @@ struct GpuTopologyDraw {
     std::array<float, 3> center{}, up{};
     std::array<float, 4> tint{};
     bool cameraFacing = true, crossRibbon = false, additive = false;
+    bool loop = false; // #186: the renderer's Loop (Build closes every strip of three or more points)
     // #140: built only to publish GPU Topology Points; never drawn (no node, no image).
     bool publishOnly = false;
     // #181: the Ribbon renderer's Material pin as Core describes it and, once the player resolved it, the choice:
@@ -81,13 +82,16 @@ struct GpuTopologyDraw {
     auto surface() const -> bool { return materialSource.material == "builtin:engine-material"; }
     auto rendered() const -> bool { return !renderPacket.is_empty(); }
     auto planes() const -> std::uint32_t { return crossRibbon ? 2u : 1u; }
+    // The Build / Args Planes constant: bit 8 the Loop (#186, GpuTopology.lsl).
+    auto buildPlanes() const -> std::uint32_t { return planes() | (loop ? 256u : 0u); }
     auto neighbours() const -> bool { return rule >= 3 && rule <= 5; }
     // Worst-case built points: a trail's history plus its head, two per radial line or path link,
     // two per neighbour pair (at most capacity x neighbours), one per chain point.
     auto pointCapacity(std::uint32_t capacity) const -> std::uint32_t
     {
-        const auto points = capacity * (rule == 1 ? trailPoints + 1u : rule == 2 || rule == 4 || rule == 7 ? 2u :
+        auto points = capacity * (rule == 1 ? trailPoints + 1u : rule == 2 || rule == 4 || rule == 7 ? 2u :
             rule == 3 || rule == 5 ? 2u * maxNeighbors : 1u);
+        if (loop) points += points / 3u + 1u; // #186: a seam point per ring (liberafx::gpu::TopologyDraw::pointCapacity)
         return points < 2u ? 2u : points;
     }
     // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).

@@ -42,7 +42,7 @@ void CountMain(uint3 id)
     uint starts = 0u;
     uint pointEnd = min(kept, (chunk + 1u) * 64u);
     LIBERA_LOOP for (uint index = chunk * 64u; index < pointEnd; ++index)
-        if (asuint(LIBERA_LOAD(Points, index * 3u + 2u).z) == index) starts += 1u;
+        if ((asuint(LIBERA_LOAD(Points, index * 3u + 2u).z) & 2147483647u) == index) starts += 1u; // bit 31: closed (#186)
     uint segments = 0u;
     float length = 0.0;
     uint segmentEnd = min(min(LIBERA_LOAD(Counters, 1u), source.x), (chunk + 1u) * 64u);
@@ -102,7 +102,7 @@ void WriteMain(uint3 id)
         float4 positionWidth = LIBERA_LOAD(Points, index * 3u);
         float4 color = LIBERA_LOAD(Points, index * 3u + 1u);
         float4 extra = LIBERA_LOAD(Points, index * 3u + 2u);
-        uint first = asuint(extra.z);
+        uint first = asuint(extra.z) & 2147483647u; // bit 31: a closed strip (#186)
         uint last = min(asuint(extra.w), kept - 1u);
         if (first == index) starts += 1u;
         uint fromIndex = index < last ? index : (index > first ? index - 1u : index);

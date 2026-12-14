@@ -48,7 +48,7 @@ struct LiberaTopologyParticle
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
-layout(set=0,binding=3,std430) writeonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
@@ -615,9 +615,14 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         }
     }
     if (count < 2u) return;
-    // Pass 1: the strip's length (u and the taper run along it).
+    // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
+    uint stored = closed ? count + 1u : count;
+    // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -631,9 +636,13 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         total += distance(previous.position, next.position);
         previous = next;
     }
-    uint first = atomicAdd(_Counters[0u],count);
-    if (first + count > pc.PointCapacity) return;
-    uint segments = atomicAdd(_Counters[1u],count - 1u);
+    // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
+    float openLength = total;
+    if (closed) total += distance(previous.position, opening.position);
+    uint first = atomicAdd(_Counters[0u],stored);
+    if (first + stored > pc.PointCapacity) return;
+    uint segments = atomicAdd(_Counters[1u],stored - 1u);
+    uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
@@ -641,8 +650,22 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     float cut = pc.Neighbors.w;
-    for (uint k = 0u; k < count; ++k)
+    for (uint k = 0u; k < stored; ++k)
     {
+        if (k == count)
+        {
+            // The seam of a ring: the first point again (as stored), with U at the loop length.
+            float closing = distance(strand.position, opening.position);
+            travelled += closing;
+            if (segments + k - 1u < pc.SegmentCapacity)
+                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+            float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
+            uint seam = (first + k) * 3u;
+            _Points[seam]=_Points[first * 3u];
+            _Points[seam + 1u]=_Points[first * 3u + 1u];
+            _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            break;
+        }
         if (k > 0u)
         {
             LiberaTopologyPoint next;
@@ -659,8 +682,8 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = total > 0.0 ? (total - travelled) / total : 1.0 - float(k) / float(count - 1u);
-        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(count - 1u));
+        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
@@ -673,7 +696,7 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
     }
 }
 
@@ -804,7 +827,7 @@ void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint segments = min(_Counters[1u], pc.SegmentCapacity);
-    _Counters[4u]=segments * pc.Subdivisions * pc.Planes * 6u;
+    _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;
     _Counters[7u]=0u;
@@ -862,7 +885,7 @@ struct LiberaTopologyParticle
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
-layout(set=0,binding=3,std430) writeonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
@@ -1429,9 +1452,14 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         }
     }
     if (count < 2u) return;
-    // Pass 1: the strip's length (u and the taper run along it).
+    // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
+    uint stored = closed ? count + 1u : count;
+    // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -1445,9 +1473,13 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         total += distance(previous.position, next.position);
         previous = next;
     }
-    uint first = atomicAdd(_Counters[0u],count);
-    if (first + count > pc.PointCapacity) return;
-    uint segments = atomicAdd(_Counters[1u],count - 1u);
+    // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
+    float openLength = total;
+    if (closed) total += distance(previous.position, opening.position);
+    uint first = atomicAdd(_Counters[0u],stored);
+    if (first + stored > pc.PointCapacity) return;
+    uint segments = atomicAdd(_Counters[1u],stored - 1u);
+    uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
@@ -1455,8 +1487,22 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     float cut = pc.Neighbors.w;
-    for (uint k = 0u; k < count; ++k)
+    for (uint k = 0u; k < stored; ++k)
     {
+        if (k == count)
+        {
+            // The seam of a ring: the first point again (as stored), with U at the loop length.
+            float closing = distance(strand.position, opening.position);
+            travelled += closing;
+            if (segments + k - 1u < pc.SegmentCapacity)
+                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+            float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
+            uint seam = (first + k) * 3u;
+            _Points[seam]=_Points[first * 3u];
+            _Points[seam + 1u]=_Points[first * 3u + 1u];
+            _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            break;
+        }
         if (k > 0u)
         {
             LiberaTopologyPoint next;
@@ -1473,8 +1519,8 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = total > 0.0 ? (total - travelled) / total : 1.0 - float(k) / float(count - 1u);
-        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(count - 1u));
+        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
@@ -1487,7 +1533,7 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
     }
 }
 
@@ -1618,7 +1664,7 @@ void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint segments = min(_Counters[1u], pc.SegmentCapacity);
-    _Counters[4u]=segments * pc.Subdivisions * pc.Planes * 6u;
+    _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;
     _Counters[7u]=0u;
@@ -1676,7 +1722,7 @@ struct LiberaTopologyParticle
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
-layout(set=0,binding=3,std430) writeonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
@@ -2243,9 +2289,14 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         }
     }
     if (count < 2u) return;
-    // Pass 1: the strip's length (u and the taper run along it).
+    // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
+    uint stored = closed ? count + 1u : count;
+    // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -2259,9 +2310,13 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         total += distance(previous.position, next.position);
         previous = next;
     }
-    uint first = atomicAdd(_Counters[0u],count);
-    if (first + count > pc.PointCapacity) return;
-    uint segments = atomicAdd(_Counters[1u],count - 1u);
+    // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
+    float openLength = total;
+    if (closed) total += distance(previous.position, opening.position);
+    uint first = atomicAdd(_Counters[0u],stored);
+    if (first + stored > pc.PointCapacity) return;
+    uint segments = atomicAdd(_Counters[1u],stored - 1u);
+    uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
@@ -2269,8 +2324,22 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     float cut = pc.Neighbors.w;
-    for (uint k = 0u; k < count; ++k)
+    for (uint k = 0u; k < stored; ++k)
     {
+        if (k == count)
+        {
+            // The seam of a ring: the first point again (as stored), with U at the loop length.
+            float closing = distance(strand.position, opening.position);
+            travelled += closing;
+            if (segments + k - 1u < pc.SegmentCapacity)
+                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+            float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
+            uint seam = (first + k) * 3u;
+            _Points[seam]=_Points[first * 3u];
+            _Points[seam + 1u]=_Points[first * 3u + 1u];
+            _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            break;
+        }
         if (k > 0u)
         {
             LiberaTopologyPoint next;
@@ -2287,8 +2356,8 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = total > 0.0 ? (total - travelled) / total : 1.0 - float(k) / float(count - 1u);
-        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(count - 1u));
+        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
@@ -2301,7 +2370,7 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
     }
 }
 
@@ -2432,7 +2501,7 @@ void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint segments = min(_Counters[1u], pc.SegmentCapacity);
-    _Counters[4u]=segments * pc.Subdivisions * pc.Planes * 6u;
+    _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;
     _Counters[7u]=0u;
@@ -2490,7 +2559,7 @@ struct LiberaTopologyParticle
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
-layout(set=0,binding=3,std430) writeonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
@@ -3057,9 +3126,14 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         }
     }
     if (count < 2u) return;
-    // Pass 1: the strip's length (u and the taper run along it).
+    // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
+    uint stored = closed ? count + 1u : count;
+    // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -3073,9 +3147,13 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         total += distance(previous.position, next.position);
         previous = next;
     }
-    uint first = atomicAdd(_Counters[0u],count);
-    if (first + count > pc.PointCapacity) return;
-    uint segments = atomicAdd(_Counters[1u],count - 1u);
+    // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
+    float openLength = total;
+    if (closed) total += distance(previous.position, opening.position);
+    uint first = atomicAdd(_Counters[0u],stored);
+    if (first + stored > pc.PointCapacity) return;
+    uint segments = atomicAdd(_Counters[1u],stored - 1u);
+    uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
@@ -3083,8 +3161,22 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     float cut = pc.Neighbors.w;
-    for (uint k = 0u; k < count; ++k)
+    for (uint k = 0u; k < stored; ++k)
     {
+        if (k == count)
+        {
+            // The seam of a ring: the first point again (as stored), with U at the loop length.
+            float closing = distance(strand.position, opening.position);
+            travelled += closing;
+            if (segments + k - 1u < pc.SegmentCapacity)
+                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+            float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
+            uint seam = (first + k) * 3u;
+            _Points[seam]=_Points[first * 3u];
+            _Points[seam + 1u]=_Points[first * 3u + 1u];
+            _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            break;
+        }
         if (k > 0u)
         {
             LiberaTopologyPoint next;
@@ -3101,8 +3193,8 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = total > 0.0 ? (total - travelled) / total : 1.0 - float(k) / float(count - 1u);
-        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(count - 1u));
+        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
@@ -3115,7 +3207,7 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
     }
 }
 
@@ -3246,7 +3338,7 @@ void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint segments = min(_Counters[1u], pc.SegmentCapacity);
-    _Counters[4u]=segments * pc.Subdivisions * pc.Planes * 6u;
+    _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;
     _Counters[7u]=0u;
@@ -3304,7 +3396,7 @@ struct LiberaTopologyParticle
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
-layout(set=0,binding=3,std430) writeonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
@@ -3871,9 +3963,14 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         }
     }
     if (count < 2u) return;
-    // Pass 1: the strip's length (u and the taper run along it).
+    // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
+    uint stored = closed ? count + 1u : count;
+    // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -3887,9 +3984,13 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         total += distance(previous.position, next.position);
         previous = next;
     }
-    uint first = atomicAdd(_Counters[0u],count);
-    if (first + count > pc.PointCapacity) return;
-    uint segments = atomicAdd(_Counters[1u],count - 1u);
+    // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
+    float openLength = total;
+    if (closed) total += distance(previous.position, opening.position);
+    uint first = atomicAdd(_Counters[0u],stored);
+    if (first + stored > pc.PointCapacity) return;
+    uint segments = atomicAdd(_Counters[1u],stored - 1u);
+    uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
@@ -3897,8 +3998,22 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     float cut = pc.Neighbors.w;
-    for (uint k = 0u; k < count; ++k)
+    for (uint k = 0u; k < stored; ++k)
     {
+        if (k == count)
+        {
+            // The seam of a ring: the first point again (as stored), with U at the loop length.
+            float closing = distance(strand.position, opening.position);
+            travelled += closing;
+            if (segments + k - 1u < pc.SegmentCapacity)
+                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+            float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
+            uint seam = (first + k) * 3u;
+            _Points[seam]=_Points[first * 3u];
+            _Points[seam + 1u]=_Points[first * 3u + 1u];
+            _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            break;
+        }
         if (k > 0u)
         {
             LiberaTopologyPoint next;
@@ -3915,8 +4030,8 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = total > 0.0 ? (total - travelled) / total : 1.0 - float(k) / float(count - 1u);
-        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(count - 1u));
+        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
@@ -3929,7 +4044,7 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
     }
 }
 
@@ -4060,7 +4175,7 @@ void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint segments = min(_Counters[1u], pc.SegmentCapacity);
-    _Counters[4u]=segments * pc.Subdivisions * pc.Planes * 6u;
+    _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;
     _Counters[7u]=0u;
@@ -4118,7 +4233,7 @@ struct LiberaTopologyParticle
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { LiberaTopologyParticle _Particles[]; };
 layout(set=0,binding=1,std430) buffer HistoryBlock { vec4 _History[]; };
 layout(set=0,binding=2,std430) buffer MetaBlock { uvec4 _Meta[]; };
-layout(set=0,binding=3,std430) writeonly buffer PointsBlock { vec4 _Points[]; };
+layout(set=0,binding=3,std430) buffer PointsBlock { vec4 _Points[]; };
 layout(set=0,binding=4,std430) writeonly buffer SegmentsBlock { uint _Segments[]; };
 layout(set=0,binding=5,std430) buffer CountersBlock { uint _Counters[]; };
 layout(set=0,binding=6,std430) readonly buffer PointRowsBlock { vec4 _PointRows[]; };
@@ -4685,9 +4800,14 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         }
     }
     if (count < 2u) return;
-    // Pass 1: the strip's length (u and the taper run along it).
+    // #186 Loop (Planes bit 8): a strip of three or more points is a ring. It gets one more point, the seam (the first
+    // point again, U at the loop length), so its last segment closes the loop; bit 31 of the strip's first index marks it.
+    bool closed = (pc.Planes & 256u) != 0u && count >= 3u;
+    uint stored = closed ? count + 1u : count;
+    // Pass 1: the strip's length (u and the taper run along it), with the closing segment on a ring.
     float total = 0.0;
     LiberaTopologyPoint previous = LiberaTopologyStripPoint(slot, meta, 0u);
+    LiberaTopologyPoint opening = previous;
     uint chainSlot = slot;
     for (uint j = 1u; j < count; ++j)
     {
@@ -4701,9 +4821,13 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         total += distance(previous.position, next.position);
         previous = next;
     }
-    uint first = atomicAdd(_Counters[0u],count);
-    if (first + count > pc.PointCapacity) return;
-    uint segments = atomicAdd(_Counters[1u],count - 1u);
+    // The taper runs along the open strip, as the CPU's topology applies it before the renderer's Loop.
+    float openLength = total;
+    if (closed) total += distance(previous.position, opening.position);
+    uint first = atomicAdd(_Counters[0u],stored);
+    if (first + stored > pc.PointCapacity) return;
+    uint segments = atomicAdd(_Counters[1u],stored - 1u);
+    uint firstBits = closed ? (first | 2147483648u) : first;
     // Pass 2: the points, head (last) at along 0 and tail (first) at along 1.
     float travelled = 0.0;
     // #149 Tile (World): a trail's U starts at the length already emitted before its oldest point.
@@ -4711,8 +4835,22 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
     chainSlot = slot;
     LiberaTopologyPoint strand = LiberaTopologyStripPoint(slot, meta, 0u);
     float cut = pc.Neighbors.w;
-    for (uint k = 0u; k < count; ++k)
+    for (uint k = 0u; k < stored; ++k)
     {
+        if (k == count)
+        {
+            // The seam of a ring: the first point again (as stored), with U at the loop length.
+            float closing = distance(strand.position, opening.position);
+            travelled += closing;
+            if (segments + k - 1u < pc.SegmentCapacity)
+                _Segments[segments + k - 1u]=cut > 0.0 && closing > cut ? 0xffffffffu : first + k - 1u;
+            float seamU = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, 1.0);
+            uint seam = (first + k) * 3u;
+            _Points[seam]=_Points[first * 3u];
+            _Points[seam + 1u]=_Points[first * 3u + 1u];
+            _Points[seam + 2u]=vec4(seamU, _Points[first * 3u + 2u].y, asfloat(firstBits), asfloat(first + count));
+            break;
+        }
         if (k > 0u)
         {
             LiberaTopologyPoint next;
@@ -4729,8 +4867,8 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
             if (segments + k - 1u < pc.SegmentCapacity)
                 _Segments[segments + k - 1u]=cut > 0.0 && stride > cut ? 0xffffffffu : first + k - 1u;
         }
-        float along = total > 0.0 ? (total - travelled) / total : 1.0 - float(k) / float(count - 1u);
-        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(count - 1u));
+        float along = openLength > 0.0 ? (openLength - travelled) / openLength : 1.0 - float(k) / float(count - 1u);
+        float u = LiberaRibbonU(pc.UvMode, pc.Uv, origin + travelled, total, float(k) / float(stored - 1u));
         if (rule == 6u)
         {
             // Sequential: red (oldest, the tail) -> green -> blue (newest).
@@ -4743,7 +4881,7 @@ R"LFX(        for (uint guard = 0u; guard < pc.Capacity; ++guard)
         uint index = (first + k) * 3u;
         _Points[index]=vec4(strand.position, width);
         _Points[index + 1u]=color;
-        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(first), asfloat(first + count - 1u));
+        _Points[index + 2u]=vec4(u, LiberaTopologySourceLane(strand.source), asfloat(firstBits), asfloat(first + stored - 1u));
     }
 }
 
@@ -4874,7 +5012,7 @@ void ArgsMain(uvec3 id)
 {
     if (id.x != 0u) return;
     uint segments = min(_Counters[1u], pc.SegmentCapacity);
-    _Counters[4u]=segments * pc.Subdivisions * pc.Planes * 6u;
+    _Counters[4u]=segments * pc.Subdivisions * (pc.Planes & 255u) * 6u;
     _Counters[5u]=1u;
     _Counters[6u]=0u;
     _Counters[7u]=0u;

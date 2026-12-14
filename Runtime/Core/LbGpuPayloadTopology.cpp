@@ -81,6 +81,7 @@ auto topologyDraw(Reader& reader, const json::Value& entry, const std::string& w
         !whole("uvMode", 4, draw.uvMode) || !vector("uvParams", draw.uv.data(), 4) || !ribbon::validGpuUv(draw.uvMode, draw.uv.data()))
         return reader.fail(where, "invalid ribbon settings");
     if (entry.has("publishOnly") && !flag("publishOnly", draw.publishOnly)) return reader.fail(where + ".publishOnly", "expected a boolean");
+    if (entry.has("loop") && !flag("loop", draw.loop)) return reader.fail(where + ".loop", "expected a boolean");
     if (entry.has("texture")) return reader.fail(where + ".texture", "a ribbon takes its texture through its material");
     draw.material = std::string(entry["material"].string());
     if (!entry["material"].isString()) return reader.fail(where + ".material", "expected a material");

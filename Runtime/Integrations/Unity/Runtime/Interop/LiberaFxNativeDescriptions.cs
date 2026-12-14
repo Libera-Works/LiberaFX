@@ -237,7 +237,7 @@ namespace LiberaFx.Unity
     {
         public uint structSize, history, particles, crossRibbon, capacity, hasSourceDrawRows;
         public int field;
-        public uint reserved;
+        public uint loop; // #186: 1 closes every strip (the adapter reads it from Core's definition)
         public double maxAge;
         public fixed byte source[16];
         public fixed byte sourceDrawRows[64];
@@ -272,7 +272,8 @@ namespace LiberaFx.Unity
         internal const uint TopologyIncludeSelf = 1u << 0, TopologyCameraFacing = 1u << 1, TopologyCrossRibbon = 1u << 2,
             TopologyAdditive = 1u << 3, TopologyHasCustom = 1u << 4, TopologyCustomWrap = 1u << 5,
             TopologyHasRenderGraph = 1u << 6, TopologyHasDrawMatrix = 1u << 7, TopologyHasBounds = 1u << 8,
-            TopologyPublishOnly = 1u << 9, TopologyHasProceduralMaterial = 1u << 10;
+            TopologyPublishOnly = 1u << 9, TopologyHasProceduralMaterial = 1u << 10,
+            TopologyLoop = 1u << 11; // #186: the renderer's Loop
         internal const uint FluidHasDrawMatrix = 1u << 0, FluidAutomaticPlane = 1u << 1, FluidHasFieldSource = 1u << 2;
         internal const uint StringRenderView = 0, StringProgramId = 1, StringContentHash = 2, StringKernelId = 4,
             StringResourceId = 6, StringResourcePath = 7, StringRendererMaterial = 10, StringRendererTargetSlot = 11,

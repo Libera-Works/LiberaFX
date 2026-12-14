@@ -50,15 +50,17 @@ void vertex() {
     if (segment < built) {
         uint a = topology_segment(segment);
         vec4 strip = topology_point(a, 2u);
-        uint first = floatBitsToUint(strip.z);
+        uint first = LiberaTopologyStripFirst(strip);
         uint last = floatBitsToUint(strip.w);
+        bool closed = LiberaTopologyStripClosed(strip); // #186: a ring wraps its curve over the seam
         // 0xffffffff: a segment the Filter removed.
         if (a != 0xffffffffu && a >= first && a < last) {
             uint b = a + 1u;
             float t = float(smoothing + end) / float(steps);
             vec3 derivative;
-            vec3 position = LiberaTopologyStripCurve(topology_point(a > first ? a - 1u : a, 0u).xyz, topology_point(a, 0u).xyz,
-                topology_point(b, 0u).xyz, topology_point(b < last ? b + 1u : b, 0u).xyz, t, derivative);
+            vec3 position = LiberaTopologyStripCurve(topology_point(LiberaTopologyStripBefore(a, first, last, closed), 0u).xyz,
+                topology_point(a, 0u).xyz, topology_point(b, 0u).xyz,
+                topology_point(LiberaTopologyStripAfter(b, first, last, closed), 0u).xyz, t, derivative);
             vec4 point_a = topology_point(a, 0u);
             vec4 point_b = topology_point(b, 0u);
             float width = mix(point_a.w, point_b.w, t);

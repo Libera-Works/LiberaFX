@@ -294,6 +294,7 @@ namespace LiberaFx.Unity
                 includeSelf = (info.flags & NativeDescriptions.TopologyIncludeSelf) != 0,
                 cameraFacing = (info.flags & NativeDescriptions.TopologyCameraFacing) != 0,
                 crossRibbon = (info.flags & NativeDescriptions.TopologyCrossRibbon) != 0,
+                loop = (info.flags & NativeDescriptions.TopologyLoop) != 0,
                 additive = (info.flags & NativeDescriptions.TopologyAdditive) != 0,
                 publishOnly = (info.flags & NativeDescriptions.TopologyPublishOnly) != 0,
                 DrawRowBytes = (info.flags & NativeDescriptions.TopologyHasDrawMatrix) != 0 ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,

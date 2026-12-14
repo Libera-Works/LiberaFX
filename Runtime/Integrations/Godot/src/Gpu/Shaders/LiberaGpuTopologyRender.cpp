@@ -681,6 +681,34 @@ void LiberaTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint 
     segment = quad / (planes * steps);
 }
 
+// #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
+// bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
+// colour and Normal) with U at the loop length, so its last segment closes the loop.
+uint LiberaTopologyStripFirst(vec4 strip)
+{
+    return asuint(strip.z) & 2147483647u;
+}
+
+bool LiberaTopologyStripClosed(vec4 strip)
+{
+    return (asuint(strip.z) & 2147483648u) != 0u;
+}
+
+// The Catmull-Rom neighbours of the segment a -> a + 1 of the strip [first, last]: repeated at the ends of an open
+// strip; a ring wraps over its seam (the point before the first is the one before the seam, and the other way round).
+uint LiberaTopologyStripBefore(uint a, uint first, uint last, bool closed)
+{
+    if (a > first) return a - 1u;
+    return closed && last > first + 1u ? last - 1u : a;
+}
+
+uint LiberaTopologyStripAfter(uint b, uint first, uint last, bool closed)
+{
+)LFX"
+R"LFX(    if (b < last) return b + 1u;
+    return closed && last > first + 1u ? first + 1u : b;
+}
+
 vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 {
     float magnitude = length(v);
@@ -700,8 +728,7 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 
 // The unit direction across the strip in host space: across the host tangent and the reference
 // (towards the camera, or the fixed up). Plane 1 of a cross ribbon is turned a quarter about the tangent.
-)LFX"
-R"LFX(vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
+vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
 {
     vec3 side = cross(tangent, reference);
     if (length(side) <= 0.000000000001)
@@ -783,7 +810,9 @@ bool LiberaRenderDistinct(vec3 a, vec3 b)
 }
 
 // The strip direction at i (LbRibbonFrame tangentAt over distinct neighbours; runs of repeated points share it).
-vec3 LiberaRenderTangent(uint i, uint first, uint last, bool fromOutputs)
+// #186: on a ring (closed) the first point's previous is the point before the seam (the last point, which is the first
+// again); the last ring point's next is the seam, so it turns toward the first.
+vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOutputs)
 {
     vec3 p = LiberaRenderPosition(i, fromOutputs);
     uint run = i;
@@ -801,24 +830,26 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool fromOutputs)
         next += 1u;
     }
     bool hasNext = next <= last;
-    bool hasPrevious = run > first;
+    uint previousIndex = run > first ? run - 1u : (last > first + 1u ? last - 1u : first);
+    bool hasPrevious = run > first || (closed && last > first + 1u);
     vec3 direction = vec3(0.0, 0.0, 0.0);
     if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
-    else if (hasPrevious) direction = p - LiberaRenderPosition(run - 1u, fromOutputs);
+    else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(run - 1u, fromOutputs);
+        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// The strip a built point belongs to, or false for a point outside the built range.
-bool LiberaRenderStrip(uint i, out uint first, out uint last)
+// The strip a built point belongs to, or false for a point outside the built range; closed (#186) for a ring.
+bool LiberaRenderStrip(uint i, out uint first, out uint last, out bool closed)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    first = asuint(strip.z);
+    first = LiberaTopologyStripFirst(strip);
     last = asuint(strip.w);
+    closed = LiberaTopologyStripClosed(strip);
     return first <= i && i <= last && last < LiberaRenderPointCount();
 }
 
@@ -848,9 +879,12 @@ void EvaluateMain(uvec3 id)
     if (i >= LiberaRenderPointCount()) return;
     uint first;
     uint last;
-    if (!LiberaRenderStrip(i, first, last)) return;
-    vec4 head = _Points[i * 3u];
-    vec3 tangent = LiberaRenderTangent(i, first, last, false);
+    bool closed;
+    if (!LiberaRenderStrip(i, first, last, closed)) return;
+    // #186: a ring's seam (its last point) is evaluated as its first point, so both give the same outputs.
+    uint self = closed && i == last ? first : i;
+    vec4 head = _Points[self * 3u];
+    vec3 tangent = LiberaRenderTangent(self, first, last, closed, false);
     // #149: Age is the distance along the strip from its newest (last) point and Life the strip's length, so Normalized
     // Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1). The CPU twin is
     // ribbon_adapter::Geometry::evaluateRenderGraph.
@@ -860,17 +894,17 @@ void EvaluateMain(uvec3 id)
     {
         float step = distance(_Points[(k - 1u) * 3u].xyz, _Points[k * 3u].xyz);
         total += step;
-        if (k <= i) before += step;
+        if (k <= self) before += step;
     }
-    float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(i - first) / float(last - first) : 0.0);
+    float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(self - first) / float(last - first) : 0.0);
     float life = total > 0.0 ? total : 1.0;
     // The point as a particle (RenderParticle defaults otherwise: no velocity).
     LiberaParticle p;
     p.positionAge = vec4(head.xyz, age);
     p.velocityLifetime = vec4(0.0, 0.0, 0.0, life);
-    p.color = _Points[i * 3u + 1u];
+    p.color = _Points[self * 3u + 1u];
     p.sizeRotation = vec4(head.w, head.w, 0.0, 0.0);
-    p.seedAlive = uvec4(i, 1u, 0u, 0u);
+    p.seedAlive = uvec4(self, 1u, 0u, 0u);
     uint registerBase = i * LiberaGpuRegisterCount();
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
@@ -909,7 +943,8 @@ void FrameMain(uvec3 id)
     if (i >= LiberaRenderPointCount()) return;
     uint first;
     uint last;
-    if (!LiberaRenderStrip(i, first, last) || first != i) return;
+    bool closed;
+    if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
     // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
     vec3 previousSide = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= last; ++k)
@@ -929,7 +964,7 @@ void FrameMain(uvec3 id)
         uint bits = 0u;
         if (length(normal) > 0.000000000001)
         {
-            vec3 tangent = LiberaRenderTangent(k, first, last, true);
+            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
             vec3 side = LiberaTopologyStripSafeNormal(cross(tangent, normal), vec3(0.0, 0.0, 0.0));
             bool hasPrevious = length(previousSide) > 0.000000000001;
             if (length(side) <= 0.000000000001 && hasPrevious)
@@ -938,7 +973,8 @@ void FrameMain(uvec3 id)
             if (hasPrevious && dot(side, previousSide) < 0.0) side = -side;
             // The draw takes side = tangent x reference, so the reference is side x tangent (a zero tangent keeps the Normal).
             vec3 reference = cross(side, tangent);
-            bits = LiberaTopologyStripPackNormal(length(reference) > 0.000000000001 ? reference : normal);
+)LFX"
+R"LFX(            bits = LiberaTopologyStripPackNormal(length(reference) > 0.000000000001 ? reference : normal);
             previousSide = side;
         }
         else
@@ -949,6 +985,14 @@ void FrameMain(uvec3 id)
         _Points[k * 3u]=vec4(position, width);
         _Points[k * 3u + 1u]=color;
         _Points[k * 3u + 2u]=vec4(strip.x, asfloat(bits), strip.z, strip.w);
+    }
+    if (closed && last > first)
+    {
+        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
+        vec4 seam = _Points[last * 3u + 2u];
+        _Points[last * 3u]=_Points[first * 3u];
+        _Points[last * 3u + 1u]=_Points[first * 3u + 1u];
+        _Points[last * 3u + 2u]=vec4(seam.x, _Points[first * 3u + 2u].y, seam.z, seam.w);
     }
 }
 void main()
@@ -1637,6 +1681,34 @@ void LiberaTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint 
     segment = quad / (planes * steps);
 }
 
+// #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
+// bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
+// colour and Normal) with U at the loop length, so its last segment closes the loop.
+uint LiberaTopologyStripFirst(vec4 strip)
+{
+    return asuint(strip.z) & 2147483647u;
+}
+
+bool LiberaTopologyStripClosed(vec4 strip)
+{
+    return (asuint(strip.z) & 2147483648u) != 0u;
+}
+
+// The Catmull-Rom neighbours of the segment a -> a + 1 of the strip [first, last]: repeated at the ends of an open
+// strip; a ring wraps over its seam (the point before the first is the one before the seam, and the other way round).
+uint LiberaTopologyStripBefore(uint a, uint first, uint last, bool closed)
+{
+    if (a > first) return a - 1u;
+    return closed && last > first + 1u ? last - 1u : a;
+}
+
+uint LiberaTopologyStripAfter(uint b, uint first, uint last, bool closed)
+{
+)LFX"
+R"LFX(    if (b < last) return b + 1u;
+    return closed && last > first + 1u ? first + 1u : b;
+}
+
 vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 {
     float magnitude = length(v);
@@ -1656,8 +1728,7 @@ vec3 LiberaTopologyStripCurve(vec3 p0, vec3 p1, vec3 p2, vec3 p3, float t, out v
 
 // The unit direction across the strip in host space: across the host tangent and the reference
 // (towards the camera, or the fixed up). Plane 1 of a cross ribbon is turned a quarter about the tangent.
-)LFX"
-R"LFX(vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
+vec3 LiberaTopologyStripSide(vec3 tangent, vec3 reference, uint plane)
 {
     vec3 side = cross(tangent, reference);
     if (length(side) <= 0.000000000001)
@@ -1739,7 +1810,9 @@ bool LiberaRenderDistinct(vec3 a, vec3 b)
 }
 
 // The strip direction at i (LbRibbonFrame tangentAt over distinct neighbours; runs of repeated points share it).
-vec3 LiberaRenderTangent(uint i, uint first, uint last, bool fromOutputs)
+// #186: on a ring (closed) the first point's previous is the point before the seam (the last point, which is the first
+// again); the last ring point's next is the seam, so it turns toward the first.
+vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOutputs)
 {
     vec3 p = LiberaRenderPosition(i, fromOutputs);
     uint run = i;
@@ -1757,24 +1830,26 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool fromOutputs)
         next += 1u;
     }
     bool hasNext = next <= last;
-    bool hasPrevious = run > first;
+    uint previousIndex = run > first ? run - 1u : (last > first + 1u ? last - 1u : first);
+    bool hasPrevious = run > first || (closed && last > first + 1u);
     vec3 direction = vec3(0.0, 0.0, 0.0);
     if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
-    else if (hasPrevious) direction = p - LiberaRenderPosition(run - 1u, fromOutputs);
+    else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(run - 1u, fromOutputs);
+        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-// The strip a built point belongs to, or false for a point outside the built range.
-bool LiberaRenderStrip(uint i, out uint first, out uint last)
+// The strip a built point belongs to, or false for a point outside the built range; closed (#186) for a ring.
+bool LiberaRenderStrip(uint i, out uint first, out uint last, out bool closed)
 {
     vec4 strip = _Points[i * 3u + 2u];
-    first = asuint(strip.z);
+    first = LiberaTopologyStripFirst(strip);
     last = asuint(strip.w);
+    closed = LiberaTopologyStripClosed(strip);
     return first <= i && i <= last && last < LiberaRenderPointCount();
 }
 
@@ -1804,9 +1879,12 @@ void EvaluateMain(uvec3 id)
     if (i >= LiberaRenderPointCount()) return;
     uint first;
     uint last;
-    if (!LiberaRenderStrip(i, first, last)) return;
-    vec4 head = _Points[i * 3u];
-    vec3 tangent = LiberaRenderTangent(i, first, last, false);
+    bool closed;
+    if (!LiberaRenderStrip(i, first, last, closed)) return;
+    // #186: a ring's seam (its last point) is evaluated as its first point, so both give the same outputs.
+    uint self = closed && i == last ? first : i;
+    vec4 head = _Points[self * 3u];
+    vec3 tangent = LiberaRenderTangent(self, first, last, closed, false);
     // #149: Age is the distance along the strip from its newest (last) point and Life the strip's length, so Normalized
     // Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1). The CPU twin is
     // ribbon_adapter::Geometry::evaluateRenderGraph.
@@ -1816,17 +1894,17 @@ void EvaluateMain(uvec3 id)
     {
         float step = distance(_Points[(k - 1u) * 3u].xyz, _Points[k * 3u].xyz);
         total += step;
-        if (k <= i) before += step;
+        if (k <= self) before += step;
     }
-    float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(i - first) / float(last - first) : 0.0);
+    float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(self - first) / float(last - first) : 0.0);
     float life = total > 0.0 ? total : 1.0;
     // The point as a particle (RenderParticle defaults otherwise: no velocity).
     LiberaParticle p;
     p.positionAge = vec4(head.xyz, age);
     p.velocityLifetime = vec4(0.0, 0.0, 0.0, life);
-    p.color = _Points[i * 3u + 1u];
+    p.color = _Points[self * 3u + 1u];
     p.sizeRotation = vec4(head.w, head.w, 0.0, 0.0);
-    p.seedAlive = uvec4(i, 1u, 0u, 0u);
+    p.seedAlive = uvec4(self, 1u, 0u, 0u);
     uint registerBase = i * LiberaGpuRegisterCount();
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
@@ -1865,7 +1943,8 @@ void FrameMain(uvec3 id)
     if (i >= LiberaRenderPointCount()) return;
     uint first;
     uint last;
-    if (!LiberaRenderStrip(i, first, last) || first != i) return;
+    bool closed;
+    if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
     // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
     vec3 previousSide = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= last; ++k)
@@ -1885,7 +1964,7 @@ void FrameMain(uvec3 id)
         uint bits = 0u;
         if (length(normal) > 0.000000000001)
         {
-            vec3 tangent = LiberaRenderTangent(k, first, last, true);
+            vec3 tangent = LiberaRenderTangent(k, first, last, closed, true);
             vec3 side = LiberaTopologyStripSafeNormal(cross(tangent, normal), vec3(0.0, 0.0, 0.0));
             bool hasPrevious = length(previousSide) > 0.000000000001;
             if (length(side) <= 0.000000000001 && hasPrevious)
@@ -1894,7 +1973,8 @@ void FrameMain(uvec3 id)
             if (hasPrevious && dot(side, previousSide) < 0.0) side = -side;
             // The draw takes side = tangent x reference, so the reference is side x tangent (a zero tangent keeps the Normal).
             vec3 reference = cross(side, tangent);
-            bits = LiberaTopologyStripPackNormal(length(reference) > 0.000000000001 ? reference : normal);
+)LFX"
+R"LFX(            bits = LiberaTopologyStripPackNormal(length(reference) > 0.000000000001 ? reference : normal);
             previousSide = side;
         }
         else
@@ -1905,6 +1985,14 @@ void FrameMain(uvec3 id)
         _Points[k * 3u]=vec4(position, width);
         _Points[k * 3u + 1u]=color;
         _Points[k * 3u + 2u]=vec4(strip.x, asfloat(bits), strip.z, strip.w);
+    }
+    if (closed && last > first)
+    {
+        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
+        vec4 seam = _Points[last * 3u + 2u];
+        _Points[last * 3u]=_Points[first * 3u];
+        _Points[last * 3u + 1u]=_Points[first * 3u + 1u];
+        _Points[last * 3u + 2u]=vec4(seam.x, _Points[first * 3u + 2u].y, seam.z, seam.w);
     }
 }
 void main()

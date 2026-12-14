@@ -160,6 +160,13 @@
       "defaultValue": false
     },
     {
+      "id": "loop",
+      "name": "Loop",
+      "displayNameKey": "Ribbon.Loop",
+      "type": "bool",
+      "defaultValue": false
+    },
+    {
       "id": "up",
       "name": "Fixed up",
       "displayNameKey": "Ribbon.Up",

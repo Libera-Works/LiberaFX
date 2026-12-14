@@ -326,6 +326,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_ribbon(
     full.history = definition.history ? 1u : 0u;
     full.particles = definition.particles ? 1u : 0u;
     full.crossRibbon = definition.crossRibbon ? 1u : 0u;
+    full.loop = definition.loop ? 1u : 0u;
     full.capacity = definition.capacity;
     full.hasSourceDrawRows = definition.hasSourceDrawRows ? 1u : 0u;
     full.field = definition.field;

@@ -31,14 +31,16 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     uint a = LIBERA_LOAD(Segments, segment);
     if (a == 0xffffffffu) return o; // a segment the Filter dropped
     float4 strip = LIBERA_LOAD(Points, a * 3u + 2u);
-    uint first = asuint(strip.z);
+    uint first = LiberaTopologyStripFirst(strip);
     uint last = asuint(strip.w);
+    bool closed = LiberaTopologyStripClosed(strip);
     if (a < first || a >= last) return o;
     uint b = a + 1u;
     float t = float(smoothing + end) / float(steps);
     float3 derivative;
-    float3 position = LiberaTopologyStripCurve(LiberaTopologyDrawPosition(a > first ? a - 1u : a), LiberaTopologyDrawPosition(a),
-        LiberaTopologyDrawPosition(b), LiberaTopologyDrawPosition(b < last ? b + 1u : b), t, derivative);
+    float3 position = LiberaTopologyStripCurve(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(a, first, last, closed)),
+        LiberaTopologyDrawPosition(a), LiberaTopologyDrawPosition(b),
+        LiberaTopologyDrawPosition(LiberaTopologyStripAfter(b, first, last, closed)), t, derivative);
     float4 pointA = LIBERA_LOAD(Points, a * 3u);
     float4 pointB = LIBERA_LOAD(Points, b * 3u);
     float width = lerp(pointA.w, pointB.w, t);

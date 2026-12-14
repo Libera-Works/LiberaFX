@@ -52,8 +52,9 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
         return v;
     }
     float4 strip = LIBERA_LOAD(Points, a * 3u + 2u);
-    uint first = asuint(strip.z);
+    uint first = LiberaTopologyStripFirst(strip);
     uint last = asuint(strip.w);
+    bool closed = LiberaTopologyStripClosed(strip);
     if (a < first || a >= last)
     {
         valid = false;
@@ -62,8 +63,9 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     uint b = a + 1u;
     float t = float(smoothing + end) / float(steps);
     float3 derivative;
-    float3 position = LiberaTopologyStripCurve(LiberaTopologySurfacePosition(a > first ? a - 1u : a), LiberaTopologySurfacePosition(a),
-        LiberaTopologySurfacePosition(b), LiberaTopologySurfacePosition(b < last ? b + 1u : b), t, derivative);
+    float3 position = LiberaTopologyStripCurve(LiberaTopologySurfacePosition(LiberaTopologyStripBefore(a, first, last, closed)),
+        LiberaTopologySurfacePosition(a), LiberaTopologySurfacePosition(b),
+        LiberaTopologySurfacePosition(LiberaTopologyStripAfter(b, first, last, closed)), t, derivative);
     float4 pointA = LIBERA_LOAD(Points, a * 3u);
     float4 pointB = LIBERA_LOAD(Points, b * 3u);
     float width = lerp(pointA.w, pointB.w, t);

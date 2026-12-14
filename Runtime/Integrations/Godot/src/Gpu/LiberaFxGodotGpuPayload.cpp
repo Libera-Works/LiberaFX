@@ -102,6 +102,7 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     out.tint = in.tint;
     out.cameraFacing = in.cameraFacing;
     out.crossRibbon = in.crossRibbon;
+    out.loop = in.loop;
     out.additive = in.additive;
     out.publishOnly = in.publishOnly;
     if (in.custom)

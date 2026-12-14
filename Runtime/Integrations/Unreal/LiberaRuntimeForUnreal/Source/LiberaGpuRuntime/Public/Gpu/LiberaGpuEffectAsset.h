@@ -285,6 +285,8 @@ struct FLiberaGpuTopologyDraw
     UPROPERTY() FLinearColor Tint = FLinearColor::White;
     UPROPERTY() bool bCameraFacing = true;
     UPROPERTY() bool bCrossRibbon = false;
+    // #186: the renderer's Loop (Build closes every strip of three or more points).
+    UPROPERTY() bool bLoop = false;
     UPROPERTY() FVector3f Up = FVector3f(0, 1, 0);
     // #89: LIBERA_RIBBON_UV_* and the shader's Uv constant (GpuShared/GpuRibbonUv.lsl).
     UPROPERTY() uint32 UvMode = 0;
@@ -326,13 +328,17 @@ struct FLiberaGpuTopologyDraw
     // #181: the triangles' vertex capacity of a surface (TopologyDraw::surfaceVertices).
     UPROPERTY() uint32 SurfaceVertices = 0;
     uint32 Planes() const { return bCrossRibbon ? 2u : 1u; }
+    // The Build / Args Planes constant: bit 8 the Loop (#186, GpuTopology.lsl).
+    uint32 BuildPlanes() const { return Planes() | (bLoop ? 256u : 0u); }
     bool Neighbours() const { return Rule >= 3 && Rule <= 5; }
     bool Custom() const { return Rule == 7; }
     // Worst-case built points: a trail's history plus its head, two per radial line or path link,
-    // two per neighbour pair (at most capacity x neighbours), one per chain point.
+    // two per neighbour pair (at most capacity x neighbours), one per chain point; a Loop (#186) adds a seam point per
+    // ring (liberafx::gpu::TopologyDraw::pointCapacity).
     uint32 PointCapacity(int32 capacity) const
     {
-        return uint32(capacity) * (Rule == 1 ? TrailPoints + 1 : Rule == 2 || Rule == 4 || Rule == 7 ? 2u : Rule == 3 || Rule == 5 ? 2u * MaxNeighbors : 1u);
+        const uint32 points = uint32(capacity) * (Rule == 1 ? TrailPoints + 1 : Rule == 2 || Rule == 4 || Rule == 7 ? 2u : Rule == 3 || Rule == 5 ? 2u * MaxNeighbors : 1u);
+        return bLoop ? points + points / 3u + 1u : points;
     }
     // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
     uint32 PackedRule(uint32 pass) const

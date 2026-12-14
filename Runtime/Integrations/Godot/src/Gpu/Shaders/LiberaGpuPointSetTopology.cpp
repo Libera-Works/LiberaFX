@@ -107,7 +107,7 @@ void CountMain(uvec3 id)
     uint starts = 0u;
     uint pointEnd = min(kept, (chunk + 1u) * 64u);
     for (uint index = chunk * 64u; index < pointEnd; ++index)
-        if (asuint(_Points[index * 3u + 2u].z) == index) starts += 1u;
+        if ((asuint(_Points[index * 3u + 2u].z) & 2147483647u) == index) starts += 1u; // bit 31: closed (#186)
     uint segments = 0u;
     float length = 0.0;
     uint segmentEnd = min(min(_Counters[1u], source.x), (chunk + 1u) * 64u);
@@ -167,7 +167,7 @@ void WriteMain(uvec3 id)
         vec4 positionWidth = _Points[index * 3u];
         vec4 color = _Points[index * 3u + 1u];
         vec4 extra = _Points[index * 3u + 2u];
-        uint first = asuint(extra.z);
+        uint first = asuint(extra.z) & 2147483647u; // bit 31: a closed strip (#186)
         uint last = min(asuint(extra.w), kept - 1u);
         if (first == index) starts += 1u;
         uint fromIndex = index < last ? index : (index > first ? index - 1u : index);
@@ -318,7 +318,7 @@ void CountMain(uvec3 id)
     uint starts = 0u;
     uint pointEnd = min(kept, (chunk + 1u) * 64u);
     for (uint index = chunk * 64u; index < pointEnd; ++index)
-        if (asuint(_Points[index * 3u + 2u].z) == index) starts += 1u;
+        if ((asuint(_Points[index * 3u + 2u].z) & 2147483647u) == index) starts += 1u; // bit 31: closed (#186)
     uint segments = 0u;
     float length = 0.0;
     uint segmentEnd = min(min(_Counters[1u], source.x), (chunk + 1u) * 64u);
@@ -378,7 +378,7 @@ void WriteMain(uvec3 id)
         vec4 positionWidth = _Points[index * 3u];
         vec4 color = _Points[index * 3u + 1u];
         vec4 extra = _Points[index * 3u + 2u];
-        uint first = asuint(extra.z);
+        uint first = asuint(extra.z) & 2147483647u; // bit 31: a closed strip (#186)
         uint last = min(asuint(extra.w), kept - 1u);
         if (first == index) starts += 1u;
         uint fromIndex = index < last ? index : (index > first ? index - 1u : index);
@@ -529,7 +529,7 @@ void CountMain(uvec3 id)
     uint starts = 0u;
     uint pointEnd = min(kept, (chunk + 1u) * 64u);
     for (uint index = chunk * 64u; index < pointEnd; ++index)
-        if (asuint(_Points[index * 3u + 2u].z) == index) starts += 1u;
+        if ((asuint(_Points[index * 3u + 2u].z) & 2147483647u) == index) starts += 1u; // bit 31: closed (#186)
     uint segments = 0u;
     float length = 0.0;
     uint segmentEnd = min(min(_Counters[1u], source.x), (chunk + 1u) * 64u);
@@ -589,7 +589,7 @@ void WriteMain(uvec3 id)
         vec4 positionWidth = _Points[index * 3u];
         vec4 color = _Points[index * 3u + 1u];
         vec4 extra = _Points[index * 3u + 2u];
-        uint first = asuint(extra.z);
+        uint first = asuint(extra.z) & 2147483647u; // bit 31: a closed strip (#186)
         uint last = min(asuint(extra.w), kept - 1u);
         if (first == index) starts += 1u;
         uint fromIndex = index < last ? index : (index > first ? index - 1u : index);

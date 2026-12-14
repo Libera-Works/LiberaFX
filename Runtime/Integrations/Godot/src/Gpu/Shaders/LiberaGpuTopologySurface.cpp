@@ -108,6 +108,33 @@ void LiberaTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint 
     segment = quad / (planes * steps);
 }
 
+// #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
+// bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
+// colour and Normal) with U at the loop length, so its last segment closes the loop.
+uint LiberaTopologyStripFirst(vec4 strip)
+{
+    return asuint(strip.z) & 2147483647u;
+}
+
+bool LiberaTopologyStripClosed(vec4 strip)
+{
+    return (asuint(strip.z) & 2147483648u) != 0u;
+}
+
+// The Catmull-Rom neighbours of the segment a -> a + 1 of the strip [first, last]: repeated at the ends of an open
+// strip; a ring wraps over its seam (the point before the first is the one before the seam, and the other way round).
+uint LiberaTopologyStripBefore(uint a, uint first, uint last, bool closed)
+{
+    if (a > first) return a - 1u;
+    return closed && last > first + 1u ? last - 1u : a;
+}
+
+uint LiberaTopologyStripAfter(uint b, uint first, uint last, bool closed)
+{
+    if (b < last) return b + 1u;
+    return closed && last > first + 1u ? first + 1u : b;
+}
+
 vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 {
     float magnitude = length(v);
@@ -227,8 +254,9 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
         return v;
     }
     vec4 strip = _Points[a * 3u + 2u];
-    uint first = asuint(strip.z);
+    uint first = LiberaTopologyStripFirst(strip);
     uint last = asuint(strip.w);
+    bool closed = LiberaTopologyStripClosed(strip);
     if (a < first || a >= last)
     {
         valid = false;
@@ -237,15 +265,17 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     uint b = a + 1u;
     float t = float(smoothing + end) / float(steps);
     vec3 derivative;
-    vec3 position = LiberaTopologyStripCurve(LiberaTopologySurfacePosition(a > first ? a - 1u : a), LiberaTopologySurfacePosition(a),
-        LiberaTopologySurfacePosition(b), LiberaTopologySurfacePosition(b < last ? b + 1u : b), t, derivative);
+    vec3 position = LiberaTopologyStripCurve(LiberaTopologySurfacePosition(LiberaTopologyStripBefore(a, first, last, closed)),
+        LiberaTopologySurfacePosition(a), LiberaTopologySurfacePosition(b),
+        LiberaTopologySurfacePosition(LiberaTopologyStripAfter(b, first, last, closed)), t, derivative);
     vec4 pointA = _Points[a * 3u];
     vec4 pointB = _Points[b * 3u];
     float width = mix(pointA.w, pointB.w, t);
     vec4 color = mix(_Points[a * 3u + 1u], _Points[b * 3u + 1u], t);
     float u = mix(strip.x, _Points[b * 3u + 2u].x, t);
     vec3 host = (pc.SimToHost*vec4(position, 1.0)).xyz;
-    vec3 tangent = LiberaTopologyStripSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
+)LFX"
+R"LFX(    vec3 tangent = LiberaTopologyStripSafeNormal((pc.SimToHost*vec4(derivative, 0.0)).xyz, vec3(1.0, 0.0, 0.0));
     // Camera.w 1: a camera position (perspective); 0: the direction toward the viewer (orthographic, #124).
     vec3 reference = pc.Facing != 0u ? pc.Camera.xyz - host * pc.Camera.w
         : (pc.SimToHost*vec4(pc.Up.xyz, 0.0)).xyz;
@@ -266,8 +296,7 @@ LiberaTopologySurfaceVertex LiberaTopologySurfaceCorner(uint quad, uint corner, 
     v.position = corner3;
     v.normal = vec4(facing, 0.0);
     v.color = color;
-)LFX"
-R"LFX(    v.uv0 = vec4(u, float(right), 0.0, 0.0);
+    v.uv0 = vec4(u, float(right), 0.0, 0.0);
     return v;
 }
 

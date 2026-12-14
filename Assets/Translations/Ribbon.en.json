@@ -12,6 +12,7 @@
   "Ribbon.DrawMatrix": "Draw Matrix",
   "Ribbon.CameraFacing": "Camera facing",
   "Ribbon.CrossRibbon": "Cross ribbon (2 planes)",
+  "Ribbon.Loop": "Loop",
   "Ribbon.Up": "Fixed up",
   "Ribbon.UvMode": "UV mode",
   "Ribbon.UvMode.Stretch": "Stretch",

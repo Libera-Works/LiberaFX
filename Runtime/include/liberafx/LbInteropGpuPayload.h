@@ -71,7 +71,8 @@ enum {
     LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX = 1u << 7,
     LIBERA_GPU_TOPOLOGY_HAS_BOUNDS = 1u << 8,
     LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY = 1u << 9, /* #140: built for GPU Topology Points, never drawn */
-    LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL = 1u << 10 /* #181: proceduralMaterial is set */
+    LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL = 1u << 10, /* #181: proceduralMaterial is set */
+    LIBERA_GPU_TOPOLOGY_LOOP = 1u << 11 /* #186: the renderer's Loop: Build closes every strip of 3+ points */
 };
 enum {
     LIBERA_GPU_FLUID_HAS_DRAW_MATRIX = 1u << 0,

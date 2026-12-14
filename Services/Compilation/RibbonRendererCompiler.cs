@@ -351,12 +351,14 @@ public static class RibbonRendererCompiler
         var cameraFacing = Parameter(node, "cameraFacing", definition).GetBoolean();
         var ribbonMode = crossRibbon ? "cross" : "single";
         var facing = !crossRibbon && cameraFacing ? "camera" : "fixedUp";
+        // #186 Loop: every strip drawn closed (Core: LIBERA_RIBBON_STRIP_CLOSED).
+        var loop = Parameter(node, "loop", definition).GetBoolean();
         var up = Vector(Parameter(node, "up", definition), 3, "up");
         object plane = particles is null
             ? new
             {
                 version = 1, sourceKind = isList ? "list" : "history", sourceNodeId = source!.Id,
-                points, capacity, maxAge, maxLength, minDistance, ribbonMode, facing, up, uvMode = uv.Name, repeatLength = uv.RepeatLength,
+                points, capacity, maxAge, maxLength, minDistance, ribbonMode, loop, facing, up, uvMode = uv.Name, repeatLength = uv.RepeatLength,
                 headLength = uv.HeadLength, tailLength = uv.TailLength, headRatio = uv.HeadRatio,
                 tailRatio = uv.TailRatio, headU = uv.HeadU, tailU = uv.TailU
             }
@@ -366,7 +368,7 @@ public static class RibbonRendererCompiler
                 // A Field or Point Set topology has no system: the draw's own id keeps sourceNodeId nonzero.
                 sourceNodeId = particles.Field >= 0 || particles.PointSet >= 0 ? node.Id : particles.System, field = particles.Field,
                 pointSet = particles.PointSet,
-                points, capacity, maxAge, ribbonMode, facing, up, uvMode = uv.Name, repeatLength = uv.RepeatLength,
+                points, capacity, maxAge, ribbonMode, loop, facing, up, uvMode = uv.Name, repeatLength = uv.RepeatLength,
                 headLength = uv.HeadLength, tailLength = uv.TailLength, headRatio = uv.HeadRatio,
                 tailRatio = uv.TailRatio, headU = uv.HeadU, tailU = uv.TailU,
                 topology = new
@@ -507,6 +509,7 @@ public static class RibbonRendererCompiler
             BlendWeight = route.BlendWeight, IncludeSelf = route.IncludeSelf, FilterLength = route.FilterLength,
             MaxLength = route.MaxLength,
             Custom = route.GpuProgram,
+            Loop = Parameter(node, "loop", definition).GetBoolean(),
             Target = RenderTargets.Resolve(node),
             Bounds = RendererBounds.Resolve(node, gpu: true),
             RenderGraph = renderGraph,

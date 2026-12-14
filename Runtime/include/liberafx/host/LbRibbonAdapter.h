@@ -61,6 +61,9 @@ struct Definition {
     LiberaRibbonOptions options{};
     bool history = false;
     bool crossRibbon = false;
+    // #186 Loop: every strip this ribbon draws is closed (LIBERA_RIBBON_STRIP_CLOSED), on top of the strips a topology
+    // already marks closed. Strips of fewer than three distinct points stay open.
+    bool loop = false;
     // Particle source (W3-2): source is the CPU particle system; the topology
     // rule turns its live particles into strips (libera_ribbon_topology_*).
     bool particles = false;
@@ -410,6 +413,7 @@ class Geometry final {
     std::vector<LiberaRibbonPoint> stripPoints_; // #127: a topology's strip points, then the graph's outputs
     std::vector<float> tangents_;                // #128: 3 per point, Render Particle Tangent
     std::vector<double> alongs_;                 // #149: 2 per point, Render Particle Age / Life along the strip
+    std::vector<std::uint32_t> stripFlags_;      // #186: each topology strip's flags with the Loop applied
     TopologyComputeRun computeRun_;              // #88: the engine's executor (empty: no compute)
     TopologyStatus topologyStatus_;
 
@@ -454,9 +458,10 @@ class Geometry final {
     // Places each point with the Render Graph: Draw Matrix context (list / history; identity for topology
     // strips, already in effect world), a view at the camera. Fills normals_ when the graph has a normal.
     // starts / stripCount (#128): the strips the points form (null: one strip), for each point's Tangent.
+    // flags (#186, may be null): each strip's LIBERA_RIBBON_STRIP_* (with the Loop already applied).
     auto evaluateRenderGraph(const Definition& definition, const Read& read, LiberaRibbonPoint* points,
                              std::uint32_t count, const Camera& camera, const std::uint32_t* starts = nullptr,
-                             std::uint32_t stripCount = 1) -> LiberaResult
+                             std::uint32_t stripCount = 1, const std::uint32_t* flags = nullptr) -> LiberaResult
     {
         const auto& program = *definition.renderGraph;
         if (!evaluator_ || &evaluator_->program() != &program)
@@ -499,7 +504,8 @@ class Geometry final {
             const auto first = starts ? starts[strip] : 0u;
             const auto end = starts && strip + 1 < stripCount ? starts[strip + 1] : count;
             if (first > end || end > count) return LIBERA_INVALID_ARGUMENT;
-            const auto result = libera_ribbon_tangents(points + first, end - first, tangents_.data() + static_cast<std::size_t>(first) * 3);
+            const auto result = libera_ribbon_tangents_strip(points + first, end - first, flags ? flags[strip] : 0u,
+                tangents_.data() + static_cast<std::size_t>(first) * 3);
             if (result != LIBERA_OK) return result;
         }
         if (evaluator_->setContext(draw, 1.0) != Result::Ok || evaluator_->setView(view, camera.projection) != Result::Ok ||
@@ -507,7 +513,8 @@ class Geometry final {
             return LIBERA_INVALID_ARGUMENT;
         // #149: Age is the distance along the strip from its newest (last) point and Life the strip's length, so
         // Normalized Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1).
-        // GpuTopologyRender.lsl is the GPU twin.
+        // #186: a closed strip's length includes its closing segment, and Age counts it too (the last point is that
+        // far from the seam). GpuTopologyRender.lsl is the GPU twin.
         alongs_.assign(static_cast<std::size_t>(count) * 2, 0.0);
         for (auto strip = 0u; strip < stripCount; ++strip)
         {
@@ -516,6 +523,9 @@ class Geometry final {
             auto total = 0.0;
             for (auto index = first + 1; index < end; ++index)
                 total += liberafx::ribbon_adapter::pointDistance(points[index - 1], points[index]);
+            const auto closing = flags && (flags[strip] & LIBERA_RIBBON_STRIP_CLOSED) && end - first >= 3
+                ? liberafx::ribbon_adapter::pointDistance(points[end - 1], points[first]) : 0.0;
+            total += closing;
             auto before = 0.0;
             for (auto index = first; index < end; ++index)
             {
@@ -644,6 +654,7 @@ class Geometry final {
             static_cast<float>(tint[2]), static_cast<float>(tint[3])};
         auto widthScale = static_cast<float>(width[0]);
         const auto mode = definition.crossRibbon ? 1u : 0u;
+        const auto loopFlags = definition.loop ? static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_CLOSED) : 0u;
         // #127: the Render Graph sees each strip point after Width and Tint (as list ribbons do), then replaces it.
         const LiberaRibbonPoint* points = nullptr;
         auto pointCount = 0u;
@@ -655,6 +666,13 @@ class Geometry final {
             auto stripCount = 0u;
             result = libera_ribbon_topology_strips(topology_.get(), &strips, &pointCount, &starts, &stripCount);
             if (result != LIBERA_OK) return result;
+            const std::uint32_t* flags = nullptr;
+            auto flagCount = 0u;
+            result = libera_ribbon_topology_strip_flags(topology_.get(), &flags, &flagCount);
+            if (result != LIBERA_OK) return result;
+            if (flagCount != stripCount) return LIBERA_INTERNAL_ERROR;
+            stripFlags_.resize(stripCount);
+            for (auto strip = 0u; strip < stripCount; ++strip) stripFlags_[strip] = flags[strip] | loopFlags;
             stripPoints_.assign(strips, strips + pointCount);
             for (auto& p : stripPoints_)
             {
@@ -664,21 +682,22 @@ class Geometry final {
                 p.r = static_cast<float>(values[1]); p.g = static_cast<float>(values[2]);
                 p.b = static_cast<float>(values[3]); p.a = static_cast<float>(values[4]);
             }
-            result = evaluateRenderGraph(definition, read, stripPoints_.data(), pointCount, camera, starts, stripCount);
+            result = evaluateRenderGraph(definition, read, stripPoints_.data(), pointCount, camera, starts, stripCount,
+                stripFlags_.data());
             if (result != LIBERA_OK) return result;
             points = stripPoints_.data();
             widthScale = 1;
             color[0] = color[1] = color[2] = color[3] = 1;
         }
         const auto* normals = normals_.empty() ? nullptr : normals_.data();
-        result = libera_ribbon_topology_generate_points(topology_.get(), points, pointCount, normals, &options, mode,
-            widthScale, color, nullptr, 0, nullptr, 0, &counts_);
+        result = libera_ribbon_topology_generate_strips(topology_.get(), points, pointCount, normals, &options, mode,
+            loopFlags, widthScale, color, nullptr, 0, nullptr, 0, &counts_);
         if (result == LIBERA_INSUFFICIENT_WORK)
         {
             if (vertices_.size() < counts_.vertices) vertices_.resize(counts_.vertices);
             if (indices_.size() < counts_.indices) indices_.resize(counts_.indices);
-            result = libera_ribbon_topology_generate_points(topology_.get(), points, pointCount, normals, &options, mode,
-                widthScale, color, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
+            result = libera_ribbon_topology_generate_strips(topology_.get(), points, pointCount, normals, &options, mode,
+                loopFlags, widthScale, color, vertices_.data(), static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
                 static_cast<std::uint32_t>(indices_.size()), &counts_);
         }
         if (result != LIBERA_OK) counts_ = {};
@@ -698,9 +717,12 @@ public:
             return;
         }
         const auto capacity = definition.history ? definition.capacity : definition.points.size();
+        // A Loop (#186) adds the closing segment: one more vertex ring and one more quad per plane.
+        const auto planes = definition.crossRibbon ? 2u : 1u;
+        const auto rings = capacity + (definition.loop ? 1u : 0u);
         points_.resize(capacity);
-        vertices_.resize(capacity * 2);
-        indices_.resize((capacity - 1) * 6);
+        vertices_.resize(rings * 2 * planes);
+        indices_.resize((rings - 1) * 6 * planes);
     }
     // #109: the host quality the Render Graph's Scalability / Quality Tier nodes read from the next
     // update on (High until set, or when the tier is not Known).
@@ -817,15 +839,17 @@ public:
             p.a = static_cast<float>(values[4]);
         }
         normals_.clear();
+        const auto loopFlags = definition.loop ? static_cast<std::uint32_t>(LIBERA_RIBBON_STRIP_CLOSED) : 0u;
         if (definition.renderGraph)
         {
-            result = evaluateRenderGraph(definition, read, points_.data(), count, camera);
+            const std::uint32_t starts[1] = {0};
+            result = evaluateRenderGraph(definition, read, points_.data(), count, camera, starts, 1, &loopFlags);
             if (result != LIBERA_OK) return result;
         }
         auto options = withCamera(definition.options, camera);
         options.uvOrigin = liberafx::ribbon::uvOriginOf(options, emitted);
-        return libera_ribbon_generate_ribbon_normals(points_.data(), count, normals_.empty() ? nullptr : normals_.data(),
-            &options, definition.crossRibbon ? 1u : 0u, vertices_.data(),
+        return libera_ribbon_generate_strip(points_.data(), count, normals_.empty() ? nullptr : normals_.data(),
+            &options, definition.crossRibbon ? 1u : 0u, loopFlags, vertices_.data(),
             static_cast<std::uint32_t>(vertices_.size()), indices_.data(),
             static_cast<std::uint32_t>(indices_.size()), &counts_);
     }

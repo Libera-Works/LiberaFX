@@ -28,7 +28,9 @@ bool LiberaRenderDistinct(float3 a, float3 b)
 }
 
 // The strip direction at i (LbRibbonFrame tangentAt over distinct neighbours; runs of repeated points share it).
-float3 LiberaRenderTangent(uint i, uint first, uint last, bool fromOutputs)
+// #186: on a ring (closed) the first point's previous is the point before the seam (the last point, which is the first
+// again); the last ring point's next is the seam, so it turns toward the first.
+float3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOutputs)
 {
     float3 p = LiberaRenderPosition(i, fromOutputs);
     uint run = i;
@@ -46,24 +48,26 @@ float3 LiberaRenderTangent(uint i, uint first, uint last, bool fromOutputs)
         next += 1u;
     }
     bool hasNext = next <= last;
-    bool hasPrevious = run > first;
+    uint previousIndex = run > first ? run - 1u : (last > first + 1u ? last - 1u : first);
+    bool hasPrevious = run > first || (closed && last > first + 1u);
     float3 direction = float3(0.0, 0.0, 0.0);
     if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
-    else if (hasPrevious) direction = p - LiberaRenderPosition(run - 1u, fromOutputs);
+    else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-        float3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(run - 1u, fromOutputs);
+        float3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, float3(0.0, 0.0, 0.0));
 }
 
-// The strip a built point belongs to, or false for a point outside the built range.
-bool LiberaRenderStrip(uint i, out uint first, out uint last)
+// The strip a built point belongs to, or false for a point outside the built range; closed (#186) for a ring.
+bool LiberaRenderStrip(uint i, out uint first, out uint last, out bool closed)
 {
     float4 strip = LIBERA_LOAD(Points, i * 3u + 2u);
-    first = asuint(strip.z);
+    first = LiberaTopologyStripFirst(strip);
     last = asuint(strip.w);
+    closed = LiberaTopologyStripClosed(strip);
     return first <= i && i <= last && last < LiberaRenderPointCount();
 }
 
@@ -94,9 +98,12 @@ void EvaluateMain(uint3 id)
     if (i >= LiberaRenderPointCount()) return;
     uint first;
     uint last;
-    if (!LiberaRenderStrip(i, first, last)) return;
-    float4 head = LIBERA_LOAD(Points, i * 3u);
-    float3 tangent = LiberaRenderTangent(i, first, last, false);
+    bool closed;
+    if (!LiberaRenderStrip(i, first, last, closed)) return;
+    // #186: a ring's seam (its last point) is evaluated as its first point, so both give the same outputs.
+    uint self = closed && i == last ? first : i;
+    float4 head = LIBERA_LOAD(Points, self * 3u);
+    float3 tangent = LiberaRenderTangent(self, first, last, closed, false);
     // #149: Age is the distance along the strip from its newest (last) point and Life the strip's length, so Normalized
     // Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1). The CPU twin is
     // ribbon_adapter::Geometry::evaluateRenderGraph.
@@ -106,17 +113,17 @@ void EvaluateMain(uint3 id)
     {
         float step = distance(LIBERA_LOAD(Points, (k - 1u) * 3u).xyz, LIBERA_LOAD(Points, k * 3u).xyz);
         total += step;
-        if (k <= i) before += step;
+        if (k <= self) before += step;
     }
-    float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(i - first) / float(last - first) : 0.0);
+    float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(self - first) / float(last - first) : 0.0);
     float life = total > 0.0 ? total : 1.0;
     // The point as a particle (RenderParticle defaults otherwise: no velocity).
     LiberaParticle p;
     p.positionAge = float4(head.xyz, age);
     p.velocityLifetime = float4(0.0, 0.0, 0.0, life);
-    p.color = LIBERA_LOAD(Points, i * 3u + 1u);
+    p.color = LIBERA_LOAD(Points, self * 3u + 1u);
     p.sizeRotation = float4(head.w, head.w, 0.0, 0.0);
-    p.seedAlive = uint4(i, 1u, 0u, 0u);
+    p.seedAlive = uint4(self, 1u, 0u, 0u);
     uint registerBase = i * LiberaGpuRegisterCount();
     LIBERA_LOOP for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
@@ -155,7 +162,8 @@ void FrameMain(uint3 id)
     if (i >= LiberaRenderPointCount()) return;
     uint first;
     uint last;
-    if (!LiberaRenderStrip(i, first, last) || first != i) return;
+    bool closed;
+    if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
     // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
     float3 previousSide = float3(0.0, 0.0, 0.0);
     LIBERA_LOOP for (uint k = first; k <= last; ++k)
@@ -175,7 +183,7 @@ void FrameMain(uint3 id)
         uint bits = 0u;
         if (length(normal) > 0.000000000001)
         {
-            float3 tangent = LiberaRenderTangent(k, first, last, true);
+            float3 tangent = LiberaRenderTangent(k, first, last, closed, true);
             float3 side = LiberaTopologyStripSafeNormal(cross(tangent, normal), float3(0.0, 0.0, 0.0));
             bool hasPrevious = length(previousSide) > 0.000000000001;
             if (length(side) <= 0.000000000001 && hasPrevious)
@@ -195,5 +203,13 @@ void FrameMain(uint3 id)
         LIBERA_STORE(Points, k * 3u, float4(position, width));
         LIBERA_STORE(Points, k * 3u + 1u, color);
         LIBERA_STORE(Points, k * 3u + 2u, float4(strip.x, asfloat(bits), strip.z, strip.w));
+    }
+    if (closed && last > first)
+    {
+        // #186: the seam is the first point again (its side too, so the loop does not twist there); only U stays its own.
+        float4 seam = LIBERA_LOAD(Points, last * 3u + 2u);
+        LIBERA_STORE(Points, last * 3u, LIBERA_LOAD(Points, first * 3u));
+        LIBERA_STORE(Points, last * 3u + 1u, LIBERA_LOAD(Points, first * 3u + 1u));
+        LIBERA_STORE(Points, last * 3u + 2u, float4(seam.x, LIBERA_LOAD(Points, first * 3u + 2u).y, seam.z, seam.w));
     }
 }

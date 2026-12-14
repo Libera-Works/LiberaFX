@@ -107,6 +107,33 @@ void LiberaTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint 
     segment = quad / (planes * steps);
 }
 
+// #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
+// bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
+// colour and Normal) with U at the loop length, so its last segment closes the loop.
+uint LiberaTopologyStripFirst(vec4 strip)
+{
+    return asuint(strip.z) & 2147483647u;
+}
+
+bool LiberaTopologyStripClosed(vec4 strip)
+{
+    return (asuint(strip.z) & 2147483648u) != 0u;
+}
+
+// The Catmull-Rom neighbours of the segment a -> a + 1 of the strip [first, last]: repeated at the ends of an open
+// strip; a ring wraps over its seam (the point before the first is the one before the seam, and the other way round).
+uint LiberaTopologyStripBefore(uint a, uint first, uint last, bool closed)
+{
+    if (a > first) return a - 1u;
+    return closed && last > first + 1u ? last - 1u : a;
+}
+
+uint LiberaTopologyStripAfter(uint b, uint first, uint last, bool closed)
+{
+    if (b < last) return b + 1u;
+    return closed && last > first + 1u ? first + 1u : b;
+}
+
 vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 {
     float magnitude = length(v);
@@ -212,14 +239,16 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     uint a = _Segments[segment];
     if (a == 0xffffffffu) return o; // a segment the Filter dropped
     vec4 strip = _Points[a * 3u + 2u];
-    uint first = asuint(strip.z);
+    uint first = LiberaTopologyStripFirst(strip);
     uint last = asuint(strip.w);
+    bool closed = LiberaTopologyStripClosed(strip);
     if (a < first || a >= last) return o;
     uint b = a + 1u;
     float t = float(smoothing + end) / float(steps);
     vec3 derivative;
-    vec3 position = LiberaTopologyStripCurve(LiberaTopologyDrawPosition(a > first ? a - 1u : a), LiberaTopologyDrawPosition(a),
-        LiberaTopologyDrawPosition(b), LiberaTopologyDrawPosition(b < last ? b + 1u : b), t, derivative);
+    vec3 position = LiberaTopologyStripCurve(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(a, first, last, closed)),
+        LiberaTopologyDrawPosition(a), LiberaTopologyDrawPosition(b),
+        LiberaTopologyDrawPosition(LiberaTopologyStripAfter(b, first, last, closed)), t, derivative);
     vec4 pointA = _Points[a * 3u];
     vec4 pointB = _Points[b * 3u];
     float width = mix(pointA.w, pointB.w, t);
@@ -236,7 +265,8 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     if (length(normal) > 0.000001) reference = (pc.SimToHost*vec4(normal, 0.0)).xyz;
     vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
     float halfWidth = 0.5 * width * pc.WidthToHost;
-    vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
+)LFX"
+R"LFX(    vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     vec4 projected = (pc.ViewProjection*vec4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;
@@ -371,6 +401,33 @@ void LiberaTopologyStripCorner(uint vertexId, uint planes, uint steps, out uint 
     segment = quad / (planes * steps);
 }
 
+// #186: a built point's third vector is (u, packed Normal, first, last) of its strip; the first point's index carries
+// bit 31 when the strip is closed (a ring). A ring's last point is its seam: the first point again (same place, width,
+// colour and Normal) with U at the loop length, so its last segment closes the loop.
+uint LiberaTopologyStripFirst(vec4 strip)
+{
+    return asuint(strip.z) & 2147483647u;
+}
+
+bool LiberaTopologyStripClosed(vec4 strip)
+{
+    return (asuint(strip.z) & 2147483648u) != 0u;
+}
+
+// The Catmull-Rom neighbours of the segment a -> a + 1 of the strip [first, last]: repeated at the ends of an open
+// strip; a ring wraps over its seam (the point before the first is the one before the seam, and the other way round).
+uint LiberaTopologyStripBefore(uint a, uint first, uint last, bool closed)
+{
+    if (a > first) return a - 1u;
+    return closed && last > first + 1u ? last - 1u : a;
+}
+
+uint LiberaTopologyStripAfter(uint b, uint first, uint last, bool closed)
+{
+    if (b < last) return b + 1u;
+    return closed && last > first + 1u ? first + 1u : b;
+}
+
 vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 {
     float magnitude = length(v);
@@ -476,14 +533,16 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     uint a = _Segments[segment];
     if (a == 0xffffffffu) return o; // a segment the Filter dropped
     vec4 strip = _Points[a * 3u + 2u];
-    uint first = asuint(strip.z);
+    uint first = LiberaTopologyStripFirst(strip);
     uint last = asuint(strip.w);
+    bool closed = LiberaTopologyStripClosed(strip);
     if (a < first || a >= last) return o;
     uint b = a + 1u;
     float t = float(smoothing + end) / float(steps);
     vec3 derivative;
-    vec3 position = LiberaTopologyStripCurve(LiberaTopologyDrawPosition(a > first ? a - 1u : a), LiberaTopologyDrawPosition(a),
-        LiberaTopologyDrawPosition(b), LiberaTopologyDrawPosition(b < last ? b + 1u : b), t, derivative);
+    vec3 position = LiberaTopologyStripCurve(LiberaTopologyDrawPosition(LiberaTopologyStripBefore(a, first, last, closed)),
+        LiberaTopologyDrawPosition(a), LiberaTopologyDrawPosition(b),
+        LiberaTopologyDrawPosition(LiberaTopologyStripAfter(b, first, last, closed)), t, derivative);
     vec4 pointA = _Points[a * 3u];
     vec4 pointB = _Points[b * 3u];
     float width = mix(pointA.w, pointB.w, t);
@@ -500,7 +559,8 @@ TopologyVaryings TopologyVertexMain(uint vertexId)
     if (length(normal) > 0.000001) reference = (pc.SimToHost*vec4(normal, 0.0)).xyz;
     vec3 side = LiberaTopologyStripSide(tangent, reference, plane);
     float halfWidth = 0.5 * width * pc.WidthToHost;
-    vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
+)LFX"
+R"LFX(    vec3 corner3 = host + side * (right != 0u ? halfWidth : -halfWidth);
     vec4 projected = (pc.ViewProjection*vec4(corner3, 1.0));
     if (!(isfinite(projected.x) && isfinite(projected.y) && isfinite(projected.z) && isfinite(projected.w)) ||
         !(isfinite(color.x) && isfinite(color.y) && isfinite(color.z) && isfinite(color.w))) return o;

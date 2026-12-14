@@ -106,6 +106,9 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     /// <summary>#140: built only for GPU Topology Points (a pointSetPublishes entry names it); never drawn.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool PublishOnly { get; init; }
+    /// <summary>#186 Loop: every strip of 3 or more points is drawn closed (its last point joins its first).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Loop { get; init; }
 }
 /// <summary>
 /// W6-3: this program's particles are a World Field source with these tags. The engine reduces them

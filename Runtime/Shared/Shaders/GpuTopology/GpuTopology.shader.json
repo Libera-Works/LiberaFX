@@ -37,6 +37,8 @@
     { "name": "PointCapacity", "type": "uint" },
     { "name": "SegmentCapacity", "type": "uint" },
     { "name": "Subdivisions", "type": "uint" },
+    // Bits 0-7 the planes (1, or 2 for a cross ribbon); bit 8 (#186) the renderer's Loop: Build closes every strip of
+    // three or more points (a seam point, and bit 31 on the strip's first index).
     { "name": "Planes", "type": "uint" },
     // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio, 4 tile world #149); Uv its settings
     // (GpuShared/GpuRibbonUv.lsl). One float4 so the block stays at Godot's 128-byte push constant limit.

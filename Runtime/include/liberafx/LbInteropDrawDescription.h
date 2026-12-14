@@ -109,7 +109,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawRibbon {
     uint32_t structSize;
     uint32_t history, particles, crossRibbon, capacity, hasSourceDrawRows;
     int32_t field; /* Field index, kLbPointSetTopologySource + Point Set index, or -1 */
-    uint32_t reserved;
+    uint32_t loop; /* #186: 1 closes every strip (LIBERA_RIBBON_STRIP_CLOSED) */
     double maxAge;
     uint8_t source[16];
     uint8_t sourceDrawRows[4][16];

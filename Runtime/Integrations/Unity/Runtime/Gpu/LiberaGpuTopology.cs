@@ -17,6 +17,7 @@ namespace LiberaFx.Unity
         public float maxLength; // #149 Trail Max Length (the kernels' Center.w)
         public float[] center, tint, up;
         public bool cameraFacing, crossRibbon, additive, includeSelf;
+        public bool loop; // #186: the renderer's Loop (Build closes every strip of three or more points)
         // #140: built only to publish Topology Points (LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY); never drawn.
         public bool publishOnly;
         // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and the shader's Uv
@@ -40,10 +41,17 @@ namespace LiberaFx.Unity
         internal bool Custom => rule == 7;
         internal uint Rule => rule;
         internal uint Planes => crossRibbon ? 2u : 1u;
+        // The Build / Args Planes constant: bit 8 the Loop (#186, GpuTopology.lsl).
+        internal uint BuildPlanes => Planes | (loop ? 256u : 0u);
         // Worst-case built points: a trail's history plus its head, two per radial line or path link,
-        // two per neighbour pair (at most capacity x neighbours), one per chain point.
-        internal uint PointCapacity(int capacity) => (uint)capacity * (rule == 1 ? trailPoints + 1 :
-            rule == 2 || rule == 4 || rule == 7 ? 2u : rule == 3 || rule == 5 ? 2u * maxNeighbors : 1u);
+        // two per neighbour pair (at most capacity x neighbours), one per chain point; a Loop (#186) adds a seam point
+        // per ring (liberafx::gpu::TopologyDraw::pointCapacity).
+        internal uint PointCapacity(int capacity)
+        {
+            var points = (uint)capacity * (rule == 1 ? trailPoints + 1 :
+                rule == 2 || rule == 4 || rule == 7 ? 2u : rule == 3 || rule == 5 ? 2u * maxNeighbors : 1u);
+            return loop ? points + points / 3u + 1u : points;
+        }
         // The shader's Rule constant: rule, metric, falloff, aggregate, include self, passes and this relax pass (GpuTopology.lsl).
         internal uint PackedRule(uint pass) => rule | metric << 8 | falloff << 10 | aggregate << 12 |
             (includeSelf ? 1u : 0u) << 14 | (passes & 255u) << 16 | (pass & 255u) << 24;
@@ -214,7 +222,7 @@ namespace LiberaFx.Unity
             build.SetInt(PointCapacityId, (int)pointCapacity);
             build.SetInt(SegmentCapacityId, (int)pointCapacity);
             build.SetInt(SubdivisionsId, Mathf.Clamp((int)draw.subdivisions, 1, 16));
-            build.SetInt(PlanesId, (int)draw.Planes);
+            build.SetInt(PlanesId, (int)draw.BuildPlanes);
             build.SetInt(UvModeId, (int)draw.uvMode);
             build.SetInt(ResetId, reset);
             build.SetFloat(TimeId, time);
