@@ -5,6 +5,9 @@
 #   switches of the selected features); without them, every suite runs.
 # Env: LIBERAFX_TEST_BIN, LIBERAFX_PREVIEW_NATIVE_LIBRARY (LIBERAFX_NATIVE_TEST_LIBRARY defaults to it),
 #   LIBERAFX_DOTNET_JOBS (parallel suites, default 8; 1 = one at a time).
+# Speed (#176): the slowest suites start first (dotnet-suite-times.txt next to this script; each run writes
+# <results-dir>/times.txt in the same format, copy it over to refresh), and --shader-sdk runs from the built
+# test binary alongside them instead of a `dotnet run` rebuild at the end.
 # Each suite gets its own data root under <results-dir>/data: suites that create projects collide
 # in a shared one ("Project names must be unique"). Suites run in parallel (the real-window ones afterwards,
 # one at a time); a suite that fails there is
@@ -25,7 +28,7 @@ rm -f -- "${out:?}"/*.log "${out:?}/summary.txt" "${out:?}/parallel.txt"
 # switches write fixtures for engine runs.
 dir_switches="--live-game-asset-override --live-game-editor-ui"
 all=$( (grep -o '"--[a-z0-9-]*"' Tests/Program.cs | tr -d '"' |
-    grep -v "fixture\|save-sample\|godot\|unity\|unreal\|viewer-discovery\|real-rhi\|live-game\|write-authoring\|inspector-plugins-\|breakpoint\|engine-parity\|ui-review\|audit\|crash-report-extension\|regenerate\|past-assets-\|^--shader-sdk$";
+    grep -v "fixture\|save-sample\|godot\|unity\|unreal\|viewer-discovery\|real-rhi\|live-game\|write-authoring\|inspector-plugins-\|breakpoint\|engine-parity\|ui-review\|audit\|crash-report-extension\|regenerate\|past-assets-\|^--shader-sdk$\|^--all-documentation$";
     printf '%s\n' $dir_switches) | sort -u)
 if [ $# -gt 0 ]; then
   selected=$(printf '%s\n' "$@" | sort -u)
@@ -78,6 +81,13 @@ export out B
 # the parallel pass (a focus change from another suite's window loses their key presses).
 serial_switches="--editor-appearance-audit --group-exposed-schema --inline-groups-ui --matrix-ui-review --sequence --spawnable-group --standard-modules-ui"
 parallel=$(printf '%s\n' $switches | grep -vFx -f <(printf '%s\n' $serial_switches))
+# Longest first, so the slow suites do not start last and leave the other jobs idle at the end. A suite missing
+# from the times file counts as slow (new suites start early).
+times_file=$(dirname "$0")/dotnet-suite-times.txt
+parallel=$(for sw in $parallel; do
+    t=$(awk -v s="$sw" '$2 == s { print $1; exit }' "$times_file" 2>/dev/null)
+    echo "${t:-9999} $sw"
+  done | sort -rn | cut -d' ' -f2)
 serial=$(printf '%s\n' $switches | grep -Fx -f <(printf '%s\n' $serial_switches))
 
 started=$SECONDS
@@ -87,17 +97,36 @@ if printf '%s\n' $switches | grep -qx -- --extension-host; then
     -o "$(win "$out/samples/add-comment")" > "$out/extension-sample-build.log" 2>&1 ||
     echo "extension sample build failed: see $out/extension-sample-build.log" >&2
 fi
+# The shader SDK suite runs alongside the others: the built test binary finds the repository from the working
+# directory (the repository root) and compiles the HLSL outputs on its own threads.
+if [ "$shader" -gt 0 ]; then
+  mkdir -p "$out/data/shader-sdk"
+  ( s=$SECONDS; status=0
+    LIBERAFX_DATA_ROOT="$out/data/shader-sdk" timeout 900 "$B" --shader-sdk < /dev/null > "$out/shader-sdk.log" 2>&1 || status=$?
+    echo "$status --shader-sdk $((SECONDS - s))s" > "$out/shader-sdk.status" ) &
+  shader_pid=$!
+fi
 if [ -n "$parallel" ]; then
   printf '%s\n' $parallel | xargs -P "$jobs" -I{} bash -c 'run_one "$@"' _ {} >> "$out/parallel.txt"
 fi
 for sw in $serial; do
   run_one "$sw" >> "$out/parallel.txt"
 done
-# The shader SDK suite locates LiberaFx.slnx above its output, so it runs from the repository build.
 if [ "$shader" -gt 0 ]; then
-  mkdir -p "$out/data/shader-sdk"
-  LIBERAFX_DATA_ROOT="$out/data/shader-sdk" timeout 900 dotnet run --project Tests/CommentImageSmokeTests.csproj -c Release -- --shader-sdk > "$out/shader-sdk.log" 2>&1
-  echo "$? --shader-sdk" >> "$out/parallel.txt"
+  wait "$shader_pid"
+  cat "$out/shader-sdk.status" >> "$out/parallel.txt" 2>/dev/null || echo "1 --shader-sdk" >> "$out/parallel.txt"
+fi
+# The documentation captures must not write the same screenshot name (docs/site/images is one folder). This
+# replaces --all-documentation, which ran all seven captures a second time only to check that.
+doc_dirs=$(ls -d "$out"/data/*-documentation/output 2>/dev/null)
+if [ "$(printf '%s\n' $doc_dirs | grep -c .)" -gt 1 ]; then
+  dupes=$(for d in $doc_dirs; do ls "$d" | grep -i '\.png$' | sort -u; done | sort | uniq -di)
+  if [ -n "$dupes" ]; then
+    echo "1 --documentation-names" >> "$out/parallel.txt"
+    printf 'Screenshot names written by more than one documentation capture:\n%s\n' "$dupes" > "$out/documentation-names.log"
+  else
+    echo "0 --documentation-names" >> "$out/parallel.txt"
+  fi
 fi
 
 # Failures from the parallel pass run again, one at a time.
@@ -105,7 +134,7 @@ touch "$out/parallel.txt"
 while read -r status sw _; do
   if [ "$status" = "0" ]; then
     echo "0 $sw" >> "$out/summary.txt"
-  elif [ "$sw" = "--shader-sdk" ]; then
+  elif [ "$sw" = "--shader-sdk" ] || [ "$sw" = "--documentation-names" ]; then
     echo "$status $sw" >> "$out/summary.txt"
   else
     mv "$out/${sw#--}.log" "$out/${sw#--}.parallel.log"
@@ -119,6 +148,7 @@ while read -r status sw _; do
   fi
 done < "$out/parallel.txt"
 
+awk '$3 ~ /s$/ { t = $3; sub(/s$/, "", t); print t, $2 }' "$out/parallel.txt" | sort -rn > "$out/times.txt"
 echo "suites: $(wc -l < "$out/summary.txt") in $((SECONDS - started))s with $jobs jobs"
 echo "parallel-only:"
 grep "parallel-only" "$out/summary.txt" || echo none
