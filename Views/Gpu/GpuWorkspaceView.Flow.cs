@@ -146,8 +146,11 @@ public partial class GpuWorkspaceView : UserControl
             }
             else if (flow.Kind == FlowKind.RenderSprite)
             {
-                var boundMaterialName = vm.Graph.CreateCurrentSnapshot().Connections
-                    .Where(e => e.TargetNodeId == vm.ContainerId && e.TargetPortId == "proceduralMaterial")
+                // #181: the renderer's own Material pin on the GPU Particle.
+                var materialPin = GpuRenderGraph.Renderer(particleChild, flow.Id) is { } rendererNode
+                    ? RendererInputs.OuterPin(particleChild, rendererNode.Id, RendererInputs.MaterialPort) : null;
+                var boundMaterialName = materialPin is null ? null : vm.Graph.CreateCurrentSnapshot().Connections
+                    .Where(e => e.TargetNodeId == vm.ContainerId && e.TargetPortId == materialPin)
                     .Select(e => vm.Graph.Nodes.FirstOrDefault(n => n.Id == e.SourceNodeId)?.DisplayName)
                     .FirstOrDefault(name => !string.IsNullOrEmpty(name));
                 var customBindingCount = ParticleMaterialBindings.Read(owner?.Parameters, flow.Id).Count;
@@ -155,7 +158,7 @@ public partial class GpuWorkspaceView : UserControl
                     ? $"Material: {boundMaterialName}" + (customBindingCount > 0 ? $" ({customBindingCount} bindings)" : "")
                     : customBindingCount > 0
                         ? $"Material ({customBindingCount} bindings)"
-                        : "Material Pin — Select Material in Draw Settings";
+                        : "Material Pin — connect an Engine or Procedural Material";
                 var summaryText = new TextBlock
                 {
                     Text = materialSummary,
@@ -576,7 +579,7 @@ public partial class GpuWorkspaceView : UserControl
         if (entry.NodeId is { } ribbonId)
         {
             var graph = ParticleGraph(vm);
-            if (graph.Nodes.FirstOrDefault(node => node.Id == ribbonId) is { } node) graph.DeleteNode(node);
+            if (graph.Nodes.FirstOrDefault(node => node.Id == ribbonId) is { } node) graph.DeleteRendererCard(node);
             BuildFlow();
         }
     }
@@ -630,7 +633,7 @@ public partial class GpuWorkspaceView : UserControl
         graph = ParticleGraph(vm);
         foreach (var ribbon in graph.Nodes.Where(node => RibbonRendererSchema.Is(node.Definition.Kind) &&
                      RenderTargets.Slot(node.Parameters) == slot).ToArray())
-            graph.DeleteNode(ribbon);
+            graph.DeleteRendererCard(ribbon);
         BuildFlow();
     }
 

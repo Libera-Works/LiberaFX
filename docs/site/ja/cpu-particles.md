@@ -61,7 +61,7 @@ translation_url: /cpu-particles/
 | **CPU Model Renderer** | パーティクルごとのモデル。Model ピンに Engine Model か Procedural Model をつなぎます。Material ピンにマテリアルをつなぐと、モデル自身のマテリアルを置き換えます。 |
 | **CPU Metaball Renderer** | 生存しているパーティクルを Marching Cubes で 1 つの滑らかな 3D メッシュとして描画します。インスペクターで **Iso Level**・**Voxel Size**・**Max Grid Resolution** を設定でき、Material ピンにマテリアルをつなげます。パーティクルの色は頂点カラーとしてブレンドされます。 |
 | **CPU Decal Renderer** | 生きているパーティクルごとに 1 枚のデカールを、箱の中の地面や壁に投影します（焦げ跡・足跡）。インスペクターで **最大の角度** を設定し、エンジンのデカール用に作った Engine Material をつなぎます。[デカールのレンダラー](decal-renderer.md)を参照してください。 |
-| **CPU Ribbon Renderer** | パーティクルの ◆ トポロジーに沿ったリボン。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
+| **CPU Ribbon Renderer** | パーティクルの ◆ トポロジーに沿ったリボン。Material ピンのマテリアル（Engine Material か Procedural Material。なければ組み込みの頂点カラーのリボン）で描きます。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
 
 Sprite・Model・Metaball のカードの **グラフを編集** で、そのレンダラーの [Render Graph](render-graph.md) が開きます。Render Graph はカメラや表面に対して各パーティクルをどう置くかを決めます。Sprite の既定グラフはカメラを向き、Model の既定グラフは Draw Matrix に従います。Render Graph の色はインスタンスごとのカスタムデータ（Metaball では頂点カラー）としてマテリアルに渡るので、それを読むマテリアルならパーティクルごとに色を付けられます。
 

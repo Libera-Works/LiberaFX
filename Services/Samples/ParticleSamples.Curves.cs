@@ -120,15 +120,15 @@ public static partial class ParticleSamples
             [new(source.Id, trail, TopologyLayer.DrawPort), .. ruleGraph.Connections]);
         var flow = new Builder();
         flow.Add(RibbonRendererSchema.CpuKindName, "CPU Ribbon Renderer", (TopologyLayer.DrawParameter, "string", topology),
-            ("assetPath", "string", RibbonRendererSchema.WhiteTexture), ("width", "float", width));
+            ("width", "float", width));
         var ribbon = flow.Graph.Nodes.Single() with { X = 720, Y = 600 };
         var child = withTopology.ChildGraph!;
         var updated = withTopology with
         {
-            ChildGraph = child with
+            ChildGraph = Builder.WithRendererInputs(child with
             {
                 Nodes = [.. child.Nodes.Select(node => node.Id == container.Id ? container with { ChildGraph = topologyGraph } : node), ribbon]
-            }
+            })
         };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == particleId ? updated : node).ToArray() };
     }

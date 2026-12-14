@@ -162,18 +162,6 @@ public static class GpuParticleEditorService
     public static string RendererDisplayName(GpuEditorState state, FlowStep flow) =>
         RendererName(state, flow) is { } name && name != flow.Id
             ? $"{RendererTypeName(state, flow)} · {name}" : RendererTypeName(state, flow);
-    public static GraphNodeDefinition WithRendererMaterialLabels(GraphNodeDefinition definition,
-        IReadOnlyList<NodeParameterSnapshot>? parameters)
-    {
-        if (!IsGpu(definition.Kind)) return definition;
-        var state = ReadState(parameters, Guid.Empty);
-        if (state.IsFluid) return definition;
-        var renderers = state.Program.Flow.Where(flow => flow.Kind == FlowKind.RenderSprite).ToArray();
-        if (renderers.Length == 0) return definition;
-        var label = string.Join(" / ", renderers.Select(flow => RendererDisplayName(state, flow))) + ": Material";
-        return definition with { InputPorts = definition.InputPorts?.Select(port => port.Id == "proceduralMaterial"
-            ? port with { Name = label, DisplayNameKey = null, ToolTip = label } : port).ToArray() };
-    }
 #if !LIBERAFX_CONVERTER
     public static GpuEditorState ReadState(GraphNodeViewModel node) => IsGpu(node.Definition.Kind)
         ? ReadState(node.Parameters, node.Id, node.Definition.Kind) : throw new ArgumentException("Node is not a GPU Particle.");

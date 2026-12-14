@@ -25,12 +25,9 @@ public static class ParticleMaterialBindingAuthoring
                 if (draw is not null || flowId is not null && node.Id == rendererId && GpuParticleEditorService.IsGpu(node.Kind))
                 {
                     var target = draw ?? node;
-                    var port = "proceduralMaterial";
-                    if (draw is not null)
-                    {
-                        var edge = node.ChildGraph!.Connections.SingleOrDefault(e => e.TargetNodeId == draw.Id && e.TargetPortId == "material");
-                        port = edge is null ? "" : CpuParticleSchema.PortId(edge.SourceNodeId);
-                    }
+                    // #181: the renderer's own Material pin, on the CPU or GPU Particle.
+                    var card = draw ?? (node.ChildGraph is { } gpuChild ? GpuRenderGraph.Renderer(gpuChild, flowId!) : null);
+                    var port = card is null ? "" : RendererInputs.OuterPin(node.ChildGraph, card.Id, RendererInputs.MaterialPort) ?? "";
                     var flat = GroupBoundaryLowering.Lower(scope);
                     var source = flat.Connections.SingleOrDefault(e => e.TargetNodeId == node.Id && e.TargetPortId == port);
                     var material = source is null ? null : flat.Nodes.FirstOrDefault(n => n.Id == source.SourceNodeId);

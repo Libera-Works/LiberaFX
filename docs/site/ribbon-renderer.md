@@ -31,7 +31,7 @@ A rope with both ends fixed and a moving middle is a typical example:
 2. Use **+** / **-** on the Point List to set the number of **Position** pins (2–64).
 3. Connect a position to each pin. Keep the first and last fixed and animate the ones in between.
 4. Connect the Point List's output to the Direct Draw's **Points** pin for the card. Leave the card's **Topology** at **(none)**.
-5. Set the card's **Texture**, or connect a **Procedural Material** to the Direct Draw's Material pin for the card.
+5. Optionally connect an **Engine Material** or a **Procedural Material** to the Direct Draw's **Material** pin for the card. Unconnected, the ribbon draws white, coloured by its points.
 
 [![A rope: three positions into a Ribbon Point List, wired into a Direct Draw's Direct Ribbon Renderer](images/editor/ribbon-point-list-en.png)](images/editor/ribbon-point-list-en.png)
 
@@ -62,12 +62,20 @@ Select the card and pick a name under **Topology** in the Inspector, or add a Di
 
 Each point's width and color come from the topology (for particles, from their size and color); **Width multiplier** and **Tint** multiply them.
 
+## Material {#material}
+
+Like every renderer card, a Ribbon card takes its look from its **Material** pin on its container (the CPU Particle, GPU Particle or Direct Draw), shown as *card name: Material*. The pin takes either kind of material:
+
+- An **Engine Material** (one material slot, slot 0). Its textures and parameters are set on the Engine Material node; parameters can be wired from the Effect Graph.
+- A **Procedural Material**, with its Procedural Textures.
+
+With nothing connected, the ribbon draws the engine's built-in vertex-coloured ribbon (white, times the point color and Tint). A card has no texture of its own: a texture reaches a ribbon only through its material ([sprite materials](sprite-animation.md)). A Fluid 2D output can still replace the ribbon's white texture (the Fluid's *Main texture* target).
+
 ## Settings
 
 | Setting | Default | Meaning |
 |---|---|---|
 | Topology | (none) | A ◆ topology to draw instead of the Points wire. |
-| Texture | empty | The ribbon's texture. You can connect a Procedural Material instead. With neither, the build stops with "Ribbon renderer requires a texture" (GPU particle ribbons use white). |
 | Width multiplier | 1 | Multiplies every point's width. On a Direct Ribbon Renderer it can also be wired to the Direct Draw's pin for the card. |
 | Tint | `[1,1,1,1]` | Multiplies every point's color (RGBA). On a Direct Ribbon Renderer it can also be wired. |
 | Camera facing | on | The ribbon turns to face the camera. Turn it off to use **Fixed up**. |
@@ -87,7 +95,7 @@ A Direct Ribbon Renderer uses the Direct Draw's **Draw Matrix**: it places a rib
 
 ## Ribbons of GPU particles
 
-A GPU particle's ribbon is built and drawn by the GPU program with a fixed shader: a texture (white when empty) blended as alpha, or additively with **Additive** (GPU Ribbon Renderer). Width multiplier and Tint are constants there: do not wire them (a Direct Ribbon Renderer that draws a GPU particle topology), and do not connect a Procedural Material or set an engine material. The build reports these cases. Its Render Graph (for example an **Orientation** preset or **Ribbon Facing**) runs on the GPU for each strip point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)).
+A GPU particle's ribbon is built and drawn by the GPU program with a fixed shader: white, times the point color and Tint, blended as alpha, or additively with **Additive** (GPU Ribbon Renderer). Width multiplier and Tint are constants there: do not wire them (a Direct Ribbon Renderer that draws a GPU particle topology), and leave the GPU Ribbon Renderer's Material pin unconnected (materials on GPU ribbons are not supported yet). The build reports these cases. Its Render Graph (for example an **Orientation** preset or **Ribbon Facing**) runs on the GPU for each strip point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)).
 
 ## UV modes
 
@@ -118,7 +126,7 @@ A ribbon alone does not keep an effect alive. If the effect ends when it becomes
 
 ## Engine setup
 
-Bind the ribbon's texture in the engine. Unity and Unreal also need a ribbon material; see [engine materials](engine-integration.md#engine-materials). Use an editor and engine SDK from the same release.
+Bind the Engine Material on the ribbon's Material pin (and its textures) in the engine; see [engine materials](engine-integration.md#engine-materials). Without one, each engine draws its built-in ribbon material. Use an editor and engine SDK from the same release.
 
 ## Next steps
 

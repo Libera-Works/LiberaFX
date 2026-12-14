@@ -442,12 +442,13 @@ Godot が 1 回警告を出します。CPU と Direct の Metaball Renderer は�
 （Unreal は `PerInstanceCustomData` 0〜3、Unity は `_LiberaCustomData`、Godot は `INSTANCE_CUSTOM`）。
 これを読まないマテリアルでは、その色は反映されません。
 
-**リボン**はテクスチャを明示的に割り当てます。プロシージャルマテリアルをつながない場合、
-Unity と Unreal ではリボン用のマテリアルも必要です。
+**リボン**は、カードの Material ピンのマテリアルで白いテクスチャの上に描きます（Fluid 2D の出力でそのテクスチャを置き換えられます）。
+ピンのエンジンマテリアルはほかのマテリアルと同じように割り当てます。テクスチャとパラメーターは名前で設定します。
+ピンに何もつながないときは、各エンジン組み込みのリボンで描きます。
 
-| リボン | Unity | Unreal | Godot |
+| リボン（マテリアルなし） | Unity | Unreal | Godot |
 |---|---|---|---|
-| マテリアル | テクスチャの割り当ての `defaultMaterials[0]` に 1 つ。シェーダーは `_MainTex` をサンプルし頂点色を掛けます。 | `builtin:ribbon` に割り当てたマテリアル。グローバルの `Texture` パラメーターと頂点色（8 bit、0〜1）を使います。 | 頂点色・Unshaded・半透明の `StandardMaterial3D` を自動で作ります。 |
+| マテリアル | 同梱の頂点色の `LiberaGeneratedTextureMaterial`。割り当ては不要です。 | `builtin:ribbon` に割り当てたマテリアル。グローバルの `Texture` パラメーターと頂点色（8 bit、0〜1）を使います。 | 頂点色・Unshaded・半透明の `StandardMaterial3D` を自動で作ります。 |
 
 カメラを向くリボンは、`Camera.main`（Unity）、カメラのオーバーライドまたはプレイヤーカメラ（Unreal）、現在のビューポートのカメラ（Godot）を使います。平行投影のカメラでは、カメラの位置ではなく視線の向きに向きます。
 

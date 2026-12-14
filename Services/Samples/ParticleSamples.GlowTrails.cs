@@ -168,17 +168,17 @@ public static partial class ParticleSamples
             (TopologyLayer.DrawParameter, "string", GlowTopology), ("width", "float", 1.6d),
             ("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 4), ("repeatLength", "float", GlowRepeat)
         };
-        values.Add(gpu ? ("additive", "bool", true) : ("assetPath", "string", RibbonRendererSchema.WhiteTexture));
+        if (gpu) values.Add(("additive", "bool", true));
         flow.Add(cardKind, gpu ? "GPU Ribbon Renderer" : "CPU Ribbon Renderer", [.. values]);
         var card = flow.Graph.Nodes.Single();
         var ribbon = card with { X = 720, Y = 600, ChildGraph = TaperAlongRibbon(card.ChildGraph!) };
         var child = withTopology.ChildGraph!;
         var updated = withTopology with
         {
-            ChildGraph = child with
+            ChildGraph = Builder.WithRendererInputs(child with
             {
                 Nodes = [.. child.Nodes.Select(node => node.Id == container.Id ? container with { ChildGraph = topologyGraph } : node), ribbon]
-            }
+            })
         };
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == particleId ? updated : node).ToArray() };
     }

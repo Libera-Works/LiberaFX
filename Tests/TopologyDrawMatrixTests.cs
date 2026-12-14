@@ -109,7 +109,7 @@ internal static class TopologyDrawMatrixTests
             "An unconnected GPU Ribbon renderer Matrix is identity (no rows).");
         // A Direct Ribbon Renderer of the GPU topology takes the Direct Draw's Draw Matrix as its own.
         var gpuSystem = gpu.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
-        var draw = Node(RibbonRendererSchema.CpuKind, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"),
+        var draw = Node(RibbonRendererSchema.CpuKind, Text(TopologyLayer.DrawParameter, "Wake"),
             Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
         gpu = gpu with { Nodes = [.. gpu.Nodes.Select(node => node.Id != gpuSystem.Id ? node : node with
             { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Where(item => !RibbonRendererSchema.Is(item.Kind)).ToArray() } }), draw] };
@@ -122,7 +122,7 @@ internal static class TopologyDrawMatrixTests
         foreach (var connected in new[] { false, true })
         {
             var list = Node("RibbonPointList");
-            var plain = Node(RibbonRendererSchema.CpuKind, Parameter("assetPath", "string", "/Game/FX/T_Ribbon.T_Ribbon"));
+            var plain = Node(RibbonRendererSchema.CpuKind);
             var move = Node("Transform", Parameter("position", "vector3", new[] { 0d, 50, 0 }));
             var plainGraph = new GraphSnapshot([list, plain, move],
                 [new(list.Id, plain.Id, "points", null), .. connected ? new GraphConnectionSnapshot[] { new(move.Id, plain.Id, "drawMatrix", "value") } : []]);
@@ -155,7 +155,7 @@ internal static class TopologyDrawMatrixTests
         var sparksDraw = Node("Transform", Parameter("position", "vector3", new[] { 100d, 0, 0 }));
         var embersDraw = Node("Transform", Parameter("position", "vector3", new[] { -100d, 0, 0 }),
             Parameter("rotation", "vector3", new[] { 0d, 0, 90 }));
-        var ribbon = Node(RibbonRendererCompiler.CpuTypeId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"));
+        var ribbon = Node(RibbonRendererCompiler.CpuTypeId, Text(TopologyLayer.DrawParameter, "Wake"));
         var a = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, "Sparks"));
         var b = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, "Embers"));
         var chainA = Node(TopologyLayer.ChainKind);

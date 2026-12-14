@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Sprite;
 
 namespace LiberaFx.Services.Compilation;
 
@@ -16,6 +17,10 @@ public static class RibbonRendererCompiler
     public const string GpuTypeId = "864fea49-8719-4c36-a7d1-1f3000000005";
     public const string ListId = "864fea49-8719-4c36-a7d1-1f3000000002";
     public const string HistoryId = "864fea49-8719-4c36-a7d1-1f3000000003";
+    /// <summary>#181: a ribbon with nothing on its Material pin draws the engine's built-in vertex-coloured ribbon.</summary>
+    public const string DefaultMaterial = "builtin:default-ribbon";
+    /// <summary>A Fluid 2D output bound to the card replaces the ribbon's white texture.</summary>
+    public const string GeneratedTexture = "builtin:generated-texture";
 
     private static bool Is(GraphNodeKind kind, string id, string name) =>
         kind.Value == name || string.Equals(kind.Value, id, StringComparison.OrdinalIgnoreCase);
@@ -192,8 +197,7 @@ public static class RibbonRendererCompiler
         }
         var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind), node.Parameters);
         var scopes = instanceScopes ?? new Dictionary<Guid, IReadOnlyList<Guid>>();
-        var proceduralTexture = ProceduralProgramBindings.Source(node, "proceduralTexture", "ProceduralTexture", nodes, connections, scopes);
-        var proceduralMaterial = ProceduralProgramBindings.Source(node, "proceduralMaterial", "ProceduralMaterial", nodes, connections, scopes);
+        var proceduralMaterial = ProceduralProgramBindings.Source(node, RendererInputs.MaterialPort, "ProceduralMaterial", nodes, connections, scopes);
         var sources = connections[node.Id].Where(edge => edge.TargetPortId == "points").ToArray();
         // W3-2: a particle topology (set by TopologyLayer.Lower) instead of a wired point source.
         var particles = TopologyLayer.ParticleRoute.Decode(node);
@@ -297,66 +301,52 @@ public static class RibbonRendererCompiler
             Input(source, "color", "pointColor", Vector(Parameter(source, "color"), 4, "color"));
         }
         var uv = ReadUv(node, definition);
-        var materialEntries = RenderNodeSchema.Read(definition, node.Parameters);
-        var materialSlots = RenderNodeSchema.ReadMaterials(definition, node.Parameters);
-        resources?.ValidateRenderNode(node.Id,
-            materialEntries.Select(entry => (entry.Id, entry.Kind, entry.Slot)),
-            instancePath ?? [], materialSlots.Select(slot => slot.Slot).ToArray());
-        var mappedParameters = materialEntries.ToDictionary(entry => entry.Id, entry =>
-            resources?.ResolveParameter(node.Id, entry.Id, entry.Slot, entry.Kind, instancePath ?? []));
-        foreach (var entry in materialEntries.Where(item => item.Kind is "scalar" or "vector"))
+        // #181: the card's Material pin (after Lift, wired straight from the scope): an Engine Material (its slot,
+        // textures and parameter inputs), a Procedural Material, or nothing (the built-in vertex-coloured ribbon). A Fluid
+        // 2D output bound to the card as its generated texture replaces the white texture.
+        var materialEdge = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == RendererInputs.MaterialPort);
+        var engineMaterial = materialEdge is not null && nodes.TryGetValue(materialEdge.SourceNodeId, out var materialSource) &&
+            GraphNodeDefinition.Find(materialSource.Kind)?.TypeName == "EngineMaterial" ? materialSource : null;
+        object[] materials = [];
+        object[] textures = [];
+        if (engineMaterial is not null)
         {
-            var mapped = mappedParameters[entry.Id];
-            var materialParameter = new
+            var scope = resources?.GetInstancePath(engineMaterial.Id, instancePath ?? []) ?? instancePath ?? [];
+            var materialDefinition = RenderNodeSchema.Effective(GraphNodeDefinition.Find(engineMaterial.Kind)!, engineMaterial.Parameters);
+            var entries = RenderNodeSchema.Read(materialDefinition, engineMaterial.Parameters);
+            foreach (var entry in entries.Where(item => item.Kind is "scalar" or "vector"))
             {
-                name = mapped?.Name ?? entry.Name,
-                kind = entry.Kind,
-                slot = entry.Slot,
-                association = mapped?.Association ?? RenderNodeSchema.MaterialAssociation(entry),
-                index = mapped?.Index ?? entry.Index
-            };
-            var value = Parameter(node, entry.Id, definition);
-            var defaults = entry.Kind == "scalar"
-                ? [Number(value, entry.Name)]
-                : Vector(value, 4, entry.Name);
-            Input(node, entry.Id, entry.Id, defaults, materialParameter);
-        }
-        var rawPath = Parameter(node, "assetPath", definition).GetString() ?? "";
-        var path = generatedTexture
-            ? "builtin:generated-texture"
-            : resources?.ResolvePath(node.Id, "assetPath", "texture", rawPath, instancePath ?? []) ?? rawPath;
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            if (proceduralMaterial is not null) path = "builtin:procedural-material";
-            else if (proceduralTexture is not null) path = "builtin:procedural-texture";
-            else throw new InvalidDataException("Ribbon renderer requires a texture.");
-        }
-        if (!generatedTexture &&
-            path is not ("builtin:procedural-material" or "builtin:procedural-texture") &&
-            resources?.HasResourceUse(node.Id, "assetPath", instancePath ?? []) != true)
-        {
-            EngineAssetPath.Validate(path);
-        }
-        var textures = materialEntries.Where(entry => entry.Kind == "texture")
-            .Select(entry => new
+                var value = Parameter(engineMaterial, entry.Id, materialDefinition);
+                Input(engineMaterial, entry.Id, entry.Id, entry.Kind == "scalar" ? [Number(value, entry.Name)] : Vector(value, 4, entry.Name),
+                    new { name = entry.Name, kind = entry.Kind, slot = entry.Slot, association = RenderNodeSchema.MaterialAssociation(entry), index = entry.Index });
+            }
+            textures = entries.Where(entry => entry.Kind == "texture").Select(object (entry) =>
             {
-                name = mappedParameters[entry.Id]?.Name ?? entry.Name,
-                slot = entry.Slot,
-                path = resources?.ResolvePath(node.Id, "texture:" + entry.Id, "texture",
-                    Parameter(node, entry.Id, definition).GetString() ?? "", instancePath ?? []) ??
-                    Parameter(node, entry.Id, definition).GetString(),
-                association = mappedParameters[entry.Id]?.Association ?? RenderNodeSchema.MaterialAssociation(entry),
-                index = mappedParameters[entry.Id]?.Index ?? entry.Index
+                var raw = Parameter(engineMaterial, entry.Id, materialDefinition).GetString() ?? "";
+                return new
+                {
+                    name = entry.Name,
+                    slot = entry.Slot,
+                    path = resources?.ResolvePath(engineMaterial.Id, "texture:" + entry.Id, "texture", raw, scope) ?? raw,
+                    association = RenderNodeSchema.MaterialAssociation(entry),
+                    index = entry.Index
+                };
             }).ToArray();
-        var materials = materialSlots
-            .Where(slot => !string.IsNullOrEmpty(slot.Path) ||
-                resources?.HasResourceUse(node.Id, $"material:{slot.Slot}", instancePath ?? []) == true)
-            .Select(slot => new
-            {
-                slot = slot.Slot,
-                path = resources?.ResolvePath(node.Id, $"material:{slot.Slot}", "material",
-                    slot.Path, instancePath ?? []) ?? slot.Path
-            }).ToArray();
+            materials = RenderNodeSchema.ReadMaterials(materialDefinition, engineMaterial.Parameters)
+                .Where(slot => !string.IsNullOrEmpty(slot.Path) ||
+                    resources?.HasResourceUse(engineMaterial.Id, $"material:{slot.Slot}", scope) == true)
+                .Select(object (slot) => new
+                {
+                    slot = slot.Slot,
+                    path = resources?.ResolvePath(engineMaterial.Id, $"material:{slot.Slot}", "material", slot.Path, scope) ?? slot.Path
+                }).ToArray();
+            if (materials.Length != 1)
+                throw new InvalidDataException($"Ribbon renderer '{node.Name}': its Engine Material needs exactly one material (slot 0).");
+        }
+        var path = generatedTexture ? GeneratedTexture
+            : proceduralMaterial is not null ? SpriteMaterial.Procedural
+            : engineMaterial is not null ? SpriteMaterial.Engine
+            : DefaultMaterial;
         var crossRibbon = Parameter(node, "crossRibbon", definition).GetBoolean();
         var cameraFacing = Parameter(node, "cameraFacing", definition).GetBoolean();
         var ribbonMode = crossRibbon ? "cross" : "single";
@@ -424,7 +414,7 @@ public static class RibbonRendererCompiler
             if (nodes.ContainsKey(rows[0])) sourceDrawMatrixRowNodeIds = rows;
         }
         return new { nodeId = node.Id, kind = "ribbon", assetPath = path,
-            proceduralTexture, proceduralMaterial,
+            proceduralMaterial,
             inputs, ribbon = plane, materials, textures,
             billboard = false, renderGraph, drawMatrixRowNodeIds, sourceDrawMatrixRowNodeIds,
             target = RenderTargets.Resolve(node), bounds = RendererBounds.Resolve(node, gpu: false) };
@@ -481,10 +471,14 @@ public static class RibbonRendererCompiler
         return true;
     }
 
+    /// <summary>A GPU Ribbon Renderer with a material on its Material pin: not drawn by the GPU's fixed shader yet.</summary>
+    public static string GpuMaterialUnsupported(string name) =>
+        $"GPU Ribbon Renderer '{name}' draws with the GPU's fixed shader: leave its Material pin unconnected (materials on GPU ribbons are not supported yet).";
+
     /// <summary>
     /// The GPU program's copy of a Ribbon renderer of its particles (W6-2). The GPU builds and draws the
-    /// strips with its fixed shader: a texture and Alpha / Additive blending. Width and Tint are
-    /// constants; engine materials, procedural materials and wired inputs are not supported there yet.
+    /// strips with its fixed shader: a white texture and Alpha / Additive blending. Width and Tint are
+    /// constants; materials and wired inputs are not supported there yet.
     /// </summary>
     public static Gpu.GpuTopologyDraw CreateGpuTopologyDraw(GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> connections,
         IRenderResourceBindingContext? resources, double sizeScale)
@@ -492,19 +486,17 @@ public static class RibbonRendererCompiler
         var route = TopologyLayer.ParticleRoute.Decode(node) is { Gpu: true } decoded ? decoded
             : throw new InvalidDataException("Expected a Ribbon renderer of GPU particles.");
         var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind), node.Parameters);
-        var wired = connections[node.Id].Select(edge => edge.TargetPortId).Where(port => port is "width" or "tint" or "proceduralMaterial" or "proceduralTexture").ToArray();
+        var wired = connections[node.Id].Select(edge => edge.TargetPortId).Where(port => port is "width" or "tint").ToArray();
         // #128: a Render Graph other than the default runs on the GPU per built point (GpuTopologyRender); the
         // default one is a pass-through and is not evaluated.
         var renderGraph = node.ChildGraph is { } child && !IsDefaultRenderGraph(node.Kind, child) ? Gpu.GpuRenderGraph.CompileRibbon(node) : null;
         if (wired.Length != 0)
-            throw new InvalidDataException($"Ribbon renderer '{node.Name}' draws GPU particles: '{wired[0]}' must not be connected (the GPU topology uses the Width and Tint values and a texture).");
-        if (RenderNodeSchema.ReadMaterials(definition, node.Parameters).Any(slot => !string.IsNullOrEmpty(slot.Path)) ||
-            RenderNodeSchema.Read(definition, node.Parameters).Count != 0)
-            throw new InvalidDataException($"Ribbon renderer '{node.Name}' draws GPU particles, which use the GPU's fixed shader (texture, Alpha / Additive); remove the engine material.");
-        var rawPath = Parameter(node, "assetPath", definition).GetString() ?? "";
-        var texture = resources?.ResolvePath(node.Id, "assetPath", "texture", rawPath, []) ?? rawPath;
-        if (string.IsNullOrWhiteSpace(texture)) texture = "builtin:white";
-        if (texture != "builtin:white" && resources?.HasResourceUse(node.Id, "assetPath", []) != true) EngineAssetPath.Validate(texture);
+            throw new InvalidDataException($"Ribbon renderer '{node.Name}' draws GPU particles: '{wired[0]}' must not be connected (the GPU topology uses the Width and Tint values).");
+        // #181: the Material pin of a GPU Ribbon Renderer takes no material yet: its strips draw with the GPU's fixed
+        // shader (a white texture, Alpha / Additive blending, the Tint and the strip colour).
+        if (connections[node.Id].Any(edge => edge.TargetPortId == RendererInputs.MaterialPort))
+            throw new InvalidDataException(GpuMaterialUnsupported(node.Name));
+        const string texture = "builtin:white";
         var width = Number(Parameter(node, "width", definition), "width");
         var tint = Vector(Parameter(node, "tint", definition), 4, "tint");
         var uv = ReadUv(node, definition);

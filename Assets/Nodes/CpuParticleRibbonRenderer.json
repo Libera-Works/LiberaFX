@@ -39,12 +39,7 @@
       "displayNameKey": "Ribbon.Points",
       "portType": "RibbonPoints"
     },
-    {
-      "id": "proceduralMaterial",
-      "name": "Material",
-      "displayNameKey": "Ribbon.ProceduralMaterial",
-      "portType": "Material"
-    },
+    { "id": "material", "name": "Material", "portType": "Material", "category": "Parameter" },
     {
       "id": "width",
       "name": "Width multiplier",
@@ -138,19 +133,6 @@
       "type": "string",
       "defaultValue": "",
       "hidden": true
-    },
-    {
-      "id": "assetPath",
-      "name": "Texture",
-      "displayNameKey": "Ribbon.Texture",
-      "type": "string",
-      "defaultValue": ""
-    },
-    {
-      "id": "materialSchema",
-      "name": "Material schema",
-      "type": "string",
-      "defaultValue": "{\"version\":1,\"materials\":[],\"parameters\":[]}"
     },
     {
       "id": "width",

@@ -43,12 +43,12 @@ internal static class RibbonTestGraphs
                     case "drawMatrix":
                         edges.Add(edge with { TargetNodeId = direct.Id });
                         break;
-                    case "proceduralMaterial":
+                    case RendererInputs.MaterialPort:
                         var input = GraphNodeDefinition.Find(new GraphNodeKind("CpuParticleInputMaterial"))!;
                         var material = new GraphNodeSnapshot(Derived(node.Id, "material"), input.Kind, "Material", 360, 80,
                             input.PortType, input.PortCategory);
                         childNodes.Add(material);
-                        childEdges.Add(new(material.Id, card.Id, "proceduralMaterial", "value"));
+                        childEdges.Add(new(material.Id, card.Id, RendererInputs.MaterialPort, "value"));
                         edges.Add(edge with { TargetNodeId = direct.Id, TargetPortId = CpuParticleSchema.PortId(material.Id) });
                         break;
                     default:

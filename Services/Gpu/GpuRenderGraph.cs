@@ -96,6 +96,14 @@ public static class GpuRenderGraph
                 retargeted = true;
                 continue;
             }
+            // #181: a renamed renderer (GPU inspector) names its node, so its Material / Model pins carry the name.
+            if (IsRenderer(node.Kind) && state.RendererSettings.GetValueOrDefault(FlowId(node)!)?.Name is { Length: > 0 } authored &&
+                authored != node.Name)
+            {
+                nodes.Add(node with { Name = authored });
+                retargeted = true;
+                continue;
+            }
             nodes.Add(node);
         }
         var stage = ParticleEmission.Stage(child);
@@ -110,12 +118,60 @@ public static class GpuRenderGraph
                 Parameters: [new NodeParameterSnapshot(FlowIdParameter, "string", JsonSerializer.SerializeToElement(flow.Id))],
                 ChildGraph: RenderGraphSchema.CreateDefault(definition.Kind)));
         }
-        if (removed.Count == 0 && !retargeted && nodes.Count == child.Nodes.Count) return child;
-        return child with
+        var connections = child.Connections.Where(edge => !removed.Contains(edge.SourceNodeId) && !removed.Contains(edge.TargetNodeId)).ToList();
+        var inputsChanged = SynchronizeInputs(owner, nodes, connections);
+        if (removed.Count == 0 && !retargeted && !inputsChanged && nodes.Count == child.Nodes.Count) return child;
+        return child with { Nodes = nodes, Connections = connections.ToArray() };
+    }
+
+    /// <summary>
+    /// #181: <paramref name="gpu"/> with its renderer graph in step with its GPU state, and the GPU Particle pin that feeds
+    /// <paramref name="port"/> (material / model) of the renderer of <paramref name="flowId"/> (its first renderer by default).
+    /// </summary>
+    public static (GraphNodeSnapshot Node, string Pin) RendererPin(GraphNodeSnapshot gpu, string port = RendererInputs.MaterialPort,
+        string? flowId = null)
+    {
+        var child = Synchronize(gpu.ChildGraph, GpuParticleEditorService.ReadState(gpu), gpu.Id);
+        var renderer = (flowId is null ? child.Nodes.FirstOrDefault(node => IsRenderer(node.Kind)) : Renderer(child, flowId))
+            ?? throw new InvalidOperationException("The GPU Particle has no such renderer.");
+        return (gpu with { ChildGraph = child }, RendererInputs.OuterPin(child, renderer.Id, port)
+            ?? throw new InvalidOperationException($"The renderer has no '{port}' pin."));
+    }
+
+    /// <summary>
+    /// #181: each renderer takes its Material (and a Model renderer its Model) through a renderer input node, shown as a
+    /// GPU Particle pin. Missing inputs are added with ids derived from the renderer's flow step; inputs that feed no
+    /// card port any more (the renderer was removed, or its type lost the port) are removed with their wires.
+    /// </summary>
+    private static bool SynchronizeInputs(Guid owner, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> connections)
+    {
+        var changed = false;
+        var byId = nodes.ToDictionary(node => node.Id);
+        bool Feeds(GraphConnectionSnapshot edge) => byId.TryGetValue(edge.TargetNodeId, out var target) &&
+            RendererInputs.Ports(target.Kind).Any(port => port.Id == edge.TargetPortId);
+        foreach (var input in nodes.Where(node => CpuParticleSchema.IsRendererInput(node.Kind)).ToArray())
         {
-            Nodes = nodes,
-            Connections = child.Connections.Where(edge => !removed.Contains(edge.SourceNodeId) && !removed.Contains(edge.TargetNodeId)).ToArray()
-        };
+            var outgoing = connections.Where(edge => edge.SourceNodeId == input.Id).ToArray();
+            if (outgoing.Length != 0 && outgoing.All(Feeds)) continue;
+            nodes.Remove(input);
+            connections.RemoveAll(edge => edge.SourceNodeId == input.Id || edge.TargetNodeId == input.Id);
+            changed = true;
+        }
+        var child = new GraphSnapshot(nodes, connections);
+        foreach (var renderer in nodes.Where(node => IsRenderer(node.Kind)).ToArray())
+        {
+            var flow = FlowId(renderer) ?? renderer.Id.ToString("D");
+            var missing = RendererInputs.Missing(child, renderer).Select(port => port.Id).ToHashSet(StringComparer.Ordinal);
+            if (missing.Count == 0) continue;
+            var (inputs, wires) = RendererInputs.Create(renderer, port => Id(owner, flow + ":" + port));
+            foreach (var wire in wires.Where(wire => missing.Contains(wire.TargetPortId!)))
+            {
+                nodes.Add(inputs.Single(input => input.Id == wire.SourceNodeId));
+                connections.Add(wire);
+            }
+            changed = true;
+        }
+        return changed;
     }
 
     /// <summary>Every sprite flow step has exactly one renderer node with a valid Render Graph.</summary>

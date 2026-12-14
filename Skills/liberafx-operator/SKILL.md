@@ -672,6 +672,14 @@ and refreshes the graph context before the next shared message.
   Material pin takes an Engine Material only, and it draws into the Framebuffer only. A
   Direct Draw has no lifetime: it lasts as long as its scope and never keeps
   the effect from ending (use a Spawnable Group with Lifetime to time it).
+- **Every renderer card takes its Material (and a Model card its Model) through pins** (#181): CPU,
+  GPU and Direct cards alike, Ribbon cards included. Each card's Particle Input Material / Input Model
+  node shows on its container (CPU Particle, GPU Particle, Direct Draw) as a pin named
+  `<card>: Material` / `<card>: Model`; wire an Engine Material or a Procedural Material, an Engine
+  Model or a Procedural Model to it. Cards hold no material, model or texture settings of their own.
+  A ribbon with nothing on its Material pin draws the built-in vertex-coloured ribbon. GPU limits: a
+  GPU Model Renderer takes an Engine Model (no Procedural Model, no Procedural Material); a GPU
+  Ribbon Renderer's Material pin must stay unconnected (fixed shader).
 - **Textures go through materials only.** Renderers have no texture pins.
   Connect Procedural Texture outputs to Procedural Material `texture0`–`texture3`
   (sampled inside the material), or use an engine material, and connect the

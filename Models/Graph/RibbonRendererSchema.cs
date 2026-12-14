@@ -34,9 +34,9 @@ public static class RibbonRendererSchema
     /// <summary>The Direct Draw pin that feeds a Ribbon card's value input (Width, Tint, a material parameter).</summary>
     public static string InputPin(Guid card, string port) => PointsPin(card) + ":" + port;
 
-    // Inputs a Direct Draw does not forward: the Points pin stands for points, Material inputs feed the Procedural
-    // Material inside, and the Direct Draw's own Draw Matrix places every card.
-    private static bool Forwarded(string port) => port is not (TopologyLayer.DrawPort or "proceduralMaterial" or "drawMatrix");
+    // Inputs a Direct Draw does not forward: the Points pin stands for points, the card's Material pin is its own
+    // (#181), and the Direct Draw's own Draw Matrix places every card.
+    private static bool Forwarded(string port) => port is not (TopologyLayer.DrawPort or RendererInputs.MaterialPort or "drawMatrix");
 
     /// <summary>
     /// The pins a Direct Draw shows for one Ribbon card: Points (hidden while the card names a ◆ topology) and the

@@ -36,11 +36,13 @@ public static class CpuParticleSchema
 
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition, GraphSnapshot? child)
     {
-        if (!IsContainer(definition.Kind) && !DirectDrawSchema.IsNode(definition.Kind))
+        if (!IsContainer(definition.Kind) && !DirectDrawSchema.IsNode(definition.Kind) && !GraphLayers.IsParticle(definition.Kind))
         {
             return definition;
         }
-        var boundaries = Boundaries(child).ToArray();
+        // #181: a GPU Particle shows one pin per renderer input (its cards' Material / Model) after its own ports.
+        var gpu = !IsContainer(definition.Kind) && !DirectDrawSchema.IsNode(definition.Kind);
+        var boundaries = gpu ? (child?.Nodes.Where(item => IsRendererInput(item.Kind)).ToArray() ?? []) : Boundaries(child).ToArray();
         var rendererLabels = BuildRendererLabels(child);
         string PortLabel(GraphNodeSnapshot boundary)
         {
@@ -61,11 +63,12 @@ public static class CpuParticleSchema
         var ribbonPins = DirectDrawSchema.IsNode(definition.Kind)
             ? (child?.Nodes.Where(node => IsRibbonRenderer(node.Kind)) ?? []).SelectMany(RibbonRendererSchema.DirectPins)
             : [];
+        var inputPins = boundaries.Where(node => IsInput(node.Kind))
+            .Select(node => new GraphInputPortDefinition(PortId(node.Id), PortLabel(node), node.PortType, node.PortCategory));
+        if (gpu) return definition with { InputPorts = [.. definition.InputPorts ?? [], .. inputPins] };
         return definition with
         {
-            InputPorts = [.. definition.InputPorts ?? [], .. boundaries.Where(node => IsInput(node.Kind))
-                .Select(node => new GraphInputPortDefinition(PortId(node.Id), PortLabel(node), node.PortType, node.PortCategory)),
-                .. ribbonPins],
+            InputPorts = [.. definition.InputPorts ?? [], .. inputPins, .. ribbonPins],
             OutputPorts = [.. boundaries.Where(node => IsOutput(node.Kind))
                 .Select(node => new GraphOutputPortDefinition(PortId(node.Id), node.Name, node.PortType, node.PortCategory))]
         };
@@ -75,7 +78,7 @@ public static class CpuParticleSchema
     {
         var result = new Dictionary<Guid, (GraphNodeKind, string)>();
         if (child is null) return result;
-        var draws = child.Nodes.Where(n => IsRenderer(n.Kind)).ToArray();
+        var draws = child.Nodes.Where(n => RendererInputs.IsCard(n.Kind)).ToArray();
         for (var i = 0; i < draws.Length; i++)
         {
             var draw = draws[i];
@@ -180,10 +183,7 @@ public static class CpuParticleSchema
                 var validContainerConnections = node.ChildGraph.Connections.All(edge =>
                     childNodesById.TryGetValue(edge.SourceNodeId, out var src) &&
                     childNodesById.TryGetValue(edge.TargetNodeId, out var dst) &&
-                    (Name(src.Kind) == "CpuParticleInputMaterial" &&
-                    (IsRenderer(dst.Kind) && edge.TargetPortId == "material" ||
-                     IsRibbonRenderer(dst.Kind) && edge.TargetPortId == "proceduralMaterial") ||
-                     Name(src.Kind) == "CpuParticleInputModel" && IsRenderer(dst.Kind) && edge.TargetPortId == "model"));
+                    RendererInputs.Feeds(src, dst, edge.TargetPortId));
                 if (stages.Count(item => Name(item.Kind) == "CpuParticleSpawn") != 1 ||
                     stages.Count(item => Name(item.Kind) == "CpuParticleUpdate") != 1 ||
                     node.ChildGraph!.Nodes.Any(item => !IsStage(item.Kind) &&
@@ -203,7 +203,9 @@ public static class CpuParticleSchema
             }
             if (IsStage(node.Kind) && parent is { } drawOwner && DirectDrawSchema.IsNode(drawOwner))
                 throw new InvalidDataException("Direct Draw has no Spawn or Update stage.");
-            if (IsStage(node.Kind) || IsRenderer(node.Kind) || IsRendererInput(node.Kind))
+            if (IsRendererInput(node.Kind) && (parent is null || !RendererInputs.IsHolder(parent.Value)))
+                throw new InvalidDataException("Particle Input Material and Particle Input Model must be directly inside a CPU / GPU Particle or Direct Draw.");
+            if (IsStage(node.Kind) || IsRenderer(node.Kind))
             {
                 if (parent is null || !IsContainer(parent.Value) && !DirectDrawSchema.IsNode(parent.Value))
                 {

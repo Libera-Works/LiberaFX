@@ -2656,13 +2656,11 @@ title: 標準ノード図鑑
 
 `CpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・UV を調整でき、各点の位置は Render Graph で決まります。見た目はマテリアルで決まります。
 
-- **入力:** 点 `points`: `RibbonPoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
+- **入力:** 点 `points`: `RibbonPoints`, Material `material`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
 - **使える場所:** パーティクル直下
 - **設定と既定値:**
   - トポロジー `topology` (`string`): `""`
-  - テクスチャ `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
   - 幅の倍率 `width` (`float`): `1`
   - 乗算色 `tint` (`vector4`): `[1, 1, 1, 1]`
   - カメラ向き `cameraFacing` (`bool`): `true`
@@ -2741,13 +2739,11 @@ title: 標準ノード図鑑
 
 `GpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・UV を調整でき、各点の位置は Render Graph で決まります。見た目はマテリアルで決まります。
 
-- **入力:** 点 `points`: `RibbonPoints`, プロシージャルマテリアル `proceduralMaterial`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
+- **入力:** 点 `points`: `RibbonPoints`, Material `material`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
 - **使える場所:** パーティクル直下
 - **設定と既定値:**
   - トポロジー `topology` (`string`): `""`
-  - テクスチャ `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
   - 幅の倍率 `width` (`float`): `1`
   - 乗算色 `tint` (`vector4`): `[1, 1, 1, 1]`
   - カメラ向き `cameraFacing` (`bool`): `true`
@@ -3680,7 +3676,7 @@ title: 標準ノード図鑑
 
 `GpuParticle` — 対応バックエンド向けの GPU パーティクルを構成します。エンジンの対応範囲を確認してください。
 
-- **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, Emitter の行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`, 不連続: Happened（起きた） `discontinuityHappened`: `Float`, 不連続: Kind（種類） `discontinuityKind`: `Float`, 不連続: Distance（距離） `discontinuityDistance`: `Float`, 不連続: Offset（移動量） `discontinuityOffset`: `FloatX3`, 不連続: Delta Matrix（差分行列） `discontinuityDelta`: `Matrix`
+- **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, Emitter の行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, 不連続: Happened（起きた） `discontinuityHappened`: `Float`, 不連続: Kind（種類） `discontinuityKind`: `Float`, 不連続: Distance（距離） `discontinuityDistance`: `Float`, 不連続: Offset（移動量） `discontinuityOffset`: `FloatX3`, 不連続: Delta Matrix（差分行列） `discontinuityDelta`: `Matrix`
 - **出力:** なし
 - **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
@@ -3694,11 +3690,10 @@ title: 標準ノード図鑑
 
 `GpuParticleMetaballRenderer` — 生存している GPU パーティクルを GPU 上で Marching Cubes により滑らかな 3D メタボールメッシュとして描画します（読み戻しなし）。Render Graph が位置・半径・重み・色を決め、色は頂点カラーとして表面でブレンドされます。
 
-- **入力:** なし
+- **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
 - **設定と既定値:**
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
   - Max Grid Resolution `maxGridResolution` (`int`): `48`
@@ -3706,21 +3701,18 @@ title: 標準ノード図鑑
 <span id="node-gpuparticlemodelrenderer"></span>
 #### GPU Model Renderer
 
-`GpuParticleModelRenderer` — 生存している GPU パーティクルごとに、エンジンのモデルをエンジンのインスタンス描画で描きます（読み戻しなし）。モデルとマテリアルはインスペクターで選びます。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity は LiberaGpuModelCustomData()。Unity のシェーダーは LiberaGpuModel.hlsl を読み込んで GPU モデルを描きます。既製の Libera/GPU Model Unlit も使えます）。
+`GpuParticleModelRenderer` — 生存している GPU パーティクルごとに、エンジンのモデルをエンジンのインスタンス描画で描きます（読み戻しなし）。GPU Particle にあるこのレンダラーの Model ピンに Engine Model を、必要なら Material ピンに Engine Material をつなぎます。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity は LiberaGpuModelCustomData()。Unity のシェーダーは LiberaGpuModel.hlsl を読み込んで GPU モデルを描きます。既製の Libera/GPU Model Unlit も使えます）。
 
-- **入力:** なし
+- **入力:** Model `model`: `Model`, Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
-- **設定と既定値:**
-  - Model `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
 
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
 
 `GpuParticleSpriteRenderer` — GPU Particle のスプライト描画ステップで、生存しているすべてのパーティクルに四角形を描きます。見た目は GPU Particle につないだマテリアル（Engine Material または Procedural Material）で決まり、なければ組み込みのソフトな点を使います。Render Graph がビューごとに四角形を配置し、既定のグラフはカメラに正対します。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。
 
-- **入力:** なし
+- **入力:** Material `material`: `Material`
 - **出力:** なし
 - **使える場所:** パーティクル直下
 - **設定と既定値:**

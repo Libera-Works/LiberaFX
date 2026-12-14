@@ -402,8 +402,13 @@ public sealed partial class GraphWorkspaceViewModel
             return "The GPU Ribbon Renderer belongs directly inside a GPU Particle.";
         }
         if (additions.Any(kind => CpuParticleSchema.IsStage(kind) || kind == RibbonRendererSchema.CpuKind ||
-                CpuParticleSchema.IsRenderer(kind) || CpuParticleSchema.IsRendererInput(kind)) &&
+                CpuParticleSchema.IsRenderer(kind)) &&
             (owner is null || !CpuParticleSchema.IsContainer(owner.Kind) && !DirectDrawSchema.IsNode(owner.Kind)))
+        {
+            return "CPU Spawn/Update, Renderer, and Particle Input Material belong directly inside CpuParticle.";
+        }
+        // #181: renderer inputs (Material / Model pins) sit beside the cards they feed: CPU / GPU Particle, Direct Draw.
+        if (additions.Any(CpuParticleSchema.IsRendererInput) && (owner is null || !RendererInputs.IsHolder(owner.Kind)))
         {
             return "CPU Spawn/Update, Renderer, and Particle Input Material belong directly inside CpuParticle.";
         }

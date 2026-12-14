@@ -38,7 +38,7 @@ public static class SpawnableGroupSchema
         if (port?.StartsWith("emission:", StringComparison.Ordinal) == true)
             return ParticleEmission.RemapPort(original, clone, port);
         if (ParticleEmission.IsStage(original.Kind)) return GroupBoundarySchema.RemapPort(original, clone, port);
-        if ((CpuParticleSchema.IsContainer(original.Kind) || DirectDrawSchema.IsNode(original.Kind)) &&
+        if ((CpuParticleSchema.IsContainer(original.Kind) || DirectDrawSchema.IsNode(original.Kind) || GraphLayers.IsParticle(original.Kind)) &&
             original.ChildGraph is { } originalChild && clone is not null)
         {
             var oldBoundaries = CpuParticleSchema.Boundaries(originalChild).ToArray();
@@ -77,7 +77,7 @@ public static class SpawnableGroupSchema
 
     public static GraphNodeDefinition Effective(GraphNodeDefinition definition, GraphSnapshot? child)
     {
-        if (CpuParticleSchema.IsContainer(definition.Kind) || DirectDrawSchema.IsNode(definition.Kind))
+        if (CpuParticleSchema.IsContainer(definition.Kind) || DirectDrawSchema.IsNode(definition.Kind) || GraphLayers.IsParticle(definition.Kind))
         {
             return CpuParticleSchema.Effective(definition, child);
         }

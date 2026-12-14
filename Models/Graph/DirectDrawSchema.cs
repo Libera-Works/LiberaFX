@@ -91,7 +91,9 @@ public static class DirectDrawSchema
             definition.PortType, definition.PortCategory, ChildGraph: RenderGraphSchema.CreateDefault(definition.Kind),
             Parameters: topology.Length == 0 ? null : [new(TopologyLayer.DrawParameter, "string", JsonSerializer.SerializeToElement(topology))]);
         card = ribbon.Id;
-        return new([ribbon], []);
+        // #181: its Material pin, like every other card.
+        var (inputs, wires) = RendererInputs.Create(ribbon);
+        return new([ribbon, .. inputs], wires);
     }
 
     /// <summary>The outer Material pin of a Direct Draw child's first Sprite renderer.</summary>
@@ -113,11 +115,7 @@ public static class DirectDrawSchema
         var nodes = child.Nodes.ToDictionary(item => item.Id);
         if (!child.Connections.All(edge => nodes.TryGetValue(edge.SourceNodeId, out var source) &&
                 nodes.TryGetValue(edge.TargetNodeId, out var target) &&
-                (CpuParticleSchema.IsRenderer(target.Kind) &&
-                (CpuParticleSchema.Name(source.Kind) == "CpuParticleInputMaterial" && edge.TargetPortId == "material" ||
-                 CpuParticleSchema.Name(source.Kind) == "CpuParticleInputModel" && edge.TargetPortId == "model") ||
-                 IsRibbonCard(target.Kind) && CpuParticleSchema.Name(source.Kind) == "CpuParticleInputMaterial" &&
-                 edge.TargetPortId == "proceduralMaterial")))
+                RendererInputs.Feeds(source, target, edge.TargetPortId)))
             throw new InvalidDataException($"Direct Draw '{node.Name}' connects only Material inputs to its renderers.");
     }
 

@@ -30,7 +30,9 @@ public static class ParticleSpriteAuthoring
             var state = GpuParticleEditorService.ReadState(node);
             var render = SpriteTarget(state);
             var settings = render is null ? null : state.RendererSettings.GetValueOrDefault(render.Id);
-            var material = node.Workspace.Connections.FirstOrDefault(c => c.Target == node && c.TargetPortId == "proceduralMaterial")?.Source;
+            var gpuPort = render is null || GpuRenderGraph.Renderer(node.ChildGraph, render.Id) is not { } gpuRenderer ? null
+                : MaterialPort(node.ChildGraph!, gpuRenderer.Id);
+            var material = gpuPort is null ? null : node.Workspace.Connections.FirstOrDefault(c => c.Target == node && c.TargetPortId == gpuPort)?.Source;
             return (settings?.SpriteAnimation, settings?.SpriteComposition, MaterialTexture(material?.Parameters, material?.Definition.Kind));
         }
         GraphNodeSnapshot? draw;
@@ -70,8 +72,7 @@ public static class ParticleSpriteAuthoring
 
     // The container's outer pin feeding a renderer's material: the Input Material node wired to it.
     private static string? MaterialPort(GraphSnapshot child, Guid drawId) =>
-        child.Connections.FirstOrDefault(c => c.TargetNodeId == drawId && c.TargetPortId == "material") is { } edge
-            ? CpuParticleSchema.PortId(edge.SourceNodeId) : null;
+        RendererInputs.OuterPin(child, drawId, RendererInputs.MaterialPort);
 
     private static string MaterialTexture(IReadOnlyList<NodeParameterSnapshot>? parameters, GraphNodeKind? kind)
     {
@@ -107,7 +108,7 @@ public static class ParticleSpriteAuthoring
             blend = settings.Material == SpriteMaterial.DefaultAdditive ? "Additive" : "Alpha";
             nodes[index] = node with { Parameters = Replace(node.Parameters, new(GpuParticleEditorService.ParameterId, "gpuState",
                 JsonSerializer.SerializeToElement(state with { RendererSettings = renderers }, GpuParticleEditorService.Json))) };
-            materialPort = "proceduralMaterial";
+            materialPort = GpuRenderGraph.Renderer(node.ChildGraph, flow.Id) is { } gpuRenderer ? MaterialPort(node.ChildGraph!, gpuRenderer.Id) : null;
         }
         else if (HoldsRenderers(node.Kind))
         {

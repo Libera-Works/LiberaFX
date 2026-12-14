@@ -143,7 +143,8 @@ internal static class ParticleMaterialBindingTests
         var flow = state.Program.Flow.Single(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite);
         var gpu = Node("GpuParticle", new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
             new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links, flow.Id)));
-        CheckPackage(SpawnableGroupPackage.Compile(new([material, gpu], [new(material.Id, gpu.Id, "proceduralMaterial", "value")])));
+        var (gpuWithPins, gpuPin) = GpuRenderGraph.RendererPin(gpu);
+        CheckPackage(SpawnableGroupPackage.Compile(new([material, gpuWithPins], [new(material.Id, gpu.Id, gpuPin, "value")])));
         // Selecting the disconnected node as output activates its retained link.
         var active = material with { Parameters = [Param("proceduralState", "proceduralState", ProceduralResourceSchema.Encode(recipe with { OutputRegister = 3 }))] };
         SpawnableGroupPackage.Compile(snapshot with { Nodes = [active, system] });
@@ -183,7 +184,8 @@ internal static class ParticleMaterialBindingTests
         var flow = state.Program.Flow.Single(f => f.Kind == LiberaGpu.Core.FlowKind.RenderSprite);
         var gpu = Node("GpuParticle", new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
             new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, [new(parameter, "Custom", 0, "XZ")], flow.Id)));
-        var package = SpawnableGroupPackage.Compile(new([material, gpu], [new(material.Id, gpu.Id, "proceduralMaterial", "value")]));
+        var (gpuWithPins, gpuPin) = GpuRenderGraph.RendererPin(gpu);
+        var package = SpawnableGroupPackage.Compile(new([material, gpuWithPins], [new(material.Id, gpu.Id, gpuPin, "value")]));
         using var render = JsonDocument.Parse(package.RootRenderConfiguration);
         using var programs = JsonDocument.Parse(package.RootGpuPrograms);
         var materialId = programs.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0].GetProperty("proceduralMaterial").GetGuid();
@@ -215,8 +217,8 @@ internal static class ParticleMaterialBindingTests
             var sequence = Node("Sequence");
             var delay = Node("Delay", Param("seconds", "float", 5d));
             File.WriteAllBytes(Path.Combine(output, "GpuRendererLinked.lfxp"), SpawnableGroupPackageBinary.Serialize(
-                SpawnableGroupPackage.Compile(new GraphSnapshot([gpuMaterial, gpuNode, start, sequence, delay],
-                    [new(gpuMaterial.Id, gpuNode.Id, "proceduralMaterial", "value"), new(start.Id, sequence.Id, "signal", "then"),
+                SpawnableGroupPackage.Compile(new GraphSnapshot([GpuRenderGraph.RendererPin(gpuNode).Node, gpuMaterial, start, sequence, delay],
+                    [new(gpuMaterial.Id, gpuNode.Id, GpuRenderGraph.RendererPin(gpuNode).Pin, "value"), new(start.Id, sequence.Id, "signal", "then"),
                         new(sequence.Id, gpuNode.Id, "burstTrigger", "then_0"), new(sequence.Id, delay.Id, "signal", "then_1")])
                     { AutoDestroyWhenIdle = false })));
         }
@@ -268,8 +270,8 @@ internal static class ParticleMaterialBindingTests
         var gpu = Node("GpuParticle", Param("burstCount", "float", 2d), new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)),
             new(ParticleMaterialBindings.ParameterId, "string", ParticleMaterialBindings.Write(null, links, flow.Id)));
         var start = Node("OnStart"); var sequence = Node("Sequence"); var delay = Node("Delay", Param("seconds", "float", 5d));
-        var graph = new GraphSnapshot([material, gpu, start, sequence, delay],
-            [new(material.Id, gpu.Id, "proceduralMaterial", "value"), new(start.Id, sequence.Id, "signal", "then"),
+        var graph = new GraphSnapshot([material, GpuRenderGraph.RendererPin(gpu).Node, start, sequence, delay],
+            [new(material.Id, gpu.Id, GpuRenderGraph.RendererPin(gpu).Pin, "value"), new(start.Id, sequence.Id, "signal", "then"),
                 new(sequence.Id, gpu.Id, "burstTrigger", "then_0"), new(sequence.Id, delay.Id, "signal", "then_1")]) { AutoDestroyWhenIdle = false };
         var package = SpawnableGroupPackage.Compile(graph);
         if (!typed) VerifyGpuUi(graph, gpu.Id, flow.Id, recipe.Operations[19].Id, links[19]);

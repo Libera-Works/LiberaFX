@@ -7,8 +7,6 @@
   "Ribbon.HistoryDescription": "Samples position, width and color over time to provide a trail bounded by capacity, age and Maximum length (first limit wins, the tail cut smoothly) to a Direct Ribbon Renderer or a named topology.",
   "Ribbon.Points": "Points",
   "Ribbon.ProceduralTexture": "Procedural Texture",
-  "Ribbon.ProceduralMaterial": "Procedural Material",
-  "Ribbon.Texture": "Texture",
   "Ribbon.WidthMultiplier": "Width multiplier",
   "Ribbon.Tint": "Tint",
   "Ribbon.DrawMatrix": "Draw Matrix",

@@ -98,7 +98,7 @@ public static class RenderTargetTests
             }
         };
         var ring = RingMaterial();
-        return new([ring, gpu], [new(ring.Id, gpu.Id, "proceduralMaterial", "value")]) { AutoDestroyWhenIdle = false };
+        return new([ring, gpu], [new(ring.Id, gpu.Id, GpuRenderGraph.RendererPin(gpu).Pin, "value")]) { AutoDestroyWhenIdle = false };
     }
 
     /// <summary>

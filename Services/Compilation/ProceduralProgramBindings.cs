@@ -47,9 +47,11 @@ internal static class ProceduralProgramBindings
         {
             var directTexture = Source(draw, "proceduralTexture", "ProceduralTexture", nodes, incoming, scopes);
             var materials = new List<Guid>();
-            if (Source(draw, "proceduralMaterial", "ProceduralMaterial", nodes, incoming, scopes) is { } legacyMatId)
-                materials.Add(legacyMatId);
-            if (CpuParticleSchema.IsContainer(draw.Kind) && draw.ChildGraph is { } cpuChild)
+            // #181: a Ribbon card's own Material pin (lifted to its scope), or a particle's renderer input pins.
+            if (RibbonRendererCompiler.IsNode(draw.Kind) &&
+                Source(draw, RendererInputs.MaterialPort, "ProceduralMaterial", nodes, incoming, scopes) is { } ribbonMatId)
+                materials.Add(ribbonMatId);
+            if (!RibbonRendererCompiler.IsNode(draw.Kind) && draw.ChildGraph is { } cpuChild)
             {
                 foreach (var inputMat in cpuChild.Nodes.Where(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial"))
                 {

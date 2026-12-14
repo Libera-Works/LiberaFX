@@ -474,12 +474,14 @@ to the renderer. Model renderers send the Render Graph colour as per-instance
 custom data (Unreal `PerInstanceCustomData` 0–3, Unity `_LiberaCustomData`,
 Godot `INSTANCE_CUSTOM`); a material that ignores it draws without that tint.
 
-**Ribbons** bind their texture explicitly and need a ribbon material in Unity
-and Unreal unless a Procedural Material is connected:
+**Ribbons** draw with the material on the card's Material pin over a white
+texture (a Fluid 2D output can replace that texture). Bind an Engine Material
+on the pin like any other material; its textures and parameters are set by
+name. With nothing on the pin each engine draws its built-in ribbon:
 
-| Ribbon | Unity | Unreal | Godot |
+| Ribbon, no material | Unity | Unreal | Godot |
 |---|---|---|---|
-| Material | One material in the texture binding's `defaultMaterials[0]` whose shader samples `_MainTex` and multiplies by vertex color. | A material bound to `builtin:ribbon` with a global `Texture` parameter that uses vertex color (8-bit, 0–1). | A vertex-colored, unshaded, transparent `StandardMaterial3D` is created for you. |
+| Material | The shipped vertex-colored `LiberaGeneratedTextureMaterial`; nothing to bind. | The material bound to `builtin:ribbon`, with a global `Texture` parameter that uses vertex color (8-bit, 0–1). | A vertex-colored, unshaded, transparent `StandardMaterial3D` is created for you. |
 
 Camera-facing ribbons use `Camera.main` (Unity), the camera override or player camera (Unreal), or the current viewport camera (Godot). Under an orthographic camera they face the view direction instead of the camera position.
 

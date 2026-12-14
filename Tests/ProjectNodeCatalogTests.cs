@@ -315,9 +315,13 @@ internal static class ProjectNodeCatalogTests
             using var instance = JsonDocument.Parse(gpuPorts.GetAwaiter().GetResult());
             var catalogInputs = gpu.RootElement[0].GetProperty("inputPorts");
             var instanceInputs = instance.RootElement.GetProperty("inputPorts");
+            // #181: an instance adds its renderers' own pins (the default Sprite renderer's Material) after the catalog's.
+            var instanceIds = instanceInputs.EnumerateArray().Select(p => p.GetProperty("id").GetString()!).ToArray();
             if (catalogInputs.GetArrayLength() == 0 ||
                 !catalogInputs.EnumerateArray().Select(p => p.GetProperty("id").GetString())
-                    .SequenceEqual(instanceInputs.EnumerateArray().Select(p => p.GetProperty("id").GetString())) ||
+                    .SequenceEqual(instanceIds.Take(catalogInputs.GetArrayLength())) ||
+                instanceIds.Skip(catalogInputs.GetArrayLength()).Count(id => id.StartsWith("cpu:", StringComparison.Ordinal)) != 1 ||
+                instanceIds.Length != catalogInputs.GetArrayLength() + 1 ||
                 gpu.RootElement[0].GetProperty("outputPorts").GetArrayLength() != 0 ||
                 instance.RootElement.GetProperty("outputPorts").GetArrayLength() != 0)
                 throw new InvalidOperationException("GPU catalog and instance must agree on actual container input/output pins.");

@@ -379,9 +379,12 @@ auto PackageRenderRenderer::readRibbon(const draw::Draw& described, const godot:
     {
         return Result::InvalidBinary;
     }
-    else if (draw.assetIdentity == "builtin:procedural-texture" || draw.assetIdentity == "builtin:procedural-material")
+    else if (draw.assetIdentity == "builtin:procedural-texture" || draw.assetIdentity == "builtin:procedural-material" ||
+             draw.assetIdentity == "builtin:engine-material" || draw.assetIdentity == "builtin:default-ribbon")
     {
-        texture = whiteTexture(); // the procedural resource's texture replaces it on update
+        // #181: the look is the Material pin (procedural, engine, or the built-in vertex-coloured ribbon); the
+        // procedural resource's texture replaces the white one on update.
+        texture = whiteTexture();
     }
     else
     {

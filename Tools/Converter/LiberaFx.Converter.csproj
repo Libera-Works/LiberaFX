@@ -46,6 +46,7 @@
     <Compile Include="..\..\Models\Graph\ParticleSort.cs" Link="Models\ParticleSort.cs" />
     <Compile Include="..\..\Models\Graph\DecalRenderer.cs" Link="Models\DecalRenderer.cs" />
     <Compile Include="..\..\Models\Graph\RendererParameters.cs" Link="Models\RendererParameters.cs" />
+    <Compile Include="..\..\Models\Graph\RendererInputs.cs" Link="Models\RendererInputs.cs" />
     <Compile Include="..\..\Models\Graph\DrawOrderEdits.cs" Link="Models\DrawOrderEdits.cs" />
     <Compile Include="..\..\Services\Compilation\DrawOrderLowering.cs" Link="Services\DrawOrderLowering.cs" />
     <Compile Include="..\..\Models\Graph\ParticleMaterialBindings.cs" Link="Models\ParticleMaterialBindings.cs" />

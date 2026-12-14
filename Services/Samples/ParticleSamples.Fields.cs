@@ -121,7 +121,7 @@ public static partial class ParticleSamples
             ("capacity", "int", 128), ("burst", "int", 12), ("rate", "float", 14d));
         Material(root, sparks);
         root.DirectRibbon(PlasmaFilaments, (TopologyLayer.DrawParameter, "string", PlasmaFilaments),
-            ("assetPath", "string", RibbonRendererSchema.WhiteTexture), ("width", "float", .03d), ("tint", "vector4", new double[] { .7, .5, 1, .9 }));
+            ("width", "float", .03d), ("tint", "vector4", new double[] { .7, .5, 1, .9 }));
         root.Comment("FieldPlasmaBall · Collect External Shapes + Field topology (W7a)\n" +
             "Sparks run over a glass ball of radius 1; Arcs remembers them and the World Topology graph draws a filament from the center to each. " +
             "Put a Libera Field Source tagged Libera.Hand on the player's hand (Unreal / Unity component, Godot node): Hand collects it with a negative Push strength, " +

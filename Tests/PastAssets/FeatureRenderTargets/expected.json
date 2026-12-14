@@ -2,8 +2,8 @@
   "asset": "FeatureRenderTargets",
   "load": {
     "problems": [],
-    "nodes": 50,
-    "connections": 45,
+    "nodes": 51,
+    "connections": 52,
     "historyEntries": 1
   },
   "compile": {
@@ -21,8 +21,8 @@
     }
   },
   "info": {
-    "packageBytes": 63388,
-    "packageSha256": "7bfd8a1f77c016a628d6d301b38442ae8fe794d6a481097bc7b14944fe2ec747"
+    "packageBytes": 68271,
+    "packageSha256": "9ffaab71e37caf9726669b200413dc8db907f07bd02735ab47c5e13f267a551d"
   },
   "play": {
     "step": "1/60",

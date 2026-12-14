@@ -111,6 +111,12 @@ auto ribbon(Reader& reader, const json::Value& item, const std::string& path, Dr
     draw.material = std::string(item["assetPath"].string());
     if (draw.material.empty()) return reader.fail(path, "a ribbon names its asset path");
     if (draw.materials.size() > 1) return reader.fail(path + ".materials", "a ribbon has at most one material slot");
+    // #181: a ribbon's look is its Material pin: builtin:engine-material names its one material, builtin:procedural-material
+    // its Procedural Material; builtin:default-ribbon is the engine's vertex-coloured ribbon.
+    if (draw.material == "builtin:engine-material" && draw.materials.size() != 1)
+        return reader.fail(path + ".materials", "an engine-material ribbon names exactly one material");
+    if (draw.material == "builtin:procedural-material" && !draw.proceduralMaterial)
+        return reader.fail(path + ".proceduralMaterial", "a procedural-material ribbon names its Procedural Material");
     if (item["billboard"].boolean()) return reader.fail(path, "ribbons are not billboards");
 
     auto definition = ribbon_adapter::Definition{};

@@ -27,20 +27,17 @@ public static class GpuModelRendererTests
         var flow = program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
         program.Flow[program.Flow.IndexOf(flow)] = flow with { Resource = null };
         state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: GpuSpriteRenderer.Model);
-        var child = GpuRenderGraph.Synchronize(gpu.ChildGraph, state, gpu.Id);
-        child = child with
-        {
-            Nodes = child.Nodes.Select(node => GpuRenderGraph.IsRenderer(node.Kind)
-                ? node with { Parameters = [.. node.Parameters ?? [], new("assetPath", "string", JsonSerializer.SerializeToElement(DirectDrawTests.Cube))] }
-                : node).ToArray()
-        };
         gpu = gpu with
         {
-            ChildGraph = child,
             Parameters = [.. (gpu.Parameters ?? []).Where(p => p.Id != GpuParticleEditorService.ParameterId),
                 new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))]
         };
-        return new([gpu], []) { AutoDestroyWhenIdle = false };
+        // #181: the model comes through the renderer's Model pin on the GPU Particle (an Engine Model beside it).
+        (gpu, var modelPin) = GpuRenderGraph.RendererPin(gpu, RendererInputs.ModelPort);
+        var modelDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineModel");
+        var model = new GraphNodeSnapshot(Guid.NewGuid(), modelDefinition.Kind, "Cube", -200, 80, modelDefinition.PortType, modelDefinition.PortCategory,
+            Parameters: [new("assetPath", "string", JsonSerializer.SerializeToElement(DirectDrawTests.Cube))]);
+        return new([gpu, model], [new(model.Id, gpu.Id, modelPin, "value")]) { AutoDestroyWhenIdle = false };
     }
 
     public static void Run()
@@ -78,6 +75,21 @@ public static class GpuModelRendererTests
             throw new InvalidOperationException("A Model step with its own texture was packaged.");
         }
         catch (Exception error) when (error is InvalidDataException or GpuValidationException) { }
+        // #181: without an Engine Model on its Model pin, or with a Procedural Model there, the GPU Model Renderer is refused.
+        static void Refused(GraphSnapshot graph, string message)
+        {
+            try { SpawnableGroupPackage.Compile(graph); }
+            catch (InvalidDataException error) when (error.Message.Contains("Model pin", StringComparison.Ordinal) ||
+                error.Message.Contains("Procedural Model", StringComparison.Ordinal)) { return; }
+            throw new InvalidOperationException(message);
+        }
+        Refused(graph with { Nodes = [gpu], Connections = [] }, "A GPU Model Renderer without a model was packaged.");
+        var proceduralDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "ProceduralModel");
+        var procedural = new GraphNodeSnapshot(Guid.NewGuid(), proceduralDefinition.Kind, "Procedural", -200, 80,
+            proceduralDefinition.PortType, proceduralDefinition.PortCategory);
+        var pin = GpuRenderGraph.RendererPin(gpu, RendererInputs.ModelPort).Pin;
+        Refused(graph with { Nodes = [gpu, procedural], Connections = [new(procedural.Id, gpu.Id, pin, "value")] },
+            "A GPU Model Renderer with a Procedural Model was packaged.");
         Console.WriteLine("GPU Model Renderer tests passed.");
     }
 }

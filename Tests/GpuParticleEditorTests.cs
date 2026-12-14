@@ -305,8 +305,9 @@ internal static class GpuParticleEditorTests
         Check(renamed.RendererSettings[flow.Id].Name == "Flame Sprite" &&
             GpuCompiler.Serialize(renamed.Program) == GpuCompiler.Serialize(original.Program),
             "Renaming through the inspector must preserve flow IDs, compute kernels and renderer bindings.");
-        Check(graph.GetNode(node.Id).Definition.InputPorts!.Single(port => port.Id == "proceduralMaterial").Name.Contains("Flame Sprite", StringComparison.Ordinal),
-            "The outer Material pin must show the authored renderer name.");
+        Check(graph.GetNode(node.Id).Definition.InputPorts!.Single(port => port.Id == GpuRenderGraph.RendererPin(graph.CreateSnapshot().Nodes.Single(n => n.Id == node.Id)).Pin)
+                .Name.Contains("Flame Sprite", StringComparison.Ordinal),
+            "The renderer's outer Material pin must show the authored renderer name.");
         var after = graph.CreateSnapshot();
         Check(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
             graph.History.Redo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "Renderer rename must undo and redo atomically.");

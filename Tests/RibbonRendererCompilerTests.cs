@@ -51,7 +51,8 @@ public static class RibbonRendererCompilerTests
             "[{\"position\":[0,0,0],\"width\":-1,\"color\":[1,1,1,1]}," +
             "{\"position\":[1,0,0],\"width\":1,\"color\":[1,1,1,1]}]"));
 
-        var draw = Node(RibbonRendererCompiler.CpuTypeId, Parameter("assetPath", "string", "/Game/T_Ribbon"));
+        // #181: a Ribbon card holds no texture or material of its own; unconnected, it draws the built-in ribbon.
+        var draw = Node(RibbonRendererCompiler.CpuTypeId);
         var list = Node(RibbonRendererCompiler.ListId);
         var positionDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.FloatX3);
         var position = new GraphNodeSnapshot(Guid.NewGuid(), positionDefinition.Kind, "Position", 0, 0,
@@ -66,10 +67,27 @@ public static class RibbonRendererCompilerTests
         Require(result.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon" &&
             result.GetProperty("ribbon").GetProperty("sourceKind").GetString() == "list",
             "Draw metadata must preserve the list source.");
-        Require(result.GetProperty("assetPath").GetString() == "/Game/T_Ribbon" &&
+        Require(result.GetProperty("assetPath").GetString() == RibbonRendererCompiler.DefaultMaterial &&
             result.GetProperty("materials").GetArrayLength() == 0 &&
             result.GetProperty("textures").GetArrayLength() == 0,
-            "The resolved primary texture is assetPath; no material is selected in metadata.");
+            "An unconnected Material pin draws the built-in ribbon; no material is selected in metadata.");
+        // An Engine Material on the Material pin: its one slot, its texture and its parameter inputs.
+        var engineDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineMaterial");
+        var engineSchema = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "/Game/M_Trail", "M_Trail",
+            [new("Trail", "texture", JsonSerializer.SerializeToElement("/Game/T_Trail"), 2, -1),
+             new("Glow", "scalar", JsonSerializer.SerializeToElement(2.0), 2, -1)])]);
+        var engineMaterial = new GraphNodeSnapshot(Guid.NewGuid(), engineDefinition.Kind, "Trail material", 0, 0,
+            engineDefinition.PortType, engineDefinition.PortCategory, Parameters: [Parameter("materialSchema", "string", engineSchema)]);
+        var engineNodes = new[] { draw, list, position, engineMaterial }.ToDictionary(node => node.Id);
+        var engineEdges = edges.Append(new GraphConnectionSnapshot(engineMaterial.Id, draw.Id, RendererInputs.MaterialPort, "value")).ToArray();
+        var engineDraw = JsonSerializer.SerializeToElement(RibbonRendererCompiler.CreateDraw(draw, engineNodes,
+            engineEdges.ToLookup(edge => edge.TargetNodeId)), options);
+        Require(engineDraw.GetProperty("assetPath").GetString() == "builtin:engine-material" &&
+            engineDraw.GetProperty("materials")[0].GetProperty("path").GetString() == "/Game/M_Trail" &&
+            engineDraw.GetProperty("textures")[0].GetProperty("path").GetString() == "/Game/T_Trail" &&
+            engineDraw.GetProperty("inputs").EnumerateArray().Any(item => item.TryGetProperty("materialParameter", out var parameter) &&
+                parameter.ValueKind == JsonValueKind.Object && parameter.GetProperty("name").GetString() == "Glow"),
+            "An Engine Material on the Ribbon's Material pin brings its slot, texture and parameters: " + engineDraw);
         var input = result.GetProperty("inputs").EnumerateArray().Single(item =>
             item.GetProperty("id").GetString() == "position0");
         Require(input.GetProperty("sourceNodeId").GetGuid() == position.Id &&
@@ -79,9 +97,8 @@ public static class RibbonRendererCompilerTests
         var index = new AssetReferenceIndex([new ReferenceSource(
             new ReferenceResource("project:ribbon", ReferenceResourceKind.Project, "Ribbon", "project"),
             new GraphSnapshot(nodes.Values.ToArray(), edges))]);
-        var textureUse = index.Uses.Single(use => use.NodeId == draw.Id && use.Parameter == "assetPath");
-        Require(index.Errors.Count == 0 && textureUse.Target.AssetClass == "texture" && !textureUse.Inferred,
-            "Ribbon textures must be indexed as explicit texture references, not guessed strings.");
+        Require(index.Errors.Count == 0 && index.Uses.All(use => use.NodeId != draw.Id),
+            "A Ribbon card references no asset itself: its material does.");
         Require(BinaryPrimitives.ReadUInt32LittleEndian(exported.ParentBytecode.AsSpan(8, 4)) == 1,
             "Point metadata must not become VM instructions or discard its numeric source.");
         using (var scene = JsonDocument.Parse(exported.RootRenderConfiguration))
@@ -130,7 +147,7 @@ public static class RibbonRendererCompilerTests
             EffectBinary.Compile(RibbonTestGraphs.Direct(new GraphSnapshot(
                 [procDrawMat, list, procMat, procTex],
                 [new(list.Id, procDrawMat.Id, "points"),
-                 new(procMat.Id, procDrawMat.Id, "proceduralMaterial", "value"),
+                 new(procMat.Id, procDrawMat.Id, RendererInputs.MaterialPort, "value"),
                  new(procTex.Id, procMat.Id, "texture0", "value")]))));
         using (var scene = JsonDocument.Parse(procMatExport.RootRenderConfiguration))
         {
@@ -149,20 +166,22 @@ public static class RibbonRendererCompilerTests
             new EngineMaterialParameter("Opacity", "scalar", JsonSerializer.SerializeToElement(0.5), 2, -1),
             new EngineMaterialParameter("MaskTex", "texture", JsonSerializer.SerializeToElement("/Game/T_Mask"), 2, -1)
         ])]);
-        var hostDrawDef = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(d => d.Kind == draw.Kind),
-            [Parameter("materialSchema", "string", hostSchema)]);
+        // #181: the host material is an Engine Material on the card's Material pin; its parameter pins take graph values.
+        var hostMaterialDefinition = GraphNodeDefinition.All.Single(d => d.TypeName == "EngineMaterial");
+        var hostDrawDef = RenderNodeSchema.Effective(hostMaterialDefinition, [Parameter("materialSchema", "string", hostSchema)]);
         var opacityParamId = RenderNodeSchema.Read(hostDrawDef, [Parameter("materialSchema", "string", hostSchema)])
             .Single(p => p.Name == "Opacity").Id;
         var opacitySource = new GraphNodeSnapshot(Guid.NewGuid(), floatDef.Kind, "OpacitySrc", 0, 0,
             floatDef.PortType, floatDef.PortCategory);
-        var hostDraw = Node(RibbonRendererCompiler.CpuTypeId,
-            Parameter("assetPath", "string", "/Game/T_Ribbon"),
-            Parameter("materialSchema", "string", hostSchema));
+        var hostDraw = Node(RibbonRendererCompiler.CpuTypeId);
+        var hostMaterial = new GraphNodeSnapshot(Guid.NewGuid(), hostMaterialDefinition.Kind, "M_Ribbon", 0, 0,
+            hostMaterialDefinition.PortType, hostMaterialDefinition.PortCategory, Parameters: [Parameter("materialSchema", "string", hostSchema)]);
         var hostExport = SpawnableGroupPackageBinary.Deserialize(
             EffectBinary.Compile(RibbonTestGraphs.Direct(new GraphSnapshot(
-                [hostDraw, list, opacitySource],
+                [hostDraw, list, opacitySource, hostMaterial],
                 [new(list.Id, hostDraw.Id, "points"),
-                 new(opacitySource.Id, hostDraw.Id, opacityParamId)]))));
+                 new(hostMaterial.Id, hostDraw.Id, RendererInputs.MaterialPort, "value"),
+                 new(opacitySource.Id, hostMaterial.Id, opacityParamId)]))));
         using (var scene = JsonDocument.Parse(hostExport.RootRenderConfiguration))
         {
             var planeNode = scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Single();

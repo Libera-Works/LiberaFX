@@ -15,12 +15,13 @@
   "portType": "Float",
   "portCategory": "Parameter",
   "places": { "particle": "usable" },
-  "inputPorts": [],
+  "inputPorts": [
+    { "id": "model", "name": "Model", "portType": "Model", "category": "Parameter" },
+    { "id": "material", "name": "Material", "portType": "Material", "category": "Parameter" }
+  ],
   "outputPorts": [],
   "parameters": [
-    { "id": "flowId", "name": "Flow step", "type": "string", "defaultValue": "", "hidden": true },
-    { "id": "assetPath", "name": "Model", "type": "string", "defaultValue": "" },
-    { "id": "materialSchema", "name": "Material schema", "type": "string", "defaultValue": "{\"version\":1,\"materials\":[],\"parameters\":[]}" }
+    { "id": "flowId", "name": "Flow step", "type": "string", "defaultValue": "", "hidden": true }
   ],
   "renderGraph": {
     "outputs": [

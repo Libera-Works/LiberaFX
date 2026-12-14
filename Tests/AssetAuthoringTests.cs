@@ -59,26 +59,21 @@ internal static class AssetAuthoringTests
 
     private static void VerifyRibbonMaterialAssignment()
     {
-        // #155: the Direct Ribbon Renderer card inside a Direct Draw takes the texture and the host material.
+        // #181: a Ribbon card holds no texture or material: its look comes from its Material pin on the Direct Draw.
         var root = new GraphWorkspaceViewModel(new UndoRedoManager());
         var direct = root.CreateDirectRibbonNode([], out var card);
+        var pin = RendererInputs.OuterPin(direct.ChildGraph, card, RendererInputs.MaterialPort);
+        if (pin is null || !direct.Definition.InputPorts!.Any(port => port.Id == pin && port.PortType == "Material"))
+            throw new InvalidOperationException("A Direct Ribbon Renderer must show its Material pin on the Direct Draw.");
         if (!root.EnterGraph(direct)) throw new InvalidOperationException("The Direct Draw did not open.");
-        var graph = root;
-        var node = graph.GetNode(card);
+        var node = root.GetNode(card);
         var texture = new EngineAsset("/Game/Textures/T_Ribbon", "Ribbon", "texture", "Unreal");
-        var textureTargets = ResourceAssignment.Targets(node, texture);
-        if (textureTargets.Count != 1 || textureTargets[0].Kind != ResourceTargetKind.RenderAsset)
-            throw new InvalidOperationException("A Ribbon renderer must expose a primary texture target.");
-        ResourceAssignment.Assign(graph, node, texture, textureTargets[0]);
         var material = new EngineAsset("/Game/Materials/M_Ribbon", "M_Ribbon", "material", "Unreal",
-            Materials: [new(0, "/Game/Materials/M_Ribbon", "M_Ribbon",
-                [new("Opacity", "scalar", JsonSerializer.SerializeToElement(0.5), 2, -1)])]);
-        var materialTargets = ResourceAssignment.Targets(graph.GetNode(node.Id), material);
-        if (materialTargets.Count != 1 || materialTargets[0].Kind != ResourceTargetKind.RenderMaterial)
-            throw new InvalidOperationException("A Ribbon renderer must expose a host material slot target.");
-        ResourceAssignment.Assign(graph, graph.GetNode(node.Id), material, materialTargets[0]);
-        if (!graph.GetNode(node.Id).InputPorts.Any(port => port.Name == "Opacity"))
-            throw new InvalidOperationException("A Ribbon renderer host material assignment must expose material parameters.");
+            Materials: [new(0, "/Game/Materials/M_Ribbon", "M_Ribbon", [])]);
+        if (ResourceAssignment.Targets(node, texture).Any(target => target.Kind != ResourceTargetKind.GpuTexture) ||
+            ResourceAssignment.Targets(node, material).Count != 0 ||
+            node.Definition.Parameters.Any(p => p.Id is "assetPath" or "materialSchema"))
+            throw new InvalidOperationException("A Ribbon renderer must take its material through the Material pin, not a card setting.");
     }
 
     private static void VerifyMaterialAssociationDelivery()

@@ -25,11 +25,10 @@ public static class RenderNodeSchema
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     /// <summary>Holds a model asset with its material slots: Engine Model (for CPU / Direct Model renderers) and the GPU Model Renderer.</summary>
-    public static bool IsModelDraw(GraphNodeDefinition definition) =>
-        definition.TypeName is "EngineModel" or "GpuParticleModelRenderer";
+    public static bool IsModelDraw(GraphNodeDefinition definition) => definition.TypeName is "EngineModel";
 
-    // #155: the Ribbon renderers hold their own texture (assetPath) and material slots, like the old standalone draw.
-    public static bool IsRenderNode(GraphNodeDefinition definition) => IsModelDraw(definition) || RibbonRendererSchema.Is(definition.Kind) ||
+    // #181: renderer cards (Ribbon, GPU Model...) hold no asset of their own: their material and model come through pins.
+    public static bool IsRenderNode(GraphNodeDefinition definition) => IsModelDraw(definition) ||
         !definition.IsCpuRenderer && definition.RendererTarget != "Gpu" && definition.TypeName != "GpuParticle" && (definition.IsParticleRenderer ||
         definition.TypeName is "EngineMaterial" or "EngineModel");
 
@@ -101,7 +100,6 @@ public static class RenderNodeSchema
     {
         ArgumentNullException.ThrowIfNull(baseDefinition);
         baseDefinition = ProceduralResourceSchema.Effective(baseDefinition, nodeParameters);
-        baseDefinition = Services.Gpu.GpuParticleEditorService.WithRendererMaterialLabels(baseDefinition, nodeParameters);
         baseDefinition = WithRibbonPointsInput(baseDefinition, nodeParameters);
         if (!IsRenderNode(baseDefinition)) return baseDefinition;
 

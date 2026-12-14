@@ -32,8 +32,7 @@ public static class DirectDrawTests
         {
             var ribbon = RenderGraphSchema.WithDefault(Node(RibbonRendererSchema.CpuKindName, 720, 80) with
             {
-                Parameters = [new("assetPath", "string", JsonSerializer.SerializeToElement(RibbonRendererSchema.WhiteTexture)),
-                    new("cameraFacing", "bool", JsonSerializer.SerializeToElement(false))]
+                Parameters = [new("cameraFacing", "bool", JsonSerializer.SerializeToElement(false))]
             });
             draw = draw with { ChildGraph = new([ribbon], []) };
             points = Node("RibbonPointList", 80, 300);
@@ -52,7 +51,7 @@ public static class DirectDrawTests
         }
         var matrix = MatrixNode();
         if (points is null) return new([matrix, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value")]);
-        var ribbonCard = draw.ChildGraph!.Nodes.Single();
+        var ribbonCard = draw.ChildGraph!.Nodes.Single(node => RibbonRendererSchema.Is(node.Kind));
         return new([matrix, points, draw], [new(matrix.Id, draw.Id, "drawMatrix", "value"),
             new(points.Id, draw.Id, CpuParticleSchema.PortId(ribbonCard.Id), null)]);
     }
@@ -122,7 +121,7 @@ public static class DirectDrawTests
 
         // A ribbon card: a Points pin on the node; lowered to a Ribbon renderer with the Draw Matrix and a Render Graph.
         var ribbonGraph = Sample(out var ribbonDraw, "ribbon");
-        var ribbonCard = ribbonDraw.ChildGraph!.Nodes.Single();
+        var ribbonCard = ribbonDraw.ChildGraph!.Nodes.Single(node => RibbonRendererSchema.Is(node.Kind));
         var ribbonEffective = SpawnableGroupSchema.Effective(GraphNodeDefinition.Find(ribbonDraw.Kind)!, ribbonDraw.ChildGraph);
         Require(ribbonEffective.InputPorts!.Any(port => port.Id == CpuParticleSchema.PortId(ribbonCard.Id) && port.PortType == "RibbonPoints"),
             "The ribbon card exposes a Points pin.");

@@ -68,6 +68,20 @@ void rules()
     require(description.renderView == "Minimap" && description.draws.size() == 1);
     const auto& ribbon = description.draws[0];
     require(ribbon.kind == Kind::Ribbon && ribbon.ribbon && ribbon.ribbon->points.size() == 2 && ribbon.material == "/Game/Ribbon");
+    // #181: a ribbon's look is its Material pin. builtin:engine-material names its one material slot,
+    // builtin:procedural-material its Procedural Material; builtin:default-ribbon needs neither.
+    const auto withAsset = [](const std::string& asset, const std::string& materials) {
+        auto json = config("");
+        json.replace(json.find("\"assetPath\":\"/Game/Ribbon\""), 26, "\"assetPath\":\"" + asset + "\"");
+        json.replace(json.find("\"materials\":[]"), 14, "\"materials\":[" + materials + "]");
+        return json;
+    };
+    auto pinned = RenderDescription{};
+    require(describe(withAsset("builtin:default-ribbon", ""), pinned) == Result::Ok && pinned.draws[0].material == "builtin:default-ribbon");
+    require(describe(withAsset("builtin:engine-material", "{\"slot\":0,\"path\":\"/Game/M_Trail\"}"), pinned) == Result::Ok &&
+        pinned.draws[0].materials.size() == 1);
+    rejects(withAsset("builtin:engine-material", ""));
+    rejects(withAsset("builtin:procedural-material", ""));
     require(ribbon.nodeId[0] == 0x11 && ribbon.nodeId[15] == 0x11);
     // No target: the framebuffer, group 0, order 0. No bounds: Auto with 0.5 padding.
     require(ribbon.target.kind == TargetKind::Framebuffer && ribbon.target.globalOrder == 0 && ribbon.target.order == 0);

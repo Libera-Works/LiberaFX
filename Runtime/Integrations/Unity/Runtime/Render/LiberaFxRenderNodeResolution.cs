@@ -50,6 +50,20 @@ namespace LiberaFx.Unity
                 {
                     useProceduralShader = true;
                 }
+                else if (node.assetPath == "builtin:engine-material")
+                {
+                    // #181: an Engine Material on the Material pin: its slot-0 material below, over a white plane.
+                    if (node.materials == null || node.materials.Length != 1)
+                        throw new InvalidOperationException("An engine-material Ribbon names exactly one material (slot 0).");
+                }
+                else if (node.assetPath == "builtin:default-ribbon")
+                {
+                    // #181: nothing on the Material pin: the shipped vertex-coloured unlit material over a white plane.
+                    var material = Resources.Load<Material>("LiberaGeneratedTextureMaterial");
+                    if (!material || !material.shader || !material.shader.isSupported)
+                        throw new InvalidOperationException("The shipped default Ribbon material is unavailable.");
+                    planeMaterial = material;
+                }
                 else
                 {
                     if (!renderAssets.TryGetValue(node.assetPath, out var planeAsset) ||

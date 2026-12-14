@@ -279,8 +279,7 @@ public static partial class CpuParticleCompilation
 
     // The outer pin of a renderer input: the boundary node (Input Material / Input Model) wired to the port.
     private static string? InputPort(GraphNodeSnapshot system, Guid drawId, string port) =>
-        system.ChildGraph!.Connections.FirstOrDefault(e => e.TargetNodeId == drawId && e.TargetPortId == port) is { } edge
-            ? CpuParticleSchema.PortId(edge.SourceNodeId) : null;
+        RendererInputs.OuterPin(system.ChildGraph, drawId, port);
 
     /// <summary>
     /// A renderer's Material pin: the Engine Material (slots, textures, inputs with their graph sources) or the
@@ -290,7 +289,7 @@ public static partial class CpuParticleCompilation
         GraphNodeSnapshot system, GraphNodeSnapshot draw, IReadOnlyDictionary<Guid, GraphNodeSnapshot> flatNodes,
         ILookup<Guid, GraphConnectionSnapshot> flatIncoming, IRenderResourceBindingContext? resources, IReadOnlyList<Guid> systemScope)
     {
-        var outerPortId = InputPort(system, draw.Id, "material") ?? "proceduralMaterial";
+        if (InputPort(system, draw.Id, RendererInputs.MaterialPort) is not { } outerPortId) return (null, null, [], [], []);
         var outerMatEdge = flatIncoming[system.Id].FirstOrDefault(e => e.TargetPortId == outerPortId);
         var engineMaterialNode = outerMatEdge is not null &&
             flatNodes.TryGetValue(outerMatEdge.SourceNodeId, out var outerSrc) &&

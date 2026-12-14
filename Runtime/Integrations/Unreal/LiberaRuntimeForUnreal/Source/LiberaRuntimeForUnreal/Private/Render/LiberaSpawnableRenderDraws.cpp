@@ -90,8 +90,11 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const std::vector<std::uint8_
             auto error = FString{};
             if (!FLiberaRibbonRenderer::Prepare(item, plane.Definition, error)) return Fail(error);
             if (!ReadPlacement(item.target, item.bounds, definition, plane.Definition.placement)) return false;
+            // #181: a ribbon's look is its Material pin; its plane texture is white unless a Fluid 2D output replaces it.
             const bool isProceduralPlane = plane.Definition.assetPath == TEXT("builtin:procedural-texture") ||
-                plane.Definition.assetPath == TEXT("builtin:procedural-material");
+                plane.Definition.assetPath == TEXT("builtin:procedural-material") ||
+                plane.Definition.assetPath == TEXT("builtin:engine-material") ||
+                plane.Definition.assetPath == TEXT("builtin:default-ribbon");
             if (isProceduralPlane)
             {
                 plane.Texture.Reset(MakeWhiteTexture());

@@ -821,9 +821,10 @@ public static partial class CpuParticleCompilationTests
                 "CPU particle proceduralMaterial must be included in proceduralResources.");
         }
 
-        var gpu = Node("GpuParticle");
+        // #181: the GPU renderer's own Material pin on the GPU Particle.
+        var (gpu, gpuMaterialPin) = LiberaFx.Services.Gpu.GpuRenderGraph.RendererPin(Node("GpuParticle"));
         var gpuGraph = new GraphSnapshot([procTex, procMat, gpu],
-            [new(procTex.Id, procMat.Id, "texture0", "value"), new(procMat.Id, gpu.Id, "proceduralMaterial", "value")]);
+            [new(procTex.Id, procMat.Id, "texture0", "value"), new(procMat.Id, gpu.Id, gpuMaterialPin, "value")]);
         var gpuPkg = SpawnableGroupPackage.Compile(gpuGraph);
         using (var gpuRender = JsonDocument.Parse(gpuPkg.RootRenderConfiguration))
         {
@@ -837,7 +838,7 @@ public static partial class CpuParticleCompilationTests
             "GPU particle materials use renderer bindings version 1 (material sprites).");
         Require(rb.GetProperty("proceduralMaterial").GetGuid() == procMat.Id, "GPU particle must emit proceduralMaterial.");
         Require(!rb.TryGetProperty("materials", out _), "Procedural GPU material must exclude engine material slots.");
-        var engineGpuGraph = new GraphSnapshot([engineMat, gpu], [new(engineMat.Id, gpu.Id, "proceduralMaterial", "value")]);
+        var engineGpuGraph = new GraphSnapshot([engineMat, gpu], [new(engineMat.Id, gpu.Id, gpuMaterialPin, "value")]);
         using var engineGpuPayload = JsonDocument.Parse(SpawnableGroupPackage.Compile(engineGpuGraph).RootGpuPrograms);
         var engineBinding = engineGpuPayload.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
         Require(engineBinding.GetProperty("materials")[0].GetProperty("path").GetString() == "/Game/Materials/M_CpuMat" &&

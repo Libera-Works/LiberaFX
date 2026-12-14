@@ -7,7 +7,7 @@ using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 
 /// <summary>
-/// Rewrites the bundled samples for the Direct Draw renderers: the generated ones are saved again from code;
+/// Rewrites bundled samples: with sample names, those generated samples are saved again from code; with a folder only, the samples for the Direct Draw renderers: the generated ones are saved again from code;
 /// AfterimageGate (hand authored) has each old Model Draw turned into an Engine Model drawn by a Direct Draw
 /// placed by a Transform (the old position / rotation / scale).
 /// </summary>
@@ -40,6 +40,13 @@ internal static class SampleRegeneration
         Rename(state);
         var snapshot = state.Deserialize<GraphSnapshot>(new JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } })!;
         Save(gate, Migrate(snapshot, oldIds) with { AutoDestroyWhenIdle = snapshot.AutoDestroyWhenIdle });
+    }
+
+    /// <summary>Saves the named generated samples again from code (a format change, no old-format readers).</summary>
+    public static void RunParticleSamples(string samples, IEnumerable<string> names)
+    {
+        foreach (var name in names)
+            Save(Path.Combine(samples, name + ".lfxproj"), ParticleSamples.Create(name));
     }
 
     private static GraphSnapshot Migrate(GraphSnapshot graph, HashSet<Guid> oldIds)

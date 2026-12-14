@@ -27,7 +27,7 @@ public static partial class TopologyLayerTests
 
     private static (GraphSnapshot Graph, GraphNodeSnapshot Draw, GraphNodeSnapshot List) Legacy()
     {
-        var draw = Node(RibbonRendererCompiler.CpuTypeId, Text("assetPath", "/Game/T_Ribbon"));
+        var draw = Node(RibbonRendererCompiler.CpuTypeId);
         var list = Node(RibbonRendererCompiler.ListId) with { Name = "Sword" };
         var position = Node(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.FloatX3).TypeId.ToString());
         return (new GraphSnapshot([draw, list, position],
@@ -39,7 +39,7 @@ public static partial class TopologyLayerTests
     {
         var (legacy, draw, list) = from ?? Legacy();
         var nodes = legacy.Nodes.Select(node =>
-            node.Id == draw.Id ? node with { Parameters = [.. node.Parameters!, Text(TopologyLayer.DrawParameter, drawName)] } :
+            node.Id == draw.Id ? node with { Parameters = [.. node.Parameters ?? [], Text(TopologyLayer.DrawParameter, drawName)] } :
             node.Id == list.Id ? node with { Parameters = [Text(TopologyLayer.ProducerParameter, producerName)] } : node).ToArray();
         var source = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, sourceName));
         var output = Node(TopologyLayer.OutputKind, Text(TopologyLayer.OutputParameter, "Trail"));
@@ -137,7 +137,7 @@ public static partial class TopologyLayerTests
         var nodes = sample.Nodes.Select(node => node.Id == system.Id
             ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != TopologyLayer.ProducerParameter), Text(TopologyLayer.ProducerParameter, sourceName)] }
             : node).ToList();
-        nodes.Add(Node(RibbonRendererCompiler.CpuTypeId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake")));
+        nodes.Add(Node(RibbonRendererCompiler.CpuTypeId, Text(TopologyLayer.DrawParameter, "Wake")));
         var source = Node(TopologyLayer.SourceKind, Text(TopologyLayer.SourceParameter, "Sparks"));
         var output = Node(TopologyLayer.OutputKind, Text(TopologyLayer.OutputParameter, "Wake"));
         var layer = GraphNodeDefinition.Find(GraphLayers.TopologyKind)!;
@@ -354,7 +354,7 @@ public static partial class TopologyLayerTests
                     JsonSerializer.SerializeToElement(state, LiberaFx.Services.Gpu.GpuParticleEditorService.Json))] }
             : node).ToList();
         // #155: the GPU particle's own GPU Ribbon Renderer card draws the topology.
-        var draw = Node(RibbonRendererCompiler.GpuTypeId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"),
+        var draw = Node(RibbonRendererCompiler.GpuTypeId, Text(TopologyLayer.DrawParameter, "Wake"),
             new NodeParameterSnapshot("additive", "bool", JsonSerializer.SerializeToElement(true)),
             new NodeParameterSnapshot("width", "float", JsonSerializer.SerializeToElement(2.0)),
             // #133: a Ribbon renderer of GPU particles is a Fixed box (Auto is a compile error).
@@ -392,7 +392,7 @@ public static partial class TopologyLayerTests
         var draw = draws.EnumerateArray().Single();
         Require(draw.GetProperty("rule").GetString() == "trail" && draw.GetProperty("trailPoints").GetInt32() == 16 &&
                 draw.GetProperty("maxAge").GetDouble() == 0.5 && draw.GetProperty("additive").GetBoolean() &&
-                draw.GetProperty("width").GetDouble() == 2 && draw.GetProperty("texture").GetString() == "/Game/T_Ribbon" &&
+                draw.GetProperty("width").GetDouble() == 2 && draw.GetProperty("texture").GetString() == "builtin:white" &&
                 draw.GetProperty("tailWidth").GetDouble() == 0 && draw.GetProperty("cameraFacing").GetBoolean(),
             "The GPU program carries the Trail and the draw's settings.");
         var chain = Node(TopologyLayer.ChainKind, new NodeParameterSnapshot("maxSegment", "float", JsonSerializer.SerializeToElement(1.5)));
@@ -431,7 +431,7 @@ public static partial class TopologyLayerTests
         var gpu = GpuParticles(trail);
         var system = gpu.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
         var gpuCard = system.ChildGraph!.Nodes.Single(node => RibbonRendererSchema.Is(node.Kind));
-        var ribbonDraw = Node(RibbonRendererCompiler.CpuTypeId, Text("assetPath", "/Game/T_Ribbon"), Text(TopologyLayer.DrawParameter, "Wake"),
+        var ribbonDraw = Node(RibbonRendererCompiler.CpuTypeId, Text(TopologyLayer.DrawParameter, "Wake"),
             Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
         var direct = gpu with { Nodes = [.. gpu.Nodes.Select(node => node.Id != system.Id ? node : node with
             { ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Where(item => item.Id != gpuCard.Id).ToArray() } }), ribbonDraw] };

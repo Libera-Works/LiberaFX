@@ -7,8 +7,6 @@
   "Ribbon.HistoryDescription": "位置・幅・色を時間ごとに記録し、点数・保持時間・最大の長さで制限した軌跡（先に達した制限が効き、末尾はなめらかに切れる）を Direct Ribbon Renderer や名前付きの Topology に渡します。",
   "Ribbon.Points": "点",
   "Ribbon.ProceduralTexture": "プロシージャルテクスチャ",
-  "Ribbon.ProceduralMaterial": "プロシージャルマテリアル",
-  "Ribbon.Texture": "テクスチャ",
   "Ribbon.WidthMultiplier": "幅の倍率",
   "Ribbon.Tint": "乗算色",
   "Ribbon.DrawMatrix": "描画行列",

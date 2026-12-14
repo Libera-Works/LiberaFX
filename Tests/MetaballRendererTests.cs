@@ -79,11 +79,12 @@ public static class MetaballRendererTests
             definition.PortType, definition.PortCategory, Parameters:
             [new("materialSchema", "string", JsonSerializer.SerializeToElement(
                 RenderNodeSchema.EncodeMaterials([new(0, GpuEngineMaterialPath, "M_MetaballSurface", [])])))]);
+        var (synchronized, pin) = GpuRenderGraph.RendererPin(gpu);
         return graph with
         {
-            Nodes = [.. graph.Nodes, material],
-            Connections = [.. graph.Connections.Where(edge => !(edge.TargetNodeId == gpu.Id && edge.TargetPortId == "proceduralMaterial")),
-                new(material.Id, gpu.Id, "proceduralMaterial", "value")]
+            Nodes = [.. graph.Nodes.Select(node => node.Id == gpu.Id ? synchronized : node), material],
+            Connections = [.. graph.Connections.Where(edge => !(edge.TargetNodeId == gpu.Id && edge.TargetPortId == pin)),
+                new(material.Id, gpu.Id, pin, "value")]
         };
     }
 

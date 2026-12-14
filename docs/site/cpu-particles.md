@@ -60,7 +60,7 @@ The renderer cards come last. Choose **+ Add Renderer** to add another, and **Re
 | **CPU Model Renderer** | A model per particle. Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin replaces the model's own materials. |
 | **CPU Metaball Renderer** | Surfaces live particles as a fused 3D Marching Cubes mesh with blended vertex colors. Set **Iso Level**, **Voxel Size** and **Max Grid Resolution** in the Inspector, and optionally wire a material to its Material pin. |
 | **CPU Decal Renderer** | Projects one decal per live particle onto the ground and walls in its box (scorch marks, footprints). Set **Max angle** in the Inspector and wire an Engine Material made for the engine's decals; see [Decal renderer](decal-renderer.md). |
-| **CPU Ribbon Renderer** | A ribbon along one of the particle's ◆ topologies. See [Draw particles as a ribbon](#draw-particles-as-a-ribbon). |
+| **CPU Ribbon Renderer** | A ribbon along one of the particle's ◆ topologies, drawn with the material on its Material pin (an Engine Material or a Procedural Material; with none, a built-in vertex-coloured ribbon). See [Draw particles as a ribbon](#draw-particles-as-a-ribbon). |
 
 **Edit Graph** on a Sprite, Model or Metaball card opens its [Render Graph](render-graph.md), which places each particle for the camera or surface: the default Sprite graph faces the camera, the default Model graph follows the Draw Matrix. The Render Graph color reaches the material as per-instance custom data (or blended vertex colors for Metaball), so a material that reads it can tint each particle.
 

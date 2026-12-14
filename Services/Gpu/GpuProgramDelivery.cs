@@ -378,7 +378,12 @@ public static class GpuProgramDeliveryService
                 throw new InvalidDataException("Generated resources and fields require whole-effect package delivery.");
             var compiled = GpuParticleEditorService.Compile(state);
             RequireBackendSupport(node.Id, compiled, GpuBackendCapabilities.Unreal);
-            return CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence);
+            var flat = GroupBoundaryLowering.Lower(graph);
+            var flatNodes = flat.Nodes.ToDictionary(item => item.Id);
+            var flatIncoming = flat.Connections.ToLookup(edge => edge.TargetNodeId);
+            return CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence,
+                (child, renderer) => RendererPins(node, child, renderer, flatNodes, flatIncoming,
+                    new Dictionary<Guid, IReadOnlyList<Guid>>(), null));
         }).ToArray();
     }
 
@@ -494,15 +499,9 @@ public static class GpuProgramDeliveryService
                     throw new InvalidDataException(
                         $"GPU resource '{resource.Id}' on node '{node.Id:D}' has no engine asset reference.");
 
-            Guid? proceduralTexture = null;
-            var proceduralMaterial = ProceduralProgramBindings.Source(node, "proceduralMaterial", "ProceduralMaterial",
-                flatNodes, flatIncoming, emptyScopes);
-            var materialEdge = flatIncoming[node.Id].SingleOrDefault(e => e.TargetPortId == "proceduralMaterial");
-            var materialSource = materialEdge is not null ? flatNodes[materialEdge.SourceNodeId] : null;
-            var drawMaterials = materialSource is not null && GraphNodeDefinition.Find(materialSource.Kind)?.TypeName == "EngineMaterial"
-                ? ReadMaterialBindings(materialSource, resources, flatNodes, flatIncoming) : null;
             var delivery = CreateDelivery(node.Id, node.ChildGraph, state, compiled, programSequence,
-                proceduralTexture, proceduralMaterial, drawMaterials, node.Parameters, resources);
+                (child, renderer) => RendererPins(node, child, renderer, flatNodes, flatIncoming, emptyScopes, resources),
+                node.Parameters, resources);
             if (topologyDraws.TryGetValue(node.Id, out var draws))
             {
                 if (draws.Length > 8) throw new InvalidDataException($"GPU node '{node.Id:D}' supports at most 8 Ribbon renderers of its particles." + LimitRegistry.Cite("gpu-ribbon-draws"));
@@ -698,11 +697,37 @@ public static class GpuProgramDeliveryService
         return paths;
     }
 
+    /// <summary>
+    /// #181: what a GPU renderer's own pins carry: its Material pin (a Procedural Material, or an Engine Material's
+    /// slots, textures and inputs) and, for a Model renderer, its Model pin (an Engine Model beside the GPU Particle).
+    /// </summary>
+    private sealed record GpuRendererPinData(Guid? ProceduralMaterial, GpuDrawMaterialData? Engine, GraphNodeSnapshot? EngineModel,
+        Guid? ProceduralModel, IRenderResourceBindingContext? Resources, ILookup<Guid, GraphConnectionSnapshot> Incoming);
+
+    private static GpuRendererPinData RendererPins(GraphNodeSnapshot gpu, GraphSnapshot child, GraphNodeSnapshot renderer,
+        IReadOnlyDictionary<Guid, GraphNodeSnapshot> flatNodes, ILookup<Guid, GraphConnectionSnapshot> flatIncoming,
+        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> scopes, IRenderResourceBindingContext? resources)
+    {
+        GraphNodeSnapshot? Source(string? pin) => pin is not null &&
+            flatIncoming[gpu.Id].SingleOrDefault(edge => edge.TargetPortId == pin) is { } edge &&
+            flatNodes.TryGetValue(edge.SourceNodeId, out var source) ? source : null;
+        var materialPin = RendererInputs.OuterPin(child, renderer.Id, RendererInputs.MaterialPort);
+        var modelPin = RendererInputs.OuterPin(child, renderer.Id, RendererInputs.ModelPort);
+        var material = Source(materialPin);
+        var model = Source(modelPin);
+        return new(
+            materialPin is null ? null : ProceduralProgramBindings.Source(gpu, materialPin, "ProceduralMaterial", flatNodes, flatIncoming, scopes),
+            material is not null && GraphNodeDefinition.Find(material.Kind)?.TypeName == "EngineMaterial"
+                ? ReadMaterialBindings(material, resources, flatNodes, flatIncoming) : null,
+            model is not null && GraphNodeDefinition.Find(model.Kind)?.TypeName == "EngineModel" ? model : null,
+            modelPin is null ? null : ProceduralProgramBindings.Source(gpu, modelPin, "ProceduralModel", flatNodes, flatIncoming, scopes),
+            resources, flatIncoming);
+    }
+
     private static GpuProgramDelivery CreateDelivery(Guid nodeId, GraphSnapshot? child, GpuEditorState state,
         CompiledGpuProgram compiled, long programSequence,
-        Guid? proceduralTexture = null, Guid? proceduralMaterial = null,
-        GpuDrawMaterialData? drawMaterials = null, IReadOnlyList<NodeParameterSnapshot>? nodeParameters = null,
-        IRenderResourceBindingContext? resources = null)
+        Func<GraphSnapshot, GraphNodeSnapshot, GpuRendererPinData>? pins = null,
+        IReadOnlyList<NodeParameterSnapshot>? nodeParameters = null, IRenderResourceBindingContext? resources = null)
     {
         // A GPU Particle built in code (samples, tools) gets the default Render Graph for any sprite
         // step without a renderer node, exactly as the editor creates it.
@@ -714,10 +739,13 @@ public static class GpuProgramDeliveryService
             var sprite=settings.Renderer==GpuSpriteRenderer.Sprite
                 ? ParticleSpriteAnimation.Compile(settings.SpriteAnimation,settings.SpriteComposition) : null;
             sprite?.ValidateGpuPrecision();
-            var hasMaterials = drawMaterials?.Materials.Length > 0;
             // Every sprite renderer draws through its Render Graph; there is no camera-facing fallback.
             var renderer = GpuRenderGraph.Renderer(child, f.Id) ?? throw new InvalidDataException(
                 $"GPU sprite step '{f.Id}' of node '{nodeId:D}' has no GPU Sprite Renderer with a Render Graph.");
+            var pin = pins?.Invoke(child, renderer);
+            var proceduralMaterial = pin?.ProceduralMaterial;
+            var drawMaterials = pin?.Engine;
+            var hasMaterials = drawMaterials?.Materials.Length > 0;
             var renderGraph = GpuRenderGraph.Compile(renderer, state);
             var target = RenderTargets.Resolve(renderer);
             var bounds = RendererBounds.Resolve(renderer, gpu: true);
@@ -725,11 +753,18 @@ public static class GpuProgramDeliveryService
                 throw new InvalidDataException($"GPU render step '{f.Id}' of node '{nodeId:D}' must not reference a texture; connect a material instead (sprite-materials.md).");
             if (settings.Renderer == GpuSpriteRenderer.Model)
             {
-                // A model at each live particle: the model description of a model draw, placed by the Render Graph.
-                var scope = resources?.GetInstancePath(renderer.Id, []) ?? [];
+                // A model at each live particle: the Engine Model on its Model pin, placed by the Render Graph; an Engine
+                // Material on its Material pin replaces the model's own slots.
+                if (pin?.ProceduralModel is not null)
+                    throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': a Procedural Model is drawn by CPU and Direct Model Renderers only; connect an Engine Model.");
+                if (proceduralMaterial is not null)
+                    throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': connect an Engine Material to its Material pin (a Procedural Material draws on sprites, metaballs and CPU models).");
+                var engineModel = pin?.EngineModel ?? throw new InvalidDataException(
+                    $"GPU Model Renderer '{renderer.Name}' needs an Engine Model on its Model pin.");
+                var scope = resources?.GetInstancePath(engineModel.Id, []) ?? [];
                 return new GpuRendererBinding(f.Id, "builtin:model", settings.Material, settings.SizeScale, RenderGraph: renderGraph)
                 {
-                    Model = WithMaterialPin(ParticleModelPayload.Create(renderer, resources, scope), drawMaterials),
+                    Model = WithMaterialPin(ParticleModelPayload.Create(engineModel, resources, scope, renderer.Id, pin.Incoming), drawMaterials),
                     Target = target,
                     Bounds = bounds,
                     SortMode = ParticleSort.Resolve(renderer)

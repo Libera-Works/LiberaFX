@@ -384,13 +384,13 @@ public static partial class ParticleSamples
             ("maxLength", "float", 3d), ("minDistance", "float", .05), ("width", "float", .3),
             ("color", "vector4", new[] { 2.5, 1.4, .5, 1 }));
         root.Wire(head, history, "position");
-        var draw = root.DirectRibbon("Trail ribbon", ("assetPath", "string", RibbonRendererSchema.WhiteTexture),
-            ("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 4), ("repeatLength", "float", .5));
+        var draw = root.DirectRibbon("Trail ribbon", ("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", 4), ("repeatLength", "float", .5));
         var drawNode = root.Node(draw);
-        var card = drawNode.ChildGraph!.Nodes.Single();
+        var card = drawNode.ChildGraph!.Nodes.Single(node => RibbonRendererSchema.Is(node.Kind));
         root.Replace(draw, drawNode with
         {
-            ChildGraph = drawNode.ChildGraph with { Nodes = [card with { ChildGraph = TaperAlongRibbon(card.ChildGraph!) }] }
+            ChildGraph = drawNode.ChildGraph with { Nodes = [.. drawNode.ChildGraph.Nodes.Select(node =>
+                node.Id == card.Id ? card with { ChildGraph = TaperAlongRibbon(card.ChildGraph!) } : node)] }
         });
         root.Wire(history, draw, RibbonRendererSchema.PointsPin(card.Id));
 

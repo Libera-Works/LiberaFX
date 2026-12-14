@@ -643,7 +643,38 @@ public sealed partial class GraphWorkspaceViewModel
     {
         if (_graphPath.Count == 0 || !Services.Gpu.GpuParticleEditorService.IsGpu(CurrentOwnerKind() ?? GraphNodeKind.Comment))
             throw new InvalidOperationException("The GPU Ribbon Renderer belongs directly inside a GPU Particle.");
-        return CreateNodeCore(RibbonRendererSchema.GpuKind, x, y, false, validatePlacement: false);
+        var ribbon = CreateNodeCore(RibbonRendererSchema.GpuKind, x, y, false, validatePlacement: false);
+        WireRendererInputs(ribbon);
+        return ribbon;
+    }
+
+    /// <summary>#181: deletes a renderer card with the Material / Model inputs that fed only it.</summary>
+    public void DeleteRendererCard(GraphNodeViewModel card)
+    {
+        if (!Nodes.Contains(card)) return;
+        var inputs = Connections.Where(c => c.Target == card).Select(c => c.Source).Distinct()
+            .Where(source => CpuParticleSchema.IsRendererInput(source.Definition.Kind) &&
+                Connections.All(c => c.Source != source || c.Target == card))
+            .ToArray();
+        DeleteNode(card);
+        foreach (var input in inputs)
+            if (Nodes.Contains(input)) DeleteNode(input);
+    }
+
+    /// <summary>
+    /// #181: a new renderer card's Material (and Model) input nodes, wired to its ports; its container shows them as
+    /// pins that take an Engine or Procedural Material / Model.
+    /// </summary>
+    public void WireRendererInputs(GraphNodeViewModel card)
+    {
+        var offset = 0.0;
+        foreach (var port in RendererInputs.Ports(card.Definition.Kind))
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == RendererInputs.InputTypeName(port.PortType));
+            var input = CreateNodeCore(definition.Kind, card.X - 240, card.Y + offset, false, validatePlacement: false);
+            TryConnectNodes(input, card, out _, targetPortId: port.Id, sourcePortId: "value");
+            offset += 80;
+        }
     }
 
     private GraphNodeViewModel CreateNodeCore(GraphNodeKind kind, double? x, double? y, bool isPolymorphic,

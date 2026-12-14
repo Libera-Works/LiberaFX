@@ -134,7 +134,7 @@ public static partial class ParticleSamples
                 var tex = root.Add("ProceduralTexture", "Glow texture");
                 var mat = root.Add("ProceduralMaterial", "Glow material");
                 root.Wire(tex, mat, "texture0", "value");
-                root.Wire(mat, gpuNode, "proceduralMaterial", "value");
+                root.WireGpu(mat, gpuNode);
             }
         }
         // The two starters show the two ways a particle is born (cpu-particles.md#continuous-or-burst):
@@ -245,7 +245,7 @@ public static partial class ParticleSamples
         var root = new Builder();
         root.System(false, 0, 120, 1.2, [.55, .85, 1, 1], pointSet: PointSetTopologyLines, name: "Sparks", size: .06);
         root.DirectRibbon(PointSetTopologyName, (TopologyLayer.DrawParameter, "string", PointSetTopologyName),
-            ("assetPath", "string", RibbonRendererSchema.WhiteTexture), ("width", "float", .02d),
+            ("width", "float", .02d),
             ("tint", "vector4", new[] { .35, .6, 1, .8 }));
         if (more is not null) more(root);
         else root.Comment("CpuPointSetTopology · Attribute Graph → Topology → CPU particles\n" +
@@ -283,7 +283,7 @@ public static partial class ParticleSamples
         var root = new Builder();
         root.System(false, 0, 140, 1.2, [1, .7, .35, 1], pointSet: PointSetFieldTopologyLines, name: "Sparks", size: .06);
         root.DirectRibbon(PointSetFieldTopologyName, (TopologyLayer.DrawParameter, "string", PointSetFieldTopologyName),
-            ("assetPath", "string", RibbonRendererSchema.WhiteTexture), ("width", "float", .02d),
+            ("width", "float", .02d),
             ("tint", "vector4", new[] { 1, .55, .25, .8 }));
         root.Comment("CpuPointSetFieldTopology · Attribute Graph → World Field → Topology → CPU particles\n" +
             "The Attribute Graph names a procedural torus as the Point Set Torus and tags it Libera.Seeds. The World Field graph's Seeds remembers the Libera.Seeds points within 3 of the effect. The Topology graph joins what Seeds holds to its nearest neighbours as the topology Lattice, which the Direct Ribbon Renderer draws. Topology Points turn Lattice into the Point Set Lattice Lines, and the sparks are born along it.\n" +
@@ -349,7 +349,7 @@ public static partial class ParticleSamples
             root.Wire(placed, system, "emitterMatrix", "value");
             var ribbon = row.Name + " ribbon";
             root.DirectRibbon(ribbon, (TopologyLayer.DrawParameter, "string", ribbon),
-                ("assetPath", "string", RibbonRendererSchema.WhiteTexture), ("width", "float", .05d),
+                ("width", "float", .05d),
                 ("tint", "vector4", new[] { row.Color[0], row.Color[1], row.Color[2], .9 }));
             var source = topology.Add("TopologySource", row.Name, (TopologyLayer.SourceParameter, "string", row.Name));
             var rule = topology.Add(row.Rule, row.Name + " rule", row.Values);
@@ -383,8 +383,7 @@ public static partial class ParticleSamples
         var debrisNode = root.Graph.Nodes.Single(node => node.Id == debris);
         var material = debrisNode.ChildGraph!.Nodes.Single(node => node.Kind.Value == "CpuParticleInputMaterial");
         root.Wire(procMat, debris, CpuParticleSchema.PortId(material.Id), "value");
-        root.DirectRibbon("Tethers", (TopologyLayer.DrawParameter, "string", AkiraTopology), ("assetPath", "string", RibbonRendererSchema.WhiteTexture),
-            ("width", "float", .04d), ("tint", "vector4", new double[] { .6, .8, 1, .8 }));
+        root.DirectRibbon("Tethers", (TopologyLayer.DrawParameter, "string", AkiraTopology), ("width", "float", .04d), ("tint", "vector4", new double[] { .6, .8, 1, .8 }));
         root.Comment("AkiraField · World Field memory + Field topology (W4)\n" +
             "Debris (tagged Libera.Debris) appears around the core. The World Field graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. " +
             "The World Topology graph draws a tether from the center to everything Swallowed holds (Source Swallowed → Radial → Tethers), and captured debris glows brighter.\n" +
@@ -502,7 +501,7 @@ public static partial class ParticleSamples
         var gpuTex = root.Add("ProceduralTexture", "Glow texture");
         var gpuMat = root.Add("ProceduralMaterial", "Glow material");
         root.Wire(gpuTex, gpuMat, "texture0", "value");
-        root.Wire(gpuMat, gpuParticles, "proceduralMaterial", "value");
+        root.WireGpu(gpuMat, gpuParticles);
         root.Comment("GpuFluidVelocity · Fluid 2D fields → GPU particles\n" +
             "The smoke runs first. Particles sample its velocity and density fields: velocity moves them, density makes them glow.\n" +
             "64 × 64 cells; 100 particles per second. Preview: 60 FPS, frames 0–600. Fields play on Unreal first.\n" +
@@ -537,7 +536,7 @@ public static partial class ParticleSamples
             var texture = root.Add("ProceduralTexture", "Glow texture");
             var material = root.Add("ProceduralMaterial", "Glow material");
             root.Wire(texture, material, "texture0", "value");
-            root.Wire(material, particles, "proceduralMaterial", "value");
+            root.WireGpu(material, particles);
         }
         root.Comment(name switch
         {
@@ -740,7 +739,32 @@ public static partial class ParticleSamples
         {
             var card = new Builder();
             card.Add(RibbonRendererSchema.CpuKindName, "Direct Ribbon Renderer", values);
-            return AddChild(DirectDrawSchema.KindName, name, card.Graph);
+            return AddChild(DirectDrawSchema.KindName, name, WithRendererInputs(card.Graph));
+        }
+        // #181: every renderer card gets its Material (and Model) input nodes, shown as its container's pins.
+        public static GraphSnapshot WithRendererInputs(GraphSnapshot graph)
+        {
+            var nodes = graph.Nodes.ToList();
+            var edges = graph.Connections.ToList();
+            foreach (var card in graph.Nodes.Where(node => RendererInputs.IsCard(node.Kind)))
+            {
+                var missing = RendererInputs.Missing(graph, card).Select(port => port.Id).ToHashSet(StringComparer.Ordinal);
+                var (inputs, wires) = RendererInputs.Create(card);
+                foreach (var wire in wires.Where(wire => missing.Contains(wire.TargetPortId!)))
+                {
+                    nodes.Add(inputs.Single(input => input.Id == wire.SourceNodeId));
+                    edges.Add(wire);
+                }
+            }
+            return graph with { Nodes = nodes.ToArray(), Connections = edges.ToArray() };
+        }
+        // #181: wires a material (or model) to a GPU renderer's own pin on the GPU Particle (its first renderer by default).
+        public void WireGpu(Guid source, Guid gpu, string port = RendererInputs.MaterialPort, string? flowId = null)
+        {
+            var index = _nodes.FindIndex(node => node.Id == gpu);
+            var (synchronized, pin) = GpuRenderGraph.RendererPin(_nodes[index], port, flowId);
+            _nodes[index] = synchronized;
+            Wire(source, gpu, pin, "value");
         }
         public void Comment(string text) => Add("Comment", "Sample guide",
             ("text", "string", text), ("width", "float", 680d), ("height", "float", 220d));

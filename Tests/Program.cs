@@ -101,6 +101,12 @@ internal static class Program
             SampleRegeneration.Run(regeneratedSamples);
             return;
         }
+        if (args is ["--regenerate-samples", var particleSampleFolder, _, ..])
+        {
+            InitializeIsolatedUi();
+            SampleRegeneration.RunParticleSamples(particleSampleFolder, args[2..]);
+            return;
+        }
         if (args is ["--write-authoring-samples", var authoringSampleOutput])
         {
             InitializeIsolatedUi();

@@ -31,11 +31,6 @@
       "portType": "Matrix"
     },
     {
-      "id": "proceduralMaterial",
-      "name": "Material",
-      "portType": "Material"
-    },
-    {
       "id": "discontinuityHappened",
       "name": "Discontinuity: Happened",
       "displayNameKey": "Gpu.DiscontinuityHappened",

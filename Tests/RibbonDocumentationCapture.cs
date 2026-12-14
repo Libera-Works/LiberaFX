@@ -60,8 +60,7 @@ internal static class RibbonDocumentationCapture
             ChildGraph = new GraphSnapshot([source, trail, output],
                 [new(source.Id, trail.Id, TopologyLayer.DrawPort), new(trail.Id, output.Id, TopologyLayer.DrawPort)])
         };
-        var ribbon = Node(RibbonRendererSchema.CpuKind, 720, 600, (TopologyLayer.DrawParameter, "Wake"),
-            ("assetPath", RibbonRendererSchema.WhiteTexture)) with { Name = "CPU Ribbon Renderer" };
+        var ribbon = Node(RibbonRendererSchema.CpuKind, 720, 600, (TopologyLayer.DrawParameter, "Wake")) with { Name = "CPU Ribbon Renderer" };
         var child = withTopology.ChildGraph!;
         particle = withTopology with
         {
@@ -90,7 +89,7 @@ internal static class RibbonDocumentationCapture
         var list = new GraphNodeSnapshot(Guid.NewGuid(), listDefinition.Kind, "Rope", 420, 160, listDefinition.PortType, listDefinition.PortCategory,
             Parameters: [new NodeParameterSnapshot("pointCount", "int", JsonSerializer.SerializeToElement(3)),
                 new NodeParameterSnapshot("pointData", "string", JsonSerializer.SerializeToElement(JsonSerializer.Serialize(points)))]);
-        var draw = Node(RibbonRendererSchema.CpuKind, 820, 160, ("assetPath", RibbonRendererSchema.WhiteTexture)) with { Name = "Direct Ribbon Renderer" };
+        var draw = Node(RibbonRendererSchema.CpuKind, 820, 160) with { Name = "Direct Ribbon Renderer" };
         var vector = GraphNodeDefinition.Find(GraphNodeKind.FloatX3)!;
         var inputs = ends.Select((end, index) => new GraphNodeSnapshot(Guid.NewGuid(), vector.Kind, names[index], 80, 40 + index * 160,
             vector.PortType, vector.PortCategory, Parameters: [new NodeParameterSnapshot("value", "vector3", JsonSerializer.SerializeToElement(end))])).ToArray();

@@ -3,9 +3,12 @@
   "AutoDestroyWhenIdle": true,
   "WarmupTime": 0,
   "WarmupFps": 60,
+  "FixedStepRate": 0,
+  "FixedStepMaxSteps": 4,
+  "PreviewRange": null,
   "Nodes": [
     {
-      "Id": "305be41c-a9b8-42ec-b1db-6fb9826941c6",
+      "Id": "e9d3ed0e-124e-4fa5-8131-2f75df44f622",
       "Name": "Sparks",
       "Kind": "CpuParticle",
       "X": 800,
@@ -14,7 +17,162 @@
       "ChildGraph": {
         "Nodes": [
           {
-            "Id": "243ee15a-3e82-4daa-8396-1d5a610f0298",
+            "Id": "6cb24b8b-a9f2-5463-68f0-d6ae257b884e",
+            "Kind": "ParticleEmission",
+            "Name": "Emission",
+            "X": 40,
+            "Y": 20,
+            "PortType": "Float",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": {
+              "Nodes": [
+                {
+                  "Id": "bc7643ac-2426-dc85-08a2-797092ee9e83",
+                  "Kind": "EmissionStart",
+                  "Name": "Emission Start",
+                  "X": 40,
+                  "Y": 320,
+                  "PortType": "Signal",
+                  "PortCategory": "Signal",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "ab49299e-1b4b-0561-4cfd-fcd4a74da5ef",
+                  "Kind": "EmissionBurst",
+                  "Name": "Initial Burst",
+                  "X": 520,
+                  "Y": 300,
+                  "PortType": "Float",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "value",
+                      "Type": "float",
+                      "Value": 0
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "969be0e7-0b57-e661-4920-4b257352d01d",
+                  "Kind": "EmitterRate",
+                  "Name": "Emitter Rate",
+                  "X": 520,
+                  "Y": 40,
+                  "PortType": "Float",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "rate",
+                      "Type": "float",
+                      "Value": 120
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "4b994cc3-7fe1-8a71-47fc-ef04a947fdc3",
+                  "Kind": "Add",
+                  "Name": "Add",
+                  "X": 1100,
+                  "Y": 100,
+                  "PortType": "Float",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "fe17c814-df26-3d89-9357-796d9fef08d6",
+                  "Kind": "GroupOutputFloat",
+                  "Name": "Spawn requests",
+                  "X": 1600,
+                  "Y": 100,
+                  "PortType": "Float",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                }
+              ],
+              "Connections": [
+                {
+                  "SourceNodeId": "bc7643ac-2426-dc85-08a2-797092ee9e83",
+                  "TargetNodeId": "ab49299e-1b4b-0561-4cfd-fcd4a74da5ef",
+                  "TargetPortId": "signal",
+                  "SourcePortId": "then"
+                },
+                {
+                  "SourceNodeId": "969be0e7-0b57-e661-4920-4b257352d01d",
+                  "TargetNodeId": "4b994cc3-7fe1-8a71-47fc-ef04a947fdc3",
+                  "TargetPortId": "a",
+                  "SourcePortId": "value"
+                },
+                {
+                  "SourceNodeId": "ab49299e-1b4b-0561-4cfd-fcd4a74da5ef",
+                  "TargetNodeId": "4b994cc3-7fe1-8a71-47fc-ef04a947fdc3",
+                  "TargetPortId": "b",
+                  "SourcePortId": "value"
+                },
+                {
+                  "SourceNodeId": "4b994cc3-7fe1-8a71-47fc-ef04a947fdc3",
+                  "TargetNodeId": "fe17c814-df26-3d89-9357-796d9fef08d6",
+                  "TargetPortId": null,
+                  "SourcePortId": null
+                }
+              ],
+              "ExposedItems": null,
+              "AutoDestroyWhenIdle": true,
+              "WarmupTime": 0,
+              "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "PreviewRange": null,
+              "ResourceIdentities": null,
+              "TargetEngines": null,
+              "SortGroups": null,
+              "RenderView": null,
+              "AssetId": null
+            },
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "72aee362-c624-4930-aa89-c589f8cba1da",
             "Kind": "CpuParticleSpawn",
             "Name": "Spawn",
             "X": 0,
@@ -25,7 +183,7 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "4fb9c72f-0821-453e-b8cc-368f570b6323",
+                  "Id": "93d4d62d-b42f-4dc9-a39f-c762015938f4",
                   "Kind": "CpuParticleStageEvent",
                   "Name": "Spawn",
                   "X": 0,
@@ -42,7 +200,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                  "Id": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                   "Kind": "CpuParticleAttributesOutput",
                   "Name": "Spawn output",
                   "X": 1600,
@@ -59,7 +217,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "64906825-41a9-4161-aaf4-fbfa7ecc350d",
+                  "Id": "4ca070e9-652a-4e11-ae29-492573076de6",
                   "Kind": "PointSetSample",
                   "Name": "Place on the surface",
                   "X": 0,
@@ -92,7 +250,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "c263171f-9b31-4bd0-8b6a-d8d515769f39",
+                  "Id": "1c59d694-3f26-4d69-bbab-f88a5c6edf54",
                   "Kind": "PointSetRead",
                   "Name": "Surface attributes",
                   "X": 400,
@@ -109,7 +267,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "083fcb63-3a06-4798-9758-3adfe913488a",
+                  "Id": "8424d630-0b5a-4921-958d-3e927398c9bb",
                   "Kind": "CpuParticleEmitterInput",
                   "Name": "Emitter input",
                   "X": 0,
@@ -126,7 +284,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "1ba82fa6-a937-4329-a5a2-6f4c11ba18aa",
+                  "Id": "4bcd9858-8f47-44f1-8bcd-93bd586bb25d",
                   "Kind": "TransformPoint",
                   "Name": "Move with the emitter",
                   "X": 800,
@@ -143,7 +301,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "ad67a6f8-8c66-4985-a911-3d7d0534a82c",
+                  "Id": "c2edf240-bff4-4043-a315-da9d92671baa",
                   "Kind": "CpuParticleEmitterSphere",
                   "Name": "Deterministic random direction",
                   "X": 0,
@@ -166,7 +324,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "dc8be72e-4607-427a-9c64-cb2125a30fe3",
+                  "Id": "11f5b5ef-9c7d-4fd1-8b07-114eae227975",
                   "Kind": "NormalizeVector3",
                   "Name": "Sphere direction",
                   "X": 800,
@@ -183,7 +341,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "84a2b355-8d03-4028-bbb5-700e9619f17b",
+                  "Id": "19cc04a5-aa01-4399-b416-65a4fe69cfba",
                   "Kind": "MultiplyVector3",
                   "Name": "Outward speed",
                   "X": 1200,
@@ -210,7 +368,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "26c39d3f-88ea-4f00-a420-c46c598bf9b2",
+                  "Id": "9795509c-365c-4fc5-b985-78bd302e2b80",
                   "Kind": "Float",
                   "Name": "Particle lifetime",
                   "X": 0,
@@ -233,7 +391,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "24974ca4-9a35-4549-a256-20bc2190686c",
+                  "Id": "87db8bae-b2ba-453a-9615-4e5f5da32e97",
                   "Kind": "FloatX2",
                   "Name": "Glow diameter",
                   "X": 0,
@@ -259,7 +417,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "55da2f4d-03a4-4e7c-96d4-9194a5621b3c",
+                  "Id": "e27f343f-78cc-4cc9-8123-559a32495b45",
                   "Kind": "554aaa8a-74a0-4620-9e28-d1e7bd20ffda",
                   "Name": "Initial tint",
                   "X": 0,
@@ -289,68 +447,68 @@
               ],
               "Connections": [
                 {
-                  "SourceNodeId": "4fb9c72f-0821-453e-b8cc-368f570b6323",
-                  "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                  "SourceNodeId": "93d4d62d-b42f-4dc9-a39f-c762015938f4",
+                  "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                   "TargetPortId": "signal",
                   "SourcePortId": "then"
                 },
                 {
-                  "SourceNodeId": "64906825-41a9-4161-aaf4-fbfa7ecc350d",
-                  "TargetNodeId": "c263171f-9b31-4bd0-8b6a-d8d515769f39",
+                  "SourceNodeId": "4ca070e9-652a-4e11-ae29-492573076de6",
+                  "TargetNodeId": "1c59d694-3f26-4d69-bbab-f88a5c6edf54",
                   "TargetPortId": "location",
                   "SourcePortId": "location"
                 },
                 {
-                  "SourceNodeId": "c263171f-9b31-4bd0-8b6a-d8d515769f39",
-                  "TargetNodeId": "1ba82fa6-a937-4329-a5a2-6f4c11ba18aa",
+                  "SourceNodeId": "1c59d694-3f26-4d69-bbab-f88a5c6edf54",
+                  "TargetNodeId": "4bcd9858-8f47-44f1-8bcd-93bd586bb25d",
                   "TargetPortId": "point",
                   "SourcePortId": "Position"
                 },
                 {
-                  "SourceNodeId": "083fcb63-3a06-4798-9758-3adfe913488a",
-                  "TargetNodeId": "1ba82fa6-a937-4329-a5a2-6f4c11ba18aa",
+                  "SourceNodeId": "8424d630-0b5a-4921-958d-3e927398c9bb",
+                  "TargetNodeId": "4bcd9858-8f47-44f1-8bcd-93bd586bb25d",
                   "TargetPortId": "matrix",
                   "SourcePortId": "matrix"
                 },
                 {
-                  "SourceNodeId": "1ba82fa6-a937-4329-a5a2-6f4c11ba18aa",
-                  "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                  "SourceNodeId": "4bcd9858-8f47-44f1-8bcd-93bd586bb25d",
+                  "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                   "TargetPortId": "position",
                   "SourcePortId": "value"
                 },
                 {
-                  "SourceNodeId": "c263171f-9b31-4bd0-8b6a-d8d515769f39",
-                  "TargetNodeId": "dc8be72e-4607-427a-9c64-cb2125a30fe3",
+                  "SourceNodeId": "1c59d694-3f26-4d69-bbab-f88a5c6edf54",
+                  "TargetNodeId": "11f5b5ef-9c7d-4fd1-8b07-114eae227975",
                   "TargetPortId": "a",
                   "SourcePortId": "Normal"
                 },
                 {
-                  "SourceNodeId": "dc8be72e-4607-427a-9c64-cb2125a30fe3",
-                  "TargetNodeId": "84a2b355-8d03-4028-bbb5-700e9619f17b",
+                  "SourceNodeId": "11f5b5ef-9c7d-4fd1-8b07-114eae227975",
+                  "TargetNodeId": "19cc04a5-aa01-4399-b416-65a4fe69cfba",
                   "TargetPortId": "a",
                   "SourcePortId": "value"
                 },
                 {
-                  "SourceNodeId": "84a2b355-8d03-4028-bbb5-700e9619f17b",
-                  "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                  "SourceNodeId": "19cc04a5-aa01-4399-b416-65a4fe69cfba",
+                  "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                   "TargetPortId": "velocity",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "26c39d3f-88ea-4f00-a420-c46c598bf9b2",
-                  "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                  "SourceNodeId": "9795509c-365c-4fc5-b985-78bd302e2b80",
+                  "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                   "TargetPortId": "life",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "24974ca4-9a35-4549-a256-20bc2190686c",
-                  "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                  "SourceNodeId": "87db8bae-b2ba-453a-9615-4e5f5da32e97",
+                  "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                   "TargetPortId": "size",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "55da2f4d-03a4-4e7c-96d4-9194a5621b3c",
-                  "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                  "SourceNodeId": "e27f343f-78cc-4cc9-8123-559a32495b45",
+                  "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                   "TargetPortId": "color",
                   "SourcePortId": null
                 }
@@ -359,6 +517,9 @@
               "AutoDestroyWhenIdle": true,
               "WarmupTime": 0,
               "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "PreviewRange": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
@@ -373,7 +534,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "498485a3-b22e-4e68-a4b3-86d5885f7cb7",
+            "Id": "0eeb4c57-8c1e-4f8a-966b-bb2e6e3f407e",
             "Kind": "CpuParticleUpdate",
             "Name": "Update",
             "X": 0,
@@ -384,7 +545,7 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "47a99bcf-5ff6-4b13-83bc-a6ab77e0402a",
+                  "Id": "1747d91f-eee9-4c8c-babf-9b4a741e5d80",
                   "Kind": "CpuParticleStageEvent",
                   "Name": "Update",
                   "X": 0,
@@ -401,7 +562,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
+                  "Id": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
                   "Kind": "CpuParticleAttributesInput",
                   "Name": "Particle attributes",
                   "X": 0,
@@ -418,7 +579,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
+                  "Id": "59206bce-10cb-48f1-adb6-f86f7e859205",
                   "Kind": "CpuParticleIntegrateMotion",
                   "Name": "Velocity \u002B gravity",
                   "X": 400,
@@ -445,7 +606,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "29732c28-066f-459b-a78b-f72dd72535c2",
+                  "Id": "9ab14ad9-4d4e-4197-bd25-77ac8c08ff68",
                   "Kind": "GraphGroup",
                   "Name": "Normalize Age",
                   "X": 400,
@@ -456,7 +617,7 @@
                   "ChildGraph": {
                     "Nodes": [
                       {
-                        "Id": "22a61e40-82f9-4862-af0a-1e3c1049411d",
+                        "Id": "cfab571d-6f6c-4230-8c14-7cca9d9f4de2",
                         "Kind": "GroupInputFloat",
                         "Name": "Age",
                         "X": 40,
@@ -479,7 +640,7 @@
                         "KindDomain": "Cpu"
                       },
                       {
-                        "Id": "559c07b0-c22c-427e-a860-c4a36b587dae",
+                        "Id": "04273fc5-8b39-48b4-b5d7-aa65acfb20b4",
                         "Kind": "GroupInputFloat",
                         "Name": "Life",
                         "X": 40,
@@ -502,7 +663,7 @@
                         "KindDomain": "Cpu"
                       },
                       {
-                        "Id": "df7cc25c-f336-4929-9f1a-a851a48bed96",
+                        "Id": "41ac65d6-46f1-4f81-aff1-e464149bf757",
                         "Kind": "Max",
                         "Name": "Safe Life",
                         "X": 520,
@@ -525,7 +686,7 @@
                         "KindDomain": "Cpu"
                       },
                       {
-                        "Id": "6db9537d-0ef1-46f3-9544-1f1d9c905789",
+                        "Id": "a151a0a4-e234-4c32-81f6-865a0a421ffd",
                         "Kind": "Divide",
                         "Name": "Age / Life",
                         "X": 740,
@@ -542,7 +703,7 @@
                         "KindDomain": "Cpu"
                       },
                       {
-                        "Id": "0ef9d307-ddb2-4a62-ad19-1328f1a0c2aa",
+                        "Id": "b9b2f2a5-08d0-40bb-bf92-48adfbe7dcb0",
                         "Kind": "Clamp",
                         "Name": "Clamp 0-1",
                         "X": 960,
@@ -570,7 +731,7 @@
                         "KindDomain": "Cpu"
                       },
                       {
-                        "Id": "d54fd872-719a-4d33-9fa0-fa1f2fc56471",
+                        "Id": "919c23a5-b694-44c1-9490-f717df5baa96",
                         "Kind": "GroupOutputFloat",
                         "Name": "Normalized Age",
                         "X": 1480,
@@ -589,32 +750,32 @@
                     ],
                     "Connections": [
                       {
-                        "SourceNodeId": "559c07b0-c22c-427e-a860-c4a36b587dae",
-                        "TargetNodeId": "df7cc25c-f336-4929-9f1a-a851a48bed96",
+                        "SourceNodeId": "04273fc5-8b39-48b4-b5d7-aa65acfb20b4",
+                        "TargetNodeId": "41ac65d6-46f1-4f81-aff1-e464149bf757",
                         "TargetPortId": "a",
                         "SourcePortId": null
                       },
                       {
-                        "SourceNodeId": "22a61e40-82f9-4862-af0a-1e3c1049411d",
-                        "TargetNodeId": "6db9537d-0ef1-46f3-9544-1f1d9c905789",
+                        "SourceNodeId": "cfab571d-6f6c-4230-8c14-7cca9d9f4de2",
+                        "TargetNodeId": "a151a0a4-e234-4c32-81f6-865a0a421ffd",
                         "TargetPortId": "a",
                         "SourcePortId": null
                       },
                       {
-                        "SourceNodeId": "df7cc25c-f336-4929-9f1a-a851a48bed96",
-                        "TargetNodeId": "6db9537d-0ef1-46f3-9544-1f1d9c905789",
+                        "SourceNodeId": "41ac65d6-46f1-4f81-aff1-e464149bf757",
+                        "TargetNodeId": "a151a0a4-e234-4c32-81f6-865a0a421ffd",
                         "TargetPortId": "b",
                         "SourcePortId": "value"
                       },
                       {
-                        "SourceNodeId": "6db9537d-0ef1-46f3-9544-1f1d9c905789",
-                        "TargetNodeId": "0ef9d307-ddb2-4a62-ad19-1328f1a0c2aa",
+                        "SourceNodeId": "a151a0a4-e234-4c32-81f6-865a0a421ffd",
+                        "TargetNodeId": "b9b2f2a5-08d0-40bb-bf92-48adfbe7dcb0",
                         "TargetPortId": "a",
                         "SourcePortId": null
                       },
                       {
-                        "SourceNodeId": "0ef9d307-ddb2-4a62-ad19-1328f1a0c2aa",
-                        "TargetNodeId": "d54fd872-719a-4d33-9fa0-fa1f2fc56471",
+                        "SourceNodeId": "b9b2f2a5-08d0-40bb-bf92-48adfbe7dcb0",
+                        "TargetNodeId": "919c23a5-b694-44c1-9490-f717df5baa96",
                         "TargetPortId": null,
                         "SourcePortId": "value"
                       }
@@ -623,6 +784,9 @@
                     "AutoDestroyWhenIdle": true,
                     "WarmupTime": 0,
                     "WarmupFps": 60,
+                    "FixedStepRate": 0,
+                    "FixedStepMaxSteps": 4,
+                    "PreviewRange": null,
                     "ResourceIdentities": null,
                     "TargetEngines": null,
                     "SortGroups": null,
@@ -641,7 +805,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "ab905a93-6052-41d8-9250-31babf7866d3",
+                  "Id": "d795a22b-925d-459c-bc4e-dd703e53f89a",
                   "Kind": "FloatFCurve",
                   "Name": "Fade out curve",
                   "X": 800,
@@ -651,7 +815,7 @@
                   "Curve": {
                     "Keys": [
                       {
-                        "Id": "6f1d9a61-1381-42ac-8bd3-4b723f5b788d",
+                        "Id": "5ec0cdca-6691-45f6-8a66-7d4302f0bfd7",
                         "TimeSeconds": 0,
                         "Value": 1,
                         "InSlope": 0,
@@ -659,7 +823,7 @@
                         "Interpolation": "Linear"
                       },
                       {
-                        "Id": "eb806832-89b9-4218-ba9e-a5adb5a053b6",
+                        "Id": "630dfc32-e885-4cfb-855a-68ed3bded119",
                         "TimeSeconds": 1,
                         "Value": 0,
                         "InSlope": 0,
@@ -677,7 +841,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "97eb9b3b-9637-4b9d-a997-7bb96912203c",
+                  "Id": "a592c00c-908a-45bb-b3cf-32c34b8fa479",
                   "Kind": "ComposeVector4",
                   "Name": "Tint and opacity",
                   "X": 1200,
@@ -710,7 +874,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "33470061-8770-477a-b2b6-2fa87e2e59c9",
+                  "Id": "e186fba8-df25-4b30-921d-c3ea9908351b",
                   "Kind": "Vector4ToColor",
                   "Name": "Particle color",
                   "X": 1600,
@@ -727,7 +891,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "e57ebfb1-0f74-4203-bd5c-8818ff632cce",
+                  "Id": "7714e26d-aae9-49cd-a145-a8d537941fff",
                   "Kind": "CpuParticleAttributesOutput",
                   "Name": "Update output",
                   "X": 2000,
@@ -746,74 +910,74 @@
               ],
               "Connections": [
                 {
-                  "SourceNodeId": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
-                  "TargetNodeId": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
+                  "SourceNodeId": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
+                  "TargetNodeId": "59206bce-10cb-48f1-adb6-f86f7e859205",
                   "TargetPortId": "position",
                   "SourcePortId": "position"
                 },
                 {
-                  "SourceNodeId": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
-                  "TargetNodeId": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
+                  "SourceNodeId": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
+                  "TargetNodeId": "59206bce-10cb-48f1-adb6-f86f7e859205",
                   "TargetPortId": "velocity",
                   "SourcePortId": "velocity"
                 },
                 {
-                  "SourceNodeId": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
-                  "TargetNodeId": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
+                  "SourceNodeId": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
+                  "TargetNodeId": "59206bce-10cb-48f1-adb6-f86f7e859205",
                   "TargetPortId": "delta",
                   "SourcePortId": "stepDelta"
                 },
                 {
-                  "SourceNodeId": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
-                  "TargetNodeId": "29732c28-066f-459b-a78b-f72dd72535c2",
-                  "TargetPortId": "p_22a61e4082f94862af0a1e3c1049411d",
+                  "SourceNodeId": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
+                  "TargetNodeId": "9ab14ad9-4d4e-4197-bd25-77ac8c08ff68",
+                  "TargetPortId": "p_cfab571d6f6c42308c147cca9d9f4de2",
                   "SourcePortId": "age"
                 },
                 {
-                  "SourceNodeId": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
-                  "TargetNodeId": "29732c28-066f-459b-a78b-f72dd72535c2",
-                  "TargetPortId": "p_559c07b0c22c427ea860c4a36b587dae",
+                  "SourceNodeId": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
+                  "TargetNodeId": "9ab14ad9-4d4e-4197-bd25-77ac8c08ff68",
+                  "TargetPortId": "p_04273fc58b3948b4b5d7aa65acfb20b4",
                   "SourcePortId": "life"
                 },
                 {
-                  "SourceNodeId": "29732c28-066f-459b-a78b-f72dd72535c2",
-                  "TargetNodeId": "ab905a93-6052-41d8-9250-31babf7866d3",
+                  "SourceNodeId": "9ab14ad9-4d4e-4197-bd25-77ac8c08ff68",
+                  "TargetNodeId": "d795a22b-925d-459c-bc4e-dd703e53f89a",
                   "TargetPortId": "time",
-                  "SourcePortId": "o_d54fd872719a4d339fa0fa1f2fc56471"
+                  "SourcePortId": "o_919c23a5b69444c19490f717df5baa96"
                 },
                 {
-                  "SourceNodeId": "ab905a93-6052-41d8-9250-31babf7866d3",
-                  "TargetNodeId": "97eb9b3b-9637-4b9d-a997-7bb96912203c",
+                  "SourceNodeId": "d795a22b-925d-459c-bc4e-dd703e53f89a",
+                  "TargetNodeId": "a592c00c-908a-45bb-b3cf-32c34b8fa479",
                   "TargetPortId": "a",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "97eb9b3b-9637-4b9d-a997-7bb96912203c",
-                  "TargetNodeId": "33470061-8770-477a-b2b6-2fa87e2e59c9",
+                  "SourceNodeId": "a592c00c-908a-45bb-b3cf-32c34b8fa479",
+                  "TargetNodeId": "e186fba8-df25-4b30-921d-c3ea9908351b",
                   "TargetPortId": "a",
                   "SourcePortId": "value"
                 },
                 {
-                  "SourceNodeId": "47a99bcf-5ff6-4b13-83bc-a6ab77e0402a",
-                  "TargetNodeId": "e57ebfb1-0f74-4203-bd5c-8818ff632cce",
+                  "SourceNodeId": "1747d91f-eee9-4c8c-babf-9b4a741e5d80",
+                  "TargetNodeId": "7714e26d-aae9-49cd-a145-a8d537941fff",
                   "TargetPortId": "signal",
                   "SourcePortId": "then"
                 },
                 {
-                  "SourceNodeId": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
-                  "TargetNodeId": "e57ebfb1-0f74-4203-bd5c-8818ff632cce",
+                  "SourceNodeId": "59206bce-10cb-48f1-adb6-f86f7e859205",
+                  "TargetNodeId": "7714e26d-aae9-49cd-a145-a8d537941fff",
                   "TargetPortId": "position",
                   "SourcePortId": "position"
                 },
                 {
-                  "SourceNodeId": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
-                  "TargetNodeId": "e57ebfb1-0f74-4203-bd5c-8818ff632cce",
+                  "SourceNodeId": "59206bce-10cb-48f1-adb6-f86f7e859205",
+                  "TargetNodeId": "7714e26d-aae9-49cd-a145-a8d537941fff",
                   "TargetPortId": "velocity",
                   "SourcePortId": "velocity"
                 },
                 {
-                  "SourceNodeId": "33470061-8770-477a-b2b6-2fa87e2e59c9",
-                  "TargetNodeId": "e57ebfb1-0f74-4203-bd5c-8818ff632cce",
+                  "SourceNodeId": "e186fba8-df25-4b30-921d-c3ea9908351b",
+                  "TargetNodeId": "7714e26d-aae9-49cd-a145-a8d537941fff",
                   "TargetPortId": "color",
                   "SourcePortId": null
                 }
@@ -822,6 +986,9 @@
               "AutoDestroyWhenIdle": true,
               "WarmupTime": 0,
               "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "PreviewRange": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
@@ -836,7 +1003,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "6ff2ab73-476d-4ee0-b4e2-2563e4964bf9",
+            "Id": "3f233e7c-1f1e-434f-97eb-0a46f3693386",
             "Kind": "CpuParticleInputMaterial",
             "Name": "Material",
             "X": 0,
@@ -853,7 +1020,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "f82248af-fcd5-4243-a70f-ed5de6872cf9",
+            "Id": "7e4deeeb-9555-4173-b867-0c3057a59029",
             "Kind": "CpuParticleSpriteDraw",
             "Name": "Procedural glow",
             "X": 400,
@@ -864,7 +1031,7 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "cefb83c0-6ce3-4128-8eb7-6370b4e48822",
+                  "Id": "31114cb5-37b1-4e3b-a785-e897e3996f25",
                   "Kind": "RenderFacing",
                   "Name": "Facing",
                   "X": 80,
@@ -881,7 +1048,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "c3fff0e5-edad-43d3-ad74-765966bb6349",
+                  "Id": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
                   "Kind": "RenderRollAxes",
                   "Name": "Roll Axes",
                   "X": 480,
@@ -898,7 +1065,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "3cd0695b-2532-46f7-bdc0-b3dd08a9c5fd",
+                  "Id": "c24c9c8a-6072-45b9-a849-14bd1ab67736",
                   "Kind": "RenderParticle",
                   "Name": "Render Particle",
                   "X": 80,
@@ -915,7 +1082,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                  "Id": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                   "Kind": "RenderOutput",
                   "Name": "Render Output",
                   "X": 860,
@@ -940,50 +1107,50 @@
               ],
               "Connections": [
                 {
-                  "SourceNodeId": "3cd0695b-2532-46f7-bdc0-b3dd08a9c5fd",
-                  "TargetNodeId": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                  "SourceNodeId": "c24c9c8a-6072-45b9-a849-14bd1ab67736",
+                  "TargetNodeId": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                   "TargetPortId": "position",
                   "SourcePortId": "position"
                 },
                 {
-                  "SourceNodeId": "3cd0695b-2532-46f7-bdc0-b3dd08a9c5fd",
-                  "TargetNodeId": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                  "SourceNodeId": "c24c9c8a-6072-45b9-a849-14bd1ab67736",
+                  "TargetNodeId": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                   "TargetPortId": "size",
                   "SourcePortId": "size"
                 },
                 {
-                  "SourceNodeId": "3cd0695b-2532-46f7-bdc0-b3dd08a9c5fd",
-                  "TargetNodeId": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                  "SourceNodeId": "c24c9c8a-6072-45b9-a849-14bd1ab67736",
+                  "TargetNodeId": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                   "TargetPortId": "color",
                   "SourcePortId": "color"
                 },
                 {
-                  "SourceNodeId": "cefb83c0-6ce3-4128-8eb7-6370b4e48822",
-                  "TargetNodeId": "c3fff0e5-edad-43d3-ad74-765966bb6349",
+                  "SourceNodeId": "31114cb5-37b1-4e3b-a785-e897e3996f25",
+                  "TargetNodeId": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
                   "TargetPortId": "right",
                   "SourcePortId": "right"
                 },
                 {
-                  "SourceNodeId": "cefb83c0-6ce3-4128-8eb7-6370b4e48822",
-                  "TargetNodeId": "c3fff0e5-edad-43d3-ad74-765966bb6349",
+                  "SourceNodeId": "31114cb5-37b1-4e3b-a785-e897e3996f25",
+                  "TargetNodeId": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
                   "TargetPortId": "up",
                   "SourcePortId": "up"
                 },
                 {
-                  "SourceNodeId": "3cd0695b-2532-46f7-bdc0-b3dd08a9c5fd",
-                  "TargetNodeId": "c3fff0e5-edad-43d3-ad74-765966bb6349",
+                  "SourceNodeId": "c24c9c8a-6072-45b9-a849-14bd1ab67736",
+                  "TargetNodeId": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
                   "TargetPortId": "angle",
                   "SourcePortId": "rotation"
                 },
                 {
-                  "SourceNodeId": "c3fff0e5-edad-43d3-ad74-765966bb6349",
-                  "TargetNodeId": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                  "SourceNodeId": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
+                  "TargetNodeId": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                   "TargetPortId": "right",
                   "SourcePortId": "right"
                 },
                 {
-                  "SourceNodeId": "c3fff0e5-edad-43d3-ad74-765966bb6349",
-                  "TargetNodeId": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                  "SourceNodeId": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
+                  "TargetNodeId": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                   "TargetPortId": "up",
                   "SourcePortId": "up"
                 }
@@ -992,6 +1159,9 @@
               "AutoDestroyWhenIdle": true,
               "WarmupTime": 0,
               "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "PreviewRange": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
@@ -1024,8 +1194,8 @@
         ],
         "Connections": [
           {
-            "SourceNodeId": "6ff2ab73-476d-4ee0-b4e2-2563e4964bf9",
-            "TargetNodeId": "f82248af-fcd5-4243-a70f-ed5de6872cf9",
+            "SourceNodeId": "3f233e7c-1f1e-434f-97eb-0a46f3693386",
+            "TargetNodeId": "7e4deeeb-9555-4173-b867-0c3057a59029",
             "TargetPortId": "material",
             "SourcePortId": "value"
           }
@@ -1034,6 +1204,9 @@
         "AutoDestroyWhenIdle": true,
         "WarmupTime": 0,
         "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "PreviewRange": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
@@ -1063,7 +1236,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "58ed937d-0899-4033-90ce-f0c1c16864f8",
+      "Id": "010bc396-d82c-4cee-b56f-fda3abf94fe4",
       "Name": "Glow texture",
       "Kind": "ProceduralTexture",
       "X": 0,
@@ -1077,7 +1250,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "50cef4e0-db06-4e31-8150-aae16b2d470f",
+      "Id": "d4e165ec-dc01-495f-abd5-57f9c928a797",
       "Name": "Glow material",
       "Kind": "ProceduralMaterial",
       "X": 400,
@@ -1091,7 +1264,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "6e79d765-bb8d-437f-9e4b-7291c1387010",
+      "Id": "c9eecaf6-985b-4caf-ac32-4756c43ae1b1",
       "Name": "Web",
       "Kind": "DirectDraw",
       "X": 0,
@@ -1100,7 +1273,7 @@
       "ChildGraph": {
         "Nodes": [
           {
-            "Id": "3b81fdb8-95e8-42dc-aeb1-4a3f2994ecc7",
+            "Id": "b0dca3dd-f9d7-4050-8c57-ae7fbd142446",
             "Kind": "CpuParticleRibbonRenderer",
             "Name": "Direct Ribbon Renderer",
             "X": 0,
@@ -1111,7 +1284,7 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "730f4b6f-c6a9-4bf2-88cd-682bf4932165",
+                  "Id": "e6cdddba-ac1a-4232-891d-d48d5a3e83a7",
                   "Kind": "RenderView",
                   "Name": "Render View",
                   "X": 80,
@@ -1128,7 +1301,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "d4248393-e0f5-482a-8f25-75b947129ed4",
+                  "Id": "b13ccc52-6070-41e0-a34f-4a31b295705d",
                   "Kind": "MatrixAxes",
                   "Name": "Matrix Axes",
                   "X": 420,
@@ -1145,7 +1318,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "03b0ff16-a829-4e77-9837-a3060d14cf07",
+                  "Id": "acdcf40f-e99a-492f-8aab-6d831f89f538",
                   "Kind": "RenderParticle",
                   "Name": "Render Particle",
                   "X": 80,
@@ -1162,7 +1335,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "8ccf003e-6763-4ebf-ac65-cb8c28b56b9b",
+                  "Id": "d7ffaf41-5176-4d3d-9cc1-58bdc2bf4c3d",
                   "Kind": "RenderOutput",
                   "Name": "Render Output",
                   "X": 860,
@@ -1187,26 +1360,26 @@
               ],
               "Connections": [
                 {
-                  "SourceNodeId": "03b0ff16-a829-4e77-9837-a3060d14cf07",
-                  "TargetNodeId": "8ccf003e-6763-4ebf-ac65-cb8c28b56b9b",
+                  "SourceNodeId": "acdcf40f-e99a-492f-8aab-6d831f89f538",
+                  "TargetNodeId": "d7ffaf41-5176-4d3d-9cc1-58bdc2bf4c3d",
                   "TargetPortId": "position",
                   "SourcePortId": "position"
                 },
                 {
-                  "SourceNodeId": "03b0ff16-a829-4e77-9837-a3060d14cf07",
-                  "TargetNodeId": "8ccf003e-6763-4ebf-ac65-cb8c28b56b9b",
+                  "SourceNodeId": "acdcf40f-e99a-492f-8aab-6d831f89f538",
+                  "TargetNodeId": "d7ffaf41-5176-4d3d-9cc1-58bdc2bf4c3d",
                   "TargetPortId": "size",
                   "SourcePortId": "size"
                 },
                 {
-                  "SourceNodeId": "03b0ff16-a829-4e77-9837-a3060d14cf07",
-                  "TargetNodeId": "8ccf003e-6763-4ebf-ac65-cb8c28b56b9b",
+                  "SourceNodeId": "acdcf40f-e99a-492f-8aab-6d831f89f538",
+                  "TargetNodeId": "d7ffaf41-5176-4d3d-9cc1-58bdc2bf4c3d",
                   "TargetPortId": "color",
                   "SourcePortId": "color"
                 },
                 {
-                  "SourceNodeId": "730f4b6f-c6a9-4bf2-88cd-682bf4932165",
-                  "TargetNodeId": "d4248393-e0f5-482a-8f25-75b947129ed4",
+                  "SourceNodeId": "e6cdddba-ac1a-4232-891d-d48d5a3e83a7",
+                  "TargetNodeId": "b13ccc52-6070-41e0-a34f-4a31b295705d",
                   "TargetPortId": "matrix",
                   "SourcePortId": "matrix"
                 }
@@ -1215,6 +1388,9 @@
               "AutoDestroyWhenIdle": true,
               "WarmupTime": 0,
               "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "PreviewRange": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
@@ -1226,11 +1402,6 @@
                 "Id": "topology",
                 "Type": "string",
                 "Value": "Web"
-              },
-              {
-                "Id": "assetPath",
-                "Type": "string",
-                "Value": "/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"
               },
               {
                 "Id": "width",
@@ -1253,13 +1424,40 @@
             "GroupOverrides": null,
             "SignalKeys": null,
             "KindDomain": "Cpu"
+          },
+          {
+            "Id": "3f33ddc8-472d-4fa1-a34b-564809838ddd",
+            "Kind": "CpuParticleInputMaterial",
+            "Name": "Particle Input Material",
+            "X": -240,
+            "Y": 0,
+            "PortType": "Material",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": null,
+            "Parameters": null,
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
           }
         ],
-        "Connections": [],
+        "Connections": [
+          {
+            "SourceNodeId": "3f33ddc8-472d-4fa1-a34b-564809838ddd",
+            "TargetNodeId": "b0dca3dd-f9d7-4050-8c57-ae7fbd142446",
+            "TargetPortId": "material",
+            "SourcePortId": "value"
+          }
+        ],
         "ExposedItems": null,
         "AutoDestroyWhenIdle": true,
         "WarmupTime": 0,
         "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "PreviewRange": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
@@ -1273,7 +1471,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "0ddeb06a-b176-45a6-aa37-1eba77bc0dc6",
+      "Id": "aaa3225f-1aec-4535-9ce3-29fcc0ce7fff",
       "Name": "Dust",
       "Kind": "CpuParticle",
       "X": 800,
@@ -1282,7 +1480,162 @@
       "ChildGraph": {
         "Nodes": [
           {
-            "Id": "eb772e48-0a17-4782-8384-fda871e7a050",
+            "Id": "cf724287-92b8-bdb9-4a59-9a21edd148ca",
+            "Kind": "ParticleEmission",
+            "Name": "Emission",
+            "X": 40,
+            "Y": 20,
+            "PortType": "Float",
+            "PortCategory": "Parameter",
+            "Curve": null,
+            "ChildGraph": {
+              "Nodes": [
+                {
+                  "Id": "b6240cd0-d6fb-07c3-4117-4a1e3b234cb7",
+                  "Kind": "EmissionStart",
+                  "Name": "Emission Start",
+                  "X": 40,
+                  "Y": 320,
+                  "PortType": "Signal",
+                  "PortCategory": "Signal",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "39493bf3-9de4-4577-1376-eb64392ad244",
+                  "Kind": "EmissionBurst",
+                  "Name": "Initial Burst",
+                  "X": 520,
+                  "Y": 300,
+                  "PortType": "Float",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "value",
+                      "Type": "float",
+                      "Value": 600
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "32c9f3aa-0e7c-4277-4e4b-e9d8cba079df",
+                  "Kind": "EmitterRate",
+                  "Name": "Emitter Rate",
+                  "X": 520,
+                  "Y": 40,
+                  "PortType": "Float",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [
+                    {
+                      "Id": "rate",
+                      "Type": "float",
+                      "Value": 0
+                    }
+                  ],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "25164799-51c4-dbad-abb1-2fdfa80681ab",
+                  "Kind": "Add",
+                  "Name": "Add",
+                  "X": 1100,
+                  "Y": 100,
+                  "PortType": "Float",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                },
+                {
+                  "Id": "ba381185-0d0a-826b-3cad-f7f9ae7c32c8",
+                  "Kind": "GroupOutputFloat",
+                  "Name": "Spawn requests",
+                  "X": 1600,
+                  "Y": 100,
+                  "PortType": "Float",
+                  "PortCategory": "Parameter",
+                  "Curve": null,
+                  "ChildGraph": null,
+                  "Parameters": [],
+                  "GroupAsset": null,
+                  "IsPolymorphic": false,
+                  "GroupOverrides": null,
+                  "SignalKeys": null,
+                  "KindDomain": "Cpu"
+                }
+              ],
+              "Connections": [
+                {
+                  "SourceNodeId": "b6240cd0-d6fb-07c3-4117-4a1e3b234cb7",
+                  "TargetNodeId": "39493bf3-9de4-4577-1376-eb64392ad244",
+                  "TargetPortId": "signal",
+                  "SourcePortId": "then"
+                },
+                {
+                  "SourceNodeId": "32c9f3aa-0e7c-4277-4e4b-e9d8cba079df",
+                  "TargetNodeId": "25164799-51c4-dbad-abb1-2fdfa80681ab",
+                  "TargetPortId": "a",
+                  "SourcePortId": "value"
+                },
+                {
+                  "SourceNodeId": "39493bf3-9de4-4577-1376-eb64392ad244",
+                  "TargetNodeId": "25164799-51c4-dbad-abb1-2fdfa80681ab",
+                  "TargetPortId": "b",
+                  "SourcePortId": "value"
+                },
+                {
+                  "SourceNodeId": "25164799-51c4-dbad-abb1-2fdfa80681ab",
+                  "TargetNodeId": "ba381185-0d0a-826b-3cad-f7f9ae7c32c8",
+                  "TargetPortId": null,
+                  "SourcePortId": null
+                }
+              ],
+              "ExposedItems": null,
+              "AutoDestroyWhenIdle": true,
+              "WarmupTime": 0,
+              "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "PreviewRange": null,
+              "ResourceIdentities": null,
+              "TargetEngines": null,
+              "SortGroups": null,
+              "RenderView": null,
+              "AssetId": null
+            },
+            "Parameters": [],
+            "GroupAsset": null,
+            "IsPolymorphic": false,
+            "GroupOverrides": null,
+            "SignalKeys": null,
+            "KindDomain": "Cpu"
+          },
+          {
+            "Id": "81f0503f-a640-4aa0-97a0-d77a4d537a42",
             "Kind": "CpuParticleSpawn",
             "Name": "Spawn",
             "X": 0,
@@ -1293,7 +1646,7 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "8f778b2b-5056-4814-a2ff-3cc73ecf56a1",
+                  "Id": "3ed5666f-dd9c-4f0e-855a-7db2161256a5",
                   "Kind": "CpuParticleStageEvent",
                   "Name": "Spawn",
                   "X": 0,
@@ -1310,7 +1663,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                  "Id": "8f58cec8-6205-498a-9324-b32ea06e099f",
                   "Kind": "CpuParticleAttributesOutput",
                   "Name": "Spawn output",
                   "X": 1600,
@@ -1327,7 +1680,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "6ef9e1ed-6585-4826-9f22-b3af2d7ad3c6",
+                  "Id": "91052606-f8d9-4562-9d9f-7ef07b1e14fd",
                   "Kind": "CpuParticleEmitterSphere",
                   "Name": "Random direction",
                   "X": 0,
@@ -1350,7 +1703,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "33587803-789a-41fa-b858-d8b18a99f855",
+                  "Id": "a5d92cec-7ce3-4abc-9917-b8dc5fcec5fb",
                   "Kind": "NormalizeVector3",
                   "Name": "Unit direction",
                   "X": 400,
@@ -1367,7 +1720,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "2da1bfec-ea61-4406-a1bd-b5cdbc6a826d",
+                  "Id": "82e75fdf-4e79-45bb-9dbe-49c449580f80",
                   "Kind": "MultiplyVector3",
                   "Name": "On a 2 m sphere",
                   "X": 800,
@@ -1394,7 +1747,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "a849f6e3-8364-4855-abed-3cd0c4db8b06",
+                  "Id": "d8a9be74-fb53-47d1-98a4-009c0ff887f8",
                   "Kind": "AddVector3",
                   "Name": "Offset",
                   "X": 1200,
@@ -1421,7 +1774,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "2382a776-24bf-4f0f-9ea8-67358b7d9106",
+                  "Id": "0b3732a7-cd50-4af0-9c07-ef039e7a98c5",
                   "Kind": "Float",
                   "Name": "Lifetime",
                   "X": 0,
@@ -1444,7 +1797,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "2e9484cf-a8fc-47f7-a672-d4a8bec8f049",
+                  "Id": "df3d40f0-e1f0-4ff8-aae6-ef6fdf2461db",
                   "Kind": "FloatX2",
                   "Name": "Size",
                   "X": 0,
@@ -1470,7 +1823,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "2d752af7-6ca4-4019-8b75-7d0732635713",
+                  "Id": "d64915a1-4aef-4310-95f9-06e5f16f935a",
                   "Kind": "554aaa8a-74a0-4620-9e28-d1e7bd20ffda",
                   "Name": "Tint",
                   "X": 0,
@@ -1500,50 +1853,50 @@
               ],
               "Connections": [
                 {
-                  "SourceNodeId": "8f778b2b-5056-4814-a2ff-3cc73ecf56a1",
-                  "TargetNodeId": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                  "SourceNodeId": "3ed5666f-dd9c-4f0e-855a-7db2161256a5",
+                  "TargetNodeId": "8f58cec8-6205-498a-9324-b32ea06e099f",
                   "TargetPortId": "signal",
                   "SourcePortId": "then"
                 },
                 {
-                  "SourceNodeId": "6ef9e1ed-6585-4826-9f22-b3af2d7ad3c6",
-                  "TargetNodeId": "33587803-789a-41fa-b858-d8b18a99f855",
+                  "SourceNodeId": "91052606-f8d9-4562-9d9f-7ef07b1e14fd",
+                  "TargetNodeId": "a5d92cec-7ce3-4abc-9917-b8dc5fcec5fb",
                   "TargetPortId": "a",
                   "SourcePortId": "value"
                 },
                 {
-                  "SourceNodeId": "33587803-789a-41fa-b858-d8b18a99f855",
-                  "TargetNodeId": "2da1bfec-ea61-4406-a1bd-b5cdbc6a826d",
+                  "SourceNodeId": "a5d92cec-7ce3-4abc-9917-b8dc5fcec5fb",
+                  "TargetNodeId": "82e75fdf-4e79-45bb-9dbe-49c449580f80",
                   "TargetPortId": "a",
                   "SourcePortId": "value"
                 },
                 {
-                  "SourceNodeId": "2da1bfec-ea61-4406-a1bd-b5cdbc6a826d",
-                  "TargetNodeId": "a849f6e3-8364-4855-abed-3cd0c4db8b06",
+                  "SourceNodeId": "82e75fdf-4e79-45bb-9dbe-49c449580f80",
+                  "TargetNodeId": "d8a9be74-fb53-47d1-98a4-009c0ff887f8",
                   "TargetPortId": "a",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "a849f6e3-8364-4855-abed-3cd0c4db8b06",
-                  "TargetNodeId": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                  "SourceNodeId": "d8a9be74-fb53-47d1-98a4-009c0ff887f8",
+                  "TargetNodeId": "8f58cec8-6205-498a-9324-b32ea06e099f",
                   "TargetPortId": "position",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "2382a776-24bf-4f0f-9ea8-67358b7d9106",
-                  "TargetNodeId": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                  "SourceNodeId": "0b3732a7-cd50-4af0-9c07-ef039e7a98c5",
+                  "TargetNodeId": "8f58cec8-6205-498a-9324-b32ea06e099f",
                   "TargetPortId": "life",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "2e9484cf-a8fc-47f7-a672-d4a8bec8f049",
-                  "TargetNodeId": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                  "SourceNodeId": "df3d40f0-e1f0-4ff8-aae6-ef6fdf2461db",
+                  "TargetNodeId": "8f58cec8-6205-498a-9324-b32ea06e099f",
                   "TargetPortId": "size",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "2d752af7-6ca4-4019-8b75-7d0732635713",
-                  "TargetNodeId": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                  "SourceNodeId": "d64915a1-4aef-4310-95f9-06e5f16f935a",
+                  "TargetNodeId": "8f58cec8-6205-498a-9324-b32ea06e099f",
                   "TargetPortId": "color",
                   "SourcePortId": null
                 }
@@ -1552,6 +1905,9 @@
               "AutoDestroyWhenIdle": true,
               "WarmupTime": 0,
               "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "PreviewRange": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
@@ -1566,7 +1922,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "a5ce99dc-6f69-461f-9976-f4cf3ec6f584",
+            "Id": "3ea465b8-afb6-4fdf-871b-4e1b687628d9",
             "Kind": "CpuParticleUpdate",
             "Name": "Update",
             "X": 0,
@@ -1577,7 +1933,7 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "b844bee2-37f1-4b91-91f7-0f41d7dbe939",
+                  "Id": "9e5d36cf-1fab-4a00-b01d-e0e383754afe",
                   "Kind": "CpuParticleStageEvent",
                   "Name": "Update",
                   "X": 0,
@@ -1594,7 +1950,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "dff5a48d-192d-4607-bb8f-83b1555002fa",
+                  "Id": "e7889067-e36a-4fbb-a6fa-0cff0e46eec0",
                   "Kind": "CpuParticleAttributesInput",
                   "Name": "Particle attributes",
                   "X": 0,
@@ -1611,7 +1967,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "6211d6d0-b904-4cf4-83fd-dd4c6c81e9a4",
+                  "Id": "2b41ba5e-8733-4fba-b033-9a46ca3df88c",
                   "Kind": "CpuParticleWorldField",
                   "Name": "Pull",
                   "X": 0,
@@ -1634,7 +1990,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "fa33999a-3efe-40a2-9447-fe0d66d9b130",
+                  "Id": "9b4e0848-81db-4c8f-a78e-ca84c539e902",
                   "Kind": "ScalarToVector3",
                   "Name": "Step",
                   "X": 400,
@@ -1651,7 +2007,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "09136cef-1653-41f6-81be-0e7e6b52712d",
+                  "Id": "5b20e83f-8d9a-41ef-83a3-bbaffbb0e06a",
                   "Kind": "MultiplyVector3",
                   "Name": "Force \u00D7 step",
                   "X": 800,
@@ -1668,7 +2024,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "4c9fca39-6282-46a5-9a2b-3de81bf32f62",
+                  "Id": "50cabda8-2951-41f0-a1a6-b11ca50aa49e",
                   "Kind": "AddVector3",
                   "Name": "Velocity \u002B force",
                   "X": 1200,
@@ -1685,7 +2041,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "36829fba-c7fa-45cb-bfff-7f20ea88aaf1",
+                  "Id": "51eee616-5d18-47d5-a6a0-59e634f530b3",
                   "Kind": "MultiplyVector3",
                   "Name": "Drag",
                   "X": 1600,
@@ -1712,7 +2068,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
+                  "Id": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
                   "Kind": "CpuParticleIntegrateMotion",
                   "Name": "Move",
                   "X": 2000,
@@ -1739,7 +2095,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "d0cfcf76-a5eb-4b65-ae07-c66183409c52",
+                  "Id": "12031b8c-081c-49cd-8b8d-04937f5d82be",
                   "Kind": "CpuParticleAttributesOutput",
                   "Name": "Update output",
                   "X": 2400,
@@ -1758,74 +2114,74 @@
               ],
               "Connections": [
                 {
-                  "SourceNodeId": "dff5a48d-192d-4607-bb8f-83b1555002fa",
-                  "TargetNodeId": "fa33999a-3efe-40a2-9447-fe0d66d9b130",
+                  "SourceNodeId": "e7889067-e36a-4fbb-a6fa-0cff0e46eec0",
+                  "TargetNodeId": "9b4e0848-81db-4c8f-a78e-ca84c539e902",
                   "TargetPortId": "a",
                   "SourcePortId": "stepDelta"
                 },
                 {
-                  "SourceNodeId": "6211d6d0-b904-4cf4-83fd-dd4c6c81e9a4",
-                  "TargetNodeId": "09136cef-1653-41f6-81be-0e7e6b52712d",
+                  "SourceNodeId": "2b41ba5e-8733-4fba-b033-9a46ca3df88c",
+                  "TargetNodeId": "5b20e83f-8d9a-41ef-83a3-bbaffbb0e06a",
                   "TargetPortId": "a",
                   "SourcePortId": "force"
                 },
                 {
-                  "SourceNodeId": "fa33999a-3efe-40a2-9447-fe0d66d9b130",
-                  "TargetNodeId": "09136cef-1653-41f6-81be-0e7e6b52712d",
+                  "SourceNodeId": "9b4e0848-81db-4c8f-a78e-ca84c539e902",
+                  "TargetNodeId": "5b20e83f-8d9a-41ef-83a3-bbaffbb0e06a",
                   "TargetPortId": "b",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "dff5a48d-192d-4607-bb8f-83b1555002fa",
-                  "TargetNodeId": "4c9fca39-6282-46a5-9a2b-3de81bf32f62",
+                  "SourceNodeId": "e7889067-e36a-4fbb-a6fa-0cff0e46eec0",
+                  "TargetNodeId": "50cabda8-2951-41f0-a1a6-b11ca50aa49e",
                   "TargetPortId": "a",
                   "SourcePortId": "velocity"
                 },
                 {
-                  "SourceNodeId": "09136cef-1653-41f6-81be-0e7e6b52712d",
-                  "TargetNodeId": "4c9fca39-6282-46a5-9a2b-3de81bf32f62",
+                  "SourceNodeId": "5b20e83f-8d9a-41ef-83a3-bbaffbb0e06a",
+                  "TargetNodeId": "50cabda8-2951-41f0-a1a6-b11ca50aa49e",
                   "TargetPortId": "b",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "4c9fca39-6282-46a5-9a2b-3de81bf32f62",
-                  "TargetNodeId": "36829fba-c7fa-45cb-bfff-7f20ea88aaf1",
+                  "SourceNodeId": "50cabda8-2951-41f0-a1a6-b11ca50aa49e",
+                  "TargetNodeId": "51eee616-5d18-47d5-a6a0-59e634f530b3",
                   "TargetPortId": "a",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "dff5a48d-192d-4607-bb8f-83b1555002fa",
-                  "TargetNodeId": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
+                  "SourceNodeId": "e7889067-e36a-4fbb-a6fa-0cff0e46eec0",
+                  "TargetNodeId": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
                   "TargetPortId": "position",
                   "SourcePortId": "position"
                 },
                 {
-                  "SourceNodeId": "36829fba-c7fa-45cb-bfff-7f20ea88aaf1",
-                  "TargetNodeId": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
+                  "SourceNodeId": "51eee616-5d18-47d5-a6a0-59e634f530b3",
+                  "TargetNodeId": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
                   "TargetPortId": "velocity",
                   "SourcePortId": null
                 },
                 {
-                  "SourceNodeId": "dff5a48d-192d-4607-bb8f-83b1555002fa",
-                  "TargetNodeId": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
+                  "SourceNodeId": "e7889067-e36a-4fbb-a6fa-0cff0e46eec0",
+                  "TargetNodeId": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
                   "TargetPortId": "delta",
                   "SourcePortId": "stepDelta"
                 },
                 {
-                  "SourceNodeId": "b844bee2-37f1-4b91-91f7-0f41d7dbe939",
-                  "TargetNodeId": "d0cfcf76-a5eb-4b65-ae07-c66183409c52",
+                  "SourceNodeId": "9e5d36cf-1fab-4a00-b01d-e0e383754afe",
+                  "TargetNodeId": "12031b8c-081c-49cd-8b8d-04937f5d82be",
                   "TargetPortId": "signal",
                   "SourcePortId": "then"
                 },
                 {
-                  "SourceNodeId": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
-                  "TargetNodeId": "d0cfcf76-a5eb-4b65-ae07-c66183409c52",
+                  "SourceNodeId": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
+                  "TargetNodeId": "12031b8c-081c-49cd-8b8d-04937f5d82be",
                   "TargetPortId": "position",
                   "SourcePortId": "position"
                 },
                 {
-                  "SourceNodeId": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
-                  "TargetNodeId": "d0cfcf76-a5eb-4b65-ae07-c66183409c52",
+                  "SourceNodeId": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
+                  "TargetNodeId": "12031b8c-081c-49cd-8b8d-04937f5d82be",
                   "TargetPortId": "velocity",
                   "SourcePortId": "velocity"
                 }
@@ -1834,6 +2190,9 @@
               "AutoDestroyWhenIdle": true,
               "WarmupTime": 0,
               "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "PreviewRange": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
@@ -1848,7 +2207,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "1579d19b-cdbe-498e-8049-25886c7310f1",
+            "Id": "e906b949-79d2-498f-ae95-f95e620d680b",
             "Kind": "CpuParticleInputMaterial",
             "Name": "Material",
             "X": 0,
@@ -1865,7 +2224,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "38137195-24b8-454e-a6b8-9e34655bc6f2",
+            "Id": "5637eb85-a224-4d66-b25d-6d8ed2b55ea0",
             "Kind": "CpuParticleSpriteDraw",
             "Name": "Glow",
             "X": 400,
@@ -1876,7 +2235,7 @@
             "ChildGraph": {
               "Nodes": [
                 {
-                  "Id": "b0edd884-9771-49ed-b497-bd0a32791669",
+                  "Id": "e3c67647-6b9a-4f62-b99d-b99b4676c8e1",
                   "Kind": "RenderFacing",
                   "Name": "Facing",
                   "X": 80,
@@ -1893,7 +2252,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
+                  "Id": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
                   "Kind": "RenderRollAxes",
                   "Name": "Roll Axes",
                   "X": 480,
@@ -1910,7 +2269,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "ffdacdaa-01d0-4c95-8c18-9a8ea652d7d4",
+                  "Id": "8a12121a-5c9b-4474-a118-4e58b7ac9725",
                   "Kind": "RenderParticle",
                   "Name": "Render Particle",
                   "X": 80,
@@ -1927,7 +2286,7 @@
                   "KindDomain": "Cpu"
                 },
                 {
-                  "Id": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                  "Id": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                   "Kind": "RenderOutput",
                   "Name": "Render Output",
                   "X": 860,
@@ -1952,50 +2311,50 @@
               ],
               "Connections": [
                 {
-                  "SourceNodeId": "ffdacdaa-01d0-4c95-8c18-9a8ea652d7d4",
-                  "TargetNodeId": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                  "SourceNodeId": "8a12121a-5c9b-4474-a118-4e58b7ac9725",
+                  "TargetNodeId": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                   "TargetPortId": "position",
                   "SourcePortId": "position"
                 },
                 {
-                  "SourceNodeId": "ffdacdaa-01d0-4c95-8c18-9a8ea652d7d4",
-                  "TargetNodeId": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                  "SourceNodeId": "8a12121a-5c9b-4474-a118-4e58b7ac9725",
+                  "TargetNodeId": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                   "TargetPortId": "size",
                   "SourcePortId": "size"
                 },
                 {
-                  "SourceNodeId": "ffdacdaa-01d0-4c95-8c18-9a8ea652d7d4",
-                  "TargetNodeId": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                  "SourceNodeId": "8a12121a-5c9b-4474-a118-4e58b7ac9725",
+                  "TargetNodeId": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                   "TargetPortId": "color",
                   "SourcePortId": "color"
                 },
                 {
-                  "SourceNodeId": "b0edd884-9771-49ed-b497-bd0a32791669",
-                  "TargetNodeId": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
+                  "SourceNodeId": "e3c67647-6b9a-4f62-b99d-b99b4676c8e1",
+                  "TargetNodeId": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
                   "TargetPortId": "right",
                   "SourcePortId": "right"
                 },
                 {
-                  "SourceNodeId": "b0edd884-9771-49ed-b497-bd0a32791669",
-                  "TargetNodeId": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
+                  "SourceNodeId": "e3c67647-6b9a-4f62-b99d-b99b4676c8e1",
+                  "TargetNodeId": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
                   "TargetPortId": "up",
                   "SourcePortId": "up"
                 },
                 {
-                  "SourceNodeId": "ffdacdaa-01d0-4c95-8c18-9a8ea652d7d4",
-                  "TargetNodeId": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
+                  "SourceNodeId": "8a12121a-5c9b-4474-a118-4e58b7ac9725",
+                  "TargetNodeId": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
                   "TargetPortId": "angle",
                   "SourcePortId": "rotation"
                 },
                 {
-                  "SourceNodeId": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
-                  "TargetNodeId": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                  "SourceNodeId": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
+                  "TargetNodeId": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                   "TargetPortId": "right",
                   "SourcePortId": "right"
                 },
                 {
-                  "SourceNodeId": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
-                  "TargetNodeId": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                  "SourceNodeId": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
+                  "TargetNodeId": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                   "TargetPortId": "up",
                   "SourcePortId": "up"
                 }
@@ -2004,6 +2363,9 @@
               "AutoDestroyWhenIdle": true,
               "WarmupTime": 0,
               "WarmupFps": 60,
+              "FixedStepRate": 0,
+              "FixedStepMaxSteps": 4,
+              "PreviewRange": null,
               "ResourceIdentities": null,
               "TargetEngines": null,
               "SortGroups": null,
@@ -2036,8 +2398,8 @@
         ],
         "Connections": [
           {
-            "SourceNodeId": "1579d19b-cdbe-498e-8049-25886c7310f1",
-            "TargetNodeId": "38137195-24b8-454e-a6b8-9e34655bc6f2",
+            "SourceNodeId": "e906b949-79d2-498f-ae95-f95e620d680b",
+            "TargetNodeId": "5637eb85-a224-4d66-b25d-6d8ed2b55ea0",
             "TargetPortId": "material",
             "SourcePortId": "value"
           }
@@ -2046,6 +2408,9 @@
         "AutoDestroyWhenIdle": true,
         "WarmupTime": 0,
         "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "PreviewRange": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
@@ -2075,7 +2440,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "d4472b10-c109-459e-bd3a-6da22a4385e5",
+      "Id": "11b1dfd0-b1e1-4609-8fc9-1e6edac90df9",
       "Name": "Glow texture",
       "Kind": "ProceduralTexture",
       "X": 0,
@@ -2089,7 +2454,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "7e59f25d-9e91-4a87-b6a5-7290c8c0189b",
+      "Id": "a3daa588-c04d-4a04-afe2-4330c14b9215",
       "Name": "Glow material",
       "Kind": "ProceduralMaterial",
       "X": 400,
@@ -2103,7 +2468,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "b9caf809-7ef9-4ad3-82f8-7491370c56bd",
+      "Id": "c2dd510c-4d2e-441c-841a-d7138019677b",
       "Name": "Sample guide",
       "Kind": "Comment",
       "X": 1260,
@@ -2133,7 +2498,21 @@
       "SignalKeys": null
     },
     {
-      "Id": "73e10fcc-25e1-4c78-af29-59a614ccf5b5",
+      "Id": "2af2b133-d50f-8fe7-c04b-5f4374acee2d",
+      "Name": "Owner Matrix",
+      "Kind": "OwnerMatrix",
+      "X": -320,
+      "Y": -160,
+      "Curve": null,
+      "ChildGraph": null,
+      "Parameters": null,
+      "GroupAsset": null,
+      "IsPolymorphic": false,
+      "GroupOverrides": null,
+      "SignalKeys": null
+    },
+    {
+      "Id": "8345bd60-52f5-4092-a388-15c977d9fbb1",
       "Name": "Attribute Graph",
       "Kind": "AttributeLayer",
       "X": 0,
@@ -2142,7 +2521,7 @@
       "ChildGraph": {
         "Nodes": [
           {
-            "Id": "a47dbbe0-eadb-4603-891f-18dfcd26a442",
+            "Id": "041a7cc9-a76f-446e-a61f-6db612c3e26b",
             "Kind": "ProceduralModel",
             "Name": "Shell sphere",
             "X": 0,
@@ -2165,7 +2544,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "6e1c7c88-a841-4435-ace3-6e8447c4723a",
+            "Id": "141916fa-7089-44f9-b2c4-375a6ded466b",
             "Kind": "PointSetOutput",
             "Name": "Point Set",
             "X": 400,
@@ -2188,7 +2567,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "2b616c36-e274-410d-bb1d-dd14535ac1bf",
+            "Id": "ed614461-d6f7-4ce1-afe2-413b7d03c664",
             "Kind": "PointSetTopology",
             "Name": "Web as points",
             "X": 0,
@@ -2211,7 +2590,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "93670aff-3b5f-47cd-b1ec-56523bf974ed",
+            "Id": "3ad171fa-a21f-43df-a7d1-ba710bcef7af",
             "Kind": "PointSetOutput",
             "Name": "Point Set (lines)",
             "X": 400,
@@ -2236,14 +2615,14 @@
         ],
         "Connections": [
           {
-            "SourceNodeId": "a47dbbe0-eadb-4603-891f-18dfcd26a442",
-            "TargetNodeId": "6e1c7c88-a841-4435-ace3-6e8447c4723a",
+            "SourceNodeId": "041a7cc9-a76f-446e-a61f-6db612c3e26b",
+            "TargetNodeId": "141916fa-7089-44f9-b2c4-375a6ded466b",
             "TargetPortId": "model",
             "SourcePortId": "value"
           },
           {
-            "SourceNodeId": "2b616c36-e274-410d-bb1d-dd14535ac1bf",
-            "TargetNodeId": "93670aff-3b5f-47cd-b1ec-56523bf974ed",
+            "SourceNodeId": "ed614461-d6f7-4ce1-afe2-413b7d03c664",
+            "TargetNodeId": "3ad171fa-a21f-43df-a7d1-ba710bcef7af",
             "TargetPortId": "model",
             "SourcePortId": "points"
           }
@@ -2252,6 +2631,9 @@
         "AutoDestroyWhenIdle": true,
         "WarmupTime": 0,
         "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "PreviewRange": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
@@ -2265,7 +2647,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "0f4a8cfe-fa40-43b0-910c-d0d29b41cea8",
+      "Id": "60f837a3-1a0e-4634-a287-d083d373df24",
       "Name": "World Topology",
       "Kind": "TopologyLayer",
       "X": 0,
@@ -2274,7 +2656,7 @@
       "ChildGraph": {
         "Nodes": [
           {
-            "Id": "030bd224-5f18-407d-bea5-dcf7a7f7fe55",
+            "Id": "258fe611-1bee-446a-9651-9d8fcccfac6d",
             "Kind": "TopologySource",
             "Name": "Shell",
             "X": 0,
@@ -2297,7 +2679,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "a30b5e78-3486-4190-a115-859a0a9401e1",
+            "Id": "d2430a02-4ad6-4c5d-83e1-39bfe8bb7ecc",
             "Kind": "TopologySpatial",
             "Name": "Nearest neighbours",
             "X": 400,
@@ -2325,7 +2707,7 @@
             "KindDomain": "Cpu"
           },
           {
-            "Id": "7ca3fe69-86ce-4657-a31e-25c2aeb5f241",
+            "Id": "8dc3ee96-9c11-42b9-ba9a-908134f539a3",
             "Kind": "TopologyOutput",
             "Name": "Web",
             "X": 800,
@@ -2350,14 +2732,14 @@
         ],
         "Connections": [
           {
-            "SourceNodeId": "030bd224-5f18-407d-bea5-dcf7a7f7fe55",
-            "TargetNodeId": "a30b5e78-3486-4190-a115-859a0a9401e1",
+            "SourceNodeId": "258fe611-1bee-446a-9651-9d8fcccfac6d",
+            "TargetNodeId": "d2430a02-4ad6-4c5d-83e1-39bfe8bb7ecc",
             "TargetPortId": "points",
             "SourcePortId": null
           },
           {
-            "SourceNodeId": "a30b5e78-3486-4190-a115-859a0a9401e1",
-            "TargetNodeId": "7ca3fe69-86ce-4657-a31e-25c2aeb5f241",
+            "SourceNodeId": "d2430a02-4ad6-4c5d-83e1-39bfe8bb7ecc",
+            "TargetNodeId": "8dc3ee96-9c11-42b9-ba9a-908134f539a3",
             "TargetPortId": "points",
             "SourcePortId": null
           }
@@ -2366,6 +2748,9 @@
         "AutoDestroyWhenIdle": true,
         "WarmupTime": 0,
         "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "PreviewRange": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
@@ -2379,7 +2764,7 @@
       "SignalKeys": null
     },
     {
-      "Id": "9d1879e0-a62d-492e-ada6-d26a05e2eba3",
+      "Id": "85f6c5ba-e8c8-4b1c-a877-7d755f7d964a",
       "Name": "World Field",
       "Kind": "FieldLayer",
       "X": 0,
@@ -2388,7 +2773,7 @@
       "ChildGraph": {
         "Nodes": [
           {
-            "Id": "a3fc5416-8c0b-43ac-9f15-025dd92a7360",
+            "Id": "d6fdf9da-0d79-4cd9-a291-5265a03f8881",
             "Kind": "WorldFieldDerived",
             "Name": "Pull",
             "X": 0,
@@ -2436,6 +2821,9 @@
         "AutoDestroyWhenIdle": true,
         "WarmupTime": 0,
         "WarmupFps": 60,
+        "FixedStepRate": 0,
+        "FixedStepMaxSteps": 4,
+        "PreviewRange": null,
         "ResourceIdentities": null,
         "TargetEngines": null,
         "SortGroups": null,
@@ -2447,83 +2835,69 @@
       "IsPolymorphic": false,
       "GroupOverrides": null,
       "SignalKeys": null
-    },
-    {
-      "Id": "2af2b133-d50f-8fe7-c04b-5f4374acee2d",
-      "Name": "Owner Matrix",
-      "Kind": "OwnerMatrix",
-      "X": -320,
-      "Y": -160,
-      "Curve": null,
-      "ChildGraph": null,
-      "Parameters": null,
-      "GroupAsset": null,
-      "IsPolymorphic": false,
-      "GroupOverrides": null,
-      "SignalKeys": null
     }
   ],
   "Connections": [
     {
-      "SourceNodeId": "58ed937d-0899-4033-90ce-f0c1c16864f8",
-      "TargetNodeId": "50cef4e0-db06-4e31-8150-aae16b2d470f",
+      "SourceNodeId": "010bc396-d82c-4cee-b56f-fda3abf94fe4",
+      "TargetNodeId": "d4e165ec-dc01-495f-abd5-57f9c928a797",
       "TargetPortId": "texture0",
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "50cef4e0-db06-4e31-8150-aae16b2d470f",
-      "TargetNodeId": "305be41c-a9b8-42ec-b1db-6fb9826941c6",
-      "TargetPortId": "cpu:6ff2ab73-476d-4ee0-b4e2-2563e4964bf9",
+      "SourceNodeId": "d4e165ec-dc01-495f-abd5-57f9c928a797",
+      "TargetNodeId": "e9d3ed0e-124e-4fa5-8131-2f75df44f622",
+      "TargetPortId": "cpu:3f233e7c-1f1e-434f-97eb-0a46f3693386",
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "d4472b10-c109-459e-bd3a-6da22a4385e5",
-      "TargetNodeId": "7e59f25d-9e91-4a87-b6a5-7290c8c0189b",
+      "SourceNodeId": "11b1dfd0-b1e1-4609-8fc9-1e6edac90df9",
+      "TargetNodeId": "a3daa588-c04d-4a04-afe2-4330c14b9215",
       "TargetPortId": "texture0",
       "SourcePortId": "value"
     },
     {
-      "SourceNodeId": "7e59f25d-9e91-4a87-b6a5-7290c8c0189b",
-      "TargetNodeId": "0ddeb06a-b176-45a6-aa37-1eba77bc0dc6",
-      "TargetPortId": "cpu:1579d19b-cdbe-498e-8049-25886c7310f1",
+      "SourceNodeId": "a3daa588-c04d-4a04-afe2-4330c14b9215",
+      "TargetNodeId": "aaa3225f-1aec-4535-9ce3-29fcc0ce7fff",
+      "TargetPortId": "cpu:e906b949-79d2-498f-ae95-f95e620d680b",
       "SourcePortId": "value"
     },
     {
       "SourceNodeId": "2af2b133-d50f-8fe7-c04b-5f4374acee2d",
-      "TargetNodeId": "305be41c-a9b8-42ec-b1db-6fb9826941c6",
+      "TargetNodeId": "e9d3ed0e-124e-4fa5-8131-2f75df44f622",
       "TargetPortId": "emitterMatrix",
       "SourcePortId": "value"
     },
     {
       "SourceNodeId": "2af2b133-d50f-8fe7-c04b-5f4374acee2d",
-      "TargetNodeId": "6e79d765-bb8d-437f-9e4b-7291c1387010",
+      "TargetNodeId": "c9eecaf6-985b-4caf-ac32-4756c43ae1b1",
       "TargetPortId": "drawMatrix",
       "SourcePortId": "value"
     },
     {
       "SourceNodeId": "2af2b133-d50f-8fe7-c04b-5f4374acee2d",
-      "TargetNodeId": "0ddeb06a-b176-45a6-aa37-1eba77bc0dc6",
+      "TargetNodeId": "aaa3225f-1aec-4535-9ce3-29fcc0ce7fff",
       "TargetPortId": "emitterMatrix",
       "SourcePortId": "value"
     }
   ],
   "History": {
-    "RootId": "2080f5de-bb82-4def-84c5-eec8f60ebe7a",
-    "CurrentNodeId": "2080f5de-bb82-4def-84c5-eec8f60ebe7a",
-    "TimelineRevisionId": "f67de9fc-d554-4279-8c98-2f92cef96804",
+    "RootId": "fa4ee31c-cd82-4628-9ff4-de46da256563",
+    "CurrentNodeId": "fa4ee31c-cd82-4628-9ff4-de46da256563",
+    "TimelineRevisionId": "e267b2ab-e875-45fa-91c0-622b1c9d64dd",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "2080f5de-bb82-4def-84c5-eec8f60ebe7a",
+        "Id": "fa4ee31c-cd82-4628-9ff4-de46da256563",
         "ParentId": null,
         "PreferredChildId": null,
-        "Description": "FieldWebLines",
+        "Description": "Start",
         "BranchName": "Main",
         "IsPinned": false,
         "State": {
           "Nodes": [
             {
-              "Id": "305be41c-a9b8-42ec-b1db-6fb9826941c6",
+              "Id": "e9d3ed0e-124e-4fa5-8131-2f75df44f622",
               "Kind": "CpuParticle",
               "Name": "Sparks",
               "X": 800,
@@ -2534,7 +2908,162 @@
               "ChildGraph": {
                 "Nodes": [
                   {
-                    "Id": "243ee15a-3e82-4daa-8396-1d5a610f0298",
+                    "Id": "6cb24b8b-a9f2-5463-68f0-d6ae257b884e",
+                    "Kind": "ParticleEmission",
+                    "Name": "Emission",
+                    "X": 40,
+                    "Y": 20,
+                    "PortType": "Float",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": {
+                      "Nodes": [
+                        {
+                          "Id": "bc7643ac-2426-dc85-08a2-797092ee9e83",
+                          "Kind": "EmissionStart",
+                          "Name": "Emission Start",
+                          "X": 40,
+                          "Y": 320,
+                          "PortType": "Signal",
+                          "PortCategory": "Signal",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "ab49299e-1b4b-0561-4cfd-fcd4a74da5ef",
+                          "Kind": "EmissionBurst",
+                          "Name": "Initial Burst",
+                          "X": 520,
+                          "Y": 300,
+                          "PortType": "Float",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "value",
+                              "Type": "float",
+                              "Value": 0
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "969be0e7-0b57-e661-4920-4b257352d01d",
+                          "Kind": "EmitterRate",
+                          "Name": "Emitter Rate",
+                          "X": 520,
+                          "Y": 40,
+                          "PortType": "Float",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "rate",
+                              "Type": "float",
+                              "Value": 120
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "4b994cc3-7fe1-8a71-47fc-ef04a947fdc3",
+                          "Kind": "Add",
+                          "Name": "Add",
+                          "X": 1100,
+                          "Y": 100,
+                          "PortType": "Float",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "fe17c814-df26-3d89-9357-796d9fef08d6",
+                          "Kind": "GroupOutputFloat",
+                          "Name": "Spawn requests",
+                          "X": 1600,
+                          "Y": 100,
+                          "PortType": "Float",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        }
+                      ],
+                      "Connections": [
+                        {
+                          "SourceNodeId": "bc7643ac-2426-dc85-08a2-797092ee9e83",
+                          "TargetNodeId": "ab49299e-1b4b-0561-4cfd-fcd4a74da5ef",
+                          "TargetPortId": "signal",
+                          "SourcePortId": "then"
+                        },
+                        {
+                          "SourceNodeId": "969be0e7-0b57-e661-4920-4b257352d01d",
+                          "TargetNodeId": "4b994cc3-7fe1-8a71-47fc-ef04a947fdc3",
+                          "TargetPortId": "a",
+                          "SourcePortId": "value"
+                        },
+                        {
+                          "SourceNodeId": "ab49299e-1b4b-0561-4cfd-fcd4a74da5ef",
+                          "TargetNodeId": "4b994cc3-7fe1-8a71-47fc-ef04a947fdc3",
+                          "TargetPortId": "b",
+                          "SourcePortId": "value"
+                        },
+                        {
+                          "SourceNodeId": "4b994cc3-7fe1-8a71-47fc-ef04a947fdc3",
+                          "TargetNodeId": "fe17c814-df26-3d89-9357-796d9fef08d6",
+                          "TargetPortId": null,
+                          "SourcePortId": null
+                        }
+                      ],
+                      "ExposedItems": null,
+                      "AutoDestroyWhenIdle": true,
+                      "WarmupTime": 0,
+                      "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "PreviewRange": null,
+                      "ResourceIdentities": null,
+                      "TargetEngines": null,
+                      "SortGroups": null,
+                      "RenderView": null,
+                      "AssetId": null
+                    },
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "72aee362-c624-4930-aa89-c589f8cba1da",
                     "Kind": "CpuParticleSpawn",
                     "Name": "Spawn",
                     "X": 0,
@@ -2545,7 +3074,7 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "4fb9c72f-0821-453e-b8cc-368f570b6323",
+                          "Id": "93d4d62d-b42f-4dc9-a39f-c762015938f4",
                           "Kind": "CpuParticleStageEvent",
                           "Name": "Spawn",
                           "X": 0,
@@ -2562,7 +3091,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                          "Id": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                           "Kind": "CpuParticleAttributesOutput",
                           "Name": "Spawn output",
                           "X": 1600,
@@ -2579,7 +3108,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "64906825-41a9-4161-aaf4-fbfa7ecc350d",
+                          "Id": "4ca070e9-652a-4e11-ae29-492573076de6",
                           "Kind": "PointSetSample",
                           "Name": "Place on the surface",
                           "X": 0,
@@ -2612,7 +3141,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "c263171f-9b31-4bd0-8b6a-d8d515769f39",
+                          "Id": "1c59d694-3f26-4d69-bbab-f88a5c6edf54",
                           "Kind": "PointSetRead",
                           "Name": "Surface attributes",
                           "X": 400,
@@ -2629,7 +3158,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "083fcb63-3a06-4798-9758-3adfe913488a",
+                          "Id": "8424d630-0b5a-4921-958d-3e927398c9bb",
                           "Kind": "CpuParticleEmitterInput",
                           "Name": "Emitter input",
                           "X": 0,
@@ -2646,7 +3175,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "1ba82fa6-a937-4329-a5a2-6f4c11ba18aa",
+                          "Id": "4bcd9858-8f47-44f1-8bcd-93bd586bb25d",
                           "Kind": "TransformPoint",
                           "Name": "Move with the emitter",
                           "X": 800,
@@ -2663,7 +3192,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "ad67a6f8-8c66-4985-a911-3d7d0534a82c",
+                          "Id": "c2edf240-bff4-4043-a315-da9d92671baa",
                           "Kind": "CpuParticleEmitterSphere",
                           "Name": "Deterministic random direction",
                           "X": 0,
@@ -2686,7 +3215,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "dc8be72e-4607-427a-9c64-cb2125a30fe3",
+                          "Id": "11f5b5ef-9c7d-4fd1-8b07-114eae227975",
                           "Kind": "NormalizeVector3",
                           "Name": "Sphere direction",
                           "X": 800,
@@ -2703,7 +3232,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "84a2b355-8d03-4028-bbb5-700e9619f17b",
+                          "Id": "19cc04a5-aa01-4399-b416-65a4fe69cfba",
                           "Kind": "MultiplyVector3",
                           "Name": "Outward speed",
                           "X": 1200,
@@ -2730,7 +3259,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "26c39d3f-88ea-4f00-a420-c46c598bf9b2",
+                          "Id": "9795509c-365c-4fc5-b985-78bd302e2b80",
                           "Kind": "Float",
                           "Name": "Particle lifetime",
                           "X": 0,
@@ -2753,7 +3282,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "24974ca4-9a35-4549-a256-20bc2190686c",
+                          "Id": "87db8bae-b2ba-453a-9615-4e5f5da32e97",
                           "Kind": "FloatX2",
                           "Name": "Glow diameter",
                           "X": 0,
@@ -2779,7 +3308,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "55da2f4d-03a4-4e7c-96d4-9194a5621b3c",
+                          "Id": "e27f343f-78cc-4cc9-8123-559a32495b45",
                           "Kind": "554aaa8a-74a0-4620-9e28-d1e7bd20ffda",
                           "Name": "Initial tint",
                           "X": 0,
@@ -2809,68 +3338,68 @@
                       ],
                       "Connections": [
                         {
-                          "SourceNodeId": "4fb9c72f-0821-453e-b8cc-368f570b6323",
-                          "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                          "SourceNodeId": "93d4d62d-b42f-4dc9-a39f-c762015938f4",
+                          "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                           "TargetPortId": "signal",
                           "SourcePortId": "then"
                         },
                         {
-                          "SourceNodeId": "64906825-41a9-4161-aaf4-fbfa7ecc350d",
-                          "TargetNodeId": "c263171f-9b31-4bd0-8b6a-d8d515769f39",
+                          "SourceNodeId": "4ca070e9-652a-4e11-ae29-492573076de6",
+                          "TargetNodeId": "1c59d694-3f26-4d69-bbab-f88a5c6edf54",
                           "TargetPortId": "location",
                           "SourcePortId": "location"
                         },
                         {
-                          "SourceNodeId": "c263171f-9b31-4bd0-8b6a-d8d515769f39",
-                          "TargetNodeId": "1ba82fa6-a937-4329-a5a2-6f4c11ba18aa",
+                          "SourceNodeId": "1c59d694-3f26-4d69-bbab-f88a5c6edf54",
+                          "TargetNodeId": "4bcd9858-8f47-44f1-8bcd-93bd586bb25d",
                           "TargetPortId": "point",
                           "SourcePortId": "Position"
                         },
                         {
-                          "SourceNodeId": "083fcb63-3a06-4798-9758-3adfe913488a",
-                          "TargetNodeId": "1ba82fa6-a937-4329-a5a2-6f4c11ba18aa",
+                          "SourceNodeId": "8424d630-0b5a-4921-958d-3e927398c9bb",
+                          "TargetNodeId": "4bcd9858-8f47-44f1-8bcd-93bd586bb25d",
                           "TargetPortId": "matrix",
                           "SourcePortId": "matrix"
                         },
                         {
-                          "SourceNodeId": "1ba82fa6-a937-4329-a5a2-6f4c11ba18aa",
-                          "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                          "SourceNodeId": "4bcd9858-8f47-44f1-8bcd-93bd586bb25d",
+                          "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                           "TargetPortId": "position",
                           "SourcePortId": "value"
                         },
                         {
-                          "SourceNodeId": "c263171f-9b31-4bd0-8b6a-d8d515769f39",
-                          "TargetNodeId": "dc8be72e-4607-427a-9c64-cb2125a30fe3",
+                          "SourceNodeId": "1c59d694-3f26-4d69-bbab-f88a5c6edf54",
+                          "TargetNodeId": "11f5b5ef-9c7d-4fd1-8b07-114eae227975",
                           "TargetPortId": "a",
                           "SourcePortId": "Normal"
                         },
                         {
-                          "SourceNodeId": "dc8be72e-4607-427a-9c64-cb2125a30fe3",
-                          "TargetNodeId": "84a2b355-8d03-4028-bbb5-700e9619f17b",
+                          "SourceNodeId": "11f5b5ef-9c7d-4fd1-8b07-114eae227975",
+                          "TargetNodeId": "19cc04a5-aa01-4399-b416-65a4fe69cfba",
                           "TargetPortId": "a",
                           "SourcePortId": "value"
                         },
                         {
-                          "SourceNodeId": "84a2b355-8d03-4028-bbb5-700e9619f17b",
-                          "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                          "SourceNodeId": "19cc04a5-aa01-4399-b416-65a4fe69cfba",
+                          "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                           "TargetPortId": "velocity",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "26c39d3f-88ea-4f00-a420-c46c598bf9b2",
-                          "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                          "SourceNodeId": "9795509c-365c-4fc5-b985-78bd302e2b80",
+                          "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                           "TargetPortId": "life",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "24974ca4-9a35-4549-a256-20bc2190686c",
-                          "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                          "SourceNodeId": "87db8bae-b2ba-453a-9615-4e5f5da32e97",
+                          "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                           "TargetPortId": "size",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "55da2f4d-03a4-4e7c-96d4-9194a5621b3c",
-                          "TargetNodeId": "e672eb67-10b2-4225-acf8-df7f47b83ce6",
+                          "SourceNodeId": "e27f343f-78cc-4cc9-8123-559a32495b45",
+                          "TargetNodeId": "cd57dde5-b08b-4e1a-b01d-ae27d3e10109",
                           "TargetPortId": "color",
                           "SourcePortId": null
                         }
@@ -2879,6 +3408,9 @@
                       "AutoDestroyWhenIdle": true,
                       "WarmupTime": 0,
                       "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "PreviewRange": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
@@ -2893,7 +3425,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "498485a3-b22e-4e68-a4b3-86d5885f7cb7",
+                    "Id": "0eeb4c57-8c1e-4f8a-966b-bb2e6e3f407e",
                     "Kind": "CpuParticleUpdate",
                     "Name": "Update",
                     "X": 0,
@@ -2904,7 +3436,7 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "47a99bcf-5ff6-4b13-83bc-a6ab77e0402a",
+                          "Id": "1747d91f-eee9-4c8c-babf-9b4a741e5d80",
                           "Kind": "CpuParticleStageEvent",
                           "Name": "Update",
                           "X": 0,
@@ -2921,7 +3453,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
+                          "Id": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
                           "Kind": "CpuParticleAttributesInput",
                           "Name": "Particle attributes",
                           "X": 0,
@@ -2938,7 +3470,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
+                          "Id": "59206bce-10cb-48f1-adb6-f86f7e859205",
                           "Kind": "CpuParticleIntegrateMotion",
                           "Name": "Velocity \u002B gravity",
                           "X": 400,
@@ -2965,7 +3497,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "29732c28-066f-459b-a78b-f72dd72535c2",
+                          "Id": "9ab14ad9-4d4e-4197-bd25-77ac8c08ff68",
                           "Kind": "GraphGroup",
                           "Name": "Normalize Age",
                           "X": 400,
@@ -2976,7 +3508,7 @@
                           "ChildGraph": {
                             "Nodes": [
                               {
-                                "Id": "22a61e40-82f9-4862-af0a-1e3c1049411d",
+                                "Id": "cfab571d-6f6c-4230-8c14-7cca9d9f4de2",
                                 "Kind": "GroupInputFloat",
                                 "Name": "Age",
                                 "X": 40,
@@ -2999,7 +3531,7 @@
                                 "KindDomain": "Cpu"
                               },
                               {
-                                "Id": "559c07b0-c22c-427e-a860-c4a36b587dae",
+                                "Id": "04273fc5-8b39-48b4-b5d7-aa65acfb20b4",
                                 "Kind": "GroupInputFloat",
                                 "Name": "Life",
                                 "X": 40,
@@ -3022,7 +3554,7 @@
                                 "KindDomain": "Cpu"
                               },
                               {
-                                "Id": "df7cc25c-f336-4929-9f1a-a851a48bed96",
+                                "Id": "41ac65d6-46f1-4f81-aff1-e464149bf757",
                                 "Kind": "Max",
                                 "Name": "Safe Life",
                                 "X": 520,
@@ -3045,7 +3577,7 @@
                                 "KindDomain": "Cpu"
                               },
                               {
-                                "Id": "6db9537d-0ef1-46f3-9544-1f1d9c905789",
+                                "Id": "a151a0a4-e234-4c32-81f6-865a0a421ffd",
                                 "Kind": "Divide",
                                 "Name": "Age / Life",
                                 "X": 740,
@@ -3062,7 +3594,7 @@
                                 "KindDomain": "Cpu"
                               },
                               {
-                                "Id": "0ef9d307-ddb2-4a62-ad19-1328f1a0c2aa",
+                                "Id": "b9b2f2a5-08d0-40bb-bf92-48adfbe7dcb0",
                                 "Kind": "Clamp",
                                 "Name": "Clamp 0-1",
                                 "X": 960,
@@ -3090,7 +3622,7 @@
                                 "KindDomain": "Cpu"
                               },
                               {
-                                "Id": "d54fd872-719a-4d33-9fa0-fa1f2fc56471",
+                                "Id": "919c23a5-b694-44c1-9490-f717df5baa96",
                                 "Kind": "GroupOutputFloat",
                                 "Name": "Normalized Age",
                                 "X": 1480,
@@ -3109,32 +3641,32 @@
                             ],
                             "Connections": [
                               {
-                                "SourceNodeId": "559c07b0-c22c-427e-a860-c4a36b587dae",
-                                "TargetNodeId": "df7cc25c-f336-4929-9f1a-a851a48bed96",
+                                "SourceNodeId": "04273fc5-8b39-48b4-b5d7-aa65acfb20b4",
+                                "TargetNodeId": "41ac65d6-46f1-4f81-aff1-e464149bf757",
                                 "TargetPortId": "a",
                                 "SourcePortId": null
                               },
                               {
-                                "SourceNodeId": "22a61e40-82f9-4862-af0a-1e3c1049411d",
-                                "TargetNodeId": "6db9537d-0ef1-46f3-9544-1f1d9c905789",
+                                "SourceNodeId": "cfab571d-6f6c-4230-8c14-7cca9d9f4de2",
+                                "TargetNodeId": "a151a0a4-e234-4c32-81f6-865a0a421ffd",
                                 "TargetPortId": "a",
                                 "SourcePortId": null
                               },
                               {
-                                "SourceNodeId": "df7cc25c-f336-4929-9f1a-a851a48bed96",
-                                "TargetNodeId": "6db9537d-0ef1-46f3-9544-1f1d9c905789",
+                                "SourceNodeId": "41ac65d6-46f1-4f81-aff1-e464149bf757",
+                                "TargetNodeId": "a151a0a4-e234-4c32-81f6-865a0a421ffd",
                                 "TargetPortId": "b",
                                 "SourcePortId": "value"
                               },
                               {
-                                "SourceNodeId": "6db9537d-0ef1-46f3-9544-1f1d9c905789",
-                                "TargetNodeId": "0ef9d307-ddb2-4a62-ad19-1328f1a0c2aa",
+                                "SourceNodeId": "a151a0a4-e234-4c32-81f6-865a0a421ffd",
+                                "TargetNodeId": "b9b2f2a5-08d0-40bb-bf92-48adfbe7dcb0",
                                 "TargetPortId": "a",
                                 "SourcePortId": null
                               },
                               {
-                                "SourceNodeId": "0ef9d307-ddb2-4a62-ad19-1328f1a0c2aa",
-                                "TargetNodeId": "d54fd872-719a-4d33-9fa0-fa1f2fc56471",
+                                "SourceNodeId": "b9b2f2a5-08d0-40bb-bf92-48adfbe7dcb0",
+                                "TargetNodeId": "919c23a5-b694-44c1-9490-f717df5baa96",
                                 "TargetPortId": null,
                                 "SourcePortId": "value"
                               }
@@ -3143,6 +3675,9 @@
                             "AutoDestroyWhenIdle": true,
                             "WarmupTime": 0,
                             "WarmupFps": 60,
+                            "FixedStepRate": 0,
+                            "FixedStepMaxSteps": 4,
+                            "PreviewRange": null,
                             "ResourceIdentities": null,
                             "TargetEngines": null,
                             "SortGroups": null,
@@ -3161,7 +3696,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "ab905a93-6052-41d8-9250-31babf7866d3",
+                          "Id": "d795a22b-925d-459c-bc4e-dd703e53f89a",
                           "Kind": "FloatFCurve",
                           "Name": "Fade out curve",
                           "X": 800,
@@ -3171,7 +3706,7 @@
                           "Curve": {
                             "Keys": [
                               {
-                                "Id": "6f1d9a61-1381-42ac-8bd3-4b723f5b788d",
+                                "Id": "5ec0cdca-6691-45f6-8a66-7d4302f0bfd7",
                                 "TimeSeconds": 0,
                                 "Value": 1,
                                 "InSlope": 0,
@@ -3179,7 +3714,7 @@
                                 "Interpolation": "Linear"
                               },
                               {
-                                "Id": "eb806832-89b9-4218-ba9e-a5adb5a053b6",
+                                "Id": "630dfc32-e885-4cfb-855a-68ed3bded119",
                                 "TimeSeconds": 1,
                                 "Value": 0,
                                 "InSlope": 0,
@@ -3197,7 +3732,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "97eb9b3b-9637-4b9d-a997-7bb96912203c",
+                          "Id": "a592c00c-908a-45bb-b3cf-32c34b8fa479",
                           "Kind": "ComposeVector4",
                           "Name": "Tint and opacity",
                           "X": 1200,
@@ -3230,7 +3765,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "33470061-8770-477a-b2b6-2fa87e2e59c9",
+                          "Id": "e186fba8-df25-4b30-921d-c3ea9908351b",
                           "Kind": "Vector4ToColor",
                           "Name": "Particle color",
                           "X": 1600,
@@ -3247,7 +3782,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "e57ebfb1-0f74-4203-bd5c-8818ff632cce",
+                          "Id": "7714e26d-aae9-49cd-a145-a8d537941fff",
                           "Kind": "CpuParticleAttributesOutput",
                           "Name": "Update output",
                           "X": 2000,
@@ -3266,74 +3801,74 @@
                       ],
                       "Connections": [
                         {
-                          "SourceNodeId": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
-                          "TargetNodeId": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
+                          "SourceNodeId": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
+                          "TargetNodeId": "59206bce-10cb-48f1-adb6-f86f7e859205",
                           "TargetPortId": "position",
                           "SourcePortId": "position"
                         },
                         {
-                          "SourceNodeId": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
-                          "TargetNodeId": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
+                          "SourceNodeId": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
+                          "TargetNodeId": "59206bce-10cb-48f1-adb6-f86f7e859205",
                           "TargetPortId": "velocity",
                           "SourcePortId": "velocity"
                         },
                         {
-                          "SourceNodeId": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
-                          "TargetNodeId": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
+                          "SourceNodeId": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
+                          "TargetNodeId": "59206bce-10cb-48f1-adb6-f86f7e859205",
                           "TargetPortId": "delta",
                           "SourcePortId": "stepDelta"
                         },
                         {
-                          "SourceNodeId": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
-                          "TargetNodeId": "29732c28-066f-459b-a78b-f72dd72535c2",
-                          "TargetPortId": "p_22a61e4082f94862af0a1e3c1049411d",
+                          "SourceNodeId": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
+                          "TargetNodeId": "9ab14ad9-4d4e-4197-bd25-77ac8c08ff68",
+                          "TargetPortId": "p_cfab571d6f6c42308c147cca9d9f4de2",
                           "SourcePortId": "age"
                         },
                         {
-                          "SourceNodeId": "6c867615-d63f-4583-82fa-a2a9edf4fbec",
-                          "TargetNodeId": "29732c28-066f-459b-a78b-f72dd72535c2",
-                          "TargetPortId": "p_559c07b0c22c427ea860c4a36b587dae",
+                          "SourceNodeId": "b6fd8587-b5e6-469a-8bbf-59e669e42a78",
+                          "TargetNodeId": "9ab14ad9-4d4e-4197-bd25-77ac8c08ff68",
+                          "TargetPortId": "p_04273fc58b3948b4b5d7aa65acfb20b4",
                           "SourcePortId": "life"
                         },
                         {
-                          "SourceNodeId": "29732c28-066f-459b-a78b-f72dd72535c2",
-                          "TargetNodeId": "ab905a93-6052-41d8-9250-31babf7866d3",
+                          "SourceNodeId": "9ab14ad9-4d4e-4197-bd25-77ac8c08ff68",
+                          "TargetNodeId": "d795a22b-925d-459c-bc4e-dd703e53f89a",
                           "TargetPortId": "time",
-                          "SourcePortId": "o_d54fd872719a4d339fa0fa1f2fc56471"
+                          "SourcePortId": "o_919c23a5b69444c19490f717df5baa96"
                         },
                         {
-                          "SourceNodeId": "ab905a93-6052-41d8-9250-31babf7866d3",
-                          "TargetNodeId": "97eb9b3b-9637-4b9d-a997-7bb96912203c",
+                          "SourceNodeId": "d795a22b-925d-459c-bc4e-dd703e53f89a",
+                          "TargetNodeId": "a592c00c-908a-45bb-b3cf-32c34b8fa479",
                           "TargetPortId": "a",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "97eb9b3b-9637-4b9d-a997-7bb96912203c",
-                          "TargetNodeId": "33470061-8770-477a-b2b6-2fa87e2e59c9",
+                          "SourceNodeId": "a592c00c-908a-45bb-b3cf-32c34b8fa479",
+                          "TargetNodeId": "e186fba8-df25-4b30-921d-c3ea9908351b",
                           "TargetPortId": "a",
                           "SourcePortId": "value"
                         },
                         {
-                          "SourceNodeId": "47a99bcf-5ff6-4b13-83bc-a6ab77e0402a",
-                          "TargetNodeId": "e57ebfb1-0f74-4203-bd5c-8818ff632cce",
+                          "SourceNodeId": "1747d91f-eee9-4c8c-babf-9b4a741e5d80",
+                          "TargetNodeId": "7714e26d-aae9-49cd-a145-a8d537941fff",
                           "TargetPortId": "signal",
                           "SourcePortId": "then"
                         },
                         {
-                          "SourceNodeId": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
-                          "TargetNodeId": "e57ebfb1-0f74-4203-bd5c-8818ff632cce",
+                          "SourceNodeId": "59206bce-10cb-48f1-adb6-f86f7e859205",
+                          "TargetNodeId": "7714e26d-aae9-49cd-a145-a8d537941fff",
                           "TargetPortId": "position",
                           "SourcePortId": "position"
                         },
                         {
-                          "SourceNodeId": "fb441637-5c22-4b0c-8dc7-b1b0e790f23a",
-                          "TargetNodeId": "e57ebfb1-0f74-4203-bd5c-8818ff632cce",
+                          "SourceNodeId": "59206bce-10cb-48f1-adb6-f86f7e859205",
+                          "TargetNodeId": "7714e26d-aae9-49cd-a145-a8d537941fff",
                           "TargetPortId": "velocity",
                           "SourcePortId": "velocity"
                         },
                         {
-                          "SourceNodeId": "33470061-8770-477a-b2b6-2fa87e2e59c9",
-                          "TargetNodeId": "e57ebfb1-0f74-4203-bd5c-8818ff632cce",
+                          "SourceNodeId": "e186fba8-df25-4b30-921d-c3ea9908351b",
+                          "TargetNodeId": "7714e26d-aae9-49cd-a145-a8d537941fff",
                           "TargetPortId": "color",
                           "SourcePortId": null
                         }
@@ -3342,6 +3877,9 @@
                       "AutoDestroyWhenIdle": true,
                       "WarmupTime": 0,
                       "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "PreviewRange": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
@@ -3356,7 +3894,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "6ff2ab73-476d-4ee0-b4e2-2563e4964bf9",
+                    "Id": "3f233e7c-1f1e-434f-97eb-0a46f3693386",
                     "Kind": "CpuParticleInputMaterial",
                     "Name": "Material",
                     "X": 0,
@@ -3373,7 +3911,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "f82248af-fcd5-4243-a70f-ed5de6872cf9",
+                    "Id": "7e4deeeb-9555-4173-b867-0c3057a59029",
                     "Kind": "CpuParticleSpriteDraw",
                     "Name": "Procedural glow",
                     "X": 400,
@@ -3384,7 +3922,7 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "cefb83c0-6ce3-4128-8eb7-6370b4e48822",
+                          "Id": "31114cb5-37b1-4e3b-a785-e897e3996f25",
                           "Kind": "RenderFacing",
                           "Name": "Facing",
                           "X": 80,
@@ -3401,7 +3939,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "c3fff0e5-edad-43d3-ad74-765966bb6349",
+                          "Id": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
                           "Kind": "RenderRollAxes",
                           "Name": "Roll Axes",
                           "X": 480,
@@ -3418,7 +3956,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "3cd0695b-2532-46f7-bdc0-b3dd08a9c5fd",
+                          "Id": "c24c9c8a-6072-45b9-a849-14bd1ab67736",
                           "Kind": "RenderParticle",
                           "Name": "Render Particle",
                           "X": 80,
@@ -3435,7 +3973,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                          "Id": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                           "Kind": "RenderOutput",
                           "Name": "Render Output",
                           "X": 860,
@@ -3460,50 +3998,50 @@
                       ],
                       "Connections": [
                         {
-                          "SourceNodeId": "3cd0695b-2532-46f7-bdc0-b3dd08a9c5fd",
-                          "TargetNodeId": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                          "SourceNodeId": "c24c9c8a-6072-45b9-a849-14bd1ab67736",
+                          "TargetNodeId": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                           "TargetPortId": "position",
                           "SourcePortId": "position"
                         },
                         {
-                          "SourceNodeId": "3cd0695b-2532-46f7-bdc0-b3dd08a9c5fd",
-                          "TargetNodeId": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                          "SourceNodeId": "c24c9c8a-6072-45b9-a849-14bd1ab67736",
+                          "TargetNodeId": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                           "TargetPortId": "size",
                           "SourcePortId": "size"
                         },
                         {
-                          "SourceNodeId": "3cd0695b-2532-46f7-bdc0-b3dd08a9c5fd",
-                          "TargetNodeId": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                          "SourceNodeId": "c24c9c8a-6072-45b9-a849-14bd1ab67736",
+                          "TargetNodeId": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                           "TargetPortId": "color",
                           "SourcePortId": "color"
                         },
                         {
-                          "SourceNodeId": "cefb83c0-6ce3-4128-8eb7-6370b4e48822",
-                          "TargetNodeId": "c3fff0e5-edad-43d3-ad74-765966bb6349",
+                          "SourceNodeId": "31114cb5-37b1-4e3b-a785-e897e3996f25",
+                          "TargetNodeId": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
                           "TargetPortId": "right",
                           "SourcePortId": "right"
                         },
                         {
-                          "SourceNodeId": "cefb83c0-6ce3-4128-8eb7-6370b4e48822",
-                          "TargetNodeId": "c3fff0e5-edad-43d3-ad74-765966bb6349",
+                          "SourceNodeId": "31114cb5-37b1-4e3b-a785-e897e3996f25",
+                          "TargetNodeId": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
                           "TargetPortId": "up",
                           "SourcePortId": "up"
                         },
                         {
-                          "SourceNodeId": "3cd0695b-2532-46f7-bdc0-b3dd08a9c5fd",
-                          "TargetNodeId": "c3fff0e5-edad-43d3-ad74-765966bb6349",
+                          "SourceNodeId": "c24c9c8a-6072-45b9-a849-14bd1ab67736",
+                          "TargetNodeId": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
                           "TargetPortId": "angle",
                           "SourcePortId": "rotation"
                         },
                         {
-                          "SourceNodeId": "c3fff0e5-edad-43d3-ad74-765966bb6349",
-                          "TargetNodeId": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                          "SourceNodeId": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
+                          "TargetNodeId": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                           "TargetPortId": "right",
                           "SourcePortId": "right"
                         },
                         {
-                          "SourceNodeId": "c3fff0e5-edad-43d3-ad74-765966bb6349",
-                          "TargetNodeId": "bccbb2fc-bd8b-48d8-b3e4-38b6afc3800c",
+                          "SourceNodeId": "cf299e89-acb5-464f-bdc9-66a8969eaa7b",
+                          "TargetNodeId": "bd51d8a3-6e60-4964-bfef-b9da2e6a43cf",
                           "TargetPortId": "up",
                           "SourcePortId": "up"
                         }
@@ -3512,6 +4050,9 @@
                       "AutoDestroyWhenIdle": true,
                       "WarmupTime": 0,
                       "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "PreviewRange": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
@@ -3544,8 +4085,8 @@
                 ],
                 "Connections": [
                   {
-                    "SourceNodeId": "6ff2ab73-476d-4ee0-b4e2-2563e4964bf9",
-                    "TargetNodeId": "f82248af-fcd5-4243-a70f-ed5de6872cf9",
+                    "SourceNodeId": "3f233e7c-1f1e-434f-97eb-0a46f3693386",
+                    "TargetNodeId": "7e4deeeb-9555-4173-b867-0c3057a59029",
                     "TargetPortId": "material",
                     "SourcePortId": "value"
                   }
@@ -3554,6 +4095,9 @@
                 "AutoDestroyWhenIdle": true,
                 "WarmupTime": 0,
                 "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "PreviewRange": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
@@ -3584,7 +4128,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "58ed937d-0899-4033-90ce-f0c1c16864f8",
+              "Id": "010bc396-d82c-4cee-b56f-fda3abf94fe4",
               "Kind": "ProceduralTexture",
               "Name": "Glow texture",
               "X": 0,
@@ -3601,7 +4145,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "50cef4e0-db06-4e31-8150-aae16b2d470f",
+              "Id": "d4e165ec-dc01-495f-abd5-57f9c928a797",
               "Kind": "ProceduralMaterial",
               "Name": "Glow material",
               "X": 400,
@@ -3618,7 +4162,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "6e79d765-bb8d-437f-9e4b-7291c1387010",
+              "Id": "c9eecaf6-985b-4caf-ac32-4756c43ae1b1",
               "Kind": "DirectDraw",
               "Name": "Web",
               "X": 0,
@@ -3629,7 +4173,7 @@
               "ChildGraph": {
                 "Nodes": [
                   {
-                    "Id": "3b81fdb8-95e8-42dc-aeb1-4a3f2994ecc7",
+                    "Id": "b0dca3dd-f9d7-4050-8c57-ae7fbd142446",
                     "Kind": "CpuParticleRibbonRenderer",
                     "Name": "Direct Ribbon Renderer",
                     "X": 0,
@@ -3640,7 +4184,7 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "730f4b6f-c6a9-4bf2-88cd-682bf4932165",
+                          "Id": "e6cdddba-ac1a-4232-891d-d48d5a3e83a7",
                           "Kind": "RenderView",
                           "Name": "Render View",
                           "X": 80,
@@ -3657,7 +4201,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "d4248393-e0f5-482a-8f25-75b947129ed4",
+                          "Id": "b13ccc52-6070-41e0-a34f-4a31b295705d",
                           "Kind": "MatrixAxes",
                           "Name": "Matrix Axes",
                           "X": 420,
@@ -3674,7 +4218,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "03b0ff16-a829-4e77-9837-a3060d14cf07",
+                          "Id": "acdcf40f-e99a-492f-8aab-6d831f89f538",
                           "Kind": "RenderParticle",
                           "Name": "Render Particle",
                           "X": 80,
@@ -3691,7 +4235,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "8ccf003e-6763-4ebf-ac65-cb8c28b56b9b",
+                          "Id": "d7ffaf41-5176-4d3d-9cc1-58bdc2bf4c3d",
                           "Kind": "RenderOutput",
                           "Name": "Render Output",
                           "X": 860,
@@ -3716,26 +4260,26 @@
                       ],
                       "Connections": [
                         {
-                          "SourceNodeId": "03b0ff16-a829-4e77-9837-a3060d14cf07",
-                          "TargetNodeId": "8ccf003e-6763-4ebf-ac65-cb8c28b56b9b",
+                          "SourceNodeId": "acdcf40f-e99a-492f-8aab-6d831f89f538",
+                          "TargetNodeId": "d7ffaf41-5176-4d3d-9cc1-58bdc2bf4c3d",
                           "TargetPortId": "position",
                           "SourcePortId": "position"
                         },
                         {
-                          "SourceNodeId": "03b0ff16-a829-4e77-9837-a3060d14cf07",
-                          "TargetNodeId": "8ccf003e-6763-4ebf-ac65-cb8c28b56b9b",
+                          "SourceNodeId": "acdcf40f-e99a-492f-8aab-6d831f89f538",
+                          "TargetNodeId": "d7ffaf41-5176-4d3d-9cc1-58bdc2bf4c3d",
                           "TargetPortId": "size",
                           "SourcePortId": "size"
                         },
                         {
-                          "SourceNodeId": "03b0ff16-a829-4e77-9837-a3060d14cf07",
-                          "TargetNodeId": "8ccf003e-6763-4ebf-ac65-cb8c28b56b9b",
+                          "SourceNodeId": "acdcf40f-e99a-492f-8aab-6d831f89f538",
+                          "TargetNodeId": "d7ffaf41-5176-4d3d-9cc1-58bdc2bf4c3d",
                           "TargetPortId": "color",
                           "SourcePortId": "color"
                         },
                         {
-                          "SourceNodeId": "730f4b6f-c6a9-4bf2-88cd-682bf4932165",
-                          "TargetNodeId": "d4248393-e0f5-482a-8f25-75b947129ed4",
+                          "SourceNodeId": "e6cdddba-ac1a-4232-891d-d48d5a3e83a7",
+                          "TargetNodeId": "b13ccc52-6070-41e0-a34f-4a31b295705d",
                           "TargetPortId": "matrix",
                           "SourcePortId": "matrix"
                         }
@@ -3744,6 +4288,9 @@
                       "AutoDestroyWhenIdle": true,
                       "WarmupTime": 0,
                       "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "PreviewRange": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
@@ -3755,11 +4302,6 @@
                         "Id": "topology",
                         "Type": "string",
                         "Value": "Web"
-                      },
-                      {
-                        "Id": "assetPath",
-                        "Type": "string",
-                        "Value": "/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"
                       },
                       {
                         "Id": "width",
@@ -3782,13 +4324,40 @@
                     "GroupOverrides": null,
                     "SignalKeys": null,
                     "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "3f33ddc8-472d-4fa1-a34b-564809838ddd",
+                    "Kind": "CpuParticleInputMaterial",
+                    "Name": "Particle Input Material",
+                    "X": -240,
+                    "Y": 0,
+                    "PortType": "Material",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": null,
+                    "Parameters": null,
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
                   }
                 ],
-                "Connections": [],
+                "Connections": [
+                  {
+                    "SourceNodeId": "3f33ddc8-472d-4fa1-a34b-564809838ddd",
+                    "TargetNodeId": "b0dca3dd-f9d7-4050-8c57-ae7fbd142446",
+                    "TargetPortId": "material",
+                    "SourcePortId": "value"
+                  }
+                ],
                 "ExposedItems": null,
                 "AutoDestroyWhenIdle": true,
                 "WarmupTime": 0,
                 "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "PreviewRange": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
@@ -3803,7 +4372,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "0ddeb06a-b176-45a6-aa37-1eba77bc0dc6",
+              "Id": "aaa3225f-1aec-4535-9ce3-29fcc0ce7fff",
               "Kind": "CpuParticle",
               "Name": "Dust",
               "X": 800,
@@ -3814,7 +4383,162 @@
               "ChildGraph": {
                 "Nodes": [
                   {
-                    "Id": "eb772e48-0a17-4782-8384-fda871e7a050",
+                    "Id": "cf724287-92b8-bdb9-4a59-9a21edd148ca",
+                    "Kind": "ParticleEmission",
+                    "Name": "Emission",
+                    "X": 40,
+                    "Y": 20,
+                    "PortType": "Float",
+                    "PortCategory": "Parameter",
+                    "Curve": null,
+                    "ChildGraph": {
+                      "Nodes": [
+                        {
+                          "Id": "b6240cd0-d6fb-07c3-4117-4a1e3b234cb7",
+                          "Kind": "EmissionStart",
+                          "Name": "Emission Start",
+                          "X": 40,
+                          "Y": 320,
+                          "PortType": "Signal",
+                          "PortCategory": "Signal",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "39493bf3-9de4-4577-1376-eb64392ad244",
+                          "Kind": "EmissionBurst",
+                          "Name": "Initial Burst",
+                          "X": 520,
+                          "Y": 300,
+                          "PortType": "Float",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "value",
+                              "Type": "float",
+                              "Value": 600
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "32c9f3aa-0e7c-4277-4e4b-e9d8cba079df",
+                          "Kind": "EmitterRate",
+                          "Name": "Emitter Rate",
+                          "X": 520,
+                          "Y": 40,
+                          "PortType": "Float",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [
+                            {
+                              "Id": "rate",
+                              "Type": "float",
+                              "Value": 0
+                            }
+                          ],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "25164799-51c4-dbad-abb1-2fdfa80681ab",
+                          "Kind": "Add",
+                          "Name": "Add",
+                          "X": 1100,
+                          "Y": 100,
+                          "PortType": "Float",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        },
+                        {
+                          "Id": "ba381185-0d0a-826b-3cad-f7f9ae7c32c8",
+                          "Kind": "GroupOutputFloat",
+                          "Name": "Spawn requests",
+                          "X": 1600,
+                          "Y": 100,
+                          "PortType": "Float",
+                          "PortCategory": "Parameter",
+                          "Curve": null,
+                          "ChildGraph": null,
+                          "Parameters": [],
+                          "GroupAsset": null,
+                          "IsPolymorphic": false,
+                          "GroupOverrides": null,
+                          "SignalKeys": null,
+                          "KindDomain": "Cpu"
+                        }
+                      ],
+                      "Connections": [
+                        {
+                          "SourceNodeId": "b6240cd0-d6fb-07c3-4117-4a1e3b234cb7",
+                          "TargetNodeId": "39493bf3-9de4-4577-1376-eb64392ad244",
+                          "TargetPortId": "signal",
+                          "SourcePortId": "then"
+                        },
+                        {
+                          "SourceNodeId": "32c9f3aa-0e7c-4277-4e4b-e9d8cba079df",
+                          "TargetNodeId": "25164799-51c4-dbad-abb1-2fdfa80681ab",
+                          "TargetPortId": "a",
+                          "SourcePortId": "value"
+                        },
+                        {
+                          "SourceNodeId": "39493bf3-9de4-4577-1376-eb64392ad244",
+                          "TargetNodeId": "25164799-51c4-dbad-abb1-2fdfa80681ab",
+                          "TargetPortId": "b",
+                          "SourcePortId": "value"
+                        },
+                        {
+                          "SourceNodeId": "25164799-51c4-dbad-abb1-2fdfa80681ab",
+                          "TargetNodeId": "ba381185-0d0a-826b-3cad-f7f9ae7c32c8",
+                          "TargetPortId": null,
+                          "SourcePortId": null
+                        }
+                      ],
+                      "ExposedItems": null,
+                      "AutoDestroyWhenIdle": true,
+                      "WarmupTime": 0,
+                      "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "PreviewRange": null,
+                      "ResourceIdentities": null,
+                      "TargetEngines": null,
+                      "SortGroups": null,
+                      "RenderView": null,
+                      "AssetId": null
+                    },
+                    "Parameters": [],
+                    "GroupAsset": null,
+                    "IsPolymorphic": false,
+                    "GroupOverrides": null,
+                    "SignalKeys": null,
+                    "KindDomain": "Cpu"
+                  },
+                  {
+                    "Id": "81f0503f-a640-4aa0-97a0-d77a4d537a42",
                     "Kind": "CpuParticleSpawn",
                     "Name": "Spawn",
                     "X": 0,
@@ -3825,7 +4549,7 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "8f778b2b-5056-4814-a2ff-3cc73ecf56a1",
+                          "Id": "3ed5666f-dd9c-4f0e-855a-7db2161256a5",
                           "Kind": "CpuParticleStageEvent",
                           "Name": "Spawn",
                           "X": 0,
@@ -3842,7 +4566,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                          "Id": "8f58cec8-6205-498a-9324-b32ea06e099f",
                           "Kind": "CpuParticleAttributesOutput",
                           "Name": "Spawn output",
                           "X": 1600,
@@ -3859,7 +4583,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "6ef9e1ed-6585-4826-9f22-b3af2d7ad3c6",
+                          "Id": "91052606-f8d9-4562-9d9f-7ef07b1e14fd",
                           "Kind": "CpuParticleEmitterSphere",
                           "Name": "Random direction",
                           "X": 0,
@@ -3882,7 +4606,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "33587803-789a-41fa-b858-d8b18a99f855",
+                          "Id": "a5d92cec-7ce3-4abc-9917-b8dc5fcec5fb",
                           "Kind": "NormalizeVector3",
                           "Name": "Unit direction",
                           "X": 400,
@@ -3899,7 +4623,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "2da1bfec-ea61-4406-a1bd-b5cdbc6a826d",
+                          "Id": "82e75fdf-4e79-45bb-9dbe-49c449580f80",
                           "Kind": "MultiplyVector3",
                           "Name": "On a 2 m sphere",
                           "X": 800,
@@ -3926,7 +4650,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "a849f6e3-8364-4855-abed-3cd0c4db8b06",
+                          "Id": "d8a9be74-fb53-47d1-98a4-009c0ff887f8",
                           "Kind": "AddVector3",
                           "Name": "Offset",
                           "X": 1200,
@@ -3953,7 +4677,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "2382a776-24bf-4f0f-9ea8-67358b7d9106",
+                          "Id": "0b3732a7-cd50-4af0-9c07-ef039e7a98c5",
                           "Kind": "Float",
                           "Name": "Lifetime",
                           "X": 0,
@@ -3976,7 +4700,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "2e9484cf-a8fc-47f7-a672-d4a8bec8f049",
+                          "Id": "df3d40f0-e1f0-4ff8-aae6-ef6fdf2461db",
                           "Kind": "FloatX2",
                           "Name": "Size",
                           "X": 0,
@@ -4002,7 +4726,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "2d752af7-6ca4-4019-8b75-7d0732635713",
+                          "Id": "d64915a1-4aef-4310-95f9-06e5f16f935a",
                           "Kind": "554aaa8a-74a0-4620-9e28-d1e7bd20ffda",
                           "Name": "Tint",
                           "X": 0,
@@ -4032,50 +4756,50 @@
                       ],
                       "Connections": [
                         {
-                          "SourceNodeId": "8f778b2b-5056-4814-a2ff-3cc73ecf56a1",
-                          "TargetNodeId": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                          "SourceNodeId": "3ed5666f-dd9c-4f0e-855a-7db2161256a5",
+                          "TargetNodeId": "8f58cec8-6205-498a-9324-b32ea06e099f",
                           "TargetPortId": "signal",
                           "SourcePortId": "then"
                         },
                         {
-                          "SourceNodeId": "6ef9e1ed-6585-4826-9f22-b3af2d7ad3c6",
-                          "TargetNodeId": "33587803-789a-41fa-b858-d8b18a99f855",
+                          "SourceNodeId": "91052606-f8d9-4562-9d9f-7ef07b1e14fd",
+                          "TargetNodeId": "a5d92cec-7ce3-4abc-9917-b8dc5fcec5fb",
                           "TargetPortId": "a",
                           "SourcePortId": "value"
                         },
                         {
-                          "SourceNodeId": "33587803-789a-41fa-b858-d8b18a99f855",
-                          "TargetNodeId": "2da1bfec-ea61-4406-a1bd-b5cdbc6a826d",
+                          "SourceNodeId": "a5d92cec-7ce3-4abc-9917-b8dc5fcec5fb",
+                          "TargetNodeId": "82e75fdf-4e79-45bb-9dbe-49c449580f80",
                           "TargetPortId": "a",
                           "SourcePortId": "value"
                         },
                         {
-                          "SourceNodeId": "2da1bfec-ea61-4406-a1bd-b5cdbc6a826d",
-                          "TargetNodeId": "a849f6e3-8364-4855-abed-3cd0c4db8b06",
+                          "SourceNodeId": "82e75fdf-4e79-45bb-9dbe-49c449580f80",
+                          "TargetNodeId": "d8a9be74-fb53-47d1-98a4-009c0ff887f8",
                           "TargetPortId": "a",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "a849f6e3-8364-4855-abed-3cd0c4db8b06",
-                          "TargetNodeId": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                          "SourceNodeId": "d8a9be74-fb53-47d1-98a4-009c0ff887f8",
+                          "TargetNodeId": "8f58cec8-6205-498a-9324-b32ea06e099f",
                           "TargetPortId": "position",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "2382a776-24bf-4f0f-9ea8-67358b7d9106",
-                          "TargetNodeId": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                          "SourceNodeId": "0b3732a7-cd50-4af0-9c07-ef039e7a98c5",
+                          "TargetNodeId": "8f58cec8-6205-498a-9324-b32ea06e099f",
                           "TargetPortId": "life",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "2e9484cf-a8fc-47f7-a672-d4a8bec8f049",
-                          "TargetNodeId": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                          "SourceNodeId": "df3d40f0-e1f0-4ff8-aae6-ef6fdf2461db",
+                          "TargetNodeId": "8f58cec8-6205-498a-9324-b32ea06e099f",
                           "TargetPortId": "size",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "2d752af7-6ca4-4019-8b75-7d0732635713",
-                          "TargetNodeId": "ea06bcfb-50dd-4d88-a493-70c787db8892",
+                          "SourceNodeId": "d64915a1-4aef-4310-95f9-06e5f16f935a",
+                          "TargetNodeId": "8f58cec8-6205-498a-9324-b32ea06e099f",
                           "TargetPortId": "color",
                           "SourcePortId": null
                         }
@@ -4084,6 +4808,9 @@
                       "AutoDestroyWhenIdle": true,
                       "WarmupTime": 0,
                       "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "PreviewRange": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
@@ -4098,7 +4825,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "a5ce99dc-6f69-461f-9976-f4cf3ec6f584",
+                    "Id": "3ea465b8-afb6-4fdf-871b-4e1b687628d9",
                     "Kind": "CpuParticleUpdate",
                     "Name": "Update",
                     "X": 0,
@@ -4109,7 +4836,7 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "b844bee2-37f1-4b91-91f7-0f41d7dbe939",
+                          "Id": "9e5d36cf-1fab-4a00-b01d-e0e383754afe",
                           "Kind": "CpuParticleStageEvent",
                           "Name": "Update",
                           "X": 0,
@@ -4126,7 +4853,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "dff5a48d-192d-4607-bb8f-83b1555002fa",
+                          "Id": "e7889067-e36a-4fbb-a6fa-0cff0e46eec0",
                           "Kind": "CpuParticleAttributesInput",
                           "Name": "Particle attributes",
                           "X": 0,
@@ -4143,7 +4870,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "6211d6d0-b904-4cf4-83fd-dd4c6c81e9a4",
+                          "Id": "2b41ba5e-8733-4fba-b033-9a46ca3df88c",
                           "Kind": "CpuParticleWorldField",
                           "Name": "Pull",
                           "X": 0,
@@ -4166,7 +4893,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "fa33999a-3efe-40a2-9447-fe0d66d9b130",
+                          "Id": "9b4e0848-81db-4c8f-a78e-ca84c539e902",
                           "Kind": "ScalarToVector3",
                           "Name": "Step",
                           "X": 400,
@@ -4183,7 +4910,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "09136cef-1653-41f6-81be-0e7e6b52712d",
+                          "Id": "5b20e83f-8d9a-41ef-83a3-bbaffbb0e06a",
                           "Kind": "MultiplyVector3",
                           "Name": "Force \u00D7 step",
                           "X": 800,
@@ -4200,7 +4927,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "4c9fca39-6282-46a5-9a2b-3de81bf32f62",
+                          "Id": "50cabda8-2951-41f0-a1a6-b11ca50aa49e",
                           "Kind": "AddVector3",
                           "Name": "Velocity \u002B force",
                           "X": 1200,
@@ -4217,7 +4944,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "36829fba-c7fa-45cb-bfff-7f20ea88aaf1",
+                          "Id": "51eee616-5d18-47d5-a6a0-59e634f530b3",
                           "Kind": "MultiplyVector3",
                           "Name": "Drag",
                           "X": 1600,
@@ -4244,7 +4971,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
+                          "Id": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
                           "Kind": "CpuParticleIntegrateMotion",
                           "Name": "Move",
                           "X": 2000,
@@ -4271,7 +4998,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "d0cfcf76-a5eb-4b65-ae07-c66183409c52",
+                          "Id": "12031b8c-081c-49cd-8b8d-04937f5d82be",
                           "Kind": "CpuParticleAttributesOutput",
                           "Name": "Update output",
                           "X": 2400,
@@ -4290,74 +5017,74 @@
                       ],
                       "Connections": [
                         {
-                          "SourceNodeId": "dff5a48d-192d-4607-bb8f-83b1555002fa",
-                          "TargetNodeId": "fa33999a-3efe-40a2-9447-fe0d66d9b130",
+                          "SourceNodeId": "e7889067-e36a-4fbb-a6fa-0cff0e46eec0",
+                          "TargetNodeId": "9b4e0848-81db-4c8f-a78e-ca84c539e902",
                           "TargetPortId": "a",
                           "SourcePortId": "stepDelta"
                         },
                         {
-                          "SourceNodeId": "6211d6d0-b904-4cf4-83fd-dd4c6c81e9a4",
-                          "TargetNodeId": "09136cef-1653-41f6-81be-0e7e6b52712d",
+                          "SourceNodeId": "2b41ba5e-8733-4fba-b033-9a46ca3df88c",
+                          "TargetNodeId": "5b20e83f-8d9a-41ef-83a3-bbaffbb0e06a",
                           "TargetPortId": "a",
                           "SourcePortId": "force"
                         },
                         {
-                          "SourceNodeId": "fa33999a-3efe-40a2-9447-fe0d66d9b130",
-                          "TargetNodeId": "09136cef-1653-41f6-81be-0e7e6b52712d",
+                          "SourceNodeId": "9b4e0848-81db-4c8f-a78e-ca84c539e902",
+                          "TargetNodeId": "5b20e83f-8d9a-41ef-83a3-bbaffbb0e06a",
                           "TargetPortId": "b",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "dff5a48d-192d-4607-bb8f-83b1555002fa",
-                          "TargetNodeId": "4c9fca39-6282-46a5-9a2b-3de81bf32f62",
+                          "SourceNodeId": "e7889067-e36a-4fbb-a6fa-0cff0e46eec0",
+                          "TargetNodeId": "50cabda8-2951-41f0-a1a6-b11ca50aa49e",
                           "TargetPortId": "a",
                           "SourcePortId": "velocity"
                         },
                         {
-                          "SourceNodeId": "09136cef-1653-41f6-81be-0e7e6b52712d",
-                          "TargetNodeId": "4c9fca39-6282-46a5-9a2b-3de81bf32f62",
+                          "SourceNodeId": "5b20e83f-8d9a-41ef-83a3-bbaffbb0e06a",
+                          "TargetNodeId": "50cabda8-2951-41f0-a1a6-b11ca50aa49e",
                           "TargetPortId": "b",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "4c9fca39-6282-46a5-9a2b-3de81bf32f62",
-                          "TargetNodeId": "36829fba-c7fa-45cb-bfff-7f20ea88aaf1",
+                          "SourceNodeId": "50cabda8-2951-41f0-a1a6-b11ca50aa49e",
+                          "TargetNodeId": "51eee616-5d18-47d5-a6a0-59e634f530b3",
                           "TargetPortId": "a",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "dff5a48d-192d-4607-bb8f-83b1555002fa",
-                          "TargetNodeId": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
+                          "SourceNodeId": "e7889067-e36a-4fbb-a6fa-0cff0e46eec0",
+                          "TargetNodeId": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
                           "TargetPortId": "position",
                           "SourcePortId": "position"
                         },
                         {
-                          "SourceNodeId": "36829fba-c7fa-45cb-bfff-7f20ea88aaf1",
-                          "TargetNodeId": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
+                          "SourceNodeId": "51eee616-5d18-47d5-a6a0-59e634f530b3",
+                          "TargetNodeId": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
                           "TargetPortId": "velocity",
                           "SourcePortId": null
                         },
                         {
-                          "SourceNodeId": "dff5a48d-192d-4607-bb8f-83b1555002fa",
-                          "TargetNodeId": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
+                          "SourceNodeId": "e7889067-e36a-4fbb-a6fa-0cff0e46eec0",
+                          "TargetNodeId": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
                           "TargetPortId": "delta",
                           "SourcePortId": "stepDelta"
                         },
                         {
-                          "SourceNodeId": "b844bee2-37f1-4b91-91f7-0f41d7dbe939",
-                          "TargetNodeId": "d0cfcf76-a5eb-4b65-ae07-c66183409c52",
+                          "SourceNodeId": "9e5d36cf-1fab-4a00-b01d-e0e383754afe",
+                          "TargetNodeId": "12031b8c-081c-49cd-8b8d-04937f5d82be",
                           "TargetPortId": "signal",
                           "SourcePortId": "then"
                         },
                         {
-                          "SourceNodeId": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
-                          "TargetNodeId": "d0cfcf76-a5eb-4b65-ae07-c66183409c52",
+                          "SourceNodeId": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
+                          "TargetNodeId": "12031b8c-081c-49cd-8b8d-04937f5d82be",
                           "TargetPortId": "position",
                           "SourcePortId": "position"
                         },
                         {
-                          "SourceNodeId": "0f0db6e2-d73c-4c6b-8709-f583acbf95d7",
-                          "TargetNodeId": "d0cfcf76-a5eb-4b65-ae07-c66183409c52",
+                          "SourceNodeId": "23ab74ee-6e3a-48d5-b3db-43d3f1a271e7",
+                          "TargetNodeId": "12031b8c-081c-49cd-8b8d-04937f5d82be",
                           "TargetPortId": "velocity",
                           "SourcePortId": "velocity"
                         }
@@ -4366,6 +5093,9 @@
                       "AutoDestroyWhenIdle": true,
                       "WarmupTime": 0,
                       "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "PreviewRange": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
@@ -4380,7 +5110,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "1579d19b-cdbe-498e-8049-25886c7310f1",
+                    "Id": "e906b949-79d2-498f-ae95-f95e620d680b",
                     "Kind": "CpuParticleInputMaterial",
                     "Name": "Material",
                     "X": 0,
@@ -4397,7 +5127,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "38137195-24b8-454e-a6b8-9e34655bc6f2",
+                    "Id": "5637eb85-a224-4d66-b25d-6d8ed2b55ea0",
                     "Kind": "CpuParticleSpriteDraw",
                     "Name": "Glow",
                     "X": 400,
@@ -4408,7 +5138,7 @@
                     "ChildGraph": {
                       "Nodes": [
                         {
-                          "Id": "b0edd884-9771-49ed-b497-bd0a32791669",
+                          "Id": "e3c67647-6b9a-4f62-b99d-b99b4676c8e1",
                           "Kind": "RenderFacing",
                           "Name": "Facing",
                           "X": 80,
@@ -4425,7 +5155,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
+                          "Id": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
                           "Kind": "RenderRollAxes",
                           "Name": "Roll Axes",
                           "X": 480,
@@ -4442,7 +5172,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "ffdacdaa-01d0-4c95-8c18-9a8ea652d7d4",
+                          "Id": "8a12121a-5c9b-4474-a118-4e58b7ac9725",
                           "Kind": "RenderParticle",
                           "Name": "Render Particle",
                           "X": 80,
@@ -4459,7 +5189,7 @@
                           "KindDomain": "Cpu"
                         },
                         {
-                          "Id": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                          "Id": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                           "Kind": "RenderOutput",
                           "Name": "Render Output",
                           "X": 860,
@@ -4484,50 +5214,50 @@
                       ],
                       "Connections": [
                         {
-                          "SourceNodeId": "ffdacdaa-01d0-4c95-8c18-9a8ea652d7d4",
-                          "TargetNodeId": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                          "SourceNodeId": "8a12121a-5c9b-4474-a118-4e58b7ac9725",
+                          "TargetNodeId": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                           "TargetPortId": "position",
                           "SourcePortId": "position"
                         },
                         {
-                          "SourceNodeId": "ffdacdaa-01d0-4c95-8c18-9a8ea652d7d4",
-                          "TargetNodeId": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                          "SourceNodeId": "8a12121a-5c9b-4474-a118-4e58b7ac9725",
+                          "TargetNodeId": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                           "TargetPortId": "size",
                           "SourcePortId": "size"
                         },
                         {
-                          "SourceNodeId": "ffdacdaa-01d0-4c95-8c18-9a8ea652d7d4",
-                          "TargetNodeId": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                          "SourceNodeId": "8a12121a-5c9b-4474-a118-4e58b7ac9725",
+                          "TargetNodeId": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                           "TargetPortId": "color",
                           "SourcePortId": "color"
                         },
                         {
-                          "SourceNodeId": "b0edd884-9771-49ed-b497-bd0a32791669",
-                          "TargetNodeId": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
+                          "SourceNodeId": "e3c67647-6b9a-4f62-b99d-b99b4676c8e1",
+                          "TargetNodeId": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
                           "TargetPortId": "right",
                           "SourcePortId": "right"
                         },
                         {
-                          "SourceNodeId": "b0edd884-9771-49ed-b497-bd0a32791669",
-                          "TargetNodeId": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
+                          "SourceNodeId": "e3c67647-6b9a-4f62-b99d-b99b4676c8e1",
+                          "TargetNodeId": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
                           "TargetPortId": "up",
                           "SourcePortId": "up"
                         },
                         {
-                          "SourceNodeId": "ffdacdaa-01d0-4c95-8c18-9a8ea652d7d4",
-                          "TargetNodeId": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
+                          "SourceNodeId": "8a12121a-5c9b-4474-a118-4e58b7ac9725",
+                          "TargetNodeId": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
                           "TargetPortId": "angle",
                           "SourcePortId": "rotation"
                         },
                         {
-                          "SourceNodeId": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
-                          "TargetNodeId": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                          "SourceNodeId": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
+                          "TargetNodeId": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                           "TargetPortId": "right",
                           "SourcePortId": "right"
                         },
                         {
-                          "SourceNodeId": "9c51de7f-37a3-4d15-913c-8d60eccb63f0",
-                          "TargetNodeId": "9bf0613f-9ac3-4008-b268-4f63160a035d",
+                          "SourceNodeId": "3152f332-13c5-4ff6-9da4-cdd9042ff1fc",
+                          "TargetNodeId": "0bc5a8c9-2f3e-4e31-a586-5d46e2f94f1c",
                           "TargetPortId": "up",
                           "SourcePortId": "up"
                         }
@@ -4536,6 +5266,9 @@
                       "AutoDestroyWhenIdle": true,
                       "WarmupTime": 0,
                       "WarmupFps": 60,
+                      "FixedStepRate": 0,
+                      "FixedStepMaxSteps": 4,
+                      "PreviewRange": null,
                       "ResourceIdentities": null,
                       "TargetEngines": null,
                       "SortGroups": null,
@@ -4568,8 +5301,8 @@
                 ],
                 "Connections": [
                   {
-                    "SourceNodeId": "1579d19b-cdbe-498e-8049-25886c7310f1",
-                    "TargetNodeId": "38137195-24b8-454e-a6b8-9e34655bc6f2",
+                    "SourceNodeId": "e906b949-79d2-498f-ae95-f95e620d680b",
+                    "TargetNodeId": "5637eb85-a224-4d66-b25d-6d8ed2b55ea0",
                     "TargetPortId": "material",
                     "SourcePortId": "value"
                   }
@@ -4578,6 +5311,9 @@
                 "AutoDestroyWhenIdle": true,
                 "WarmupTime": 0,
                 "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "PreviewRange": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
@@ -4608,7 +5344,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "d4472b10-c109-459e-bd3a-6da22a4385e5",
+              "Id": "11b1dfd0-b1e1-4609-8fc9-1e6edac90df9",
               "Kind": "ProceduralTexture",
               "Name": "Glow texture",
               "X": 0,
@@ -4625,7 +5361,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "7e59f25d-9e91-4a87-b6a5-7290c8c0189b",
+              "Id": "a3daa588-c04d-4a04-afe2-4330c14b9215",
               "Kind": "ProceduralMaterial",
               "Name": "Glow material",
               "X": 400,
@@ -4642,7 +5378,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "b9caf809-7ef9-4ad3-82f8-7491370c56bd",
+              "Id": "c2dd510c-4d2e-441c-841a-d7138019677b",
               "Kind": "Comment",
               "Name": "Sample guide",
               "X": 1260,
@@ -4675,7 +5411,24 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "73e10fcc-25e1-4c78-af29-59a614ccf5b5",
+              "Id": "2af2b133-d50f-8fe7-c04b-5f4374acee2d",
+              "Kind": "OwnerMatrix",
+              "Name": "Owner Matrix",
+              "X": -320,
+              "Y": -160,
+              "PortType": "Matrix",
+              "PortCategory": "Parameter",
+              "Curve": null,
+              "ChildGraph": null,
+              "Parameters": null,
+              "GroupAsset": null,
+              "IsPolymorphic": false,
+              "GroupOverrides": null,
+              "SignalKeys": null,
+              "KindDomain": "Cpu"
+            },
+            {
+              "Id": "8345bd60-52f5-4092-a388-15c977d9fbb1",
               "Kind": "AttributeLayer",
               "Name": "Attribute Graph",
               "X": 0,
@@ -4686,7 +5439,7 @@
               "ChildGraph": {
                 "Nodes": [
                   {
-                    "Id": "a47dbbe0-eadb-4603-891f-18dfcd26a442",
+                    "Id": "041a7cc9-a76f-446e-a61f-6db612c3e26b",
                     "Kind": "ProceduralModel",
                     "Name": "Shell sphere",
                     "X": 0,
@@ -4709,7 +5462,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "6e1c7c88-a841-4435-ace3-6e8447c4723a",
+                    "Id": "141916fa-7089-44f9-b2c4-375a6ded466b",
                     "Kind": "PointSetOutput",
                     "Name": "Point Set",
                     "X": 400,
@@ -4732,7 +5485,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "2b616c36-e274-410d-bb1d-dd14535ac1bf",
+                    "Id": "ed614461-d6f7-4ce1-afe2-413b7d03c664",
                     "Kind": "PointSetTopology",
                     "Name": "Web as points",
                     "X": 0,
@@ -4755,7 +5508,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "93670aff-3b5f-47cd-b1ec-56523bf974ed",
+                    "Id": "3ad171fa-a21f-43df-a7d1-ba710bcef7af",
                     "Kind": "PointSetOutput",
                     "Name": "Point Set (lines)",
                     "X": 400,
@@ -4780,14 +5533,14 @@
                 ],
                 "Connections": [
                   {
-                    "SourceNodeId": "a47dbbe0-eadb-4603-891f-18dfcd26a442",
-                    "TargetNodeId": "6e1c7c88-a841-4435-ace3-6e8447c4723a",
+                    "SourceNodeId": "041a7cc9-a76f-446e-a61f-6db612c3e26b",
+                    "TargetNodeId": "141916fa-7089-44f9-b2c4-375a6ded466b",
                     "TargetPortId": "model",
                     "SourcePortId": "value"
                   },
                   {
-                    "SourceNodeId": "2b616c36-e274-410d-bb1d-dd14535ac1bf",
-                    "TargetNodeId": "93670aff-3b5f-47cd-b1ec-56523bf974ed",
+                    "SourceNodeId": "ed614461-d6f7-4ce1-afe2-413b7d03c664",
+                    "TargetNodeId": "3ad171fa-a21f-43df-a7d1-ba710bcef7af",
                     "TargetPortId": "model",
                     "SourcePortId": "points"
                   }
@@ -4796,6 +5549,9 @@
                 "AutoDestroyWhenIdle": true,
                 "WarmupTime": 0,
                 "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "PreviewRange": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
@@ -4810,7 +5566,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "0f4a8cfe-fa40-43b0-910c-d0d29b41cea8",
+              "Id": "60f837a3-1a0e-4634-a287-d083d373df24",
               "Kind": "TopologyLayer",
               "Name": "World Topology",
               "X": 0,
@@ -4821,7 +5577,7 @@
               "ChildGraph": {
                 "Nodes": [
                   {
-                    "Id": "030bd224-5f18-407d-bea5-dcf7a7f7fe55",
+                    "Id": "258fe611-1bee-446a-9651-9d8fcccfac6d",
                     "Kind": "TopologySource",
                     "Name": "Shell",
                     "X": 0,
@@ -4844,7 +5600,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "a30b5e78-3486-4190-a115-859a0a9401e1",
+                    "Id": "d2430a02-4ad6-4c5d-83e1-39bfe8bb7ecc",
                     "Kind": "TopologySpatial",
                     "Name": "Nearest neighbours",
                     "X": 400,
@@ -4872,7 +5628,7 @@
                     "KindDomain": "Cpu"
                   },
                   {
-                    "Id": "7ca3fe69-86ce-4657-a31e-25c2aeb5f241",
+                    "Id": "8dc3ee96-9c11-42b9-ba9a-908134f539a3",
                     "Kind": "TopologyOutput",
                     "Name": "Web",
                     "X": 800,
@@ -4897,14 +5653,14 @@
                 ],
                 "Connections": [
                   {
-                    "SourceNodeId": "030bd224-5f18-407d-bea5-dcf7a7f7fe55",
-                    "TargetNodeId": "a30b5e78-3486-4190-a115-859a0a9401e1",
+                    "SourceNodeId": "258fe611-1bee-446a-9651-9d8fcccfac6d",
+                    "TargetNodeId": "d2430a02-4ad6-4c5d-83e1-39bfe8bb7ecc",
                     "TargetPortId": "points",
                     "SourcePortId": null
                   },
                   {
-                    "SourceNodeId": "a30b5e78-3486-4190-a115-859a0a9401e1",
-                    "TargetNodeId": "7ca3fe69-86ce-4657-a31e-25c2aeb5f241",
+                    "SourceNodeId": "d2430a02-4ad6-4c5d-83e1-39bfe8bb7ecc",
+                    "TargetNodeId": "8dc3ee96-9c11-42b9-ba9a-908134f539a3",
                     "TargetPortId": "points",
                     "SourcePortId": null
                   }
@@ -4913,6 +5669,9 @@
                 "AutoDestroyWhenIdle": true,
                 "WarmupTime": 0,
                 "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "PreviewRange": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
@@ -4927,7 +5686,7 @@
               "KindDomain": "Cpu"
             },
             {
-              "Id": "9d1879e0-a62d-492e-ada6-d26a05e2eba3",
+              "Id": "85f6c5ba-e8c8-4b1c-a877-7d755f7d964a",
               "Kind": "FieldLayer",
               "Name": "World Field",
               "X": 0,
@@ -4938,7 +5697,7 @@
               "ChildGraph": {
                 "Nodes": [
                   {
-                    "Id": "a3fc5416-8c0b-43ac-9f15-025dd92a7360",
+                    "Id": "d6fdf9da-0d79-4cd9-a291-5265a03f8881",
                     "Kind": "WorldFieldDerived",
                     "Name": "Pull",
                     "X": 0,
@@ -4986,6 +5745,9 @@
                 "AutoDestroyWhenIdle": true,
                 "WarmupTime": 0,
                 "WarmupFps": 60,
+                "FixedStepRate": 0,
+                "FixedStepMaxSteps": 4,
+                "PreviewRange": null,
                 "ResourceIdentities": null,
                 "TargetEngines": null,
                 "SortGroups": null,
@@ -4998,65 +5760,48 @@
               "GroupOverrides": null,
               "SignalKeys": null,
               "KindDomain": "Cpu"
-            },
-            {
-              "Id": "2af2b133-d50f-8fe7-c04b-5f4374acee2d",
-              "Kind": "OwnerMatrix",
-              "Name": "Owner Matrix",
-              "X": -320,
-              "Y": -160,
-              "PortType": "Matrix",
-              "PortCategory": "Parameter",
-              "Curve": null,
-              "ChildGraph": null,
-              "Parameters": null,
-              "GroupAsset": null,
-              "IsPolymorphic": false,
-              "GroupOverrides": null,
-              "SignalKeys": null,
-              "KindDomain": "Cpu"
             }
           ],
           "Connections": [
             {
-              "SourceNodeId": "58ed937d-0899-4033-90ce-f0c1c16864f8",
-              "TargetNodeId": "50cef4e0-db06-4e31-8150-aae16b2d470f",
+              "SourceNodeId": "010bc396-d82c-4cee-b56f-fda3abf94fe4",
+              "TargetNodeId": "d4e165ec-dc01-495f-abd5-57f9c928a797",
               "TargetPortId": "texture0",
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "50cef4e0-db06-4e31-8150-aae16b2d470f",
-              "TargetNodeId": "305be41c-a9b8-42ec-b1db-6fb9826941c6",
-              "TargetPortId": "cpu:6ff2ab73-476d-4ee0-b4e2-2563e4964bf9",
+              "SourceNodeId": "d4e165ec-dc01-495f-abd5-57f9c928a797",
+              "TargetNodeId": "e9d3ed0e-124e-4fa5-8131-2f75df44f622",
+              "TargetPortId": "cpu:3f233e7c-1f1e-434f-97eb-0a46f3693386",
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "d4472b10-c109-459e-bd3a-6da22a4385e5",
-              "TargetNodeId": "7e59f25d-9e91-4a87-b6a5-7290c8c0189b",
+              "SourceNodeId": "11b1dfd0-b1e1-4609-8fc9-1e6edac90df9",
+              "TargetNodeId": "a3daa588-c04d-4a04-afe2-4330c14b9215",
               "TargetPortId": "texture0",
               "SourcePortId": "value"
             },
             {
-              "SourceNodeId": "7e59f25d-9e91-4a87-b6a5-7290c8c0189b",
-              "TargetNodeId": "0ddeb06a-b176-45a6-aa37-1eba77bc0dc6",
-              "TargetPortId": "cpu:1579d19b-cdbe-498e-8049-25886c7310f1",
+              "SourceNodeId": "a3daa588-c04d-4a04-afe2-4330c14b9215",
+              "TargetNodeId": "aaa3225f-1aec-4535-9ce3-29fcc0ce7fff",
+              "TargetPortId": "cpu:e906b949-79d2-498f-ae95-f95e620d680b",
               "SourcePortId": "value"
             },
             {
               "SourceNodeId": "2af2b133-d50f-8fe7-c04b-5f4374acee2d",
-              "TargetNodeId": "305be41c-a9b8-42ec-b1db-6fb9826941c6",
+              "TargetNodeId": "e9d3ed0e-124e-4fa5-8131-2f75df44f622",
               "TargetPortId": "emitterMatrix",
               "SourcePortId": "value"
             },
             {
               "SourceNodeId": "2af2b133-d50f-8fe7-c04b-5f4374acee2d",
-              "TargetNodeId": "6e79d765-bb8d-437f-9e4b-7291c1387010",
+              "TargetNodeId": "c9eecaf6-985b-4caf-ac32-4756c43ae1b1",
               "TargetPortId": "drawMatrix",
               "SourcePortId": "value"
             },
             {
               "SourceNodeId": "2af2b133-d50f-8fe7-c04b-5f4374acee2d",
-              "TargetNodeId": "0ddeb06a-b176-45a6-aa37-1eba77bc0dc6",
+              "TargetNodeId": "aaa3225f-1aec-4535-9ce3-29fcc0ce7fff",
               "TargetPortId": "emitterMatrix",
               "SourcePortId": "value"
             }
@@ -5065,6 +5810,9 @@
           "AutoDestroyWhenIdle": true,
           "WarmupTime": 0,
           "WarmupFps": 60,
+          "FixedStepRate": 0,
+          "FixedStepMaxSteps": 4,
+          "PreviewRange": null,
           "ResourceIdentities": null,
           "TargetEngines": null,
           "SortGroups": null,
@@ -5080,6 +5828,18 @@
   "TargetEngines": null,
   "SortGroups": null,
   "RenderView": null,
-  "AssetId": null,
-  "Dependencies": null
+  "AssetId": "a1614a99-d955-4d53-95a1-5a1031c23c06",
+  "Dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [
+      {
+        "Id": "29000000-0000-4000-8000-000000000009",
+        "Revision": 1
+      }
+    ],
+    "EngineAssets": []
+  }
 }

@@ -515,44 +515,11 @@ public partial class CpuParticleFlowView : UserControl
                 graph.SetParameter(node, RenderTargets.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(slot));
                 graph.AppendToDrawOrder(node); // #130: the end of the slot's Draw Stack section
             }
-            // A Ribbon takes its points (and in a Direct Draw nothing else) from pins, not Material inputs.
-            if (!RibbonRendererSchema.Is(drawDef.Kind)) WireRendererInputs(graph, node);
+            // #181: every card, Ribbon included, takes its Material (and Model) through the container's pins.
+            graph.WireRendererInputs(node);
             graph.SelectNode(node);
         });
     }
 
-    private static void WireRendererInputs(GraphWorkspaceViewModel graph, GraphNodeViewModel draw)
-    {
-        if (draw.Definition.InputPorts is not { } ports) return;
-        var offsetY = 0.0;
-        foreach (var port in ports)
-        {
-            var inputTypeName = port.PortType switch
-            {
-                "Material" or "ProceduralMaterial" => "CpuParticleInputMaterial",
-                "Model" => "CpuParticleInputModel",
-                _ => null
-            };
-            if (inputTypeName is null) continue;
-            var inputDef = GraphNodeDefinition.All.Single(d => d.TypeName == inputTypeName);
-            var inputNode = graph.CreateNode(inputDef.Kind, draw.X - 240, draw.Y + offsetY);
-            graph.TryConnectNodes(inputNode, draw, out _, targetPortId: port.Id, sourcePortId: "value");
-            offsetY += 80;
-        }
-    }
-
-    private static void RemoveRenderer(GraphWorkspaceViewModel graph, GraphNodeViewModel draw)
-    {
-        if (!graph.Nodes.Contains(draw)) return;
-        var inputsToRemove = graph.Connections
-            .Where(c => c.Target == draw)
-            .Select(c => c.Source)
-            .Distinct()
-            .Where(src => CpuParticleSchema.IsInput(src.Definition.Kind) &&
-                graph.Connections.All(c => c.Source != src || c.Target == draw))
-            .ToArray();
-        graph.DeleteNode(draw);
-        foreach (var input in inputsToRemove)
-            if (graph.Nodes.Contains(input)) graph.DeleteNode(input);
-    }
+    private static void RemoveRenderer(GraphWorkspaceViewModel graph, GraphNodeViewModel draw) => graph.DeleteRendererCard(draw);
 }

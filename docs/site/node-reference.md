@@ -2656,13 +2656,11 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 
 `CpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross and UV controls. Its Render Graph places each point; its look comes from its material.
 
-- **Inputs:** Points `points`: `RibbonPoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
+- **Inputs:** Points `points`: `RibbonPoints`, Material `material`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
 - **Usable in:** particle level
 - **Settings and defaults:**
   - Topology `topology` (`string`): `""`
-  - Texture `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
   - Width multiplier `width` (`float`): `1`
   - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
   - Camera facing `cameraFacing` (`bool`): `true`
@@ -2741,13 +2739,11 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 
 `GpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross and UV controls. Its Render Graph places each point; its look comes from its material.
 
-- **Inputs:** Points `points`: `RibbonPoints`, Procedural Material `proceduralMaterial`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
+- **Inputs:** Points `points`: `RibbonPoints`, Material `material`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
 - **Outputs:** Implicit definition port: `RenderInstance`
 - **Usable in:** particle level
 - **Settings and defaults:**
   - Topology `topology` (`string`): `""`
-  - Texture `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
   - Width multiplier `width` (`float`): `1`
   - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
   - Camera facing `cameraFacing` (`bool`): `true`
@@ -3680,7 +3676,7 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 
 `GpuParticle` — Author GPU particle work for a supported backend; consult the engine compatibility guide.
 
-- **Inputs:** Emitter Position (default) `emitterPosition`: `FloatX3`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Material `proceduralMaterial`: `Material`, Discontinuity: Happened `discontinuityHappened`: `Float`, Discontinuity: Kind `discontinuityKind`: `Float`, Discontinuity: Distance `discontinuityDistance`: `Float`, Discontinuity: Offset `discontinuityOffset`: `FloatX3`, Discontinuity: Delta Matrix `discontinuityDelta`: `Matrix`
+- **Inputs:** Emitter Position (default) `emitterPosition`: `FloatX3`, Emitter Matrix `emitterMatrix`: `Matrix`, Draw Matrix `drawMatrix`: `Matrix`, Discontinuity: Happened `discontinuityHappened`: `Float`, Discontinuity: Kind `discontinuityKind`: `Float`, Discontinuity: Distance `discontinuityDistance`: `Float`, Discontinuity: Offset `discontinuityOffset`: `FloatX3`, Discontinuity: Delta Matrix `discontinuityDelta`: `Matrix`
 - **Outputs:** None
 - **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
@@ -3694,11 +3690,10 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 
 `GpuParticleMetaballRenderer` — Surfaces live GPU particles as a smooth fused 3D metaball mesh on the GPU (no readback) via Marching Cubes. Its Render Graph sets position, radius, weight and color, and particle colors blend onto the surface as vertex colors.
 
-- **Inputs:** None
+- **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
 - **Settings and defaults:**
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
   - Max Grid Resolution `maxGridResolution` (`int`): `48`
@@ -3706,21 +3701,18 @@ This reference covers 386 built-in authoring definitions. Some typed variants ar
 <span id="node-gpuparticlemodelrenderer"></span>
 #### GPU Model Renderer
 
-`GpuParticleModelRenderer` — Draws an engine model at each live GPU particle with engine instancing (no readback). Pick the model and its materials in the Inspector. Its Render Graph, evaluated on the GPU, sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity LiberaGpuModelCustomData(): a Unity shader draws GPU models through LiberaGpuModel.hlsl, or use Libera/GPU Model Unlit).
+`GpuParticleModelRenderer` — Draws an engine model at each live GPU particle with engine instancing (no readback). Wire an Engine Model to its Model pin and, optionally, an Engine Material to its Material pin on the GPU Particle. Its Render Graph, evaluated on the GPU, sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity LiberaGpuModelCustomData(): a Unity shader draws GPU models through LiberaGpuModel.hlsl, or use Libera/GPU Model Unlit).
 
-- **Inputs:** None
+- **Inputs:** Model `model`: `Model`, Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
-- **Settings and defaults:**
-  - Model `assetPath` (`string`): `""`
-  - Material schema `materialSchema` (`string`): `"{\"version\":1,\"materials\":[],\"parameters\":[]}"`
 
 <span id="node-gpuparticlespriterenderer"></span>
 #### GPU Sprite Renderer
 
 `GpuParticleSpriteRenderer` — Draws a quad at every live particle of the GPU Particle's sprite flow step, with the material wired to the GPU Particle (an Engine Material or a Procedural Material; without one, a built-in soft dot). Its Render Graph places each quad in each view; the default graph faces the camera. Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion.
 
-- **Inputs:** None
+- **Inputs:** Material `material`: `Material`
 - **Outputs:** None
 - **Usable in:** particle level
 - **Settings and defaults:**

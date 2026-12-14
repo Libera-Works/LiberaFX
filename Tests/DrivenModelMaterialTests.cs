@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Assets;
+using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Tests;
 
@@ -41,7 +42,7 @@ public static class DrivenModelMaterialTests
                 new(time.Id, fraction.Id, "a"),
                 new(fraction.Id, compose.Id, "r", "value"),
                 new(compose.Id, material.Id, colorInput, "value"),
-                new(material.Id, gpu.Id, "proceduralMaterial", "value")]
+                new(material.Id, gpu.Id, GpuRenderGraph.RendererPin(gpu).Pin, "value")]
         };
     }
 
