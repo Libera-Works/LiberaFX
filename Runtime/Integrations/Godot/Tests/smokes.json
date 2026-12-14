@@ -22,6 +22,20 @@
       "driver": ["--godot-breakpoint", "{godot}", "{project}"],
       "$comment": "Driven by the editor test binary: it writes res://breakpoint.lfxp, starts Godot headless with LIBERAFX_GODOT_TEST_DEBUG_INVITATION and resumes the paused smoke over the live execution-debug service."
     },
+    "units_smoke": {
+      "files": [
+        {"from": "units/units.lfxp", "to": "units.lfxp"},
+        {"from": "units/units.txt", "to": "units.txt"}
+      ],
+      "repoFiles": [],
+      "renderers": ["forward_plus"],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
+      "$comment": "#162 units (docs/design/units.md): units.lfxp on a moving owner with scale 2; Field readings, drawn positions and camera-distance sprite sizes in metres."
+    },
     "cpu_render_submission_smoke": {
       "files": [
         {

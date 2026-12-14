@@ -165,8 +165,11 @@ graph or assuming hidden behavior.
 **Units** (#162): effects are metres, X right, Y up, Z forward in every engine;
 the runtime converts to Unreal cm/Z-up, Unity and Godot at the border. Sprite
 size = Render Graph size × Draw Scale; the Draw Matrix and owner scale move and
-turn sprites but never resize them (models do scale). Effects sharing a World
-Field world must use one coordinate basis.
+turn sprites but never resize them (models do scale). Render Graphs are
+evaluated in effect world in metres in every engine (camera-distance fades,
+decal and metaball sizes are metres). Actor scale is a scale, never a unit
+conversion: do not tell users to scale an Unreal actor by 100. Effects sharing
+a World Field world must use one coordinate basis.
 
 An unconnected **Emitter Matrix** or **Draw Matrix** is the identity, which is
 the world origin, also inside Spawnable Groups. No engine applies the owning

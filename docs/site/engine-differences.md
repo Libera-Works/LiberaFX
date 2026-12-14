@@ -202,6 +202,15 @@ so the same `.lfxp` looks the same size everywhere:
   Draw Scale. The Draw Matrix (and the owner's scale) moves and turns the
   sprites but does not resize them, in every engine. Models and their meshes
   scale with the Draw Matrix.
+* **Actor scale is a scale, not a unit conversion:** an owner scaled ×2 puts
+  particles placed by the Draw Matrix twice as far apart and makes models
+  twice as big, the same in every engine. Never set an Unreal actor's scale to
+  100 (or 0.01) to "convert" units: the runtime already does, and the effect
+  would come out 100 times bigger (or smaller).
+* **Render Graphs see metres:** a Render Graph is evaluated in the effect's
+  world in metres in every engine, so a camera-distance fade, a velocity
+  stretch or a decal size reads the same numbers whatever the owner's scale
+  and the engine's units. Decal and metaball sizes are metres.
 * **Fixed lengths in metres:** bounds padding (not scaled by the owner), one
   Draw Stack position (1 mm toward the camera) and ribbon widths become the
   engine's units the same way.

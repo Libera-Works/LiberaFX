@@ -110,7 +110,7 @@ public static class BoundsTests
     }
 
     // Sets bounds parameters on every renderer of a graph (nested graphs included).
-    private static GraphSnapshot WithBounds(GraphSnapshot graph, params (string Id, string Type, object Value)[] values)
+    internal static GraphSnapshot WithBounds(GraphSnapshot graph, params (string Id, string Type, object Value)[] values)
     {
         GraphSnapshot Visit(GraphSnapshot g) => g with
         {

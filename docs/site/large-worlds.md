@@ -70,6 +70,11 @@ metres, Y up; the runtime converts at the border, so the same effect is the
 same size in every engine. See [Engine differences](engine-differences.md#units)
 for what is converted and the sprite size rule.
 
+The owner's scale is a scale, not a unit conversion: an actor scaled ×2 makes
+the effect twice as big in every engine. Distances the effect measures (Field
+reach, camera-distance fades, LOD distances, teleport and camera-cut
+thresholds) stay in metres, whatever the engine's units.
+
 All effects that share a world use **one coordinate basis**: World Fields,
 queries and physics events are exchanged in it. Give every effect in a world
 the same axes and units per metre. If two differ, the engine warns once and the

@@ -32,6 +32,14 @@
       "timeoutSeconds": 900,
       "$comment": "Draw order (#130) and bounds (#133): bounds parsing and arithmetic, then the draw-order fixtures in the built-in pipeline and URP when installed (LIBERAFX_DRAW_ORDER_REQUIRE_URP=1 makes a missing URP fail)."
     },
+    "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITS_FIXTURES": "{fixtures}/units"
+      },
+      "draws": true,
+      "timeoutSeconds": 600,
+      "$comment": "#162 units (docs/design/units.md): units.lfxp on a moving owner with scale 2 at 1 and 100 units per metre; Field readings, sprite positions and camera-distance sizes in metres."
+    },
     "LiberaFx.Unity.Editor.LiberaRenderViewVerification.Run": {
       "env": {
         "LIBERAFX_DRAW_ORDER_FIXTURES": "{fixtures}/draw-order",

@@ -627,6 +627,11 @@
         "Runtime/tests/SolarSystemMatrixTests.cpp",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaBillboardTests.cpp",
         "Runtime/Integrations/Unity/Editor/Tests/LiberaFxBillboardVerification.cs",
+        "Tests/WorldFieldTests.Units.cs",
+        "Runtime/Integrations/Godot/Tests/units_smoke.gd",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaUnitsVerification.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaUnitsTests.cpp",
+        "docs/design/units.md",
         "Assets/Nodes/Matrix*.json",
         "Assets/Nodes/Transform*.json",
         "Assets/Nodes/DecomposeTransform.json",
@@ -638,9 +643,10 @@
       "dependsOn": ["builtin-nodes", "runtime-host"],
       "tests": {
         "dotnet": ["--matrix-nodes", "--solar-system", "--billboard-groups"],
-        "ctest": ["liberafx_coordinate_time_tests"],
-        "unreal": ["Libera.Runtime.Matrix.WorldBillboards"],
-        "unity": ["LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run", "LiberaFx.Unity.Editor.LiberaFxBillboardVerification.RunPoses"]
+        "ctest": ["liberafx_coordinate_time_tests", "liberafx_units_basis_parity_tests"],
+        "unreal": ["Libera.Runtime.Matrix.WorldBillboards", "Libera.Runtime.Units"],
+        "godot": ["units_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaFxBillboardVerification.Run", "LiberaFx.Unity.Editor.LiberaFxBillboardVerification.RunPoses", "LiberaFx.Unity.Editor.LiberaUnitsVerification.Run"]
       },
       "smoke": {
         "dotnet": ["--matrix-nodes"],
@@ -4079,6 +4085,7 @@
     {"kind": "dotnet", "name": "--topology-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--unity-gpu-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--world-field-fixtures", "reason": "fixture writer"},
+    {"kind": "dotnet", "name": "--units-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--emitter-delta-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--regenerate-samples", "reason": "fixture writer (sample output)"},
     {"kind": "dotnet", "name": "--past-assets-update", "reason": "rewrites Tests/PastAssets expectations (intentional changes only)"},

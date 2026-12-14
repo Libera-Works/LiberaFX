@@ -1082,6 +1082,12 @@ internal static class Program
             LiberaFx.Tests.DrawOrderTests.WriteFixtures(drawOrderDirectory);
             return;
         }
+        if (args is ["--units-fixtures", var unitsDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.WorldFieldTests.WriteUnitsFixture(unitsDirectory);
+            return;
+        }
         if (args is ["--bounds-fixtures", var boundsDirectory])
         {
             InitializeIsolatedUi();
