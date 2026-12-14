@@ -576,6 +576,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   Color pins. GPU: declare `SourceColor` (Float4) next to `TargetColor`; the
   `arriveColor(@SourceColor, @TargetColor, @Age, time, ease)` op gives the
   colour. Attraction alone needs no goal: use a World Field Attractor.
+  Moving Home (#197): Update may write Particle Stage Output's Home (GPU:
+  `@Home += ...` in the Update kernel); Spring reads the new value next frame.
+  Move Home only by the flow (e.g. the same Curl Noise drift the particle
+  follows), not by Fields, and Spring toward it: scattered particles rejoin
+  the path they would have followed (samples `CpuDriftHome`, `GpuDriftHome`).
 - Ropes, chains and cloth (CPU particles): put a **Constraint Solver**
   (`CpuParticleConstraintSolver`) at the end of the Update chain (wire the last
   node's Then, usually Particle Stage Output, into its `signal`/Solve pin; one
@@ -881,7 +886,8 @@ own Flow and workspace, not as CPU Spawn/Update graphs.
 - Goals on GPU (see `gpu_describe` → `goal`): declare custom attributes with
   `attribute-add` (`Target` Float3, `TargetColor` Float4, `Home` Float3) and
   write Target/TargetColor in the Spawn kernel; a declared `Home` records the
-  Spawn position by itself. Ops `Spring` (acceleration: multiply by deltaTime
+  Spawn position by itself (the Update kernel may move it: `@Home += ...`).
+  Ops `Spring` (acceleration: multiply by deltaTime
   and add to Velocity with other forces), `Arrive` (position) and
   `ArriveProgress` (eased 0..1). Their unconnected inputs are constants, so
   wire Position, Velocity, Age and the attribute reads explicitly in a plan.

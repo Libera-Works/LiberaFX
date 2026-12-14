@@ -41,6 +41,18 @@ Spring は強いバネや低いフレームレートでも安定します。ほ�
 
 Spring に World Field の力を足すと、キャラクターが粒を散らしたり集めたりし、離れると元の場所に戻ります。[Actor Field](fields.md#actor-field-characters-that-push-effects) と `FieldActorSwarm` サンプルを参照してください。
 
+<a id="moving-home"></a>
+
+## Home を流れと一緒に動かす
+
+Home は生まれた場所に留めておく必要はありません。更新で **Particle Stage Output → Home** をほかの属性と同じように書けます。次のフレームの Spring、Arrive、**Particle Stage Input → Home** は新しい値を読みます。生成で Home を書いていなければ、最初の Home は今までどおり生成時の位置です。
+
+乱されても流れを保ちたいときに使います。更新で、何も押されていないときの粒と同じ動き（たとえば **Curl Noise** の漂い：**Particle Stage Input → Home** ＋ 漂い × Step Delta → **Particle Stage Output → Home**）で Home を動かし、Home へ向かう **Spring** を粒の力に加えます。Home はその漂いだけで動かし、Field などの力は加えません。World Field や [Actor Field](fields.md#actor-field-characters-that-push-effects) が群れを散らしても、各粒は生まれた場所ではなく、本来流れていたはずの軌道へ戻ります。押されなかった粒は Home の上にいるので、同じシードなら押された粒も押されなかった粒も同じ軌道にそろいます。
+
+GPU パーティクルでは Update カーネルで `@Home` を書きます。たとえば `spring(@Position, @Velocity, @Home, 6, 1)` と並べて `@Home += curlnoise(@Home, 7u, 2i, 0.5) * 0.6 * dt;` と書きます。
+
+サンプル：`CpuDriftHome` と `GpuDriftHome`（カールノイズで漂い続ける群れ。2 秒で World Field の Blast が散らし、群れは流れに戻ります）。
+
 ## 時間どおりに到着させる
 
 ![Particle Goals の挙動カーブ：Spring の減衰比（0.3 揺れ／1.0 滑らか／2.2 ゆっくり）と Arrive の到達イージング](../images/diagrams/particle-goals-curves.png)

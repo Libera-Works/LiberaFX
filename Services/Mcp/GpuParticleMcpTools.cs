@@ -36,7 +36,7 @@ public sealed class GpuParticleMcpTools
         {
             summary = "Particle Goal (#99): per-particle targets with Spring and Arrive. Declare custom attributes with attribute-add: " +
                 $"{GpuGoalLowering.TargetAttribute} (Float3) and {GpuGoalLowering.TargetColorAttribute} (Float4) are written by your Spawn kernel from any value; " +
-                $"a declared {GpuGoalLowering.HomeAttribute} (Float3) records the Spawn position automatically unless Spawn writes it, and (#102) a declared " +
+                $"a declared {GpuGoalLowering.HomeAttribute} (Float3) records the Spawn position automatically unless Spawn writes it (Update may move it, e.g. @Home += curlnoise(@Home, 7u, 2i, 0.5) * 0.6 * dt; for a Home that drifts with the flow, #197), and (#102) a declared " +
                 $"{GpuGoalLowering.SourceColorAttribute} (Float4) records the colour Spawn leaves (its Color write, else white) unless Spawn writes it.",
             spring = "spring(position, velocity, target, stiffness, dampingRatio) -> Float3 acceleration (implicit damped spring; ratio 1 = critical). " +
                 "Add acceleration * deltaTime to Velocity with other forces (World Field, Local Field), then integrate Position.",

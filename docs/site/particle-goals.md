@@ -39,6 +39,18 @@ Spring stays stable at high stiffness and low frame rates. When it is the only f
 
 Add a World Field force to the Spring to let a character scatter or gather particles that settle back home when it leaves: see [Actor Field](fields.md#actor-field-characters-that-push-effects) and the `FieldActorSwarm` sample.
 
+<a id="moving-home"></a>
+
+## Move Home with the flow
+
+Home does not have to stay where the particle was born. Update may write **Particle Stage Output → Home** like any other attribute; the next frame's Spring, Arrive and **Particle Stage Input → Home** read the new value. Spawn still records the Spawn position as the first Home unless it writes Home itself.
+
+Use it to keep a flow after a disturbance. In Update, move Home with the same motion the particle follows when nothing pushes it (for example a **Curl Noise** drift: **Particle Stage Input → Home** + drift × Step Delta → **Particle Stage Output → Home**), and add a **Spring** toward Home to the particle's forces. Move Home only by that drift, never by Fields or other forces. When a World Field or an [Actor Field](fields.md#actor-field-characters-that-push-effects) scatters the swarm, each particle settles back onto the path it would have followed, not back to where it was born. A particle nothing pushed stays on its Home, so pushed and calm particles with the same seed end on the same track.
+
+On GPU particles, write `@Home` in the Update kernel, for example `@Home += curlnoise(@Home, 7u, 2i, 0.5) * 0.6 * dt;` next to `spring(@Position, @Velocity, @Home, 6, 1)`.
+
+Samples: `CpuDriftHome` and `GpuDriftHome` (a swarm drifting for ever on curl noise; a World Field Blast scatters it at 2 s and it rejoins the flow).
+
 ## Arrive on time
 
 ![Particle Goals curves: Spring damping ratios (0.3 wobble, 1.0 smooth, 2.2 slow) and Arrive easing to Target at Arrival Time](images/diagrams/particle-goals-curves.png)
