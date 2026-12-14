@@ -23,7 +23,8 @@ func run() -> void:
 		quit(1)
 		return
 	# The shader SDK's generated Godot source (gpu-particle): the header only declares it, the .cpp holds the
-	# GLSL in one raw string, split into adjacent raw string chunks (MSVC limits one literal's length).
+	# GLSL in one raw string, split into adjacent raw string chunks (MSVC limits one literal's length). Only the
+	# first constant is read: the file also holds other kernels (ClearEvents), each with its own #version.
 	var header_text := FileAccess.get_file_as_string("res://LiberaGpuParticle.cpp")
 	var source_text := ""
 	var begin := header_text.find("R\"LFX(")
@@ -32,6 +33,9 @@ func run() -> void:
 		if end < 0:
 			break
 		source_text += header_text.substr(begin + 6, end - begin - 6)
+		# The first constant (the Simulate kernel) ends at its ';'; later constants are other kernels.
+		if header_text.substr(end + 5).strip_edges().begins_with(";"):
+			break
 		begin = header_text.find("R\"LFX(", end + 5)
 	if source_text.is_empty():
 		fail("Unexpected generated shader header format")
@@ -157,7 +161,7 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		mappings.encode_float((22 + row) * 16 + row * 4, 1.0)
 	var registers := maxi(1, packet.decode_u32(16)) * cases.size() * 16
 	# gpu-particle bindings: 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 VolumeFields,
-	# 5 WorldFieldData, 6 Trace, 7 FieldMappings, 8..11 FlowMap0..3 (sampler + texture).
+	# 5 WorldFieldData, 6 Events (#175), 7 Trace, 8 FieldMappings, 9..12 FlowMap0..3 (sampler + texture).
 	var buffers: Array[RID] = [
 		device.storage_buffer_create(data.size(), data),
 		device.storage_buffer_create(16, zero.slice(0, 16)),
@@ -165,6 +169,7 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		device.storage_buffer_create(packet.size(), packet),
 		device.storage_buffer_create(32, zero.slice(0, 32)),
 		device.storage_buffer_create(32, zero.slice(0, 32)),
+		device.storage_buffer_create(80, zero.slice(0, 80)),
 		device.storage_buffer_create(32, zero.slice(0, 32)),
 		device.storage_buffer_create(mappings.size(), mappings)]
 	var format := RDTextureFormat.new()
@@ -184,7 +189,7 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 	for slot in 4:
 		var uniform := RDUniform.new()
 		uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-		uniform.binding = 8 + slot
+		uniform.binding = buffers.size() + slot
 		uniform.add_id(sampler)
 		uniform.add_id(texture)
 		uniforms.append(uniform)
