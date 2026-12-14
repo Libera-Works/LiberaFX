@@ -66,7 +66,8 @@ void placeSortedDraws(std::vector<Emitter>& emitters, godot::Node3D* root, const
         if (resources.visualId != 0)
         {
             placeNode(resources.visualId, anchor, emitter.sort, emitter.bounds, owner);
-            if (emitter.model) prioritizeModel(emitter);
+            // #181: a Procedural Model draws with its own override material.
+            if (emitter.model && emitter.proceduralModel.empty()) prioritizeModel(emitter);
             else draw_order::prioritize(resources.material, emitter.sort); // the emitter's own sprite / metaball material
         }
         for (auto index = std::size_t{}; index < resources.topologies.size() && index < emitter.topologyDraws.size(); ++index)

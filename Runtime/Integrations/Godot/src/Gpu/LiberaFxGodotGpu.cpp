@@ -116,6 +116,8 @@ auto PackageGpuRenderer::create(const SpawnablePackage& package, const Textures&
                     return fail(error, "The GPU sprite renderer's procedural material disagrees with its binding");
                 continue;
             }
+            // #181: a Procedural Model's mesh exists once its scope does (bindProceduralMaterials).
+            if (!config.proceduralModel.empty()) continue;
             if (!resolveModel || resolveModel(config.modelSource, config.modelMesh, config.modelInputs) != Result::Ok || config.modelMesh.is_null())
                 return fail(error, "The GPU model renderer's model or materials are unbound", Result::InvalidArgument);
         }
@@ -484,7 +486,8 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             {
                 return fail(error, "Could not prepare the GPU model's driven material inputs", materials);
             }
-            resourceOwner.multiMesh->set_mesh(emitter.modelInputMesh.is_valid() ? emitter.modelInputMesh : emitter.modelMesh);
+            if (emitter.proceduralModel.empty())
+                resourceOwner.multiMesh->set_mesh(emitter.modelInputMesh.is_valid() ? emitter.modelInputMesh : emitter.modelMesh);
             auto zero = godot::PackedFloat32Array{};
             zero.resize(static_cast<int64_t>(emitter.capacity) * 16);
             zero.fill(0.0f);
@@ -494,6 +497,16 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             auto* node = memnew(godot::MultiMeshInstance3D);
             node->set_as_top_level(true); // host world under the basis: never the owner's transform
             node->set_multimesh(resourceOwner.multiMesh);
+            if (!emitter.proceduralModel.empty())
+            {
+                // #181: the scope's Procedural Model (its mesh set by bindProceduralMaterials), coloured by its
+                // Procedural Material or white, times the Render Graph colour (INSTANCE_CUSTOM).
+                auto material = godot::Ref<godot::ShaderMaterial>{};
+                material.instantiate();
+                material->set_shader(sprites::proceduralModelShader(false, true));
+                resourceOwner.material = material;
+                node->set_material_override(material);
+            }
             if (auto* server = godot::RenderingServer::get_singleton())
                 server->instance_set_ignore_culling(node->get_instance(), true);
             resourceOwner.visualId = node->get_instance_id();
@@ -749,6 +762,23 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
     }
     for (auto& emitter : impl_->emitters)
     {
+        // #181: a GPU Model Renderer's Procedural Model: this scope's mesh, its pivot moved to the instance origin.
+        if (emitter.model && !emitter.proceduralModel.empty() && emitter.material.is_valid())
+        {
+            auto& resourceOwner = emitter.particleResources();
+            auto mesh = godot::Ref<godot::Mesh>{};
+            auto pivot = godot::Vector3{};
+            if (!procedural.resolveModelMesh(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
+                    emitter.instanceId, emitter.proceduralModel, mesh, pivot) || mesh.is_null())
+            {
+                godot::UtilityFunctions::push_error(godot::String("GPU Procedural Model is unavailable in this scope: ") + emitter.proceduralModel.c_str());
+                return Result::InvalidBinary;
+            }
+            if (resourceOwner.multiMesh.is_valid() && resourceOwner.multiMesh->get_mesh() != mesh)
+                resourceOwner.multiMesh->set_mesh(mesh);
+            emitter.material->set_shader_parameter("libera_pivot", pivot);
+            if (emitter.proceduralMaterial.empty()) continue;
+        }
         if (emitter.proceduralMaterial.empty() || emitter.material.is_null())
         {
             continue;
@@ -761,7 +791,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
                 emitter.instanceId, emitter.proceduralMaterial, blend, doubleSided))
         {
             const auto shader = emitter.metaball ? metaball_shaders::proceduralGpuShader(blend == 1, doubleSided)
-                : makeSpriteProceduralShader(blend == 1);
+                : emitter.model ? sprites::proceduralModelShader(blend == 1, doubleSided) : makeSpriteProceduralShader(blend == 1);
             if (emitter.material->get_shader() != shader) emitter.material->set_shader(shader);
         }
         if (!procedural.bindMaterial(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),

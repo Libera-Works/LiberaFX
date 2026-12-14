@@ -100,6 +100,9 @@ struct EmitterConfig {
     // GPU constraint solver (#108, metadata.constraints); disabled = no solver passes.
     GpuConstraintConfig constraints;
     draw::Model modelSource;
+    // #181: a Procedural Model on the Model pin (its scope's mesh, bound by bindProceduralMaterials), drawn with
+    // proceduralMaterial or white.
+    std::string proceduralModel;
     godot::Ref<godot::Mesh> modelMesh;
     std::vector<GpuModelInput> modelInputs;
     MatrixRows matrixRows{};

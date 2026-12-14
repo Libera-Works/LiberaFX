@@ -198,7 +198,8 @@ auto proceduralModelShader(bool additive, bool doubleSided) -> godot::Ref<godot:
             (additive ? "blend_add, " : "blend_mix, ") + (doubleSided ? "cull_disabled;\n" : "cull_back;\n");
         shader = make(header + godot::String(procedural_shader::kLbMaterial) + R"(
 varying flat vec4 libera_color;
-void vertex() { libera_color = INSTANCE_CUSTOM; }
+uniform vec3 libera_pivot; // #181 GPU models: the Procedural Model's pivot (CPU models move it in their transforms)
+void vertex() { libera_color = INSTANCE_CUSTOM; VERTEX -= libera_pivot; }
 void fragment() {
     ParticleMaterialValues particle = ParticleMaterialValues(vec4(0), libera_color, vec4(0), vec4(0), vec4(0), vec4(0), 0.0,
         vec4(0), vec4(0), vec4(0), LiberaSceneView(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX));

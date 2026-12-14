@@ -57,7 +57,8 @@ enum {
     LIBERA_GPU_RENDERER_HAS_PROCEDURAL_TEXTURE = 1u << 3,
     LIBERA_GPU_RENDERER_HAS_MODEL = 1u << 4,
     LIBERA_GPU_RENDERER_MODEL_BILLBOARD = 1u << 5,
-    LIBERA_GPU_RENDERER_HAS_BOUNDS = 1u << 6
+    LIBERA_GPU_RENDERER_HAS_BOUNDS = 1u << 6,
+    LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MODEL = 1u << 7 /* #181: proceduralModel names the scope's Procedural Model */
 };
 enum {
     LIBERA_GPU_TOPOLOGY_INCLUDE_SELF = 1u << 0,
@@ -188,7 +189,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {
     uint32_t metaballMaxGridResolution;
     double metaballIsoLevel, metaballVoxelSize;
     uint32_t spriteAnimationVersion, spriteAnimationPartCount;
-    uint8_t proceduralMaterial[16], proceduralTexture[16];
+    uint8_t proceduralMaterial[16], proceduralTexture[16], proceduralModel[16];
     /* List lengths (LIBERA_DRAW_LIST_MATERIALS .. MODEL_INPUTS) */
     uint32_t materialCount, textureCount, inputCount, modelMaterialCount, modelTextureCount, modelInputCount;
     uint32_t sortMode; /* #168 0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first */

@@ -142,6 +142,9 @@ struct Renderer final {
     RenderProgram renderGraph;
     draw::Metaball metaball;          // Metaball
     std::optional<draw::Model> model; // Model: the model with its Material pin already applied by the compiler
+    // #181 Model: a Procedural Model of the scope on the Model pin (then model has no asset path, and the material is
+    // "builtin:procedural-material" with proceduralMaterial, or white).
+    std::optional<Id> proceduralModel;
     draw::Target target;              // Global Order resolved from the scope's Sort Groups
     std::optional<draw::Bounds> bounds; // absent: the engine's own bounds
     // The binding object as UTF-8 JSON, for engines that still read engine-material specifics themselves.

@@ -225,6 +225,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
     {
         if (!renderer.model) return fail(error, "Invalid GPU model renderer binding");
         out.modelSource = *renderer.model;
+        if (renderer.proceduralModel) out.proceduralModel = sprites::idText(*renderer.proceduralModel);
     }
     else
     {

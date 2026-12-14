@@ -79,7 +79,7 @@ namespace LiberaFx.Unity
         public uint metaballMaxGridResolution;
         public double metaballIsoLevel, metaballVoxelSize;
         public uint spriteAnimationVersion, spriteAnimationPartCount;
-        public fixed byte proceduralMaterial[16], proceduralTexture[16];
+        public fixed byte proceduralMaterial[16], proceduralTexture[16], proceduralModel[16];
         public uint materialCount, textureCount, inputCount, modelMaterialCount, modelTextureCount, modelInputCount;
         public uint sortMode, reserved; // #168 0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first
     }
@@ -268,7 +268,7 @@ namespace LiberaFx.Unity
         internal const uint ResourceGenerated = 1u << 0, ResourceFieldVolume = 1u << 3;
         internal const uint RendererFrameBlend = 1u << 0, RendererHasSpriteAnimation = 1u << 1,
             RendererHasProceduralMaterial = 1u << 2, RendererHasProceduralTexture = 1u << 3, RendererHasModel = 1u << 4,
-            RendererModelBillboard = 1u << 5, RendererHasBounds = 1u << 6;
+            RendererModelBillboard = 1u << 5, RendererHasBounds = 1u << 6, RendererHasProceduralModel = 1u << 7;
         internal const uint TopologyIncludeSelf = 1u << 0, TopologyCameraFacing = 1u << 1, TopologyCrossRibbon = 1u << 2,
             TopologyAdditive = 1u << 3, TopologyHasCustom = 1u << 4, TopologyCustomWrap = 1u << 5,
             TopologyHasRenderGraph = 1u << 6, TopologyHasDrawMatrix = 1u << 7, TopologyHasBounds = 1u << 8,

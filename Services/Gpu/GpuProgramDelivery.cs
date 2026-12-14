@@ -26,6 +26,9 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public object? Model { get; init; }
+    /// <summary>#181 "builtin:model": the scope's Procedural Model on the Model pin (Model then has no asset path).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ProceduralModel { get; init; }
     /// <summary>"builtin:metaball": GPU Marching Cubes metaball surface settings.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuMetaballSettings? Metaball { get; init; }
@@ -794,12 +797,24 @@ public static class GpuProgramDeliveryService
                 throw new InvalidDataException($"GPU render step '{f.Id}' of node '{nodeId:D}' must not reference a texture; connect a material instead (sprite-materials.md).");
             if (settings.Renderer == GpuSpriteRenderer.Model)
             {
-                // A model at each live particle: the Engine Model on its Model pin, placed by the Render Graph; an Engine
-                // Material on its Material pin replaces the model's own slots.
-                if (pin?.ProceduralModel is not null)
-                    throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': a Procedural Model is drawn by CPU and Direct Model Renderers only; connect an Engine Model.");
+                // A model at each live particle, placed by the Render Graph. #181: a Procedural Model on its Model pin draws
+                // with a Procedural Material (or white); an Engine Model with its own slots, or an Engine Material's.
+                if (pin?.ProceduralModel is { } proceduralModel)
+                {
+                    if (drawMaterials is not null)
+                        throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': a Procedural Model draws with a Procedural Material (or none); an Engine Material needs an Engine Model.");
+                    return new GpuRendererBinding(f.Id, "builtin:model", proceduralMaterial is not null ? SpriteMaterial.Procedural : settings.Material,
+                        settings.SizeScale, ProceduralMaterial: proceduralMaterial, RenderGraph: renderGraph)
+                    {
+                        Model = ParticleModelPayload.Procedural(renderer.Id),
+                        ProceduralModel = proceduralModel,
+                        Target = target,
+                        Bounds = bounds,
+                        SortMode = ParticleSort.Resolve(renderer)
+                    };
+                }
                 if (proceduralMaterial is not null)
-                    throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': connect an Engine Material to its Material pin (a Procedural Material draws on sprites, metaballs and CPU models).");
+                    throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': a Procedural Material colours a Procedural Model; an Engine Model takes an Engine Material.");
                 var engineModel = pin?.EngineModel ?? throw new InvalidDataException(
                     $"GPU Model Renderer '{renderer.Name}' needs an Engine Model on its Model pin.");
                 var scope = resources?.GetInstancePath(engineModel.Id, []) ?? [];
