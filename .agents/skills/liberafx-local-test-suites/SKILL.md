@@ -17,6 +17,8 @@ Use isolated projects under the test workspace **`G:\libera_agent_test_work_spac
 
 1. **Native runtime.** The release build that only produces `liberafx_native.dll` has tests off. For ctest targets, configure `Runtime/` once with `-DLIBERAFX_BUILD_TESTS=ON -DLIBERAFX_RUNTIME_FIXTURE_ROOT=<regen-fixtures.sh output>`; without the fixture root the fixture-bound tests skip (exit 77). Example target: `liberafx_live_package_tests <fixtures>/live`.
    - Native tests check with `LIBERAFX_CHECK(...)` from `Runtime/tests/TestCheck.h`, never `assert`: a Release build defines `NDEBUG`, which drops `assert` and every call written inside it.
+   - Run ctest in Debug as well as Release: MSVC Debug builds allocate an iterator-debug proxy for every new container, which breaks the zero-allocation and byte-bound checks when code builds or moves vectors per frame. Every `*_tests` executable links `Runtime/tests/TestNoErrorDialogs.cpp`, so a failing Debug test prints its check and exits 3 rather than waiting on an `abort()` dialog. A test that sits at 0 % CPU until the ctest timeout is a dialog: look for a test executable linked without it.
+   - A Debug `cmake --build --parallel` can rarely fail a test link with `LNK1235` (corrupt COFF symbol table) on `liberafx_runtime.lib` just after the lib is re-archived; nothing else writes that lib. Rebuild once; it links on the next pass.
 2. **.NET test binary.**
    - Build with `dotnet build Tests/CommentImageSmokeTests.csproj -c Release -o <bin>`.
    - Run with `<bin>/CommentImageSmokeTests.exe --<switch> [args]`. Each switch is one suite; list them with `grep -o '"--[a-z0-9-]*"' Tests/Program.cs`.
