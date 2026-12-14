@@ -2494,13 +2494,15 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 <span id="node-inputsignal"></span>
 #### Input Signal
 
-`InputSignal` — Define a signal input at the boundary of the effect root and host.
+`InputSignal` — An event the game fires. With a Value Type, each firing also brings its own value on the Value pin; see Game I/O, Signals with a value.
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** Effect Graph
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
+  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
+  - Preview Value `previewValue` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-outputproperty"></span>
 #### Output Property
@@ -2517,13 +2519,14 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 <span id="node-outputsignal"></span>
 #### Output Signal
 
-`OutputSignal` — Define a signal output at the boundary of the effect root and host.
+`OutputSignal` — An event sent to the game each time a Signal arrives. With a Value Type, the event carries its Value pin's value.
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
 - **Usable in:** Effect Graph
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
+  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
 
 <span id="node-ownerdiscontinuity"></span>
 #### Owner Discontinuity
@@ -2552,13 +2555,15 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 <span id="node-instanceinputsignal"></span>
 #### Instance Input Signal
 
-`InstanceInputSignal` — Define a signal input at the boundary of a spawned instance and host.
+`InstanceInputSignal` — An Input Signal for one spawned instance; with a Value Type each firing brings its own value.
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** Then `then`: `Signal`
 - **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
+  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
+  - Preview Value `previewValue` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-instanceoutputproperty"></span>
 #### Instance Output Property
@@ -2575,13 +2580,14 @@ This reference covers 388 built-in authoring definitions. Some typed variants ar
 <span id="node-instanceoutputsignal"></span>
 #### Instance Output Signal
 
-`InstanceOutputSignal` — Define a signal output at the boundary of a spawned instance and host.
+`InstanceOutputSignal` — An Output Signal of one spawned instance; with a Value Type the event carries its value.
 
 - **Inputs:** Signal `signal`: `Signal`
 - **Outputs:** None
 - **Usable in:** Spawnable Group
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
+  - Value Type `valueType` (`SignalValueType`): None (0) — Options: None / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / World Position
 
 <span id="family-11"></span>
 ### Host transforms

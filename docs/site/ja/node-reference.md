@@ -2494,13 +2494,15 @@ title: 標準ノード図鑑
 <span id="node-inputsignal"></span>
 #### 入力 Signal
 
-`InputSignal` — エフェクトのルートとホストの境界にSignalの入力を作ります。
+`InputSignal` — ゲームが送るイベント。値の型を選ぶと、発火ごとの値が Value ピンに出ます。ゲーム I/O の「値を持つシグナル」を参照してください。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** Then `then`: `Signal`
 - **使える場所:** Effect Graph
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
+  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
+  - プレビューの値 `previewValue` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-outputproperty"></span>
 #### 出力プロパティ
@@ -2517,13 +2519,14 @@ title: 標準ノード図鑑
 <span id="node-outputsignal"></span>
 #### 出力 Signal
 
-`OutputSignal` — エフェクトのルートとホストの境界にSignalの出力を作ります。
+`OutputSignal` — Signal が届くたびにゲームへ送るイベント。値の型を選ぶと、Value ピンの値がイベントに載ります。
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
 - **使える場所:** Effect Graph
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
+  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
 
 <span id="node-ownerdiscontinuity"></span>
 #### Owner Discontinuity（持ち主の不連続）
@@ -2552,13 +2555,15 @@ title: 標準ノード図鑑
 <span id="node-instanceinputsignal"></span>
 #### インスタンス入力Signal
 
-`InstanceInputSignal` — 生成済みインスタンスとホストの境界にSignalの入力を作ります。
+`InstanceInputSignal` — 生成された 1 つのインスタンス用の入力 Signal。値の型を選ぶと、発火ごとの値が出ます。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** Then `then`: `Signal`
 - **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
+  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
+  - プレビューの値 `previewValue` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-instanceoutputproperty"></span>
 #### インスタンス出力プロパティ
@@ -2575,13 +2580,14 @@ title: 標準ノード図鑑
 <span id="node-instanceoutputsignal"></span>
 #### インスタンス出力Signal
 
-`InstanceOutputSignal` — 生成済みインスタンスとホストの境界にSignalの出力を作ります。
+`InstanceOutputSignal` — 生成された 1 つのインスタンスの出力 Signal。値の型を選ぶと、イベントに値が載ります。
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
 - **使える場所:** Spawnable Group
 - **設定と既定値:**
   - 名前 `name` (`string`): `""`
+  - 値の型 `valueType` (`SignalValueType`): なし (0) — 選択肢: なし / Float / Vector2 / Vector3 / Vector4 / Color / Matrix / ワールド位置
 
 <span id="family-11"></span>
 ### ホストから受け取る変換

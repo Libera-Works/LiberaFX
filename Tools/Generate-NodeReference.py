@@ -77,6 +77,14 @@ OPERATIONS = {
 }
 
 NOTES = {
+    "InputSignal": ("An event the game fires. With a Value Type, each firing also brings its own value on the Value pin; see Game I/O, Signals with a value.",
+                    "ゲームが送るイベント。値の型を選ぶと、発火ごとの値が Value ピンに出ます。ゲーム I/O の「値を持つシグナル」を参照してください。"),
+    "OutputSignal": ("An event sent to the game each time a Signal arrives. With a Value Type, the event carries its Value pin's value.",
+                     "Signal が届くたびにゲームへ送るイベント。値の型を選ぶと、Value ピンの値がイベントに載ります。"),
+    "InstanceInputSignal": ("An Input Signal for one spawned instance; with a Value Type each firing brings its own value.",
+                            "生成された 1 つのインスタンス用の入力 Signal。値の型を選ぶと、発火ごとの値が出ます。"),
+    "InstanceOutputSignal": ("An Output Signal of one spawned instance; with a Value Type the event carries its value.",
+                             "生成された 1 つのインスタンスの出力 Signal。値の型を選ぶと、イベントに値が載ります。"),
     "Fluid2D": ("Simulate smoke, water or fire on a 2D grid. Double-click to open its Fluid Flow; see Fluid2D.",
                 "2D の格子で煙・水・炎を計算します。ダブルクリックで Fluid Flow を開きます。Fluid2D のページを参照してください。"),
     "Fluid3D": ("Simulate a smoke, fire or water volume on a 3D grid; see Fluid 3D.",

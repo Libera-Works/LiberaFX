@@ -208,6 +208,17 @@ is always the world origin (T(-O) inside). A far effect computes the same
 bits as one at zero; engines add O back when drawing. For a world-space point
 from/to the game use a Game I/O property of type **World Position** (valueType 7,
 Float3: absolute outside, relative to O inside); plain Vector3 is unchanged.
+
+Signals with a value (#196): Input Signal / Output Signal and Instance Input /
+Output Signal have **valueType** (0 None, 1 Float, 2 Vector2, 3 Vector3,
+4 Vector4, 5 Color, 6 Matrix, 7 World Position; note: not the property
+indices). A valued Input Signal gets a **value** output pin: each firing writes
+its value before Then runs, so wire Value into the Spawn Input of the Spawnable
+that Then spawns when every spawn needs its own value (two hits in one frame).
+A valued Output Signal gets a **value** input pin and its events carry it. Use
+a property when only the latest state matters. Preview keys use **previewValue**
+(Vector4). The game must fire with exactly the type's value count; at most 256
+valued firings per frame (limit game-signal-values-per-frame).
 Time is exact (ticks): Delay / timeline keys / Life Time of whole frames end on
 that frame after any play length; absolute effect time read as float coarsens
 (~8 ms a day in), so prefer age / phase time.

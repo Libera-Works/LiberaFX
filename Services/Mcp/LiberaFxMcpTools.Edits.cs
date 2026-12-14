@@ -50,7 +50,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_set_signal_keys", Destructive = false, OpenWorld = false)]
-    [Description("Replace the timeline keys on a compatible Signal entry node in one undoable edit. Preview keys are editor-only. Runtime keys are relative to the owning scope's start.")]
+    [Description("Replace the timeline keys on a compatible Signal entry node in one undoable edit. Preview keys are editor-only. Runtime keys are relative to the owning scope's start. An Input Signal with a Value Type fires its Preview Value (parameter previewValue) from Preview keys.")]
     public static Task<string> SetSignalKeys(ActiveGraphProvider activeGraph,
         [Description("GUID of a Signal, InputSignal, GroupInputSignal or SpawnInputSignal in the current graph.")] string nodeId,
         [Description("Complete replacement: each key has timeSeconds and mode (Preview or Runtime), plus optional id. Omit id to generate one. Pass [] to clear the keys.")] McpSignalKey[] keys) =>

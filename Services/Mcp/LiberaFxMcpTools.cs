@@ -137,7 +137,7 @@ public sealed partial class LiberaFxMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_compile", ReadOnly = true, OpenWorld = false)]
-    [Description("Compile the current graph to an LFXP effect package.")]
+    [Description("Compile the current graph to an LFXP effect package. gameIoPorts lists the named Game I/O ports; a signal with a Value Type (valueType on Input/Output Signal and Instance Input/Output Signal: Float, Vector2-4, Color, Matrix, World Position) is followed by its value port with the same name and isSignalValue true. The game fires such a signal with exactly that many values; each firing keeps its own value.")]
     public static async Task<string> CompileGraph(ActiveGraphProvider activeGraph)
     {
         var (snapshot, options) = await ChatMcpExecution.InvokeAsync(() => (activeGraph.Graph.CreateCurrentSnapshot(), DocumentOptions(activeGraph.Graph)));
