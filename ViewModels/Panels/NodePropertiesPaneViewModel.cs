@@ -172,7 +172,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     }
     public string InspectorNodeType => _node is { } node
         ? LocalizationService.Shared.GetNodeLabel(node.Definition.DisplayNameKey, node.Definition.Name) : string.Empty;
-    public bool CanManageGroup => IsGroup && !IsInspectingContainingSpawnable && !IsPinned;
+    public bool CanManageGroup => IsGroup && _node?.IsEffectNode != true && !IsInspectingContainingSpawnable && !IsPinned;
     public bool IsStandardGroup => CurrentAsset?.Origin == GroupAssetOrigin.Standard;
     public bool IsProjectLinkedGroup => IsLinkedGroup && !IsStandardGroup;
     public bool CanCloneGroup => CanManageGroup && IsStandardGroup && _graph.GroupAssets?.HasLibraryDirectory == true;
@@ -459,7 +459,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         if (e.PropertyName == nameof(GraphNodeViewModel.IsLocked)) RefreshNodeLockState();
         if (e.PropertyName is nameof(GraphNodeViewModel.ChildGraph) or nameof(GraphNodeViewModel.Parameters) or
             nameof(GraphNodeViewModel.IsLocked)) RaiseRenderGraphOrientationChanged();
-        if (e.PropertyName == nameof(GraphNodeViewModel.GroupAsset)) RefreshGroupState();
+        if (e.PropertyName is nameof(GraphNodeViewModel.GroupAsset) or nameof(GraphNodeViewModel.Parameters)) RefreshGroupState();
         if (e.PropertyName == nameof(GraphNodeViewModel.Name)) OnPropertyChanged(nameof(InspectorNodeName));
     }
 
@@ -660,6 +660,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         CloneGroupCommand.NotifyCanExecuteChanged();
         UnlinkGroupCommand.NotifyCanExecuteChanged();
         PublishCurvesCommand.NotifyCanExecuteChanged();
+        RefreshEffectState();
     }
 
     private void RunGroupAction(Action action)

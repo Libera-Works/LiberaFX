@@ -154,6 +154,12 @@ public sealed class NodeCatalogViewModel : Tool
                 var canCreate = graph.CanCreateNode(GraphNodeKind.GraphGroup, out var reason);
                 return new NodeCatalogEntryViewModel(asset, groups, canCreate, reason);
             }))
+            // #180: the effects next to this project (Add Node ▸ Effects) become Effect nodes.
+            .Concat(graph.EffectCatalogFiles().Select(path =>
+            {
+                var canCreate = graph.CanCreateNode(GraphNodeKind.SpawnableGroup, out var reason);
+                return new NodeCatalogEntryViewModel(path, canCreate, reason);
+            }))
             .Concat(graph.NamedNodePresets().Select(preset =>
             {
                 var canCreate = graph.CanCreateNode(preset.NodeKind, out var reason);
@@ -316,6 +322,25 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
         Preset = preset;
         DragIdentifier = PresetPrefix + preset.Identifier;
     }
+
+    /// <summary>#180: an effect file (.lfxproj) placed as an Effect node; its drag payload is the full path.</summary>
+    public NodeCatalogEntryViewModel(string effectPath, bool canCreate = true, string? unavailableReason = null)
+    {
+        var text = LocalizationService.Shared;
+        CanCreate = canCreate;
+        ToolTipText = canCreate || string.IsNullOrWhiteSpace(unavailableReason) ? effectPath : unavailableReason;
+        Name = Path.GetFileNameWithoutExtension(effectPath);
+        OriginalName = Name;
+        KindName = GraphNodeKind.SpawnableGroup.Value;
+        Namespace = "Effect";
+        QualifiedName = "Effect." + Name;
+        Group = text.Get("Effect.CatalogGroup");
+        SearchTerms = $"{Name} effect lfxproj {text.GetNodeSearchTerms("Effect.CatalogGroup", "Effects")}";
+        EffectPath = effectPath;
+        DragIdentifier = effectPath;
+    }
+
+    public string? EffectPath { get; }
 
     public NodeCatalogEntryViewModel(GroupAsset asset, GroupAssetCatalog? catalog = null,
         bool canCreate = true, string? unavailableReason = null)

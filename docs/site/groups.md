@@ -1,15 +1,17 @@
 ---
-title: Graph Groups and Spawnable Groups
+title: Graph Groups, Spawnable Groups and Effect nodes
 ---
 
 [Home](index.md) · [Graph fundamentals](authoring.md) · [Signals and lifecycle](signals-and-lifecycle.md)
 
-# Graph Groups and Spawnable Groups
+# Graph Groups, Spawnable Groups and Effect nodes
 
 A group is a node that holds a graph of its own. LIBERA FX has two kinds, and they do different jobs:
 
 * A **Graph Group** tidies and reuses graph logic. Its contents run as part of the graph that holds it.
 * A **Spawnable Group** is a template. Every **Spawn** creates a new running copy, an *instance*, with its own clock, lifetime and particles. Several instances can run at once.
+
+An **Effect node** is a Spawnable Group whose contents come from another effect file: a finished effect played inside this one ([Effect nodes](#effect-nodes)).
 
 This page shows how to build both, how values and Signals cross their boundary, and how to share Graph Groups between projects. The bundled `Fireworks.lfxproj` and [Afterimage Gate](afterimage-gate.md) samples use Spawnable Groups.
 
@@ -25,16 +27,16 @@ This page shows how to build both, how values and Signals cross their boundary, 
 
 ![Comparison of Graph Group (inline reusable logic) vs Spawnable Group (independent instances)](images/diagrams/groups-comparison.png)
 
-| | Graph Group | Spawnable Group |
-| --- | --- | --- |
-| Runs | Inline, as part of its parent | Once per **Spawn**, as a separate instance |
-| Time | The parent's time | Its own: **Time** starts at 0 for each instance |
-| Lifetime | None of its own | **Life Time**, then **Destroy (natural)** |
-| Pins | **Group Input** / **Group Output** nodes | **Spawn Input** / **Group Output** nodes, plus **Spawn**, **Then (immediate)**, **Destroy (natural)** |
-| Save to the project library | Yes | No (it can contain linked Graph Groups) |
-| Typical use | A reusable "wobble", a colour ramp, a matrix chain | A burst per hit, a firework shell, an impact that can overlap the previous one |
+| | Graph Group | Spawnable Group | Effect node |
+| --- | --- | --- | --- |
+| Runs | Inline, as part of its parent | Once per **Spawn**, as a separate instance | Like a Spawnable Group |
+| Time | The parent's time | Its own: **Time** starts at 0 for each instance | Its own, like a Spawnable Group |
+| Lifetime | None of its own | **Life Time**, then **Destroy (natural)** | Ends by itself when idle, as the effect does on its own, then **Destroy (natural)** |
+| Pins | **Group Input** / **Group Output** nodes | **Spawn Input** / **Group Output** nodes, plus **Spawn**, **Then (immediate)**, **Destroy (natural)** | The other effect's Game I/O, plus **Matrix**, **Spawn**, **Then (immediate)**, **Destroy (natural)** |
+| Contents | Edited here, or a linked library asset | Edited here | Another `.lfxproj`, linked; edited in its own file |
+| Typical use | A reusable "wobble", a colour ramp, a matrix chain | A burst per hit, a firework shell, an impact that can overlap the previous one | A finished splash, an explosion S/M/L or a muzzle flash reused in this effect |
 
-Do not use a Graph Group to make copies of an effect at run time; only a Spawnable Group creates instances.
+Do not use a Graph Group to make copies of an effect at run time; only a Spawnable Group (or an Effect node) creates instances.
 
 ## Graph Groups
 
@@ -101,6 +103,43 @@ When the pin is not connected, the node's **Default** is used. **Life Time** is 
 ### Talk to the game
 
 Root Game I/O nodes cannot go inside a Spawnable Group. Use Spawn Inputs and Group Outputs as above, or the **Instance Game I/O** nodes to address one instance from the game ([Game I/O](game-io.md#talk-to-one-spawned-instance)).
+
+## Effect nodes
+
+An Effect node plays another effect file inside this one, so a finished, general-purpose effect (a splash, an explosion in three sizes) can be part of this effect instead of something the game has to play alongside it.
+
+### Add one
+
+* Drag a `.lfxproj` from the file explorer onto the canvas.
+* Or open **Add Node ▸ Effects** (right-click the canvas, or the Node List). It lists the effects in this project's folder and its subfolders. Save the project first.
+* Or use the MCP tool `libera_effect_node_add`.
+
+The node is named after the file. Connect a Signal to **Spawn**, as for a Spawnable Group: every event starts one instance of the other effect.
+
+### Its pins
+
+* **Spawn**, **Then (immediate)** and **Destroy (natural)** work as on a Spawnable Group. **Destroy (natural)** fires when the instance has ended by itself: the effect ends when it is idle (nothing left to emit, no particles, no waiting Delays), as it does when the game plays it, if its **End automatically when idle** is on.
+* Each of the other effect's **Input Property** nodes becomes an input pin of the same type and name. It is read live, as the game would set it. **Input Signal** nodes become Signal inputs, sent to every running instance.
+* Each **Output Property** and **Output Signal** becomes an output pin.
+* **Matrix** places the effect. The other effect's **Owner Matrix** reads it. Left unconnected, the effect plays where this effect's owner is.
+
+### Link, update and lock
+
+The node keeps a copy of the other effect in this project, so this project opens, previews and exports on its own. The Inspector's **Effect** card shows the file, its revision and whether the copy is current.
+
+* **Unlocked** (the default): when you save the other effect and come back to this tab, the copy is updated (one undo step). Wires keep their pins by Game I/O name; a pin the file no longer has loses its wires, with a note in the log.
+* **Locked** (padlock): the copy stays; the card says when the file has changed, and **Update** takes it.
+* **Open** (or double-click the node) opens the other effect in its own tab. The copy cannot be edited here.
+* **Make Unique** keeps the copy as an ordinary Spawnable Group that you can edit here; it no longer follows the file.
+* If the file is missing, the saved copy plays and the card says so.
+* The converter command line (`convert`) also takes the files of unlocked Effect nodes when it compiles.
+
+### Limits
+
+* An effect cannot contain itself, directly or through another effect's Effect nodes; adding or updating one that would is refused. Effect nodes nest at most 4 deep.
+* The other effect cannot have a Field, Topology or Attribute graph, or **On Destroy**, yet.
+* Each placed Effect node is a separate template in the package. To play the same effect several times, spawn one Effect node from several Signals rather than placing it again ([Limits and costs](limits-and-costs.md#effect-nodes)).
+* The other effect's engine assets (models, materials, textures) come with it when this effect is exported.
 
 ## Rules and limits
 

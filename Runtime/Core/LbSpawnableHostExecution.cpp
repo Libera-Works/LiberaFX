@@ -301,6 +301,9 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
                               true, false, false, quality, options.cpuTopologyJournal ? &failure : nullptr};
           result = state.pool->withInstance(id, runCpuStep, &step);
         }
+        if (result == Result::Ok && state.data->endWhenIdle) {
+          result = endInstanceIfIdle(state, *instance, at);
+        }
         if (result == Result::Ok) {
           result = state.pool->evaluate(id, at);
         }
@@ -328,6 +331,37 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
     }
   }
   return Result::InstructionBudgetExceeded;
+}
+
+// #180: an Effect node plays a whole effect as a template. Like the effect root with End automatically when idle, an
+// instance ends naturally once it cannot emit, holds no waiting Signals and owns no running child instances: its
+// remaining particles finish their lives while it retires, and Destroy (natural) fires on the node afterwards.
+auto SpawnableHost::Impl::endInstanceIfIdle(TemplateState &state, InstanceInfo &instance, double at) -> Result {
+  if (instance.retiring || state.data->dynamicEmissionKeepAlive || std::isfinite(instance.life)) {
+    return Result::Ok;
+  }
+  if (instance.cpuParticles && (instance.cpuParticles->canEmit() || instance.cpuParticles->holdsIdle() ||
+      instance.cpuParticles->hasPendingRoutes() || instance.cpuParticles->publishesFields(at))) {
+    return Result::Ok;
+  }
+  for (const auto &child : templates) {
+    for (const auto &item : child->instances) {
+      if (item.ownerTag == instance.scopeTag && !item.retiring) {
+        return Result::Ok;
+      }
+    }
+  }
+  auto due = double{};
+  auto hasSignal = false;
+  auto result = state.pool->nextDeferredSignal(instance.id, due, hasSignal);
+  if (result != Result::Ok || hasSignal) {
+    return result;
+  }
+  result = state.pool->endNow(instance.id, at);
+  if (result == Result::Ok) {
+    instance.life = std::max(0.0, ticks::elapsedSeconds(at, instance.start));
+  }
+  return result;
 }
 
 auto SpawnableHost::Impl::spawnRoute(const CapturedRoute &captured, double at)

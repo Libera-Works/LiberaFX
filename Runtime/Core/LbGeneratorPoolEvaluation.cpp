@@ -158,6 +158,35 @@ auto GeneratorPool::start(GeneratorInstanceId id) noexcept -> Result
     return Result::Ok;
 }
 
+auto GeneratorPool::endNow(GeneratorInstanceId id, double time) noexcept -> Result
+{
+    if (!std::isfinite(time))
+    {
+        return Result::InvalidArgument;
+    }
+    auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+    if (impl_->executing)
+    {
+        return Result::Busy;
+    }
+    auto slot = impl_->find(id);
+    if (!slot)
+    {
+        return Result::InvalidHandle;
+    }
+    if (!slot->started || slot->expiring || slot->expired || slot->endRequested)
+    {
+        return Result::Ok;
+    }
+    const auto age = std::max(0.0, ticks::elapsedSeconds(time, slot->start));
+    if (Lifetime::finite(ticks::snapDuration(age), slot->lifetime) != Result::Ok)
+    {
+        return Result::InvalidArgument;
+    }
+    slot->endRequested = true;
+    return Result::Ok;
+}
+
 auto GeneratorPool::finalize(GeneratorInstanceId id) noexcept -> Result
 {
     auto lock = std::unique_lock<std::mutex>(impl_->mutex);
@@ -668,7 +697,7 @@ auto GeneratorPool::evaluate(GeneratorInstanceId id, double time) noexcept
         return result;
     }
     if (result == Result::Ok && impl_->lifecycleConfigured &&
-        impl_->lifecycle.hasLife && sample.expired)
+        (impl_->lifecycle.hasLife || slot->endRequested) && sample.expired)
     {
         slot->expired = true;
         if (!hasSignal)

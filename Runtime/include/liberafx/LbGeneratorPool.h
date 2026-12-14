@@ -83,6 +83,9 @@ public:
     // After draining and routing a natural Destroy event, retire the frozen
     // instance. Until then its values are readable but it cannot evaluate.
     Result finalize(GeneratorInstanceId id) noexcept;
+    // #180: ends a started instance naturally at `time` (effect clock), as if its Life Time ran out then: the next
+    // evaluate at or after `time` expires it and publishes Destroy. Used for templates that end when idle.
+    Result endNow(GeneratorInstanceId id, double time) noexcept;
     Result stop(GeneratorInstanceId id) noexcept;
     Result reset() noexcept;
     // Loading-time slabs; reset emits no events and restarts lease-local IDs/seeds.

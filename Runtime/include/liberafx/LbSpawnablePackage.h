@@ -57,6 +57,9 @@ struct SpawnablePackageTemplate final {
     std::vector<std::uint8_t> gpuProgramsJson;
     std::vector<std::uint8_t> cpuPrograms;
     bool dynamicEmissionKeepAlive = false;
+    // #180: an Effect node's template (a whole effect played inside another): an instance ends naturally once it is
+    // idle, like an effect root with End automatically when idle.
+    bool endWhenIdle = false;
     std::vector<SpawnablePackageInput> inputs;
     std::optional<std::vector<SpawnablePackageOutput>> outputs;
     std::optional<std::vector<SpawnablePackageCapture>> liveInputs;
@@ -94,6 +97,8 @@ inline constexpr std::uint32_t kLbPackageHeaderAssetId = 1u;
 // #147: header flag: a fixed-step block (u16 rate in Hz, u8 most steps per advance) follows the keep-alive flags,
 // before the asset identity. Without it the effect steps once per advance (fixedStepRate 0).
 inline constexpr std::uint32_t kLbPackageHeaderFixedStep = 2u;
+// #180: header flag: one boolean per template (endWhenIdle) follows the fixed-step block, before the asset identity.
+inline constexpr std::uint32_t kLbPackageHeaderTemplateEndWhenIdle = 4u;
 // #147: the fixed-step rates an effect may choose (whole tick counts, liberafx/LbTicks.h) and the steps-per-advance cap.
 inline constexpr std::uint16_t kLbFixedStepRates[] = {30, 60, 120};
 inline constexpr std::uint8_t kLbFixedStepMaxStepsLimit = 16;

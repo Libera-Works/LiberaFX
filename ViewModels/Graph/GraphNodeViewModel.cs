@@ -70,6 +70,11 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public GroupAssetReference? GroupAsset { get; private set; }
     public bool IsGraphGroup => ChildGraph is not null;
     public bool IsSpawnableGroup => Definition.Kind == GraphNodeKind.SpawnableGroup;
+    /// <summary>#180: an Effect node (a Spawnable Group that plays another .lfxproj); null for any other node.</summary>
+    public EffectNodeSchema.Link? EffectLink => IsSpawnableGroup ? EffectNodeSchema.TryParse(
+        Parameters?.FirstOrDefault(item => item.Id == EffectNodeSchema.ParameterId)?.Value is { ValueKind: JsonValueKind.String } value
+            ? value.GetString() : null) : null;
+    public bool IsEffectNode => EffectLink is not null;
     public bool IsSequence => SequenceSchema.IsSequence(Definition.Kind);
     public bool IsPreviewDebugDraw => Definition.Kind.Value is "DebugText" or "DebugModel";
     public bool IsCpuSpriteDraw => CpuParticleSchema.IsRenderer(Definition.Kind);
@@ -156,7 +161,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public IBrush UnknownNodeBrush => ThemeSettingsService.EditorBrush("GraphSignal");
     public bool IsGpuParticle => GpuParticleEditorService.IsGpu(Definition.Kind);
     public bool IsProcedural => ProceduralResourceSchema.IsMetadata(Definition.Kind);
-    public bool HasInlineWorkspace => IsGraphGroup || IsGpuParticle || IsProcedural;
+    public bool HasInlineWorkspace => IsGraphGroup && !IsEffectNode || IsGpuParticle || IsProcedural;
     public bool ShowCollapsedResizeGrip => HasInlineWorkspace && !IsInlineExpanded;
     public bool IsComment => Definition.Kind == GraphNodeKind.Comment;
     public bool IsReroute => BaseDefinition.Kind.Value == "Reroute";

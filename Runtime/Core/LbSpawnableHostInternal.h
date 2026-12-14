@@ -877,6 +877,8 @@ struct SpawnableHost::Impl final {
   auto notifyOwnerDestroy(double at) -> Result;
   auto beginAutoEnd(double at) -> Result;
   auto tryBeginAutoEnd(double at, bool &began) -> Result;
+  // #180: ends an Effect node instance (endWhenIdle template) once nothing in it can still emit or signal.
+  auto endInstanceIfIdle(TemplateState &state, InstanceInfo &instance, double at) -> Result;
   using RetirementCursor = topology::detail::CpuTopologyContinuation::RetirementCursor;
   using FinishCursor = topology::detail::CpuTopologyContinuation::FinishCursor;
   auto finishIfQuiescent() -> Result;

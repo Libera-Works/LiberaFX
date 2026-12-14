@@ -10,10 +10,21 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
         libraries.Append(new GroupAssetLibrary(StandardGroupAssetLibrary.DefaultDirectory)).ToArray();
     private readonly Dictionary<Guid, GroupAsset> _assets = [];
 
-    public GraphSnapshot Resolve(GraphSnapshot graph)
+    /// <summary>#180: what the last Resolve noted about Effect nodes (a missing file plays the saved copy).</summary>
+    public IReadOnlyList<string> EffectNotes { get; private set; } = [];
+
+    /// <param name="projectPath">#180: the compiled project's file. With it, unlocked Effect nodes play their file's
+    /// current content (EffectNodeAssets.Refresh); without it, and for locked ones, the copy saved in the project plays.</param>
+    public GraphSnapshot Resolve(GraphSnapshot graph, string? projectPath = null)
     {
         GraphValidator.Validate(graph);
         _assets.Clear();
+        EffectNotes = [];
+        if (!useEmbedded && projectPath is not null)
+        {
+            graph = EffectNodeAssets.Refresh(graph, projectPath, graph.AssetId, out var notes);
+            EffectNotes = notes;
+        }
         var result = ResolveGraph(graph, new HashSet<Guid>(), 0);
         GraphValidator.Validate(result);
         return result;
@@ -118,9 +129,13 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
         throw new InvalidDataException($"Group asset {id} revision {revision} was not found.");
     }
 
-    private static GraphSnapshot Clone(GraphSnapshot graph, Guid scope)
+    private static GraphSnapshot Clone(GraphSnapshot graph, Guid scope) => Clone(graph, scope, out _);
+
+    /// <summary>Copies a graph with every node id derived from <paramref name="scope"/> (stable for the same scope).</summary>
+    internal static GraphSnapshot Clone(GraphSnapshot graph, Guid scope, out IReadOnlyDictionary<Guid, Guid> map)
     {
         var ids = new Dictionary<Guid, Guid>();
+        map = ids;
         void Collect(GraphSnapshot current, Guid owner)
         {
             foreach (var node in current.Nodes)
@@ -153,7 +168,7 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
         return Copy(graph);
     }
 
-    private static Guid DeriveId(Guid scope, Guid source)
+    internal static Guid DeriveId(Guid scope, Guid source)
     {
         Span<byte> input = stackalloc byte[32];
         scope.TryWriteBytes(input[..16], bigEndian: true, out _);

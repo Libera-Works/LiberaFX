@@ -19,6 +19,7 @@
     { "id": "destroy", "name": "Destroy (natural)", "portType": "Signal", "category": "Signal" }
   ],
   "parameters": [
-    { "id": "sortGroups", "name": "Sort groups", "type": "string", "defaultValue": "", "hidden": true }
+    { "id": "sortGroups", "name": "Sort groups", "type": "string", "defaultValue": "", "hidden": true },
+    { "id": "effectAsset", "name": "Effect asset", "type": "string", "defaultValue": "", "hidden": true }
   ]
 }

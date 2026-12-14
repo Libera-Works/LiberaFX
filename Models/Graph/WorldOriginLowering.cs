@@ -59,7 +59,9 @@ public static class WorldOriginLowering
                     break;
             }
             if (node.Kind == GraphNodeKind.SpawnableGroup && node.ChildGraph is { } child)
-                foreach (var input in child.Nodes.Where(inner => SpawnInputMatrixLowering.IsNode(inner.Kind)))
+                // #180: an Effect node's Matrix input is the effect's Owner Matrix; unconnected it is the parent's owner
+                // (OwnerMatrixLowering), not the world identity.
+                foreach (var input in child.Nodes.Where(inner => SpawnInputMatrixLowering.IsNode(inner.Kind) && !EffectNodeSchema.IsOwnerInput(inner)))
                 {
                     var port = SpawnableGroupSchema.PortId(input.Id);
                     if (!Connected(graph, node.Id, port)) yield return (node.Id, port);

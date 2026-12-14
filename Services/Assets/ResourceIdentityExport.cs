@@ -34,7 +34,11 @@ public static class ResourceIdentityExport
 
     public static bool HasEmbeddedMetadata(GraphSnapshot graph) => graph.Nodes.Any(node =>
         node.Parameters?.Any(parameter => parameter.Id == EmbeddedParameterId) == true ||
-        node.ChildGraph is { } child && HasEmbeddedMetadata(child));
+        node.ChildGraph is { } child && (HasEffectUses(child) || HasEmbeddedMetadata(child)));
+
+    // #180: an Effect node's copy keeps its effect's resource identity document (ids of the copy's nodes).
+    private static bool HasEffectUses(GraphSnapshot child) =>
+        child.ResourceIdentities is { } document && (document.Uses.Count > 0 || document.ParameterUses.Count > 0);
 
     // Unknown parameter types are already preserved by the validated snapshot format.
     // This reads the metadata without changing node values, pins, edges, or the input document.
@@ -43,6 +47,30 @@ public static class ResourceIdentityExport
         ResourceIdentityStore.Validate(document);
         var uses = document.Uses.ToList();
         var parameterUses = document.ParameterUses.ToList();
+        var resources = document.Resources.ToList();
+        var resourceBindings = document.ResourceBindings.ToList();
+        var parameterBindings = document.ParameterBindings.ToList();
+        // #180: an Effect node's copy brings its effect's resources, engine bindings and uses (under the node's scope).
+        void MergeEffect(ResourceIdentityDocument effect, IReadOnlyList<Guid> scope)
+        {
+            foreach (var resource in effect.Resources)
+            {
+                var existing = resources.FirstOrDefault(item => item.Id == resource.Id);
+                if (existing is null) resources.Add(resource);
+                else if (existing.Kind != resource.Kind)
+                    throw new InvalidDataException($"Resource {resource.Id} is a {existing.Kind} here and a {resource.Kind} in an Effect node's effect.");
+            }
+            foreach (var binding in effect.ResourceBindings)
+                if (!resourceBindings.Any(item => item.Project == binding.Project && item.ResourceId == binding.ResourceId))
+                    resourceBindings.Add(binding);
+            foreach (var binding in effect.ParameterBindings)
+                if (!parameterBindings.Any(item => item.Project == binding.Project && item.ResourceId == binding.ResourceId &&
+                    item.ParameterId == binding.ParameterId))
+                    parameterBindings.Add(binding);
+            IReadOnlyList<Guid> Path(IReadOnlyList<Guid>? inner) => [.. scope, .. inner ?? []];
+            uses.AddRange(effect.Uses.Select(use => use with { InstancePath = Path(use.InstancePath) }));
+            parameterUses.AddRange(effect.ParameterUses.Select(use => use with { InstancePath = Path(use.InstancePath) }));
+        }
         void Visit(GraphSnapshot current, IReadOnlyList<Guid> instancePath)
         {
             foreach (var node in current.Nodes)
@@ -82,11 +110,19 @@ public static class ResourceIdentityExport
                     }
                 }
                 if (node.ChildGraph is { } child)
-                    Visit(child, ResourceIdentityScope.Child(instancePath, node.Id));
+                {
+                    var scope = ResourceIdentityScope.Child(instancePath, node.Id);
+                    if (HasEffectUses(child)) MergeEffect(child.ResourceIdentities!, scope);
+                    Visit(child, scope);
+                }
             }
         }
         Visit(graph, Array.Empty<Guid>());
-        var merged = document with { Uses = uses.ToArray(), ParameterUses = parameterUses.ToArray() };
+        var merged = document with
+        {
+            Resources = resources.ToArray(), ResourceBindings = resourceBindings.ToArray(),
+            ParameterBindings = parameterBindings.ToArray(), Uses = uses.ToArray(), ParameterUses = parameterUses.ToArray()
+        };
         ResourceIdentityStore.Validate(merged);
         return merged;
     }

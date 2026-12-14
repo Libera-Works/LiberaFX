@@ -290,13 +290,14 @@ internal static class Converter
                 throw new IOException("Output must not overwrite the resource map or binding snapshot.");
             await using var stream = File.OpenRead(input);
             var project = await ProjectDocumentReader.LoadAsync(stream);
-            var graph = resolver.Resolve(project.Graph) with
+            var graph = resolver.Resolve(project.Graph, input) with
             {
                 ResourceIdentities = project.Graph.ResourceIdentities,
                 TargetEngines = project.Graph.TargetEngines,
                 SortGroups = project.Graph.SortGroups,
                 AssetId = project.Graph.AssetId
             };
+            foreach (var note in resolver.EffectNotes) Console.Error.WriteLine(note);
             // #97: one package per target engine, <name>.<engine>.lfxp next to the requested output.
             if (export is null)
             {

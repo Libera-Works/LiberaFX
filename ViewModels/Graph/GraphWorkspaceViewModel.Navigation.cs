@@ -130,6 +130,8 @@ public sealed partial class GraphWorkspaceViewModel
 
     public bool EnterGraph(GraphNodeViewModel node)
     {
+        // #180: an Effect node's content is another file; it opens there (its copy here is read-only).
+        if (node.IsEffectNode) return OpenEffectFile(node);
         if (!ReferenceEquals(_document, this))
         {
             return MaximizeInlineGraph(node);

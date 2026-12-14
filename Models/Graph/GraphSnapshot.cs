@@ -31,9 +31,13 @@ public sealed record GraphSnapshot(
     // the document carries it, so a game can tell which of its assets a transferred package overrides. Null until
     // the document is saved or exported once.
     public Guid? AssetId { get; init; }
+    // #180 (a Spawnable Group's child graph only): the scope is an Effect node's copy of another effect; each instance
+    // ends naturally once idle, as that effect's root does with End automatically when idle (EffectNodeSchema).
+    public bool EndWhenIdle { get; init; }
 
     public static bool ContentEquals(GraphSnapshot left, GraphSnapshot right) =>
         left.AutoDestroyWhenIdle == right.AutoDestroyWhenIdle &&
+        left.EndWhenIdle == right.EndWhenIdle &&
         left.WarmupTime.Equals(right.WarmupTime) &&
         left.WarmupFps == right.WarmupFps &&
         left.FixedStepRate == right.FixedStepRate &&
@@ -70,7 +74,7 @@ public sealed record GraphSnapshot(
 
     public static bool EquivalentIgnoringIds(GraphSnapshot left, GraphSnapshot right)
     {
-        if (left.AutoDestroyWhenIdle != right.AutoDestroyWhenIdle ||
+        if (left.AutoDestroyWhenIdle != right.AutoDestroyWhenIdle || left.EndWhenIdle != right.EndWhenIdle ||
             !left.WarmupTime.Equals(right.WarmupTime) ||
             left.WarmupFps != right.WarmupFps ||
             left.FixedStepRate != right.FixedStepRate ||

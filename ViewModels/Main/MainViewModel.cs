@@ -394,6 +394,26 @@ public partial class MainViewModel : ViewModelBase
         ExportArchiveCommand?.NotifyCanExecuteChanged();
         ForceRefreshPreviewCommand?.NotifyCanExecuteChanged();
         _ = CheckAssetPresenceAsync();
+        RefreshEffectNodes(document);
+    }
+
+    // #180: unlocked Effect nodes follow their files; coming back to a document picks up effects saved meanwhile.
+    private void RefreshEffectNodes(GraphDocumentViewModel document)
+    {
+        try { document.Workspace.RefreshEffectNodes(); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            Log.Add("Project", LocalizationService.Shared.Get("Effect.Note", ex.Message));
+        }
+    }
+
+    private async Task OpenEffectAsync(string path)
+    {
+        try { await OpenProjectPathAsync(path); }
+        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            Log.Add("Project", LocalizationService.Shared.Get("Effect.Note", ex.Message));
+        }
     }
 
     public void RequestForcePreviewRefresh()
@@ -415,6 +435,7 @@ public partial class MainViewModel : ViewModelBase
         }
         workspace.StartAtRootOverview();
         workspace.History.ActionPerformed += message => Log.Add("Edit", message);
+        workspace.OpenEffectRequested += path => _ = OpenEffectAsync(path);
         workspace.EditingWorkspaceActivated += (_, editing) =>
         {
             if (ReferenceEquals(ActiveDocument?.Workspace, workspace))

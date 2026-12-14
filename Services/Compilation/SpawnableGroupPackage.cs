@@ -38,6 +38,9 @@ public sealed record SpawnableTemplate(Guid ContainerId, Guid SignalTypeId, byte
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double WarmupTime { get; init; }
     public int WarmupFps { get; init; } = WarmupSettings.DefaultFps;
+    // #180: an Effect node's template ends naturally once idle, like an effect root with End automatically when idle.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EndWhenIdle { get; init; }
     public bool UsesExtendedCaptureInputs => Inputs.Count > 4 || Inputs.Sum(input => input.Width) > 16;
 }
 public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<SpawnableTemplate> Templates)
@@ -296,7 +299,8 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     CpuPrograms = childBuild.CpuPrograms,
                     DynamicEmissionKeepAlive = childBuild.EmissionKeepAlive || HasDynamicEmission(childBuild.CpuPrograms, childBuild.RenderConfiguration, childBuild.Graph),
                     WarmupTime = child.WarmupTime,
-                    WarmupFps = child.WarmupFps
+                    WarmupFps = child.WarmupFps,
+                    EndWhenIdle = child.EndWhenIdle
                 });
             }
 

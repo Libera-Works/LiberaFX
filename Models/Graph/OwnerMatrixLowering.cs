@@ -65,6 +65,19 @@ public static class OwnerMatrixLowering
                 throw new InvalidDataException(
                     $"Owner Matrix cannot be used inside '{node.Name}'. Place it in the effect graph, a Graph Group or a Spawnable Group and wire it in.");
             var group = node;
+            if (EffectNodeSchema.MatrixInput(child) is { } matrix)
+            {
+                // #180: an Effect node's copy reads its own Matrix input as the effect's Owner Matrix; the pin left
+                // unconnected plays the effect where this effect's owner is.
+                var pin = SpawnableGroupSchema.PortId(matrix.Id);
+                if (!edges.Any(edge => edge.TargetNodeId == group.Id && edge.TargetPortId == pin))
+                {
+                    var (from, port) = Provider();
+                    edges.Add(new(from, group.Id, pin, port));
+                }
+                nodes[index] = group with { ChildGraph = Scope(child, (_, _) => (matrix.Id, null)) };
+                continue;
+            }
             if (group.Kind == GraphNodeKind.GraphGroup)
             {
                 nodes[index] = group with

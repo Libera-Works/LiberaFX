@@ -990,6 +990,14 @@ internal static class Program
             PreviewRangeTests.ListSampleLengths();
             return;
         }
+        if (args is ["--effect-node"])
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))
+                throw new ArgumentException("Set isolated LIBERAFX_DATA_ROOT for the Effect node regression.");
+            AppBuilder.Configure<App>().UsePlatformDetect().SetupWithoutStarting();
+            EffectNodeTests.Run();
+            return;
+        }
         if (args is ["--fixed-step"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

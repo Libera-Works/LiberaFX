@@ -18,6 +18,8 @@ public static class SpawnableGroupPackageBinary
     private const uint HeaderAssetId = 1;
     // #147: header flag: a fixed-step block (u16 rate, u8 max steps) follows the keep-alive flags, before the identity.
     private const uint HeaderFixedStep = 2;
+    // #180: one end-when-idle boolean per template after the fixed-step block (Effect nodes).
+    private const uint HeaderTemplateEndWhenIdle = 4;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly byte[] EmptyGpuPrograms = "{\"version\":1,\"programs\":[]}"u8.ToArray();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -39,7 +41,8 @@ public static class SpawnableGroupPackageBinary
         writer.Write(0L);
         writer.Write(package.Version);
         FixedStepSettings.Validate(package.FixedStepRate, package.FixedStepMaxSteps);
-        writer.Write((package.AssetId == Guid.Empty ? 0u : HeaderAssetId) | (package.FixedStepRate == 0 ? 0u : HeaderFixedStep));
+        writer.Write((package.AssetId == Guid.Empty ? 0u : HeaderAssetId) | (package.FixedStepRate == 0 ? 0u : HeaderFixedStep) |
+            (package.Templates.Any(template => template.EndWhenIdle) ? HeaderTemplateEndWhenIdle : 0u));
         if (package.TargetEngine.Length > 64 || package.TargetEngine.Any(char.IsControl))
             throw new InvalidDataException("Invalid package target engine.");
         WriteString(writer, package.TargetEngine);
@@ -91,6 +94,9 @@ public static class SpawnableGroupPackageBinary
             writer.Write((ushort)package.FixedStepRate);
             writer.Write((byte)package.FixedStepMaxSteps);
         }
+        if (package.Templates.Any(template => template.EndWhenIdle))
+            foreach (var template in package.Templates)
+                writer.Write(template.EndWhenIdle);
         if (package.AssetId != Guid.Empty) WriteGuid(writer, package.AssetId);
 
         writer.Flush();
@@ -125,7 +131,7 @@ public static class SpawnableGroupPackageBinary
             throw new InvalidDataException("Spawnable binary package length mismatch.");
         var packageVersion = reader.ReadInt32();
         var headerFlags = reader.ReadUInt32();
-        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep)) != 0)
+        if (packageVersion != SpawnableGroupPackage.FormatVersion || (headerFlags & ~(HeaderAssetId | HeaderFixedStep | HeaderTemplateEndWhenIdle)) != 0)
             throw new InvalidDataException("Unsupported or malformed Spawnable package metadata.");
 
         var targetEngine = ReadString(reader);
@@ -180,6 +186,13 @@ public static class SpawnableGroupPackageBinary
             (fixedStepRate, fixedStepMaxSteps) = (reader.ReadUInt16(), reader.ReadByte());
             if (fixedStepRate == 0) throw new InvalidDataException("Invalid fixed step metadata.");
             FixedStepSettings.Validate(fixedStepRate, fixedStepMaxSteps);
+        }
+        if ((headerFlags & HeaderTemplateEndWhenIdle) != 0)
+        {
+            for (var index = 0; index < templates.Length; index++)
+                templates[index] = templates[index] with { EndWhenIdle = ReadBoolean(reader) };
+            if (!templates.Any(template => template.EndWhenIdle))
+                throw new InvalidDataException("Invalid template end-when-idle metadata.");
         }
         var assetId = (headerFlags & HeaderAssetId) != 0 ? ReadGuid(reader) : Guid.Empty;
         if ((headerFlags & HeaderAssetId) != 0 && assetId == Guid.Empty)

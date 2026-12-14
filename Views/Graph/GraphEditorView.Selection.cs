@@ -1,3 +1,4 @@
+using Avalonia.Platform.Storage;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -23,7 +24,7 @@ public partial class GraphEditorView : UserControl
     private void OnGraphCanvasDragOver(object? sender, DragEventArgs e)
     {
         if (!OwnsInput(e.Source)) return;
-        e.DragEffects = TryGetNodeKind(e, out _) || TryGetGroupId(e, out _)
+        e.DragEffects = TryGetNodeKind(e, out _) || TryGetGroupId(e, out _) || TryGetEffectFile(e, out _)
             ? DragDropEffects.Copy : DragDropEffects.None;
     }
 
@@ -41,6 +42,8 @@ public partial class GraphEditorView : UserControl
                 position = new Point(80, 80);
             }
             if (TryGetGroupId(e, out var assetId)) graph.CreateGroupAssetNode(assetId, position.X, position.Y);
+            // #180: an effect file from the file explorer or the project browser becomes an Effect node.
+            else if (TryGetEffectFile(e, out var effectPath)) graph.AddEffectNode(effectPath, position.X, position.Y);
             else if (e.DataTransfer.TryGetText() is { } text && text.StartsWith(NodeCatalogEntryViewModel.PresetPrefix, StringComparison.Ordinal) &&
                      NamedNodePreset.Parse(text[NodeCatalogEntryViewModel.PresetPrefix.Length..]) is { } preset)
                 graph.CreatePresetNode(preset, position.X, position.Y);
@@ -54,6 +57,15 @@ public partial class GraphEditorView : UserControl
             graph.ReportStatus(ex.Message);
         }
         e.Handled = true;
+    }
+
+    private static bool TryGetEffectFile(DragEventArgs e, out string path)
+    {
+        path = e.DataTransfer.TryGetFiles()?.Select(item => item.TryGetLocalPath()).FirstOrDefault(IsEffectFile) ??
+            (e.DataTransfer.TryGetText() is { } text && IsEffectFile(text.Trim()) ? text.Trim() : null) ?? string.Empty;
+        return path.Length != 0;
+        static bool IsEffectFile(string? candidate) => candidate is { Length: > 0 } && Path.IsPathFullyQualified(candidate) &&
+            Path.GetExtension(candidate).Equals(".lfxproj", StringComparison.OrdinalIgnoreCase);
     }
 
     private bool TryGetNodeKind(DragEventArgs e, out GraphNodeKind kind)

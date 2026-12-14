@@ -79,6 +79,8 @@ public sealed partial class GraphWorkspaceViewModel
                 throw new InvalidOperationException(LocalizationService.Shared.Get("Inline.MissingGraph"));
             }
 
+            if (EffectNodeSchema.IsEffect(owner))
+                throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.ReadOnly", owner.Name));
             if (!containingInstanceValue || index != _graphPath.Count - 1)
             {
                 EnsureAssetUnlocked(owner.GroupAsset);

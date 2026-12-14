@@ -291,7 +291,7 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
     if (!reader.readU16(formatVersion) || !reader.readU16(encodedHeaderSize) ||
         !reader.readU64(totalLength) || !reader.readU32(packageVersion) ||
         !reader.readU32(headerFlags) || encodedHeaderSize != headerSize ||
-        totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep)) != 0)
+        totalLength != byteCount || (headerFlags & ~(kLbPackageHeaderAssetId | kLbPackageHeaderFixedStep | kLbPackageHeaderTemplateEndWhenIdle)) != 0)
         return Result::InvalidBinary;
     if (formatVersion != formatVersions::kLbSpawnablePackageBinary || packageVersion != formatVersions::kLbSpawnablePackage)
         return Result::UnsupportedBinary;
@@ -389,6 +389,19 @@ auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
                 std::find(std::begin(kLbFixedStepRates), std::end(kLbFixedStepRates), package.fixedStepRate) ==
                     std::end(kLbFixedStepRates) ||
                 package.fixedStepMaxSteps < 1 || package.fixedStepMaxSteps > kLbFixedStepMaxStepsLimit)
+                return Result::InvalidBinary;
+        }
+        // #180: per-template end-when-idle flags, present only with their header flag (then at least one is set).
+        if (headerFlags & kLbPackageHeaderTemplateEndWhenIdle)
+        {
+            auto any = false;
+            for (auto& item : package.templates)
+            {
+                if (!reader.readBoolean(item.endWhenIdle))
+                    return Result::InvalidBinary;
+                any = any || item.endWhenIdle;
+            }
+            if (!any)
                 return Result::InvalidBinary;
         }
         // #141: the saved asset's identity closes the package when the header flag says so (never all zero).

@@ -274,6 +274,30 @@
                             ToolTip.Tip="{Binding StandardGroupDetails}" />
                 </Grid>
             </Border>
+            <Border x:Name="EffectNodeCard" Classes="editor-card" IsVisible="{Binding IsEffectNode}"
+                    ToolTip.Tip="{Binding EffectSource}">
+                <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Effect.Card}" VerticalAlignment="Center" />
+                            <TextBlock Classes="editor-label" Text="{Binding EffectRevision}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <viewsControls:IconButton x:Name="EffectLockButton" Classes="editor-tool" Grid.Column="1" Icon="{Binding EffectLockIcon}"
+                                          Command="{Binding ToggleEffectLockCommand}"
+                                          ToolTip.Tip="{Binding EffectLockHint}" AutomationProperties.Name="{Binding EffectLockHint}" />
+                        <Button x:Name="EffectOpenButton" Grid.Column="2" Classes="editor-action" Content="{DynamicResource Text.Effect.Open}"
+                                Command="{Binding OpenEffectCommand}" ToolTip.Tip="{DynamicResource Text.Effect.OpenHint}" />
+                        <Button x:Name="EffectUniqueButton" Grid.Column="3" Classes="editor-action" Content="{DynamicResource Text.Effect.MakeUnique}"
+                                Command="{Binding MakeEffectUniqueCommand}" ToolTip.Tip="{DynamicResource Text.Effect.MakeUniqueHint}" />
+                    </Grid>
+                    <TextBlock Classes="editor-label" Text="{Binding EffectSource}" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                        <TextBlock Text="{Binding EffectStatusText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button x:Name="EffectUpdateButton" Grid.Column="1" Classes="editor-action" Content="{DynamicResource Text.Effect.Update}"
+                                IsVisible="{Binding EffectHasUpdate}" Command="{Binding UpdateEffectCommand}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
             <ContentControl x:Name="ParticleMaterialLinksHost" IsVisible="False" />
             <ContentControl x:Name="ParticleTopologyHost" IsVisible="False" />
             <StackPanel IsVisible="{Binding HasUnsupportedParticleTopology}" Spacing="4">
