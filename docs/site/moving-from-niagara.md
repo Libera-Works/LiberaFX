@@ -85,6 +85,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Facing and alignment modes | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
 | Mesh Renderer | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
 | Ribbon Renderer | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
+| Beam Emitter Setup (beam start and end) | ↔ Different way | A **Direct Draw** of a Procedural **Cylinder** placed and stretched by a **Transform** (length on its axis, width pulsing with **Effect Age**), plus CPU particles for the source glow and the hit; see `ReferenceBeam.lfxproj`. A beam between two moving points needs the Transform built from both points. |
 | Light Renderer | ✗ Missing | No light renderer yet (#150). |
 | Decal Renderer | ✓ Same idea | **CPU Decal Renderer** (one decal per particle) or **Direct Decal Renderer** in a Direct Draw; see [Decal renderer](decal-renderer.md). GPU particles have no Decal card yet. |
 | Component Renderer | ✗ Missing | No per-particle scene objects; call game code with Game I/O script actions. |
