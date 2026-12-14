@@ -64,6 +64,13 @@
       "timeoutSeconds": 600,
       "$comment": "Asset-only check; no fixtures."
     },
+    "LiberaFx.Unity.Editor.LiberaGpuEmitterDeltaVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_EMITTER_DELTA_FIXTURES": "{fixtures}/emitter-delta"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
     "LiberaFx.Unity.Editor.LiberaFieldGlueVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"

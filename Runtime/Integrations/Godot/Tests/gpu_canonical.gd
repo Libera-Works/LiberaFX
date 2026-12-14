@@ -147,12 +147,14 @@ func dispatch(packet_name: String, cases: Array) -> PackedByteArray:
 		data.encode_u32(i * 80 + 64, int(item.get("seed", 0)))
 		data.encode_u32(i * 80 + 68, 1)
 	var zero := PackedByteArray()
-	zero.resize(352)
+	zero.resize(432)
 	zero.fill(0)
-	# FieldMappings: 4 x 4 texture-slot rows, then the #128 Owner Discontinuity rows 16-21 (none: identity Delta Matrix).
+	# FieldMappings: 4 x 4 texture-slot rows, then the #128 Owner Discontinuity rows 16-21 (none: identity Delta Matrix)
+	# and the #182 Emitter Delta rows 22-26 (none: identity Delta Matrix, zero Delta Position).
 	var mappings := zero.duplicate()
 	for row in 4:
 		mappings.encode_float((18 + row) * 16 + row * 4, 1.0)
+		mappings.encode_float((22 + row) * 16 + row * 4, 1.0)
 	var registers := maxi(1, packet.decode_u32(16)) * cases.size() * 16
 	# gpu-particle bindings: 0 Particles, 1 CustomData, 2 Registers, 3 Instructions, 4 VolumeFields,
 	# 5 WorldFieldData, 6 Trace, 7 FieldMappings, 8..11 FlowMap0..3 (sampler + texture).

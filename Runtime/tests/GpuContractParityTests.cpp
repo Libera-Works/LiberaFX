@@ -1,6 +1,9 @@
 #include "liberafx/gpu/LbFluid2D.h"
 #include "liberafx/gpu/LbGpuParticleLayout.h"
 #include "liberafx/gpu/LbGpuGenerationEpoch.h"
+#include "liberafx/gpu/LbGpuEmitterDelta.h"
+#include "liberafx/math/LbMatrixMath.h"
+#include <cmath>
 #include "GpuVerificationHostTests.h"
 #include "GpuVerificationTopologyTests.h"
 #include <iostream>
@@ -81,6 +84,55 @@ int main() {
     {
         std::cerr << "Private GPU Host VM transaction contract mismatch\n";
         return 1;
+    }
+    // #182: the engines' GPU Emitter Delta (LbGpuEmitterDelta.h) equals the CPU Emitter Input's delta
+    // (LbCpuParticleSimulation.cpp: current x invertMatrix(previous), translation difference) over a moving emitter.
+    {
+        auto delta = LbGpuEmitterDelta{};
+        auto previous = liberafx::math::LbMatrix{};
+        auto worst = 0.0;
+        for (auto step = 0; step < 6; ++step)
+        {
+            const auto matrix = liberafx::math::makeTransform({1.0 + step * 0.5, 2.0 - step * 0.25, 3.0},
+                {7.0 * step, -11.0 * step, 10.0 * step}, {1.0 + 0.1 * step, 2.0, 0.5});
+            auto current = std::array<float, 16>{};
+            for (auto lane = 0u; lane < 16u; ++lane) current[lane] = static_cast<float>(matrix[lane]);
+            delta.advance(current.data());
+            auto expected = liberafx::math::LbMatrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+            auto move = std::array<double, 3>{};
+            if (step > 0)
+            {
+                auto previousF = liberafx::math::LbMatrix{};
+                auto currentF = liberafx::math::LbMatrix{};
+                for (auto lane = 0u; lane < 16u; ++lane)
+                {
+                    previousF[lane] = static_cast<float>(previous[lane]);
+                    currentF[lane] = current[lane];
+                }
+                auto inverse = liberafx::math::LbMatrix{};
+                if (!liberafx::math::invertMatrix(previousF, inverse)) return 1;
+                for (auto r = 0u; r < 4u; ++r)
+                    for (auto c = 0u; c < 4u; ++c)
+                    {
+                        auto sum = 0.0;
+                        for (auto k = 0u; k < 4u; ++k) sum += currentF[r * 4u + k] * inverse[k * 4u + c];
+                        expected[r * 4u + c] = sum;
+                    }
+                for (auto lane = 0u; lane < 3u; ++lane) move[lane] = currentF[lane * 4u + 3u] - previousF[lane * 4u + 3u];
+            }
+            for (auto lane = 0u; lane < 16u; ++lane) worst = std::fmax(worst, std::fabs(delta.rows[lane] - expected[lane]));
+            for (auto lane = 0u; lane < 3u; ++lane) worst = std::fmax(worst, std::fabs(delta.rows[16u + lane] - move[lane]));
+            previous = matrix;
+        }
+        auto singular = LbGpuEmitterDelta{};
+        const auto zero = std::array<float, 16>{};
+        singular.advance(zero.data());
+        singular.advance(kLbGpuIdentityRows.data());
+        if (worst > 1e-5 || singular.rows[0] != 1.0f || singular.rows[5] != 1.0f || singular.rows[3] != 0.0f)
+        {
+            std::cerr << "GPU Emitter Delta differs from the CPU Emitter Input delta (" << worst << ")\n";
+            return 1;
+        }
     }
     std::cout << "GPU contract parity checks passed.\n";
     return 0;

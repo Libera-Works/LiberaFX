@@ -518,6 +518,16 @@ internal static class Program
             LiberaFx.Tests.SceneDepthTests.WriteFixtures(sceneDepthDirectory);
             return;
         }
+        if (args is ["--emitter-delta-fixtures", var emitterDeltaDirectory])
+        {
+            LiberaFx.Tests.EmitterDeltaFixtures.Write(emitterDeltaDirectory);
+            return;
+        }
+        if (args is ["--emitter-delta"])
+        {
+            LiberaFx.Tests.EmitterDeltaFixtures.Run();
+            return;
+        }
         if (args is ["--world-field-fixtures", var worldFieldDirectory])
         {
             LiberaFx.Tests.WorldFieldTests.WriteFixtures(worldFieldDirectory);

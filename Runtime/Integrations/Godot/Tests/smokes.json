@@ -181,6 +181,27 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "gpu_emitter_delta_smoke": {
+      "files": [
+        {
+          "from": "emitter-delta/emitter-delta.lfxp",
+          "to": "emitter-delta.lfxp"
+        },
+        {
+          "from": "emitter-delta/emitter-delta.txt",
+          "to": "emitter-delta.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "bounds_smoke": {
       "files": [
         {
