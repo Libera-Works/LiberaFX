@@ -36,7 +36,7 @@ checked in all three engines.
 
 ✓ supported · ✗ not supported · ? implemented, not verified · △ works with a limit
 
-## Notes
+## Notes {#notes}
 
 * **Quality Branch, Godot:** Godot has no engine-wide effects quality. The
   player passes the tier the game sets in `quality_tier`
