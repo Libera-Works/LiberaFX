@@ -108,7 +108,7 @@ void reportPackageDependencies(const SpawnablePackage& package, const std::uint8
         else {
             auto& list = item.kind == 3 ? reads : publishes;
             if (!list.is_empty()) list += ", ";
-            list += channel + " " + name;
+            list += channel + String(" ") + name;
         }
     }
     godot::UtilityFunctions::print(String("LIBERA FX: package depends on ") + String::num_int64(static_cast<int64_t>(package.dependencies.size())) +
@@ -193,8 +193,8 @@ public:
         for (auto i = int64_t{}; i < values.size(); ++i) {
             const auto& value = values[i];
             if (value.get_type() == godot::Variant::VECTOR4) lanes.push_back(value);
-            else if (value.get_type() == godot::Variant::VECTOR3) { const Vector3 v = value; lanes.emplace_back(v.x, v.y, v.z, 0); }
-            else lanes.emplace_back(static_cast<double>(value), 0, 0, 0);
+            else if (value.get_type() == godot::Variant::VECTOR3) { const Vector3 v = value; lanes.push_back(godot::Vector4(v.x, v.y, v.z, 0)); }
+            else lanes.push_back(godot::Vector4(static_cast<godot::real_t>(static_cast<double>(value)), 0, 0, 0));
         }
     }
 
