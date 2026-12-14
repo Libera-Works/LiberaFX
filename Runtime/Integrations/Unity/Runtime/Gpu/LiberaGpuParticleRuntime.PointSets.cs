@@ -74,6 +74,16 @@ namespace LiberaFx.Unity
             }
         }
 
+        /// <summary>Tests (#175): snapshots one Event Points publish from the copies the last step recorded (without the
+        /// per-frame clear) and reads those copies back, so a test compares the region with Core's reference.</summary>
+        internal void SnapshotEventsForTest(LiberaGpuPointSetPublish publish, LiberaGpuParticle[] copies)
+        {
+            if (events == null || publish.Payload.events == 0 || copies.Length != events.count)
+                throw new InvalidOperationException("The system records no Event Points of this size.");
+            publish.SnapshotParticles(events);
+            events.GetData(copies);
+        }
+
         // The Events buffer the simulation binds: the system's copies (packets that record events index 2 x capacity of
         // them, traced steps too), or the one-copy stand-in.
         ComputeBuffer EventsBinding => events ?? eventsStandIn;

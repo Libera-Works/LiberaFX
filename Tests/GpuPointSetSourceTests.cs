@@ -80,9 +80,9 @@ internal static class GpuPointSetSourceTests
                 // The reference region: Swarm's 16 live particles in 64 slots (the shader writes the same words).
                 var particles = SwarmParticles();
                 var reference = Export<ReferenceParticles>("libera_gpu_point_set_reference_particles");
-                Check(reference(particles, 64, 64, null, 0, out var regionWords));
+                Check(reference(particles, 64, 64, 0, null, 0, out var regionWords));
                 var region = new uint[regionWords];
-                Check(reference(particles, 64, 64, region, regionWords, out _));
+                Check(reference(particles, 64, 64, 0, region, regionWords, out _));
                 Require(region[0] == 16 && regionWords == (ulong)GpuPointSetSources.RegionWords(64, 0), "The reference keeps the 16 live particles.");
                 var set = Export<SetGpu>("libera_spawnable_host_set_gpu_point_set");
                 Check(set(host, new byte[16], 0, (uint)points, region, regionWords));
@@ -195,6 +195,13 @@ internal static class GpuPointSetSourceTests
         File.WriteAllLines(Path.Combine(directory, "gpu-point-set-source.nodes.txt"),
             graph.Nodes.Where(node => node.Name is ParticleSamples.GpuPointSetSwarm or ParticleSamples.GpuPointSetCopy or "Echo")
                 .Select(node => $"{node.Name} {node.Id:D}"));
+        // #175 GPU Event Points: "Sparks <id>", "Copy <id>", "Echo <id>".
+        var events = ParticleSamples.GpuEventPointSources();
+        File.WriteAllBytes(Path.Combine(directory, "gpu-event-points.lfxp"),
+            SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(events)));
+        File.WriteAllLines(Path.Combine(directory, "gpu-event-points.nodes.txt"),
+            events.Nodes.Where(node => node.Name is ParticleSamples.GpuEventSparks or ParticleSamples.GpuPointSetCopy or "Echo")
+                .Select(node => $"{node.Name} {node.Id:D}"));
     }
 
     // 64 slots, every fourth alive: Swarm's particle i (slot 4i) at (0.25 i - 2, 1, 0), still, size (0.1, 0.2).
@@ -264,7 +271,7 @@ internal static class GpuPointSetSourceTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, uint[]? output, uint capacity, out uint words);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadBack(ulong host, byte[] container, ulong instanceId, uint set, out uint wanted);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetGpu(ulong host, byte[] container, ulong instanceId, uint set, uint[] words, ulong count);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReferenceParticles(byte[] particles, uint slots, uint points, uint[]? output, ulong capacity, out ulong words);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReferenceParticles(byte[] particles, uint slots, uint points, uint events, uint[]? output, ulong capacity, out ulong words);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReferenceTopology(float[] points, uint built, uint pointCapacity, uint[] segments, uint segmentCount,
         uint pointLimit, uint primitiveLimit, uint[]? output, ulong capacity, out ulong words);
 }

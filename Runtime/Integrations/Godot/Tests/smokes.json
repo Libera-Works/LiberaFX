@@ -1004,6 +1004,28 @@
       "timeoutSeconds": 120,
       "testHooks": true
     },
+    "gpu_event_points_smoke": {
+      "files": [
+        {
+          "from": "point-set/gpu-event-points.lfxp",
+          "to": "gpu-event-points.lfxp"
+        },
+        {
+          "from": "point-set/gpu-event-points.nodes.txt",
+          "to": "gpu-event-points.nodes.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "gpu_point_set_source_smoke": {
       "files": [
         {

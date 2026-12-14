@@ -558,7 +558,7 @@ namespace LiberaFx.Unity
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_spawnable_host_set_gpu_point_set(ulong host, byte* containerId, ulong instance, uint set, uint* words, ulong count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeResult libera_gpu_point_set_reference_particles(void* particles, uint slots, uint points, uint* output, ulong capacity, out ulong words);
+        internal static extern NativeResult libera_gpu_point_set_reference_particles(void* particles, uint slots, uint points, uint events, uint* output, ulong capacity, out ulong words);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern NativeResult libera_gpu_point_set_reference_topology(float* points, uint built, uint pointCapacity, uint* segments,
             uint segmentCount, uint pointLimit, uint primitiveLimit, uint* output, ulong capacity, out ulong words);

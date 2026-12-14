@@ -69,7 +69,8 @@ auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dict
             auto& device = *impl_->device;
             if (!recordPointSetSnapshot(device, impl_->pointSetPipelines, snapshot)) return Result::NotReady;
             region = device.buffer_get_data(snapshot.region, 0, config.regionWords * 4u);
-            if (!topology) source = device.buffer_get_data(emitter.particles);
+            // #175: an Event Points publish reads the Events buffer (2 x capacity copies, as this frame's steps recorded them).
+            if (!topology) source = device.buffer_get_data(config.events != 0 ? emitter.events : emitter.particles);
             else
             {
                 source = device.buffer_get_data(topology->points, 0, topology->pointCapacity * 48u);
@@ -83,9 +84,9 @@ auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dict
         auto topologyCounts = std::array<std::uint32_t, 2>{};
         if (!topology)
         {
-            if (source.size() < static_cast<std::int64_t>(emitter.capacity) * 80) return fail(error, "Short particle readback", Result::NotReady);
+            if (source.size() < static_cast<std::int64_t>(config.slots) * 80) return fail(error, "Short particle readback", Result::NotReady);
             liberafx::gpu_point_set::publishParticles(reinterpret_cast<const liberafx::gpu_point_set::Particle*>(source.ptr()),
-                emitter.capacity, config.points, reference);
+                config.slots, config.points, reference, config.events);
         }
         else
         {
@@ -105,6 +106,8 @@ auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dict
         item["points"] = static_cast<std::int64_t>(config.points);
         item["primitives"] = static_cast<std::int64_t>(config.primitives);
         item["region_words"] = static_cast<std::int64_t>(config.regionWords);
+        item["events"] = static_cast<std::int64_t>(config.events);
+        item["source"] = config.events != 0 ? source : PackedByteArray{}; // #175: the Events copies the reference read
         item["built"] = static_cast<std::int64_t>(topologyCounts[0]); // topology: Counters[0] and [1] as read
         item["segments"] = static_cast<std::int64_t>(topologyCounts[1]);
         item["region"] = region;

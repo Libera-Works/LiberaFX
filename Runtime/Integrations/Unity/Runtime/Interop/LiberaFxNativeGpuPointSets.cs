@@ -29,17 +29,19 @@ namespace LiberaFx.Unity
 
         // Core's CPU twin of GpuPointSetParticles (gpu_point_set::publishParticles): the region the kernels write for
         // `slots` 80-byte GPU particles, kept to `points`. Tests compare the GPU's region with it word for word.
-        internal static NativeResult ReferencePointSetParticles(LiberaGpuParticle[] particles, uint points, out uint[] region)
+        // #175: events = the Event Points kinds when `particles` is a system's Events buffer (2 x capacity copies).
+        internal static NativeResult ReferencePointSetParticles(LiberaGpuParticle[] particles, uint points, out uint[] region,
+            uint events = 0)
         {
             region = System.Array.Empty<uint>();
             if (particles == null) return NativeResult.InvalidArgument;
             fixed (LiberaGpuParticle* source = particles)
             {
-                var result = Native.libera_gpu_point_set_reference_particles(source, (uint)particles.Length, points, null, 0, out var words);
+                var result = Native.libera_gpu_point_set_reference_particles(source, (uint)particles.Length, points, events, null, 0, out var words);
                 if (result != NativeResult.Ok) return result;
                 region = new uint[words];
                 fixed (uint* output = region)
-                    return Native.libera_gpu_point_set_reference_particles(source, (uint)particles.Length, points, output, words, out words);
+                    return Native.libera_gpu_point_set_reference_particles(source, (uint)particles.Length, points, events, output, words, out words);
             }
         }
 
