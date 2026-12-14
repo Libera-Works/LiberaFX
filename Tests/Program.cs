@@ -1109,6 +1109,23 @@ internal static class Program
             LiberaFx.Tests.WorldFieldTests.WriteUnitsFixture(unitsDirectory);
             return;
         }
+        // #164 engine content: an effect attached to a bone, and particles riding an Engine Spline.
+        if (args is ["--engine-content"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.WorldFieldTests.CheckAttachFixture();
+            PointSetCompilationTests.CheckEngineSplineFollow();
+            Console.WriteLine("Engine content fixtures passed.");
+            return;
+        }
+        if (args is ["--engine-content-fixtures", var engineContentDirectory])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.WorldFieldTests.WriteAttachFixture(engineContentDirectory);
+            PointSetCompilationTests.WriteEngineSplineFollowFixture(engineContentDirectory);
+            Console.WriteLine("Engine content fixtures written to " + engineContentDirectory);
+            return;
+        }
         if (args is ["--bounds-fixtures", var boundsDirectory])
         {
             InitializeIsolatedUi();
