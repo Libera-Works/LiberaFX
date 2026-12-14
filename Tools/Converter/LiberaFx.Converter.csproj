@@ -39,6 +39,7 @@
     <Compile Include="..\..\Services\Compilation\TimeOutputLowering.cs" Link="Services\TimeOutputLowering.cs" />
     <Compile Include="..\..\Services\Compilation\PostProcessLowering.cs" Link="Services\PostProcessLowering.cs" />
     <Compile Include="..\..\Services\Compilation\FlowMapFieldLowering.cs" Link="Services\FlowMapFieldLowering.cs" />
+    <Compile Include="..\..\Services\Compilation\LocalFieldLowering.cs" Link="Services\LocalFieldLowering.cs" />
     <Compile Include="..\..\Models\Graph\FlowMapFieldSchema.cs" Link="Models\FlowMapFieldSchema.cs" />
     <Compile Include="..\..\Models\Graph\BuiltInAssets.cs" Link="Models\BuiltInAssets.cs" />
     <Compile Include="..\..\Models\Graph\DrawOrder.cs" Link="Models\DrawOrder.cs" />
