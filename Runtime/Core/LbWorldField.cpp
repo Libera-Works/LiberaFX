@@ -68,24 +68,20 @@ bool invert(const Matrix &matrix, Matrix &inverse) noexcept
 
 void Frame::clear() noexcept
 {
-    // Keep the source buffers for addSourceCopy. Growing the spare list can fail only before the frame reaches its
-    // steady size; a buffer that cannot be kept is simply freed.
-    for (auto &source : sources_)
+    // Keep the source slots and their buffers for addSourceCopy.
+    for (std::size_t index = 0; index < sourceCount_; ++index)
     {
+        auto &source = sources_[index];
+        source.instance = 0;
+        source.system = 0;
+        source.tags = nullptr;
+        source.collected = nullptr;
         source.points.clear();
         source.ids.clear();
         source.colors.clear();
         source.gatherValues.clear();
-        try
-        {
-            spareSources_.push_back(std::move(source));
-        }
-        catch (const std::bad_alloc &)
-        {
-            break;
-        }
     }
-    sources_.clear();
+    sourceCount_ = 0;
     attractors_.clear();
     externals_.clear();
     fluids_.clear();
@@ -97,24 +93,32 @@ void Frame::clear() noexcept
     consumers_.clear();
 }
 
+SourceSet &Frame::nextSourceSlot()
+{
+    if (sourceCount_ == sources_.size()) sources_.emplace_back();
+    return sources_[sourceCount_++];
+}
+
 void Frame::addSource(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
                       std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected,
                       std::vector<std::uint32_t> &&colors)
 {
     if (colors.size() != worldPoints.size() / 3) colors.assign(worldPoints.size() / 3, 0xFFFFFFFFu);
-    sources_.push_back({instance, system, &tags, std::move(worldPoints), std::move(ids), std::move(colors), collected});
+    auto &source = nextSourceSlot();
+    source.instance = instance;
+    source.system = system;
+    source.tags = &tags;
+    source.collected = collected;
+    source.points = std::move(worldPoints);
+    source.ids = std::move(ids);
+    source.colors = std::move(colors);
 }
 
 void Frame::addSourceCopy(std::uintptr_t instance, std::uintptr_t system, const std::vector<std::string> &tags,
                           const std::vector<double> &worldPoints, const std::vector<std::uint64_t> &ids,
                           const std::vector<std::uint32_t> &colors, bool *collected)
 {
-    auto source = SourceSet{};
-    if (!spareSources_.empty())
-    {
-        source = std::move(spareSources_.back());
-        spareSources_.pop_back();
-    }
+    auto &source = nextSourceSlot();
     source.instance = instance;
     source.system = system;
     source.tags = &tags;
@@ -129,7 +133,6 @@ void Frame::addSourceCopy(std::uintptr_t instance, std::uintptr_t system, const 
     {
         source.colors.assign(worldPoints.size() / 3, 0xFFFFFFFFu);
     }
-    sources_.push_back(std::move(source));
 }
 
 std::uint32_t packColor(const double rgba[4]) noexcept
@@ -421,21 +424,22 @@ const View *Frame::bind(const void *consumer, std::uintptr_t instance, const std
         if (remembers)
         {
             auto matched = std::vector<const SourceSet *>{};
-            for (const auto &source : sources_)
-                if (collects(definition, source, instance)) matched.push_back(&source);
+            for (std::size_t source = 0; source < sourceCount_; ++source)
+                if (collects(definition, sources_[source], instance)) matched.push_back(&sources_[source]);
             ranks = remember((*memory)[index], definition, matched, world, inverse, time, binding.truncated);
         }
         if (definition.kind == Kind::CollectParticles && definition.shape == Shape::Ribbon)
         {
             auto matched = std::vector<const SourceSet *>{};
-            for (const auto &source : sources_)
-                if (collects(definition, source, instance)) matched.push_back(&source);
+            for (std::size_t source = 0; source < sourceCount_; ++source)
+                if (collects(definition, sources_[source], instance)) matched.push_back(&sources_[source]);
             buildRibbon(binding, matched, definition.maxSources);
         }
         else if (definition.kind == Kind::CollectParticles)
         {
-            for (const auto &source : sources_)
+            for (std::size_t slot = 0; slot < sourceCount_; ++slot)
             {
+                const auto &source = sources_[slot];
                 if (!collects(definition, source, instance)) continue;
                 const auto room = static_cast<std::size_t>(definition.maxSources) * 3 - binding.points.size();
                 const auto take = std::min(room, source.points.size());

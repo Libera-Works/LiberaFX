@@ -632,7 +632,7 @@ class Frame final
     // definitions that remember.
     const View *bind(const void *consumer, std::uintptr_t instance, const std::vector<Definition> &definitions, const Matrix &world,
                      double time = 0, std::vector<Memory> *memory = nullptr);
-    std::size_t sourceCount() const noexcept { return sources_.size(); }
+    std::size_t sourceCount() const noexcept { return sourceCount_; }
     // W7b: published Fields matching the tags, read at a world position (engine
     // queries between frames; Libera Field Receiver). World space.
     Sample query(QueryMode mode, const std::vector<std::string> &tags, Combine combine, const double worldPosition[3]) const;
@@ -650,9 +650,12 @@ class Frame final
     // Particle Field (LbWorldFieldGather.cpp): the grid of row `field` for this instance, gathered once a frame.
     std::shared_ptr<const Fluid> gather(const Definition &definition, std::uint32_t field, std::uintptr_t instance, const Matrix &world,
                                         bool &truncated);
+    // This frame's sources are the first sourceCount_ entries. clear() empties them in place and keeps the rest of
+    // the slots, so a later addSourceCopy reuses their buffers without constructing (or moving) any container: with
+    // MSVC iterator debugging even an empty vector allocates when it is constructed or moved.
     std::vector<SourceSet> sources_;
-    // Sources of earlier frames, emptied with their capacity kept, for addSourceCopy.
-    std::vector<SourceSet> spareSources_;
+    std::size_t sourceCount_ = 0;
+    SourceSet &nextSourceSlot();
     std::vector<Attractor> attractors_;
     std::vector<External> externals_;
     std::vector<std::shared_ptr<const Fluid>> fluids_;

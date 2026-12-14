@@ -17,8 +17,8 @@ namespace pf = liberafx::particle_field;
 
 void Frame::addGatherValues(std::uint32_t field, std::vector<double> &&values)
 {
-    if (sources_.empty() || values.size() != sources_.back().points.size()) return;
-    sources_.back().gatherValues.emplace_back(field, std::move(values));
+    if (sourceCount_ == 0 || values.size() != sources_[sourceCount_ - 1].points.size()) return;
+    sources_[sourceCount_ - 1].gatherValues.emplace_back(field, std::move(values));
 }
 
 void Frame::addParticleGrid(std::shared_ptr<const ParticleGrid> grid)
@@ -45,7 +45,7 @@ std::shared_ptr<const Fluid> Frame::gather(const Definition &definition, std::ui
     const auto total = static_cast<std::size_t>(dims[0]) * dims[1] * dims[2];
     auto cells = std::vector<std::uint32_t>(total * pf::kLbWordsPerCell, 0u);
     if (definition.gatherSource == GatherSource::Cpu)
-        detail::gatherCpu(definition, field, sources_, instance, boxMin, dims, cells, cut);
+        detail::gatherCpu(definition, field, sources_.data(), sourceCount_, instance, boxMin, dims, cells, cut);
     else
         // Every GPU system instance of this effect that feeds this row: integer sums, so the order does not matter.
         for (const auto &grid : particleGrids_)
@@ -73,8 +73,8 @@ void gatherBox(const Definition &definition, const Matrix &world, double boxMin[
     for (auto axis = 0; axis < 3; ++axis) boxMin[axis] = center[axis] - 0.5 * definition.cell * dims[axis];
 }
 
-void gatherCpu(const Definition &definition, std::uint32_t field, const std::vector<SourceSet> &sources, std::uintptr_t instance,
-               const double boxMin[3], const std::uint32_t dims[3], std::vector<std::uint32_t> &cells, bool &truncated)
+void gatherCpu(const Definition &definition, std::uint32_t field, const SourceSet *sources, std::size_t sourceCount,
+               std::uintptr_t instance, const double boxMin[3], const std::uint32_t dims[3], std::vector<std::uint32_t> &cells, bool &truncated)
 {
     struct Item final
     {
@@ -82,7 +82,7 @@ void gatherCpu(const Definition &definition, std::uint32_t field, const std::vec
         std::uint32_t source, point;
     };
     auto items = std::vector<Item>{};
-    for (std::size_t index = 0; index < sources.size(); ++index)
+    for (std::size_t index = 0; index < sourceCount; ++index)
     {
         const auto &source = sources[index];
         if (source.instance != instance || definition.queryTags.empty() || !queryMatches(QueryMode::Any, definition.queryTags, *source.tags))

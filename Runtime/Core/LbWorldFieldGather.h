@@ -13,9 +13,10 @@ namespace liberafx::world_field::detail
 {
 // The fixed-point grid of a CPU source: the frame's sources carrying the Field's internal tag of this instance
 // (captured at the frame start: one frame late), at most particle_field::kLbMaxParticles of them (lowest ids first).
-// cells: particle_field::kLbWordsPerCell words a cell. truncated: some particles were left out.
-void gatherCpu(const Definition &definition, std::uint32_t field, const std::vector<SourceSet> &sources, std::uintptr_t instance,
-               const double boxMin[3], const std::uint32_t dims[3], std::vector<std::uint32_t> &cells, bool &truncated);
+// sources: the frame's first sourceCount sources. cells: particle_field::kLbWordsPerCell words a cell. truncated: some
+// particles were left out.
+void gatherCpu(const Definition &definition, std::uint32_t field, const SourceSet *sources, std::size_t sourceCount,
+               std::uintptr_t instance, const double boxMin[3], const std::uint32_t dims[3], std::vector<std::uint32_t> &cells, bool &truncated);
 
 // Turns fixed-point sums into a world-space grid (velocity xyz, influence) for sampling and packing: Density pushes
 // down the density gradient, Velocity / Attribute carry their mean faded where a cell holds less than full density.

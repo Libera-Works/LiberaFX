@@ -302,12 +302,15 @@ static void fieldFrameRecycling()
     using namespace liberafx;
     const auto tags=std::vector<std::string>{"wind"};
     auto points=std::vector<double>(3*64,1.0); auto ids=std::vector<std::uint64_t>(64,7); auto colors=std::vector<std::uint32_t>(64,0x80FF00FFu);
+    // Built outside the counted region: with MSVC iterator debugging (Debug builds) constructing even an empty vector
+    // allocates its debug proxy, so a `{}` argument would count as the frame's allocation.
+    const auto white=std::vector<std::uint32_t>{};
     auto frame=world_field::Frame{};
     for (auto step=0;step<3;++step) {
         const auto before=allocation_check::count.load(); allocation_check::enabled=true;
         frame.clear();
         frame.addSourceCopy(1,1,tags,points,ids,colors);
-        frame.addSourceCopy(1,2,tags,points,ids,{});
+        frame.addSourceCopy(1,2,tags,points,ids,white);
         allocation_check::enabled=false;
         pool_tests::require(frame.sourceCount()==2,"Both copied sources are in the frame.");
         if (step>=2) pool_tests::require(allocation_check::count.load()==before,"A recycled World Field frame allocated for copied sources.");
