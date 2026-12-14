@@ -181,7 +181,11 @@ internal static partial class WorldFieldTests
                 Check(release(pebbleHost));
             }
         }
-        finally { NativeLibrary.Free(library); }
+        finally
+        {
+            try { PreviewCopiesShareFields(library); }
+            finally { NativeLibrary.Free(library); }
+        }
     }
 
     private static LiberaCoordinateBasis unrealBasisStorage = UnrealBasis;
@@ -213,6 +217,83 @@ internal static partial class WorldFieldTests
     }
 
     private static GraphSnapshot WithPublish(params (string Id, object Value)[] overrides) => Gust(overrides);
+
+    // #179 preview copies: one package that publishes an always-on box of wind (half size 10 m, +y at 3) tagged
+    // Libera.Wind and whose Leaf particles read every Libera.Wind Field, its own included (Exclude this effect off).
+    // Copies that share one World Field frame read 3 per copy; a copy stepped on its own reads only its own 3.
+    internal static GraphSnapshot PreviewWind()
+    {
+        var gust = Node("WorldFieldPublishAttractor") with
+        {
+            Parameters = GraphLayers.WithTags(
+            [
+                Parameter("fieldName", "string", "Gust"), Parameter("radius", "float", 12d), Parameter("strength", "float", 3d),
+                Parameter("coreShape", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e12", 1), Parameter("extent", "vector3", new[] { 10d, 10, 10 }),
+                Parameter("forceMode", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e13", 1), Parameter("direction", "vector3", new[] { 0d, 1, 0 }),
+                Parameter("timeShape", "enum:a17e0000-82d7-4b6a-9f15-6e2d0a7b5e14", 0)
+            ], ["Libera.Wind"])
+        };
+        var wind = Node("WorldFieldCollectFields") with
+        {
+            Parameters = GraphLayers.WithTags([Parameter("fieldName", "string", "Wind"), Parameter("excludeSelf", "bool", false)], ["Libera.Wind"])
+        };
+        var fields = WithField(WithField(new GraphSnapshot([], []), gust), wind);
+        return OwnerPlaced(Reader("Leaf", fields, "Wind", ("force", "x"), ("force", "y"), ("force", "z"), ("influence", null)));
+    }
+
+    // Two hosts of the preview wind package in one effect world read both winds (6); one host on its own reads 3.
+    private static void PreviewCopiesShareFields(nint library)
+    {
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var create = Export<CreateHost>("libera_spawnable_host_create");
+        var release = Export<Release>("libera_spawnable_host_release");
+        var advance = Export<Advance>("libera_spawnable_host_advance");
+        var count = Export<Count>("libera_spawnable_host_cpu_particle_count");
+        var particle = Export<Particle>("libera_spawnable_host_cpu_particle_at");
+        var createWorld = Export<CreateWorld>("libera_effect_world_create");
+        var advanceWorld = Export<AdvanceWorld>("libera_effect_world_advance");
+        var releaseWorld = Export<ReleaseWorld>("libera_effect_world_release");
+        var graph = PreviewWind();
+        GraphValidator.ValidateDocument(graph);
+        var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph)));
+        var key = graph.Nodes.Single(node => node.Name == "Leaf").Id.ToByteArray(true);
+        var hosts = new ulong[3];
+        for (var index = 0; index < hosts.Length; ++index)
+            Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out hosts[index]));
+        Check(createWorld(8, 2, out var world));
+        var memory = Marshal.AllocHGlobal(CpuParticleSnapshotLayout.Size);
+        try
+        {
+            double WindY(ulong host)
+            {
+                Check(count(host, key, out var alive));
+                Require(alive == 2, $"Both Leaf particles are alive ({alive}).");
+                Check(particle(host, key, 0, memory));
+                return CpuParticleSnapshotLayout.Lane(memory, 4);
+            }
+            var frames = new EffectFrame[2];
+            for (var step = 0; step <= 4; ++step)
+            {
+                var time = step / 60.0;
+                var delta = step == 0 ? 0 : 1 / 60.0;
+                Check(advance(hosts[2], time, delta));
+                frames[0] = new EffectFrame { Host = hosts[0], Time = time, Delta = delta };
+                frames[1] = new EffectFrame { Host = hosts[1], Time = time, Delta = delta };
+                Check(advanceWorld(world, frames, 2));
+                foreach (var frame in frames) Check(frame.Result);
+            }
+            Require(Near(WindY(hosts[2]), 3), $"A copy stepped alone reads only its own wind: {WindY(hosts[2])}.");
+            Require(Near(WindY(hosts[0]), 6) && Near(WindY(hosts[1]), 6),
+                $"Two copies in one world read both winds: {WindY(hosts[0])}, {WindY(hosts[1])}.");
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memory);
+            Check(releaseWorld(world));
+            foreach (var host in hosts) Check(release(host));
+        }
+    }
+
 
     // Leaf: two particles at x = 1 and 2 that record the wind (force xyz, influence).
     private static GraphSnapshot Leaf() =>

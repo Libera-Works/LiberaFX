@@ -1042,6 +1042,14 @@
         {
           "from": "spawnable/spawnable.adapter.ids.json",
           "to": "adapter.ids.json"
+        },
+        {
+          "from": "wf/preview-wind.lfxp",
+          "to": "preview-wind.lfxp"
+        },
+        {
+          "from": "wf/preview-wind.txt",
+          "to": "preview-wind.txt"
         }
       ],
       "repoFiles": [
@@ -1056,7 +1064,8 @@
       "window": false,
       "env": {},
       "args": [],
-      "timeoutSeconds": 180
+      "timeoutSeconds": 180,
+      "testHooks": true
     },
     "package_smoke": {
       "files": [

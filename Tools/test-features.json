@@ -788,6 +788,7 @@
         "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.Events.cs",
         "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.Camera.cs",
         "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSharedSimulation.cs",
+        "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.PreviewWorld.cs",
         "Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxUnityBindingAsset.cs",
         "Runtime/tests/SpawnableHostPoolTests.cpp",
         "Runtime/tests/PreparedPoolMemoryTests.cpp",
@@ -3227,7 +3228,7 @@
         "Runtime/Integrations/Godot/Tests/godot_wss_editor_send_smoke.gd",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaPreviewMotionTests.cpp"
       ],
-      "dependsOn": ["runtime-host", "spawnable-package"],
+      "dependsOn": ["runtime-host", "spawnable-package", "world-field"],
       "ui": ["--runtime-integration"],
       "tests": {
         "dotnet": ["--preview-protocol", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"],
@@ -3241,6 +3242,7 @@
           "Libera.Editor.Preview.NativeCameraNavigation",
           "Libera.Editor.Preview.ProfileRestart",
           "Libera.Runtime.EditorConnection.PreviewMotionInstances",
+          "Libera.Runtime.EditorConnection.PreviewMotionWorldFields",
           "Libera.Runtime.EditorTransport.ReceiveQueueBurst",
           "Libera.Runtime.EditorTransport.Validation"
         ],

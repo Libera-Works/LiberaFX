@@ -89,6 +89,7 @@ public:
     virtual void OnUnregister() override;
 
 protected:
+    void BeginSharedPreview();
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type endPlayReason) override;
 

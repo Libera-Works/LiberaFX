@@ -22,6 +22,10 @@ namespace LiberaFx.Unity
             new System.Collections.Generic.List<LiberaFxSpawnableComponent>();
         private Matrix4x4[] instanceMatrices = { Matrix4x4.identity };
         private readonly LiberaFxPreviewClient client = new LiberaFxPreviewClient();
+        // #179 the instances step together in one effect world, so they write and read World Fields together.
+        private readonly LiberaFxPreviewWorld world = new LiberaFxPreviewWorld();
+        private readonly System.Collections.Generic.List<LiberaFxSpawnableComponent> stepping =
+            new System.Collections.Generic.List<LiberaFxSpawnableComponent>();
         private double time;
         private double targetTime;
         // #109/#145: the editor's tier preview, -1 = the project's mapping. Only this preview's effect uses it, and the
@@ -195,37 +199,24 @@ namespace LiberaFx.Unity
             return NativeResult.Ok;
         }
 
+        // Every instance takes the same steps toward the preview time, each step one frame of the preview's world.
         internal void StepTowardTarget()
         {
             if (!effect) return;
-            foreach (var instance in Instances()) StepTowardTarget(instance);
-            time = effect.ElapsedTime;
-        }
-
-        private void StepTowardTarget(LiberaFxSpawnableComponent instance)
-        {
-            if (instance.IsRootFinished || instance.ElapsedTime >= targetTime)
-            {
-                return;
-            }
+            stepping.Clear();
+            stepping.AddRange(Instances());
             var stopwatch = Stopwatch.StartNew();
-            var steps = 0;
-            while (instance.ElapsedTime < targetTime && !instance.IsRootFinished)
+            for (var steps = 0; steps < MaxCatchupStepsPerFrame; ++steps)
             {
-                if (steps >= MaxCatchupStepsPerFrame || steps > 0 && stopwatch.Elapsed.TotalMilliseconds >= MaxCatchupMilliseconds)
+                if (steps > 0 && stopwatch.Elapsed.TotalMilliseconds >= MaxCatchupMilliseconds) break;
+                if (!world.Step(stepping, targetTime, 1.0 / 60, out var result)) break;
+                if (result != NativeResult.Ok)
                 {
-                    break;
+                    var failed = stepping.Find(instance => instance && !string.IsNullOrEmpty(instance.LastError));
+                    throw new InvalidOperationException("Could not advance Unity preview: " + (failed ? failed.LastError : result.ToString()));
                 }
-                if (instance.AdvancePreview(Math.Min(targetTime, instance.ElapsedTime + 1.0 / 60)) != NativeResult.Ok)
-                {
-                    throw new InvalidOperationException("Could not advance Unity preview: " + instance.LastError);
-                }
-                ++steps;
             }
-            if (!string.IsNullOrEmpty(instance.LastError))
-            {
-                throw new InvalidOperationException(instance.LastError);
-            }
+            time = effect.ElapsedTime;
         }
 
         internal void Draw(Rect rect)
@@ -243,6 +234,8 @@ namespace LiberaFx.Unity
         private void Restart()
         {
             DestroyEffect();
+            // A fresh world: what the last run left in it (lingering wind) does not blow into the replay.
+            world.Dispose();
             effect = CreateInstance(0);
             for (var index = 1; index < instanceMatrices.Length; index++) copies.Add(CreateInstance(index));
             time = 0;
@@ -322,6 +315,7 @@ namespace LiberaFx.Unity
         public void Dispose()
         {
             Clear();
+            world.Dispose();
             client.Dispose();
             viewport.Cleanup();
         }

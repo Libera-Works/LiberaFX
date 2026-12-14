@@ -34,6 +34,7 @@ struct FState
     liberafx::CoordinateBasis Basis = liberafx::CoordinateBasis::unreal();
     bool bMixedBasisWarned = false; // #162: one world = one basis
     TArray<liberafx::FieldPhysicsEvent> LastPhysics;
+    bool bEnabledOutsideGame = false; // #179 EnableSharedWorld
     FState()
     {
         Pending.Reserve(1024);
@@ -68,6 +69,10 @@ class FWorlds
         FWorldDelegates::OnWorldPostActorTick.Remove(TickHandle);
         FWorldDelegates::OnWorldCleanup.Remove(CleanupHandle);
     }
+    TSharedPtr<FState> Share(UWorld *world)
+    {
+        return States.FindRef(world);
+    }
     FState *Find(UWorld *world)
     {
         auto *found = States.Find(world);
@@ -96,7 +101,12 @@ class FWorlds
         }
         // #153: automatic shrinking of grown pools (off unless the profile sets preparedPoolIdleTrimSeconds).
         (void)state->Prepared.update();
-        if (state->Pending.IsEmpty())
+        Advance(world, *state);
+    }
+    void Advance(UWorld *world, FState &stateRef)
+    {
+        auto *state = &stateRef;
+        if (state->Pending.IsEmpty() || !state->Executor)
         {
             return;
         }
@@ -157,6 +167,38 @@ static FWorlds &Worlds()
 {
     static FWorlds value;
     return value;
+}
+void EnableSharedWorld(UWorld *world)
+{
+    if (IsInGameThread() && world) Worlds().Get(world).bEnabledOutsideGame = true;
+}
+bool IsSharedWorld(UWorld *world)
+{
+    if (!world) return false;
+    if (world->IsGameWorld()) return true;
+    auto *state = Worlds().Find(world);
+    return state && state->bEnabledOutsideGame;
+}
+void ResetSharedWorld(UWorld *world)
+{
+    if (!IsInGameThread() || !world || world->IsGameWorld()) return;
+    auto *state = Worlds().Find(world);
+    if (!state || !state->bEnabledOutsideGame) return;
+    AdvanceNow(world);
+    auto options = liberafx::EffectWorldOptions{};
+    options.maximumEffects = static_cast<std::size_t>(LiberaRuntimeProfileLimit(
+        static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
+    options.scheduler = {Enqueue, nullptr};
+    auto fresh = std::unique_ptr<liberafx::EffectWorld>{};
+    if (liberafx::EffectWorld::create(options, fresh) == liberafx::Result::Ok) state->Executor = MoveTemp(fresh);
+}
+void AdvanceNow(UWorld *world)
+{
+    if (!IsInGameThread() || !world) return;
+    // The state stays alive through the advance even if an event handler tears the world's state down.
+    auto &worlds = Worlds();
+    auto lifetime = worlds.Share(world);
+    if (lifetime) worlds.Advance(world, *lifetime);
 }
 liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
                          const liberafx::SpawnableHostPoolOptions &options)
@@ -287,7 +329,7 @@ bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, 
            double delta)
 {
     auto *world = component.GetWorld();
-    if (!world || !world->IsGameWorld() || !host.supportsSharedExecution())
+    if (!IsSharedWorld(world) || !host.supportsSharedExecution())
     {
         return false;
     }

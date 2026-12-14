@@ -1,6 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaEditorConnectionComponent.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaSpawnableAsset.h"
+#include "LiberaSpawnableComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
@@ -138,6 +140,99 @@ bool FLiberaPreviewMotionInstancesTest::RunTest(const FString&)
         Frame(4, 0, 0, 0, 0, TConstArrayView<uint8>(reinterpret_cast<const uint8*>(reset.Get()), reset.Length()))));
     TestTrue(TEXT("Reset puts the owner back"), actor->GetActorLocation().Equals(base, 1e-3));
     connection->DisconnectFromEditor();
+    return true;
+}
+// #179 the copies are real instances: they write and read World Fields together, like game instances. The editor's
+// preview scene is not a game world, so the test plays in an editor preview world as the preview session does.
+// preview-wind.lfxp (--world-field-fixtures) publishes an always-on box of wind (+y at 3, half size 10 m) tagged
+// Libera.Wind, and its Leaf particles read every Libera.Wind Field, their own effect's included: one instance reads 3,
+// two instances 2 m apart read both winds (6) in each instance.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPreviewMotionWorldFieldsTest, "Libera.Runtime.EditorConnection.PreviewMotionWorldFields",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FLiberaPreviewMotionWorldFieldsTest::RunTest(const FString&)
+{
+    using namespace LiberaPreviewMotionTest;
+    auto directory = FString{};
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaWorldFieldFixtures="), directory))
+    {
+        AddError(TEXT("Supply -LiberaWorldFieldFixtures=<isolated compiler-produced fixture directory>."));
+        return false;
+    }
+    auto package = TArray<uint8>{};
+    auto leafText = FString{};
+    auto leaf = FGuid{};
+    if (!TestTrue(TEXT("preview-wind fixture"), FFileHelper::LoadFileToArray(package, *FPaths::Combine(directory, TEXT("preview-wind.lfxp"))) &&
+            FFileHelper::LoadFileToString(leafText, *FPaths::Combine(directory, TEXT("preview-wind.txt"))) &&
+            FGuid::Parse(leafText.TrimStartAndEnd(), leaf)))
+        return false;
+    auto* world = UWorld::CreateWorld(EWorldType::EditorPreview, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num);
+    if (!TestNotNull(TEXT("Isolated preview world"), world)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(world);
+    ON_SCOPE_EXIT
+    {
+        world->DestroyWorld(false);
+        GEngine->DestroyWorldContext(world);
+    };
+    auto* actor = world->SpawnActor<AActor>();
+    auto* root = NewObject<USceneComponent>(actor, TEXT("Root"));
+    actor->SetRootComponent(root);
+    root->RegisterComponent();
+    auto* effect = NewObject<ULiberaEffectComponent>(actor);
+    effect->bAutoPlay = false;
+    // The editor preview session plays its effect on its own; the connection makes it (and its copies) share.
+    effect->bUseSharedSimulation = false;
+    actor->AddInstanceComponent(effect);
+    effect->RegisterComponent();
+    auto* connection = NewObject<ULiberaEditorConnectionComponent>(actor);
+    connection->Target = effect;
+    actor->AddInstanceComponent(connection);
+    connection->RegisterComponent();
+    if (!TestTrue(TEXT("Socket-less preview starts"), connection->BeginPreviewForTest())) return false;
+    const auto evaluate = [&]
+    {
+        for (auto tick = 0; tick < 8; ++tick) connection->TickComponent(0, LEVELTICK_All, nullptr);
+    };
+    // The wind (force y) the Leaf particle 1 of an instance recorded in its colour (g), and its shared frame size.
+    const auto wind = [&](ULiberaEffectComponent* instance, int32& batch) -> double
+    {
+        auto* playback = instance && instance->GetOwner() ? instance->GetOwner()->FindComponentByClass<ULiberaSpawnableComponent>() : nullptr;
+        batch = playback ? playback->LastSimulationBatchSize : -1;
+        auto count = uint32{};
+        if (!playback || playback->ReadCpuParticleCount(leaf, count) != ELiberaRuntimeResult::Ok) return -1;
+        for (auto index = uint32{}; index < count; ++index)
+        {
+            auto id = uint64{};
+            double x, y, z, r, g, b, a, sx, sy;
+            if (playback->ReadCpuParticleAt(leaf, index, id, x, y, z, r, g, b, a, sx, sy) == ELiberaRuntimeResult::Ok && id == 1) return g;
+        }
+        return -1;
+    };
+    if (!TestTrue(TEXT("Program plays the package"), connection->ApplyMessageForTest(Frame(1, 1, 0, 0.1, 0, package)))) return false;
+    evaluate();
+    auto batch = 0;
+    const auto alone = wind(effect, batch);
+    AddInfo(FString::Printf(TEXT("One instance: wind %f, shared frame of %d"), alone, batch));
+    TestTrue(TEXT("One instance reads its own wind (3)"), FMath::IsNearlyEqual(alone, 3.0, 1e-5));
+    TestTrue(TEXT("The previewed effect plays at the preview time"), FMath::IsNearlyEqual(effect->TimeSeconds, 0.1, 1e-5));
+
+    const double apart[32] = { 1, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
+                               1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+    if (!TestTrue(TEXT("Two preview matrices are accepted"), connection->ApplyMessageForTest(Motion(TConstArrayView<double>(apart, 32))))) return false;
+    evaluate();
+    auto* copy = connection->PreviewInstanceForTest(1);
+    if (!TestEqual(TEXT("Two matrices give two instances"), connection->PreviewInstanceCountForTest(), 2) || !TestNotNull(TEXT("The copy"), copy))
+        return false;
+    auto copyBatch = 0;
+    const auto first = wind(effect, batch);
+    const auto second = wind(copy, copyBatch);
+    AddInfo(FString::Printf(TEXT("Two instances: wind %f / %f, shared frames of %d / %d"), first, second, batch, copyBatch));
+    TestTrue(TEXT("Both instances play at the preview time"),
+        FMath::IsNearlyEqual(effect->TimeSeconds, 0.1, 1e-5) && FMath::IsNearlyEqual(copy->TimeSeconds, 0.1, 1e-5));
+    TestTrue(TEXT("The instances step in one shared frame"), batch == 2 && copyBatch == 2);
+    TestTrue(TEXT("Each instance reads both winds (6)"), FMath::IsNearlyEqual(first, 6.0, 1e-5) && FMath::IsNearlyEqual(second, 6.0, 1e-5));
+    connection->DisconnectFromEditor();
+    TestFalse(TEXT("Closing the preview gives the effect its own Use Shared Simulation back"), effect->bUseSharedSimulation);
     return true;
 }
 #endif

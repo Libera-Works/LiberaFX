@@ -218,7 +218,8 @@
     },
     "LiberaFx.Unity.Editor.LiberaFxWssPreviewVerification.Run": {
       "env": {
-        "LIBERAFX_QUALITY_FIXTURE_DIR": "{fixtures}/quality"
+        "LIBERAFX_QUALITY_FIXTURE_DIR": "{fixtures}/quality",
+        "LIBERAFX_UNITY_WORLD_FIELD_FIXTURES": "{fixtures}/wf"
       },
       "timeoutSeconds": 600,
       "quit": true

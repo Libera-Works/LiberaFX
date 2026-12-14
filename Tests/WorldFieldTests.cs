@@ -364,6 +364,11 @@ internal static partial class WorldFieldTests
         File.WriteAllBytes(Path.Combine(directory, "fluid-fields.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(fluids))));
         File.WriteAllLines(Path.Combine(directory, "fluid-field.txt"),
             [$"fluids fluid-fields.lfxp {fluids.Nodes.Single(node => node.Name == "Leaf").Id:D}"]);
+        // #179 preview copies (Libera.Runtime.EditorConnection.PreviewMotionWorldFields, LiberaFxWssPreviewVerification,
+        // package_preview_smoke): copies of one package share World Fields; the Leaf system's particles record the wind.
+        var previewWind = PreviewWind();
+        File.WriteAllBytes(Path.Combine(directory, "preview-wind.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(previewWind))));
+        File.WriteAllText(Path.Combine(directory, "preview-wind.txt"), $"{previewWind.Nodes.Single(node => node.Name == "Leaf").Id:D}" + Environment.NewLine);
     }
 
     // A GPU-only effect tagged Ki.Spark: four GPU particles that stay at the effect origin.

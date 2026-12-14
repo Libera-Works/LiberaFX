@@ -67,6 +67,52 @@ void LiberaSharedEffectWorld::_process(double)
     ready_.clear();
 }
 
+int LiberaSharedEffectWorld::advance_now(const std::vector<LiberaEffectPlayer*>& players, double delta)
+{
+    if (!world_ && EffectWorld::create({}, world_) != Result::Ok) { return static_cast<int>(Result::NotReady); }
+    struct Entry { uint64_t player = 0, generation = 0, revision = 0; double time = 0; std::size_t frame = SIZE_MAX; };
+    auto entries = std::vector<Entry>{};
+    auto frames = std::vector<EffectFrame>{};
+    auto alone = std::vector<uint64_t>{};
+    entries.reserve(players.size()); frames.reserve(players.size());
+    for (auto* player : players) {
+        auto entry = Entry{static_cast<uint64_t>(player->get_instance_id())};
+        auto input = Result::Ok;
+        auto* host = player->begin_shared_step(delta, entry.generation, entry.revision, entry.time, input);
+        if (input != Result::Ok) { return static_cast<int>(input); }
+        if (!host || frames.size() == 1024) { alone.push_back(entry.player); continue; }
+        if (frames.empty()) basis_ = player->coordinate_basis();
+        else if (!mixedBasisWarned_ && !sameCoordinateBasis(basis_, player->coordinate_basis())) {
+            mixedBasisWarned_ = true;
+            godot::UtilityFunctions::push_warning("LIBERA FX: effects with different coordinate bases share one "
+                "world; its Fields and physics use the first effect's. Give them the same basis.");
+        }
+        entry.frame = frames.size();
+        frames.push_back({host, entry.time, delta});
+        entries.push_back(entry);
+    }
+    const auto status = world_->advance(frames.data(), frames.size());
+    physics_.clear();
+    if (status == Result::Ok) applyPhysicsEvents();
+    auto first = 0;
+    for (const auto& entry : entries) {
+        // Event handlers may stop/free/restart another player after the join.
+        auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(entry.player));
+        auto* host = player ? player->shared_host(entry.generation, entry.revision) : nullptr;
+        if (!host || frames[entry.frame].host != host) { continue; }
+        player->record_shared_frame(frames.size(), world_->stats().lastExecutingLanes);
+        const auto result = status == Result::Ok ? frames[entry.frame].result : host->advance(entry.time, delta);
+        const auto completed = player->complete_shared(entry.generation, entry.time, result);
+        if (first == 0) first = completed;
+    }
+    for (const auto id : alone) {
+        auto* player = godot::Object::cast_to<LiberaEffectPlayer>(godot::ObjectDB::get_instance(id));
+        const auto result = player ? player->advance(delta) : 0;
+        if (first == 0) first = result;
+    }
+    return first;
+}
+
 void initialize(godot::ModuleInitializationLevel level)
 {
     if (level == godot::MODULE_INITIALIZATION_LEVEL_SCENE) {

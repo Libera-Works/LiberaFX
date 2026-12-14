@@ -93,6 +93,9 @@ func run() -> void:
 		return
 	if not check(int(player.get("quality_tier")) == own_tier, "Closing the preview gives the player its own tier back"):
 		return
+	var wind_error := preview_copies_share_world_fields()
+	if not check(wind_error.is_empty(), "Preview copies write and read World Fields together: " + wind_error):
+		return
 	# A package that names a Godot resource by res:// path (a mapped Godot export) previews without bindings:
 	# the dock preview loads and binds it. Here the cube identity is swapped for a same-length res:// mesh.
 	const MESH_PATH := "res://liberafx_preview_c.tres"
@@ -117,8 +120,54 @@ func run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(MESH_PATH))
 	if not check(mapped_ok, "The preview binds the package's res:// resources (%d swapped): %s" % [swapped, mapped_result]):
 		return
-	print("PASS: Godot package preview scene, quality before program, seek, resync, Editor Send then playback, preview motion instances and res:// resources")
+	print("PASS: Godot package preview scene, quality before program, seek, resync, Editor Send then playback, preview motion instances sharing World Fields and res:// resources")
 	quit(0)
+
+
+# #179: preview copies are real instances in the tree's shared world. preview-wind.lfxp publishes an always-on box
+# of wind (+y at 3, half size 10 m) tagged Libera.Wind, and its Leaf particles read every Libera.Wind Field, their own
+# effect's included: one instance reads 3, two instances placed 2 m apart read both winds (6) in each instance.
+func preview_copies_share_world_fields() -> String:
+	var bytes := FileAccess.get_file_as_bytes("res://preview-wind.lfxp")
+	var leaf := FileAccess.get_file_as_string("res://preview-wind.txt").strip_edges()
+	if bytes.is_empty() or leaf.is_empty():
+		return "preview-wind fixture missing"
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
+	holder.add_child(player)
+	var wind_preview: Variant = load("res://liberafx_package_preview.gd").new()
+	wind_preview.initialize(player)
+	var result := ""
+	if wind_preview.consume(frame(1, 1, 0, 0.1, bytes))["result"] != 0 or wind_preview.tick() != 0:
+		result = "one instance did not play: " + wind_preview.error
+	var alone := wind_y(player, leaf)
+	print("OBS: preview wind, one instance ", alone)
+	if result.is_empty() and not is_equal_approx(alone, 3.0):
+		result = "one instance reads %s, not its own 3" % alone
+	var apart := [1.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+			1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+	if result.is_empty() and (wind_preview.consume(control_frame(JSON.stringify(
+			{"type": "preview_motion", "matrices": apart}).to_utf8_buffer()))["result"] != 0 or wind_preview.tick() != 0):
+		result = "two instances were refused: " + wind_preview.error
+	if result.is_empty():
+		var copies: Array = wind_preview.get_copies()
+		var both := [wind_y(player, leaf), wind_y(copies[0], leaf) if copies.size() == 1 else -1.0]
+		print("OBS: preview wind, two instances ", both)
+		if not same_time(copies, player) or not is_equal_approx(both[0], 6.0) or not is_equal_approx(both[1], 6.0):
+			result = "two instances read %s, not both winds (6)" % [both]
+	wind_preview.close()
+	holder.queue_free()
+	return result
+
+
+# The wind (force y) the Leaf particle 1 recorded in its colour (g).
+func wind_y(player: Node, system: String) -> float:
+	var values: PackedFloat64Array = player.call("_test_read_cpu_particles", system)
+	for index in range(0, values.size(), 10):
+		if int(values[index]) == 1:
+			return values[index + 5]
+	return -1.0
 
 
 func frame(kind: int, sequence: int, baseline: int, time: float,

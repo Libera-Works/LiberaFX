@@ -192,6 +192,46 @@ int LiberaEffectPlayer::advance(double delta)
     return code(Result::NotReady);
 }
 
+int LiberaEffectPlayer::advance_together(const godot::Array& others, double delta)
+{
+    if (!Thread::is_main_thread() || !std::isfinite(delta) || delta < 0) { return code(Result::InvalidArgument); }
+    if (dispatchingScriptAction_) { return code(Result::Busy); }
+    auto players = std::vector<LiberaEffectPlayer*>{this};
+    for (auto index = int64_t{}; index < others.size(); ++index) {
+        auto* other = Object::cast_to<LiberaEffectPlayer>(others[index]);
+        if (!other || std::find(players.begin(), players.end(), other) != players.end()) {
+            return code(Result::InvalidArgument);
+        }
+        players.push_back(other);
+    }
+    auto* world = shared_world();
+    if (!world) {
+        // Outside a tree there is no shared world: each player advances on its own.
+        for (auto* player : players) {
+            const auto result = player->advance(delta);
+            if (result != 0) return result;
+        }
+        return code(Result::Ok);
+    }
+    return world->advance_now(players, delta);
+}
+
+SpawnableHost* LiberaEffectPlayer::begin_shared_step(double delta, uint64_t& generation, uint64_t& revision,
+    double& time, Result& input)
+{
+    input = Result::Ok;
+    if (!playback_ || !playback_->packageHost || dispatchingScriptAction_ ||
+        !playback_->packageHost->supportsSharedExecution() || !is_inside_tree()) { return nullptr; }
+    time = playback_->elapsed + delta;
+    if (!std::isfinite(time)) { input = Result::InvalidArgument; return nullptr; }
+    ++sharedRevision_;
+    input = updateCurrentCamera(*playback_->packageHost);
+    if (input != Result::Ok) { return nullptr; }
+    generation = playbackGeneration_;
+    revision = sharedRevision_;
+    return playback_->packageHost.get();
+}
+
 LiberaSharedEffectWorld* LiberaEffectPlayer::shared_world() { return LiberaSharedEffectWorld::of(*this); }
 
 LiberaSharedEffectWorld* LiberaSharedEffectWorld::of(Node& node)

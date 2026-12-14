@@ -104,10 +104,19 @@ func _free_copies() -> void:
 	_copies.clear()
 
 
-# One copy of the reserved player per extra instance, each playing the current package from the start and caught
-# up to the preview time with the same steps the reserved player took.
+# One copy of the reserved player per extra instance. Every instance starts the package together: when the preview
+# is already past 0 the reserved player starts again too, and tick() catches them all up to the preview time in the
+# same shared world frames, so they meet in World Fields from their first frame like game instances.
 func _build_copies(resources: Dictionary) -> int:
 	_free_copies()
+	if _time > 0.000000001:
+		var restarted: int = _player.call("play_package", _package, -1.0)
+		if restarted != 0:
+			return restarted
+		_generation = int(_player.call("get_playback_generation"))
+		_player.set_process(false)
+		_time = 0.0
+		_finished = false
 	var parent := _player.get_parent()
 	for index in range(1, _matrices.size()):
 		# A fresh player with the previewed player's settings and bindings (duplicate() would copy its render nodes).
@@ -127,15 +136,11 @@ func _build_copies(resources: Dictionary) -> int:
 		if result != 0:
 			return result
 		_copies.append(copy)
-		result = int(copy.call("advance", 0.0))
-		var elapsed := 0.0
-		while result == 0 and elapsed + 0.000000001 < _time:
-			var delta: float = minf(STEP, _time - elapsed)
-			result = int(copy.call("advance", delta))
-			elapsed += delta
-		if result != 0:
-			return result
-	return _place_instances()
+	# Placed before the first frame: each instance's origin is its owner's place when it starts.
+	var placed := _place_instances()
+	if placed != 0:
+		return placed
+	return _advance(0.0)
 
 
 func _place_instances() -> int:
@@ -253,12 +258,11 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 		if int(_player.call("apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0:
 			return {"result": 0, "resync": true}
 		for copy in _copies:
-			if int(copy.call("apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0 \
-					or int(copy.call("advance", 0.0)) != 0:
+			if int(copy.call("apply_parameter_delta", bytes.slice(HEADER_BYTES))) != 0:
 				return {"result": 0, "resync": true}
 		# The dedicated preview player is paused between explicit editor ticks.
 		# Re-evaluate the current time and refresh render adapters without advancing.
-		if int(_player.call("advance", 0.0)) != 0:
+		if _advance(0.0) != 0:
 			return _fail("Godot could not refresh the paused parameter delta.", FAILED)
 		_sequence = sequence
 		return {"result": 0, "resync": false, "sequence": sequence}
@@ -295,12 +299,9 @@ func consume(bytes: PackedByteArray) -> Dictionary:
 		_time = 0.0
 		_finished = false
 		_signal_sequence = -1
-		result = _advance(0.0)
-		if result != 0:
-			return _fail("Initial package evaluation failed (result %d)." % result, result)
 		result = _build_copies(resources)
 		if result != 0:
-			return _fail("Godot could not place the preview instances (result %d)." % result, result)
+			return _fail("Initial package evaluation failed (result %d)." % result, result)
 		_has_program = true
 	_target = time
 	_sequence = sequence
@@ -348,8 +349,7 @@ func _consume_signals(payload: PackedByteArray) -> Dictionary:
 					request["nodeId"], result], result)
 		for copy in _copies:
 			copy.call("dispatch_signal", request["nodeId"])
-			copy.call("advance", 0.0)
-	var advance_result: int = _player.call("advance", 0.0)
+	var advance_result: int = _advance(0.0)
 	if advance_result != 0:
 		return _fail("Godot failed to evaluate an Editor Send signal (result %d)." % advance_result,
 				advance_result)
@@ -375,9 +375,6 @@ func tick() -> int:
 		_player.set_process(false)
 		_time = 0.0
 		_finished = false
-		result = _advance(0.0)
-		if result != 0:
-			return result
 		result = _build_copies(ResourceAdapter.resolve_package_resources(_package))
 		if result != 0:
 			error = "Could not restart the preview instances (result %d)." % result
@@ -399,13 +396,14 @@ func tick() -> int:
 	return 0
 
 
+# One preview step: the reserved player and every playing copy advance together in one frame of the tree's shared
+# world (advance_together), as game players do, so they write and read World Fields together.
 func _advance(delta: float) -> int:
+	var playing: Array = []
 	for copy in _copies:
 		if is_instance_valid(copy) and copy.call("is_playing"):
-			var copy_result: int = copy.call("advance", delta)
-			if copy_result != 0:
-				return copy_result
-	var result: int = _player.call("advance", delta)
+			playing.append(copy)
+	var result: int = _player.call("advance_together", playing, delta)
 	if result == 0 and _player.call("is_playing") and not _owns_player():
 		error = "Preview player was replaced during evaluation."
 		return ERR_BUSY

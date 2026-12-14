@@ -103,6 +103,9 @@ public:
         EffectWorld::create({}, world_);
     }
     bool queue(LiberaEffectPlayer& player, uint64_t generation, double time, double delta);
+    // #179: steps these players now, together, in one frame of this world (the editor preview's copies), so they
+    // write and read World Fields together as game players do. Players queued by _process are left for _process.
+    int advance_now(const std::vector<LiberaEffectPlayer*>& players, double delta);
     void _process(double delta) override;
 };
 
@@ -133,6 +136,11 @@ public:
     int play_package(const PackedByteArray& packageBytes, double duration);
 
     int advance(double delta);
+    // #179: advances this player and `others` (LiberaEffectPlayers of the same tree) by delta in one frame of the
+    // tree's shared world, so they meet in World Fields like game players; one the world cannot take advances alone.
+    int advance_together(const godot::Array& others, double delta);
+    // The frame this player adds to a shared world step: its host (null: advance on its own), clock and identity.
+    SpawnableHost* begin_shared_step(double delta, uint64_t& generation, uint64_t& revision, double& time, Result& input);
 
     LiberaSharedEffectWorld* shared_world();
     // #153: capacity = hosts prepared now; the pool grows in chunks of that size up to the profile's preparedHostPool.

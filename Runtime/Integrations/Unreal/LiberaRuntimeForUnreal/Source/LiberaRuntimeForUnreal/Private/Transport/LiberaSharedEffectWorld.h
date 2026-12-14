@@ -17,6 +17,17 @@ liberafx::host::PreparedPlaybackStats PreparedStats(UWorld *world);
 liberafx::Result TrimPrepared(UWorld *world, std::size_t keep);
 bool Queue(ULiberaSpawnableComponent &component, liberafx::SpawnableHost &host, uint64 generation, double time,
            double delta);
+// #179: lets a world that is not a game world (the editor preview's isolated scene) share one effect world, so the
+// preview's instances merge into World Fields as game instances do. Game worlds always share.
+void EnableSharedWorld(UWorld *world);
+// True when components of this world queue their frames into its shared effect world.
+bool IsSharedWorld(UWorld *world);
+// #179: advances the frames queued in this world now, in one shared frame (the editor preview steps its instances
+// together, several times a tick while it catches up). Without queued frames it does nothing.
+void AdvanceNow(UWorld *world);
+// #179: a world enabled by EnableSharedWorld starts over (the preview restarts its instances): what the last run left
+// in it, such as lingering wind, does not reach the replay. Game worlds are never reset.
+void ResetSharedWorld(UWorld *world);
 // World Field glue (world-layers.md §8), game thread, Unreal units and axes.
 // W7a: a shape stays registered until removed (Libera Field Source).
 bool SetExternalShape(UWorld *world, uint64 id, const TArray<FString> &tags, const liberafx::ExternalFieldShape &shape);

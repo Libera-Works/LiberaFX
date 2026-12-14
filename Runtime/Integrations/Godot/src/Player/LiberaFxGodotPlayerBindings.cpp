@@ -150,6 +150,7 @@ void LiberaEffectPlayer::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("play", "bytecode", "duration"), &LiberaEffectPlayer::play, -1.0);
     godot::ClassDB::bind_method(godot::D_METHOD("play_package", "package_bytes", "duration"), &LiberaEffectPlayer::play_package, -1.0);
     godot::ClassDB::bind_method(godot::D_METHOD("advance", "delta"), &LiberaEffectPlayer::advance);
+    godot::ClassDB::bind_method(godot::D_METHOD("advance_together", "others", "delta"), &LiberaEffectPlayer::advance_together);
     godot::ClassDB::bind_method(godot::D_METHOD("prewarm_package", "package_bytes", "capacity", "workers"), &LiberaEffectPlayer::prewarm_package, 16, 4);
     godot::ClassDB::bind_method(godot::D_METHOD("stop"), &LiberaEffectPlayer::stop);
     godot::ClassDB::bind_method(godot::D_METHOD("pause"), &LiberaEffectPlayer::pause);

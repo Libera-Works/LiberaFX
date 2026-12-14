@@ -77,7 +77,66 @@ namespace LiberaFx.Unity.Editor
             }
             Require(NormalComponentQuality(package, ids) == 0,
                 "After the preview closed, a normal component still ran at the preview's tier.");
-            Debug.Log("PASS WssPreview: tier before program, Editor Send keeps the frame sequence, resync once, tier per preview, preview motion instances.");
+            PreviewCopiesShareWorldFields();
+            Debug.Log("PASS WssPreview: tier before program, Editor Send keeps the frame sequence, resync once, tier per preview, " +
+                "preview motion instances sharing World Fields.");
+        }
+
+        // #179 the copies are real instances: they write and read World Fields together, like game instances.
+        // preview-wind.lfxp (--world-field-fixtures) publishes an always-on box of wind (+y at 3, half size 10 m) tagged
+        // Libera.Wind, and its Leaf particles read every Libera.Wind Field, their own effect's included: one instance
+        // reads 3, two instances 2 m apart read both winds (6) in each instance.
+        private static void PreviewCopiesShareWorldFields()
+        {
+            var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_WORLD_FIELD_FIXTURES");
+            Require(Path.IsPathRooted(directory ?? ""), "Set LIBERAFX_UNITY_WORLD_FIELD_FIXTURES to the compiler-produced World Field fixtures.");
+            var package = File.ReadAllBytes(Path.Combine(directory, "preview-wind.lfxp"));
+            var leaf = new NativeSignal(File.ReadAllText(Path.Combine(directory, "preview-wind.txt")).Trim()).Id;
+            var preview = new LiberaFxUnityWssPreview();
+            try
+            {
+                Require(preview.Apply(Program(1, package), out _, out var diagnostic), "The wind preview did not play: " + diagnostic);
+                Require(preview.Apply(Playback(2, 1, 0.1), out _, out _), "The wind preview did not follow the editor time.");
+                CatchUp(preview);
+                var alone = WindY(preview.Instance(0), leaf);
+                Debug.Log("OBS WssPreview wind, one instance: " + alone);
+                Require(Math.Abs(alone - 3) < 1e-5, "One instance reads " + alone + ", not its own wind (3).");
+                var apart = new double[] { 1, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+                Require(preview.Apply(Control("{\"type\":\"preview_motion\",\"matrices\":[" +
+                    string.Join(",", apart.Select(lane => lane.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "]}"), out _, out _) &&
+                    preview.InstanceCount == 2, "Two preview matrices did not give two instances.");
+                CatchUp(preview);
+                var first = WindY(preview.Instance(0), leaf);
+                var second = WindY(preview.Instance(1), leaf);
+                Debug.Log("OBS WssPreview wind, two instances: " + first + " / " + second + ", shared frames of " +
+                    preview.Instance(0).LastSimulationBatchSize + " / " + preview.Instance(1).LastSimulationBatchSize);
+                Require(Math.Abs(preview.Instance(0).ElapsedTime - 0.1) < 1e-6 && Math.Abs(preview.Instance(1).ElapsedTime - 0.1) < 1e-6,
+                    "The two instances do not play at the preview time.");
+                Require(preview.Instance(0).LastSimulationBatchSize == 2 && preview.Instance(1).LastSimulationBatchSize == 2,
+                    "The two instances did not step in one shared frame.");
+                Require(Math.Abs(first - 6) < 1e-5 && Math.Abs(second - 6) < 1e-5,
+                    "Two instances read " + first + " / " + second + ", not both winds (6).");
+            }
+            finally
+            {
+                preview.Dispose();
+            }
+        }
+
+        // The preview catches up a few milliseconds a frame; a cold batch run may need more frames.
+        private static void CatchUp(LiberaFxUnityWssPreview preview)
+        {
+            for (var frame = 0; frame < 100 && preview.IsSeeking; ++frame) preview.StepTowardTarget();
+        }
+
+        // The wind (force y) the Leaf particle 1 of an instance recorded in its colour (g).
+        private static double WindY(LiberaFxSpawnableComponent instance, byte[] leaf)
+        {
+            Require(instance.InspectCpuParticleCount(leaf, out var count) == NativeResult.Ok, "Read the Leaf particle count: " + instance.LastError);
+            for (var index = 0u; index < count; ++index)
+                if (instance.InspectCpuParticle(leaf, index, out var particle) == NativeResult.Ok && particle.Id == 1)
+                    return particle.ColorG;
+            throw new InvalidOperationException("Leaf particle 1 is not alive.");
         }
 
         private static double Quality(LiberaFxSpawnableComponent component, QualityIds ids)
