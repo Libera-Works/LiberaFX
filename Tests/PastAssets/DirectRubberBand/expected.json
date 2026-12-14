@@ -1,0 +1,54 @@
+{
+  "asset": "DirectRubberBand",
+  "load": {
+    "problems": [],
+    "nodes": 32,
+    "connections": 26,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 0,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "cpuParticles": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 7367,
+    "packageSha256": "f889e6620a19f39cf00b280ab9e716c8410e88cae91dfd97e34c174faea56432"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

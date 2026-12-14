@@ -2,8 +2,8 @@
   "asset": "CpuConstraintRope",
   "load": {
     "problems": [],
-    "nodes": 41,
-    "connections": 39,
+    "nodes": 51,
+    "connections": 48,
     "historyEntries": 1
   },
   "compile": {
@@ -14,14 +14,14 @@
     "gameIoPorts": 1,
     "warmupTime": 0,
     "render": {
-      "cpuParticles": 1,
+      "cpuParticles": 2,
       "proceduralResources": 2,
       "sortGroups": 1
     }
   },
   "info": {
-    "packageBytes": 13945,
-    "packageSha256": "0e7d68cbb5409a7f3b317bade35ba66723ce06f38e5280fe3e5717944c541e9f"
+    "packageBytes": 19304,
+    "packageSha256": "17e683c5d35ec57876a0ce97664e0716eb2d1b8ada74ed52c43ebbe4c7b07195"
   },
   "play": {
     "step": "1/60",
@@ -74,7 +74,7 @@
             ],
             "mean": [
               -0.4258,
-              -1.3044,
+              -1.3045,
               0
             ]
           }
@@ -128,7 +128,7 @@
             ],
             "mean": [
               0.958,
-              -1.0056,
+              -1.0057,
               0
             ]
           }

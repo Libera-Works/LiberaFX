@@ -1,6 +1,7 @@
 {
   "source": "Assets/Samples/CpuConstraintRope.lfxproj",
-  "frozen": "2026-12-11",
-  "commit": "ff5d1dae",
-  "covers": "bundled sample"
+  "frozen": "2026-12-15",
+  "commit": "a923fe59",
+  "covers": "bundled sample",
+  "note": "#193 (prerelease, no old-format readers): re-frozen after the Constraint Solver took its links from topologies (Pattern removed)."
 }
