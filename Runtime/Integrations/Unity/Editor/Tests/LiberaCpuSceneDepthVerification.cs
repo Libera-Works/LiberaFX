@@ -27,7 +27,8 @@ namespace LiberaFx.Unity.Editor
         static bool capture;
         static double lowest = double.MaxValue;
         static uint most;
-        static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "cpu-scene-depth-verification.txt");
+        static string lowFrames = "";
+        static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, SessionState.GetBool(CaptureKey, false) ? "cpu-scene-depth-capture-verification.txt" : "cpu-scene-depth-verification.txt");
 
         static LiberaCpuSceneDepthVerification() => EditorApplication.playModeStateChanged += Changed;
 
@@ -38,9 +39,9 @@ namespace LiberaFx.Unity.Editor
 
         static void Start(bool withCapture)
         {
+            SessionState.SetBool(CaptureKey, withCapture);
             File.WriteAllText(ResultPath, "STARTED\n");
             SessionState.SetBool(Key, true);
-            SessionState.SetBool(CaptureKey, withCapture);
             EditorSettings.enterPlayModeOptionsEnabled = false;
             EditorApplication.delayCall += () => EditorApplication.isPlaying = true;
         }
@@ -57,7 +58,7 @@ namespace LiberaFx.Unity.Editor
                 capture = SessionState.GetBool(CaptureKey, false) || Environment.GetEnvironmentVariable("LIBERAFX_UNITY_SCENE_DEPTH_CAPTURE") == "1";
                 var camera = new GameObject("Scene Depth camera").AddComponent<Camera>();
                 camera.transform.SetPositionAndRotation(new Vector3(0, 10, 0), Quaternion.Euler(90, 0, 0)); // looks down -y
-                camera.fieldOfView = 90;
+                camera.fieldOfView = 120; // the sparks spread up to about 10 m
                 camera.farClipPlane = 100;
                 camera.tag = "MainCamera";
                 if (capture)
@@ -71,7 +72,7 @@ namespace LiberaFx.Unity.Editor
                     // Libera view axes in Unity coordinates: Right +x, Up +z, Forward -y, at (0, 10, 0).
                     const int size = 64;
                     LiberaFxSharedSimulation.SetSceneDepthForTest(Enumerable.Repeat(10f, size * size).ToArray(), size, size,
-                        new double[] { 1, 0, 0, 0, 0, 0, -1, 10, 0, 1, 0, 0, 0, 0, 0, 1 }, 1, 1);
+                        new double[] { 1, 0, 0, 0, 0, 0, -1, 10, 0, 1, 0, 0, 0, 0, 0, 1 }, 0.5, 0.5); // about 127 degrees: +-20 m
                 }
                 var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
                 asset.SetPackageBytes(bytes);
@@ -101,12 +102,18 @@ namespace LiberaFx.Unity.Editor
                 {
                     most = Math.Max(most, count);
                     for (var index = 0u; index < count; ++index)
-                        if (effect.InspectCpuParticle(nodeId, index, out var particle) == NativeResult.Ok)
+                        // Only what is on screen collides: a spark that slid out of the view (about +-20 m) may sink.
+                        if (effect.InspectCpuParticle(nodeId, index, out var particle) == NativeResult.Ok &&
+                            Math.Abs(particle.PositionX) < 15 && Math.Abs(particle.PositionZ) < 15)
+                        {
+                            if (particle.PositionY < 0.019 && lowFrames.Length < 600)
+                                lowFrames += $" [t {Time.time - startTime:F3} dt {Time.deltaTime:F3} id {particle.Id} p ({particle.PositionX:F3}, {particle.PositionY:F4}, {particle.PositionZ:F3})]";
                             lowest = Math.Min(lowest, particle.PositionY);
+                        }
                 }
                 if (Time.time < startTime + 2.5f) return; // batchmode frames are short: wait in game time
                 EditorApplication.update -= Check;
-                var report = $"{most} sparks, lowest y {lowest:F4} ({(capture ? "captured" : "injected")})\n";
+                var report = $"{most} sparks, lowest y {lowest:F4} ({(capture ? "captured" : "injected")}){lowFrames}\n";
                 Require(most == 160, "The burst played: " + report);
                 Require(lowest > (capture ? -0.012 : 0.018), "No spark fell through the floor the scene depth shows: " + report);
                 File.WriteAllText(ResultPath, report + "PASS: Unity CPU particles collide with the scene depth" + (capture ? " (camera capture)" : "") + "\n");
@@ -120,10 +127,10 @@ namespace LiberaFx.Unity.Editor
         static void Finish(Exception error)
         {
             SessionState.EraseBool(Key);
-            SessionState.EraseBool(CaptureKey);
             LiberaFxSharedSimulation.SetSceneDepthForTest(null, 0, 0, null, 0, 0);
             LiberaFxSceneDepth.Release();
             if (error != null) File.WriteAllText(ResultPath, "FAIL: " + error + "\n");
+            SessionState.EraseBool(CaptureKey);
             EditorApplication.isPlaying = false;
             EditorApplication.delayCall += () => EditorApplication.Exit(error == null ? 0 : 1);
         }
