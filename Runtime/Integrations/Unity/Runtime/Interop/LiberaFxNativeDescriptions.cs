@@ -405,7 +405,7 @@ namespace LiberaFx.Unity
             Check<NativeGpuTopologyInfo>(376); Check<NativeGpuParticleField>(64); Check<NativeGpuPointSetPublish>(32); Check<NativeGpuFluid2DSettings>(572);
             Check<NativeGpuFluid3DSettings>(608); Check<NativeGpuFluidInfo>(184); Check<NativeGpuGeneratedDrawBinding>(56);
             Check<NativeGpuAncestorProducer>(44); Check<NativeRenderDescriptionInfo>(76); Check<NativeDrawInfo>(304);
-            Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(280);
+            Check<NativeDrawInput>(88); Check<NativeDrawResource>(16); Check<NativeDrawRibbon>(288);
             layoutChecked = true;
         }
 
