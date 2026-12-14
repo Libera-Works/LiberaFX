@@ -53,7 +53,7 @@ uint LiberaGpuSpawnCount;
 float LiberaGpuDeltaTime;
 float LiberaGpuTime;
 uint LiberaGpuEmitterSeed;
-uint LiberaGpuFrameIndex;
+uint LiberaGpuSpawnTotal;
 uint LiberaGpuWorldFieldWordCount;
 uint LiberaGpuTracePass;
 uint LiberaGpuTraceCount;
@@ -63,9 +63,9 @@ float4 LiberaGpuEmitterRows[4];
 uint LiberaAtomicAdd_LiberaGpuTrace(uint index, uint value) { uint original; InterlockedAdd(LiberaGpuTrace[index], value, original); return original; }
 uint LiberaAtomicCompareExchange_LiberaGpuTrace(uint index, uint compare, uint value) { uint original; InterlockedCompareExchange(LiberaGpuTrace[index], compare, value, original); return original; }
 uint LiberaAtomicOr_LiberaGpuTrace(uint index, uint value) { uint original; InterlockedOr(LiberaGpuTrace[index], value, original); return original; }
-// GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
-// compute the same values; Gpu/LiberaGpu.Core.Tests holds the canonical references).
-// Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules.
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 uint LiberaGpuHash(uint x)
@@ -76,7 +76,26 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-float LiberaGpuRandom(uint x) { return float(LiberaGpuHash(x) >> 8u) * (1.0 / 16777216.0); }
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+
+// GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
+// compute the same values; Gpu/LiberaGpu.Core.Tests holds the canonical references).
+// Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules, after Random.lsl.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
 bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaGpuIsFinite(float2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
 bool LiberaGpuIsFinite(float3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
@@ -560,7 +579,7 @@ bool LiberaGpuPureOperation(uint op, uint4 first, uint4 second, uint4 immediate,
     }
     else if (op == 14u) result = uint4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-    else if (op == 16u) result = uint4(asuint(LiberaGpuRandom(a.x)), 0u, 0u, 0u);
+    else if (op == 16u) result = uint4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uint4(a[aux], 0u, 0u, 0u);
     else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u)
     {
@@ -1580,10 +1599,11 @@ float4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float
     if (header == 0u || domain > 1u) return empty;
     uint count = LiberaPointSetWord(header + domain);
     if (count == 0u) return empty;
+    // #213: the particle's Seed with the reserved Point Set sample (0xffffff02), as the CPU.
     uint s = uint(max(stream, 0.0)) * 3u;
-    float r0 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 1u));
-    float r1 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 2u));
-    float r2 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 3u));
+    float r0 = LiberaRandomUnit(seed, 0xffffff02u, s);
+    float r1 = LiberaRandomUnit(seed, 0xffffff02u, s + 1u);
+    float r2 = LiberaRandomUnit(seed, 0xffffff02u, s + 2u);
     uint picked = 0u;
     if (index >= 0.0)
     {
@@ -2262,7 +2282,10 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         p.velocityLifetime = float4(0.0, 0.0, 0.0, 1.0);
         p.color = float4(1.0, 1.0, 1.0, 1.0);
         p.sizeRotation = float4(1.0, 1.0, 0.0, 0.0);
-        p.seedAlive = uint4(LiberaGpuHash(i ^ LiberaGpuEmitterSeed ^ LiberaGpuHash(LiberaGpuFrameIndex)), 1u, 0u, 0u);
+        // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
+        // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range).
+        uint birth = (i + capacity - LiberaGpuSpawnStart) % capacity;
+        p.seedAlive = uint4(LiberaParticleSeed(LiberaGpuInstructions[3u].w, LiberaGpuSpawnTotal + birth + 1u), 1u, 0u, 0u);
         uint customCount = LiberaGpuCustomCount();
        for (uint c = 0u; c < customCount; ++c) LiberaGpuCustomData[i * customCount + c]=0u;
     }

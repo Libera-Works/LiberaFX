@@ -1,17 +1,8 @@
 // GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
 // compute the same values; Gpu/LiberaGpu.Core.Tests holds the canonical references).
-// Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules.
+// Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules, after Random.lsl.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
-uint LiberaGpuHash(uint x)
-{
-    x ^= x >> 16u;
-    x *= 0x7feb352du;
-    x ^= x >> 15u;
-    x *= 0x846ca68bu;
-    return x ^ (x >> 16u);
-}
-float LiberaGpuRandom(uint x) { return float(LiberaGpuHash(x) >> 8u) * (1.0 / 16777216.0); }
 bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaGpuIsFinite(float2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
 bool LiberaGpuIsFinite(float3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }

@@ -595,12 +595,14 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         // The same stream gives a particle the same location in every stage.
         const auto stream = call.inputs[12];
         if (!std::isfinite(stream) || stream < 0 || stream > 1000) return Result::InvalidArgument;
-        const auto channel = 40u + static_cast<std::uint32_t>(stream) * 3u;
-        const auto id = static_cast<std::uint32_t>(particleData.id[particle]);
+        // #213: the particle's Seed with the reserved Point Set sample, as the GPU's LiberaPointSetSample.
+        const auto channel = static_cast<std::uint32_t>(stream) * 3u;
+        const auto seed = particleSeed(system.seed, particleData.id[particle]);
         auto location = point_set::Location{};
         const auto status = source.set->sample(static_cast<std::uint32_t>(setIndex), domain, call.inputs[8],
-            math::randomUnit(system.seed, id, channel), math::randomUnit(system.seed, id, channel + 1),
-            math::randomUnit(system.seed, id, channel + 2), location);
+            math::randomUnit(seed, math::kLbRandomPointSetSample, channel),
+            math::randomUnit(seed, math::kLbRandomPointSetSample, channel + 1),
+            math::randomUnit(seed, math::kLbRandomPointSetSample, channel + 2), location);
         if (status != Result::Ok) return status;
         point_set::encode(location, call.outputs);
         return Result::Ok;
@@ -859,7 +861,9 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
     }
     if (operation >= 0x42 && operation <= 0x44)
     {
-        auto index = static_cast<std::uint32_t>(particleData.id[particle]);
+        // #213: the particle's Seed with the reserved shape sample, as the GPU's emitter shape lowering.
+        const auto seed = particleSeed(system.seed, particleData.id[particle]);
+        const auto index = math::kLbRandomShapeSample;
         if (operation == 0x42)
         {
             for (auto lane = 0u; lane < 3; ++lane)
@@ -869,7 +873,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
                     return Result::InvalidArgument;
                 }
                 call.outputs[lane] = call.inputs[lane] +
-                    (math::randomUnit(system.seed, index, lane) * 2 - 1) * call.inputs[4 + lane];
+                    (math::randomUnit(seed, index, lane) * 2 - 1) * call.inputs[4 + lane];
             }
         }
         else
@@ -881,7 +885,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             }
             if (operation == 0x43)
             {
-                auto point = math::randomSpherePoint(system.seed, index);
+                auto point = math::randomSpherePoint(seed, index);
                 for (auto lane = 0u; lane < 3; ++lane)
                 {
                     call.outputs[lane] = call.inputs[lane] + point[lane] * radius;
@@ -889,7 +893,7 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
             }
             else
             {
-                auto angle = math::randomUnit(system.seed, index, 0) * 6.2831853071795864769;
+                auto angle = math::randomUnit(seed, index, 0) * 6.2831853071795864769;
                 call.outputs[0] = call.inputs[0] + std::cos(angle) * radius;
                 call.outputs[1] = call.inputs[1] + std::sin(angle) * radius;
                 call.outputs[2] = call.inputs[2];

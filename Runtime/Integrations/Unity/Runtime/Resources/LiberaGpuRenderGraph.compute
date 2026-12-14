@@ -35,9 +35,9 @@ float _SizeScale;
 float4 _Rows[8];
 uint _QualityTier;
 float4 _ViewProjection;
-// GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
-// compute the same values; Gpu/LiberaGpu.Core.Tests holds the canonical references).
-// Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules.
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 uint LiberaGpuHash(uint x)
@@ -48,7 +48,26 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-float LiberaGpuRandom(uint x) { return float(LiberaGpuHash(x) >> 8u) * (1.0 / 16777216.0); }
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+
+// GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
+// compute the same values; Gpu/LiberaGpu.Core.Tests holds the canonical references).
+// Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules, after Random.lsl.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
 bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaGpuIsFinite(float2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
 bool LiberaGpuIsFinite(float3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
@@ -532,7 +551,7 @@ bool LiberaGpuPureOperation(uint op, uint4 first, uint4 second, uint4 immediate,
     }
     else if (op == 14u) result = uint4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-    else if (op == 16u) result = uint4(asuint(LiberaGpuRandom(a.x)), 0u, 0u, 0u);
+    else if (op == 16u) result = uint4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uint4(a[aux], 0u, 0u, 0u);
     else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u)
     {

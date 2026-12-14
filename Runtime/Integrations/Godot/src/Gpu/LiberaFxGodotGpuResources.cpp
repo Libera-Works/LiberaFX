@@ -878,7 +878,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
         emitter.pendingBurst = 0;
     }
     // gpu-particle push constants (std430, 128 bytes): Capacity, SpawnStart, SpawnCount, DeltaTime,
-    // Time, EmitterSeed, FrameIndex, WorldFieldWordCount, TracePass, TraceCount, QualityTier (#109, tier + 1),
+    // Time, EmitterSeed, SpawnTotal (#213), WorldFieldWordCount, TracePass, TraceCount, QualityTier (#109, tier + 1),
     // EmitterPosition at 48, EmitterRows at 64. The spawn range wraps around the ring in one dispatch.
     auto* parameters = uniforms.ptrw();
     std::fill_n(parameters, kLbPushConstantBytes, std::uint8_t{0});
@@ -888,7 +888,9 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t list, Emitte
     putFloat(parameters + 12, static_cast<float>(localDelta));
     putFloat(parameters + 16, static_cast<float>(localTime));
     putWord(parameters + 20, emitter.seed);
-    putWord(parameters + 24, emitter.frame++);
+    putWord(parameters + 24, emitter.spawnTotal);
+    ++emitter.frame;
+    emitter.spawnTotal += count;
     putWord(parameters + 28, resourceOwner.worldFieldWords);
     putWord(parameters + 40, emitter.qualityTier);
     // Simulation is emitter-local (EmitterPosition stays zero); the authored Matrix applies only to presentation.

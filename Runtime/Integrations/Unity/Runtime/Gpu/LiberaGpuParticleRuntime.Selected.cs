@@ -13,7 +13,7 @@ namespace LiberaFx.Unity
         // The reference is the commit point, NOT a global GPU selector write.
         sealed class CpuFrame
         {
-            internal uint cursor, frame, pendingBurst, seed;
+            internal uint cursor, frame, spawnTotal, pendingBurst, seed;
             internal float time, fraction;
             internal double dynamicFraction, rate;
             internal int dispatches;
@@ -266,7 +266,7 @@ namespace LiberaFx.Unity
             const int draws = 1;
             if (program.resources.Length != 0)
                 throw new NotSupportedException("Selected verification does not support simulation texture inputs.");
-            var cpu = new CpuFrame {cursor = cursor, frame = frame, time = elapsed, fraction = spawnFraction,
+            var cpu = new CpuFrame {cursor = cursor, frame = frame, spawnTotal = spawnTotal, time = elapsed, fraction = spawnFraction,
                 dynamicFraction = dynamicSpawnFraction, rate = dynamicSpawnRate >= 0 ? dynamicSpawnRate : spawnRate,
                 dispatches = DispatchCount, position = transform.position, emitter = emitterTransform,
                 previous = prevEmitterTransform, hasPrevious = hasPrevEmitterTransform,
@@ -376,7 +376,7 @@ namespace LiberaFx.Unity
                 candidate.recordedMaterial = new Material(old.owner.recordedMaterial);
                 candidate.recordedMaterial.EnableKeyword("LIBERA_GPU_COMMITTED_GENERATION");
                 proposal.cpu = new CpuFrame {cursor = (old.cpu.cursor + count) % (uint)program.capacity,
-                    frame = candidate.recordedFrame, time = candidate.recordedTime,
+                    frame = candidate.recordedFrame, spawnTotal = candidate.recordedSpawnTotal, time = candidate.recordedTime,
                     fraction = forceRoot || old.cpu.dynamicMode ? old.cpu.fraction : (float)(amount - whole),
                     dynamicFraction = !forceRoot && old.cpu.dynamicMode ? amount - whole : old.cpu.dynamicFraction,
                     rate = inputs.rate, dispatches = checked(old.cpu.dispatches + (int)candidate.executionPasses),
@@ -478,7 +478,7 @@ namespace LiberaFx.Unity
             // Owning-main-thread critical section: no callbacks/engine calls or
             // allocations between scalar mirrors and the single reference swap.
             resources = candidate;
-            cursor = next.cpu.cursor; frame = next.cpu.frame; elapsed = next.cpu.time;
+            cursor = next.cpu.cursor; frame = next.cpu.frame; spawnTotal = next.cpu.spawnTotal; elapsed = next.cpu.time;
             spawnFraction = next.cpu.fraction; dynamicSpawnFraction = next.cpu.dynamicFraction;
             prevEmitterTransform = next.cpu.previous; hasPrevEmitterTransform = next.cpu.hasPrevious;
             DispatchCount = next.cpu.dispatches; RuntimeExecuted = true;

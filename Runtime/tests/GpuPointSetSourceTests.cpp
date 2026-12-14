@@ -56,8 +56,8 @@ auto gpuParticle(float x, float y, float z, std::uint32_t seed, bool alive) -> P
 using namespace gpu_point_set_source_tests_detail;
 
 int main() {
-    // The random value: the CPU id folded, or the GPU seed, through the same hash.
-    LIBERAFX_CHECK(particleRandom(0) == 0.0f && particleRandom(1) > 0 && particleRandom(1) < 1);
+    // The random value (#213): the particle's Seed through the shared rule (kLbRandomParticleSample), CPU and GPU alike.
+    LIBERAFX_CHECK(particleRandom(16331616) == 13180655.0f / 16777216.0f && particleRandom(1) >= 0 && particleRandom(1) < 1);
     LIBERAFX_CHECK(regionWords(10, 0) == 8 + 180 && regionWords(4, 3) == 8 + 72 + 12 && chunks(65) == 2 && scratchWords(64, 0) == 6);
 
     // Particles: slots 0..9, three dead and one with a non-finite colour; the live ones in slot order.

@@ -95,9 +95,8 @@ void InstancesMain(uint3 id)
     float4 r1 = LiberaInstanceRow(1u, center, c0, c1, c2);
     float4 r2 = LiberaInstanceRow(2u, center, c0, c1, c2);
     float4 times = float4(blend, framePosition, frameCount, phase);
-    // Channel 19: the particle's random 0..1, the same seed bits procedural materials read.
-    float4 ages = float4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime,
-        float(p.seedAlive.x >> 8u) / 16777215.0);
+    // Channel 19: the particle's random 0..1 (#213: the CPU's material value standard[3] for the same particle).
+    float4 ages = float4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, LiberaParticleRandom(p.seedAlive.x));
     bool valid = LiberaInstanceFinite(r0) && LiberaInstanceFinite(r1) && LiberaInstanceFinite(r2) &&
         LiberaInstanceFinite(color) && LiberaInstanceFinite(current) && LiberaInstanceFinite(next) &&
         LiberaInstanceFinite(times) && LiberaInstanceFinite(ages);

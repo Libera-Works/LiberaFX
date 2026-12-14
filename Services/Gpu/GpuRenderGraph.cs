@@ -386,7 +386,9 @@ public static class GpuRenderGraph
                 "age" => Attribute("Age", GpuType.Float),
                 "life" => Attribute("Lifetime", GpuType.Float),
                 "normalizedAge" => Emit(GpuOp.Div, GpuType.Float, [Attribute("Age", GpuType.Float), Attribute("Lifetime", GpuType.Float)]),
-                "seed" => Emit(GpuOp.Random, GpuType.Float, [Attribute("Seed", GpuType.UInt)]),
+                // #213: the particle's random value, the CPU's Render Particle Seed for the same particle.
+                "seed" => Emit(GpuOp.Random, GpuType.Float, [Attribute("Seed", GpuType.UInt),
+                    Constant(GpuType.UInt, LiberaGpu.Core.GpuRandom.ParticleSample)]),
                 // #127: Rotation is the built-in roll; Orientation is the custom Float4 attribute "Orientation" when the
                 // program declares it (normalized; a zero quaternion reads identity), else the identity.
                 "rotation" => Attribute("Rotation", GpuType.Float),

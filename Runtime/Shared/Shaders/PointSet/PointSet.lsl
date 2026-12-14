@@ -57,10 +57,11 @@ float4 LiberaPointSetSample(uint set, uint domain, float index, uint seed, float
     if (header == 0u || domain > 1u) return empty;
     uint count = LiberaPointSetWord(header + domain LIBERA_CONTEXT_ARGS);
     if (count == 0u) return empty;
+    // #213: the particle's Seed with the reserved Point Set sample (0xffffff02), as the CPU.
     uint s = uint(max(stream, 0.0)) * 3u;
-    float r0 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 1u));
-    float r1 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 2u));
-    float r2 = LiberaGpuRandom(seed ^ LiberaGpuHash(s + 3u));
+    float r0 = LiberaRandomUnit(seed, 0xffffff02u, s);
+    float r1 = LiberaRandomUnit(seed, 0xffffff02u, s + 1u);
+    float r2 = LiberaRandomUnit(seed, 0xffffff02u, s + 2u);
     uint picked = 0u;
     if (index >= 0.0)
     {

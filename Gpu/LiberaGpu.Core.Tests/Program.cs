@@ -75,6 +75,7 @@ internal static partial class Program
                 Check(c.ExportMetadataJson() == before, "Compiled object must snapshot frontend lists");
             });
             Run("GPU Spawn emitter shapes", VerifyEmitterShapes);
+            Run("Shared CPU/GPU random rule (#213)", VerifySharedRandom);
             Run("Constraint settings, lowering and metadata", VerifyConstraintModel);
             Run("Constraint solver twin: rope, cloth, pin, break, recycled slots", VerifyConstraintSolve);
             Run("Particle sort twin: keys, bitonic network, dead slots and ties (#168)", VerifyParticleSort);

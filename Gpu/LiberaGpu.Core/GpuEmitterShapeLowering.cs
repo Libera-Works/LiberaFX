@@ -175,21 +175,10 @@ internal static class GpuEmitterShapeLowering
         return program with { Kernels = kernels };
     }
 
-    private static GpuNode CreateRandom(int index, GpuNode seed, AddNode add, ConstantNode constant)
-    {
-        var randomSeed = seed;
-        if (index != 0)
-        {
-            var offset = constant(GpuType.UInt, index switch
-            {
-                1 => 0x9e3779b9u,
-                2 => 0x85ebca6bu,
-                _ => unchecked((uint)(index * 0x27d4eb2d))
-            });
-            randomSeed = add(GpuOp.Add, GpuType.UInt, seed.Id, offset.Id);
-        }
-        return add(GpuOp.Random, GpuType.Float, randomSeed.Id);
-    }
+    // #213: the particle's Seed with the reserved shape sample and the stream, as the CPU's emitter shapes.
+    private static GpuNode CreateRandom(int stream, GpuNode seed, AddNode add, ConstantNode constant) =>
+        add(GpuOp.Random, GpuType.Float, seed.Id, constant(GpuType.UInt, GpuRandom.ShapeSample).Id,
+            constant(GpuType.UInt, (uint)stream).Id);
 
     private static GpuNode BoxOffset(GpuSpawnShapeSettings shape, GpuNode seed,
         Func<int, GpuNode, GpuNode> random, AddNode add, ConstantNode constant) =>
@@ -223,15 +212,16 @@ internal static class GpuEmitterShapeLowering
     private static GpuNode SphereOffsetById(string radiusId, GpuNode seed,
         Func<int, GpuNode, GpuNode> random, AddNode add, ConstantNode constant)
     {
-        var radialSample = random(0, seed);
-        var zSample = random(1, seed);
-        var angleSample = random(2, seed);
+        // The CPU's randomSpherePoint: z from stream 0, the angle from stream 1, the radius from stream 2.
+        var zSample = random(0, seed);
+        var angleSample = random(1, seed);
+        var radialSample = random(2, seed);
         var third = constant(GpuType.Float, 1d / 3d);
         var unitRadius = add(GpuOp.Pow, GpuType.Float, [radialSample.Id, third.Id]);
         var radius = add(GpuOp.Mul, GpuType.Float, [unitRadius.Id, radiusId]);
         var z = add(GpuOp.Sub, GpuType.Float,
-            [constant(GpuType.Float, 1).Id,
-                add(GpuOp.Mul, GpuType.Float, [constant(GpuType.Float, 2).Id, zSample.Id]).Id]);
+            [add(GpuOp.Mul, GpuType.Float, [constant(GpuType.Float, 2).Id, zSample.Id]).Id,
+                constant(GpuType.Float, 1).Id]);
         var zSquared = add(GpuOp.Mul, GpuType.Float, [z.Id, z.Id]);
         var radialSquared = add(GpuOp.Sub, GpuType.Float, [constant(GpuType.Float, 1).Id, zSquared.Id]);
         var radial = add(GpuOp.Sqrt, GpuType.Float,

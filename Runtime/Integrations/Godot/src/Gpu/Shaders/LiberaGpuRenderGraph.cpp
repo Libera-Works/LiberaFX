@@ -94,9 +94,9 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
-// GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
-// compute the same values; Gpu/LiberaGpu.Core.Tests holds the canonical references).
-// Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules.
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 uint LiberaGpuHash(uint x)
@@ -107,7 +107,26 @@ uint LiberaGpuHash(uint x)
     x *= 0x846ca68bu;
     return x ^ (x >> 16u);
 }
-float LiberaGpuRandom(uint x) { return float(LiberaGpuHash(x) >> 8u) * (1.0 / 16777216.0); }
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+
+// GPU particle math and noise support (stable ABI: the CPU interpreter and the editor preview
+// compute the same values; Gpu/LiberaGpu.Core.Tests holds the canonical references).
+// Original engine-neutral algorithms, no bindings. Imported by the GPU particle modules, after Random.lsl.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
 bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
 bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
@@ -219,7 +238,8 @@ float LiberaGpuEase(float t, float type)
     if (k == 8) return 1.0 - pow(1.0 - x, 3.0);
     if (k == 9) return x < 0.5 ? 4.0 * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 3.0) * 0.5;
     if (k == 10) return x * x * x * x;
-    if (k == 11) return 1.0 - pow(1.0 - x, 4.0);
+)LFX"
+R"LFX(    if (k == 11) return 1.0 - pow(1.0 - x, 4.0);
     if (k == 12) return x < 0.5 ? 8.0 * x * x * x * x : 1.0 - pow(-2.0 * x + 2.0, 4.0) * 0.5;
     if (k == 13) return x * x * x * x * x;
     if (k == 14) return 1.0 - pow(1.0 - x, 5.0);
@@ -233,8 +253,7 @@ float LiberaGpuEase(float t, float type)
     if (k == 22) return c3 * x * x * x - c1 * x * x;
     if (k == 23) return 1.0 + c3 * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0);
     if (k == 24) return x < 0.5 ? (pow(2.0 * x, 2.0) * ((c2 + 1.0) * 2.0 * x - c2)) * 0.5 : (pow(2.0 * x - 2.0, 2.0) * ((c2 + 1.0) * (x * 2.0 - 2.0) + c2) + 2.0) * 0.5;
-)LFX"
-R"LFX(    if (k == 25) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : -pow(2.0, 10.0 * x - 10.0) * sin((x * 10.0 - 10.75) * c4));
+    if (k == 25) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : -pow(2.0, 10.0 * x - 10.0) * sin((x * 10.0 - 10.75) * c4));
     if (k == 26) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : pow(2.0, -10.0 * x) * sin((x * 10.0 - 0.75) * c4) + 1.0);
     if (k == 27) return x == 0.0 ? 0.0 : (x == 1.0 ? 1.0 : (x < 0.5 ? -(pow(2.0, 20.0 * x - 10.0) * sin((20.0 * x - 11.125) * c5)) * 0.5 : (pow(2.0, -20.0 * x + 10.0) * sin((20.0 * x - 11.125) * c5)) * 0.5 + 1.0));
     if (k == 28) return 1.0 - LiberaGpuEaseOutBounce(1.0 - x);
@@ -426,7 +445,8 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     }
     float sinPitch = clamp(a0.z, -1.0, 1.0);
     float cosPitch = sqrt(a0.x * a0.x + a0.y * a0.y);
-    vec3 rotation = vec3(0.0, sinPitch < 0.0 ? -90.0 : 90.0, LiberaGpuWrapDegrees(atan(-a1.x, a1.y)));
+)LFX"
+R"LFX(    vec3 rotation = vec3(0.0, sinPitch < 0.0 ? -90.0 : 90.0, LiberaGpuWrapDegrees(atan(-a1.x, a1.y)));
     if (cosPitch > shear)
         rotation = vec3(LiberaGpuWrapDegrees(atan(-a1.z, a2.z)), atan(sinPitch, cosPitch) * 57.29577951308232,
             LiberaGpuWrapDegrees(atan(a0.y, a0.x)));
@@ -448,8 +468,7 @@ vec4 LiberaGpuDecompose(vec4 row0, vec4 row1, vec4 row2, vec4 row3, uint selecto
     vec3 d1 = abs(r1 - row1.xyz);
     vec3 d2 = abs(r2 - row2.xyz);
     if (!(d0.x <= allowed.x) || !(d0.y <= allowed.y) || !(d0.z <= allowed.z) ||
-)LFX"
-R"LFX(        !(d1.x <= allowed.x) || !(d1.y <= allowed.y) || !(d1.z <= allowed.z) ||
+        !(d1.x <= allowed.x) || !(d1.y <= allowed.y) || !(d1.z <= allowed.z) ||
         !(d2.x <= allowed.x) || !(d2.y <= allowed.y) || !(d2.z <= allowed.z)) return failure;
     if (selector == 0u) return vec4(row0.w, row1.w, row2.w, 0.0);
     if (selector == 1u) return vec4(rotation, 0.0);
@@ -593,7 +612,7 @@ bool LiberaGpuPureOperation(uint op, uvec4 first, uvec4 second, uvec4 immediate,
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-    else if (op == 16u) result = uvec4(asuint(LiberaGpuRandom(a.x)), 0u, 0u, 0u);
+    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u)
     {
@@ -698,7 +717,8 @@ void RenderMain(uvec3 id)
         return;
     }
     uint registerBase = i * LiberaGpuRegisterCount();
-    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+)LFX"
+R"LFX(    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 4u];
         uvec4 second = _Instructions[5u + n * 4u];
@@ -720,8 +740,7 @@ void RenderMain(uvec3 id)
             else if (aux >= 13u && aux <= 20u) result = asuint(pc.Rows[aux - 13u]);
             else if (aux == 21u) result = asuint(vec4(pc.SizeScale, 0.0, 0.0, 0.0));
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High, as in GpuParticle.lsl.
-)LFX"
-R"LFX(            else if (aux == 22u) result = asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+            else if (aux == 22u) result = asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             // #124: the view's projection (mode, vertical FOV or orthographic height, aspect, near).
             else if (aux == 23u) result = asuint(pc.ViewProjection);
         }

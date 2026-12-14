@@ -148,7 +148,7 @@ bool LiberaGpuPureOperation(uint op, uint4 first, uint4 second, uint4 immediate,
     }
     else if (op == 14u) result = uint4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-    else if (op == 16u) result = uint4(asuint(LiberaGpuRandom(a.x)), 0u, 0u, 0u);
+    else if (op == 16u) result = uint4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uint4(a[aux], 0u, 0u, 0u);
     else if ((op >= 19u && op <= 32u) || op == 36u || op == 48u)
     {

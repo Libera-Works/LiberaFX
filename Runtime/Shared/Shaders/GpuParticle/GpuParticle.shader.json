@@ -14,7 +14,7 @@
   "version": 4,
   "prefix": "LiberaGpu",
   "source": "GpuParticle.lsl",
-  "imports": [ "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
+  "imports": [ "../GpuShared/Random.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../WorldField/WorldField.lsl", "../PointSet/PointSet.lsl" ],
   "resources": [
     { "name": "Particles", "kind": "rwBuffer", "type": "LiberaParticle" },
     // Custom attributes: Instructions[3].y words per particle.
@@ -56,8 +56,10 @@
     { "name": "SpawnCount", "type": "uint" },
     { "name": "DeltaTime", "type": "float" },
     { "name": "Time", "type": "float" },
+    // The instance's seed. Particle Seeds do not use it (#213: they come from the system Seed in the packet header).
     { "name": "EmitterSeed", "type": "uint" },
-    { "name": "FrameIndex", "type": "uint" },
+    // #213: particles born before this frame (mod 2^32); a particle's id is SpawnTotal + its place in the range + 1.
+    { "name": "SpawnTotal", "type": "uint" },
     { "name": "WorldFieldWordCount", "type": "uint" },
     // One-based pass of a recorded frame; TraceCount = Trace entries (pairs), 0 when nothing is traced.
     { "name": "TracePass", "type": "uint" },

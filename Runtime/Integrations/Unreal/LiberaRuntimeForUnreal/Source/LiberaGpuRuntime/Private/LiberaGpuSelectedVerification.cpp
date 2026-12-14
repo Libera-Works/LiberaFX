@@ -382,9 +382,10 @@ void ULiberaGpuEffectRuntime::TickSelectedVerification(float deltaTime, float em
     next->Remainder = forceRoot ? source->Remainder : bounded - whole;
     next->Frame = source->Frame + 1;
     next->Cursor = (source->Cursor + count) % uint32(state->Capacity);
+    next->SpawnTotal = source->SpawnTotal + count;
     auto frame = FLiberaGpuFrame{};
     frame.SpawnStart = source->Cursor; frame.SpawnCount = count;
-    frame.Frame = source->Frame; frame.Time = float(next->Elapsed);
+    frame.Frame = source->Frame; frame.SpawnTotal = source->SpawnTotal; frame.Time = float(next->Elapsed);
     frame.Delta = deltaTime; frame.Seed = uint32(seed); frame.Position = position;
     frame.EmitterTransform = emitter;
     frame.EffectValues = effectValues;
@@ -425,7 +426,7 @@ void ULiberaGpuEffectRuntime::TickSelectedVerification(float deltaTime, float em
     }
     // GT-only scalar mirrors; no callbacks or engine calls until atomic publish.
     Elapsed = next->Elapsed; SpawnRemainder = next->Remainder;
-    SpawnCursor = next->Cursor; FrameIndex = next->Frame; PendingBurst = next->PendingBurst;
+    SpawnCursor = next->Cursor; FrameIndex = next->Frame; SpawnTotal = next->SpawnTotal; PendingBurst = next->PendingBurst;
     std::shared_ptr<const FLiberaGpuSelectedFrame> published = next;
     LiberaStoreSelected(*state, std::move(published)); // THE GT/RT commit point.
     source->Admission->close();

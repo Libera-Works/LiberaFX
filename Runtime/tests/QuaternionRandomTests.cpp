@@ -210,6 +210,14 @@ void runRandomTests()
         LIBERAFX_CHECK(math::randomInteger(42, index, std::numeric_limits<std::int32_t>::min(), 0) == expected);
     }
     LIBERAFX_CHECK(exercisedRejection);
+    // #213 shared rule (docs/design/shared-random.md): the same known answers are checked by the C# twin
+    // (Gpu/LiberaGpu.Core.Tests/GpuRandomTests.cs) and, through GPU runs, by the engines.
+    LIBERAFX_CHECK(math::randomWord(0, 0, 0) == 0xa53296b4u && math::randomWord(1, 1000, 0) == 0x8958ec7fu &&
+           math::randomWord(12345, 17, 2) == 0x788ba90bu && math::randomWord(0xdeadbeefu, 0xffffff01u, 1) == 0xceb3f855u);
+    LIBERAFX_CHECK(math::randomUnit(1, 1000) == 9001196.0 / 16777216.0 &&
+           static_cast<double>(static_cast<float>(math::randomUnit(12345, 17, 2))) == math::randomUnit(12345, 17, 2));
+    LIBERAFX_CHECK(math::particleSeed(1, 1) == 16331616u && math::particleSeed(1, 2) == 14371907u &&
+           math::particleSeed(7, 1) == 11057181u && math::particleSeed(1, (std::uint64_t{1} << 32) + 5) == 1552995u);
     inputs = {12345, 0, 0, 0, 17, 0, 0, 0, -2, 10, 0.25, 0, 3, -10, 0.25, 0};
     LIBERAFX_CHECK(evaluate(0x23, inputs, outputs) == Result::Ok && outputs[0] >= -2 && outputs[0] <= 3 &&
            outputs[1] >= -10 && outputs[1] <= 10 && outputs[2] == 0.25);

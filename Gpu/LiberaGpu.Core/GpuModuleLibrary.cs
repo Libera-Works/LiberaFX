@@ -22,8 +22,8 @@ public sealed record GpuModule(string Id, Guid CpuModuleId, string Name, KernelS
 
 /// <summary>
 /// The GPU counterparts of the CPU standard modules (#170) as DSL snippets. No runtime or format change: a snippet is
-/// kernel text, compiled by <see cref="GpuDsl"/> like any other. Random modules draw from <c>random(@Seed + n)</c> with
-/// the CPU module's Sample Index as n: the same distribution as on the CPU, not the same values (the GPU hash differs).
+/// kernel text, compiled by <see cref="GpuDsl"/> like any other. Random modules draw <c>random(@Seed, n)</c> with the CPU
+/// module's Sample Index as n: the same values as the CPU module for the same particle (#213, <see cref="GpuRandom"/>).
 /// Curves of the CPU modules (Scale Curve, Alpha Curve) are not part of the snippets: add an FCurve in the kernel graph.
 /// </summary>
 public static class GpuModuleLibrary
@@ -49,37 +49,37 @@ public static class GpuModuleLibrary
              C("color", "Color", 1, 1, 1, 1, "Start color."),
              F("rotationMin", "Rotation Min (deg)", 0, "Smallest start rotation."), F("rotationMax", "Rotation Max (deg)", 0, "Largest start rotation.")],
             """
-            @Lifetime = lerp({lifeMin}, {lifeMax}, random(@Seed + 1000u));
-            let $variation = lerp(1 - {sizeRandom}, 1 + {sizeRandom}, random(@Seed + 1001u));
+            @Lifetime = lerp({lifeMin}, {lifeMax}, random(@Seed, 1000u));
+            let $variation = lerp(1 - {sizeRandom}, 1 + {sizeRandom}, random(@Seed, 1001u));
             @Size = {size} * $variation;
             @Color = {color};
-            @Rotation = lerp({rotationMin}, {rotationMax}, random(@Seed + 1002u)) * 0.017453292519943295;
+            @Rotation = lerp({rotationMin}, {rotationMax}, random(@Seed, 1002u)) * 0.017453292519943295;
             """, true, "Life, size, color and rotation of a new particle.", "No Mass: GPU particles have no inverse mass."),
         new("addVelocity", Cpu(0x19), "Add Velocity", KernelStage.Spawn,
             [V3("direction", "Direction", 0, 1, 0, "Axis of the cone."), F("coneAngle", "Cone Angle (deg)", 20, "Half angle of the cone."),
              F("speedMin", "Speed Min", 1, "Slowest speed (m/s)."), F("speedMax", "Speed Max", 2, "Fastest speed (m/s).")],
             """
             let $axis = normalize({direction});
-            let $cosTheta = lerp(1, cos({coneAngle} * 0.017453292519943295), random(@Seed + 1010u));
+            let $cosTheta = lerp(1, cos({coneAngle} * 0.017453292519943295), random(@Seed, 1010u));
             let $sinTheta = sqrt(max(1 - $cosTheta * $cosTheta, 0));
-            let $phi = random(@Seed + 1011u) * 6.283185307179586;
+            let $phi = random(@Seed, 1011u) * 6.283185307179586;
             let $helper = select(lessthan(abs($axis.y), 0.999), float3(0, 1, 0), float3(1, 0, 0));
             let $side = normalize(cross($helper, $axis));
             let $other = cross($axis, $side);
             let $unit = $axis * $cosTheta + $side * ($sinTheta * cos($phi)) + $other * ($sinTheta * sin($phi));
-            @Velocity += $unit * lerp({speedMin}, {speedMax}, random(@Seed + 1012u));
+            @Velocity += $unit * lerp({speedMin}, {speedMax}, random(@Seed, 1012u));
             """, true, "Adds a speed in a random direction inside a cone."),
         new("addVelocityFromPoint", Cpu(0x1a), "Add Velocity from Point", KernelStage.Spawn,
             [V3("point", "Point", 0, 0, 0, "Center the particles fly away from."),
              F("speedMin", "Speed Min", 1, "Slowest speed (m/s)."), F("speedMax", "Speed Max", 2, "Fastest speed (m/s).")],
             """
-            @Velocity += normalize(@Position - {point}) * lerp({speedMin}, {speedMax}, random(@Seed + 1020u));
+            @Velocity += normalize(@Position - {point}) * lerp({speedMin}, {speedMax}, random(@Seed, 1020u));
             """, true, "Adds a speed away from a point (a radial burst). Place it after the position is set."),
         new("sizeOverLife", Cpu(0x1b), "Size over Life", KernelStage.Update,
             [V2("size", "Size", .2, .2, "Size (m)."), F("sizeRandom", "Size Random", 0, "± fraction, the same draw as Initialize Particle."),
              F("startScale", "Start Scale", 1, "Scale at birth."), F("endScale", "End Scale", 1, "Scale at death.")],
             NormalizedAge + """
-            let $variation = lerp(1 - {sizeRandom}, 1 + {sizeRandom}, random(@Seed + 1001u));
+            let $variation = lerp(1 - {sizeRandom}, 1 + {sizeRandom}, random(@Seed, 1001u));
             @Size = {size} * (lerp({startScale}, {endScale}, $age) * $variation);
             """, true, "Scales the size from Start to End over the particle's life.", "No Scale Curve."),
         new("colorOverLife", Cpu(0x1c), "Color over Life", KernelStage.Update,
@@ -108,7 +108,7 @@ public static class GpuModuleLibrary
         new("rotationRate", Cpu(0x20), "Rotation Rate", KernelStage.Update,
             [F("rate", "Rate (deg/s)", 90, "Turning speed."), F("rateRandom", "Rate Random (deg/s)", 0, "± random speed per particle.")],
             """
-            @Rotation += ({rate} + lerp(-{rateRandom}, {rateRandom}, random(@Seed + 1030u))) * 0.017453292519943295 * dt;
+            @Rotation += ({rate} + lerp(-{rateRandom}, {rateRandom}, random(@Seed, 1030u))) * 0.017453292519943295 * dt;
             """, true, "Turns the particle at a steady rate."),
         new("sizeBySpeed", Cpu(0x21), "Size by Speed", KernelStage.Update,
             [V2("size", "Size", .2, .2, "Size (m)."), F("speedMin", "Speed Min", 0, "Speed of Scale at Min."), F("speedMax", "Speed Max", 5, "Speed of Scale at Max."),

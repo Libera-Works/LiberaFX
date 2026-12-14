@@ -43,8 +43,9 @@ struct TopologyPoint final {
 };
 inline constexpr std::uint32_t kLbDroppedSegment = 0xffffffffu;
 
-// The particle's random value (UV0.y) from a 32-bit key: the CPU id folded (id ^ id >> 32) or the GPU seed.
-LIBERA_RUNTIME_CORE_API float particleRandom(std::uint32_t key) noexcept;
+// The particle's random value (UV0.y, material value standard[3], Render Particle Seed) from the particle's Seed, the
+// same on the CPU and the GPU (#213, math::kLbRandomParticleSample).
+LIBERA_RUNTIME_CORE_API float particleRandom(std::uint32_t seed) noexcept;
 // The point a particle becomes (Particle Points, CPU and GPU): Position, Normal = velocity direction (+Y at rest),
 // Tangent (1, 0, 0, 1), UV0 = (age / life in 0..1, random), UV1 = size, Color. False when a value is not finite.
 LIBERA_RUNTIME_CORE_API bool particleVertex(const double* position, const double* velocity, double age, double life,

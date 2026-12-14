@@ -788,7 +788,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
     ViewExtension.Reset();
     if (owner->GetWorld()->Scene)
         ViewExtension = FSceneViewExtensions::NewExtension<FLiberaGpuViewExtension>(State.ToSharedRef(), owner->GetWorld()->Scene);
-    SpawnCursor = FrameIndex = 0;
+    SpawnCursor = FrameIndex = SpawnTotal = 0;
     Elapsed = SpawnRemainder = 0;
     PendingBurst = 0;
     PreviousEmitterTransform = FMatrix44f::Identity;
@@ -888,7 +888,7 @@ void ULiberaGpuEffectRuntime::Stop()
     State.Reset();
     PointSetInstalls.Reset();
     PointSetHandOffs.Reset();
-    SpawnCursor = FrameIndex = 0;
+    SpawnCursor = FrameIndex = SpawnTotal = 0;
     Elapsed = SpawnRemainder = 0;
     PendingBurst = 0;
     PreviousEmitterTransform = FMatrix44f::Identity;
@@ -966,6 +966,7 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.SpawnCount = count;
     frame.Seed = uint32(EmitterSeed);
     frame.Frame = FrameIndex++;
+    frame.SpawnTotal = SpawnTotal;
     frame.Delta = deltaTime;
     frame.Time = float(FMath::Min(Elapsed, double(MAX_flt)));
     frame.Position = position;
@@ -992,6 +993,7 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.PointSets = PointSetInstalls;
     frame.QualityTier = QualityTier;
     SpawnCursor = (SpawnCursor + count) % uint32(State->Capacity);
+    SpawnTotal += count;
     auto state = State;
     ENQUEUE_RENDER_COMMAND(LiberaGpuTick)([state, frame](FRHICommandListImmediate& commandList)
     {

@@ -258,7 +258,9 @@ internal static partial class Program
                 GpuInstructionOpcode.Sqrt => Unary(a, components, MathF.Sqrt),
                 GpuInstructionOpcode.Sin => Unary(a, components, MathF.Sin),
                 GpuInstructionOpcode.Cos => Unary(a, components, MathF.Cos),
-                GpuInstructionOpcode.Random => [(double)(Hash((uint)a[0]) >> 8) * (1f / 16777216f)],
+                // #213: the shared rule, written out here so the test does not trust GpuRandom.
+                GpuInstructionOpcode.Random => [(double)(Hash((uint)a[0] ^ Hash((b.Length > 0 ? (uint)b[0] : 0u) + 0x9e3779b9u) ^
+                    Hash((instruction.C == CompiledRegisterKernel.MissingRegister ? 0u : (uint)Read(instruction.C)[0]) + 0x85ebca6bu)) >> 8) * (1f / 16777216f)],
                 GpuInstructionOpcode.Compose => new[] { a[0], b[0] }
                     .Concat(instruction.C == CompiledRegisterKernel.MissingRegister ? System.Array.Empty<double>() : Read(instruction.C))
                     .Concat(instruction.D == CompiledRegisterKernel.MissingRegister ? System.Array.Empty<double>() : Read(instruction.D)).ToArray(),

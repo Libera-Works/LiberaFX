@@ -948,8 +948,8 @@
           "slot": -1
         },
         {
-          "name": "FrameIndex",
-          "engineName": "LiberaGpuFrameIndex",
+          "name": "SpawnTotal",
+          "engineName": "LiberaGpuSpawnTotal",
           "slot": -1
         },
         {

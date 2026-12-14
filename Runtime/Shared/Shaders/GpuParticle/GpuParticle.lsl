@@ -302,7 +302,10 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         p.velocityLifetime = float4(0.0, 0.0, 0.0, 1.0);
         p.color = float4(1.0, 1.0, 1.0, 1.0);
         p.sizeRotation = float4(1.0, 1.0, 0.0, 0.0);
-        p.seedAlive = uint4(LiberaGpuHash(i ^ LIBERA_CONST(EmitterSeed) ^ LiberaGpuHash(LIBERA_CONST(FrameIndex))), 1u, 0u, 0u);
+        // #213: the CPU's particle Seed: the system Seed (packet header word 15) and the particle's id, the 1-based
+        // order of its birth (SpawnTotal = particles born before this frame, then the place in this frame's range).
+        uint birth = (i + capacity - LIBERA_CONST(SpawnStart)) % capacity;
+        p.seedAlive = uint4(LiberaParticleSeed(LIBERA_LOAD(Instructions, 3u).w, LIBERA_CONST(SpawnTotal) + birth + 1u), 1u, 0u, 0u);
         uint customCount = LiberaGpuCustomCount();
         for (uint c = 0u; c < customCount; ++c) LIBERA_STORE(CustomData, i * customCount + c, 0u);
     }

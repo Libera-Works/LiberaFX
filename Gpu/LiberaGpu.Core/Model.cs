@@ -87,6 +87,12 @@ public sealed record GpuProgram
     public uint? InitialBurst { get; init; }
     public string Id { get; init; } = "emitter";
     public uint Capacity { get; init; } = 4096;
+    /// <summary>
+    /// #213: the system Seed (null = 1, as a CPU Particle's default). With a particle's birth order it makes the particle's
+    /// Seed, the same number a CPU particle of the same Seed and order gets (<see cref="GpuRandom.ParticleSeed"/>).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public uint? Seed { get; init; }
     public List<AttributeDeclaration> Attributes { get; init; } = ParticleAbi.Attributes.ToList();
     public List<ResourceDeclaration> Resources { get; init; } = [];
     /// <summary>Fields this program samples (#82). Each occupies a texture slot after <see cref="Resources"/>.</summary>
@@ -284,7 +290,8 @@ public struct LiberaGpuUniforms
     [FieldOffset(16)] public float DeltaTime;
     [FieldOffset(20)] public float Time;
     [FieldOffset(24)] public uint EmitterSeed;
-    [FieldOffset(28)] public uint FrameIndex;
+    /// <summary>#213: particles born before this step (mod 2^32); a newborn's id is SpawnTotal + its place in the spawn range + 1.</summary>
+    [FieldOffset(28)] public uint SpawnTotal;
     [FieldOffset(32)] public System.Numerics.Vector3 EmitterPosition;
     [FieldOffset(44)] public uint Padding;
 }

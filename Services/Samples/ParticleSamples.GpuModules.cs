@@ -13,8 +13,9 @@ public static partial class ParticleSamples
     /// #175 box 5 (#170 on the GPU): the same module stack on a CPU and a GPU particle system. Sixteen particles in a
     /// row rise, are pulled toward a point, are limited in speed, drift sideways over life, and change color, size and
     /// rotation over life. The CPU row (z = −1) uses the standard CPU modules; the GPU row (z = +1) the GPU module
-    /// snippets (<see cref="GpuModuleLibrary"/>). Every setting is deterministic, so the two rows move the same:
-    /// the engine checks compare them particle by particle.
+    /// snippets (<see cref="GpuModuleLibrary"/>). Life, size and rotation are random (#213): a CPU and a GPU particle of
+    /// the same birth order draw the same values, so the two rows still move the same and the engine checks compare
+    /// them particle by particle.
     /// </summary>
     public const string GpuStandardModules = "GpuStandardModules";
     public const string GpuModulesCpuName = "Modules (CPU)", GpuModulesGpuName = "Modules (GPU)";
@@ -23,13 +24,14 @@ public static partial class ParticleSamples
     public const double GpuModulesRowOffset = 2;
 
     private static readonly double[] ModulesStartColor = [1, .85, .4, 1], ModulesEndColor = [1, .2, .05, 1];
-    private const double ModulesLife = 2.5;
+    private const double ModulesLifeMin = 2, ModulesLifeMax = 3, ModulesSizeRandom = .3, ModulesRotation = 45;
 
     private static (string Module, IReadOnlyDictionary<string, double[]>? Settings)[] GpuModulesSpawn() =>
     [
         ("initializeParticle", new Dictionary<string, double[]>
         {
-            ["lifeMin"] = [ModulesLife], ["lifeMax"] = [ModulesLife], ["size"] = [.15, .15], ["color"] = ModulesStartColor
+            ["lifeMin"] = [ModulesLifeMin], ["lifeMax"] = [ModulesLifeMax], ["size"] = [.15, .15], ["sizeRandom"] = [ModulesSizeRandom],
+            ["color"] = ModulesStartColor, ["rotationMin"] = [-ModulesRotation], ["rotationMax"] = [ModulesRotation]
         })
     ];
 
@@ -46,7 +48,7 @@ public static partial class ParticleSamples
         {
             ["startColor"] = ModulesStartColor, ["endColor"] = ModulesEndColor, ["fadeIn"] = [.1], ["fadeOut"] = [.3]
         }),
-        ("sizeOverLife", new Dictionary<string, double[]> { ["size"] = [.15, .15], ["endScale"] = [.3] }),
+        ("sizeOverLife", new Dictionary<string, double[]> { ["size"] = [.15, .15], ["sizeRandom"] = [ModulesSizeRandom], ["endScale"] = [.3] }),
         ("rotationOverLife", new Dictionary<string, double[]> { ["end"] = [180] }),
     ];
 
@@ -109,8 +111,9 @@ public static partial class ParticleSamples
         var velocity = spawn.Add("ComposeVector3", "Start velocity", ("y", "float", 2d), ("z", "float", 0d));
         spawn.Wire(vx, velocity, "x");
         spawn.Wire(velocity, output, "velocity", "value");
-        var init = spawn.Module(CpuParticleModuleLibrary.InitializeParticleId, null, ("Life Min", ModulesLife), ("Life Max", ModulesLife),
-            ("Size", new[] { .15, .15 }), ("Color", ModulesStartColor));
+        var init = spawn.Module(CpuParticleModuleLibrary.InitializeParticleId, null, ("Life Min", ModulesLifeMin), ("Life Max", ModulesLifeMax),
+            ("Size", new[] { .15, .15 }), ("Size Random", ModulesSizeRandom), ("Color", ModulesStartColor),
+            ("Rotation Min (deg)", -ModulesRotation), ("Rotation Max (deg)", ModulesRotation));
         spawn.Wire(init.Node.Id, output, "life", init.Out("Life"));
         spawn.Wire(init.Node.Id, output, "size", init.Out("Size"));
         spawn.Wire(init.Node.Id, output, "color", init.Out("Color"));
@@ -134,7 +137,8 @@ public static partial class ParticleSamples
         update.Wire(input, drift.Node.Id, drift.In("Delta"), "stepDelta");
         var colour = update.Module(CpuParticleModuleLibrary.ColorOverLifeId, null, ("Start Color", ModulesStartColor),
             ("End Color", ModulesEndColor), ("Fade In", .1), ("Fade Out", .3));
-        var size = update.Module(CpuParticleModuleLibrary.SizeOverLifeId, null, ("Size", new[] { .15, .15 }), ("End Scale", .3));
+        var size = update.Module(CpuParticleModuleLibrary.SizeOverLifeId, null, ("Size", new[] { .15, .15 }),
+            ("Size Random", ModulesSizeRandom), ("End Scale", .3));
         var turn = update.Module(CpuParticleModuleLibrary.RotationOverLifeId, null, ("End (deg)", 180d));
         var updated = update.Add("CpuParticleAttributesOutput", "Update output");
         update.Wire(tick, updated, "signal", "then");

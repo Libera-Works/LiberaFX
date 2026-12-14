@@ -21,7 +21,14 @@ auto randomWord(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t str
 
 auto randomUnit(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t stream) noexcept -> double
 {
-    return static_cast<double>(randomWord(seed, sampleIndex, stream)) / 4294967296.0;
+    // 24 bits, so the value is the same in a binary32 GPU register (#213).
+    return static_cast<double>(randomWord(seed, sampleIndex, stream) >> 8) * (1.0 / 16777216.0);
+}
+
+auto particleSeed(std::uint32_t systemSeed, std::uint64_t id) noexcept -> std::uint32_t
+{
+    return randomWord(systemSeed ^ static_cast<std::uint32_t>(id >> 32), static_cast<std::uint32_t>(id),
+        kLbParticleSeedStream) >> 8;
 }
 
 auto randomInteger(std::uint32_t seed, std::uint32_t sampleIndex, std::int32_t low, std::int32_t high) noexcept -> std::int32_t

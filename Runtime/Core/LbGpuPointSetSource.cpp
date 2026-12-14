@@ -1,4 +1,5 @@
 #include "liberafx/LbGpuPointSetSource.h"
+#include "liberafx/math/LbRandomMath.h"
 
 #include <algorithm>
 #include <cmath>
@@ -61,10 +62,8 @@ auto segmentLength(const TopologyPoint* points, std::uint32_t start) noexcept ->
 } // namespace lb_gpu_point_set_source_detail
 using namespace lb_gpu_point_set_source_detail;
 
-auto particleRandom(std::uint32_t key) noexcept -> float {
-    auto hash = key * 0x9E3779B1u;
-    hash ^= hash >> 15;
-    return static_cast<float>(hash >> 8) * (1.0f / 16777216.0f);
+auto particleRandom(std::uint32_t seed) noexcept -> float {
+    return static_cast<float>(math::randomUnit(seed, math::kLbRandomParticleSample)); // #213: exact in binary32
 }
 
 auto particleVertex(const double* position, const double* velocity, double age, double life, std::uint32_t key, const double* size,

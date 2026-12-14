@@ -68,6 +68,7 @@ namespace LiberaFx.Unity
         internal LiberaGpuVerificationHost verificationHost;
         // Uniform sequencing for private chains; NOT an adopted CPU frame.
         internal uint recordedFrame;
+        internal uint recordedSpawnTotal; // #213
         internal float recordedTime;
         internal Matrix4x4 recordedEmitter;
         // Physical admission and logical cancellation are separate lifetimes.

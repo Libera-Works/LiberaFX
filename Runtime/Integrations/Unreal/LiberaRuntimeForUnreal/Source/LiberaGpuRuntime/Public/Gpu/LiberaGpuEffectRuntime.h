@@ -322,6 +322,8 @@ private:
     uint64 LoadGeneration = 0;
     uint32 SpawnCursor = 0;
     uint32 FrameIndex = 0;
+    // #213: particles born so far (mod 2^32), for the particle Seeds (frame.SpawnTotal).
+    uint32 SpawnTotal = 0;
     double Elapsed = 0;
     double SpawnRemainder = 0;
     double DynamicSpawnRate = -1;

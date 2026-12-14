@@ -95,12 +95,15 @@ public sealed class CompiledRegisterKernel
     public KernelStage Stage { get; }
     public bool AdvanceDefaultAge { get; }
     public uint CustomFloatStride { get; }
+    /// <summary>#213: the program's system Seed, header word 15 (the Spawn kernel makes particle Seeds from it).</summary>
+    public uint SystemSeed { get; }
     public uint RegisterCount { get; }
     public IReadOnlyList<GpuInstruction> Instructions { get; }
     public IReadOnlyList<InstructionMapping> Mappings { get; }
     internal CompiledRegisterKernel(KernelGraph k, IReadOnlyList<ResourceDeclaration> resources, IReadOnlyList<AttributeDeclaration> attributes,
-        IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null)
+        IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1)
     {
+        SystemSeed = systemSeed;
         worldFields ??= [];
         pointSets ??= [];
         k = GpuCompiler.MaterializeUnconnectedDefaults(k);
@@ -314,7 +317,7 @@ public sealed class CompiledRegisterKernel
     /// LE packet header: magic 'LGPK'@0, version1@4, stride64@8, instruction count@12,
     /// register count@16, stage@20, particle stride80@24, uniform bytes48@28,
     /// canonical big-endian GUID@32, default-age flag@48, custom float stride@52, records-events flag@56 (#175: 1 when
-    /// an Event Points set reads the system), reserved zeros@60..63.
+    /// an Event Points set reads the system), system Seed@60 (#213).
     /// Instruction data starts at64; int/bool immediates never pass through float conversion.
     /// This is a bounded evaluate-only packet, not a shipped interpreter or runtime-execution claim.
     /// Host lifecycle initialization/age/death rules must match the exported compute entry points.
@@ -333,6 +336,7 @@ public sealed class CompiledRegisterKernel
         UInt(48, AdvanceDefaultAge ? 1u : 0u);
         UInt(52, CustomFloatStride);
         UInt(56, recordsEvents ? 1u : 0u);
+        UInt(60, SystemSeed);
         for (int i = 0; i < Instructions.Count; i++)
         {
             var n = Instructions[i]; int o = HeaderBytes + i * InstructionStride;

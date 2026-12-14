@@ -100,6 +100,8 @@ namespace LiberaFx.Unity
         // operation so D3D12 (which skips draws with unbound SRVs) draws like D3D11.
         ComputeBuffer operationsStandIn;
         uint cursor, frame;
+        // #213: particles born so far (mod 2^32); the shader makes each newborn's id and Seed from it.
+        uint spawnTotal;
         float elapsed, spawnFraction;
         double dynamicSpawnFraction;
         int qualityTier;
@@ -116,7 +118,7 @@ namespace LiberaFx.Unity
         static readonly int CapacityId = Shader.PropertyToID("_Capacity"),
             SpawnStartId = Shader.PropertyToID("_SpawnStart"), SpawnCountId = Shader.PropertyToID("_SpawnCount"),
             DeltaId = Shader.PropertyToID("_DeltaTime"), TimeId = Shader.PropertyToID("_Time"),
-            SeedId = Shader.PropertyToID("_EmitterSeed"), FrameId = Shader.PropertyToID("_FrameIndex"),
+            SeedId = Shader.PropertyToID("_EmitterSeed"), SpawnTotalId = Shader.PropertyToID("_SpawnTotal"),
             WorldFieldWordsId = Shader.PropertyToID("_WorldFieldWordCount"),
             TracePassId = Shader.PropertyToID("_TracePass"), TraceCountId = Shader.PropertyToID("_TraceCount"),
             QualityTierId = Shader.PropertyToID("_QualityTier"),
@@ -300,7 +302,7 @@ namespace LiberaFx.Unity
             effectToWorld = drawRows = Matrix4x4.identity;
             drawTransformConnected = false;
             billboardSizeScale = 1;
-            cursor = frame = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1;
+            cursor = frame = spawnTotal = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1;
             RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             billboardSubmission = new LiberaGpuBillboardSubmission(transform, DrawBillboards, () => drawSort.renderView);
         }
@@ -505,7 +507,8 @@ namespace LiberaFx.Unity
             BindSimulationFrame(state, deltaTime, elapsed, ref frame, emitterPosition, emitterRows);
             prevEmitterTransform = emitterTransform;
             hasPrevEmitterTransform = true;
-            DispatchSimulation(state, deltaTime, spawnStart, spawnCount);
+            DispatchSimulation(state, deltaTime, spawnStart, spawnCount, spawnTotal);
+            spawnTotal += spawnCount;
             BuildTopologies(state, elapsed, camera);
             // #193: the link topologies just built become the link slots the next step solves with.
             constraintPasses?.Link(state.particles, state.custom, constraintSpawnTotal, topologies);
@@ -539,7 +542,7 @@ namespace LiberaFx.Unity
             state.EnsureWritable();
             simulate.SetInt(CapacityId, program.capacity);
             simulate.SetFloat(DeltaId, deltaTime); simulate.SetFloat(TimeId, time);
-            simulate.SetInt(SeedId, unchecked((int)(seedOverride ?? emitterSeed))); simulate.SetInt(FrameId, unchecked((int)frameIndex++));
+            simulate.SetInt(SeedId, unchecked((int)(seedOverride ?? emitterSeed))); frameIndex++;
             simulate.SetVector(PositionId, emitterPosition);
             simulate.SetInt(QualityTierId, qualityTier);
             for (var row = 0; row < 4; row++) matrixRows[row] = (emitterOverride ?? emitterTransform).GetRow(row);
@@ -587,10 +590,12 @@ namespace LiberaFx.Unity
                 BindSimulationFrame(pending, deltaTime, candidateTime, ref pendingFrame, emitterPosition,
                     new Vector4[4], preparedSeed, preparedEmitter);
                 pending.recordedFrame = pendingFrame;
+                var pendingSpawnTotal = source.receipt == null ? spawnTotal : source.recordedSpawnTotal;
+                pending.recordedSpawnTotal = pendingSpawnTotal + spawnCount;
                 pending.recordedTime = candidateTime;
                 pending.recordedEmitter = preparedEmitter ?? emitterTransform;
                 pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 0);
-                DispatchSimulation(pending, deltaTime, spawnStart, spawnCount, false, true);
+                DispatchSimulation(pending, deltaTime, spawnStart, spawnCount, pendingSpawnTotal, false, true);
                 pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 1,rejectSealForVerification);
                 pending.receipt.Record(sealer, source, pending, spawnStart, spawnCount, 2);
                 if (!sourceLease.IsCurrent)
@@ -609,7 +614,7 @@ namespace LiberaFx.Unity
         // normal path supplies the active owner; inactive recording never selects it.
         // #108: with constraints, Begin runs between Spawn and Update and Solve x passes + Finish after Update.
         void DispatchSimulation(LiberaGpuParticleResources state, float deltaTime, uint spawnStart, uint spawnCount,
-            bool countDiagnostics = true, bool traced = false)
+            uint bornBefore, bool countDiagnostics = true, bool traced = false)
         {
             if (state.executionTrace != null && !traced)
                 throw new InvalidOperationException("A traced candidate cannot be updated through the normal simulation path.");
@@ -622,6 +627,7 @@ namespace LiberaFx.Unity
             UploadFieldMappings();
             simulate.SetInt(SpawnStartId, (int)(spawnStart % (uint)program.capacity));
             simulate.SetInt(SpawnCountId, (int)spawnCount);
+            simulate.SetInt(SpawnTotalId, unchecked((int)bornBefore));
             if (traced)
             {
                 if (state.executionTrace == null)
@@ -820,7 +826,7 @@ namespace LiberaFx.Unity
             state.particles.SetData(new LiberaGpuParticle[program.capacity]);
             billboardSubmission?.Clear();
             constraintSpawnTotal = 0;
-            cursor = frame = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
+            cursor = frame = spawnTotal = 0; elapsed = spawnFraction = 0; dynamicSpawnFraction = 0; dynamicSpawnRate = -1; RuntimeExecuted = false; DispatchCount = DrawCount = 0;
             ResetEmitterDelta(); // #182: the next step reads an identity delta
             effectValuesDirty = true;
         }

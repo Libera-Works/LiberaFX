@@ -93,12 +93,24 @@ internal static class GpuModuleTests
                     Check(Export<Advance>("libera_spawnable_host_advance")(host, frame / 60.0, frame == 0 ? 0 : 1 / 60.0));
                 Check(Export<Count>("libera_spawnable_host_cpu_particle_count")(host, key, out var alive));
                 Require(alive == ParticleSamples.GpuModulesCount, $"All {ParticleSamples.GpuModulesCount} CPU particles live at 1 s ({alive}).");
+                var lives = new List<(ulong Id, double Life)>();
                 for (var index = 0u; index < alive; ++index)
                 {
                     Check(Export<Particle>("libera_spawnable_host_cpu_particle_at")(host, key, index, memory));
                     float Lane(int lane) => (float)CpuParticleSnapshotLayout.Lane(memory, lane);
                     positions.Add(new(Lane(0), Lane(1), Lane(2)));
+                    Check(Export<Timing>("libera_spawnable_host_scoped_cpu_particle_timing")(host, new byte[16], 0, key, index, out _, out var life));
+                    lives.Add(((ulong)Marshal.ReadInt64(memory), life));
                 }
+                // #213: the CPU row's random Life is the shared rule's value, the one the GPU row's particle of the same
+                // birth order draws (GpuRandom is the C# twin of the GPU interpreter).
+                foreach (var (id, life) in lives)
+                {
+                    var unit = GpuRandom.Unit(GpuRandom.ParticleSeed(1, id), 1000);
+                    var expected = 2.0 * (1 - unit) + 3.0 * unit;
+                    Require(Math.Abs(life - expected) < 1e-6, $"CPU particle {id}: Life {life} is the shared random value {expected}.");
+                }
+                Require(lives.Select(item => item.Life).Distinct().Count() == lives.Count, "The random Lives differ per particle.");
                 Require(positions.All(position => position.Y > .5f && position.Y < 3f && MathF.Abs(position.Z + 1) < 1e-4f),
                     "The CPU row rises toward the attracting point and stays at z = −1: " + string.Join(" ", positions.Select(p => $"({p.X:F2},{p.Y:F2})")));
                 Console.WriteLine($"  GpuStandardModules: CPU row at 1 s, first {positions[0].X:F3}, {positions[0].Y:F3}");
@@ -135,4 +147,5 @@ internal static class GpuModuleTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Timing(ulong host, byte[] container, ulong instance, byte[] id, uint index, out double age, out double life);
 }

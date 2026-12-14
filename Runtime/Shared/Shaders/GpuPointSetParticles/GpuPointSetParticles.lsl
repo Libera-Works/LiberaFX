@@ -19,12 +19,7 @@ bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
         all(isfinite(p.color)) && all(isfinite(p.sizeRotation.xy));
 }
 
-float LiberaPointSetParticleRandom(uint key)
-{
-    uint hash = key * 2654435761u;
-    hash = hash ^ (hash >> 15u);
-    return float(hash >> 8u) * (1.0 / 16777216.0);
-}
+
 
 void LiberaPointSetParticleStore(uint first, uint count, float4 value)
 {
@@ -93,7 +88,7 @@ void WriteMain(uint3 id)
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
         float3 normal = speed > 0.0 ? velocity / speed : float3(0.0, 1.0, 0.0);
         float life = p.velocityLifetime.w;
-        float2 uv0 = float2(life > 0.0 ? clamp(p.positionAge.w / life, 0.0, 1.0) : 0.0, LiberaPointSetParticleRandom(p.seedAlive.x));
+        float2 uv0 = float2(life > 0.0 ? clamp(p.positionAge.w / life, 0.0, 1.0) : 0.0, LiberaParticleRandom(p.seedAlive.x));
         // Columns Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 (liberafx::gpu_point_set::kLbColumnStart).
         LiberaPointSetParticleStore(8u + written * 3u, 3u, float4(p.positionAge.xyz, 0.0));
         LiberaPointSetParticleStore(8u + 3u * points + written * 3u, 3u, float4(normal, 0.0));

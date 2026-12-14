@@ -76,6 +76,34 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+
 
 bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
 {
@@ -83,12 +111,7 @@ bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
         all(isfinite(p.color)) && all(isfinite(p.sizeRotation.xy));
 }
 
-float LiberaPointSetParticleRandom(uint key)
-{
-    uint hash = key * 2654435761u;
-    hash = hash ^ (hash >> 15u);
-    return float(hash >> 8u) * (1.0 / 16777216.0);
-}
+
 
 void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 {
@@ -156,7 +179,7 @@ void WriteMain(uvec3 id)
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
         vec3 normal = speed > 0.0 ? velocity / speed : vec3(0.0, 1.0, 0.0);
         float life = p.velocityLifetime.w;
-        vec2 uv0 = vec2(life > 0.0 ? clamp(p.positionAge.w / life, 0.0, 1.0) : 0.0, LiberaPointSetParticleRandom(p.seedAlive.x));
+        vec2 uv0 = vec2(life > 0.0 ? clamp(p.positionAge.w / life, 0.0, 1.0) : 0.0, LiberaParticleRandom(p.seedAlive.x));
         // Columns Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 (liberafx::gpu_point_set::kLbColumnStart).
         LiberaPointSetParticleStore(8u + written * 3u, 3u, vec4(p.positionAge.xyz, 0.0));
         LiberaPointSetParticleStore(8u + 3u * points + written * 3u, 3u, vec4(normal, 0.0));
@@ -248,6 +271,34 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+
 
 bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
 {
@@ -255,12 +306,7 @@ bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
         all(isfinite(p.color)) && all(isfinite(p.sizeRotation.xy));
 }
 
-float LiberaPointSetParticleRandom(uint key)
-{
-    uint hash = key * 2654435761u;
-    hash = hash ^ (hash >> 15u);
-    return float(hash >> 8u) * (1.0 / 16777216.0);
-}
+
 
 void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 {
@@ -328,7 +374,7 @@ void WriteMain(uvec3 id)
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
         vec3 normal = speed > 0.0 ? velocity / speed : vec3(0.0, 1.0, 0.0);
         float life = p.velocityLifetime.w;
-        vec2 uv0 = vec2(life > 0.0 ? clamp(p.positionAge.w / life, 0.0, 1.0) : 0.0, LiberaPointSetParticleRandom(p.seedAlive.x));
+        vec2 uv0 = vec2(life > 0.0 ? clamp(p.positionAge.w / life, 0.0, 1.0) : 0.0, LiberaParticleRandom(p.seedAlive.x));
         // Columns Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 (liberafx::gpu_point_set::kLbColumnStart).
         LiberaPointSetParticleStore(8u + written * 3u, 3u, vec4(p.positionAge.xyz, 0.0));
         LiberaPointSetParticleStore(8u + 3u * points + written * 3u, 3u, vec4(normal, 0.0));
@@ -420,6 +466,34 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+
 
 bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
 {
@@ -427,12 +501,7 @@ bool LiberaPointSetParticleLive(LiberaPointSetParticle p)
         all(isfinite(p.color)) && all(isfinite(p.sizeRotation.xy));
 }
 
-float LiberaPointSetParticleRandom(uint key)
-{
-    uint hash = key * 2654435761u;
-    hash = hash ^ (hash >> 15u);
-    return float(hash >> 8u) * (1.0 / 16777216.0);
-}
+
 
 void LiberaPointSetParticleStore(uint first, uint count, vec4 value)
 {
@@ -500,7 +569,7 @@ void WriteMain(uvec3 id)
         float speed = sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
         vec3 normal = speed > 0.0 ? velocity / speed : vec3(0.0, 1.0, 0.0);
         float life = p.velocityLifetime.w;
-        vec2 uv0 = vec2(life > 0.0 ? clamp(p.positionAge.w / life, 0.0, 1.0) : 0.0, LiberaPointSetParticleRandom(p.seedAlive.x));
+        vec2 uv0 = vec2(life > 0.0 ? clamp(p.positionAge.w / life, 0.0, 1.0) : 0.0, LiberaParticleRandom(p.seedAlive.x));
         // Columns Position 3, Normal 3, Tangent 4, UV0 2, UV1 2, Color 4 (liberafx::gpu_point_set::kLbColumnStart).
         LiberaPointSetParticleStore(8u + written * 3u, 3u, vec4(p.positionAge.xyz, 0.0));
         LiberaPointSetParticleStore(8u + 3u * points + written * 3u, 3u, vec4(normal, 0.0));

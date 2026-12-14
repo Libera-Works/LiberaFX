@@ -375,6 +375,8 @@ struct EmitterFrame {
     std::uint32_t pendingBurst = 0;
     std::uint32_t cursor = 0;
     std::uint32_t frame = 0;
+    // #213: particles born so far (mod 2^32); the shader makes each newborn's id and Seed from it (SpawnTotal).
+    std::uint32_t spawnTotal = 0;
     // GPU constraints (#108): particles spawned since this emitter's state began, this step's included.
     std::uint32_t constraintSpawnTotal = 0;
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).

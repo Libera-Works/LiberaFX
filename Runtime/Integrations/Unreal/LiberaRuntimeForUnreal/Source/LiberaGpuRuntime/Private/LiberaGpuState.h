@@ -17,6 +17,8 @@ struct FLiberaGpuFrame
     uint32 SpawnCount = 0;
     uint32 Seed = 0;
     uint32 Frame = 0;
+    // #213: particles born before this frame (mod 2^32); the shader makes each newborn's id and Seed from it.
+    uint32 SpawnTotal = 0;
     float Delta = 0;
     float Time = 0;
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
@@ -281,7 +283,7 @@ struct FLiberaGpuSelectedFrame final
     liberafx::gpu::GenerationTicket Scope;
     std::array<uint32, 9> Receipt{};
     std::array<uint32, 9> RequiredReceipt{};
-    uint32 Selector = 0, Cursor = 0, Frame = 0, PendingBurst = 0;
+    uint32 Selector = 0, Cursor = 0, Frame = 0, SpawnTotal = 0, PendingBurst = 0;
     double Elapsed = 0, Remainder = 0;
     FLiberaGpuFrame Inputs;
     double InputRate = 0;

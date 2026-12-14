@@ -249,7 +249,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
                 CustomFloatStride, spawnTotal, *ProfileName);
         const auto& kernel = Kernels[step.Index];
         auto program = graph.RegisterExternalBuffer(Programs[step.Index]);
-        auto dispatch = [&](uint32 start, uint32 count)
+        auto dispatch = [&](uint32 start, uint32 count, uint32 bornBefore)
         {
             RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuSimulate, "LiberaGpu.Simulate");
             auto parameters = graph.AllocParameters<FLiberaGpuInterpreterCS::FParameters>();
@@ -322,7 +322,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             parameters->LiberaGpuDeltaTime = frame.Delta;
             parameters->LiberaGpuTime = frame.Time;
             parameters->LiberaGpuEmitterSeed = frame.Seed;
-            parameters->LiberaGpuFrameIndex = frame.Frame;
+            parameters->LiberaGpuSpawnTotal = bornBefore; // #213: ids continue across the ring wrap
             parameters->LiberaGpuQualityTier = frame.QualityTier;
             parameters->LiberaGpuEmitterPosition = FVector4f(frame.Position, 0.0f);
             for (auto row = 0; row < 4; ++row)
@@ -337,12 +337,12 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         if (step.Kind == TEXT("Spawn"))
         {
             auto first = FMath::Min(frame.SpawnCount, uint32(Capacity) - frame.SpawnStart);
-            if (first) dispatch(frame.SpawnStart, first);
-            if (frame.SpawnCount > first) dispatch(0, frame.SpawnCount - first);
+            if (first) dispatch(frame.SpawnStart, first, frame.SpawnTotal);
+            if (frame.SpawnCount > first) dispatch(0, frame.SpawnCount - first, frame.SpawnTotal + first);
         }
         else
         {
-            dispatch(0, 0);
+            dispatch(0, 0, frame.SpawnTotal);
             AddLiberaGpuConstraintSolvePasses(graph, Constraints, particles, customData, constraintBuffers, uint32(Capacity),
                 CustomFloatStride, spawnTotal, frame.Delta, *ProfileName);
         }

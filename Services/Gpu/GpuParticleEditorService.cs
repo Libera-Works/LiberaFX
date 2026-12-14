@@ -76,6 +76,8 @@ public sealed record GpuEdit
     public KernelGraph? Kernel { get; init; }
     public string? Text { get; init; }
     public uint? Capacity { get; init; }
+    /// <summary>seed (#213): the system Seed, as a CPU Particle's Seed.</summary>
+    public uint? Seed { get; init; }
     public uint? InitialBurst { get; init; }
     public double? SpawnRate { get; init; }
     public ResourceDeclaration? Resource { get; init; }
@@ -580,6 +582,13 @@ public static class GpuParticleEditorService
             return state with { Program = p with { Constraints = null } };
         if (edit.Action == "capacity")
             return state with { Program = p with { Capacity = edit.Capacity ?? throw new ArgumentException("Capacity required.") } };
+        if (edit.Action == "seed")
+        {
+            // Whole numbers below 2^24, as a CPU Particle's Seed (a float setting).
+            var seed = edit.Seed ?? throw new ArgumentException("Seed required.");
+            if (seed >= 1u << 24) throw new ArgumentException("Seed must be between 0 and 16777215.");
+            return state with { Program = p with { Seed = seed == 1 ? null : seed } };
+        }
         if (edit.Action == "flow-add")
         {
             var flow = edit.Flow ?? throw new ArgumentException("Flow required.");

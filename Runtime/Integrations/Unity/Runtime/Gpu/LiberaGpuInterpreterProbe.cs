@@ -64,7 +64,7 @@ namespace LiberaFx.Unity
                 compute.SetFloat("_DeltaTime", deltaTime);
                 compute.SetFloat("_Time", time);
                 compute.SetInt("_EmitterSeed", 1);
-                compute.SetInt("_FrameIndex", 0);
+                compute.SetInt("_SpawnTotal", 0);
                 compute.SetInt("_WorldFieldWordCount", 0);
                 compute.SetInt("_TracePass", 0);
                 compute.SetInt("_TraceCount", 0);

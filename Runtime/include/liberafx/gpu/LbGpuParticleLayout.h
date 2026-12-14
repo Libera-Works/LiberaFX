@@ -65,7 +65,7 @@ inline constexpr auto gpuPresentationColumns(std::uint32_t capacity, std::uint32
 
 inline constexpr std::array<std::string_view, 10> kLbGpuUniformNames = {
     "capacity", "count", "spawnStart", "spawnCount", "deltaTime",
-    "time", "emitterSeed", "frameIndex", "emitterPosition", "padding"
+    "time", "emitterSeed", "spawnTotal", "emitterPosition", "padding"
 };
 inline constexpr std::array<std::uint32_t, 10> kLbGpuUniformByteOffsets = {
     0u, 4u, 8u, 12u, 16u, 20u, 24u, 28u, 32u, 44u

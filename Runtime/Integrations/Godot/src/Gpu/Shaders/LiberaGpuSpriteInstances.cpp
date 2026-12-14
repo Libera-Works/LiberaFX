@@ -91,6 +91,34 @@ bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
 bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
 bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 #endif
+// The one random rule of LIBERA FX on the GPU (#213, docs/design/shared-random.md): value for value the CPU's
+// (liberafx/math/LbRandomMath.h) and the C# twin's (Gpu/LiberaGpu.Core/GpuRandom.cs). Integer operations only.
+// Imported before GpuSupport.lsl by the modules that use it. No bindings.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+uint LiberaGpuHash(uint x)
+{
+    x ^= x >> 16u;
+    x *= 0x7feb352du;
+    x ^= x >> 15u;
+    x *= 0x846ca68bu;
+    return x ^ (x >> 16u);
+}
+// word(seed, sample, stream); unit = (word >> 8) * 2^-24, exact in binary32.
+uint LiberaRandomWord(uint seed, uint sampleIndex, uint stream)
+{
+    return LiberaGpuHash(seed ^ LiberaGpuHash(sampleIndex + 0x9e3779b9u) ^ LiberaGpuHash(stream + 0x85ebca6bu));
+}
+float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
+{
+    return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
+}
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
+// Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+
 // Shared by the GPU model and sprite instance kernels: the host instance transform of effect-space
 // model columns c0..c2 at position, EffectToHost * M * BasisInverse, as three affine rows (column
 // vectors, translation in w). The including module declares the constant Rows (0-2 effect world to
@@ -227,7 +255,8 @@ vec3 LiberaGpuSpriteOutput3(uint row, uint slot)
     return vec3(_Outputs[row + slot], _Outputs[row + slot + 1u], _Outputs[row + slot + 2u]);
 }
 
-void LiberaGpuSpriteStore(uint i, vec4 r0, vec4 r1, vec4 r2, vec4 color, vec4 a, vec4 b, vec4 c, vec4 d)
+)LFX"
+R"LFX(void LiberaGpuSpriteStore(uint i, vec4 r0, vec4 r1, vec4 r2, vec4 color, vec4 a, vec4 b, vec4 c, vec4 d)
 {
     _Instances[i * 4u]=r0;
     _Instances[i * 4u + 1u]=r1;
@@ -268,8 +297,7 @@ void InstancesMain(uvec3 id)
     vec4 color = vec4(_Outputs[row + more.y], _Outputs[row + more.y + 1u],
         _Outputs[row + more.y + 2u], _Outputs[row + more.y + 3u]);
     float age = p.positionAge.w;
-)LFX"
-R"LFX(    float lifetime = p.velocityLifetime.w;
+    float lifetime = p.velocityLifetime.w;
     vec4 current = vec4(0.0, 0.0, 1.0, 1.0);
     vec4 next = current;
     float blend = 0.0;
@@ -298,9 +326,8 @@ R"LFX(    float lifetime = p.velocityLifetime.w;
     vec4 r1 = LiberaInstanceRow(1u, center, c0, c1, c2);
     vec4 r2 = LiberaInstanceRow(2u, center, c0, c1, c2);
     vec4 times = vec4(blend, framePosition, frameCount, phase);
-    // Channel 19: the particle's random 0..1, the same seed bits procedural materials read.
-    vec4 ages = vec4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime,
-        float(p.seedAlive.x >> 8u) / 16777215.0);
+    // Channel 19: the particle's random 0..1 (#213: the CPU's material value standard[3] for the same particle).
+    vec4 ages = vec4(age, lifetime > 0.0 ? saturate(age / lifetime) : 0.0, lifetime, LiberaParticleRandom(p.seedAlive.x));
     bool valid = LiberaInstanceFinite(r0) && LiberaInstanceFinite(r1) && LiberaInstanceFinite(r2) &&
         LiberaInstanceFinite(color) && LiberaInstanceFinite(current) && LiberaInstanceFinite(next) &&
         LiberaInstanceFinite(times) && LiberaInstanceFinite(ages);

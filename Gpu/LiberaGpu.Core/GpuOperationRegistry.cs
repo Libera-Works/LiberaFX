@@ -58,7 +58,9 @@ public static class GpuOperationRegistry
             TypePolicy.Cross => new[] { Input("a", GpuType.Float3), Input("b", GpuType.Float3) },
             TypePolicy.Dot or TypePolicy.Distance => new[] { Input("a", GpuType.Float3), Input("b", GpuType.Float3) },
             TypePolicy.VectorUnary or TypePolicy.Length or TypePolicy.Component => new[] { Input("value", GpuType.Float3) },
-            TypePolicy.Random => new[] { Input("seed", GpuType.UInt) },
+            // #213: random(seed, sampleIndex, stream), the shared rule (GpuRandom); unconnected inputs are 0.
+            TypePolicy.Random => new[] { Input("seed", GpuType.UInt), Input("sampleIndex", GpuType.UInt, optional: true),
+                Input("stream", GpuType.UInt, optional: true) },
             TypePolicy.Select => new[] { Input("condition", GpuType.Bool), Input("trueValue", GpuType.Float), Input("falseValue", GpuType.Float) },
             TypePolicy.Compose => Enumerable.Range(0, d.MaxInputs)
                 .Select(i => Input(new[] { "x", "y", "z", "w" }[i], GpuType.Float)).ToArray(),
@@ -103,7 +105,7 @@ public static class GpuOperationRegistry
             new(GpuOp.Sin,1,1,TypePolicy.FloatUnary),new(GpuOp.Cos,1,1,TypePolicy.FloatUnary),
             new(GpuOp.Normalize,1,1,TypePolicy.VectorUnary),new(GpuOp.Length,1,1,TypePolicy.Length),
             new(GpuOp.Compose,2,4,TypePolicy.Compose),new(GpuOp.Select,3,3,TypePolicy.Select),
-            new(GpuOp.Random,1,1,TypePolicy.Random),new(GpuOp.Component,1,1,TypePolicy.Component),
+            new(GpuOp.Random,1,3,TypePolicy.Random),new(GpuOp.Component,1,1,TypePolicy.Component),
             new(GpuOp.Abs,1,1,TypePolicy.NumericUnary),new(GpuOp.Floor,1,1,TypePolicy.FloatUnary),
             new(GpuOp.Ceil,1,1,TypePolicy.FloatUnary),new(GpuOp.Round,1,1,TypePolicy.FloatUnary),
             new(GpuOp.Frac,1,1,TypePolicy.FloatUnary),new(GpuOp.Mod,2,2,TypePolicy.ArithmeticBroadcast),
@@ -193,7 +195,7 @@ public static class GpuOperationRegistry
             TypePolicy.Length => result == GpuType.Float && Float(inputs[0]) && Components(inputs[0]) > 1,
             TypePolicy.Compose => Float(result) && Components(result) == inputs.Count && inputs.All(t => t == GpuType.Float),
             TypePolicy.Select => inputs[0] == GpuType.Bool && inputs[1] == result && inputs[2] == result,
-            TypePolicy.Random => inputs[0] == GpuType.UInt && result == GpuType.Float,
+            TypePolicy.Random => inputs.Count is >= 1 and <= 3 && inputs.All(t => t == GpuType.UInt) && result == GpuType.Float,
             TypePolicy.Component => inputs[0] is GpuType.Float2 or GpuType.Float3 or GpuType.Float4 && result == GpuType.Float,
             TypePolicy.Identity => inputs[0] == result,
             TypePolicy.Dot => result == GpuType.Float && inputs[0] == inputs[1] && Float(inputs[0]) && Components(inputs[0]) > 1,

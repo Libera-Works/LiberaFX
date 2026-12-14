@@ -865,8 +865,8 @@
           "slot": -1
         },
         {
-          "name": "FrameIndex",
-          "engineName": "_FrameIndex",
+          "name": "SpawnTotal",
+          "engineName": "_SpawnTotal",
           "slot": -1
         },
         {

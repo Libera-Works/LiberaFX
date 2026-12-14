@@ -572,7 +572,7 @@ auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
             const double color[4] = {data.color[0][slot], data.color[1][slot], data.color[2][slot], data.color[3][slot]};
             auto vertex = LiberaProceduralModelVertex{};
             const auto finite = gpu_point_set::particleVertex(position, velocity, data.age[slot], data.life[slot],
-                static_cast<std::uint32_t>(data.id[slot] ^ (data.id[slot] >> 32)), size, color, vertex);
+                math::particleSeed(system->seed, data.id[slot]), size, color, vertex);
             if (finite) vertices.push_back(vertex);
             if (vertices.size() >= 1000000) break; // point_set's point limit
         }
@@ -751,7 +751,7 @@ void System::recordEventPoint(std::uint8_t kind, std::uint32_t slot) noexcept
     auto event = EventPoint{};
     event.kind = kind;
     if (!gpu_point_set::particleVertex(position, velocity, data.age[slot], data.life[slot],
-            static_cast<std::uint32_t>(data.id[slot] ^ (data.id[slot] >> 32)), size, color, event.vertex))
+            particleSeed(seed, data.id[slot]), size, color, event.vertex))
         return;
     // Reserved at load (kLbMaxEventPoints), so this never allocates.
     eventPoints.push_back(event);

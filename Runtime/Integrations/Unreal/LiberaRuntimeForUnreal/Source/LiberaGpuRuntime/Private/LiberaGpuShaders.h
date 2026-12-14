@@ -105,7 +105,7 @@ class FLiberaGpuInterpreterCS : public FGlobalShader
         SHADER_PARAMETER(float, LiberaGpuDeltaTime)
         SHADER_PARAMETER(float, LiberaGpuTime)
         SHADER_PARAMETER(uint32, LiberaGpuEmitterSeed)
-        SHADER_PARAMETER(uint32, LiberaGpuFrameIndex)
+        SHADER_PARAMETER(uint32, LiberaGpuSpawnTotal)
         SHADER_PARAMETER(uint32, LiberaGpuWorldFieldWordCount)
         SHADER_PARAMETER(uint32, LiberaGpuTracePass)
         SHADER_PARAMETER(uint32, LiberaGpuTraceCount)
