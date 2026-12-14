@@ -54,6 +54,8 @@
                         <TextBlock Text="{DynamicResource Text.Layers.Topology}" FontSize="16" FontWeight="SemiBold" />
                         <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.TopologyDescription}" />
                         <TextBlock x:Name="WorldTopologySummary" />
+                        <!-- #183: the particle systems that own a Topology Graph. -->
+                        <TextBlock x:Name="TopologyOwnerList" Classes="overview-muted" TextWrapping="Wrap" MaxHeight="96" />
                         <Button x:Name="EditWorldTopology" Tag="Topology" Click="OnEditGraphClick"
                                 Content="{DynamicResource Text.Layers.EditGraph}" />
                     </StackPanel>
@@ -69,6 +71,11 @@
                                 Content="{DynamicResource Text.Layers.EditGraph}" />
                     </StackPanel>
                 </Border>
+                <!-- #183: a World Topology Source reads a Point Set: Attribute Graph ↓ to World Topology (behind the Effect card). -->
+                <TextBlock x:Name="AttributeToTopologyArrow" Classes="overview-arrow" Grid.Row="1" Grid.Column="4" Text="↓"
+                           ToolTip.Tip="{DynamicResource Text.Layers.AttributeToTopology}" />
+                <TextBlock x:Name="AttributeToTopologyText" Classes="overview-muted" Grid.Row="2" Grid.Column="4"
+                           VerticalAlignment="Center" ToolTip.Tip="{DynamicResource Text.Layers.AttributeToTopology}" />
                 <TextBlock Classes="overview-arrow" Grid.Row="0" Grid.Column="3" Text="←"
                            ToolTip.Tip="{DynamicResource Text.Layers.AttributeToEffect}" />
                 <TextBlock Classes="overview-arrow" Grid.Row="0" Grid.Column="1" Text="⇄"

@@ -1,9 +1,15 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Compilation;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Samples;
+using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Graph;
 
 namespace LiberaFx.Tests;
 
@@ -54,7 +60,55 @@ internal static class PointSetSortTests
         // A Sort Points card shows its order and strips.
         var line = SortCard(graph);
         Require(line is { Id: var id } && id != Guid.Empty, "The sample has a Sort Points card.");
+        Overview(graph);
         Console.WriteLine("Point Set sort: Sort Points, Point Order and the no-particle Direct Ribbon sample pass.");
+    }
+
+    // The root overview: an Attribute → World Topology arrow naming the Point Sets a World Topology Source reads, and the
+    // particle systems that own a Topology Graph on the World Topology card.
+    private static void Overview(GraphSnapshot rings)
+    {
+        ShowOverview(rings, Named =>
+        {
+            Require(Named("AttributeToTopologyArrow").IsVisible && Named("AttributeToTopologyText").IsVisible &&
+                Named("AttributeToTopologyText").Text!.Contains(ParticleSamples.PointSetRingsSet, StringComparison.Ordinal),
+                "The overview shows the Attribute → World Topology arrow naming Disk.");
+            Require(!Named("TopologyOwnerList").IsVisible, "No particle owns a Topology Graph in the rings sample.");
+        });
+        var curve = ParticleSamples.Create("CpuCurveRibbon");
+        var particle = curve.Nodes.Single(node => GraphLayers.ParticleTopology(node) is not null).Name;
+        ShowOverview(curve, Named =>
+        {
+            Require(!Named("AttributeToTopologyArrow").IsVisible && !Named("AttributeToTopologyText").IsVisible,
+                "No arrow when no World Topology Source reads a Point Set.");
+            var owners = Named("TopologyOwnerList");
+            Require(owners.IsVisible && owners.Text!.Contains(particle, StringComparison.Ordinal),
+                $"The World Topology card lists '{particle}' as owning a Topology Graph ({owners.Text}).");
+        });
+    }
+
+    private static void ShowOverview(GraphSnapshot snapshot, Action<Func<string, TextBlock>> check)
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        graph.InitializeFromSnapshot(snapshot);
+        graph.StartAtRootOverview();
+        var view = new GraphEditorView { DataContext = graph };
+        var window = new Window { Width = 1280, Height = 800, Content = view };
+        window.Show();
+        try
+        {
+            Pump(window);
+            var overview = view.GetVisualDescendants().OfType<EffectOverviewView>().Single();
+            check(name => overview.GetVisualDescendants().OfType<TextBlock>().Single(item => item.Name == name));
+        }
+        finally { window.Close(); }
+    }
+
+    private static void Pump(Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
     }
 
     // The sample on the native runtime: every Direct Ribbon draws its ring; the topology is built once.

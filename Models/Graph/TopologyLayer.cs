@@ -100,6 +100,22 @@ public static class TopologyLayer
             .Where(node => node.Kind == OutputKind).Select(node => Text(node, OutputParameter))
             .Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
 
+    /// <summary>#183 root overview: the World Topology Source names that name one of <paramref name="pointSets"/>.</summary>
+    public static IReadOnlyList<string> PointSetSources(GraphSnapshot root, IEnumerable<string> pointSets)
+    {
+        var sets = pointSets.ToHashSet(StringComparer.Ordinal);
+        return (GraphLayers.Find(root, GraphLayer.Topology)?.ChildGraph?.Nodes ?? []).Where(node => node.Kind == SourceKind)
+            .Select(node => Text(node, SourceParameter)).Where(sets.Contains).Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>#183 root overview: the particle systems (any scope) that own a Topology Graph, by name.</summary>
+    public static IReadOnlyList<string> TopologyGraphOwners(GraphSnapshot scope) => scope.Nodes
+        .Where(node => !GraphLayers.IsLayer(node.Kind))
+        .SelectMany(node => GraphLayers.ParticleTopology(node) is not null ? [node.Name]
+            : node.ChildGraph is { } child ? TopologyGraphOwners(child) : [])
+        .ToArray();
+
     /// <summary>Topology Output names of one particle's Topology Graph.</summary>
     public static IReadOnlyList<string> ParticleNames(GraphNodeSnapshot particle) =>
         (GraphLayers.ParticleTopology(particle)?.ChildGraph?.Nodes ?? []).Where(node => node.Kind == OutputKind)

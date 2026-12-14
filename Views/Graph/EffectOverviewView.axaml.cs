@@ -86,6 +86,13 @@ public partial class EffectOverviewView : UserControl
             : Services.PointSets.PointSetCardStats.Get(item.Source) is { } stats ? text.Get("Layers.PointSetItemPoints", stats.Points)
             : IsGameSource(item.Source) ? text.Get("Layers.PointSetItemGame") : "…")));
         AttributeList.IsVisible = AttributeList.Text.Length > 0;
+        var pointSetSources = _graph.PointSetTopologySources();
+        AttributeToTopologyArrow.IsVisible = AttributeToTopologyText.IsVisible = pointSetSources.Count > 0;
+        AttributeToTopologyText.Text = pointSetSources.Count > 0
+            ? text.Get("Layers.AttributeToTopologyItems", string.Join(", ", pointSetSources.Take(6))) : "";
+        var owners = _graph.TopologyGraphOwners();
+        TopologyOwnerList.Text = owners.Count > 0 ? text.Get("Layers.TopologyOwners", string.Join(", ", owners.Take(8))) : "";
+        TopologyOwnerList.IsVisible = owners.Count > 0;
         EffectSummary.Text = text.Get("Layers.EffectCount", _graph.EffectNodeCount);
         LocalFieldSummary.Text = text.Get("Layers.LocalFieldCount", _graph.LocalFieldProviderCount);
         DrawOrderSummary.Text = _graph.DrawOrderSummary();

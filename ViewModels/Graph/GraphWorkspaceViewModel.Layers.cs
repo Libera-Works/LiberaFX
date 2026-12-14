@@ -151,6 +151,12 @@ public sealed partial class GraphWorkspaceViewModel
                       LiberaFx.Services.Compilation.WorldFieldTable.IsLocalKind(node.Kind.Value) ? 1 : 0) +
             (node.ChildGraph is { } child ? CountFluids(child) : 0));
 
+    // #183: the World Topology Sources that read a Point Set (the Attribute card's arrow to World Topology), and the
+    // particle systems that own a Topology Graph (listed on the World Topology card).
+    public IReadOnlyList<string> PointSetTopologySources() =>
+        TopologyLayer.PointSetSources(_document._rootSnapshot, PointSetSources().Select(item => item.Name));
+    public IReadOnlyList<string> TopologyGraphOwners() => TopologyLayer.TopologyGraphOwners(_document._rootSnapshot);
+
     public bool HasLayer(GraphLayer layer) => layer == GraphLayer.Effect || GraphLayers.Find(_document.CreateSnapshot(), layer) is not null;
 
     // Opens a layer's graph, creating the layer (one undoable step) when the
