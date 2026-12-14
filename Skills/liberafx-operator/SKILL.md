@@ -647,9 +647,9 @@ and refreshes the graph context before the next shared message.
   `pathSpeed` m/s, `pathEnd` `loop` closes the path / `pingPong`, `pathOrient`
   faces along the path), `scatter` (`scatterCount` 1-64 copies of the same
   effect at random places inside ±`scatterSize` [x,y,z] m, `scatterYaw` random
-  turn around Y, `scatterSeed`; re-drawn every loop; the copies are real
-  instances and meet in World Fields). Use it to check Spawn per Unit Distance,
-  Inherit Velocity, trails and field interaction between copies. Saved in the
+  turn around Y, `scatterSeed`; re-drawn every loop; each copy is its own
+  instance). Use it to check Spawn per Unit Distance,
+  Inherit Velocity, trails and many copies at once. Saved in the
   .lfxproj (undoable), never in a package; the result has `offset` and the
   `instances` owner matrices (row-major, column vectors, effect space).
 - **Fixed Step** (#147, effect root only, off by default): `libera_fixed_step`

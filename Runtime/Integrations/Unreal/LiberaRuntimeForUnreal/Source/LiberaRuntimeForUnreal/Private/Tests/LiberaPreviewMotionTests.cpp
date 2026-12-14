@@ -42,7 +42,10 @@ TArray<uint8> Motion(TConstArrayView<double> lanes)
 {
     auto text = FString(TEXT("{\"type\":\"preview_motion\",\"matrices\":["));
     for (auto index = 0; index < lanes.Num(); ++index)
-        text += FString::Printf(index == 0 ? TEXT("%.17g") : TEXT(",%.17g"), lanes[index]);
+    {
+        if (index > 0) text += TEXT(",");
+        text += FString::Printf(TEXT("%.17g"), lanes[index]);
+    }
     text += TEXT("]}");
     const auto utf8 = FTCHARToUTF8(*text);
     return Frame(4, 0, 0, 0, 0, TConstArrayView<uint8>(reinterpret_cast<const uint8*>(utf8.Get()), utf8.Length()));
