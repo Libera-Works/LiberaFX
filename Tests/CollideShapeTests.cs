@@ -9,6 +9,8 @@ using LiberaFx.Services.Samples;
 // #167 Collision without a Field, on the native runtime: the CpuCollideSparks sparks stay above the ground and out of
 // the crate and come to rest; CpuCollideRain drops never pass the roof or the ground, and their ground Hits spawn
 // splash droplets through Event Points; both are deterministic. GpuCollideDebris compiles to existing opcodes only.
+// #175 CpuCollideSceneDepth: through an EffectWorld given a synthetic depth image (a floor at y = 0 seen from 10 m
+// straight above), the sparks stay on the floor; without the image they fall through it.
 internal static class CollideShapeTests
 {
     public static void Run()
@@ -95,6 +97,64 @@ internal static class CollideShapeTests
                 "Collision and its events are deterministic.");
             Console.WriteLine($"  CpuCollideRain: {splashes} splash particle frames, none under the roof");
 
+            // 4. Scene depth (#175): the same sparks, colliding only with the depth the "engine" hands the world.
+            var usesSceneDepth = Export<UsesSceneDepth>("libera_spawnable_host_uses_scene_depth");
+            var createWorld = Export<CreateWorld>("libera_effect_world_create");
+            var advanceWorld = Export<AdvanceWorld>("libera_effect_world_advance");
+            var releaseWorld = Export<ReleaseWorld>("libera_effect_world_release");
+            var setSceneDepth = Export<SetSceneDepth>("libera_effect_world_set_scene_depth");
+            float SceneLowest(string sample, bool depth, out uint uses)
+            {
+                var graph = ParticleSamples.Create(sample);
+                GraphValidator.ValidateDocument(graph);
+                var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+                Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+                Check(createWorld(4, 1, out var world));
+                var pixels = Marshal.AllocHGlobal(64 * 64 * sizeof(float));
+                try
+                {
+                    Check(usesSceneDepth(host, out uses));
+                    // Camera 10 m above the origin looking straight down (Right +X, Up +Z, Forward -Y), 90 degrees.
+                    Marshal.Copy(Enumerable.Repeat(10f, 64 * 64).ToArray(), 0, pixels, 64 * 64);
+                    var image = new SceneDepthImage
+                    {
+                        CameraTransform = [1, 0, 0, 0, 0, 0, -1, 10, 0, 1, 0, 0, 0, 0, 0, 1],
+                        P00 = 1, P11 = 1, Width = depth ? 64u : 0u, Height = depth ? 64u : 0u, Depth = pixels
+                    };
+                    var basis = new CoordinateBasis { AxisX = 1, AxisY = 2, AxisZ = 3, UnitsPerMetre = 1 };
+                    Check(setSceneDepth(world, ref image, ref basis));
+                    var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id.ToByteArray(true);
+                    var lowest = float.MaxValue;
+                    for (var frame = 0; frame <= 150; ++frame)
+                    {
+                        var frames = new[] { new EffectFrame { Host = host, Time = frame / 60.0, Delta = frame == 0 ? 0 : 1 / 60.0 } };
+                        Check(advanceWorld(world, frames, 1));
+                        Check(frames[0].Result);
+                        Check(count(host, system, out var alive));
+                        for (var index = 0u; index < alive; ++index)
+                        {
+                            Check(particle(host, system, index, memory));
+                            lowest = Math.Min(lowest, (float)CpuParticleSnapshotLayout.Lane(memory, 1));
+                        }
+                    }
+                    return lowest;
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(pixels);
+                    Check(releaseWorld(world));
+                    Check(release(host));
+                }
+            }
+            var onFloor = SceneLowest("CpuCollideSceneDepth", depth: true, out var sceneUses);
+            Require(sceneUses == 1, "CpuCollideSceneDepth reports that it reads the scene depth.");
+            Require(onFloor >= 0.02f - 2e-3f, $"With the depth image no spark goes below the floor (lowest {onFloor:F4} m).");
+            var through = SceneLowest("CpuCollideSceneDepth", depth: false, out _);
+            Require(through < -1f, $"Without a depth image the sparks fall through (lowest {through:F2} m).");
+            SceneLowest("CpuCollideSparks", depth: false, out var plainUses);
+            Require(plainUses == 0, "CpuCollideSparks does not ask for the scene depth.");
+            Console.WriteLine($"  CpuCollideSceneDepth: lowest {onFloor:F4} m on the depth floor, {through:F2} m without it");
+
             // 3. GPU: Collide Shape leaves only existing opcodes.
             var gpu = ParticleSamples.Create("GpuCollideDebris").Nodes.Single(node => node.Kind.Value == "GpuParticle");
             var state = GpuParticleEditorService.ReadState(gpu)!;
@@ -118,4 +178,22 @@ internal static class CollideShapeTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Count(ulong host, byte[] id, out uint count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Particle(ulong host, byte[] id, uint index, nint output);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int UsesSceneDepth(ulong host, out uint uses);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, uint workers, out ulong world);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] EffectFrame[] frames, uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseWorld(ulong world);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetSceneDepth(ulong world, ref SceneDepthImage image, ref CoordinateBasis basis);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct EffectFrame { public ulong Host; public double Time, Delta; public int Result; public uint Reserved; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CoordinateBasis { public int AxisX, AxisY, AxisZ; public double UnitsPerMetre; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SceneDepthImage
+    {
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 16)] public double[] CameraTransform;
+        public double P00, P11;
+        public uint Width, Height;
+        public nint Depth;
+    }
 }

@@ -199,6 +199,8 @@ public:
     void captureWorldFields(world_field::Frame& frame) const;
     void bindWorldFields(world_field::Frame* frame);
     [[nodiscard]] auto usesWorldFields() const noexcept -> bool;
+    // #175: a CPU particle system of this effect or its spawned instances reads the scene depth.
+    [[nodiscard]] auto usesSceneDepth() const noexcept -> bool;
     // W6-3: GPU particle system `source` (engine-chosen id) as a World Field source
     // with `tags`. points are xyz triples in effect space (the engine's GPU reduction:
     // one representative point per occupied cell), ids one per point (stable cell keys).

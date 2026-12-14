@@ -1,0 +1,140 @@
+// #175 CPU scene-depth collision: the GPU Scene Depth steps on a CPU depth image (a floor and a wall seen from a
+// camera), the particle-space transform (a scaled Draw Matrix), and EffectWorld::setSceneDepth's checks and host
+// basis conversion (the same floor given in Unity and Unreal coordinates collides alike).
+#include "../Core/Collision/LbSceneDepthCollide.h"
+#include "TestCheck.h"
+#include "liberafx/LbCoordinateBasis.h"
+#include "liberafx/LbEffectWorld.h"
+#include <cmath>
+#include <cstdio>
+#include <memory>
+#include <vector>
+
+namespace liberafx::scene_depth_tests
+{
+using scene_depth::Image;
+using scene_depth::Matrix;
+constexpr Matrix kLbTestIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
+auto near(double a, double b, double tolerance = 1e-4) -> bool { return std::fabs(a - b) < tolerance; }
+
+// A camera 10 m above the origin looking straight down (Right +X, Up +Z, Forward -Y), 90 degrees, 64 x 64 texels,
+// every texel the floor at y = 0 (depth 10) except a wall (depth 6, i.e. y = 4) on the texels with x > 2 m.
+auto floorImage() -> Image
+{
+    auto image = Image{};
+    image.viewToWorld = {1, 0, 0, 0, 0, 0, -1, 10, 0, 1, 0, 0, 0, 0, 0, 1};
+    image.worldToView = {1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 10, 0, 0, 0, 1};
+    image.p00 = image.p11 = 1;
+    image.width = image.height = 64;
+    image.depth.assign(64 * 64, 10.0f);
+    for (auto row = 0u; row < 64; ++row)
+        for (auto column = 0u; column < 64; ++column)
+        {
+            // Texel centre x at depth 6 (the wall's top) is (u * 2 - 1) * 6.
+            const auto x = ((column + 0.5) / 64.0 * 2 - 1) * 6.0;
+            if (x > 2.0) image.depth[row * 64 + column] = 6.0f;
+        }
+    return image;
+}
+
+void runFloor()
+{
+    const auto image = floorImage();
+    // Falling through the floor: put back at radius 0.05, bounce 0.5 up, friction 0.2 on the slide.
+    const double position[3] = {0.3, -0.02, 0.4}, velocity[3] = {1, -2, 0};
+    const auto response = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0.5, 0.2, 0.5);
+    LIBERAFX_CHECK(response.hit == 1);
+    LIBERAFX_CHECK(near(response.position[1], 0.05));
+    LIBERAFX_CHECK(near(response.velocity[0], 0.8) && near(response.velocity[1], 1.0) && near(response.velocity[2], 0));
+    // The surface point is on the particle's view ray, so x and z move toward the camera's axis.
+    LIBERAFX_CHECK(near(response.position[0], 0.3 * 10 / 10.02, 1e-3) && near(response.position[2], 0.4 * 10 / 10.02, 1e-3));
+    // Above the floor, behind the thickness, outside the view: no contact, nothing changes.
+    const double above[3] = {0, 0.5, 0}, deep[3] = {0, -0.8, 0}, outside[3] = {30, 0, 0};
+    for (const auto* point : {above, deep, outside})
+    {
+        const auto none = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, point, velocity, 0.05, 0.5, 0.2, 0.5);
+        LIBERAFX_CHECK(none.hit == 0 && none.position[0] == point[0] && none.velocity[1] == velocity[1]);
+    }
+    // No image: never a contact.
+    LIBERAFX_CHECK(scene_depth::collide(nullptr, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0.5, 0.2, 0.5).hit == 0);
+    // Moving away from the surface while touching: pushed out, velocity kept.
+    const double rising[3] = {0, 3, 0};
+    const auto leaving = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, rising, 0.05, 0.5, 0.2, 0.5);
+    LIBERAFX_CHECK(leaving.hit == 1 && leaving.velocity[1] == 3);
+}
+
+void runWallTop()
+{
+    // The wall's top at y = 4 (x > 2): a particle sinking into it lands on top, normal up.
+    const auto image = floorImage();
+    const double position[3] = {3.5, 3.99, 0}, velocity[3] = {0, -1, 0};
+    const auto response = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0, 1, 0.5);
+    LIBERAFX_CHECK(response.hit == 1 && near(response.position[1], 4.05, 1e-3));
+    LIBERAFX_CHECK(near(response.velocity[0], 0) && near(response.velocity[1], 0) && near(response.velocity[2], 0));
+}
+
+void runParticleSpace()
+{
+    // A Draw Matrix that halves and lifts the system (world = 0.5 * local + (0, 1, 0)): the floor y = 0 is local
+    // y = -2, and the radius and the push-out are in local units.
+    const auto image = floorImage();
+    const Matrix toWorld{0.5, 0, 0, 0, 0, 0.5, 0, 1, 0, 0, 0.5, 0, 0, 0, 0, 1};
+    const Matrix toLocal{2, 0, 0, 0, 0, 2, 0, -2, 0, 0, 2, 0, 0, 0, 0, 1};
+    const double position[3] = {0, -2.04, 0}, velocity[3] = {0, -1, 0};
+    const auto response = scene_depth::collide(&image, toWorld, toLocal, position, velocity, 0.1, 0, 0, 0.5);
+    LIBERAFX_CHECK(response.hit == 1 && near(response.position[1], -1.9, 1e-3));
+}
+
+void runEffectWorld()
+{
+    auto world = std::unique_ptr<EffectWorld>{};
+    LIBERAFX_CHECK(EffectWorld::create({}, world) == Result::Ok);
+    std::vector<float> depth(16 * 8, 10.0f);
+    auto image = SceneDepthImage{};
+    image.p00 = image.p11 = 1;
+    image.width = 16;
+    image.height = 8;
+    image.depth = depth.data();
+    const auto unity = CoordinateBasis{{1, 2, 3}, 1};
+    LIBERAFX_CHECK(world->setSceneDepth(image, unity) == Result::Ok);
+    // Bad input is refused: no pixels, a zero projection, a negative or non-finite depth, too large.
+    auto bad = image;
+    bad.depth = nullptr;
+    LIBERAFX_CHECK(world->setSceneDepth(bad, unity) == Result::InvalidArgument);
+    bad = image;
+    bad.p00 = 0;
+    LIBERAFX_CHECK(world->setSceneDepth(bad, unity) == Result::InvalidArgument);
+    depth[3] = -1;
+    LIBERAFX_CHECK(world->setSceneDepth(image, unity) == Result::InvalidArgument);
+    depth[3] = std::nanf("");
+    LIBERAFX_CHECK(world->setSceneDepth(image, unity) == Result::InvalidArgument);
+    depth[3] = 10;
+    bad = image;
+    bad.width = kLbMaxSceneDepthSide + 1;
+    LIBERAFX_CHECK(world->setSceneDepth(bad, unity) == Result::InvalidArgument);
+    // Clearing needs no pixels.
+    bad = SceneDepthImage{};
+    LIBERAFX_CHECK(world->setSceneDepth(bad, unity) == Result::Ok);
+    // A degenerate camera is refused.
+    bad = image;
+    for (auto& value : bad.cameraTransform) value = 0;
+    LIBERAFX_CHECK(world->setSceneDepth(bad, unity) == Result::InvalidArgument);
+    // The same camera in Unreal coordinates (Z up, X forward, centimetres) and depth in centimetres is accepted.
+    auto unreal = image;
+    std::vector<float> centimetres(depth.size(), 1000.0f);
+    unreal.depth = centimetres.data();
+    LIBERAFX_CHECK(world->setSceneDepth(unreal, CoordinateBasis{{2, 3, 1}, 100}) == Result::Ok);
+}
+} // namespace liberafx::scene_depth_tests
+
+int main()
+{
+    using namespace liberafx::scene_depth_tests;
+    runFloor();
+    runWallTop();
+    runParticleSpace();
+    runEffectWorld();
+    std::puts("scene depth collide tests passed");
+    return 0;
+}

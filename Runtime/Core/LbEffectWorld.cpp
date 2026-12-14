@@ -43,6 +43,8 @@ struct EffectWorld::Impl final
         world_field::External shape;
     };
     std::map<std::uint64_t, ExternalEntry> externals;
+    // #175: the engine's scene depth in world space (canonical, absolute), and its copy in Field space (at F).
+    scene_depth::Image sceneDepth, sceneDepthFrame;
     // §4.6: the shared wind grid that published Fields with Linger write into.
     world_field::LingerGrid linger{1.0};
     // #144 stage 5: the World Field origin F (effect coordinates, double): set by the engine, or the first effect's
@@ -235,6 +237,22 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count) noexcept
             for (auto axis = 0; axis < 3; ++axis) shape.center[axis] -= impl.fieldOrigin[axis];
             impl.fieldFrame.addExternal(entry.tags, shape);
         }
+        impl.fieldFrame.setSceneDepth(nullptr);
+        if (impl.sceneDepth.valid())
+        {
+            auto &image = impl.sceneDepthFrame;
+            image.viewToWorld = impl.sceneDepth.viewToWorld;
+            for (auto axis = 0; axis < 3; ++axis) image.viewToWorld[axis * 4 + 3] -= impl.fieldOrigin[axis];
+            if (world_field::invert(image.viewToWorld, image.worldToView))
+            {
+                image.p00 = impl.sceneDepth.p00;
+                image.p11 = impl.sceneDepth.p11;
+                image.width = impl.sceneDepth.width;
+                image.height = impl.sceneDepth.height;
+                image.depth.assign(impl.sceneDepth.depth.begin(), impl.sceneDepth.depth.end());
+                impl.fieldFrame.setSceneDepth(&image);
+            }
+        }
         for (auto i = std::size_t{}; i < count; ++i) frames[i].host->captureWorldFields(impl.fieldFrame);
         auto delta = 0.0;
         for (auto i = std::size_t{}; i < count; ++i)
@@ -357,6 +375,54 @@ void toHost(const CoordinateBasis &basis, SpatialValueKind kind, const double in
 }
 } // namespace effect_world_detail
 using namespace effect_world_detail;
+
+Result EffectWorld::setSceneDepth(const SceneDepthImage &image, const CoordinateBasis &basis) noexcept
+{
+    try
+    {
+        if (!validCoordinateBasis(basis)) return Result::InvalidArgument;
+        auto &out = impl_->sceneDepth;
+        if (image.width == 0 || image.height == 0)
+        {
+            out.width = out.height = 0;
+            out.depth.clear();
+            return Result::Ok;
+        }
+        if (image.width > kLbMaxSceneDepthSide || image.height > kLbMaxSceneDepthSide || !image.depth ||
+            !(image.p00 > 0) || !(image.p11 > 0) || !std::isfinite(image.p00) || !std::isfinite(image.p11))
+            return Result::InvalidArgument;
+        const auto count = std::size_t{image.width} * image.height;
+        for (auto index = std::size_t{}; index < count; ++index)
+            if (!std::isfinite(image.depth[index]) || image.depth[index] < 0) return Result::InvalidArgument;
+        // The view space is the camera's (x right, y up, z forward) in metres: its axes turn into canonical
+        // directions, its origin into a canonical position.
+        auto viewToWorld = world_field::kLbIdentity;
+        for (auto column = 0; column < 4; ++column)
+        {
+            const double host[3] = {image.cameraTransform[column], image.cameraTransform[4 + column], image.cameraTransform[8 + column]};
+            double canonical[3]{};
+            if (!toCanonical(basis, column == 3 ? SpatialValueKind::Position : SpatialValueKind::Direction, host, canonical))
+                return Result::InvalidArgument;
+            for (auto row = 0; row < 3; ++row) viewToWorld[row * 4 + column] = canonical[row];
+        }
+        auto worldToView = world_field::kLbIdentity;
+        if (!world_field::invert(viewToWorld, worldToView)) return Result::InvalidArgument;
+        out.viewToWorld = viewToWorld;
+        out.worldToView = worldToView;
+        out.p00 = image.p00;
+        out.p11 = image.p11;
+        out.width = image.width;
+        out.height = image.height;
+        out.depth.resize(count);
+        for (auto index = std::size_t{}; index < count; ++index)
+            out.depth[index] = static_cast<float>(image.depth[index] / basis.unitsPerMetre);
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc &)
+    {
+        return Result::InsufficientWork;
+    }
+}
 
 Result EffectWorld::setExternalShape(std::uint64_t id, const char *const *tags, std::size_t tagCount, const ExternalFieldShape &shape,
                                      const CoordinateBasis &basis) noexcept

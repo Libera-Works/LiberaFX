@@ -229,6 +229,26 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(LiberaEffectW
             return toLiberaResult(owner->world->setExternalShape(id, tags, tagCount, native, basisOf(*basis)));
         });
 }
+int32_t LIBERA_INTEROP_CALL libera_effect_world_set_scene_depth(LiberaEffectWorldHandle handle,
+                                                              const LiberaSceneDepthImage *image,
+                                                              const LiberaCoordinateBasis *basis)
+{
+    if (!image || !basis) return LIBERA_INVALID_ARGUMENT;
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto result = ownedWorld(handle, owner); result != LIBERA_OK) return result;
+            auto native = liberafx::SceneDepthImage{};
+            for (auto k = 0; k < 16; ++k) native.cameraTransform[k] = image->cameraTransform[k];
+            native.p00 = image->p00;
+            native.p11 = image->p11;
+            native.width = image->width;
+            native.height = image->height;
+            native.depth = image->depth;
+            return toLiberaResult(owner->world->setSceneDepth(native, basisOf(*basis)));
+        });
+}
 int32_t LIBERA_INTEROP_CALL libera_effect_world_remove_external_shape(LiberaEffectWorldHandle handle, uint64_t id)
 {
     return guarded(

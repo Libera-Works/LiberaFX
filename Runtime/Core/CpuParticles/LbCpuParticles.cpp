@@ -7,6 +7,7 @@ using namespace cpu_particle_detail;
 CpuParticleWorld::CpuParticleWorld(std::unique_ptr<Impl> impl) noexcept : impl_(std::move(impl)) {}
 
 bool CpuParticleWorld::usesWorldFields() const noexcept { return impl_->usesWorldFields; }
+bool CpuParticleWorld::usesSceneDepth() const noexcept { return impl_->usesSceneDepth; }
 
 bool CpuParticleWorld::publishesFields(double time) const noexcept
 {
@@ -170,6 +171,13 @@ void CpuParticleWorld::bindWorldFields(world_field::Frame* frame, std::uintptr_t
     }
     for (auto& system : impl_->systems)
     {
+        // #175: Collide Scene Depth reads the frame's scene depth through its own space (Draw Matrix included).
+        system->sceneDepth = nullptr;
+        if (frame && system->usesSceneDepth && frame->sceneDepth())
+        {
+            system->sceneWorld = world_field::multiply(world, system->drawMatrix);
+            if (world_field::invert(system->sceneWorld, system->sceneInverse)) system->sceneDepth = frame->sceneDepth();
+        }
         if (!view) { system->worldView = nullptr; continue; }
         system->ownView.bindings = view->bindings;
         system->ownView.world = world_field::multiply(world, system->drawMatrix);
@@ -403,6 +411,7 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
         {
             system->worldFields = &impl->worldFields;
             impl->usesWorldFields |= system->usesWorldField || !system->tags.empty();
+            impl->usesSceneDepth |= system->usesSceneDepth;
         }
         impl->usesWorldFields |= !impl->worldFields.empty();
         for (const auto& field : impl->worldFields) impl->gpuFields |= field.gpu;

@@ -218,6 +218,15 @@ auto SpawnableHost::usesWorldFields() const noexcept -> bool {
   return false;
 }
 
+auto SpawnableHost::usesSceneDepth() const noexcept -> bool {
+  const auto &host = *impl_;
+  if (host.cpuParticles && host.cpuParticles->usesSceneDepth()) return true;
+  for (const auto &state : host.templates)
+    for (const auto &child : state->instances)
+      if (child.cpuParticles && child.cpuParticles->usesSceneDepth()) return true;
+  return false;
+}
+
 void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
   auto &host = *impl_;
   const auto instance = reinterpret_cast<std::uintptr_t>(this);

@@ -11,9 +11,10 @@ namespace LiberaFx.Services.Samples;
 //   CpuCollideRain    rain hits a roof (Collide Box) and the ground; a ground Hit fires Emit Event and ends the drop,
 //                     and each hit becomes splash droplets through Event Points (#152).
 //   GpuCollideDebris  the GPU twin of the sparks: Collide Shape (plane, box) in the GPU Update.
+//   CpuCollideSceneDepth  #175: sparks bounce off whatever the camera sees (Collide Scene Depth, the engine's depth).
 public static partial class ParticleSamples
 {
-    public static IReadOnlyList<string> CollideNames => ["CpuCollideSparks", "CpuCollideRain", "GpuCollideDebris"];
+    public static IReadOnlyList<string> CollideNames => ["CpuCollideSparks", "CpuCollideRain", "GpuCollideDebris", "CpuCollideSceneDepth"];
     public const string CollideRainEventSet = "Ground hits";
 
     /// <summary>The crate the sparks and the debris bounce off, and the roof the rain hits (centre, half size). The roof is
@@ -49,6 +50,15 @@ public static partial class ParticleSamples
             root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", attributes.Graph);
             return root.Graph;
         }
+        if (name == "CpuCollideSceneDepth")
+        {
+            root.Comment("CpuCollideSceneDepth · Update: Integrate Motion → Collide Scene Depth → output\n" +
+                "Sparks burst from 1.2 m and bounce off whatever the camera sees: the engine hands its scene depth to CPU particles one frame late. Only what is on screen collides; place the effect above a floor in view.\n" +
+                "火花は 1.2 m の高さから飛び散り、カメラに映っている物で跳ね返ります。エンジンがシーンの深度を 1 フレーム遅れで CPU パーティクルに渡します。当たるのは画面に映っている物だけです。床が映る所に置いてください。");
+            CollideSystem(root, "Sparks", rate: 0, burst: 160, origin: [0, 1.2, 0], speed: 3.5, up: 3, life: 3, size: .04,
+                color: [1, .7, .25, 1], bounce: .55, friction: .25, crate: false, roof: false, groundEvent: false, scene: true);
+            return root.Graph;
+        }
         root.Comment("GpuCollideDebris · GPU Update: collideShape(\"plane:…\") then collideShape(\"box:…\")\n" +
             "The GPU twin of CpuCollideSparks: Collide Shape is lowered to ordinary GPU math, so it runs on every engine without a Field or the scene depth.\n" +
             "CpuCollideSparks の GPU 版です。Collide Shape は普通の GPU の計算に置き換わるので、Field もシーンの深度も使わずにどのエンジンでも動きます。");
@@ -57,7 +67,8 @@ public static partial class ParticleSamples
     }
 
     private static void CollideSystem(Builder root, string name, double rate, double burst, double[] origin, double speed, double up,
-        double life, double size, double[] color, double bounce, double friction, bool crate, bool roof, bool groundEvent)
+        double life, double size, double[] color, double bounce, double friction, bool crate, bool roof, bool groundEvent,
+        bool scene = false)
     {
         var spawn = new Builder();
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
@@ -94,7 +105,8 @@ public static partial class ParticleSamples
         }
         if (roof) Shape("CollideBox", "Roof", ("center", "vector3", CollideRoofCenter), ("halfSize", "vector3", CollideRoofHalf));
         if (crate) Shape("CollideBox", "Crate", ("center", "vector3", CollideCrateCenter), ("halfSize", "vector3", CollideCrateHalf));
-        var ground = Shape("CollidePlane", "Ground", ("normal", "vector3", new double[] { 0, 1, 0 }));
+        var ground = scene ? Shape("CollideSceneDepth", "Scene", ("thickness", "float", .5))
+            : Shape("CollidePlane", "Ground", ("normal", "vector3", new double[] { 0, 1, 0 }));
         var updated = update.Add("CpuParticleAttributesOutput", "Update output");
         update.Wire(position, updated, "position", positionPort);
         update.Wire(moving, updated, "velocity", movingPort);

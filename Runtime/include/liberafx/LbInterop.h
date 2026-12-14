@@ -142,6 +142,23 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_remove_e
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_query_fields(
     LiberaEffectWorldHandle world, const char* const* tags, uint32_t tagCount, uint32_t mode, uint32_t combine,
     const double position[3], const LiberaCoordinateBasis* basis, LiberaFieldQueryResult* result);
+/* #175 CPU scene-depth collision: the camera's linear depth for Collide Scene Depth, on the world's owner thread
+   between advances (one frame late is fine). cameraTransform: row-major, column vectors (Right, Up, Forward,
+   Position) in the basis' host coordinates; p00 / p11: the projection's [0][0] and [1][1]. depth: width x height
+   floats, row 0 at the top, distance along Forward in host units, 0 = nothing drawn. width or height 0 clears it;
+   each side at most 1024. The world copies it. libera_spawnable_host_uses_scene_depth: *uses = 1 when a CPU
+   particle system of the host (or its spawned instances) collides with the scene depth, so engines read the depth
+   back only then. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaSceneDepthImage {
+    double cameraTransform[16];
+    double p00, p11;
+    uint32_t width, height;
+    const float* depth;
+} LiberaSceneDepthImage;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_scene_depth(
+    LiberaEffectWorldHandle world, const LiberaSceneDepthImage* image, const LiberaCoordinateBasis* basis);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_uses_scene_depth(
+    LiberaSpawnableHostHandle host, uint32_t* uses);
 /* #144 stage 5: the World Field origin F, host coordinates (double). Effects exchange Field data relative to F;
    unset, F is the first effect's origin at the first advance. Moving it clears the lingering wind. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_field_origin(

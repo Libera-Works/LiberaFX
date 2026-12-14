@@ -1,4 +1,5 @@
 #pragma once
+#include "Collision/LbSceneDepthCollide.h"
 #include "liberafx/LbField.h"
 #include "liberafx/LbBake.h"
 
@@ -642,6 +643,10 @@ class Frame final
     // queries between frames; Libera Field Receiver). World space.
     Sample query(QueryMode mode, const std::vector<std::string> &tags, Combine combine, const double worldPosition[3]) const;
     const std::vector<PhysicsEvent> &physicsEvents() const noexcept { return physics_; }
+    // #175: the engine's scene depth in this frame's Field space (owned by the EffectWorld; null = none). clear()
+    // keeps it.
+    void setSceneDepth(const scene_depth::Image *image) noexcept { sceneDepth_ = image; }
+    const scene_depth::Image *sceneDepth() const noexcept { return sceneDepth_; }
     // After every capture, before binding: the lingering wind steps dt and takes this
     // frame's writes; bindings and queries then read it. Null = no lingering wind.
     void settle(LingerGrid *grid, double dt);
@@ -680,5 +685,6 @@ class Frame final
     LingerGrid *linger_ = nullptr;
     std::unordered_map<const void *, Consumer> consumers_;
     std::array<double, 3> origin_{};
+    const scene_depth::Image *sceneDepth_ = nullptr;
 };
 } // namespace liberafx::world_field

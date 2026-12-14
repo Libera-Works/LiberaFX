@@ -572,6 +572,12 @@ struct System final {
     std::vector<std::string> tags;
     bool usesWorldField = false;
     const liberafx::world_field::View* worldView = nullptr;
+    // #175 Collide Scene Depth (op 0x76): the frame's scene depth (null = none) and this system's space to Field
+    // space and back (Draw Matrix included).
+    bool usesSceneDepth = false;
+    const liberafx::scene_depth::Image* sceneDepth = nullptr;
+    liberafx::scene_depth::Matrix sceneWorld{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    liberafx::scene_depth::Matrix sceneInverse{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     // #92: the Draw Matrix (simulation space -> effect world), read from the scope's VM at each step
     // when connected; Field capture and sampling use it. ownView shares the world's bindings.
     bool hasDrawRows = false;
@@ -705,6 +711,7 @@ struct CpuParticleWorld::Impl final {
     double lastCaptureTime = 0;
     bool gpuFields = false;
     bool usesWorldFields = false;
+    bool usesSceneDepth = false;
     // #128: binds that left sources out (LbStatistics.h FieldTruncations / ParticleFieldTruncations).
     std::uint64_t fieldTruncations = 0, particleFieldTruncations = 0;
 };

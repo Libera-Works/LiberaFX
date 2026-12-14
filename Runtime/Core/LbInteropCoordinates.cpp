@@ -20,6 +20,15 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_time_snapshot(LiberaSpawn
     });
 }
 
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_uses_scene_depth(LiberaSpawnableHostHandle host, uint32_t* uses) {
+    if (!uses) return LIBERA_INVALID_ARGUMENT;
+    return guardedSpawnable(host, [&]() -> LiberaResult {
+        const auto native = findSpawnableHost(host);
+        if (!native) return LIBERA_INVALID_HANDLE;
+        *uses = native->usesSceneDepth() ? 1u : 0u;
+        return LIBERA_OK;
+    });
+}
 LiberaResult LIBERA_INTEROP_CALL libera_coordinate_convert(const LiberaCoordinateBasis* basis,
     uint32_t kind, uint32_t toHost, const double* source, uint32_t width, double* destination) {
     if (!basis || kind > 6 || toHost > 1) return LIBERA_INVALID_ARGUMENT;

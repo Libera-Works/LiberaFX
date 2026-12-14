@@ -658,6 +658,11 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     add(0x70, 1, false, {1, 1}, false);
     add(0x72, 3, false, {1, 1}, false);
     add(0x75, 4, false, {1, 1}, true);
+    // #175 Collide Scene Depth {position, velocity, radius, bounce, friction, thickness} -> position, velocity, hit.
+    add(0x76, 3, false, {3, 3, 1, 1, 1, 1}, false);
+    descriptors.back().outputCount = 3;
+    descriptors.back().outputTypes[1] = 3;
+    descriptors.back().outputTypes[2] = 1;
     // #108 Constraint Solver {pattern, size, bend, base}, {iterations, substeps, compliance, bendCompliance}, {damping, breakStretch}.
     add(0xC1, 0, true, {4, 4, 4}, false);
     callbacks.push_back({this, burstSignalTypeId(), 0x37, 0});
@@ -749,6 +754,12 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
                     if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75)
                     {
                         usesWorldField = true;
+                    }
+                    if (callback->operation == 0x76)
+                    {
+                        // The scene depth arrives through the World Field frame (EffectWorld).
+                        usesWorldField = true;
+                        usesSceneDepth = true;
                     }
                 }
             }

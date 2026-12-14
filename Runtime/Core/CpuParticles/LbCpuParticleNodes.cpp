@@ -465,6 +465,21 @@ auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
         call.outputs[0] = values[selector];
         return Result::Ok;
     }
+    if (operation == 0x76)
+    {
+        // #175 Collide Scene Depth {position, velocity, radius, bounce, friction, thickness} -> position, velocity, hit.
+        const auto in = [&call](unsigned input, unsigned lane) { return static_cast<double>(call.inputs[input * 4 + lane]); };
+        const double position[3] = {in(0, 0), in(0, 1), in(0, 2)}, velocity[3] = {in(1, 0), in(1, 1), in(1, 2)};
+        const auto response = scene_depth::collide(system.sceneDepth, system.sceneWorld, system.sceneInverse, position,
+            velocity, in(2, 0), in(3, 0), in(4, 0), in(5, 0));
+        for (auto lane = 0u; lane < 3; ++lane)
+        {
+            call.outputs[call.outputSlots[0].offset + lane] = static_cast<float>(response.position[lane]);
+            call.outputs[call.outputSlots[1].offset + lane] = static_cast<float>(response.velocity[lane]);
+        }
+        call.outputs[call.outputSlots[2].offset] = static_cast<float>(response.hit);
+        return Result::Ok;
+    }
     if (operation == 0x70 || operation == 0x72 || operation == 0x75)
     {
         // World Field (#82 W2): selector, Field index (inputs four lanes apart).

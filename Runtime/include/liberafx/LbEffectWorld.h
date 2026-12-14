@@ -58,6 +58,18 @@ struct FieldPhysicsEvent final
     std::uint8_t forceMode = 0;
     bool impulse = false;
 };
+// #175 CPU scene-depth collision (collide-shapes.md): the camera's linear depth, which Collide Scene Depth reads.
+// cameraTransform: row-major, column vectors (Right, Up, Forward, Position) in host axes and units; p00 / p11 the
+// projection's [0][0] and [1][1] (1 / tan of the half angles). depth: width x height values, row 0 at the top, the
+// distance along Forward in host units, 0 where nothing was drawn. Engines hand it one frame late (a readback).
+struct SceneDepthImage final
+{
+    double cameraTransform[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    double p00 = 0, p11 = 0;
+    std::uint32_t width = 0, height = 0;
+    const float *depth = nullptr;
+};
+inline constexpr std::uint32_t kLbMaxSceneDepthSide = 1024;
 struct EffectWorldStats final
 {
     std::size_t maximumEffects = 0, workers = 0, lastEffects = 0, lastExecutingLanes = 0;
@@ -84,6 +96,9 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     Result setExternalShape(std::uint64_t id, const char *const *tags, std::size_t tagCount, const ExternalFieldShape &shape,
                             const CoordinateBasis &basis) noexcept;
     Result removeExternalShape(std::uint64_t id) noexcept;
+    // #175: copies the image; the next advances use it until it is replaced. width or height 0 clears it. Each side
+    // at most kLbMaxSceneDepthSide; depth values finite and >= 0.
+    Result setSceneDepth(const SceneDepthImage &image, const CoordinateBasis &basis) noexcept;
     // #144 stage 5: the World Field origin F, host coordinates. Effects exchange Field data relative to F (each
     // crosses with its own origin O - F, in double), so effects far from each other's origins still meet exactly.
     // Unset, F is the first effect's origin at the first advance. Moving F clears the lingering wind.

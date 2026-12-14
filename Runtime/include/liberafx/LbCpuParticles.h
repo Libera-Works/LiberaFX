@@ -90,6 +90,8 @@ public:
     // World Field (#82 W2). Owner thread, between steps. Fields resolve in effect world; each system
     // maps its simulation space there by its Draw Matrix as of its last step (identity unconnected, #92).
     bool usesWorldFields() const noexcept;
+    // #175: a system collides with the engine's scene depth (Collide Scene Depth).
+    bool usesSceneDepth() const noexcept;
     // §4.6: a published Field still lives at effect time `time` (Always, or a
     // Burst / Fade within its duration); it keeps the effect from ending idle.
     bool publishesFields(double time) const noexcept;
