@@ -89,6 +89,7 @@
       "Runtime/Integrations/Godot/liberafx_resource_adapter.gd",
       "Runtime/Integrations/Unity/Editor/Tests/VALIDATION.txt",
       "Runtime/Integrations/Unity/Editor/Tests/verifications.json",
+      "Runtime/Integrations/Unity/Editor/Tests/LiberaShaderWarmup.cs",
       "Runtime/Integrations/Unity/LiberaFx.Unity.StandaloneTools.asmdef",
       "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeDescriptions.cs",
       "Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeFrameInputs.cs",

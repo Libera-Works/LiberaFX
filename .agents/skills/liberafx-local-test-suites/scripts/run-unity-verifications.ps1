@@ -10,7 +10,12 @@
 # <Output>/bin), which starts Unity itself; LIBERAFX_UNITY_EDITOR names the Unity executable for it.
 # Exit code 0 when every run passed. Drawing verifications get -enable-builtin-rp-fallback on Unity 7000+,
 # where the built-in pipeline is off by default.
-# -Workers N (default 3, or $env:LIBERAFX_UNITY_WORKERS) splits the selected entries into N shards that run at the same time, each in its own copy
+# Before the verifications, LiberaFx.Unity.Editor.LiberaShaderWarmup.Run compiles every package compute kernel and shader
+# pass in the project (and does a new Library's first import) under -WarmupTimeoutSeconds (default 7200, 0 = none), then
+# exits cleanly so the Editor caches the variants: the per-entry limits then time the verification, not FXC. It is the
+# "(shader warm-up)" row of the results; -NoWarmup skips it. A verification that still times out while the shader
+# compiler is busy is reported as "timeout while compiling shaders" (the warm-up misses a variant: extend it).
+# -Workers N (default 1, or $env:LIBERAFX_UNITY_WORKERS) splits the selected entries into N shards that run at the same time, each in its own copy
 # of the staged project (one project can be open in only one Unity): an entry stays with the one it runs "after",
 # and every driver entry goes to one shard. -Workers 1 runs them one by one in the staged project.
 param(
@@ -21,6 +26,9 @@ param(
     [string[]] $Methods = @('all'),
     [string] $TestBin = '',
     [ValidateRange(1, 8)] [int] $Workers = $(if ($env:LIBERAFX_UNITY_WORKERS) { [int]$env:LIBERAFX_UNITY_WORKERS } else { 1 }),
+    # Shader warm-up before the verifications (LiberaShaderWarmup.Run), with its own limit; 0 = no limit. -NoWarmup skips it.
+    [int] $WarmupTimeoutSeconds = 7200,
+    [switch] $NoWarmup,
     [string] $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
 )
 $ErrorActionPreference = 'Stop'
@@ -94,6 +102,53 @@ function Get-TestBinary {
     $script:testBinary
 }
 
+# All processes started under $Root (Unity, its UnityShaderCompiler workers, a driver's Unity).
+function Get-ProcessTree([int] $Root) {
+    $all = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name -ErrorAction SilentlyContinue)
+    $found = [Collections.Generic.List[object]]::new()
+    $queue = [Collections.Generic.Queue[int]]::new(); $queue.Enqueue($Root)
+    while ($queue.Count) {
+        $parent = $queue.Dequeue()
+        foreach ($child in @($all | Where-Object { $_.ParentProcessId -eq $parent -and $_.ProcessId -ne $parent })) { $found.Add($child); $queue.Enqueue([int]$child.ProcessId) }
+    }
+    $found
+}
+
+# Called at a timeout, before the kill: is the run compiling shaders? True when a UnityShaderCompiler under it uses CPU
+# over two seconds, or the log's last lines are shader compiler output.
+function Test-CompilingShaders([Diagnostics.Process] $Process, [string] $Log) {
+    $compilers = @(Get-ProcessTree $Process.Id | Where-Object Name -like 'UnityShaderCompiler*')
+    if ($compilers.Count) {
+        $cpu = { ($compilers | ForEach-Object { (Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue).TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum }
+        $before = & $cpu; Start-Sleep -Seconds 2; $after = & $cpu
+        if ($after - $before -gt 0.2) { return $true }
+    }
+    if ($Log -and (Test-Path -LiteralPath $Log)) {
+        $tail = @(Get-Content -LiteralPath $Log -Tail 15 -ErrorAction SilentlyContinue | Where-Object { $_.Trim() })
+        if ($tail.Count -and ($tail[-1] -match "^Shader (warning|error) in |Compiling shader|Compiled shader|shader compiler")) { return $true }
+    }
+    $false
+}
+
+# Start Unity -batchmode on a project and wait up to $Timeout seconds (0 = no limit). Returns the exit code, 'timeout'
+# or 'timeout-shaders' (the time ran out while the shader compiler was busy).
+function Invoke-UnityBatch([string] $Project, [string] $Log, [string] $Method, [bool] $Draws, [bool] $Quit, [int] $Timeout) {
+    $arguments = @('-batchmode', '-projectPath', $Project, '-force-d3d11', '-logFile', $Log, '-executeMethod', $Method)
+    if ($Draws -and $builtinFallback) { $arguments += '-enable-builtin-rp-fallback' }
+    # quit: the method returns without exiting on success. The others exit the Editor themselves.
+    if ($Quit) { $arguments += '-quit' }
+    $process = Start-Process -FilePath $UnityExe -ArgumentList $arguments -PassThru -WindowStyle Hidden
+    Wait-Run $process $Log $Timeout
+}
+
+function Wait-Run([Diagnostics.Process] $Process, [string] $Log, [int] $Timeout) {
+    if ($Timeout -le 0) { $Process.WaitForExit(); return $Process.ExitCode }
+    if ($Process.WaitForExit($Timeout * 1000)) { $Process.WaitForExit(); return $Process.ExitCode }
+    $compiling = Test-CompilingShaders $Process $Log
+    $Process.Kill($true); $Process.WaitForExit()
+    if ($compiling) { 'timeout-shaders' } else { 'timeout' }
+}
+
 # Durations of earlier runs on this machine balance the shards: $env:LIBERAFX_TEST_TIMINGS, else
 # G:\libera_agent_test_work_space\.timings (else <temp>\liberafx-timings), file unity-verifications.json.
 $timingFolder = if ($env:LIBERAFX_TEST_TIMINGS) { $env:LIBERAFX_TEST_TIMINGS }
@@ -109,7 +164,7 @@ function Write-Summary($Results, [switch] $Record) {
     $Results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
     [IO.File]::WriteAllText((Join-Path $Output 'results.json'), (@($Results) | ConvertTo-Json -Depth 3), [Text.UTF8Encoding]::new($false))
     if ($Record) {
-        foreach ($r in @($Results | Where-Object { $_.Result -eq 'PASS' -and $_.Seconds })) { $knownSeconds[$r.Method] = [double]$r.Seconds }
+        foreach ($r in @($Results | Where-Object { $_.Result -eq 'PASS' -and $_.Seconds -and -not $_.Method.StartsWith('(') })) { $knownSeconds[$r.Method] = [double]$r.Seconds }
         [IO.Directory]::CreateDirectory($timingFolder) | Out-Null
         $sorted = [ordered]@{}; foreach ($k in ($knownSeconds.Keys | Sort-Object)) { $sorted[$k] = $knownSeconds[$k] }
         try { [IO.File]::WriteAllText($timingFile, ($sorted | ConvertTo-Json), [Text.UTF8Encoding]::new($false)) } catch { }
@@ -164,6 +219,9 @@ if ($shardCount -gt 1) {
         $arguments = @('-NoProfile', '-File', $PSCommandPath, '-UnityExe', $UnityExe, '-UnityProject', $shardProject, '-Fixtures', $Fixtures,
             '-Output', $shardOutput, '-Methods', ($shards[$i].Methods -join ','), '-Workers', '1', '-Repo', $Repo)
         if ($TestBin) { $arguments += @('-TestBin', $TestBin) }
+        # Each shard warms the shaders of its own project copy.
+        $arguments += @('-WarmupTimeoutSeconds', "$WarmupTimeoutSeconds")
+        if ($NoWarmup) { $arguments += '-NoWarmup' }
         Write-Host "Shard $i`: $($shards[$i].Methods.Count) verifications in $shardProject (log $shardOutput.log)"
         # One quoted string: Start-Process joins an array with spaces and would split paths such as "Program Files".
         $joined = ($arguments | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }) -join ' '
@@ -183,6 +241,25 @@ if ($shardCount -gt 1) {
 
 $results = [Collections.Generic.List[object]]::new()
 $projects = @{}
+# Shader warm-up: a new Library imports the project and compiles each kernel and pass the first time it is used (minutes
+# for the Fluid kernels), which would otherwise land in the first verification's time limit, and a run killed at its limit
+# loses the kernel it was compiling. One run with its own limit compiles them all and exits cleanly.
+# Entries with freshProject copy the warmed Library. Skipped when only driver entries are selected.
+if (-not $NoWarmup -and @($wanted | Where-Object { -not $manifest.verifications.$_.driver -and -not $manifest.verifications.$_.skip }).Count) {
+    $warmupLog = Join-Path $logs '_shader-warmup.log'
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $exit = Invoke-UnityBatch $UnityProject $warmupLog 'LiberaFx.Unity.Editor.LiberaShaderWarmup.Run' $true $false $WarmupTimeoutSeconds
+    $passed = $exit -is [int] -and $exit -eq 0
+    $detail = if ($passed) {
+        $done = Select-String -LiteralPath $warmupLog -Pattern 'LIBERA-WARMUP done: (.*)' -ErrorAction SilentlyContinue | Select-Object -Last 1
+        if ($done) { $done.Matches[0].Groups[1].Value } else { '' }
+    }
+    elseif ($exit -eq 'timeout-shaders') { "timeout while compiling shaders after ${WarmupTimeoutSeconds}s; $warmupLog" }
+    elseif ($exit -eq 'timeout') { "timeout after ${WarmupTimeoutSeconds}s; $warmupLog" }
+    else { "exit $exit; $warmupLog" }
+    $results.Add([pscustomobject]@{ Method = '(shader warm-up)'; Result = if ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail })
+    Write-Host ("{0,-4} (shader warm-up) {1}s {2}" -f $results[-1].Result, $results[-1].Seconds, $detail)
+}
 foreach ($method in $wanted) {
     $entry = $manifest.verifications.$method
     if ($entry.skip) { $results.Add([pscustomobject]@{ Method = $method; Result = 'SKIP'; Seconds = 0; Detail = $entry.skip }); continue }
@@ -247,20 +324,14 @@ foreach ($method in $wanted) {
             [Environment]::SetEnvironmentVariable('LIBERAFX_UNITY_EDITOR', [IO.Path]::GetFullPath($UnityExe))
             $process = Start-Process -FilePath (Get-TestBinary) -ArgumentList @($entry.driver) -PassThru -WindowStyle Hidden -WorkingDirectory $methodArtifacts `
                 -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+            $exit = Wait-Run $process $log $timeout
         }
-        else {
-            $arguments = @('-batchmode', '-projectPath', $project, '-force-d3d11', '-logFile', $log, '-executeMethod', $method)
-            if ($entry.draws -and $builtinFallback) { $arguments += '-enable-builtin-rp-fallback' }
-            # quit: the method returns without exiting on success. The others exit the Editor themselves.
-            if ($entry.quit) { $arguments += '-quit' }
-            $process = Start-Process -FilePath $UnityExe -ArgumentList $arguments -PassThru -WindowStyle Hidden
-        }
-        if ($process.WaitForExit($timeout * 1000)) { $process.WaitForExit(); $exit = $process.ExitCode }
-        else { $process.Kill($true); $process.WaitForExit(); $exit = 'timeout' }
+        else { $exit = Invoke-UnityBatch $project $log $method ([bool]$entry.draws) ([bool]$entry.quit) $timeout }
     }
     finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
     $passed = $exit -is [int] -and $exit -eq 0
-    $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } else { "exit $exit; $log" }
+    $detail = if ($passed) { '' } elseif ($exit -eq 'timeout-shaders') { "timeout while compiling shaders after ${timeout}s (the warm-up missed a variant); $log" }
+        elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } else { "exit $exit; $log" }
     $results.Add([pscustomobject]@{ Method = $method; Result = if ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail })
     Write-Host ("{0,-4} {1} {2}s {3}" -f $results[-1].Result, $short, $results[-1].Seconds, $detail)
     if (-not $passed -and (Test-Path -LiteralPath $log)) {
