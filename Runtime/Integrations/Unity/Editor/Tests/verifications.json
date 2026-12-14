@@ -709,6 +709,14 @@
       "draws": true,
       "timeoutSeconds": 900
     },
+    "LiberaFx.Unity.Editor.LiberaGpuEventSpawnVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"
+      },
+      "draws": true,
+      "timeoutSeconds": 900,
+      "$comment": "#212: GPU rockets die, 24 sparks per death spawn on the GPU; SpawnState and the sparks match the CPU event spawn."
+    },
     "LiberaFx.Unity.Editor.LiberaGpuPointSetSourceVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_POINT_SET_FIXTURES": "{fixtures}/point-set"

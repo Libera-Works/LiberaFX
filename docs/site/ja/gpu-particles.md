@@ -43,6 +43,7 @@ Flow の先頭には、このパーティクルが読める Field を一覧す�
 | `GpuCurl100k.lfxproj` | より大きなカールノイズの例。上限 100,000、毎秒 12,500 パーティクルです。負荷を確認してから試してください。 |
 | `GpuCollideDebris.lfxproj` | **Collide Shape** で、Field を使わずに破片を地面と箱で跳ね返します。 |
 | `GpuCollideSplash.lfxproj` | GPU の雨。当たった粒の **Hit** で **Emit Event** を出して粒を消し、その場所から CPU のしぶきを出します（[イベント](#gpu-events)）。 |
+| `GpuFireworks.lfxproj` | GPU のロケットが消え、消えた所で CPU を通さずに GPU の火花を 24 個ずつ出します（[イベント](#gpu-events)）。 |
 
 ### カールとタービュランスでパーティクルを動かす
 
@@ -122,6 +123,8 @@ Spawn か Update の **Collide Shape** は、Field もシーンの深度も使�
 GPU システムを [イベントの点](point-sets.md#gpu-event-points) の元にできます。死亡はそのまま記録されます。それ以外の時点で記録するには、Spawn か Update に **Emit Event** を置きます。入力が 0.5 より大きいと、そのステップの始めの状態のパーティクルがイベントになります。カーネルのテキストでは `let fired = emitEvent(saturate((@Age - 0.1) * 1000));` と書きます。GPU の読み手には 1 フレーム後に、CPU の読み手には 2〜3 フレーム後に届きます。
 
 **当たった所から生む。** Collide Shape の **hit** 出力は、形に触れたステップで 1 になります。これを Emit Event につなぐと当たりがイベントになり、Lifetime に 1 − hit を掛けるとそこでパーティクルが消えます：`let fired = emitEvent(hit); @Lifetime = @Lifetime * (1 - hit);`。イベントは当たったステップの始めのパーティクルなので、表面から最大 1 ステップ分の移動だけ上にあります。`GpuCollideSplash` が雨粒でこれを行い、CPU の Splash が当たりを読みます。
+
+**GPU のイベントから GPU で生む。** 別の GPU システムは、CPU を通さずにイベント 1 つにつき K 個を生めます。その Emission で、イベントの点のセットの **Point Set Count**（Count は **これまでのイベント数**）× K を Requested total に足し、Spawn で Point Set Sample（Index = Floor(**生成インデックス** ÷ K)）を使って子をそれぞれのイベントから始めます。イベントを数えるのも、生成の範囲を決めるのも、子を生むのも GPU で、イベントの 1 フレーム後に生まれます。K は 1〜1024 です。1 ステップで生まれるのは容量までで、残りは捨てます。GPU の Constraints とは一緒に使えません。`GpuFireworks` がこれを行います（[イベントの点](point-sets.md#gpu-event-points)）。
 
 ### シーンに当てて跳ね返らせる
 

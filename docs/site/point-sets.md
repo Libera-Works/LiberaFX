@@ -195,6 +195,7 @@ Samples:
 
 * `CpuEventFireworks.lfxproj`: each rocket that dies becomes 40 sparks where it died (Deaths).
 * `CpuEventRainSplash.lfxproj`: in Update, a drop below the ground goes through Compare → **Emit Event** → Set Life 0, and each hit becomes 6 splash droplets.
+* `GpuFireworks.lfxproj`: the same fireworks all on the GPU: each GPU rocket that dies becomes 24 GPU sparks where it died, with no CPU in between ([below](#gpu-event-points)).
 
 ### GPU particles as the source {#gpu-event-points}
 
@@ -204,7 +205,8 @@ Name a GPU particle system in **System** and its events are recorded on the GPU:
 * Each particle slot keeps at most one Emit Event and one death a frame. A set holds at most the system's capacity (up to 65536) points; Emit Events come before deaths, each in slot order.
 * **GPU readers** (GPU Point Set Sample / Read Point Attributes / Point Set Info) see the previous frame's events, as with CPU sources.
 * **CPU readers** get the events through the GPU readback, 2–3 frames late. A frame whose readback is still busy is skipped, so a CPU reader can miss the events of some frames; use CPU particles as the source when every event must reach the CPU.
-* **Events so far** (Point Set Count) is not available for a GPU source: it would count on the CPU, which misses frames. Count **Points** (this frame's events) instead. Spawning K particles a GPU event straight from the GPU is not available yet.
+* **K particles a GPU event, on the GPU.** When the reader is a **GPU** particle system, **Events so far** × K added into its Emission's Requested total spawns K particles per event without the CPU: the count, the spawn range and the children are all decided on the GPU, one frame after the events, as with a CPU source. Use it exactly as above (Point Set Sample with Index = Floor(**Spawn Index** ÷ K)); K is a whole number from 1 to 1024. The children of a step come first, in event order, then the system's own rate and bursts. A step spawns at most the system's capacity; the rest are dropped. It cannot be combined with GPU Constraints. Sample: `GpuFireworks.lfxproj`.
+* For a **CPU** reader, **Events so far** is not available for a GPU source: it would count on the CPU, which misses frames. Count **Points** (this frame's events) instead.
 
 An Event Points set works everywhere a Point Set does: GPU particles can sample it, tags on its Point Set Output publish it into the World Field, and a topology can be built from it.
 

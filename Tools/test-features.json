@@ -2371,7 +2371,10 @@
         "Runtime/Shared/Shaders/GpuParticle/**",
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEventSpawnTests.cpp",
         "Runtime/Integrations/Godot/Tests/gpu_event_spawn_smoke.gd",
-        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuEventSpawnVerification.cs"
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaGpuEventSpawnVerification.cs",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuEventSpawn.*",
+        "Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.EventSpawn.cs",
+        "Assets/Samples/GpuFireworks.lfxproj"
       ],
       "dependsOn": [
         "event-points",

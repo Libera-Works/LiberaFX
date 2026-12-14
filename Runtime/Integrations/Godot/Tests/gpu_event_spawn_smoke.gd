@@ -4,7 +4,7 @@ extends SceneTree
 # LiberaGpuEventSpawnVerification: gpu-fireworks.lfxp's 8 GPU "Rockets" (x = 0.5 i - 1.75) rise and die at
 # 0.3 + 0.05 i s; GPU "Sparks" spawn 24 children per death on the GPU (Events so far x 24), each at its rocket's death.
 # After 90 frames, as the CPU event spawn would: SpawnState holds 8 events taken and 192 births, none dropped; 192 sparks
-# live, in 8 groups of 24 at one point each, at the rockets' x, higher for later rockets.
+# live, in 8 groups of 24 at one point each: rocket i's death, (0.5 i - 1.75, 2 (0.3 + 0.05 i), 0) within 0.05.
 # Fixtures: CommentImageSmokeTests --point-set-fixtures <dir>; copy gpu-fireworks.lfxp next to this script.
 # Needs a real RenderingDevice (not headless) and test hooks.
 
@@ -82,7 +82,7 @@ func run() -> void:
 		print("OBS: rocket ", rocket, ": ", points.size(), " sparks at ", first)
 		if not check(points.size() == PER_EVENT and points.all(func(at): return at.distance_to(first) < 1e-5), "24 sparks at rocket %d's death" % rocket):
 			return
-		if not check(absf(first.x - (0.5 * rocket - 1.75)) < 1e-4 and first.y > previous_y and first.y > 0.3 and first.y < 3.0,
+		if not check(absf(first.x - (0.5 * rocket - 1.75)) < 1e-4 and first.y > previous_y and absf(first.y - 2.0 * (0.3 + 0.05 * rocket)) < 0.05,
 				"Rocket %d's sparks start at its death, higher than the earlier rockets'" % rocket):
 			return
 		previous_y = first.y

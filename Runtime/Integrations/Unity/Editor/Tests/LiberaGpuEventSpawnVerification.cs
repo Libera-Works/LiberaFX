@@ -11,8 +11,8 @@ namespace LiberaFx.Unity.Editor
     /// Unreal's Libera.Runtime.GpuEventSpawn: gpu-fireworks.lfxp's 8 GPU "Rockets" (x = 0.5 i - 1.75) rise and die at
     /// 0.3 + 0.05 i s; GPU "Sparks" spawn 24 children per death on the GPU (Events so far × 24), each at its rocket's
     /// death. After 90 frames (60 fps game time), as the CPU event spawn would: SpawnState holds 8 events taken and
-    /// 192 births, none dropped; 192 sparks live, in 8 groups of 24 at one point each, at the rockets' x, higher for
-    /// later rockets.
+    /// 192 births, none dropped; 192 sparks live, in 8 groups of 24 at one point each: rocket i's death,
+    /// (0.5 i - 1.75, 2 (0.3 + 0.05 i), 0) within 0.05.
     /// Fixtures: CommentImageSmokeTests --point-set-fixtures DIR; set LIBERAFX_UNITY_POINT_SET_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaGpuEventSpawnVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -122,7 +122,7 @@ namespace LiberaFx.Unity.Editor
                 Require(group.Key >= 0 && group.Key < Rockets && group.Count() == PerEvent, "24 sparks per rocket: " + report);
                 Require(group.All(at => (at - first).magnitude < 1e-5f) && Mathf.Abs(first.x - (0.5f * group.Key - 1.75f)) < 1e-4f,
                     "Each rocket's sparks start at its death: " + report);
-                Require(first.y > previousY && first.y > 0.3f && first.y < 3f, "Later rockets die higher: " + report);
+                Require(first.y > previousY && Mathf.Abs(first.y - 2f * (0.3f + 0.05f * group.Key)) < 0.05f, "Later rockets die higher: " + report);
                 previousY = first.y;
             }
             Require(groups.Length == Rockets, "Every rocket spawns: " + report);

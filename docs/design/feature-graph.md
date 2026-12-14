@@ -59,6 +59,7 @@ flowchart LR
     morph_colors["Morph Colours"]
     constraints["Particle Constraints"]
     scalability["Scalability and Quality"]
+    gpu_event_spawn["Indirect GPU spawn"]
     collide_shapes["Collision without a Field"]
     gpu_standard_modules["GPU Standard Modules"]
   end
@@ -209,6 +210,8 @@ flowchart LR
   engine_content --> matrix_transforms
   event_points --> point_sets
   event_points --> cpu_particles
+  gpu_event_spawn --> event_points
+  gpu_event_spawn --> point_sets
   collide_shapes --> cpu_particles
   collide_shapes --> event_points
   splines_curves --> point_sets
@@ -805,6 +808,22 @@ Quality tiers, quality branches and authored scalability applied by the compiler
 | Engine | Unreal | `Libera.Runtime.Quality.AuthoredComponent`, `Libera.Runtime.Quality.GameThreadSnapshot` (smoke) |
 | Engine | Unity | `LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch` (smoke) |
 
+#### Indirect GPU spawn (`gpu-event-spawn`)
+
+#212: GPU particles spawn K children per GPU event (death, Emit Event, Collide Hit) on the GPU with no readback: Events so far x K in a GPU Emission lowers to eventSpawn; SpawnState + PrepareSpawn own the ring; cap, dropped count, once a frame; the GpuFireworks sample matches the CPU semantics in every engine.
+
+- Depends on: `event-points`, `point-sets`
+- Used by: nothing
+- Files: `docs/design/gpu-event-spawn.md`, `Runtime/include/liberafx/gpu/LbGpuEventSpawn.h`, `Runtime/tests/GpuEventSpawnTests.cpp`, `Gpu/LiberaGpu.Core/GpuEventSpawn.cs`, `Services/Gpu/GpuEventSpawnLowering.cs`, `Services/Samples/ParticleSamples.GpuEventSpawn.cs`, `Tests/GpuEventSpawnTests.cs`, `Runtime/Shared/Shaders/GpuParticle/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEventSpawnTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_event_spawn_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuEventSpawnVerification.cs`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuEventSpawn.*`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.EventSpawn.cs`, `Assets/Samples/GpuFireworks.lfxproj`
+
+| Layer | Kind | Tests |
+| --- | --- | --- |
+| Logic | .NET | `--gpu-event-spawn` (smoke) |
+| Native | ctest | `liberafx_gpu_event_spawn_tests` (smoke) |
+| Engine | Unreal | `Libera.Runtime.GpuEventSpawn` |
+| Engine | Godot | `gpu_event_spawn_smoke` |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaGpuEventSpawnVerification.Run` |
+
 #### Collision without a Field (`collide-shapes`)
 
 Collide Plane / Sphere / Box CPU nodes and the GPU Collide Shape (lowered to existing math): push-out, bounce, friction, inside containers, Hit for Emit Event (#167).
@@ -1024,7 +1043,7 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 Point Sets from meshes, skeletal meshes, particles and procedural shapes, point attributes (LFPA rule) and their CPU/GPU reads.
 
 - Depends on: `runtime-host`, `procedural-resources`, `shader-sdk`
-- Used by: `bake`, `cpu-particles`, `engine-content`, `event-points`, `gpu-particles`, `morph-colors`, `point-set-ribbons`, `samples`, `shared-point-sets`, `splines-curves`, `topology`
+- Used by: `bake`, `cpu-particles`, `engine-content`, `event-points`, `gpu-event-spawn`, `gpu-particles`, `morph-colors`, `point-set-ribbons`, `samples`, `shared-point-sets`, `splines-curves`, `topology`
 - Files: `Runtime/Integrations/Godot/src/Gpu/Shaders/LiberaGpuPointSet*`, `Runtime/Integrations/Unity/Runtime/Resources/LiberaGpuPointSet*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuPointSet*`, `Runtime/Integrations/Unity/Runtime/Interop/LiberaFxNativeGpuPointSets.cs`, `Models/Graph/PointAttributeColumns.cs`, `Models/Graph/PointAttributeReadSchema.cs`, `Services/Compilation/PointSetTable.cs`, `Services/Compilation/PointSetMeshResolution.cs`, `Services/Compilation/PointAttributeCompilation.cs`, `Services/Compilation/CpuParticleCompilation.PointSets.cs`, `Services/PointSets/PointSetCardStats.cs`, `Services/PointSets/PointSetPreviewTable.cs`, `Services/PointSets/EngineMeshPreviews.cs`, `Services/Gpu/GpuPointSetBinding.cs`, `Gpu/LiberaGpu.Core/GpuPointSets.cs`, `Services/Samples/ParticleSamples.PointAttributes.cs`, `Runtime/Core/LbPointSet.cpp`, `Runtime/Core/LbPointSetFreeze.cpp`, `Runtime/Core/LbPointRule.*`, `Runtime/Core/CpuParticles/LbCpuParticleHost.cpp`, `Runtime/Core/CpuParticles/LbCpuParticleHostPointSets.cpp`, `Runtime/Core/CpuParticles/LbCpuParticlePointSets.cpp`, `Runtime/include/liberafx/LbPointSet.h`, `Runtime/Shared/Shaders/PointSet/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleHost.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticleHostPointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealCpuParticlePointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSet.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointSetFreeze.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealPointRule.cpp`, `Views/PointSets/PointSetSheetView.cs`, `Views/PointSets/PointSetViewer*.cs`, `Views/Graph/GraphNodeView.PointSets.cs`, `Views/Graph/LayerFlowView.Attributes.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPointSets.cpp`, `Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayerPointSets.cpp`, `Runtime/Integrations/Unity/Runtime/Spawnable/LiberaFxSpawnableComponent.PointSets.cs`, `Tests/PointSetCompilationTests.cs`, `Tests/PointSetCompilationTests.Attributes.cs`, `Tests/PointSetGpuTests.cs`, `Tests/PointSetViewerTests.cs`, `Tests/PointSetMeshBasisTests.cs`, `Tests/PointSetEngineMeshTip.cs`, `Runtime/tests/PointSetTests.cpp`, `Runtime/tests/PointSetBasisTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetGpuTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetEngineMeshTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaPointSetSkeletalMeshTests.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaEngineMeshPreviewTests.cpp`, `Runtime/Integrations/Godot/Tests/point_set_gpu_smoke.gd`, `Runtime/Integrations/Godot/Tests/point_set_engine_mesh_smoke.gd`, `Runtime/Integrations/Godot/Tests/point_set_skeletal_mesh_smoke.gd`, `Runtime/Integrations/Godot/Tests/engine_mesh_preview_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetGpuVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuPointSetSourceVerification.cs`, `Services/Gpu/GpuPointSetSources.cs`, `Services/Samples/ParticleSamples.GpuPointSets.cs`, `Tests/GpuPointSetSourceTests.cs`, `Runtime/Core/LbGpuPointSetSource.cpp`, `Runtime/Core/LbInteropGpuPointSets.cpp`, `Runtime/include/liberafx/LbGpuPointSetSource.h`, `Runtime/tests/GpuPointSetSourceTests.cpp`, `Runtime/Shared/Shaders/GpuPointSetParticles/**`, `Runtime/Shared/Shaders/GpuPointSetTopology/**`, `Runtime/Shared/Shaders/GpuPointSetInstall/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealGpuPointSetSource.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuPointSetPublish.*`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectRuntimePointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderPointSets.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuPointSetSourceTests.cpp`, `Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuPointSets.*`, `Runtime/Integrations/Godot/Tests/gpu_point_set_source_smoke.gd`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuPointSetPublish.cs`, `Runtime/Integrations/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.PointSets.cs`, `Runtime/Integrations/Unity/Runtime/Render/LiberaFxRenderScope.PointSets.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetEngineMeshVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaPointSetSkeletalMeshVerification.cs`, `Runtime/Integrations/Unity/Editor/Tests/LiberaEngineMeshPreviewVerification.cs`, `Assets/Nodes/CpuParticlePointSetRuntimeRead*.json`, `Assets/Nodes/AttributeLayer.json`, `Assets/Nodes/CpuParticlePointSetRuntimeCount.json`, `Assets/Nodes/CpuParticlePointSetRuntimeSample.json`, `Assets/Nodes/PointSetAttributes.json`, `Assets/Nodes/PointSetCount.json`, `Services/Compilation/PointSetCountBinding.cs`, `Services/Samples/ParticleSamples.Morph.cs`, `Tests/PointSetMorphTests.cs`, `Assets/Nodes/PointSetEngineMesh.json`, `Assets/Nodes/PointSetExternalPoints.json`, `Assets/Nodes/PointSetInfo.json`, `Assets/Nodes/PointSetNoise.json`, `Assets/Nodes/PointSetOutput.json`, `Assets/Nodes/PointSetParticles.json`, `Assets/Nodes/PointSetPoint.json`, `Assets/Nodes/PointSetRead.json`, `Assets/Nodes/PointSetReadAttribute.json`, `Assets/Nodes/PointSetSample.json`, `Assets/Nodes/PointSetSkeletalMesh.json`, `Assets/Nodes/PointSetWeight.json`
 - Translations: `PointSets.*`
 
@@ -1057,7 +1076,7 @@ Point Sets from meshes, skeletal meshes, particles and procedural shapes, point 
 One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set, Spawn Index, Point Set Count 'Events so far' for K particles per event, the 4096-a-frame cap; GPU sources (#175): the Events buffer, Emit Event op 69, publisher kinds, readback to CPU readers.
 
 - Depends on: `point-sets`, `cpu-particles`
-- Used by: `collide-shapes`
+- Used by: `collide-shapes`, `gpu-event-spawn`
 - Files: `Assets/Nodes/PointSetEvents.json`, `Assets/Nodes/CpuParticleEmitEvent.json`, `Assets/Nodes/CpuParticleSpawnIndex.json`, `Services/Samples/ParticleSamples.EventPoints.cs`, `Assets/Samples/CpuEventFireworks.lfxproj`, `Assets/Samples/CpuEventRainSplash.lfxproj`, `Tests/PointSetCompilationTests.EventPoints.cs`, `docs/design/event-points.md`, `Runtime/Shared/Shaders/GpuParticle/**`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleDispatch.cpp`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuEventPointsTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_event_points_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuEventPointsVerification.cs`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaGpuCollideSplashTests.cpp`, `Runtime/Integrations/Godot/Tests/gpu_collide_splash_smoke.gd`, `Runtime/Integrations/Unity/Editor/Tests/LiberaGpuCollideSplashVerification.cs`, `Assets/Samples/GpuCollideSplash.lfxproj`
 
 | Layer | Kind | Tests |

@@ -1146,6 +1146,24 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "gpu_event_spawn_smoke": {
+      "files": [
+        {
+          "from": "point-set/gpu-fireworks.lfxp",
+          "to": "gpu-fireworks.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "gpu_point_set_source_smoke": {
       "files": [
         {

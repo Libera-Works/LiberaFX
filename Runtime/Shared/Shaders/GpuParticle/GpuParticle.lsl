@@ -287,17 +287,17 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p)
 }
 
 // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): SpawnCount 0xffffffff = the range PrepareSpawn decided.
-bool LiberaGpuSpawnFromState()
+bool LiberaGpuRangeFromState()
 {
     return LIBERA_CONST(SpawnCount) == 0xffffffffu;
 }
-uint LiberaGpuSpawnStart()
+uint LiberaGpuRangeStart()
 {
-    return LiberaGpuSpawnFromState() ? LIBERA_LOAD(SpawnState, 1u) : LIBERA_CONST(SpawnStart);
+    return LiberaGpuRangeFromState() ? LIBERA_LOAD(SpawnState, 1u) : LIBERA_CONST(SpawnStart);
 }
-uint LiberaGpuSpawnCount()
+uint LiberaGpuRangeCount()
 {
-    return LiberaGpuSpawnFromState() ? LIBERA_LOAD(SpawnState, 2u) : LIBERA_CONST(SpawnCount);
+    return LiberaGpuRangeFromState() ? LIBERA_LOAD(SpawnState, 2u) : LIBERA_CONST(SpawnCount);
 }
 
 void LiberaGpuRunParticle(uint i, bool tracing)
@@ -310,7 +310,7 @@ void LiberaGpuRunParticle(uint i, bool tracing)
     if (LIBERA_LOAD(Instructions, 1u).y == 0u)
     {
         // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
-        if ((i + capacity - LiberaGpuSpawnStart()) % capacity >= LiberaGpuSpawnCount() || p.seedAlive.y != 0u) return;
+        if ((i + capacity - LiberaGpuRangeStart()) % capacity >= LiberaGpuRangeCount() || p.seedAlive.y != 0u) return;
         if (tracing) LiberaGpuTraceBirth(i, capacity);
         p.positionAge = float4(LIBERA_CONST(EmitterPosition).xyz, 0.0);
         p.velocityLifetime = float4(0.0, 0.0, 0.0, 1.0);
@@ -365,7 +365,7 @@ void LiberaGpuRunParticle(uint i, bool tracing)
             else if (aux == 12u) result = asuint(float4(float(i), 0.0, 0.0, 0.0));
             // #212 Spawn Index: the particle's place among this step's spawns (Spawn packet), else -1.
             else if (aux == 13u)
-                result = asuint(float4(LIBERA_LOAD(Instructions, 1u).y == 0u ? float((i + capacity - LiberaGpuSpawnStart()) % capacity) : -1.0, 0.0, 0.0, 0.0));
+                result = asuint(float4(LIBERA_LOAD(Instructions, 1u).y == 0u ? float((i + capacity - LiberaGpuRangeStart()) % capacity) : -1.0, 0.0, 0.0, 0.0));
             // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
             else if (aux == 22u) result = asuint(float4(LIBERA_CONST(QualityTier) == 0u ? 2.0 : float(min(LIBERA_CONST(QualityTier) - 1u, 4u)), 0.0, 0.0, 0.0));
             // Constant indices: Unreal (D3D12/DXC) read the root constant array wrongly through a dynamic index,
@@ -394,7 +394,7 @@ void LiberaGpuRunParticle(uint i, bool tracing)
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns.
         else if (op == 57u && integer.x >= 2u)
             result = asuint(LiberaPointSetCurvePick(aux, integer.x, asfloat(a).x, asfloat(immediate).x, LIBERA_CONST(Time),
-                (i + capacity - LiberaGpuSpawnStart()) % capacity, LiberaGpuSpawnCount()));
+                (i + capacity - LiberaGpuRangeStart()) % capacity, LiberaGpuRangeCount()));
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer.x, asfloat(a).x, p.seedAlive.x, asfloat(immediate).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer.x));
         else if (op == 59u) result = asuint(float4(LiberaPointSetCount(aux, integer.x), 0.0, 0.0, 0.0));

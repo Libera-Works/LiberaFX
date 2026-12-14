@@ -19,7 +19,7 @@
 // LiberaGpuEventSpawnVerification. gpu-fireworks.lfxp: 8 GPU "Rockets" (x = 0.5 i - 1.75) rise and die at 0.3 + 0.05 i s;
 // GPU "Sparks" spawn 24 children per death on the GPU (Events so far x 24), each at its rocket's death. After 90 frames
 // of 1/60 s, as the CPU event spawn would: SpawnState holds 8 events taken and 192 births, none dropped; 192 sparks live,
-// in 8 groups of 24 at one point each, at the rockets' x, higher for later rockets.
+// in 8 groups of 24 at one point each: rocket i's death, (0.5 i - 1.75, 2 (0.3 + 0.05 i), 0) within 0.05.
 // Fixture: `CommentImageSmokeTests --point-set-fixtures <new dir>`.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuEventSpawnTest, "Libera.Runtime.GpuEventSpawn",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -131,8 +131,8 @@ bool FLiberaGpuEventSpawnTest::RunTest(const FString &)
     {
         return false;
     }
-    TArray<uint8> bytes;
-    if (!TestTrue(TEXT("Spark particles"), sparks->ReadParticlesForTest(int32(capacity), bytes, report)))
+    TArray<uint8> particleBytes;
+    if (!TestTrue(TEXT("Spark particles"), sparks->ReadParticlesForTest(int32(capacity), particleBytes, report)))
     {
         AddInfo(report);
         return false;
@@ -141,7 +141,7 @@ bool FLiberaGpuEventSpawnTest::RunTest(const FString &)
     auto alive = 0u;
     for (auto slot = 0u; slot < capacity; ++slot)
     {
-        const auto *words = reinterpret_cast<const uint32 *>(bytes.GetData() + slot * 80);
+        const auto *words = reinterpret_cast<const uint32 *>(particleBytes.GetData() + slot * 80);
         if (words[17] == 0) continue;
         ++alive;
         const auto *floats = reinterpret_cast<const float *>(words);
@@ -164,7 +164,7 @@ bool FLiberaGpuEventSpawnTest::RunTest(const FString &)
         for (const auto &at : *points) together = together && (at - first).Length() < 1e-5f;
         if (!TestTrue(FString::Printf(TEXT("24 sparks at rocket %d's death"), rocket), together)) return false;
         if (!TestTrue(FString::Printf(TEXT("Rocket %d's sparks start at its death, higher than the earlier rockets'"), rocket),
-                FMath::Abs(first.X - (0.5f * rocket - 1.75f)) < 1e-4f && first.Y > previousY && first.Y > 0.3f && first.Y < 3.0f))
+                FMath::Abs(first.X - (0.5f * rocket - 1.75f)) < 1e-4f && first.Y > previousY && FMath::Abs(first.Y - 2.0f * (0.3f + 0.05f * rocket)) < 0.05f))
             return false;
         previousY = first.Y;
     }

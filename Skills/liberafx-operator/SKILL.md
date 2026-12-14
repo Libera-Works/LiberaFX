@@ -602,7 +602,11 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   deaths record by themselves, Emit Event is the GPU op `emitEvent(condition)`
   (> 0.5 records the particle as at the step's start); GPU readers see the
   previous frame, CPU readers get a 2-3 frame late readback that can skip a
-  frame; Point Set Count `events` is rejected on a GPU source (use `points`);
+  frame; for a CPU reader Point Set Count `events` is rejected on a GPU source
+  (use `points`); in a GPU reader's Emission, `events` × K (whole, 1-1024)
+  into the Requested total spawns K children per event on the GPU with no
+  readback (#212, sample `GpuFireworks`; GPU Spawn input `spawnIndex`; not
+  with Constraints; children first, capped at the capacity);
   at most the capacity (≤ 65536) points, Emit Events before deaths. Spawn from
   GPU hits: `let fired = emitEvent(collideShape("plane:hit", ...));
   @Lifetime = @Lifetime * (1 - hit);` (sample `GpuCollideSplash`).
