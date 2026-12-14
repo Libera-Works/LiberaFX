@@ -151,6 +151,7 @@
       "steps": [
         { "run": ["cmake", "-S", "Runtime/Integrations/Godot", "-B", "{godotBuildDir}", "-DLIBERAFX_GODOT_TEST_HOOKS=ON"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Tools/Invoke-WithEngineLock.ps1", "-Engine", "godot", "-Purpose", "Godot GDExtension build (Select-Tests)", "-Run", "& cmake --build '{godotBuildDir}' --config Release"] },
+        { "run": ["{pwsh}", "-NoProfile", "-Command", "if (Test-Path -LiteralPath '{work}/godot-canonical') { Remove-Item -LiteralPath '{work}/godot-canonical' -Recurse -Force }"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", "Runtime/Integrations/Godot/Tests/RunGpuCanonical.ps1", "-ArtifactDirectory", "{work}/godot-canonical", "-GodotExecutable", "{godotExe}"] },
         { "run": ["{pwsh}", "-NoProfile", "-File", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.ps1", "-GodotExe", "{godotExe}", "-BuildDir", "{godotBuildDir}", "-Fixtures", "{fixtures}", "-Output", "{work}/godot", "-Smokes", "{godotSmokes}", "-TestBin", "{bin}"] }
       ]

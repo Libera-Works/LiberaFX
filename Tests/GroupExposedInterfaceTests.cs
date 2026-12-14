@@ -42,12 +42,20 @@ internal static class GroupExposedInterfaceTests
         window.Show();
         try
         {
+            // The inspector builds its editors on the dispatcher; wait (bounded) until the publish action is ready.
+            IconButton? Publish() => view.GetVisualDescendants().OfType<IconButton>().SingleOrDefault(button =>
+                button.Name == "PublishGroupParameterButton" && button.IsEffectivelyVisible && button.IsEffectivelyEnabled &&
+                button.Command?.CanExecute(button.CommandParameter) == true);
             Pump(window);
-            var publish = view.GetVisualDescendants().OfType<IconButton>()
-                .Single(button => button.Name == "PublishGroupParameterButton" && button.IsEffectivelyVisible);
+            for (var frame = 0; frame < 30 && Publish() is null; ++frame) Pump(window);
+            var publish = Publish() ?? throw new InvalidOperationException("The inspector did not offer Publish for the selected parameter.");
+            var publishClicks = 0;
+            publish.Click += (_, _) => ++publishClicks;
             Click(publish, window);
             var exposed = graph.CreateCurrentSnapshot().ExposedItems?.Single()
-                ?? throw new InvalidOperationException("The inspector did not expose the selected parameter.");
+                ?? throw new InvalidOperationException("The inspector did not expose the selected parameter " +
+                    $"(button attached: {TopLevel.GetTopLevel(publish) is not null}, enabled: {publish.IsEffectivelyEnabled}, " +
+                    $"clicks: {publishClicks}, selected: {graph.SelectedNode?.Id == scalarId}).");
             if (exposed.Targets.Single().NodeId != scalarId || exposed.Targets.Single().ParameterId != "value")
                 throw new InvalidOperationException("The inspector exposed the wrong parameter.");
             if (!graph.History.Undo() || graph.CreateCurrentSnapshot().ExposedItems is { Count: > 0 } ||
@@ -84,13 +92,17 @@ internal static class GroupExposedInterfaceTests
             configWindow.FindControl<TextBox>("MaximumField")!.Text = "10";
             configWindow.FindControl<TextBox>("StepField")!.Text = "1";
             configWindow.FindControl<ComboBox>("PresentationField")!.SelectedIndex = 2;
+            Pump(configWindow);
             Click(configWindow.FindControl<Button>("ApplyButton")!, configWindow);
-            Pump(window);
             var configured = graph.GetNode(groupId).ChildGraph!.ExposedItems!.Single();
-            if (configured.Name != "Power" || configured.Category != "Motion" ||
-                configured.Presentation != "slider" ||
-                pane.Parameters.Single().Name != "Motion / Power" ||
-                !view.GetVisualDescendants().OfType<Slider>().Any())
+            if (configured.Name != "Power" || configured.Category != "Motion" || configured.Presentation != "slider")
+                throw new InvalidOperationException($"Apply did not configure the item ({configured.Name}, {configured.Category}, " +
+                    $"{configured.Presentation}; dialog open: {window.OwnedWindows.Count > 0}).");
+            // The inspector rebuilds its editors on the dispatcher; on a busy machine that can take a few frames.
+            for (var frame = 0; frame < 30 && !(pane.Parameters.Count == 1 && pane.Parameters[0].Name == "Motion / Power" &&
+                     view.GetVisualDescendants().OfType<Slider>().Any()); ++frame)
+                Pump(window);
+            if (pane.Parameters.Single().Name != "Motion / Power" || !view.GetVisualDescendants().OfType<Slider>().Any())
                 throw new InvalidOperationException("Configuring the group inspector did not update its presentation.");
             if (!graph.History.Undo() || graph.GetNode(groupId).ChildGraph!.ExposedItems!.Single().Name != exposed.Name ||
                 !graph.History.Redo() || graph.GetNode(groupId).ChildGraph!.ExposedItems!.Single().Name != "Power")

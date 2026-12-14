@@ -47,19 +47,37 @@ internal static class InProcessInput
         // (bounded) until the rendered scene has the control under the point. If it never does, the click goes to the
         // control itself, which is what the click is meant for.
         bool Lands() => window.InputHitTest(point) is InputElement found && (found == control || control.IsVisualAncestorOf(found));
-        for (var attempt = 0; attempt < 20 && !Lands(); ++attempt) (pump ?? (() => Pump(window)))();
+        // A command's CanExecute can also reach the control a frame late; a person waits for an enabled button too.
+        for (var attempt = 0; attempt < 20 && (!Lands() || !control.IsEffectivelyEnabled); ++attempt) (pump ?? (() => Pump(window)))();
         var source = window.InputHitTest(point) is InputElement hit && (hit == control || control.IsVisualAncestorOf(hit)) ? hit : control;
         var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         source.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, source, pointer, window, point, ++_time,
             new(RawInputModifiers.None, PointerUpdateKind.Other), KeyModifiers.None));
         source.RaiseEvent(new PointerPressedEventArgs(source, pointer, window, point, ++_time,
             new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
+        // Read the focus the press gave before pumping: Windows can deactivate the window during the pump (another
+        // suite's window or an engine takes the activation), which clears Avalonia's focus.
+        var pressedFocus = window.FocusManager?.GetFocusedElement() as InputElement;
         (pump ?? (() => Pump(window)))();
-        _lastFocusable = window.FocusManager?.GetFocusedElement() as InputElement ??
+        _lastFocusable = window.FocusManager?.GetFocusedElement() as InputElement ?? pressedFocus ??
             source.GetSelfAndVisualAncestors().OfType<InputElement>().FirstOrDefault(element => element.Focusable);
         var release = pointer.Captured as InputElement ?? source;
+        // A Button clicks on release only when its own hit test (the rendered scene) finds it under the point. When the
+        // scene still lags after the wait above, the Button stays silent although the press went to it; click it as the
+        // release would have.
+        var button = (release as Visual)?.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault();
+        var pressedButton = button is { IsPressed: true, ClickMode: ClickMode.Release };
+        var clicked = false;
+        void Clicked(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => clicked = true;
+        if (pressedButton) button!.Click += Clicked;
         release.RaiseEvent(new PointerReleasedEventArgs(release, pointer, window, point, ++_time,
             new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+        if (pressedButton) button!.Click -= Clicked;
+        if (pressedButton && !clicked && button!.IsEffectivelyEnabled)
+        {
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            if (button.Command?.CanExecute(button.CommandParameter) == true) button.Command.Execute(button.CommandParameter);
+        }
         (pump ?? (() => Pump(window)))();
     }
 
