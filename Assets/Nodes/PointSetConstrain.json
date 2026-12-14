@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "typeId": "a17e0000-82d7-4b6a-9f15-6e2d0a7b5c4d",
+  "namespace": "LiberaFx",
+  "kind": "PointSetConstrain",
+  "name": "Constrain Points",
+  "displayNameKey": "PointSet.Node.Constrain",
+  "descriptionKey": "PointSet.Help.Constrain",
+  "group": "Point Sets",
+  "groupNameKey": "PointSet.Group",
+  "portType": "Model",
+  "portCategory": "Parameter",
+  "places": { "attribute": "usable" },
+  "inputPorts": [
+    { "id": "value", "name": "Source", "portType": "Model", "category": "Parameter", "displayNameKey": "PointSet.Source" }
+  ],
+  "outputPorts": [
+    { "id": "points", "name": "Points", "portType": "Model", "category": "Parameter", "displayNameKey": "PointSet.Points" }
+  ],
+  "parameters": [
+    { "id": "stretchTopology", "name": "Stretch links", "displayNameKey": "Constraint.Parameter.StretchTopology", "type": "string", "defaultValue": "",
+      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "Ribbon.TopologyNone" } ] } },
+    { "id": "bendTopology", "name": "Bend links", "displayNameKey": "Constraint.Parameter.BendTopology", "type": "string", "defaultValue": "",
+      "editor": { "kind": "choices", "choices": [ { "value": "", "name": "(none)", "displayNameKey": "Ribbon.TopologyNone" } ] } },
+    { "id": "gravity", "name": "Gravity", "displayNameKey": "Constraint.Parameter.Gravity", "type": "vector3", "defaultValue": [0, -9.81, 0] },
+    { "id": "iterations", "name": "Iterations", "displayNameKey": "Constraint.Parameter.Iterations", "type": "int", "defaultValue": 8,
+      "editor": { "kind": "slider", "minimum": 1, "maximum": 32, "step": 1 } },
+    { "id": "substeps", "name": "Substeps", "displayNameKey": "Constraint.Parameter.Substeps", "type": "int", "defaultValue": 1,
+      "editor": { "kind": "slider", "minimum": 1, "maximum": 8, "step": 1 } },
+    { "id": "compliance", "name": "Compliance", "displayNameKey": "Constraint.Parameter.Compliance", "type": "float", "defaultValue": 0 },
+    { "id": "bendCompliance", "name": "Bend Compliance", "displayNameKey": "Constraint.Parameter.BendCompliance", "type": "float", "defaultValue": 0.001 },
+    { "id": "damping", "name": "Damping", "displayNameKey": "Constraint.Parameter.Damping", "type": "float", "defaultValue": 0.01,
+      "editor": { "kind": "slider", "minimum": 0, "maximum": 1, "step": 0.01 } },
+    { "id": "breakStretch", "name": "Break Stretch", "displayNameKey": "Constraint.Parameter.BreakStretch", "type": "float", "defaultValue": 0 },
+    { "id": "collidePlane", "name": "Collide Plane", "displayNameKey": "Constraint.Parameter.CollidePlane", "type": "bool", "defaultValue": false },
+    { "id": "planeNormal", "name": "Plane normal", "displayNameKey": "Constraint.Parameter.PlaneNormal", "type": "vector3", "defaultValue": [0, 1, 0],
+      "enabledWhen": { "parameter": "collidePlane", "equals": true } },
+    { "id": "planeOffset", "name": "Plane offset", "displayNameKey": "Constraint.Parameter.PlaneOffset", "type": "float", "defaultValue": 0,
+      "enabledWhen": { "parameter": "collidePlane", "equals": true } }
+  ]
+}

@@ -112,6 +112,35 @@ auto PointSet::configure(const LiberaProceduralModelView& view, bool lines) noex
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
 }
 
+auto PointSet::reposition(const float* xyz, std::uint32_t count) noexcept -> Result {
+    if (count != geometry_->points || (count && !xyz) || curve() || animated()) return Result::InvalidArgument;
+    try {
+        auto candidate = std::make_shared<Geometry>(*geometry_);
+        auto& positions = candidate->columns[0].values;
+        for (auto i = std::size_t{}; i < std::size_t{count} * 3; ++i) {
+            if (!std::isfinite(xyz[i])) return Result::NonFinite;
+            positions[i] = xyz[i];
+        }
+        candidate->area = 0;
+        for (auto t = std::size_t{}; t < candidate->triangles.size(); ++t) {
+            const auto& triangle = candidate->triangles[t];
+            double ab[3], ac[3];
+            for (auto lane = 0u; lane < 3; ++lane) {
+                ab[lane] = double(positions[triangle[1] * 3 + lane]) - positions[triangle[0] * 3 + lane];
+                ac[lane] = double(positions[triangle[2] * 3 + lane]) - positions[triangle[0] * 3 + lane];
+            }
+            const double normal[3] = {ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]};
+            candidate->area += candidate->lines ? std::hypot(ab[0], ab[1], ab[2]) : .5 * std::hypot(normal[0], normal[1], normal[2]);
+            if (!std::isfinite(candidate->area)) return Result::NonFinite;
+            candidate->areaEnd[t] = candidate->area;
+        }
+        geometry_ = std::move(candidate);
+        weights_.reset();
+        ++revision_;
+        return Result::Ok;
+    } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
+}
+
 auto matchesName(const std::vector<std::string>& patterns, const std::string& name) noexcept -> bool {
     for (const auto& pattern : patterns) {
         const auto prefix = !pattern.empty() && pattern.back() == '*';

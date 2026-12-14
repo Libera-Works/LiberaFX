@@ -221,6 +221,10 @@ public:
     // morphs follow) and numbers their strips. Clears the weights (weigh after sorting). Curve sets are refused
     // (InvalidArgument): their knots are already in order along the curve. Failure leaves the set unchanged.
     Result sort(const SortOrder& order) noexcept;
+    // #193 Constrain Points: replaces every point's position (xyz a point, count = the point count) in a copy of the
+    // geometry and measures the primitives again; colours, user columns and strips stay. Clears the weights (weigh
+    // again). Curve, skinned and morphed sets are refused (InvalidArgument). Failure leaves the set unchanged.
+    Result reposition(const float* xyz, std::uint32_t count) noexcept;
     // The strip Sort Points gave point `point` (0 when unsorted or past the end).
     std::uint32_t strip(std::uint32_t point) const noexcept
     {

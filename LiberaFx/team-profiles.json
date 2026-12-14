@@ -1,0 +1,48 @@
+{
+  "Version": 1,
+  "ActiveId": "06fa2eb1-1018-44a9-b2f3-8c37c0ed9e9b",
+  "Profiles": [
+    {
+      "Id": "06fa2eb1-1018-44a9-b2f3-8c37c0ed9e9b",
+      "Name": "Default",
+      "GroupDirectory": "",
+      "NodeDirectory": "",
+      "RenderTargetSlots": null,
+      "SharedPointNames": [],
+      "EffectiveSharedPointNames": [],
+      "EffectiveRenderTargetSlots": [
+        {
+          "Name": "Distortion",
+          "Channels": [
+            {
+              "Label": "U offset",
+              "Range": "signed"
+            },
+            {
+              "Label": "V offset",
+              "Range": "signed"
+            },
+            {
+              "Label": "",
+              "Range": "unit"
+            },
+            {
+              "Label": "",
+              "Range": "unit"
+            }
+          ],
+          "Blend": "Add",
+          "Clear": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "DepthTest": true,
+          "Consumer": "builtin:distortion-composite",
+          "ClearMode": "EveryFrame"
+        }
+      ]
+    }
+  ]
+}

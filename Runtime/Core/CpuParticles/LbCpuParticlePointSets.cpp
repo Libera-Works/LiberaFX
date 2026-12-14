@@ -105,7 +105,8 @@ auto readSort(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& so
     return true;
 }
 
-// After the weighting: u32 length and the Point Attributes rule (#106, LFPA; 0 = none), then the sort (readSort).
+// After the weighting: u32 length and the Point Attributes rule (#106, LFPA; 0 = none), then the sort (readSort), then
+// Constrain Points (#193).
 auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
     if (!readWeighting(cursor, left, source)) return false;
     auto length = std::uint32_t{};
@@ -117,7 +118,15 @@ auto readSuffix(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& 
         source.engineTextures = source.rule && !liberafx::point_rule::textureIdentities(*source.rule).empty();
         if (!source.rule) return false;
     }
-    return readSort(cursor, left, source);
+    if (!readSort(cursor, left, source)) return false;
+    // #193 after the sort: u8 0, or u8 1 and the Constrain Points settings (ConstrainedPoints::read).
+    if (left < 1 || *cursor > 1) return false;
+    const auto constrained = *cursor == 1;
+    ++cursor;
+    --left;
+    if (!constrained) return true;
+    source.constrained = std::make_unique<ConstrainedPoints>();
+    return source.constrained->read(cursor, left);
 }
 
 auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSource& source) -> bool {
@@ -232,7 +241,8 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             auto empty = std::make_shared<point_set::PointSet>();
             if (const auto status = empty->configure(LiberaProceduralModelView{}, kind == 10); status != Result::Ok) return status;
             source->set = std::move(empty);
-            if (!readSuffix(cursor, left, *source) || source->weighted || source->rule || source->sorted) return Result::InvalidBinary;
+            if (!readSuffix(cursor, left, *source) || source->weighted || source->rule || source->sorted || source->constrained)
+                return Result::InvalidBinary;
             sources.push_back(std::move(source));
             continue;
         }
@@ -448,6 +458,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             source->sharedKey.assign(reinterpret_cast<const char*>(entry), static_cast<std::size_t>(cursor - entry));
         sources.push_back(std::move(source));
     }
+    for (const auto& source : sources) hasConstrained = hasConstrained || source->constrained != nullptr;
     return left == 0 ? refresh(0) : Result::InvalidBinary;
 }
 

@@ -410,6 +410,8 @@ public static partial class CpuParticleCompilation
                     table_.Write((byte)sort.StripLane);
                     table_.Write(sort.StripStep);
                 }
+                // #193 Constrain Points: u8 0, or u8 1 and its settings (Core ConstrainedPoints::read).
+                PointSetConstraintCompilation.Write(table_, set.Constraint);
             }
         }
         writer.Write((int)stream.Length);

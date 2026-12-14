@@ -16,7 +16,7 @@ public static partial class ParticleSamples
     public static IReadOnlyList<string> Names { get; } =
         ["CpuRadial", "CpuFountain", "CpuMeshSurface", "CpuParticlePoints", "CpuPointSetField", "CpuPointSetTopology", "CpuPointSetFieldTopology", PointSetRingsName, TwoPointBeamName, SharedChandelierName, "GpuCurl100k", "GpuCurlTurbulence", "GpuFluidVelocity", "CpuRibbonGlow", "CpuTopologyRibbons", "AkiraField", "FieldExplosion", "FieldImplodeExplode", "FieldPlasmaBall", "FieldActorSwarm", "FieldNoiseSphere", "FieldVortexPuff", "FieldWebLines", "FieldSdfCrawl", "FieldFluidCarry", "FieldParticleVortex", "FieldParentExplosion", "FluidSmoke", "FluidInk", "FluidWater", "FluidShallowWater", "FluidFire", "FluidWind", "Fireworks",
             "Fluid3DSmoke", "Fluid3DFire", "Fluid3DWater", "Fluid3DParticles", "Fluid3DWorldField", "CpuCurveSweep", "CpuCurveRibbon", "CpuCurveOrbit", "CpuPointAttributes", "CpuPointSetMorph", "GpuPointSetMorph", "CpuLogoMorph", "GpuLogoMorph",
-            "CpuConstraintRope", "CpuConstraintCloth", "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
+            "CpuConstraintRope", "CpuConstraintCloth", RubberBandName, "CpuMetaball", "GpuMetaball", "DirectMetaball", "HitFlash",
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
             "CpuEventFireworks", "CpuEventRainSplash",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
@@ -67,6 +67,7 @@ public static partial class ParticleSamples
         if (name.StartsWith("CpuCurve", StringComparison.Ordinal)) return Curve(name);
         if (name == "CpuPointSetTopology") return PointSetTopology();
         if (name == PointSetRingsName) return PointSetRings();
+        if (name == RubberBandName) return RubberBand();
         if (name == TwoPointBeamName) return TwoPointBeam();
         if (name == SharedChandelierName) return SharedChandelier();
         if (name is "CpuEventFireworks" or "CpuEventRainSplash") return EventPointsSample(name);

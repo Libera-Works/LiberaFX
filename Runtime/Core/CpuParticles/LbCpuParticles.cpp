@@ -646,6 +646,9 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
         try
         {
             if (const auto result = impl_->pointSets.refresh(time); result != Result::Ok) return result;
+            // #193 Constrain Points, before the topologies: they join the constrained points (and give next advance's links).
+            if (impl_->pointSets.hasConstrained)
+                if (const auto result = impl_->pointSets.constrain(time); result != Result::Ok) return result;
             if (impl_->pointSets.hasTopologies)
                 if (const auto result = impl_->buildPointSetTopologies(*this, time); result != Result::Ok) return result;
             if (impl_->pointSets.gpu && impl_->pointSets.revision != impl_->packedPointSetRevision) impl_->rebuildGpuData();

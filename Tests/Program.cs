@@ -380,6 +380,11 @@ internal static class Program
             LiberaFx.Tests.NodeAvailabilityTests.Run();
             return;
         }
+        if (args is ["--constrain-points"])
+        {
+            LiberaFx.Tests.ConstrainPointsTests.Run();
+            return;
+        }
         if (args is ["--point-set-sort"])
         {
             InitializeIsolatedUi();

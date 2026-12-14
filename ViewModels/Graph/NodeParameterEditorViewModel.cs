@@ -98,7 +98,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
 
     // A Ribbon renderer's topology or a Constraint Solver's links (#193): none, or one of the document's ◆ topologies.
     private bool IsTopologyChoice => _exposed is null && (RibbonRendererSchema.Is(_node.Definition.Kind) && Id == TopologyLayer.DrawParameter ||
-        _node.Definition.TypeName == "CpuParticleConstraintSolver" && Id is "stretchTopology" or "bendTopology");
+        _node.Definition.TypeName is "CpuParticleConstraintSolver" or "PointSetConstrain" && Id is "stretchTopology" or "bendTopology");
 
     // A Point Set Sample / Point Set Info's Point Set: one of the Attribute Graph's Point Set Outputs.
     private bool IsPointSetChoice => _exposed is null && _node.Definition.TypeName is "PointSetSample" or "PointSetInfo" or "PointSetCount" or "PointSetCurveSample" or "PointSetCurveFollow" && Id == "pointSet" ||

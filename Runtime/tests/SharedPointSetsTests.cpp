@@ -209,6 +209,7 @@ void runTable()
     table.push_back(0);  // not weighted
     appendU32(table, 0); // no rule
     table.push_back(0);  // not sorted
+    table.push_back(0);  // not constrained (#193)
     auto library = cpu_particle_detail::PointSetLibrary{};
     LIBERAFX_CHECK(library.load(table) == Result::Ok);
     LIBERAFX_CHECK(library.sources.size() == 1 && library.sources[0]->external == 3);
@@ -216,7 +217,7 @@ void runTable()
     LIBERAFX_CHECK(library.sources[0]->meshIdentity == pointSetSharedKey(library.sources[0]->slot));
     // The same column twice, or an invalid name, is not a package.
     auto twice = table;
-    twice[twice.size() - 11] = 0; // Alive's column, the same as Flame's
+    twice[twice.size() - 12] = 0; // Alive's column, the same as Flame's
     auto broken = cpu_particle_detail::PointSetLibrary{};
     LIBERAFX_CHECK(broken.load(twice) == Result::InvalidBinary);
 }

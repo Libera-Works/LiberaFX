@@ -65,6 +65,8 @@ public static partial class CpuParticleCompilation
         }
         foreach (var system in root.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)))
             if (system.ChildGraph is { } child) Scan(child);
+        foreach (var name in PointSetConstraintCompilation.Topologies(root))
+            if (!names.Contains(name, StringComparer.Ordinal)) names.Add(name);
         if (names.Count == 0) return [];
         return names.SelectMany(name => Enumerable.Range(0, Math.Clamp(TopologyLayer.BranchCount(root, name), 0, MaximumConstraintBranches))
             .Select(branch => (ConstraintPointSetName(name, branch), name, branch))).ToArray();

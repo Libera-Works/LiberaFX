@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <new>
 #include <unordered_map>
 #include <vector>
@@ -405,6 +406,7 @@ struct ConstraintCore final {
     std::vector<std::pair<std::uint64_t, std::uint32_t>> ids; // sorted (id, point)
     std::array<std::vector<double>, 3> start, end, read, write, velocity;
     std::vector<double> weight, tension;
+    std::vector<double> restScale; // per point (RestScale; resize sets 1): a link's rest is scaled by its ends' mean
     std::vector<std::uint8_t> bound;
     // Adjacency (CSR): point p's links are first[p] .. first[p + 1]: the other point and the link's state index.
     std::vector<std::uint32_t> first, other, link;
@@ -449,6 +451,28 @@ struct ConstraintSolver final {
     // and Tension. Particles with id >= firstNew were born in this step (PrevPosition = their spawn position).
     auto solve(ParticleStorage& storage, std::size_t capacity, double dt, std::uint64_t firstNew,
         const struct PointSetLibrary* library) noexcept -> Result;
+};
+struct PointSetSource;
+struct PointSetLibrary;
+// #193 Constrain Points (constraint-pillar.md §4): a Point Set whose points the Constraint owns. It keeps a position and
+// a velocity a point, moves them by Gravity, solves the links its ◆ topologies give (built over this set at the end of
+// the previous advance) and publishes the constrained set in the source's place. Pinned points (InvMass <= 0) follow
+// the source. LbCpuParticleConstrainedPoints.cpp.
+struct ConstrainedPoints final {
+    ConstraintCore core;
+    std::uint32_t stretchSource = 0, stretchCount = 0, bendSource = UINT32_MAX, bendCount = 0;
+    double gravity[3] = {};
+    // User columns (0-based) InvMass and RestScale read (lane 0) and Tension written (lane 0); -1 none.
+    std::int32_t invMassColumn = -1, restScaleColumn = -1, tensionColumn = -1;
+    std::shared_ptr<const point_set::PointSet> input, output;
+    std::vector<double> position, velocity; // 3 a point of `input`
+    std::vector<float> scratch;
+    double lastTime = 0;
+    bool started = false;
+    // The table bytes after the sort: u8 0, or u8 1 and the settings. False when they are invalid.
+    auto read(const std::uint8_t*& cursor, std::size_t& left) -> bool;
+    // After the library's refresh at `time`: takes a rebuilt source set as the new input, steps and replaces source.set.
+    auto step(PointSetSource& source, const PointSetLibrary& library, double time) noexcept -> Result;
 };
 struct System;
 struct Callback final {
@@ -517,6 +541,8 @@ struct PointSetSource final {
     // #183 Sort Points: every rebuilt set is sorted after its Point Attributes and before it is weighted.
     bool sorted = false;
     point_set::SortOrder sortOrder;
+    // #193 Constrain Points: the Constraint owns this set's positions (null: none).
+    std::unique_ptr<ConstrainedPoints> constrained;
     // #102: the rule reads Engine Textures; `raw` keeps the set before the rule so a texture that arrives later colours
     // it again (PointSetLibrary::refresh, textureRevision = the host's texture revision last applied).
     bool engineTextures = false;
@@ -563,6 +589,9 @@ struct PointSetLibrary final {
     Result refresh(double time);
     bool hasParticles = false;
     bool hasTopologies = false;
+    bool hasConstrained = false; // #193: a source has Constrain Points
+    // #193: steps every Constrain Points source after refresh and before the topologies are built.
+    Result constrain(double time) noexcept;
     const std::shared_ptr<const PointSetMeshes>* meshes = nullptr;
     // #102 the host's Engine Textures (null before the host gives its slot).
     const point_rule::Textures* textures() const noexcept { return meshes && *meshes ? &(*meshes)->textures : nullptr; }

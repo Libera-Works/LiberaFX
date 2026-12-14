@@ -42,6 +42,7 @@ void ConstraintCore::reserve(std::size_t points, std::size_t links)
         substepStart[axis].reserve(points);
     }
     weight.reserve(points);
+    restScale.reserve(points);
     tension.reserve(points);
     bound.reserve(points);
     first.reserve(points + 1);
@@ -80,6 +81,7 @@ auto ConstraintCore::resize(std::size_t points) noexcept -> bool
         substepStart[axis].resize(points);
     }
     weight.resize(points);
+    restScale.assign(points, 1.0);
     tension.resize(points);
     bound.resize(points);
     first.resize(points + 1);
@@ -232,8 +234,9 @@ void ConstraintCore::step(double dt) noexcept
                     const auto j = static_cast<std::size_t>(other[entry]);
                     const double d[3] = {xi[0] - read[0][j], xi[1] - read[1][j], xi[2] - read[2][j]};
                     const auto length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+                    const auto rest = item.rest * .5 * (restScale[p] + restScale[j]);
                     // Both ends read the same positions, so both see the break in the same pass.
-                    if (settings.breakStretch > 0 && length > item.rest * settings.breakStretch)
+                    if (settings.breakStretch > 0 && length > rest * settings.breakStretch)
                     {
                         item.broken = 1;
                         ++broke;
@@ -246,7 +249,7 @@ void ConstraintCore::step(double dt) noexcept
                     const auto denominator = wi + weight[j] + alpha;
                     if (!(denominator > 0)) continue;
                     auto& multiplier = lambda[entry];
-                    const auto delta = relaxation * (-(length - item.rest) - alpha * multiplier) / denominator;
+                    const auto delta = relaxation * (-(length - rest) - alpha * multiplier) / denominator;
                     if (!std::isfinite(delta)) continue;
                     multiplier += delta;
                     for (auto axis = 0u; axis < 3; ++axis) sum[axis] += wi * delta * d[axis] / length;
@@ -292,7 +295,7 @@ void ConstraintCore::step(double dt) noexcept
             if (item.broken || !(item.rest > 0)) continue;
             const auto j = static_cast<std::size_t>(other[entry]);
             const auto x = read[0][p] - read[0][j], y = read[1][p] - read[1][j], z = read[2][p] - read[2][j];
-            const auto stretch = std::abs(std::sqrt(x * x + y * y + z * z) / item.rest - 1);
+            const auto stretch = std::abs(std::sqrt(x * x + y * y + z * z) / (item.rest * .5 * (restScale[p] + restScale[j])) - 1);
             if (std::isfinite(stretch)) tension[p] = std::max(tension[p], stretch);
         }
     }

@@ -40,6 +40,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public byte Events { get; init; }
     // #183 Sort Points between the source and the output: the order (and strips) a topology joins the points in.
     public PointSetSortOrder? Sort { get; init; }
+    // #193 Constrain Points between the source and the output: the Constraint owns the set's positions.
+    public PointSetConstraint? Constraint { get; init; }
 }
 
 // #201 (shared-point-sets.md §3): the registry entry an External Points card reads, the names it expands to, and the
@@ -122,6 +124,25 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
     // The Point Attributes card between a Point Set Output and its source, or null.
     public static GraphNodeSnapshot? Attributes(GraphSnapshot graph, Guid outputId) => Chain(graph, outputId)?.Attributes;
 
+    // #193: the Constrain Points card between a Point Set Output and its source, or null (at most one).
+    public static GraphNodeSnapshot? Constrain(GraphSnapshot graph, Guid outputId)
+    {
+        GraphNodeSnapshot? found = null;
+        var edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == outputId && item.TargetPortId == "model");
+        for (var hops = 0; edge is not null && hops < 64; hops++)
+        {
+            var node = graph.Nodes.FirstOrDefault(item => item.Id == edge.SourceNodeId);
+            if (node is null) break;
+            if (node.Kind.Value == PointSetConstraintCompilation.Kind)
+            {
+                if (found is not null) throw new InvalidDataException($"'{node.Name}': a Point Set has one Constrain Points card; remove the extra one.");
+                found = node;
+            }
+            edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == "value");
+        }
+        return found;
+    }
+
     // #183: the Sort Points card between a Point Set Output and its source, or null.
     public static PointSetSortOrder? SortOrder(GraphSnapshot graph, Guid outputId) => Chain(graph, outputId)?.Sort;
 
@@ -152,6 +173,10 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                 if (attributes is not null)
                     throw new InvalidDataException($"'{node.Name}': a Point Set has one Point Attributes card; put everything in one graph.");
                 attributes = node;
+            }
+            else if (node.Kind.Value == PointSetConstraintCompilation.Kind)
+            {
+                // #193: read by Constrain(); it changes positions only, after everything else.
             }
             else return (node, weighting, attributes, sort);
             edge = graph.Connections.FirstOrDefault(item => item.TargetNodeId == node.Id && item.TargetPortId == "value");
@@ -442,6 +467,18 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
                         throw new InvalidDataException($"Point Set '{sets[index].Name}': topology '{topology}' is built from Topology Points '{sets[route.PointSet].Name}'. Build it from particles, a Field or a mesh Point Set.");
                     sets[index] = sets[index] with { TopologyRoute = route };
                 }
+        }
+        // #193 Constrain Points: the card's settings, checked against the set's source, then its link sets and columns.
+        foreach (var output in graph.Nodes.Where(node => node.Kind.Value == OutputKind))
+        {
+            if (Constrain(graph, output.Id) is not { } card) continue;
+            var name = Text(output).Trim();
+            var index = sets.FindIndex(set => set.Name == name);
+            if (index < 0) continue;
+            var set = sets[index];
+            if (set.ParticleSystem is not null || set.Topology is not null || set.Curve is not null || set.CurveSlot is not null || set.Skinned || set.Shared is not null)
+                throw new InvalidDataException($"Point Set '{name}': Constrain Points works on a Procedural Model, Engine Mesh, External Points or frozen points. Particles use the Constraint Solver in their Update; splines, Skeletal Meshes, shared points and Topology Points cannot be constrained yet.");
+            sets[index] = set with { Constraint = PointSetConstraintCompilation.Resolve(PointSetConstraintCompilation.Read(card, name), sets, index, columns) };
         }
         // #140: GPU sources are read back only when something on the CPU reads them.
         for (var index = 0; index < sets.Count; index++)

@@ -1,0 +1,146 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Compilation;
+using LiberaFx.Services.Preview;
+using LiberaFx.Services.Samples;
+
+namespace LiberaFx.Tests;
+
+// #193 Constrain Points (docs/design/constraint-pillar.md §4): the Constraint pillar on a Point Set, no particles. The
+// DirectRubberBand sample compiles (the card's links are hidden Topology Points sets over Band; InvMass is read from the
+// Point Attributes column), the card refuses what it cannot do, and on the native runtime the ring hangs from its pins:
+// the pinned ends stay put, the free rim sags under gravity and comes to rest, and the Direct Ribbon draws it.
+internal static class ConstrainPointsTests
+{
+    public static void Run()
+    {
+        var graph = ParticleSamples.Create(ParticleSamples.RubberBandName);
+        GraphValidator.ValidateDocument(graph);
+        Require(!graph.Nodes.Any(node => node.Kind.Value is "CpuParticle" or "GpuParticle"), "DirectRubberBand has no particle system.");
+        var table = PointSetTable.Extract(graph);
+        var band = table.Find(ParticleSamples.RubberBandSet) ?? throw new InvalidOperationException("No Band Point Set.");
+        var index = table.IndexOf(ParticleSamples.RubberBandSet);
+        var links = table.Sets.Select((set, at) => (set, at)).Where(item => item.set.Name == CpuParticleCompilation.ConstraintPointSetName(ParticleSamples.RubberBandTopology, 0)).ToArray();
+        Require(band.Constraint is { StretchCount: 1, BendCount: 0, InvMassColumn: 0, RestScaleColumn: -1, TensionColumn: -1 } constraint &&
+                links.Length == 1 && constraint.StretchFirst == links[0].at && links[0].set.TopologyRoute?.PointSet == index,
+            "Band is constrained by ◆ Band (one hidden link set over Band) and reads InvMass: " + band.Constraint);
+
+        // The card refuses what it cannot do.
+        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("stretchTopology", "string", ""))), "needs its links");
+        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("stretchTopology", "string", "Nothing here"))), "there is no topology");
+        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("bendTopology", "string", ParticleSamples.RubberBandTopology))), "both Stretch and Bend");
+        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("damping", "float", 2d))), "Damping must be from 0 to 1");
+        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("breakStretch", "float", .5d))), "Break Stretch is 0");
+        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("collidePlane", "bool", true), ("planeNormal", "vector3", new double[3]))), "Plane normal");
+        Expect(() => PointSetTable.Extract(WithConstrain(graph, ("iterations", "int", 0))), "Iterations must be a whole number");
+
+        var package = SpawnableGroupPackage.Compile(graph);
+        Draw(package);
+        Console.WriteLine("Constrain Points: the rubber band compiles, refuses bad settings and hangs from its pins.");
+    }
+
+    // The sample on the native runtime: the band's pinned ends stay at x = ±1, the free rim sags and settles.
+    private static void Draw(SpawnableGroupPackage package)
+    {
+        var bytes = SpawnableGroupPackageBinary.Serialize(package);
+        var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        Check(Export<Create>("libera_spawnable_host_create")(bytes, (ulong)bytes.Length, 8, 64 * 1024 * 1024, 1024, 10000, out var host), "create");
+        var json = package.RootRenderConfiguration;
+        var message = new byte[256];
+        Check(Export<Describe>("libera_render_describe")(json, (ulong)json.Length, 0, out var description, message, (uint)message.Length),
+            "describe: " + System.Text.Encoding.UTF8.GetString(message).TrimEnd('\0'));
+        Check(Export<AdapterCreate>("libera_ribbon_adapter_create")(description, 0, out var adapter), "ribbon adapter");
+        Export<DescriptionDestroy>("libera_render_description_destroy")(description);
+        var update = Export<AdapterUpdate>("libera_ribbon_adapter_update");
+        var geometry = Export<AdapterGeometry>("libera_ribbon_adapter_geometry");
+        var advance = Export<Advance>("libera_spawnable_host_advance");
+        var camera = new Camera { StructSize = (uint)Marshal.SizeOf<Camera>(), Position = [0, 0, 10], Back = [0, 0, 1], Projection = [0, Math.PI / 2, 1, .1] };
+        Check(advance(host, 0, 0), "start");
+        var lowest = new List<double>();
+        for (var frame = 1; frame <= 240; frame++)
+        {
+            var time = frame / 60.0;
+            Check(advance(host, time, 1 / 60.0), "advance");
+            Check(update(adapter, host, IntPtr.Zero, time, ref camera), "update");
+            Check(geometry(adapter, out var vertices, out _, out var counts), "geometry");
+            Require(counts.Vertices > 0 && counts.Indices > 0, $"The band draws at frame {frame}.");
+            var low = double.MaxValue;
+            var endHeight = 0d;
+            for (var vertex = 0; vertex < counts.Vertices; vertex++)
+            {
+                var x = Marshal.PtrToStructure<float>(vertices + vertex * 36);
+                var y = Marshal.PtrToStructure<float>(vertices + vertex * 36 + 4);
+                Require(float.IsFinite(x) && float.IsFinite(y), $"Frame {frame}: vertex {vertex} is not finite.");
+                low = Math.Min(low, y);
+                if (Math.Abs(x) > .97) endHeight = Math.Max(endHeight, Math.Abs(y));
+            }
+            Require(endHeight < .1, $"Frame {frame}: the pinned ends stay at the height they started ({endHeight:0.###}).");
+            lowest.Add(low);
+        }
+        Console.WriteLine($"Band lowest: {lowest[59]:0.###} {lowest[119]:0.###} {lowest[179]:0.###} {lowest[^1]:0.###}");
+        Require(lowest[^1] < -.15, $"The free rim sags under gravity ({lowest[^1]:0.###}).");
+        Require(lowest[^1] > -1.5, $"The links hold the rim up ({lowest[^1]:0.###}).");
+        Require(Math.Abs(lowest[^1] - lowest[^30]) < .03, $"The band comes to rest ({lowest[^30]:0.###} → {lowest[^1]:0.###}).");
+        Export<AdapterDestroy>("libera_ribbon_adapter_destroy")(adapter);
+        Check(Export<Release>("libera_spawnable_host_release")(host), "release");
+    }
+
+    private static GraphSnapshot WithConstrain(GraphSnapshot graph, params (string Id, string Type, object Value)[] values) => graph with
+    {
+        Nodes = graph.Nodes.Select(node => node.Kind.Value == GraphLayers.AttributeLayerKind && node.ChildGraph is { } child
+            ? node with
+            {
+                ChildGraph = child with
+                {
+                    Nodes = child.Nodes.Select(card => card.Kind.Value != PointSetConstraintCompilation.Kind ? card : card with
+                    {
+                        Parameters = [.. (card.Parameters ?? []).Where(parameter => values.All(value => value.Id != parameter.Id)),
+                            .. values.Select(value => new NodeParameterSnapshot(value.Id, value.Type, JsonSerializer.SerializeToElement(value.Value)))]
+                    }).ToArray()
+                }
+            }
+            : node).ToArray()
+    };
+
+    private static void Expect(Action action, string text)
+    {
+        try { action(); }
+        catch (InvalidDataException error) when (error.Message.Contains(text, StringComparison.Ordinal)) { return; }
+        catch (InvalidDataException error) { throw new InvalidOperationException($"Expected '{text}', got: {error.Message}"); }
+        throw new InvalidOperationException($"Expected an error with '{text}'.");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void Check(int result, string what)
+    {
+        if (result != 0) throw new InvalidOperationException($"{what} returned {result}.");
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Camera
+    {
+        public uint StructSize, Reserved;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public float[] Position;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public float[] Back;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4)] public double[] Projection;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Counts { public uint Vertices, Indices; }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Describe(byte[] json, ulong bytes, uint preview, out IntPtr description, byte[] message, uint capacity);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void DescriptionDestroy(IntPtr description);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdapterCreate(IntPtr description, uint draw, out IntPtr adapter);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void AdapterDestroy(IntPtr adapter);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdapterUpdate(IntPtr adapter, ulong host, IntPtr scope, double time, ref Camera camera);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdapterGeometry(IntPtr adapter, out IntPtr vertices, out IntPtr indices, out Counts counts);
+}
