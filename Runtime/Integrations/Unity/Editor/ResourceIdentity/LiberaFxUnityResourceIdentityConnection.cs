@@ -3,6 +3,10 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -26,7 +30,7 @@ namespace LiberaFx.Unity
         private string accessToken = "";
         private string certificateFingerprint = "";
         private string status = "Disconnected";
-        private ClientWebSocket socket;
+        private WebSocket socket;
         private CancellationTokenSource cancellation;
         private readonly ConcurrentQueue<byte[]> requests = new ConcurrentQueue<byte[]>();
         private readonly ConcurrentQueue<byte[]> previewFrames = new ConcurrentQueue<byte[]>();
@@ -119,7 +123,7 @@ namespace LiberaFx.Unity
                 return;
             }
 
-            var candidate = new ClientWebSocket();
+            WebSocket candidate = null;
             var stop = new CancellationTokenSource();
             var expectedFingerprint = NormalizeHex(certificateFingerprint);
             connecting = true;
@@ -127,12 +131,9 @@ namespace LiberaFx.Unity
             Repaint();
             try
             {
-                candidate.Options.SetRequestHeader("X-LiberaFx-Preview-Token", accessToken);
-                candidate.Options.RemoteCertificateValidationCallback = (sender, certificate, chain, errors) =>
-                    certificate != null && FingerprintMatches(certificate, expectedFingerprint);
                 var connectionUri = showLivePreview
                     ? new UriBuilder(uri) { Query = "protocol=3&unityPackagePreview=1" }.Uri : uri;
-                await candidate.ConnectAsync(connectionUri, stop.Token);
+                candidate = await OpenPinnedWebSocketAsync(connectionUri, accessToken, expectedFingerprint, stop.Token);
                 var acceptedCapabilities = showLivePreview
                     ? "\"assets\",\"resourceIdentity\",\"unityPackagePreview\"" : "\"assets\",\"resourceIdentity\"";
                 var hello = Encoding.UTF8.GetBytes(
@@ -155,15 +156,86 @@ namespace LiberaFx.Unity
                 _ = ReceiveLoopAsync(candidate, stop.Token);
                 Repaint();
             }
-            catch (Exception)
+            catch (Exception error)
             {
                 stop.Cancel();
                 stop.Dispose();
-                candidate.Dispose();
+                candidate?.Dispose();
                 connecting = false;
-                status = "Connection failed. Verify the WSS endpoint, preview-only token, and certificate fingerprint.";
+                status = "Connection failed (" + error.GetBaseException().Message +
+                    "). Verify the WSS endpoint, preview-only token, and certificate fingerprint.";
                 Repaint();
             }
+        }
+
+        // Unity's ClientWebSocket ignores RemoteCertificateValidationCallback: UnityTLS refuses the preview host's
+        // self-signed certificate before any callback runs ("UNITYTLS_X509VERIFY_FLAG_NOT_TRUSTED"), so the pinned
+        // fingerprint was never checked and every connection failed. SslStream does call its callback, so the client
+        // opens TLS itself, pins the certificate there, sends the WebSocket upgrade (with the preview token header)
+        // and runs the WebSocket over that stream.
+        private static async Task<WebSocket> OpenPinnedWebSocketAsync(Uri uri, string token, string fingerprint,
+            CancellationToken stop)
+        {
+            var addresses = await Dns.GetHostAddressesAsync(uri.Host);
+            if (addresses.Length == 0) throw new InvalidOperationException("The preview host name did not resolve.");
+            var tcp = new Socket(addresses[0].AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            Stream stream = null;
+            try
+            {
+                await tcp.ConnectAsync(addresses[0], uri.Port);
+                var tls = new SslStream(new NetworkStream(tcp, true), false, (sender, certificate, chain, errors) =>
+                    certificate != null && FingerprintMatches(certificate, fingerprint));
+                stream = tls;
+                await tls.AuthenticateAsClientAsync(uri.Host);
+                var key = Convert.ToBase64String(Guid.NewGuid().ToByteArray());
+                var request = Encoding.ASCII.GetBytes(
+                    "GET " + uri.PathAndQuery + " HTTP/1.1\r\nHost: " + uri.Authority +
+                    "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + key +
+                    "\r\nX-LiberaFx-Preview-Token: " + token + "\r\n\r\n");
+                await tls.WriteAsync(request, 0, request.Length, stop);
+                await tls.FlushAsync(stop);
+                var lines = (await ReadUpgradeResponseAsync(tls, stop)).Split(new[] { "\r\n" }, StringSplitOptions.None);
+                string expectedAccept;
+                using (var sha = SHA1.Create())
+                    expectedAccept = Convert.ToBase64String(sha.ComputeHash(
+                        Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+                var accepted = false;
+                foreach (var line in lines)
+                {
+                    var colon = line.IndexOf(':');
+                    if (colon > 0 && string.Equals(line.Substring(0, colon).Trim(), "Sec-WebSocket-Accept",
+                            StringComparison.OrdinalIgnoreCase))
+                        accepted = line.Substring(colon + 1).Trim() == expectedAccept;
+                }
+                if (!lines[0].StartsWith("HTTP/1.1 101", StringComparison.Ordinal) || !accepted)
+                    throw new InvalidOperationException("The preview host refused the WebSocket upgrade: " + lines[0]);
+                return WebSocket.CreateFromStream(tls, false, null, TimeSpan.FromSeconds(30));
+            }
+            catch
+            {
+                if (stream != null) stream.Dispose();
+                else tcp.Dispose();
+                throw;
+            }
+        }
+
+        // The upgrade response headers, up to the blank line; nothing after it is read, so the stream continues with
+        // the first WebSocket frame.
+        private static async Task<string> ReadUpgradeResponseAsync(Stream stream, CancellationToken stop)
+        {
+            var bytes = new System.Collections.Generic.List<byte>(256);
+            var one = new byte[1];
+            while (bytes.Count < 16 * 1024)
+            {
+                if (await stream.ReadAsync(one, 0, 1, stop) != 1)
+                    throw new InvalidOperationException("The preview host closed the connection during the upgrade.");
+                bytes.Add(one[0]);
+                var count = bytes.Count;
+                if (count >= 4 && bytes[count - 4] == '\r' && bytes[count - 3] == '\n' && bytes[count - 2] == '\r' &&
+                    bytes[count - 1] == '\n')
+                    return Encoding.ASCII.GetString(bytes.ToArray(), 0, count - 4);
+            }
+            throw new InvalidOperationException("The preview host's upgrade response is too long.");
         }
 
         internal Task ConnectAsync(string previewEndpoint, string previewToken, string fingerprint,
@@ -178,7 +250,7 @@ namespace LiberaFx.Unity
 
         internal bool IsConnected => socket?.State == WebSocketState.Open;
 
-        private async Task ReceiveLoopAsync(ClientWebSocket client, CancellationToken stop)
+        private async Task ReceiveLoopAsync(WebSocket client, CancellationToken stop)
         {
             var buffer = new byte[MaxPreviewFrame + 1];
             try
@@ -319,7 +391,7 @@ namespace LiberaFx.Unity
             }
         }
 
-        private async Task SendResponseAsync(ClientWebSocket client, string response, CancellationToken stop)
+        private async Task SendResponseAsync(WebSocket client, string response, CancellationToken stop)
         {
             var bytes = Encoding.UTF8.GetBytes(response);
             if (bytes.Length == 0 || bytes.Length > MaxPayload)

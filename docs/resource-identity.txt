@@ -157,4 +157,10 @@ LIBERAFX_DATA_ROOT, run CommentImageSmokeTests with --unity-mapped-package. The 
 needs the Unity integration and its native runtime, a D3D11 graphics device, and no existing
 LiberaFxBindings.asset. The test removes the generated fixture and keeps the local log and
 framebuffer captures in the output directory. This exercises the WSS bridge and runtime,
-not the manual Resource Identity tab workflow.
+not the manual Resource Identity tab workflow. The Unity verification runner
+(run-unity-verifications.ps1) runs it in every Unity pass as the "driver" entry
+LiberaFxResourceIdentityVerification.RunMappedPackageWssBatch.
+
+The Unity editor client opens TLS itself with SslStream and runs the WebSocket over it:
+Unity's ClientWebSocket ignores its certificate callback, so UnityTLS refused the preview
+host's self-signed certificate before the pinned fingerprint could be checked.
