@@ -20,7 +20,7 @@ public static partial class ParticleSamples
             "DistortionShockwave", "DistortionTrailFade", "CpuRibbonFaceCamera", "CpuRibbonFaceTarget", "CpuRibbonAlongGround",
             "CpuEventFireworks", "CpuEventRainSplash",
             CameraRainVolume, CameraSnowFollow, CameraDustAhead, GpuCameraSnowFollow, GpuCameraDustAhead,
-            .. GlowTrailNames, .. ReferenceNames, .. CollideNames];
+            .. GlowTrailNames, .. ReferenceNames, .. CollideNames, CpuDriftHome, GpuDriftHome];
 
     public static GraphSnapshot Create(string name) => SampleOwnerWiring.Wire(CreateAuthored(name), name);
 
@@ -46,6 +46,7 @@ public static partial class ParticleSamples
         if (name == "FieldImplodeExplode") return FieldImplodeExplode();
         if (name == "FieldPlasmaBall") return FieldPlasmaBall();
         if (name == "FieldActorSwarm") return FieldActorSwarm();
+        if (name is CpuDriftHome or GpuDriftHome) return DriftHome(name);
         if (name == "FieldNoiseSphere") return FieldNoiseSphere();
         if (name == "FieldVortexPuff") return FieldVortexPuff();
         if (name == "FieldWebLines") return FieldWebLines();

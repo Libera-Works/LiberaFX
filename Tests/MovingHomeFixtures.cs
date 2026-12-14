@@ -63,6 +63,13 @@ internal static class MovingHomeFixtures
         Require(spawn.Writes.Any(write => write.Attribute == GpuGoalLowering.HomeAttribute), "GPU Spawn still records Home.");
         Require(update.Writes.Any(write => write.Attribute == GpuGoalLowering.HomeAttribute), "The GPU Update writes Home.");
         Require(GpuCompiler.Compile(GpuProgram(pushed: true)).CustomFloatStride == 3, "Home is three custom floats.");
+        // The samples: Update writes Home (moved by the drift only), and both compile.
+        foreach (var name in new[] { LiberaFx.Services.Samples.ParticleSamples.CpuDriftHome, LiberaFx.Services.Samples.ParticleSamples.GpuDriftHome })
+        {
+            var sample = LiberaFx.Services.Samples.ParticleSamples.Create(name);
+            GraphValidator.ValidateDocument(sample);
+            Require(SpawnableGroupPackage.Compile(sample).CpuPrograms.Length > 0, $"{name} compiles.");
+        }
         Console.WriteLine("PASS Moving Home fixture (Update writes Home on CPU and GPU; Spawn records it)");
     }
 
