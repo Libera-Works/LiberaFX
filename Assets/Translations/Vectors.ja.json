@@ -32,5 +32,9 @@
   "Vectors.Node.MaskVector3": "Vector3 マスク",
   "Vectors.Node.MaskVector4": "Vector4 マスク",
   "Vectors.Node.ColorToVector4": "Color から Vector4",
-  "Vectors.Node.Vector4ToColor": "Vector4 から Color"
+  "Vectors.Node.Vector4ToColor": "Vector4 から Color",
+  "Vectors.Node.ComposeVector2": "Vector2 を合成",
+  "Vectors.Help.ComposeVector2": "2 つの数値（X、Y）から Vector2 を作ります。つないでいない入力は、インスペクターの値を使います。",
+  "Vectors.Node.ComposeVector3": "Vector3 を合成",
+  "Vectors.Help.ComposeVector3": "3 つの数値（X、Y、Z）から Vector3 を作ります。別々の値からスケールやオフセットを作るときに使います。つないでいない入力は、インスペクターの値を使います。逆は Vector3 分解です。"
 }

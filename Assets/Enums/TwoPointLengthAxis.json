@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b0af61d2-29f6-4cc9-a71e-000000000205",
+  "namespace": "LiberaFx",
+  "name": "TwoPointLengthAxis",
+  "values": [
+    { "value": 0, "name": "X", "displayNameKey": "Matrix.TwoPoint.Axis.X" },
+    { "value": 1, "name": "Y", "displayNameKey": "Matrix.TwoPoint.Axis.Y" },
+    { "value": 2, "name": "Z", "displayNameKey": "Matrix.TwoPoint.Axis.Z" }
+  ]
+}

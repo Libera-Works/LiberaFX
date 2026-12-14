@@ -52,13 +52,15 @@ auto enqueue(void*, liberafx::Job job, void* context) noexcept -> bool
 }
 }
 
-// Executes fixtures exported by SolarSystemSampleTests through the production VM.
+// Executes fixtures exported by SolarSystemSampleTests (and #206 TwoPointTransformTests) through the production VM.
+// Usage: <program.lfxp> <checks> [tolerance]; values are binary32 in the VM, so a computed result takes a tolerance.
 int main(int argc, char** argv)
 {
-    if (argc != 3)
+    if (argc != 3 && argc != 4)
     {
         return 2;
     }
+    auto tolerance = argc == 4 ? std::stod(argv[3]) : 1e-8;
     auto file = std::ifstream(argv[1], std::ios::binary);
     auto packageBytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(file), {});
     auto checks = std::ifstream(argv[2]);
@@ -128,7 +130,7 @@ int main(int argc, char** argv)
             {
                 auto expected = double{};
                 if (!(checks >> expected) || !std::isfinite(values[lane]) ||
-                    std::abs(values[lane] - expected) > 1e-8)
+                    std::abs(values[lane] - expected) > tolerance)
                 {
                     std::cerr << "Matrix mismatch at time " << time << ", node " << nodeIdText
                         << ", lane " << lane << ": " << values[lane] << " != " << expected << '\n';

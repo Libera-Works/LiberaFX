@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "typeId": "2c5e5bb8-117b-4a01-9a01-00000000002b",
+  "namespace": "LiberaFx",
+  "kind": "ComposeVector3",
+  "name": "Compose Vector3",
+  "displayNameKey": "Vectors.Node.ComposeVector3",
+  "descriptionKey": "Vectors.Help.ComposeVector3",
+  "groupNameKey": "Vectors.Group",
+  "group": "Vectors",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "inputPorts": [
+    { "id": "x", "name": "X", "portType": "Float", "category": "Parameter" },
+    { "id": "y", "name": "Y", "portType": "Float", "category": "Parameter" },
+    { "id": "z", "name": "Z", "portType": "Float", "category": "Parameter" }
+  ],
+  "outputPorts": [
+    { "id": "value", "name": "Value", "portType": "FloatX3", "category": "Parameter" }
+  ],
+  "parameters": [
+    { "id": "x", "name": "X", "type": "float", "defaultValue": 0.0 },
+    { "id": "y", "name": "Y", "type": "float", "defaultValue": 0.0 },
+    { "id": "z", "name": "Z", "type": "float", "defaultValue": 0.0 }
+  ]
+}

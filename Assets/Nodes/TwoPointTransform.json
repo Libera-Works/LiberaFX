@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "typeId": "b0af61d2-29f6-4cc9-a71e-000000000111",
+  "namespace": "LiberaFx", "kind": "TwoPointTransform", "name": "Transform Between Points",
+  "displayNameKey": "Matrix.Node.TwoPointTransform", "descriptionKey": "Matrix.NodeHelp.TwoPointTransform",
+  "group": "Matrices", "groupNameKey": "Matrix.Group",
+  "portType": "Matrix3x4", "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "inputPorts": [
+    { "id": "start", "name": "Start", "displayNameKey": "Matrix.TwoPoint.Start", "portType": "FloatX3" },
+    { "id": "end", "name": "End", "displayNameKey": "Matrix.TwoPoint.End", "portType": "FloatX3" },
+    { "id": "up", "name": "Up", "displayNameKey": "Matrix.TwoPoint.Up", "portType": "FloatX3" },
+    { "id": "width", "name": "Width", "displayNameKey": "Matrix.TwoPoint.Width", "portType": "Float" }
+  ],
+  "outputPorts": [
+    { "id": "value", "name": "Matrix", "portType": "Matrix3x4" },
+    { "id": "length", "name": "Length", "displayNameKey": "Matrix.TwoPoint.Length", "portType": "Float" },
+    { "id": "direction", "name": "Direction", "displayNameKey": "Matrix.TwoPoint.Direction", "portType": "FloatX3" }
+  ],
+  "parameters": [
+    { "id": "start", "name": "Start", "displayNameKey": "Matrix.TwoPoint.Start", "type": "vector3", "defaultValue": [0,0,0] },
+    { "id": "end", "name": "End", "displayNameKey": "Matrix.TwoPoint.End", "type": "vector3", "defaultValue": [0,0,1] },
+    { "id": "up", "name": "Up", "displayNameKey": "Matrix.TwoPoint.Up", "type": "vector3", "defaultValue": [0,1,0] },
+    { "id": "width", "name": "Width", "displayNameKey": "Matrix.TwoPoint.Width", "type": "float", "defaultValue": 1.0 },
+    { "id": "lengthAxis", "name": "Length axis", "displayNameKey": "Matrix.TwoPoint.LengthAxis", "type": "enum:b0af61d2-29f6-4cc9-a71e-000000000205", "defaultValue": 1 },
+    { "id": "pivot", "name": "Pivot", "displayNameKey": "Matrix.TwoPoint.Pivot", "type": "enum:b0af61d2-29f6-4cc9-a71e-000000000206", "defaultValue": 0 }
+  ]
+}

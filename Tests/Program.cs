@@ -1385,6 +1385,12 @@ internal static class Program
             Console.WriteLine("Saved dedicated Matrix sample with its project history.");
             return;
         }
+        if (args.Length is 1 or 2 && args[0] == "--two-point-transform")
+        {
+            TwoPointTransformTests.Run(args.Length == 2 ? args[1] : null);
+            Console.WriteLine("Compose Vector2/3 and Transform Between Points definition, authoring, lowering, Render Graph and fixture checks passed.");
+            return;
+        }
         if (args.Length is 1 or 2 && args[0] == "--matrix-nodes")
         {
             MatrixNodeTests.Run(args.Length == 2 ? args[1] : null);

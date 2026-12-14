@@ -32,5 +32,9 @@
   "Vectors.Node.MaskVector3": "Mask Vector3",
   "Vectors.Node.MaskVector4": "Mask Vector4",
   "Vectors.Node.ColorToVector4": "Color to Vector4",
-  "Vectors.Node.Vector4ToColor": "Vector4 to Color"
+  "Vectors.Node.Vector4ToColor": "Vector4 to Color",
+  "Vectors.Node.ComposeVector2": "Compose Vector2",
+  "Vectors.Help.ComposeVector2": "Makes a Vector2 from two numbers (X, Y). An unconnected input uses its value in the inspector.",
+  "Vectors.Node.ComposeVector3": "Compose Vector3",
+  "Vectors.Help.ComposeVector3": "Makes a Vector3 from three numbers (X, Y, Z), for example a scale or an offset built from separate values. An unconnected input uses its value in the inspector. Break Vector3 does the opposite."
 }
