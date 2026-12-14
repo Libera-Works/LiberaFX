@@ -69,6 +69,11 @@ graph or assuming hidden behavior.
     external points) with Position, Normal, Tangent, UV and Color, shown as a
     card flow; Point Attributes computes Color and your own named columns
     per point.
+  - Engine mesh points are in the mesh's own space (from its pivot), converted to
+    metres Y up; the level actor's transform is not applied (attach the effect or
+    wire Owner Matrix). Point Set Weight `low` / `high` on Position `y` are heights
+    in metres from the pivot, not fractions; pick a tip with PointSetSample
+    `domain` "vertex".
   - A Derived Field with `source` 2 (Curve) reads a curve Point Set
     (`pointSet`): pull (`strength`), `flow` along the line, `swirl` around it.
   - A Particle Field (`WorldFieldGather`, World or Local Field graph) gathers one
