@@ -20,8 +20,27 @@ internal static class NodeAvailabilityTests
         "Comment", "GraphGroup", "Reroute", "NamedRerouteDeclaration", "NamedRerouteUsage"
     };
 
+    // Every shipped node file loads: a duplicate type UUID or qualified name is dropped with only a load warning, which
+    // once hid Engine Texture behind Collide Scene Depth (same UUID).
+    private static void VerifyShippedDefinitionsLoad()
+    {
+        if (GraphNodeDefinition.LoadWarnings.Count > 0)
+            throw new InvalidOperationException("Node definitions failed to load: " + string.Join("; ", GraphNodeDefinition.LoadWarnings));
+        var directory = Path.Combine(AppContext.BaseDirectory, "Assets", "Nodes");
+        var loaded = GraphNodeDefinition.All.Select(item => item.TypeName).ToHashSet(StringComparer.Ordinal);
+        foreach (var path in Directory.EnumerateFiles(directory, "*.json"))
+        {
+            if (Path.GetFileName(path).Equals("nodes.json", StringComparison.OrdinalIgnoreCase)) continue;
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            if (!document.RootElement.TryGetProperty("kind", out var kind)) continue;
+            if (!loaded.Contains(kind.GetString()!))
+                throw new InvalidOperationException($"{Path.GetFileName(path)} did not load as a node definition.");
+        }
+    }
+
     public static void Run()
     {
+        VerifyShippedDefinitionsLoad();
         VerifyFormat();
         VerifyDefinitionsAgreeWithTypes();
         var world = World.Create();

@@ -202,7 +202,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("1774de17-a97b-4e31-b200-00000000001b")] = "GroupOutputBool",
         [Guid.Parse("bc2bc610-42ce-4b6a-9fd2-000000000007")] = "BoolToFloat",
         [Guid.Parse("fb8c8a83-0c9d-4870-98a1-08c0ee800006")] = "SpawnInputBool",
-        [Guid.Parse("eb710a39-f520-4c02-9140-ec1100000009")] = "SpawnOutputBool",
+        [Guid.Parse("eb710a39-f520-4c02-9140-ec110000000a")] = "SpawnOutputBool",
         [Guid.Parse("f43ba0db-ea8c-4c27-93ec-2da000000001")] = "InputProperty",
         [Guid.Parse("65a9b50f-23dd-47bc-b845-1d89bf630001")] = "InstanceInputProperty",
         [Guid.Parse("65a9b50f-23dd-47bc-b845-1d89bf630002")] = "InstanceOutputProperty",
