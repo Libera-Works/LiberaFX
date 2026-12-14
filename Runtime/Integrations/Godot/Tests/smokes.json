@@ -4,7 +4,8 @@
     "files[].from is relative to the fixtures root written by .agents/skills/liberafx-local-test-suites/scripts/regen-fixtures.sh; repoFiles[].from is repo-relative; every to is relative to res://.",
     "Extensions: directory=true on a file entry copies the folder's contents into to ('.' = res:// root). extension=false stages the smoke in a project without the GDExtension. testHooks=true means the smoke calls _test_* methods, so the extension must be built with LIBERAFX_GODOT_TEST_HOOKS.",
     "Every entry also needs the extension staged at res://liberafx.gdextension (with its bin folder) unless its $comment says otherwise; the addon sources live in Runtime/Integrations/Godot.",
-    "Placeholders: {fixtures}, {artifacts} (an existing per-entry output folder), {repo}, {project}."
+    "Placeholders: {fixtures}, {artifacts} (an existing per-entry output folder), {repo}, {project}, {godot} (the Godot executable), {dll} (the staged GDExtension).",
+    "driver: the smoke is started by the editor test binary (CommentImageSmokeTests.exe <driver...>), which plays the editor's side and launches Godot itself; renderers, window and args do not apply."
   ],
   "schemaVersion": 1,
   "smokes": {
@@ -18,7 +19,8 @@
       "env": {},
       "args": [],
       "timeoutSeconds": 180,
-      "skip": "Driven by the editor test runner (CommentImageSmokeTests --godot-breakpoint <godot> <project>): it writes res://breakpoint.lfxp, sets LIBERAFX_GODOT_TEST_DEBUG_INVITATION and resumes the paused smoke over the live execution-debug service."
+      "driver": ["--godot-breakpoint", "{godot}", "{project}"],
+      "$comment": "Driven by the editor test binary: it writes res://breakpoint.lfxp, starts Godot headless with LIBERAFX_GODOT_TEST_DEBUG_INVITATION and resumes the paused smoke over the live execution-debug service."
     },
     "cpu_render_submission_smoke": {
       "files": [
@@ -639,7 +641,8 @@
       "env": {},
       "args": [],
       "timeoutSeconds": 180,
-      "skip": "Needs a live editor PreviewHost: four command-line values and LIBERAFX_GODOT_TEST_INVITATION come from the running WSS endpoint."
+      "driver": ["--godot-package-preview", "{godot}", "{dll}"],
+      "$comment": "Driven by the editor test binary: it starts a PreviewHost, stages its own project with this GDExtension and the addon scripts, starts Godot headless with the WSS invitation and presses the editor's Send button."
     },
     "gpu_canonical": {
       "extension": false,

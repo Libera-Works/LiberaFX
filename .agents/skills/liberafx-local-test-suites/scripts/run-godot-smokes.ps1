@@ -2,8 +2,11 @@
 # Stage a fresh Godot project with the GDExtension and run the Godot smokes listed in
 # Runtime/Integrations/Godot/Tests/smokes.json, each with its own fixtures, renderers and environment.
 # Usage: run-godot-smokes.ps1 -GodotExe <console exe> -BuildDir <godot build dir> -Fixtures <regen-fixtures.sh output>
-#        -Output <work folder> [-Smokes a,b | all] [-Renderers mobile,forward_plus]
+#        -Output <work folder> [-Smokes a,b | all] [-Renderers mobile,forward_plus] [-TestBin <folder>]
 # Smokes marked testHooks need the GDExtension built with LIBERAFX_GODOT_TEST_HOOKS.
+# Smokes with a "driver" are started by the editor test binary (CommentImageSmokeTests.exe <driver args>), which
+# plays the editor's side (execution debugger, PreviewHost) and launches Godot itself. -TestBin names the folder with
+# that binary; when it is missing there, it is built there (default <work>/testbin) before the engine lock is taken.
 # Exit code 0 when every run passed. Use the console Godot executable: its stdout is the log
 # (--log-file is unreliable). Smokes marked "window" open a real window; do not use the machine meanwhile.
 param(
@@ -13,11 +16,10 @@ param(
     [Parameter(Mandatory)][string] $Output,
     [string[]] $Smokes = @('all'),
     [string[]] $Renderers = @(),
+    [string] $TestBin = '',
     [string] $Repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../..')).Path
 )
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
-Enter-EngineLock -Purpose 'Godot smoke run'  # one heavy engine job at a time; freed when this process ends
 $manifest = Get-Content -LiteralPath (Join-Path $Repo 'Runtime/Integrations/Godot/Tests/smokes.json') -Raw | ConvertFrom-Json
 $all = @($manifest.smokes.PSObject.Properties.Name)
 # pwsh -File passes "a,b" as one string, so split on commas too.
@@ -28,6 +30,18 @@ if ($unknown.Count) { throw "Not in smokes.json: $($unknown -join ', ')" }
 $rendererFilter = @($Renderers | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 $Output = [IO.Path]::GetFullPath($Output)
+# The editor test binary for driver smokes, built before the engine lock (a .NET build is no engine job).
+$testExe = ''
+if (@($wanted | Where-Object { $manifest.smokes.$_.driver }).Count) {
+    $TestBin = [IO.Path]::GetFullPath($(if ($TestBin) { $TestBin } else { Join-Path $Output 'testbin' }))
+    $testExe = Join-Path $TestBin 'CommentImageSmokeTests.exe'
+    if (-not (Test-Path -LiteralPath $testExe)) {
+        & dotnet build (Join-Path $Repo 'Tests/CommentImageSmokeTests.csproj') -c Release -o $TestBin | Out-Host
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $testExe)) { throw "Building the editor test binary into $TestBin failed." }
+    }
+}
+Import-Module (Join-Path $PSScriptRoot '../../../../Tools/EngineLock.psm1')
+Enter-EngineLock -Purpose 'Godot smoke run'  # one heavy engine job at a time; freed when this process ends
 $Fixtures = [IO.Path]::GetFullPath($Fixtures)
 $project = Join-Path $Output 'project'
 $artifacts = Join-Path $Output 'artifacts'
@@ -64,8 +78,8 @@ if (Test-Path -LiteralPath $plainProject) { Remove-Item -LiteralPath $plainProje
 Copy-Item -LiteralPath (Join-Path $godot 'Tests/project.godot') -Destination $plainProject
 Get-ChildItem -LiteralPath (Join-Path $godot 'Tests') -Filter '*.gd' -File | Copy-Item -Destination $plainProject
 
-function Invoke-Godot([string[]] $Arguments, [string] $Log, [int] $Seconds) {
-    $process = Start-Process -FilePath $GodotExe -ArgumentList $Arguments -PassThru -NoNewWindow `
+function Invoke-Godot([string[]] $Arguments, [string] $Log, [int] $Seconds, [string] $FilePath = $GodotExe) {
+    $process = Start-Process -FilePath $FilePath -ArgumentList $Arguments -PassThru -NoNewWindow `
         -RedirectStandardOutput $Log -RedirectStandardError "$Log.err"
     # Godot keeps running after a GDScript error, so a script error ends the run at once.
     $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
@@ -86,7 +100,8 @@ function Invoke-Godot([string[]] $Arguments, [string] $Log, [int] $Seconds) {
 [void](Invoke-Godot @('--headless', '--path', $project, '--import') (Join-Path $logs 'import.log') 300)
 
 function Expand-Value([string] $Text) {
-    $Text.Replace('{fixtures}', $Fixtures).Replace('{artifacts}', $script:smokeArtifacts).Replace('{repo}', $Repo).Replace('{project}', $script:root)
+    $Text.Replace('{fixtures}', $Fixtures).Replace('{artifacts}', $script:smokeArtifacts).Replace('{repo}', $Repo).Replace('{project}', $script:root).
+        Replace('{godot}', $GodotExe).Replace('{dll}', (Join-Path $project 'bin/liberafx_godot.dll'))
 }
 
 $results = [Collections.Generic.List[object]]::new()
@@ -116,6 +131,33 @@ foreach ($smoke in $wanted) {
     }
     if ($missing.Count) {
         $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = '-'; Result = 'FAIL'; Seconds = 0; Detail = "fixture missing: $($missing -join ', ')" })
+        continue
+    }
+    if ($entry.driver) {
+        # The editor test binary plays the editor's side and starts Godot (headless) itself, with an isolated data root
+        # and temp folder under the work folder.
+        $data = Join-Path $Output "data/$smoke"
+        $temp = Join-Path $Output "tmp/$smoke"
+        foreach ($folder in @($data, $temp)) {
+            if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
+            [IO.Directory]::CreateDirectory($folder) | Out-Null
+        }
+        $saved = @{}
+        $driverEnv = @{ LIBERAFX_DATA_ROOT = $data; LIBERAFX_PREVIEW_LOOPBACK_ONLY = '1'; TEMP = $temp; TMP = $temp }
+        foreach ($name in $driverEnv.Keys) {
+            $saved[$name] = [Environment]::GetEnvironmentVariable($name)
+            [Environment]::SetEnvironmentVariable($name, $driverEnv[$name])
+        }
+        $log = Join-Path $logs "$smoke.driver.log"
+        $timeout = if ($entry.timeoutSeconds) { [int]$entry.timeoutSeconds } else { 180 }
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        try { $exit = Invoke-Godot @($entry.driver | ForEach-Object { '"' + (Expand-Value $_) + '"' }) $log $timeout $testExe }
+        finally { foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) } }
+        $passed = $exit -is [int] -and $exit -eq 0
+        $detail = if ($passed) { '' } elseif ($exit -eq 'timeout') { "timeout after ${timeout}s; $log" } else { "exit $exit; $log" }
+        $results.Add([pscustomobject]@{ Smoke = $smoke; Renderer = 'driver'; Result = if ($passed) { 'PASS' } else { 'FAIL' }; Seconds = [Math]::Round($watch.Elapsed.TotalSeconds); Detail = $detail })
+        Write-Host ("{0,-4} {1} (driver) {2}s {3}" -f $results[-1].Result, $smoke, $results[-1].Seconds, $detail)
+        if (-not $passed -and (Test-Path -LiteralPath $log)) { Get-Content -LiteralPath $log -Tail 12 | ForEach-Object { Write-Host "     $_" -ForegroundColor DarkGray } }
         continue
     }
     $methods = @($entry.renderers | Where-Object { $_ })
