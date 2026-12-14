@@ -22,6 +22,18 @@ one-second step. Fluids split a long frame into equal substeps up to their
 substep limit and drop the rest; warmup runs in 1/60 s chunks. An effect with a
 [fixed step](#fixed-step) instead runs whole steps of its own length.
 
+### When the first particles appear {#start-step}
+
+Play runs a **start step** at time 0 with a frame delta of 0. Everything the
+effect does at time 0 happens there: a burst at time 0 is born, on CPU and GPU
+particles alike, and no time passes, so the particles stand where they were
+spawned. Each engine frame after Play then advances by its own delta. Unreal,
+Unity and Godot all do this, so the first particles appear in the Play frame
+in every engine, at the same place, and move by the same amount each frame
+after it. In Unreal and Unity an effect that reads skinned-mesh sources runs its
+start step in the first frame instead, once the source has published its first
+pose.
+
 ## What is promised
 
 ![Time and determinism: identical steps produce bit-identical CPU results, seeks replay from t=0, timeline loops do not rewind effect time](images/diagrams/time-determinism-steps.png)

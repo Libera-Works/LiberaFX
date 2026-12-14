@@ -21,7 +21,7 @@ auto readValue(const Emitter& emitter, SpawnableHost& host, const NodeId& node, 
 
 } // namespace
 
-auto readFrameInputs(Emitter& emitter, SpawnableHost& host, String& error) -> Result
+void readBurstInputs(Emitter& emitter, SpawnableHost& host)
 {
     if (emitter.hasBurstTrigger && emitter.emissionOpen) {
         auto countVals = std::array<double, 4>{};
@@ -41,6 +41,11 @@ auto readFrameInputs(Emitter& emitter, SpawnableHost& host, String& error) -> Re
             }
         }
     }
+}
+
+auto readFrameInputs(Emitter& emitter, SpawnableHost& host, String& error) -> Result
+{
+    readBurstInputs(emitter, host);
     if (emitter.hasEmitterMatrix) {
         for (auto row = 0u; row < 4; ++row) {
             auto values = std::array<double, 4>{};

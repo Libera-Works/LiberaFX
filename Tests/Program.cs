@@ -619,6 +619,16 @@ internal static class Program
             LiberaFx.Tests.MovingHomeFixtures.Run();
             return;
         }
+        if (args is ["--spawn-timing-fixtures", var spawnTimingDirectory])
+        {
+            LiberaFx.Tests.SpawnTimingFixtures.Write(spawnTimingDirectory);
+            return;
+        }
+        if (args is ["--spawn-timing"])
+        {
+            LiberaFx.Tests.SpawnTimingFixtures.Run();
+            return;
+        }
         if (args is ["--emitter-delta"])
         {
             LiberaFx.Tests.EmitterDeltaFixtures.Run();

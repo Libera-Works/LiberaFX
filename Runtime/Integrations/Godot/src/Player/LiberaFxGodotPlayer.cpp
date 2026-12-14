@@ -179,6 +179,10 @@ int LiberaEffectPlayer::play_package(const PackedByteArray& packageBytes, double
         completedCpuEventHost_.reset();
         playback_ = std::move(candidate);
         set_process(true);
+        // #224 (docs/design/time-determinism.md, "Start step"): Play runs Core's start step, a zero-delta advance at
+        // effect time 0, as Unreal and Unity do. The t = 0 burst is born now (CPU and GPU) and no time passes; the
+        // first frame then advances by its delta.
+        return advance(0.0);
     }
     return code(result);
 }

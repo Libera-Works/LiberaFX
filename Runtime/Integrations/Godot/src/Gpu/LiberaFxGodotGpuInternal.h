@@ -456,6 +456,8 @@ void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId);
 
 // Per-frame Effect Graph inputs of one emitter (LiberaFxGodotGpuFrameInputs.cpp, main thread): burst triggers,
 // the Emitter Matrix and the Owner Discontinuity rows (#128).
+// #224: only the burst trigger counters (also read first by readFrameInputs).
+void readBurstInputs(Emitter& emitter, SpawnableHost& host);
 auto readFrameInputs(Emitter& emitter, SpawnableHost& host, godot::String& error) -> Result;
 // The gpu-particle FieldMappings buffer (binding 7): four float4 rows per texture slot (4 slots), then at
 // kLbDiscontinuityRow the six #128 Owner Discontinuity rows (LiberaGpuDiscontinuityRow() in GpuParticle.lsl).

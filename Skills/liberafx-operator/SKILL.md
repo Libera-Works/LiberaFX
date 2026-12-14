@@ -819,6 +819,11 @@ and refreshes the graph context before the next shared message.
   every instance uses the Fixed Seed, for demos and comparisons. A Random node's
   **Node Seed** (0-65535, `nodeSeed`) gives that node its own sequence; there is
   no per-node "ignore instance seed". See gpu-particles.md#random.
+- Play runs a **start step** (time 0, delta 0) in every engine: a burst at time
+  0 is born at Play on CPU and GPU and has not moved yet; frame N after Play
+  shows N frame deltas of motion (Unreal, Unity and Godot alike, #224). When a
+  user sees a burst "one frame late" or "already moved" in one engine, that is
+  a bug. See time-and-determinism.md#start-step.
 - CPU and GPU particles draw through **renderer cards** in their Flow (sprite,
   model, metaball, ribbon, decal on CPU and GPU; the available cards come from the node definitions). Use
   **Direct Draw** to draw without particles (sprite, model, metaball, ribbon or decal card). A

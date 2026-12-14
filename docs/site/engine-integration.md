@@ -203,8 +203,9 @@ leave **Autoplay** on; its **Mesh Bindings**, **Texture Bindings** and
 **Material Bindings** map other keys to Godot resources. For script control,
 add a `LiberaEffectPlayer` instead and call
 `play_package(FileAccess.get_file_as_bytes("res://effect.lfxp"))` after the
-player enters the scene tree. A result of `0` means the package loaded; wait
-for the first process tick before firing a game input signal. Observe authored
+player enters the scene tree. A result of `0` means the package loaded and ran
+its [start step](time-and-determinism.md#start-step), so a burst at time 0 is
+already born, as in Unreal and Unity; wait for the first process tick before firing a game input signal. Observe authored
 outputs via `game_io_event`. Include `.lfxp` files in the export preset's
 non-resource filter if you load them with `FileAccess`.
 

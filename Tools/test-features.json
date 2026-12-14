@@ -1421,6 +1421,36 @@
       }
     },
     {
+      "id": "spawn-timing",
+      "title": "Spawn timing (start step)",
+      "group": "particles",
+      "summary": "Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in every engine, and each frame then advances by its delta.",
+      "paths": [
+        "Tests/SpawnTimingFixtures.cs",
+        "Runtime/tests/SpawnTimingTests.cpp",
+        "Runtime/Integrations/Godot/src/Player/LiberaFxGodotPlayer.cpp",
+        "Runtime/Integrations/Godot/src/Gpu/LiberaFxGodotGpuFrameInputs.cpp",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSpawnTimingTests.cpp",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaSpawnTimingVerification.cs",
+        "Runtime/Integrations/Godot/Tests/spawn_timing_smoke.gd"
+      ],
+      "dependsOn": ["cpu-particles", "gpu-particles"],
+      "tests": {
+        "dotnet": ["--spawn-timing"],
+        "ctest": ["liberafx_spawn_timing_tests"],
+        "unreal": ["Libera.Runtime.SpawnTiming"],
+        "godot": ["spawn_timing_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaSpawnTimingVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--spawn-timing"],
+        "ctest": ["liberafx_spawn_timing_tests"],
+        "unreal": ["Libera.Runtime.SpawnTiming"],
+        "godot": ["spawn_timing_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaSpawnTimingVerification.Run"]
+      }
+    },
+    {
       "id": "shared-point-sets",
       "title": "Shared Point Sets",
       "group": "geometry",

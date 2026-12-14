@@ -370,6 +370,28 @@
       "timeoutSeconds": 180,
       "testHooks": true
     },
+    "spawn_timing_smoke": {
+      "files": [
+        {
+          "from": "spawn-timing/spawn-timing.lfxp",
+          "to": "spawn-timing.lfxp"
+        },
+        {
+          "from": "spawn-timing/spawn-timing.txt",
+          "to": "spawn-timing.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus",
+        "mobile"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true
+    },
     "moving_home_smoke": {
       "files": [
         {

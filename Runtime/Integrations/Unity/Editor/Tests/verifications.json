@@ -115,6 +115,13 @@
       },
       "timeoutSeconds": 600
     },
+    "LiberaFx.Unity.Editor.LiberaSpawnTimingVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_SPAWN_TIMING_FIXTURES": "{fixtures}/spawn-timing"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
     "LiberaFx.Unity.Editor.LiberaMovingHomeVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_MOVING_HOME_FIXTURES": "{fixtures}/moving-home"

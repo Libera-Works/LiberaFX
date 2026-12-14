@@ -26,6 +26,7 @@ Status: decided 2026-12-10 (pillar batch). Public page: `docs/site/time-and-dete
 5. Time is monotonic inside one play (`--time-contract`).
 6. An effect with a fixed step gives the same CPU results at any frame rate for the same total time, when no time is
    dropped (`--fixed-step`, #147).
+7. Play runs the start step, so the t = 0 burst is born at Play in every engine on CPU and GPU (#224, below).
 
 ## Not promised
 
@@ -68,6 +69,33 @@ Built 2026-12-14.
 - **Not yet.** Render interpolation; GPU particles and fluids in fixed steps; an editor preview at another frame
   rate (the preview runs in the engines, so it needs a preview-protocol frame-rate field); engine-side checks of
   bit-identical results at different frame rates.
+
+## Start step (#224)
+
+Decided 2026-12-15. **Rule: Play runs Core's start step, `advance(0, 0)`; the first engine frame advances by its
+delta.** The t = 0 burst is born in the start step on CPU and GPU, and no time passes, so the burst stands at its
+spawn place in the Play frame and frame N shows N engine deltas of motion.
+
+- **Why this rule.** It is what Core already means by starting: `InstanceSession::start()` is `advance(0, 0)`, the
+  fixed-step clock starts with a zero delta, and the editor preview and past assets run `advance(0, 0)` then 1/60 s
+  frames (past-assets.md). The other candidate, "the first Advance after Play spawns", would make the burst's first
+  visible position already moved by one frame and would make the first frame's delta differ between engines that
+  have one (Godot's first `_process`) and those that do not.
+- **Engines.** Unreal (`ULiberaSpawnableComponent::Play`) and Unity (`LiberaFxSpawnableComponent.Play`) already ran
+  the start step, and their GPU paths spawn a pending burst on a zero-delta dispatch (Unreal
+  `LiberaGpuFrameBoundary::NeedsSimulation`, Unity `LiberaFxRenderScope.Initialize`). Godot did not:
+  `LiberaEffectPlayer::play_package` only armed playback and the GPU renderer skipped every zero-delta frame, so the
+  burst appeared one `_process` later and had already moved. Now `play_package` ends with `advance(0)` and
+  `PackageGpuRenderer::advance` reads the burst triggers on a zero-delta frame (`readBurstInputs`) and dispatches
+  when one is pending. A second zero-delta advance at the same time births nothing (trigger counters).
+- **Skinned sources.** When a Skeletal Mesh Point Set source exists, Unreal and Unity run the start step in the
+  first frame after the source published its pose, and that frame does not advance further. Godot reads the
+  skinned pose from the scene inside every advance (`updateCurrentCamera` → `publishPointSetPoses`), the start step
+  included, so it needs no deferral.
+- **Tests.** `liberafx_spawn_timing_tests` (CPU reference: 8 particles at x = 0 after the start step and after a
+  second zero-delta advance, x = n/60 after n frames), `--spawn-timing` (.NET fixture), and in the engines
+  Unreal `Libera.Runtime.SpawnTiming`, Unity `LiberaSpawnTimingVerification`, Godot `spawn_timing_smoke`: CPU and
+  GPU counts and positions right after Play and after each of the first three 1/60 s frames.
 
 ## Later
 

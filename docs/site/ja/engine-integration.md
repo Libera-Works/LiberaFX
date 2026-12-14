@@ -194,7 +194,8 @@ Unreal の単位と軸に変換します（[単位](engine-differences.md#units)
 リソースに対応付けます。スクリプトで制御する場合は `LiberaEffectPlayer` を追加し、
 プレイヤーがシーンツリーに入った後に
 `play_package(FileAccess.get_file_as_bytes("res://effect.lfxp"))` を呼びます。
-戻り値 `0` は読み込み成功です。最初の処理フレームを待ってから入力 Signal を送り、
+戻り値 `0` は読み込みと [開始ステップ](time-and-determinism.md#start-step) の成功で、
+時刻 0 のバーストは Unreal や Unity と同じくもう生まれています。最初の処理フレームを待ってから入力 Signal を送り、
 `game_io_event` で出力を確認します。`FileAccess` で読む場合は、エクスポートプリセットの
 非リソースフィルターに `.lfxp` を含めます。
 

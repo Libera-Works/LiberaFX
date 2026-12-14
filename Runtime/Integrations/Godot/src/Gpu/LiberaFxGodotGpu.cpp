@@ -1024,9 +1024,20 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     };
     if (delta == 0)
     {
-        // No simulation, but the instances still follow the current state and Draw Matrix: quads are
-        // written by kernels, not read from the particle state by the material as billboards were.
-        return impl_->runOnRenderThread([&]() -> Result { return present(*impl_->device); }, error);
+        // #224: a zero-delta step simulates nothing, but a burst triggered at this time (the start step's t = 0
+        // burst) is born now, as on Unreal and Unity: readBurstInputs only reads the trigger counters, and the full
+        // inputs below read the same counters again without counting a trigger twice.
+        auto burst = false;
+        for (auto& emitter : impl_->emitters) {
+            readBurstInputs(emitter, host);
+            burst = burst || emitter.pendingBurst > 0;
+        }
+        if (!burst)
+        {
+            // No simulation, but the instances still follow the current state and Draw Matrix: quads are
+            // written by kernels, not read from the particle state by the material as billboards were.
+            return impl_->runOnRenderThread([&]() -> Result { return present(*impl_->device); }, error);
+        }
     }
     for (auto& emitter : impl_->emitters) {
         const auto inputs = readFrameInputs(emitter, host, error); // burst, Emitter Matrix, Owner Discontinuity
