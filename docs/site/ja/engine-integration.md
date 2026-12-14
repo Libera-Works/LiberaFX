@@ -97,26 +97,7 @@ SDK は、位置・ベクトル・方向・法線・角速度ベクトル・変�
 <span id="rendering"></span>
 
 
-## 描画ごとのシーン Component を作らない方式
-
-対応する同じリリースのアダプターを導入してください。エフェクト全体を再生する
-Component／Node は残します。Direct Draw、CPU／GPU パーティクル、
-Ribbon は、描く物ごとの MeshComponent・MeshRenderer・MeshInstance3D を
-作らず、エンジンの描画データとして扱います。アセット・マテリアル・描画基盤は
-エンジンを使い、共通 Core に独自の描画エンジンを持ち込みません。
-
-| エンジン | 描画の渡し先 |
-| --- | --- |
-| Unity | `Graphics` の直接描画と、互換な不透明描画のインスタンシング。CPU パーティクルと帯の Mesh は再利用します。 |
-| Unreal | native primitive の記述と SceneProxy。不透明描画をまとめ、透明物はソート用の primitive を分けます。 |
-| Godot | RenderingServer の instance・Mesh／MultiMesh RID。パーティクルデータを一括転送し、帯の surface を再利用します。 |
-
-メッシュ、マテリアル、パラメーター、変換行列や描画順が異なると、まとめられない場合があります。
-3エンジンとも、鏡像や特異なワールド変換を通常描画のインスタンシング対象から外し、
-個別描画時の面のカリングを保ちます。
-Component を消しても、描画命令が1回になったり、リソースが不要になったり、
-必ず高速になったりするわけではありません。必要な軽量 primitive／RID は別々に残せます。
-既存 GPU シミュレーションの計算方式は変更していません。
+## 描画
 
 ### Unity の Sprite 描画順に関する制限
 

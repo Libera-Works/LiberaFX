@@ -98,26 +98,7 @@ There is no editor-side Y-up/Z-up selector in this workflow. Keep authored graph
 <span id="rendering"></span>
 
 
-## Drawing without per-Draw scene components
-
-The effect-level playback Component/Node remains. Direct Draw, CPU and GPU
-particles and Ribbon use engine-owned rendering resources
-without a MeshComponent, MeshRenderer or MeshInstance3D for each drawn item.
-Engine assets and materials are still used; portable Core does not implement a
-separate graphics engine.
-
-| Adapter | Submission path |
-| --- | --- |
-| Unity | Direct `Graphics` drawing and compatible opaque instancing; reusable CPU/ribbon meshes. |
-| Unreal | Native primitive descriptors and scene proxies; compatible opaque instancing, with separate transparent sorting primitives. |
-| Godot | RenderingServer instance and Mesh/MultiMesh RIDs; bulk particle uploads and reusable ribbon surfaces. |
-
-Batching depends on mesh, material, parameters, transforms and ordering compatibility.
-All three adapters keep mirrored or singular world transforms out of ordinary
-instancing batches to preserve the individual drawing path's face culling.
-Removing scene components does not imply one draw call, no resources, or a
-measured speedup. Lightweight native primitives/RIDs can remain separate where
-required. Existing GPU simulation algorithms are unchanged.
+## Drawing
 
 ### Unity Sprite ordering limitation
 
