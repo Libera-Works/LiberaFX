@@ -82,7 +82,9 @@ public static class EffectDependencies
                 if (node.GroupAsset is { } group)
                     Add(new DependencyVertex(DependencyKeys.Group(group.Id), DependencyVertexKind.Group, node.Name, group.Id),
                         DependencyEdgeKind.Reference, DependencyStrength.Copy, node, scope);
-                if (Read(kind) is { } category)
+                if (kind == PointSetTable.ExternalPointsKind && PointSetTable.IsShared(node))
+                    SharedRead(node, scope);
+                else if (Read(kind) is { } category)
                 {
                     var mode = (int)Number(node, "queryMode", 0);
                     var excludeSelf = category != DependencyChannelCategory.Game && Bool(node, "excludeSelf", true);
@@ -99,6 +101,18 @@ public static class EffectDependencies
                     Walk(child, [.. scope, node.Id], inWorldField || node.Kind == GraphLayers.FieldKind,
                         inLocalField || node.Kind == GraphLayers.LocalFieldKind);
             }
+        }
+
+        // #201: External Points reading a shared name: a soft read of the points channel, keyed by the registry id when
+        // the name is registered (renames keep the edge); an unregistered name keeps the name the card last saw.
+        void SharedRead(GraphNodeSnapshot node, IReadOnlyList<Guid> scope)
+        {
+            var entry = PointSetTable.SharedEntry(node);
+            var name = entry?.Name ?? (node.Parameters?.FirstOrDefault(item => item.Id == "sharedName")?.Value is
+                { ValueKind: System.Text.Json.JsonValueKind.String } value ? value.GetString() ?? "" : "").Trim();
+            if (name.Length == 0) return;
+            var vertex = DependencyKeys.ChannelVertex(DependencyChannelCategory.Points, name) with { Id = entry?.Id ?? Guid.Empty };
+            Add(vertex, DependencyEdgeKind.Read, DependencyStrength.Soft, node, scope);
         }
 
         void Publish(DependencyChannelCategory category, GraphNodeSnapshot node, IReadOnlyList<Guid> scope)

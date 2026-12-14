@@ -46,7 +46,10 @@ public sealed partial class LayerFlowView
                 lines.Add(text.Get("Layers.Card.EngineSpline", Parameter(model, "slot"), Number(model, "count")));
                 break;
             case PointSetTable.ExternalPointsKind:
-                lines.Add(text.Get("Layers.Card.ExternalPoints", Parameter(model, "slot")));
+                // #201: a shared name shows the registry's current name (renames follow the id).
+                lines.Add(PointSetTable.IsShared(model)
+                    ? text.Get("Layers.Card.SharedPoints", PointSetTable.SharedEntry(model)?.Name ?? Parameter(model, "sharedName"))
+                    : text.Get("Layers.Card.ExternalPoints", Parameter(model, "slot")));
                 break;
             case PointSetTable.ParticlesKind:
                 lines.Add(text.Get("Layers.Card.Particles", Parameter(model, "system")));

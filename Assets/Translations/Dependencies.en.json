@@ -19,6 +19,7 @@
   "Dependencies.Vertex.Group": "Group {0}",
   "Dependencies.Vertex.Resource": "Asset {0}",
   "Dependencies.Row": "{0} {1}  ← {2}",
+  "Dependencies.Problem.Unregistered": "'{0}' reads shared name {1}, which this project does not register. Register it (with its attributes) or choose a registered name; until then the Point Set is empty.",
   "Dependencies.Problem.Dangling": "'{0}' reads tag {1} ({2}), but no effect in the project publishes it. It stays empty until one does.",
   "Dependencies.Problem.Category": "'{0}' reads tag {1}, but the project publishes it only as {2}.",
   "Dependencies.Problem.Similar": "Did you mean {2}? '{0}' reads {1}, which nothing publishes.",

@@ -278,6 +278,22 @@ public static partial class CpuParticleCompilation
                     table_.Write((uint)set.SlotIndex);
                     table_.Write((uint)set.SlotCount);
                 }
+                else if (set.Shared is { } shared)
+                {
+                    // 12 Shared Points (#201): u8 names, each u32 length + UTF-8; u8 attributes, each u32 length +
+                    // UTF-8 + u8 user column (Core LbCpuParticlePointSets.cpp).
+                    if (shared.Columns.Any(item => item.Column >= PointAttributeColumns.MaximumColumns))
+                        throw new InvalidDataException($"Point Set '{set.Name}': the Point Sets declare more than {PointAttributeColumns.MaximumColumns} attributes in all.");
+                    table_.Write((byte)12);
+                    table_.Write((byte)shared.Names.Count);
+                    foreach (var item in shared.Names) WriteText(table_, item);
+                    table_.Write((byte)shared.Columns.Count);
+                    foreach (var (attribute, column) in shared.Columns)
+                    {
+                        WriteText(table_, attribute);
+                        table_.Write((byte)column);
+                    }
+                }
                 else if (set.PointSlot is { } pointSlot)
                 {
                     // 7 External Points: u32 slot length, UTF-8 slot.
@@ -398,6 +414,13 @@ public static partial class CpuParticleCompilation
         }
         writer.Write((int)stream.Length);
         writer.Write(stream.ToArray());
+    }
+
+    private static void WriteText(BinaryWriter writer, string text)
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        writer.Write(bytes.Length);
+        writer.Write(bytes);
     }
 
     // LiberaRibbonTopologyDesc field by field (Core readTopology), then the custom rule program.

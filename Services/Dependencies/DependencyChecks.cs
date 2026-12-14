@@ -3,7 +3,7 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Services.Dependencies;
 
-public enum DependencyIssueKind { DanglingRead, CategoryMismatch, SimilarName, Loop }
+public enum DependencyIssueKind { DanglingRead, CategoryMismatch, SimilarName, Loop, UnregisteredName }
 public enum DependencyIssueSeverity { Info, Warning }
 
 /// <summary>One finding (dependency-graph.md §5). <paramref name="Edge"/> locates it (the reading node).</summary>
@@ -21,6 +21,14 @@ public static class DependencyChecks
         {
             if (edge.MatchesUntagged || graph.Find(edge.To) is not { } channel || channel.Category == DependencyChannelCategory.Game)
                 continue;
+            // #201: shared names are published by the game (and later by library assets): a registered name never
+            // dangles; a name the registry does not know is a warning (the read stays empty at runtime).
+            if (channel.Category == DependencyChannelCategory.Points)
+            {
+                if (channel.Id == Guid.Empty)
+                    issues.Add(new(DependencyIssueKind.UnregisteredName, DependencyIssueSeverity.Warning, edge, channel.Tag, ""));
+                continue;
+            }
             bool Counts((DependencyEdge Edge, DependencyVertex Channel) item) =>
                 (!edge.ExcludeSelf || item.Edge.From != edge.From) && LiberaTag.Matches(item.Channel.Tag, channel.Tag);
             if (publications.Any(item => item.Channel.Category == channel.Category && Counts(item))) continue;
@@ -72,7 +80,7 @@ public static class DependencyChecks
         var via = new Dictionary<(string, string), DependencyEdge>();
         foreach (var edge in graph.Edges.Where(edge => edge.Kind == DependencyEdgeKind.Read))
         {
-            if (graph.Find(edge.To) is not { } channel || channel.Category == DependencyChannelCategory.Game) continue;
+            if (graph.Find(edge.To) is not { } channel || channel.Category is DependencyChannelCategory.Game or DependencyChannelCategory.Points) continue;
             foreach (var (publish, published) in publishers)
             {
                 if (publish.From == edge.From || published.Category != channel.Category ||

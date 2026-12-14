@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 392 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 389 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -34,11 +34,11 @@ This reference covers 392 built-in authoring definitions. Some typed variants ar
     - [Angles and trigonometry (11)](#family-9-angles)
     - [Integers and conversions (6)](#family-9-integers)
     - [Time (1)](#family-9-time)
-  - [Vectors (54)](#family-18)
+  - [Vectors (52)](#family-18)
     - [Vector arithmetic (24)](#family-18-arithmetic)
-    - [Components and conversions (20)](#family-18-components)
+    - [Components and conversions (18)](#family-18-components)
     - [Geometry (10)](#family-18-geometry)
-  - [Matrices / Transforms (16)](#family-10)
+  - [Matrices / Transforms (15)](#family-10)
   - [Orientation (2)](#family-12)
   - [Quaternion (13)](#family-group-quaternion)
   - [Random (5)](#family-group-random)
@@ -1578,31 +1578,6 @@ This reference covers 392 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Implicit definition port: `FloatX4`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
-<span id="node-composevector2"></span>
-##### Compose Vector2
-
-`ComposeVector2` — Makes a Vector2 from two numbers (X, Y). An unconnected input uses its value in the inspector.
-
-- **Inputs:** X `x`: `Float`, Y `y`: `Float`
-- **Outputs:** Value `value`: `FloatX2`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
-- **Settings and defaults:**
-  - X `x` (`float`): `0.0`
-  - Y `y` (`float`): `0.0`
-
-<span id="node-composevector3"></span>
-##### Compose Vector3
-
-`ComposeVector3` — Makes a Vector3 from three numbers (X, Y, Z), for example a scale or an offset built from separate values. An unconnected input uses its value in the inspector. Break Vector3 does the opposite.
-
-- **Inputs:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`
-- **Outputs:** Value `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
-- **Settings and defaults:**
-  - X `x` (`float`): `0.0`
-  - Y `y` (`float`): `0.0`
-  - Z `z` (`float`): `0.0`
-
 <span id="node-composevector4"></span>
 ##### Compose Vector4
 
@@ -2023,22 +1998,6 @@ This reference covers 392 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Point `point` (`vector3`): `[0, 0, 0]`
   - Translation `translation` (`vector3`): `[0, 0, 0]`
-
-<span id="node-twopointtransform"></span>
-#### Transform Between Points
-
-`TwoPointTransform` — Places a mesh between two points, for beams, lasers and lightning between moving points. The matrix sits at the midpoint (or at Start), turns its Length axis toward End and scales that axis to the distance, so a mesh 1 m long along that axis reaches from Start to End. The other two axes are scaled by Width. Of those, the one after the Length axis (Y for X and Z, Z for Y) points as close to Up as it can; the last one completes a right-handed frame. When Up is parallel to the direction, +Z is used instead (+X when the direction is along Z). When Start and End are the same point, the rotation is none and the length is 0. Also outputs Length (the distance in metres) and Direction (unit vector from Start to End, zero when the points are the same).
-
-- **Inputs:** Start `start`: `FloatX3`, End `end`: `FloatX3`, Up `up`: `FloatX3`, Width `width`: `Float`
-- **Outputs:** Matrix `value`: `Matrix3x4`, Length `length`: `Float`, Direction `direction`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
-- **Settings and defaults:**
-  - Start `start` (`vector3`): `[0, 0, 0]`
-  - End `end` (`vector3`): `[0, 0, 1]`
-  - Up `up` (`vector3`): `[0, 1, 0]`
-  - Width `width` (`float`): `1.0`
-  - Length axis (the mesh axis that runs from Start to End) `lengthAxis` (`TwoPointLengthAxis`): Y (1) — Options: X / Y / Z
-  - Pivot `pivot` (`TwoPointPivot`): Center (midpoint; for meshes with a centre pivot) (0) — Options: Center (midpoint; for meshes with a centre pivot) / Start (for meshes whose pivot is at one end)
 
 <span id="family-12"></span>
 ### Orientation
@@ -4352,12 +4311,15 @@ This reference covers 392 built-in authoring definitions. Some typed variants ar
 <span id="node-pointsetexternalpoints"></span>
 #### External Points
 
-`PointSetExternalPoints` — Any list of points the game sends, by slot: enemy positions, hits, waypoints. The game's Libera component gives the points (position, and optionally normal, UV and color) whenever they change. They have no triangles: pick Vertex in Point Set Sample. Until the game sends points the Point Set is empty.
+`PointSetExternalPoints` — Any list of points the game sends, by slot: enemy positions, hits, waypoints. The game's Libera component gives the points (position, and optionally normal, UV and color) whenever they change. They have no triangles: pick Vertex in Point Set Sample. Until the game sends points the Point Set is empty. From Shared name: the points every publisher in the world gives under a registered shared name (for example SM_Chandelier_A/Candles; a group reads all its names), relative to this effect, with the name's attributes and Alive (1 while published, 0 for a moment after a point goes). One effect lights every chandelier. No publisher: the set is empty.
 
 - **Inputs:** Implicit definition port: `Model`
 - **Outputs:** Points `points`: `Model`
 - **Usable in:** Attribute
 - **Settings and defaults:**
+  - From `source` (`string`): `"slot"`
+  - Shared name id `shared` (`string`): `""`
+  - Shared name `sharedName` (`string`): `""`
   - Slot `slot` (`string`): `"Points"`
 
 <span id="node-pointsetoutput"></span>

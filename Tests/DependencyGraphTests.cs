@@ -176,6 +176,31 @@ internal static class DependencyGraphTests
         Require(dependsOn.GetProperty("result").EnumerateArray().Any(item =>
                 item.GetProperty("edge").GetString() == "read" && item.GetProperty("other").GetProperty("tag").GetString() == "Nobody.Publishes"),
             "libera_dependencies answers what the active effect depends on.");
+        SharedNames(main, graph);
+    }
+
+    // #201: libera_shared_point_names adds a registered name, lists its reader (External Points From = Shared name),
+    // refuses to remove it while read, and removes it with confirm.
+    private static void SharedNames(MainViewModel main, LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel graph)
+    {
+        var added = JsonDocument.Parse(Pump(SharedPointMcpTools.Names(main, "set", name: "SM_Chandelier_A/Candles", attributes: "Flame:Float"))).RootElement;
+        var id = added.GetProperty("saved").GetProperty("id").GetGuid();
+        Require(SharedPointNames.Find(id)?.Attributes.Single().Name == "Flame", "The registry holds the new name for the compiler.");
+        Require(graph.EnterLayer(GraphLayer.Attribute), "The Attribute Graph opens.");
+        var reader = graph.CreateNode(new GraphNodeKind(PointSetTable.ExternalPointsKind));
+        graph.SetParameter(reader, "source", JsonSerializer.SerializeToElement("shared"));
+        graph.SetParameter(reader, "shared", JsonSerializer.SerializeToElement(id.ToString("D")));
+        graph.SetParameter(reader, "sharedName", JsonSerializer.SerializeToElement("SM_Chandelier_A/Candles"));
+        var listed = JsonDocument.Parse(Pump(SharedPointMcpTools.Names(main))).RootElement.GetProperty("names").EnumerateArray().Single();
+        Require(listed.GetProperty("readers").EnumerateArray().Any(item => item.GetProperty("nodeId").GetGuid() == reader.Id),
+            "The list names the External Points card that reads it.");
+        var refused = JsonDocument.Parse(Pump(SharedPointMcpTools.Names(main, "remove", id: id.ToString("D")))).RootElement;
+        Require(!refused.GetProperty("removed").GetBoolean() && SharedPointNames.Find(id) is not null, "A read name is not removed without confirm.");
+        var removed = JsonDocument.Parse(Pump(SharedPointMcpTools.Names(main, "remove", id: id.ToString("D"), confirm: true))).RootElement;
+        Require(removed.GetProperty("removed").GetBoolean() && SharedPointNames.Find(id) is null, "confirm removes it.");
+        Pump(main.RefreshDependenciesAsync());
+        Require(ProjectDependencyService.Shared.Issues.Any(issue => issue.Kind == DependencyIssueKind.UnregisteredName && issue.Edge.NodeId == reader.Id),
+            "The reader of a removed name is an unregistered-name problem.");
     }
 
     private static GraphSnapshot Effect(Guid id, IReadOnlyList<string> effectTags, IReadOnlyList<GraphNodeSnapshot> worldField,

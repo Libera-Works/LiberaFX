@@ -335,6 +335,7 @@
   "Layers.Card.Closed": "ループ",
   "Layers.Card.Open": "開いた曲線",
   "Layers.Card.EngineSpline": "スロット「{0}」· スプライン最大 {1} 本 · ゲームが渡します",
+  "Layers.Card.SharedPoints": "共有名「{0}」· 世界中の出し手から",
   "Layers.Card.ExternalPoints": "スロット「{0}」· ゲームが渡します",
   "Layers.Card.Particles": "「{0}」の生きているパーティクル",
   "Layers.Card.Topology": "◆ {0} の線",

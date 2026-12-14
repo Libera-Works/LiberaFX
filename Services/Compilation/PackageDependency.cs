@@ -33,7 +33,9 @@ public sealed record PackageDependency(PackageDependencyKind Kind, DependencyStr
                 (DependencyEdgeKind.Reference, DependencyVertexKind.Resource) =>
                     new(PackageDependencyKind.Resource, DependencyStrength.Hard, DependencyChannelCategory.None, target.Id,
                         target.Path ?? target.Name),
-                (DependencyEdgeKind.Read, _) => new(PackageDependencyKind.Read, DependencyStrength.Soft, target.Category, Guid.Empty, target.Tag),
+                // #201: a shared-name read keeps the registry id (engines resolve publishers and library assets by it).
+                (DependencyEdgeKind.Read, _) => new(PackageDependencyKind.Read, DependencyStrength.Soft, target.Category,
+                    target.Category == DependencyChannelCategory.Points ? target.Id : Guid.Empty, target.Tag),
                 (DependencyEdgeKind.Publish, _) => new(PackageDependencyKind.Publish, DependencyStrength.Soft, target.Category, Guid.Empty, target.Tag),
                 _ => null // Groups: their content is already inside the effect
             };

@@ -335,6 +335,7 @@
   "Layers.Card.Closed": "closed",
   "Layers.Card.Open": "open",
   "Layers.Card.EngineSpline": "Slot '{0}' · up to {1} splines · filled by the game",
+  "Layers.Card.SharedPoints": "Shared '{0}' · from every publisher",
   "Layers.Card.ExternalPoints": "Slot '{0}' · filled by the game",
   "Layers.Card.Particles": "Live particles of '{0}'",
   "Layers.Card.Topology": "Lines of ◆ {0}",

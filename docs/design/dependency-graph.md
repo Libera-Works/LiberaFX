@@ -91,8 +91,10 @@ so the editor can jump to it.
 | Similar name | a read tag with no publisher, and a published tag that differs only in case or by one edit | warning "did you mean" | — |
 | Loop | Effect node cycles are already errors (#184). A channel loop (A reads what B publishes and B reads what A publishes) is fine: it is listed as information, because every cross-effect read sees the previous frame (§6) | info | — |
 | Unknown | a document that could not be read: its edges are unknown | listed in the view | — |
+| Unregistered shared name (#201) | External Points reads a shared name the project registry does not hold (by id, then by the name it last saw) | warning on the reading node | the compile stops: the schema is unknown |
 
-`game` channels never dangle: the game publishes them. A query with match **None** reads everything and never
+`game` channels never dangle: the game publishes them. Nor do registered `points` channels (#201): the game publishes
+shared names, and the registry vouches for their schema. A query with match **None** reads everything and never
 dangles either.
 
 ## 6. Execution order
@@ -119,7 +121,8 @@ count × {
   u8   strength   0 = hard, 1 = soft, 2 = copy
   u8   category   0 = none, 1 = particles, 2 = fields, 3 = fluids, 4 = game, 5 = points (#201)
   u8   reserved   0
-  16 B id         asset or resource id (all zero for a channel or a path fallback)
+  16 B id         asset or resource id; a points read (#201) the shared name's registry id; otherwise all zero for
+                  a channel or a path fallback
   u32 + UTF-8     name: the tag of a channel, the display name of a reference (≤ 512 bytes)
 }
 ```

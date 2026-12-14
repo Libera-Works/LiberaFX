@@ -964,10 +964,11 @@ Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead 
 
 - Depends on: `point-sets`, `world-field`
 - Used by: nothing
-- Files: `Runtime/include/liberafx/LbSharedPointSets.h`, `Runtime/Core/LbSharedPointSets.cpp`, `Runtime/Core/LbSharedPointSetsInternal.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSharedPointSets.cpp`, `Runtime/tests/SharedPointSetsTests.cpp`, `Runtime/tests/InteropSharedPointSetsTests.cpp`, `docs/design/shared-point-sets.md`
+- Files: `Runtime/include/liberafx/LbSharedPointSets.h`, `Runtime/Core/LbSharedPointSets.cpp`, `Runtime/Core/LbSharedPointSetsInternal.h`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSharedPointSets.cpp`, `Runtime/tests/SharedPointSetsTests.cpp`, `Runtime/tests/InteropSharedPointSetsTests.cpp`, `docs/design/shared-point-sets.md`, `Models/Graph/SharedPointNames.cs`, `Services/Mcp/SharedPointMcpTools.cs`, `Tests/PointSetCompilationTests.SharedPoints.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
+| Logic | .NET | `--particle-samples`, `--dependency-graph` |
 | Native | ctest | `liberafx_shared_point_sets_tests` (smoke), `liberafx_interop_shared_point_sets_tests` |
 
 #### Point Sets and Attributes (`point-sets`)

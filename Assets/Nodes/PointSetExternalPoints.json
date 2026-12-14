@@ -22,6 +22,34 @@
   ],
   "parameters": [
     {
+      "id": "source",
+      "name": "From",
+      "displayNameKey": "PointSet.ExternalSource",
+      "type": "string",
+      "defaultValue": "slot",
+      "editor": {
+        "kind": "choices",
+        "choices": [
+          { "value": "slot", "name": "This effect's slot", "displayNameKey": "PointSet.ExternalSource.Slot" },
+          { "value": "shared", "name": "Shared name", "displayNameKey": "PointSet.ExternalSource.Shared" }
+        ]
+      }
+    },
+    {
+      "id": "shared",
+      "name": "Shared name id",
+      "displayNameKey": "PointSet.SharedId",
+      "type": "string",
+      "defaultValue": ""
+    },
+    {
+      "id": "sharedName",
+      "name": "Shared name",
+      "displayNameKey": "PointSet.SharedName",
+      "type": "string",
+      "defaultValue": ""
+    },
+    {
       "id": "slot",
       "name": "Slot",
       "displayNameKey": "PointSet.Slot",

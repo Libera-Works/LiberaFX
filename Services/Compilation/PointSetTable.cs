@@ -26,6 +26,8 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     public int SlotIndex { get; init; }
     public int SlotCount { get; init; } = 1;
     public string? PointSlot { get; init; }
+    // #201 Shared Points: External Points reading a registered shared name instead of a slot (kind 12).
+    public SharedPointRead? Shared { get; init; }
     // #106 Point Attributes between the source and the output: an "LFPA" per-point value graph run when the set is built.
     public byte[]? AttributeRule { get; init; }
     // #110 Use Frozen: the Point Set LFBK the output froze (bake.md §2.1); the live source is not read.
@@ -37,6 +39,11 @@ public sealed record PointSetDefinition(string Name, byte[] ProceduralModel, str
     // #183 Sort Points between the source and the output: the order (and strips) a topology joins the points in.
     public PointSetSortOrder? Sort { get; init; }
 }
+
+// #201 (shared-point-sets.md §3): the registry entry an External Points card reads, the names it expands to, and the
+// user column (0-based, PointAttributeColumns numbering) each attribute fills; Alive is one of them.
+public sealed record SharedPointRead(Guid Id, string Name, IReadOnlyList<string> Names,
+    IReadOnlyList<(string Attribute, int Column)> Columns);
 
 // #183 Sort Points (Core point_set::SortOrder). Key: 0 keep, 1 along Axis, 2 angle around Axis through Center, 3
 // distance from Center, 4 attribute value. Strips: 0 one, 1 Parts equal runs, 2 by the strip attribute rounded to Step.
@@ -325,6 +332,11 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
             {
                 if (weighting?.Attribute == PointSetWeighting.BonesAttribute)
                     throw new InvalidDataException($"Point Set '{name}': weighting by bones needs a Skeletal Mesh source.");
+                if (model.Kind.Value == ExternalPointsKind && IsShared(model))
+                {
+                    sets.Add(new PointSetDefinition(name, []) { Tags = tags, Shared = SharedRead(model, name, columns), Weighting = weighting });
+                    continue;
+                }
                 var slot = (Effective(model, "slot").GetString() ?? "").Trim();
                 if (slot.Length == 0) throw new InvalidDataException($"Point Set '{name}': name the slot the game fills.");
                 if (System.Text.Encoding.UTF8.GetByteCount(slot) > 1000) throw new InvalidDataException($"Point Set '{name}': the slot name is too long.");
@@ -429,6 +441,37 @@ public sealed record PointSetTable(IReadOnlyList<PointSetDefinition> Sets)
         for (var index = 0; index < sets.Count; index++)
             sets[index] = sets[index] with { CpuRead = LiberaFx.Services.Gpu.GpuPointSetSources.CpuReads(root, sets, index) };
         return new PointSetTable(sets) { Columns = columns };
+    }
+
+    // #201: External Points set to read a shared name.
+    public static bool IsShared(GraphNodeSnapshot node) => (EffectiveValue(node, "source").GetString() ?? "slot") == "shared";
+
+    // The registry entry an External Points card means: its id, then the name it last saw (a recreated list).
+    public static SharedPointName? SharedEntry(GraphNodeSnapshot node) =>
+        SharedPointNames.Resolve(Guid.TryParse(Parameter(node, "shared"), out var id) ? id : Guid.Empty, Parameter(node, "sharedName").Trim());
+
+    // #201: resolves the card's shared name and gives each attribute (and Alive) a user column of the scope.
+    private static SharedPointRead SharedRead(GraphNodeSnapshot model, string name, List<PointAttributeColumns.Column> columns)
+    {
+        var seen = Parameter(model, "sharedName").Trim();
+        var entry = SharedEntry(model) ?? throw new InvalidDataException(Parameter(model, "shared").Length == 0 && seen.Length == 0
+            ? $"Point Set '{name}': choose the shared name its External Points reads."
+            : $"Point Set '{name}': shared name '{(seen.Length > 0 ? seen : Parameter(model, "shared"))}' is not registered in this project. Register it, or choose another.");
+        var read = new List<(string, int)>();
+        foreach (var column in entry.Attributes.Select(item => new PointAttributeColumns.Column(item.Name, item.Width))
+                     .Append(new PointAttributeColumns.Column(SharedPointNames.AliveAttribute, 1)))
+        {
+            var index = columns.FindIndex(item => item.Name == column.Name);
+            if (index >= 0 && columns[index].Width != column.Width)
+                throw new InvalidDataException($"Attribute '{column.Name}' is {columns[index].Type} here and {column.Type} on shared name '{entry.Name}'. Give it one type.");
+            if (index < 0)
+            {
+                index = columns.Count;
+                columns.Add(column);
+            }
+            read.Add((column.Name, index));
+        }
+        return new SharedPointRead(entry.Id, entry.Name, SharedPointNames.Expand(entry), read);
     }
 
     private static string Text(GraphNodeSnapshot node) =>

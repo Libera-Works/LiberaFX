@@ -13,6 +13,7 @@ public static class DependencyText
         {
             DependencyIssueKind.DanglingRead => text.Get("Dependencies.Problem.Dangling", issue.Edge.NodeName, issue.Tag, issue.Detail),
             DependencyIssueKind.CategoryMismatch => text.Get("Dependencies.Problem.Category", issue.Edge.NodeName, issue.Tag, issue.Detail),
+            DependencyIssueKind.UnregisteredName => text.Get("Dependencies.Problem.Unregistered", issue.Edge.NodeName, issue.Tag),
             DependencyIssueKind.SimilarName => text.Get("Dependencies.Problem.Similar", issue.Edge.NodeName, issue.Tag, issue.Detail),
             _ => text.Get("Dependencies.Problem.Loop", issue.Edge.NodeName, issue.Tag, issue.Detail)
         };

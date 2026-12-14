@@ -24,7 +24,7 @@ public static class PointSetBaker
         var set = table.Sets[index];
         if (set.Curve is not null || set.CurveSlot is not null)
             throw new InvalidDataException($"Point Set '{name}' is a curve: curves stay live (they are already cheap).");
-        if (set.EngineMesh is not null || set.PointSlot is not null)
+        if (set.EngineMesh is not null || set.PointSlot is not null || set.Shared is not null)
             throw new InvalidDataException($"Point Set '{name}' comes from the engine, which the editor cannot read while baking. Freeze a Procedural Model, Particle Points or Topology Points.");
         // #140: GPU particles run in the engine; the editor's native host has no GPU to read them from.
         if (set.TopologyRoute is { Gpu: true } || set.ParticleSystem is { } system &&

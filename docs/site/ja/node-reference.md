@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 392 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 389 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -34,11 +34,11 @@ title: 標準ノード図鑑
     - [角度と三角関数 (11)](#family-9-angles)
     - [整数と型変換 (6)](#family-9-integers)
     - [時間 (1)](#family-9-time)
-  - [ベクトル (54)](#family-18)
+  - [ベクトル (52)](#family-18)
     - [ベクトル演算 (24)](#family-18-arithmetic)
-    - [成分と型変換 (20)](#family-18-components)
+    - [成分と型変換 (18)](#family-18-components)
     - [幾何演算 (10)](#family-18-geometry)
-  - [行列 / Transform (16)](#family-10)
+  - [行列 / Transform (15)](#family-10)
   - [向き (2)](#family-12)
   - [クォータニオン (13)](#family-group-quaternion)
   - [乱数 (5)](#family-group-random)
@@ -1578,31 +1578,6 @@ title: 標準ノード図鑑
 - **出力:** 定義上の既定ピン: `FloatX4`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
-<span id="node-composevector2"></span>
-##### Vector2 を合成
-
-`ComposeVector2` — 2 つの数値（X、Y）から Vector2 を作ります。つないでいない入力は、インスペクターの値を使います。
-
-- **入力:** X `x`: `Float`, Y `y`: `Float`
-- **出力:** Value `value`: `FloatX2`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
-- **設定と既定値:**
-  - X `x` (`float`): `0.0`
-  - Y `y` (`float`): `0.0`
-
-<span id="node-composevector3"></span>
-##### Vector3 を合成
-
-`ComposeVector3` — 3 つの数値（X、Y、Z）から Vector3 を作ります。別々の値からスケールやオフセットを作るときに使います。つないでいない入力は、インスペクターの値を使います。逆は Vector3 分解です。
-
-- **入力:** X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`
-- **出力:** Value `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
-- **設定と既定値:**
-  - X `x` (`float`): `0.0`
-  - Y `y` (`float`): `0.0`
-  - Z `z` (`float`): `0.0`
-
 <span id="node-composevector4"></span>
 ##### Compose Vector4
 
@@ -2023,22 +1998,6 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 座標 `point` (`vector3`): `[0, 0, 0]`
   - 移動量 `translation` (`vector3`): `[0, 0, 0]`
-
-<span id="node-twopointtransform"></span>
-#### 2 点の間の変換
-
-`TwoPointTransform` — 2 つの点の間にメッシュを置きます。ビーム、レーザー、動く 2 点の間の稲妻に使います。行列は中点（または Start）に置かれ、Length axis を End の方へ向け、その軸を 2 点の距離に合わせて伸ばします。その軸に沿って 1 m のメッシュが、Start から End まで届きます。残りの 2 軸は Width 倍になります。そのうち Length axis の次の軸（X と Z のときは Y、Y のときは Z）は、できるだけ Up の方を向きます。最後の軸は右手系になるように決まります。Up が向きと平行なときは、代わりに +Z を使います（向きが Z に沿うときは +X）。Start と End が同じ点のときは、回転なし・長さ 0 です。Length（2 点の距離、メートル）と Direction（Start から End への単位ベクトル、2 点が同じなら 0）も出力します。
-
-- **入力:** 始点 `start`: `FloatX3`, 終点 `end`: `FloatX3`, 上 `up`: `FloatX3`, 太さ `width`: `Float`
-- **出力:** Matrix `value`: `Matrix3x4`, 長さ `length`: `Float`, 向き `direction`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
-- **設定と既定値:**
-  - 始点 `start` (`vector3`): `[0, 0, 0]`
-  - 終点 `end` (`vector3`): `[0, 0, 1]`
-  - 上 `up` (`vector3`): `[0, 1, 0]`
-  - 太さ `width` (`float`): `1.0`
-  - 長さの軸（始点から終点へ伸ばすメッシュの軸） `lengthAxis` (`TwoPointLengthAxis`): Y (1) — 選択肢: X / Y / Z
-  - ピボット `pivot` (`TwoPointPivot`): 中央（中点。ピボットが中心のメッシュ用） (0) — 選択肢: 中央（中点。ピボットが中心のメッシュ用） / 始点（ピボットが端にあるメッシュ用）
 
 <span id="family-12"></span>
 ### 向き
@@ -4352,12 +4311,15 @@ title: 標準ノード図鑑
 <span id="node-pointsetexternalpoints"></span>
 #### External Points
 
-`PointSetExternalPoints` — ゲームが送る任意の点のリストを、スロットで受け取ります（敵の位置、着弾点、経由地など）。ゲーム側の Libera コンポーネントが、変わるたびに点（位置と、必要なら法線・UV・色）を渡します。三角形はないので、Point Set Sample では頂点を選びます。届くまでは Point Set は空です。
+`PointSetExternalPoints` — ゲームが送る任意の点のリストを、スロットで受け取ります（敵の位置、着弾点、経由地など）。ゲーム側の Libera コンポーネントが、変わるたびに点（位置と、必要なら法線・UV・色）を渡します。三角形はないので、Point Set Sample では頂点を選びます。届くまでは Point Set は空です。 受け取り元を「共有名」にすると、登録した共有名（例：SM_Chandelier_A/Candles。グループならそのすべての名前）で世界中の出し手が出した点を、このエフェクトから見た位置で受け取ります。名前の属性と Alive（出ている間は 1、消えた点はしばらく 0）も付きます。1 つのエフェクトですべてのシャンデリアを灯せます。出し手がいなければ空です。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
 - **使える場所:** Attribute
 - **設定と既定値:**
+  - 受け取り元 `source` (`string`): `"slot"`
+  - 共有名の ID `shared` (`string`): `""`
+  - 共有名 `sharedName` (`string`): `""`
   - スロット `slot` (`string`): `"Points"`
 
 <span id="node-pointsetoutput"></span>

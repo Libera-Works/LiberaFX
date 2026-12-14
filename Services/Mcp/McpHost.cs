@@ -69,6 +69,7 @@ public sealed class McpHost
             mcp.WithTools<ProjectFileMcpTools>();
             mcp.WithTools<GraphDocumentationMcpTools>();
             mcp.WithTools<DependencyMcpTools>();
+            mcp.WithTools<SharedPointMcpTools>();
         }
 
         var app = builder.Build();

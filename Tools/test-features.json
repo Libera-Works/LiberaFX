@@ -1430,13 +1430,20 @@
         "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/LbUnrealSharedPointSets.cpp",
         "Runtime/tests/SharedPointSetsTests.cpp",
         "Runtime/tests/InteropSharedPointSetsTests.cpp",
-        "docs/design/shared-point-sets.md"
+        "docs/design/shared-point-sets.md",
+        "Models/Graph/SharedPointNames.cs",
+        "Services/Mcp/SharedPointMcpTools.cs",
+        "Tests/PointSetCompilationTests.SharedPoints.cs"
       ],
       "dependsOn": [
         "point-sets",
         "world-field"
       ],
       "tests": {
+        "dotnet": [
+          "--particle-samples",
+          "--dependency-graph"
+        ],
         "ctest": [
           "liberafx_shared_point_sets_tests",
           "liberafx_interop_shared_point_sets_tests"

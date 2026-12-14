@@ -19,6 +19,7 @@
   "Dependencies.Vertex.Group": "グループ {0}",
   "Dependencies.Vertex.Resource": "アセット {0}",
   "Dependencies.Row": "{0} {1}  ← {2}",
+  "Dependencies.Problem.Unregistered": "'{0}' は共有名 {1} を読みますが、このプロジェクトに登録されていません。属性と一緒に登録するか、登録済みの名前を選んでください。それまでは Point Set は空です。",
   "Dependencies.Problem.Dangling": "'{0}' はタグ {1}（{2}）を読みますが、プロジェクトのどのエフェクトも出していません。出すエフェクトが現れるまで空のままです。",
   "Dependencies.Problem.Category": "'{0}' はタグ {1} を読みますが、プロジェクトでは {2} としてしか出されていません。",
   "Dependencies.Problem.Similar": "{2} のことですか？ '{0}' が読む {1} は、どこからも出されていません。",

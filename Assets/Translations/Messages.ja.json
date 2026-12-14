@@ -77,6 +77,8 @@
   "Messages.ProjectMissing": "選択したプロジェクトは存在しません。",
   "Messages.UniqueProjectNames": "プロジェクト名は重複できません。",
   "Messages.TeamProjectSaved": "プロジェクトを保存しました: {0}。",
+  "Messages.SharedPointNamesInvalid": "共有名を保存できませんでした：{0}",
+  "Messages.SharedPointNamesSaved": "{0} の共有名を保存しました。",
   "Messages.RenderTargetsSaved": "{0} のレンダーターゲットのスロットを保存しました。",
   "Messages.RenderTargetsInvalid": "レンダーターゲットのスロットを保存できません: {0}",
   "Messages.ProjectRequired": "少なくとも 1 つのプロジェクトが必要です。",

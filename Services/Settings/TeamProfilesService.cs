@@ -6,11 +6,13 @@ namespace LiberaFx.Services.Settings;
 
 /// <summary>
 /// A team project. RenderTargetSlots is the project's render target slot list (post-process.md §1.3); null is the
-/// default list (Distortion).
+/// default list (Distortion). SharedPointNames is the project's registry of shared Point Set names (#201,
+/// shared-point-sets.md §3); null is none.
 /// </summary>
 public sealed record TeamProfile(Guid Id, string Name, string GroupDirectory, string NodeDirectory = "",
-    IReadOnlyList<RenderTargetSlot>? RenderTargetSlots = null)
+    IReadOnlyList<RenderTargetSlot>? RenderTargetSlots = null, IReadOnlyList<SharedPointName>? SharedPointNames = null)
 {
+    public IReadOnlyList<SharedPointName> EffectiveSharedPointNames => SharedPointNames ?? [];
     public IReadOnlyList<RenderTargetSlot> EffectiveRenderTargetSlots => RenderTargetSlots ?? RenderTargets.DefaultSlots;
 }
 
@@ -87,8 +89,9 @@ public sealed class TeamProfilesService : ObservableObject
             SetStatus("Messages.UniqueProjectNames");
             return false;
         }
-        var profile = new TeamProfile(id ?? Guid.NewGuid(), name, directory, nodeDirectory,
-            Profiles.FirstOrDefault(item => item.Id == id)?.RenderTargetSlots);
+        var previous = Profiles.FirstOrDefault(item => item.Id == id);
+        var profile = new TeamProfile(id ?? Guid.NewGuid(), name, directory, nodeDirectory, previous?.RenderTargetSlots,
+            previous?.SharedPointNames);
         var profiles = id is null
             ? Profiles.Append(profile).ToArray()
             : Profiles.Select(item => item.Id == id ? profile : item).ToArray();
@@ -113,6 +116,29 @@ public sealed class TeamProfilesService : ObservableObject
         var profile = existing with { RenderTargetSlots = slots.ToArray() };
         var profiles = Profiles.Select(item => item.Id == id ? profile : item).ToArray();
         return Commit(profiles, Active.Id == id ? profile : Active, "Messages.RenderTargetsSaved", profile.Name);
+    }
+
+    /// <summary>
+    /// #201: replaces a project's shared name registry (SharedPointNames.Validate). Callers check readers before they
+    /// remove a name (the MCP tool and the editor list them and need a confirmation).
+    /// </summary>
+    public bool SaveSharedPointNames(Guid id, IReadOnlyList<SharedPointName> names)
+    {
+        try { SharedPointNames.Validate(names); }
+        catch (InvalidDataException ex)
+        {
+            SetStatus("Messages.SharedPointNamesInvalid", ex.Message);
+            return false;
+        }
+        var existing = Profiles.FirstOrDefault(profile => profile.Id == id);
+        if (existing is null)
+        {
+            SetStatus("Messages.ProjectMissing");
+            return false;
+        }
+        var profile = existing with { SharedPointNames = names.ToArray() };
+        var profiles = Profiles.Select(item => item.Id == id ? profile : item).ToArray();
+        return Commit(profiles, Active.Id == id ? profile : Active, "Messages.SharedPointNamesSaved", profile.Name);
     }
 
     public bool Remove(Guid id)
@@ -170,7 +196,11 @@ public sealed class TeamProfilesService : ObservableObject
     }
 
     // The compiler and the Target cards read the active project's slot list.
-    private void ApplyRenderTargets() => RenderTargets.Current = Active.EffectiveRenderTargetSlots;
+    private void ApplyRenderTargets()
+    {
+        RenderTargets.Current = Active.EffectiveRenderTargetSlots;
+        SharedPointNames.Current = Active.EffectiveSharedPointNames;
+    }
 
         private void SetStatus(string key, params object?[] args)
     {
@@ -183,7 +213,18 @@ public sealed class TeamProfilesService : ObservableObject
         profile is not null && profile.Id != Guid.Empty && !string.IsNullOrWhiteSpace(profile.Name) &&
         profile.Name.Length <= 100 && profile.GroupDirectory is { Length: <= 4096 } directory &&
         (directory.Length == 0 || Path.IsPathFullyQualified(directory)) && IsValidDirectory(profile.NodeDirectory) &&
-        ValidSlots(profile.RenderTargetSlots);
+        ValidSlots(profile.RenderTargetSlots) && ValidSharedNames(profile.SharedPointNames);
+
+    private static bool ValidSharedNames(IReadOnlyList<SharedPointName>? names)
+    {
+        if (names is null) return true;
+        try
+        {
+            SharedPointNames.Validate(names);
+            return true;
+        }
+        catch (InvalidDataException) { return false; }
+    }
 
     private static bool ValidSlots(IReadOnlyList<RenderTargetSlot>? slots)
     {

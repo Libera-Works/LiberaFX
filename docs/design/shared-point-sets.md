@@ -1,7 +1,8 @@
 # Shared Point Sets (#201)
 
-Status: contract written 2026-12-15. Stage A (this note, Core registry, C ABI, native tests) is implemented; Stage B
-(editor, compiler, registry file, checks, MCP) and Stage C (engine components, auto-load, samples) follow.
+Status: contract written 2026-12-15. Stage A (this note, Core registry, C ABI, native tests) and Stage B for live
+sharing (project registry, External Points From = Shared name, compiler, dependency edges and checks, MCP; §3.1)
+are implemented. The library (asset shared) kind, Stage C (engine components, auto-load, samples) follow.
 
 A shared Point Set is **one more kind of Point Set** (a badge on the Attribute card, #202), not a new card or pillar.
 It lets many effects read points that someone else owns: the candles of every chandelier in view lit by one effect,
@@ -14,7 +15,7 @@ or the "bottom point of the hemisphere" selection that every effect uses.
 | Who makes it | the game (an engine component) or a playing effect, at runtime | a library asset, authored once |
 | Content | grows and shrinks while it plays | fixed data (shape and selection) |
 | When missing | empty: nothing is drawn from it, nothing fails | must not happen: it is cooked with the effect |
-| Runtime path | the shared effect world gathers it every advance (§4) | compiled into the reading effect's package like any Point Set; identical content is stored once (Stage B) |
+| Runtime path | the shared effect world gathers it every advance (§4) | compiled into the reading effect's package like any Point Set; identical content is stored once (not yet) |
 
 "Write to world" is for live sharing only. A definition everybody uses is a library asset, not something an effect
 writes out (the editor says so next to the write setting).
@@ -46,9 +47,27 @@ writes out (the editor says so next to the write setting).
   segment.
 - **Groups are explicit:** `Castle/Candles` lists the member names it gathers. The compiler expands a group into
   its members, so the runtime only ever sees concrete names.
-- **IDs, not text, in the editor (Stage B):** the project registry gives every shared name a stable id; effects and
-  engine components refer to the id, and the compiler writes the current name. A rename keeps every reference.
+- **IDs, not text, in the editor:** the project registry gives every shared name a stable id; effects and engine
+  components refer to the id, and the compiler writes the current name. A rename keeps every reference (§3.1).
 - **Point Sets that are not shared stay inside their effect:** their names never meet another effect's.
+
+### 3.1 The editor (Stage B)
+
+- **Registry:** the team project holds the list (`TeamProfile.SharedPointNames`, `Models/Graph/SharedPointNames.cs`),
+  like the render target slots (#112): `{id, name, attributes [{name, type Float..Float4}], members?}`. Validation:
+  valid names (the Core rule), unique ids and names, at most 15 attributes, `Alive` reserved, a group lists 1–64
+  plain names with the same attributes as the group. The compiler reads the active project's list.
+- **Entrance card:** External Points with **From = Shared name** (no new card kind, #202: a badge of the Attribute
+  card). It stores `shared` (the registry id) and `sharedName` (the name it last saw; used when the id is not in
+  the list, so a recreated list still resolves).
+- **Compile:** the card becomes Point Set kind 12. Each registered attribute and `Alive` (Float) gets a user column
+  of the scope by name (shared with Point Attributes columns of the same name and width; another width is an
+  error). An unresolved name is a compile error: the schema is unknown.
+- **Dependency graph (#203):** a soft `read` of channel `points:<name>`, carrying the registry id; the package's
+  dependency table keeps the id (category 5) so engines can find publishers and library assets by id. Registered
+  names never dangle (the game publishes them); an unregistered one is the `UnregisteredName` warning.
+- **MCP:** `libera_shared_point_names` lists names with their readers, sets entries, and removes a name only with
+  `confirm` while it is read.
 
 ## 4. The runtime registry (Core, `LbSharedPointSets.cpp`)
 

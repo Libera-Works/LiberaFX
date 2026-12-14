@@ -1,0 +1,104 @@
+using System.ComponentModel;
+using System.Text.Json;
+using LiberaFx.Models.Dependencies;
+using LiberaFx.Models.Graph;
+using LiberaFx.Services.Dependencies;
+using LiberaFx.ViewModels.Main;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
+
+namespace LiberaFx.Services.Mcp;
+
+// #201 (docs/design/shared-point-sets.md §3): the active team project's registry of shared Point Set names.
+[McpServerToolType]
+public sealed class SharedPointMcpTools
+{
+    [McpServerTool(Name = "libera_shared_point_names", OpenWorld = false)]
+    [Description("The active project's registry of shared Point Set names (#201). Games publish points under a shared name (rooted at the asset that owns them: SM_Chandelier_A/Candles); an effect reads it with External Points set to From = Shared name, which stores the name's id (renames keep working) and gets the points of every publisher, relative to the effect, with the name's attributes and Alive (1 while published, 0 while a removed point fades). A group (members = ids of names with the same attributes) reads all its names. action: list (default; each name with its readers from the dependency graph), set (add or replace one entry: name, attributes as \"Size:Float, Tint:Float3\", members for a group; id keeps an existing entry, a new entry gets one), remove (refused while effects read it unless confirm=true; the answer names the readers). Attribute types are Float..Float4, at most 15 a name; Alive is reserved. Names are at most 512 bytes, '/'-separated, with no empty parts.")]
+    public static async Task<string> Names(MainViewModel documents,
+        [Description("list (default), set or remove.")] string action = "list",
+        [Description("set / remove: the entry's id (D format); set without it adds a new entry.")] string? id = null,
+        [Description("set: the shared name, for example SM_Chandelier_A/Candles.")] string? name = null,
+        [Description("set: attributes as \"Name:Type, ...\" (Float, Float2, Float3, Float4); empty for none.")] string? attributes = null,
+        [Description("set: a group's member ids, comma-separated; omit for a plain name.")] string? members = null,
+        [Description("remove: remove even though effects read it (their reads become unregistered warnings).")] bool confirm = false)
+    {
+        if (action is not ("list" or "set" or "remove")) throw new McpException("action must be list, set or remove.");
+        await await ChatMcpExecution.InvokeAsync(() => documents.RefreshDependenciesAsync());
+        var graph = ProjectDependencyService.Shared.Graph;
+        return await ChatMcpExecution.InvokeAsync(() =>
+        {
+            var profiles = documents.TeamProfiles;
+            var current = profiles.Active.EffectiveSharedPointNames;
+            switch (action)
+            {
+                case "set":
+                {
+                    var entry = Entry(current, id, name, attributes, members);
+                    var next = current.Any(item => item.Id == entry.Id)
+                        ? current.Select(item => item.Id == entry.Id ? entry : item).ToArray()
+                        : current.Append(entry).ToArray();
+                    Save(profiles, next);
+                    return JsonSerializer.Serialize(new { saved = Row(entry, graph) });
+                }
+                case "remove":
+                {
+                    var entry = current.FirstOrDefault(item => Guid.TryParse(id, out var key) && item.Id == key)
+                        ?? throw new McpException($"No shared name has id '{id}'. Use action=list.");
+                    var readers = Readers(entry, graph);
+                    if (readers.Length > 0 && !confirm)
+                        return JsonSerializer.Serialize(new { removed = false, readers, message = $"'{entry.Name}' is read by {readers.Length} node(s). Pass confirm=true to remove it anyway." });
+                    if (current.Any(item => item.Members?.Contains(entry.Id) == true))
+                        throw new McpException($"'{entry.Name}' is a member of a group. Remove it from the group first.");
+                    Save(profiles, current.Where(item => item.Id != entry.Id).ToArray());
+                    return JsonSerializer.Serialize(new { removed = true, readers });
+                }
+                default:
+                    return JsonSerializer.Serialize(new { names = current.Select(item => Row(item, graph)), incomplete = graph.Incomplete });
+            }
+        });
+    }
+
+    private static SharedPointName Entry(IReadOnlyList<SharedPointName> current, string? id, string? name, string? attributes, string? members)
+    {
+        var key = Guid.Empty;
+        if (id is { Length: > 0 } && !Guid.TryParse(id, out key)) throw new McpException($"'{id}' is not an id.");
+        var existing = current.FirstOrDefault(item => item.Id == key);
+        if (key != Guid.Empty && existing is null) throw new McpException($"No shared name has id '{id}'. Omit id to add one.");
+        var columns = attributes is null && existing is not null
+            ? existing.Attributes
+            : Parse(attributes);
+        IReadOnlyList<Guid>? group = members is null ? existing?.Members : members.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(item => Guid.TryParse(item, out var member) ? member : throw new McpException($"'{item}' is not an id.")).ToArray();
+        return new SharedPointName(key == Guid.Empty ? Guid.NewGuid() : key, (name ?? existing?.Name ?? "").Trim(), columns, group);
+    }
+
+    private static IReadOnlyList<SharedPointAttribute> Parse(string? text)
+    {
+        try { return PointAttributeColumns.Parse(text).Select(column => new SharedPointAttribute(column.Name, column.Type)).ToArray(); }
+        catch (InvalidDataException ex) { throw new McpException(ex.Message); }
+    }
+
+    private static void Save(Settings.TeamProfilesService profiles, IReadOnlyList<SharedPointName> names)
+    {
+        try { Models.Graph.SharedPointNames.Validate(names); }
+        catch (InvalidDataException ex) { throw new McpException(ex.Message); }
+        if (!profiles.SaveSharedPointNames(profiles.Active.Id, names)) throw new McpException(profiles.Status);
+    }
+
+    // The nodes that read the entry: External Points cards whose points channel carries its id.
+    public static object[] Readers(SharedPointName entry, DependencyGraph graph) =>
+        graph.Vertices.Where(vertex => vertex.Kind == DependencyVertexKind.Channel && vertex.Category == DependencyChannelCategory.Points &&
+                                       (vertex.Id == entry.Id || vertex.Id == Guid.Empty && vertex.Tag == entry.Name))
+            .SelectMany(vertex => graph.DependedBy(vertex.Key))
+            .Where(edge => edge.Kind == DependencyEdgeKind.Read)
+            .Select(edge => (object)new { effect = edge.From, name = graph.Find(edge.From)?.Name, nodeId = edge.NodeId, node = edge.NodeName })
+            .ToArray();
+
+    private static object Row(SharedPointName entry, DependencyGraph graph) => new
+    {
+        id = entry.Id, name = entry.Name, group = entry.IsGroup, members = entry.Members,
+        attributes = string.Join(", ", entry.Attributes.Select(item => $"{item.Name}:{item.Type}")),
+        readers = Readers(entry, graph)
+    };
+}

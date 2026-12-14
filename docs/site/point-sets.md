@@ -303,6 +303,19 @@ A **Derived Field** with **From** set to **Curve** reads a curve Point Set as a 
 
 Positions are world positions; colors are optional, one a point. The points have no triangles: pick them with **Vertex** in Point Set Sample. Until the game sends points the Point Set is empty.
 
+<a id="shared-points"></a>
+### Shared names: one effect for every publisher
+
+Set **From** to **Shared name** to read points that many publishers give under one **shared name** instead of a slot of this effect. Use it when the same points come from many objects: the candles of every chandelier in a castle can be lit by one effect.
+
+* **Names belong to an asset.** A shared name starts with the asset that owns the points: `SM_Chandelier_A/Candles`, `SM_Hemisphere/Bottom`. Two assets can both have `Candles` without clashing. To read several, register a **group** (for example `Castle/Candles`) that lists them.
+* **Register names in the project.** The project keeps the list of shared names with their attributes (Float to Float4, at most 15). The card stores the name's id, so renaming a name in the list keeps every reader. Ask the assistant to manage the list (`libera_shared_point_names`); a name that is still read is only removed after you confirm.
+* **What the effect gets.** The points of every publisher, relative to the effect, with the name's attributes and **Alive** as Point Attributes (read them with Read Point Attribute). Alive is 1 while a point is published. When a publisher removes a point or goes away, its point stays where it was with Alive 0 for 120 frames, then its slot is reused: candles that go out can fade instead of vanishing.
+* **When nothing publishes.** The Point Set is empty and the effect keeps running. A publisher whose attributes differ from the registered ones is not merged and is counted in the runtime statistics.
+* **Checks.** A card that reads a name the project does not register shows a problem, and the compile stops because the attributes are unknown. The dependency graph lists which effects read each name.
+
+Games publish shared points through the effect world (see [SDK and runtime reference](engine-integration.md)); the engine components come with the engine integrations.
+
 ## Use engine meshes
 
 * **Engine Mesh** names a static mesh in the engine, bound like any other engine asset. When the effect plays, the engine sends the mesh. In the editor the Point Set viewer shows it while an engine is connected through the engine connection.

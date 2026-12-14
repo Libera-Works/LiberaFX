@@ -401,9 +401,17 @@ For groups and runtime mapping use `libera_graph_describe_group`,
   (DanglingRead, CategoryMismatch, SimilarName = warnings; Loop = info, since
   cross-effect reads see the previous frame), `vertices`. Keys are IDs:
   `effect:<assetId>`, `group:<id>`, `resource:<id>`,
-  `channel:<particles|fields|fluids|game>:<tag>`. It covers the open effects'
+  `channel:<particles|fields|fluids|game|points>:<tag>`. It covers the open effects'
   folders and the group library, unopened files included; `incomplete: true`
   means some file was unreadable, so an empty answer is not proof.
+- Shared Point Sets (#201): External Points with `source` = `shared` reads the
+  points every publisher gives under a registered shared name (asset-rooted,
+  `SM_Chandelier_A/Candles`; a group lists several), relative to the effect,
+  with the name's attributes and `Alive` as user columns. The card stores the
+  registry id (`shared`) and the name it last saw (`sharedName`). Manage the
+  registry with `libera_shared_point_names` (`list` / `set` / `remove`; remove
+  needs `confirm=true` while effects read the name). An unregistered name is an
+  `UnregisteredName` dependency warning and stops the compile.
 - Missing assets (a local file that is gone, an engine path a connected engine
   does not have) keep their reference unchanged through open and save, show
   "Missing asset: <path>" in the Inspector and Problems, and export still
