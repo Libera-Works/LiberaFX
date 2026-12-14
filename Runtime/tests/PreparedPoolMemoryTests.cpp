@@ -199,6 +199,40 @@ void largePackage(const std::string &root)
                    Result::InsufficientWork);
     LIBERAFX_CHECK(cache.stats().exhausted == 1);
 }
+
+// #153 survey of what a prepared host held at a maximum size although it did not use it (2026-12-14, per host of
+// a default pool, Release): per-particle VMs carried the root's two 512-byte Point Set count arrays and a VM for a
+// stage the shared VM runs (Field Noise Sphere 3.4 MB -> 1.5 MB); every host kept its own copy of a static
+// procedural Point Set plus the Point Attributes scratch (Logo Morph 4.1 MB -> 0.8 MB); spawn queues reserved 256
+// capture lanes a command (Fireworks 2.3 MB -> 0.34 MB). Each host also plays a few frames.
+void survey(const std::string &root)
+{
+    struct Case final
+    {
+        const char *path;
+        std::int64_t perHostBound;
+    };
+    const Case cases[] = {
+        {"/samples/FieldNoiseSphere.lfxp", 2 * kLbMiB},
+        {"/samples/CpuLogoMorph.lfxp", 3 * kLbMiB / 2},
+        {"/samples/Fireworks.lfxp", kLbMiB},
+    };
+    for (const auto &item : cases)
+    {
+        const auto package = load(read(root + item.path));
+        auto pool = std::unique_ptr<SpawnableHostPool>{};
+        const auto held = prepare(package, pool);
+        const auto perHost = held / static_cast<std::int64_t>(pool->stats().capacity);
+        std::printf("%s: %lld bytes per prepared host\n", item.path, static_cast<long long>(perHost));
+        LIBERAFX_CHECK(perHost < item.perHostBound);
+        auto lease = SpawnableHostLease{};
+        SpawnableHost *host = nullptr;
+        LIBERAFX_CHECK(pool->acquire(lease, host) == Result::Ok);
+        for (auto frame = 0; frame < 30; ++frame)
+            LIBERAFX_CHECK(host->advance(frame / 60.0, frame ? 1 / 60.0 : 0) == Result::Ok);
+        LIBERAFX_CHECK(pool->release(lease) == Result::Ok);
+    }
+}
 } // namespace liberafx::prepared_pool_memory_tests
 
 int main(int argc, char **argv)
@@ -211,6 +245,7 @@ int main(int argc, char **argv)
     liberafx::prepared_pool_memory_tests::directSprite(argv[1]);
     liberafx::prepared_pool_memory_tests::largePackage(argv[1]);
     liberafx::prepared_pool_memory_tests::trim(argv[1]);
+    liberafx::prepared_pool_memory_tests::survey(argv[1]);
     std::puts("Prepared pools stay within their memory bounds and allocate nothing once warm.");
     return 0;
 }

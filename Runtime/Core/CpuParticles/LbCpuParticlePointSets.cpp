@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <mutex>
+#include <string>
+#include <unordered_map>
 
 namespace liberafx::cpu_particle_detail {
 namespace cpu_particle_point_sets_detail {
@@ -113,6 +116,28 @@ auto readWeighting(const std::uint8_t*& cursor, std::size_t& left, PointSetSourc
     }
     return source.weighting.attribute < 6 && source.weighting.lane < liberafx::point_set::builtInWidth(
                static_cast<liberafx::point_set::Attribute>(source.weighting.attribute));
+}
+
+// #153: a procedural Point Set whose model is not animated and whose rule reads no Engine Texture is the same set in
+// every host that loads it (it is built once, at load, and never changes), so prepared hosts share one copy instead
+// of each holding its points, weights and colours. Keyed by the source's table bytes (definition, tags, weighting,
+// rule); the cache holds weak references, so the set goes when the last host does.
+std::mutex sharedSetsMutex;
+std::unordered_map<std::string, std::weak_ptr<const point_set::PointSet>> sharedSets;
+constexpr std::size_t kLbMaxSharedSets = 256;
+
+auto findSharedSet(const std::string& key) -> std::shared_ptr<const point_set::PointSet> {
+    const auto lock = std::lock_guard<std::mutex>{sharedSetsMutex};
+    const auto found = sharedSets.find(key);
+    return found == sharedSets.end() ? nullptr : found->second.lock();
+}
+
+void storeSharedSet(const std::string& key, const std::shared_ptr<const point_set::PointSet>& set) {
+    const auto lock = std::lock_guard<std::mutex>{sharedSetsMutex};
+    if (sharedSets.size() >= kLbMaxSharedSets)
+        for (auto item = sharedSets.begin(); item != sharedSets.end();)
+            item = item->second.expired() ? sharedSets.erase(item) : std::next(item);
+    if (sharedSets.size() < kLbMaxSharedSets) sharedSets[key] = set;
 }
 } // namespace cpu_particle_point_sets_detail
 using namespace cpu_particle_point_sets_detail;
@@ -322,6 +347,7 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         if (!readU32(cursor, left, length) || length == 0 || length > kMaxDefinitionBytes || length > left)
             return Result::InvalidBinary;
         auto source = std::make_unique<PointSetSource>();
+        const auto* entry = cursor;
         source->bytes.assign(cursor, cursor + length);
         cursor += length;
         left -= length;
@@ -331,6 +357,9 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
             static_cast<std::uint32_t>(source->definition.modifiers.size()), &source->model);
         if (status != LIBERA_OK) return static_cast<Result>(status);
         if (!readSuffix(cursor, left, *source)) return Result::InvalidBinary;
+        if ((source->definition.model.flags & (LIBERA_PROCEDURAL_ANIMATED | LIBERA_PROCEDURAL_ANIMATED_BASE)) == 0 &&
+            !source->engineTextures)
+            source->sharedKey.assign(reinterpret_cast<const char*>(entry), static_cast<std::size_t>(cursor - entry));
         sources.push_back(std::move(source));
     }
     return left == 0 ? refresh(0) : Result::InvalidBinary;
@@ -390,10 +419,16 @@ auto PointSetLibrary::refresh(double time) -> Result {
         if (source->set && view.vertexRevision == source->vertexRevision && view.indexRevision == source->indexRevision &&
             std::equal(source->pivot.begin(), source->pivot.end(), view.pivot))
             continue;
-        auto snapshot = std::make_shared<point_set::PointSet>();
-        auto result = snapshot->configure(view);
-        if (result == Result::Ok) result = source->adopt(std::move(snapshot), textures());
-        if (result != Result::Ok) return result;
+        auto shared = source->sharedKey.empty() ? nullptr : findSharedSet(source->sharedKey);
+        if (shared) {
+            source->set = std::move(shared);
+        } else {
+            auto snapshot = std::make_shared<point_set::PointSet>();
+            auto result = snapshot->configure(view);
+            if (result == Result::Ok) result = source->adopt(std::move(snapshot), textures());
+            if (result != Result::Ok) return result;
+            if (!source->sharedKey.empty()) storeSharedSet(source->sharedKey, source->set);
+        }
         source->vertexRevision = view.vertexRevision;
         source->indexRevision = view.indexRevision;
         std::copy_n(view.pivot, 3, source->pivot.begin());
