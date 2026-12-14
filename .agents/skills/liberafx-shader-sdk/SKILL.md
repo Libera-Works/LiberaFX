@@ -29,6 +29,11 @@ The contract is `docs/design/shader-sdk.md`; read it before changing a module. T
   - **Unreal RDG:** rounds buffers up to 64 KiB pages, so never validate exact sizes with `GetDimensions`.
   - **Godot RD:** push-constant blocks must equal the reflected size exactly (12 bytes is not 16).
   - **Unity:** the dialect uses inline `_linear_clamp` samplers and its own resource names. Check the generated `.compute` before assuming the Unreal names.
+- **Compile time (#195; `docs/design/shader-sdk.md` §6.1).** Compilers inline every call, so a large function called from N places is compiled N times, and the time grows faster than N (one `Libera/Sprite` variant took about 100 s; Fluid 2D `ApplyForces` about 6 min).
+  - Call a large function (the pixel interpreter, `LiberaWorldFieldEvaluate`/`Read`, an SDF, FBM) from **one** place. To call it several times, put the one call inside a `LIBERA_LOOP` and take the results with selects. Keep the same expressions so results do not change.
+  - Mark loops with heavy bodies `LIBERA_LOOP`: a bare loop with a constant bound is unrolled by FXC.
+  - Before a `LIBERA_LOOP`, copy constant-buffer arrays into a local array with constant indices (a dynamic constant-buffer index breaks Unreal D3D12).
+  - Measure with `fxc.exe /T cs_5_0 /E <kernel> /O3` on the generated Unity file (`ps_5_0` for a pixel path), or with the Unity warm-up log.
 - **Binding budget (GpuParticle and any big kernel).**
   - Unreal SM5: at most 64 SRVs per kernel; going over is a fatal error at editor start ("Shader is using too many SRVs").
   - Unity D3D11: at most 8 UAVs.
