@@ -20,7 +20,7 @@
   "layers": {
     "ui": ["Views/**", "**/*.axaml", "Assets/Translations/**"],
     "editor": ["ViewModels/**"],
-    "compiler": ["Services/Compilation/**", "Services/Gpu/**", "Services/Procedural/**", "Services/PointSets/**", "Services/Sprite/**", "Services/Preview/**", "Models/Graph/**", "Models/Resources/**", "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**", "Gpu/**", "SDK/**", "Tools/Converter/**"],
+    "compiler": ["Services/Compilation/**", "Services/Dependencies/**", "Models/Dependencies/**", "Services/Gpu/**", "Services/Procedural/**", "Services/PointSets/**", "Services/Sprite/**", "Services/Preview/**", "Models/Graph/**", "Models/Resources/**", "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**", "Gpu/**", "SDK/**", "Tools/Converter/**"],
     "runtime": ["Runtime/**", "LiberaFx.Shaders.Abstractions/**", "LiberaFx.Shaders.Backends/**"]
   },
   "sharedStyles": {

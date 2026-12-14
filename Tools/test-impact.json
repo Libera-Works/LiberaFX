@@ -191,7 +191,7 @@
       "globs": [
         "Services/Compilation/**", "Services/Gpu/**", "Services/Procedural/**", "Services/PointSets/**", "Services/Sprite/**",
         "Services/Assets/EnginePackageExport.cs", "Services/Assets/EngineResourceBindings.cs", "Services/Assets/ResourceIdentity*.cs",
-        "Models/Graph/**", "Models/Resources/**",
+        "Models/Graph/**", "Models/Resources/**", "Models/Dependencies/**", "Services/Dependencies/**",
         "Assets/Nodes/**", "Assets/Enums/**", "Assets/Modules/**", "Assets/Polymorphism/**", "Assets/Tags/**", "Assets/Engines/**",
         "Gpu/LiberaGpu.Core/**", "Tools/Converter/**", "LiberaFx.csproj", "LiberaFx.slnx", "SDK/**"
       ],
