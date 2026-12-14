@@ -61,6 +61,7 @@
       "Runtime/include/liberafx/LbInteropCustomNodes.h",
       "Runtime/Core/CustomNodeCalls.inl",
       "Runtime/tests/TestCheck.h",
+      "Runtime/tests/TestNoErrorDialogs.cpp",
       "Runtime/tests/LegacyProgramTranslator.h",
       "Runtime/tests/CustomInvocationFixture.h",
       "Runtime/tests/DrawDescriptionTests.cpp",
