@@ -61,8 +61,8 @@ public static partial class ParticleSamples
         var rim = topology.Add("TopologyOutput", PointSetRingsTopology, (TopologyLayer.OutputParameter, "string", PointSetRingsTopology));
         topology.Wire(source, rule, TopologyLayer.DrawPort);
         topology.Wire(rule, rim, TopologyLayer.DrawPort);
-        // The rings turn until the game stops the effect.
-        var graph = GraphLayers.Ensure(root.Graph with { AutoDestroyWhenIdle = false }, GraphLayer.Topology, out var layer);
+        // The rings turn until the game stops the effect: an effect with only Direct Draws at its root never idles (#194).
+        var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Topology, out var layer);
         return graph with { Nodes = graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = topology.Graph } : node).ToArray() };
     }
 }

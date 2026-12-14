@@ -245,9 +245,13 @@ public:
     // Live particles an ending scope waits for: all but Direct Draw items (persistent systems), which
     // exist while their scope does and never hold its end.
     std::size_t drainCount() const noexcept;
-    // Whether live particles keep an auto-ending (idle) scope running: any non-persistent live particle,
-    // or, in a scope of Direct Draws only, any live item (it lasts until stopped).
+    // Whether live particles keep an auto-ending (idle) scope running: any non-persistent live particle.
+    // Direct Draw items never do; a scope of Direct Draws only is lifetime-less instead (lifetimeless).
     bool holdsIdle() const noexcept;
+    // #194: no particle system of the scope ends by itself: every system is a Direct Draw item (persistent), or there
+    // is none (a Direct Ribbon drawing a Point Set topology has no particle program). SpawnableHost decides with it
+    // whether the scope is lifetime-less (it then stays until stopped).
+    bool lifetimeless() const noexcept;
     std::size_t reservedCapacity() const noexcept;
     // Allocates every system's particle slots up to its capacity now (they otherwise grow as spawning needs them),
     // so later frames never grow them. Prepared pool hosts call it; InsufficientWork when memory runs out.

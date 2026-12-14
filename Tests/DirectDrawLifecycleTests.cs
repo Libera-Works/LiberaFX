@@ -6,7 +6,8 @@ using LiberaFx.Services.Samples;
 namespace LiberaFx.Tests;
 
 // A Direct Draw has no lifetime of its own: it lasts while its scope does (Lifetime, natural end, stop) and
-// never holds that scope's end. A scope of Direct Draws only stays until it is ended or stopped.
+// never holds that scope's end. A scope of Direct Draws only is lifetime-less (#194): it stays until it is ended or
+// stopped, even with End automatically when idle on.
 public static class DirectDrawLifecycleTests
 {
     public static void Run()
@@ -57,6 +58,20 @@ public static class DirectDrawLifecycleTests
                 Require(at >= 5 && at < 5.2, $"A natural end is not held by the Direct Draw item (finished at {at}).");
             }
             finally { Check(release(only)); }
+
+            // #194: Direct Ribbons of a Point Set topology have no particle program at all; with End automatically when
+            // idle on (the default) the root still stays, from the first frame on.
+            var rings = SpawnableGroupPackage.Compile(ParticleSamples.Create(ParticleSamples.PointSetRingsName));
+            Require(rings.AutoDestroyWhenIdle, "The rings sample keeps End automatically when idle on.");
+            var ringsHost = Create(SpawnableGroupPackageBinary.Serialize(rings));
+            try
+            {
+                Require(Run(ringsHost, 0, 5) < 0, "A root of Direct Ribbons of a Point Set topology stays until it is ended.");
+                Check(end(ringsHost));
+                var at = Run(ringsHost, 5 + 1.0 / 30, 6);
+                Require(at >= 5 && at < 5.2, $"A natural end finishes the rings at once (finished at {at}).");
+            }
+            finally { Check(release(ringsHost)); }
         }
         finally { NativeLibrary.Free(library); }
         Console.WriteLine("Direct Draw lifecycle: scopes end by their Lifetime; Direct Draws never hold an end.");

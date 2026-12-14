@@ -266,6 +266,10 @@ auto SpawnableHost::Impl::tryBeginAutoEnd(double at, bool &began) -> Result {
       (templates.empty() && packageData.cpuPrograms.empty())) {
     return Result::Ok;
   }
+  // #194: an effect whose root holds only lifetime-less things (Direct Draws) stays until stopped.
+  if (lifetimeless(cpuParticles.get(), nullptr)) {
+    return Result::Ok;
+  }
   if (cpuParticles && (cpuParticles->canEmit() || cpuParticles->holdsIdle() ||
       cpuParticles->hasPendingRoutes() || cpuParticles->publishesFields(at)))
   {

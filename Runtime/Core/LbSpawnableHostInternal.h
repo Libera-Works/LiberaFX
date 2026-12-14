@@ -890,6 +890,11 @@ struct SpawnableHost::Impl final {
   auto tryBeginAutoEnd(double at, bool &began) -> Result;
   // #180: ends an Effect node instance (endWhenIdle template) once nothing in it can still emit or signal.
   auto endInstanceIfIdle(TemplateState &state, InstanceInfo &instance, double at) -> Result;
+  // #194: the one definition of a lifetime-less scope. A scope (the root: container null; or a template's instance)
+  // whose particle programs are all Direct Draw items (or that has none, like Direct Ribbons of a Point Set topology)
+  // and which has no Spawnable or Effect node template of its own has nothing that ends by itself: End automatically
+  // when idle never ends it, it stays until stopped. Waiting Signals and Field publishing are checked as before.
+  auto lifetimeless(const CpuParticleWorld *cpu, const std::array<std::uint8_t, 16> *container) const -> bool;
   using RetirementCursor = topology::detail::CpuTopologyContinuation::RetirementCursor;
   using FinishCursor = topology::detail::CpuTopologyContinuation::FinishCursor;
   auto finishIfQuiescent() -> Result;

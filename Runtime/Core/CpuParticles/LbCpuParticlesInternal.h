@@ -536,7 +536,8 @@ struct System final {
     PointSetLibrary* pointSets = nullptr;
     Id id{}, emissionSource{}, rateSource{};
     bool emissionCanContinue = true;
-    // A Direct Draw item (package emission byte 2): it never holds its scope's end (drainCount, holdsIdle).
+    // A Direct Draw item (package emission byte 2): it never holds its scope's end (drainCount, holdsIdle); a scope of
+    // Direct Draws only is lifetime-less instead (lifetimeless, #194).
     bool persistent = false;
     std::uint32_t capacity = 0, seed = 0, queueCapacity = 0, burst = 0, emissionComponent = 0, customCount = 0, rateComponent = 0;
     double rate = 0, warmupTime = 0, warmupRemaining = 0, remainder = 0, lastTotal = 0, lastTime = -1, stepDelta = 0;

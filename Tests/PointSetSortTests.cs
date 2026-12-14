@@ -158,6 +158,11 @@ internal static class PointSetSortTests
                 Require(Math.Abs(radius - expected) < .2, $"Ring {index + 1} has radius {radius:0.###}, not about {expected}.");
             }
         }
+        // #194: an effect with only Direct Draws at its root has nothing that ends by itself, so it stays until stopped,
+        // even with End automatically when idle on (the sample keeps the default).
+        Require(package.AutoDestroyWhenIdle, "The rings sample keeps End automatically when idle on.");
+        Check(Export<RootFinished>("libera_spawnable_host_root_finished")(host, out var finished), "root finished");
+        Require(finished == 0, "The Direct Draw-only rings are still playing after half a second (End automatically when idle is on).");
         for (var index = 0; index < adapters.Count; index++)
         {
             var built = new TopologyStatus { StructSize = (uint)Marshal.SizeOf<TopologyStatus>() };
@@ -272,6 +277,7 @@ internal static class PointSetSortTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int RootFinished(ulong host, out uint finished);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Describe(byte[] json, ulong bytes, uint preview, out IntPtr description, byte[] message, uint capacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void DescriptionDestroy(IntPtr description);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdapterCreate(IntPtr description, uint draw, out IntPtr adapter);

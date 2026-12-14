@@ -334,11 +334,25 @@ auto SpawnableHost::Impl::evaluateFrame(double at) -> Result {
   return Result::InstructionBudgetExceeded;
 }
 
+auto SpawnableHost::Impl::lifetimeless(const CpuParticleWorld *cpu, const std::array<std::uint8_t, 16> *container) const
+    -> bool {
+  if (!cpu || !cpu->lifetimeless()) {
+    return false;
+  }
+  return std::none_of(templates.begin(), templates.end(), [container](const auto &state) {
+    const auto &parent = state->data->parentContainerId;
+    return container ? parent && *parent == *container : !parent;
+  });
+}
+
 // #180: an Effect node plays a whole effect as a template. Like the effect root with End automatically when idle, an
 // instance ends naturally once it cannot emit, holds no waiting Signals and owns no running child instances: its
 // remaining particles finish their lives while it retires, and Destroy (natural) fires on the node afterwards.
 auto SpawnableHost::Impl::endInstanceIfIdle(TemplateState &state, InstanceInfo &instance, double at) -> Result {
   if (instance.retiring || state.data->dynamicEmissionKeepAlive || std::isfinite(instance.life)) {
+    return Result::Ok;
+  }
+  if (lifetimeless(instance.cpuParticles.get(), &state.data->containerId)) {
     return Result::Ok;
   }
   if (instance.cpuParticles && (instance.cpuParticles->canEmit() || instance.cpuParticles->holdsIdle() ||

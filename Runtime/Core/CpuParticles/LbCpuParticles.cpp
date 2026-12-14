@@ -1200,17 +1200,19 @@ auto CpuParticleWorld::drainCount() const noexcept -> std::size_t
 }
 auto CpuParticleWorld::holdsIdle() const noexcept -> bool
 {
-    auto transient = false, persistentLive = false;
     for (auto& system : impl_->systems)
     {
-        if (!system->persistent)
-        {
-            transient = true;
-            if (system->live != 0) return true;
-        }
-        else persistentLive = persistentLive || system->live != 0;
+        if (!system->persistent && system->live != 0) return true;
     }
-    return !transient && persistentLive;
+    return false;
+}
+auto CpuParticleWorld::lifetimeless() const noexcept -> bool
+{
+    for (auto& system : impl_->systems)
+    {
+        if (!system->persistent) return false;
+    }
+    return true;
 }
 auto CpuParticleWorld::canEmit() const noexcept -> bool
 {
