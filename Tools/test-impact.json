@@ -18,7 +18,8 @@
     "dotnet-bin": {
       "title": "Build the .NET test binary",
       "steps": [
-        { "run": ["dotnet", "build", "Tests/CommentImageSmokeTests.csproj", "-c", "Release", "-o", "{bin}"] }
+        { "run": ["dotnet", "build", "Tests/CommentImageSmokeTests.csproj", "-c", "Release", "-o", "{bin}"] },
+        { "run": ["dotnet", "restore", "Tools/Converter/LiberaFx.Converter.csproj"] }
       ]
     },
     "native-build": {
