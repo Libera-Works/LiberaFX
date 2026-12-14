@@ -266,7 +266,8 @@ internal static class TopologyDrawMatrixTests
         public uint metric, falloff, aggregate, passes;
         public float blendWeight;
         public uint includeSelf;
-        public float filterLength;
+        public float filterLength, maxLength;
+        public uint closed; // #183 Point Order
     }
 
     [StructLayout(LayoutKind.Sequential)]
