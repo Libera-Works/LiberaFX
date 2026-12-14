@@ -272,7 +272,20 @@ internal static class LiveGameEditorUiTests
                         [new(FirstTarget, "Contract-double instance A", false, 1), new(SecondTarget, "Contract-double instance B", false, 1)]);
                     var output = Path.Combine(Directory, "response.json");
                     await File.WriteAllTextAsync(output + ".tmp", JsonSerializer.Serialize(response, Json), stop.Token);
-                    File.Move(output + ".tmp", output, overwrite: true);
+                    // The editor may be reading the previous response: Windows refuses to replace a file that is
+                    // open, even with delete sharing, so the double retries for a moment.
+                    for (var attempt = 0; ; ++attempt)
+                    {
+                        try
+                        {
+                            File.Move(output + ".tmp", output, overwrite: true);
+                            break;
+                        }
+                        catch (Exception moveError) when (moveError is IOException or UnauthorizedAccessException && attempt < 200)
+                        {
+                            await Task.Delay(10, stop.Token);
+                        }
+                    }
                 }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
