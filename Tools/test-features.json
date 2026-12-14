@@ -3922,7 +3922,6 @@
       "paths": [
         "Services/Samples/ParticleSamples.cs",
         "Services/Samples/ParticleSamples.RenderTargets.cs",
-        "Services/Samples/ParticleSamples.Reference.cs",
         "Services/Samples/EffectSampleAuthoring.cs",
         "Services/Samples/GameEffectTemplates.cs",
         "Assets/Samples/**",
@@ -3940,6 +3939,31 @@
       },
       "smoke": {
         "dotnet": ["--particle-samples", "--sample-spawn-sources"]
+      }
+    },
+    {
+      "id": "reference-effects",
+      "title": "Reference Effects",
+      "group": "authoring",
+      "summary": "The everyday effects of other engines built with the Effect Graph only (#163): fire, smoke, sparks, explosion, hit, muzzle flash, magic circle, rain and snow, portal, trail, landing dust, splash, aura and beam, played in the three engines.",
+      "paths": [
+        "Services/Samples/ParticleSamples.Reference.cs",
+        "Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaReferenceEffectsTests.cpp",
+        "Runtime/Integrations/Unity/Editor/Tests/LiberaReferenceEffectsVerification.cs",
+        "Runtime/Integrations/Godot/Tests/reference_effects_smoke.gd"
+      ],
+      "dependsOn": ["samples", "cpu-particles", "direct-draw"],
+      "tests": {
+        "dotnet": ["--particle-samples"],
+        "unreal": ["Libera.Runtime.ReferenceEffects"],
+        "godot": ["reference_effects_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaReferenceEffectsVerification.Run"]
+      },
+      "smoke": {
+        "dotnet": ["--particle-samples"],
+        "unreal": ["Libera.Runtime.ReferenceEffects"],
+        "godot": ["reference_effects_smoke"],
+        "unity": ["LiberaFx.Unity.Editor.LiberaReferenceEffectsVerification.Run"]
       }
     },
     {

@@ -95,6 +95,13 @@
       "timeoutSeconds": 900,
       "$comment": "#164: particles ride a Spline Container (Engine Spline slot Rail) with Follow Curve. Needs com.unity.splines."
     },
+    "LiberaFx.Unity.Editor.LiberaReferenceEffectsVerification.Run": {
+      "env": {
+        "LIBERAFX_UNITY_REFERENCE_FIXTURES": "{fixtures}/samples"
+      },
+      "draws": true,
+      "timeoutSeconds": 600
+    },
     "LiberaFx.Unity.Editor.LiberaMovingHomeVerification.Run": {
       "env": {
         "LIBERAFX_UNITY_MOVING_HOME_FIXTURES": "{fixtures}/moving-home"

@@ -260,6 +260,75 @@
       "repoFiles": [], "renderers": ["forward_plus"], "window": true, "env": {}, "args": [], "timeoutSeconds": 180, "testHooks": true,
       "$comment": "#164: particles ride the Path3D (Engine Spline slot Rail) with Follow Curve."
     },
+    "reference_effects_smoke": {
+      "files": [
+        {
+          "from": "samples/ReferenceFire.lfxp",
+          "to": "ReferenceFire.lfxp"
+        },
+        {
+          "from": "samples/ReferenceSmoke.lfxp",
+          "to": "ReferenceSmoke.lfxp"
+        },
+        {
+          "from": "samples/ReferenceSparks.lfxp",
+          "to": "ReferenceSparks.lfxp"
+        },
+        {
+          "from": "samples/ReferenceExplosion.lfxp",
+          "to": "ReferenceExplosion.lfxp"
+        },
+        {
+          "from": "samples/ReferenceHitImpact.lfxp",
+          "to": "ReferenceHitImpact.lfxp"
+        },
+        {
+          "from": "samples/ReferenceMuzzleFlash.lfxp",
+          "to": "ReferenceMuzzleFlash.lfxp"
+        },
+        {
+          "from": "samples/ReferenceMagicCircle.lfxp",
+          "to": "ReferenceMagicCircle.lfxp"
+        },
+        {
+          "from": "samples/ReferenceRainSnow.lfxp",
+          "to": "ReferenceRainSnow.lfxp"
+        },
+        {
+          "from": "samples/ReferencePortal.lfxp",
+          "to": "ReferencePortal.lfxp"
+        },
+        {
+          "from": "samples/ReferenceTrail.lfxp",
+          "to": "ReferenceTrail.lfxp"
+        },
+        {
+          "from": "samples/ReferenceLandingDust.lfxp",
+          "to": "ReferenceLandingDust.lfxp"
+        },
+        {
+          "from": "samples/ReferenceSplash.lfxp",
+          "to": "ReferenceSplash.lfxp"
+        },
+        {
+          "from": "samples/ReferenceAura.lfxp",
+          "to": "ReferenceAura.lfxp"
+        },
+        {
+          "from": "samples/ReferenceBeam.lfxp",
+          "to": "ReferenceBeam.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 300,
+      "testHooks": false
+    },
     "moving_home_smoke": {
       "files": [
         {
