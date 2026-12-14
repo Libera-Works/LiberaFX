@@ -5,6 +5,7 @@
 #pragma once
 #include <godot_cpp/classes/compositor_effect.hpp>
 #include <godot_cpp/classes/render_data.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
@@ -15,7 +16,7 @@
 #include <mutex>
 #include <vector>
 
-namespace godot { class Viewport; }
+namespace godot { class Viewport; class RenderingDevice; }
 
 namespace liberafx::godot_adapter {
 

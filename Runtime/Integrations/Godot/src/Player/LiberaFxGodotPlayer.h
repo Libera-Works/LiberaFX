@@ -214,6 +214,11 @@ public:
     Dictionary _test_gpu_particle_sort(const godot::PackedByteArray& particles, const godot::PackedFloat32Array& outputs,
         const godot::PackedFloat32Array& camera, const godot::PackedInt64Array& info);
 
+    // #175 CPU scene depth: the shared world uses this image (width x height, row 0 at the top, Godot units along the
+    // view) instead of the readback; camera: 16 doubles, row-major, columns Right, Up, Forward (view), Position.
+    // width 0 ends it. Returns whether the image is in use.
+    bool _test_set_cpu_scene_depth(const godot::PackedFloat32Array& depth, std::int64_t width, std::int64_t height,
+        const godot::PackedFloat64Array& camera, double p00, double p11);
     // Root CPU particles of one system: 10 doubles each (id, x, y, z, r, g, b, a, size x, size y).
     PackedFloat64Array _test_read_cpu_particles(const String& systemId);
 

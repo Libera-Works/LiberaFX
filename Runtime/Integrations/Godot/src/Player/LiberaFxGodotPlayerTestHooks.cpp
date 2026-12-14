@@ -84,6 +84,22 @@ Dictionary LiberaEffectPlayer::_test_read_gpu_point_sets(std::int64_t emitter)
     return fields;
 }
 
+bool LiberaEffectPlayer::_test_set_cpu_scene_depth(const godot::PackedFloat32Array& depth, std::int64_t width,
+    std::int64_t height, const godot::PackedFloat64Array& camera, double p00, double p11)
+{
+    auto* shared = LiberaSharedEffectWorld::of(*this);
+    if (!shared || camera.size() != 16 || width < 0 || height < 0 || depth.size() != width * height) return false;
+    auto image = CpuSceneDepthImage{};
+    image.width = static_cast<int>(width);
+    image.height = static_cast<int>(height);
+    image.depth.assign(depth.ptr(), depth.ptr() + depth.size());
+    for (auto i = 0; i < 16; ++i) image.camera[i] = camera[i];
+    image.p00 = p00;
+    image.p11 = p11;
+    shared->set_scene_depth_for_test(image);
+    return width > 0 && height > 0;
+}
+
 // #168/#175: one case of gpu-particle-sort.json through the GPU sort passes. info: capacity, stride, position offset, mode.
 Dictionary LiberaEffectPlayer::_test_gpu_particle_sort(const godot::PackedByteArray& particles,
     const godot::PackedFloat32Array& outputs, const godot::PackedFloat32Array& camera, const godot::PackedInt64Array& info)

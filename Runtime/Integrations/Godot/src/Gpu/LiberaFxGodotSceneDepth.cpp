@@ -170,6 +170,12 @@ LiberaSceneDepthEffect::~LiberaSceneDepthEffect()
         if (pipeline_.is_valid()) rd->free_rid(pipeline_);
         if (shader_.is_valid()) rd->free_rid(shader_);
         if (sampler_.is_valid()) rd->free_rid(sampler_);
+        // The small CPU copy is recreated by the next effect that records one.
+        auto& copy = kLbCpuSceneDepthCopy();
+        if (copy.texture.is_valid()) rd->free_rid(copy.texture);
+        copy.texture = RID{};
+        copy.width = copy.height = 0;
+        copy.inFlight = false;
     }
 }
 

@@ -19,7 +19,11 @@
       "env": {},
       "args": [],
       "timeoutSeconds": 180,
-      "driver": ["--godot-breakpoint", "{godot}", "{project}"],
+      "driver": [
+        "--godot-breakpoint",
+        "{godot}",
+        "{project}"
+      ],
       "$comment": "Driven by the editor test binary: it writes res://breakpoint.lfxp, starts Godot headless with LIBERAFX_GODOT_TEST_DEBUG_INVITATION and resumes the paused smoke over the live execution-debug service."
     },
     "signal_value_smoke": {
@@ -46,11 +50,19 @@
     },
     "units_smoke": {
       "files": [
-        {"from": "units/units.lfxp", "to": "units.lfxp"},
-        {"from": "units/units.txt", "to": "units.txt"}
+        {
+          "from": "units/units.lfxp",
+          "to": "units.lfxp"
+        },
+        {
+          "from": "units/units.txt",
+          "to": "units.txt"
+        }
       ],
       "repoFiles": [],
-      "renderers": ["forward_plus"],
+      "renderers": [
+        "forward_plus"
+      ],
       "window": true,
       "env": {},
       "args": [],
@@ -694,11 +706,20 @@
     },
     "fluid_pool_smoke": {
       "files": [
-        {"from": "samples/Fluid3DSmoke.lfxp", "to": "Fluid3DSmoke.lfxp"},
-        {"from": "f2d/fluid-only.lfxp", "to": "fluid-only.lfxp"}
+        {
+          "from": "samples/Fluid3DSmoke.lfxp",
+          "to": "Fluid3DSmoke.lfxp"
+        },
+        {
+          "from": "f2d/fluid-only.lfxp",
+          "to": "fluid-only.lfxp"
+        }
       ],
       "repoFiles": [],
-      "renderers": ["mobile", "forward_plus"],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
       "window": true,
       "env": {},
       "args": [],
@@ -743,7 +764,11 @@
       "env": {},
       "args": [],
       "timeoutSeconds": 180,
-      "driver": ["--godot-package-preview", "{godot}", "{dll}"],
+      "driver": [
+        "--godot-package-preview",
+        "{godot}",
+        "{dll}"
+      ],
       "$comment": "Driven by the editor test binary: it starts a PreviewHost, stages its own project with this GDExtension and the addon scripts, starts Godot headless with the WSS invitation and presses the editor's Send button."
     },
     "gpu_canonical": {
@@ -1576,6 +1601,52 @@
       "testHooks": true,
       "$comment": "Optional user arg --capture adds the scene capture path."
     },
+    "cpu_scene_depth_smoke": {
+      "files": [
+        {
+          "from": "sd/cpu-scene-depth.lfxp",
+          "to": "cpu-scene-depth.lfxp"
+        },
+        {
+          "from": "sd/cpu-scene-depth.node.txt",
+          "to": "cpu-scene-depth.node.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
+      "$comment": "#175: CPU particles collide with an injected scene depth."
+    },
+    "cpu_scene_depth_capture_smoke": {
+      "files": [
+        {
+          "from": "sd/cpu-scene-depth.lfxp",
+          "to": "cpu-scene-depth.lfxp"
+        },
+        {
+          "from": "sd/cpu-scene-depth.node.txt",
+          "to": "cpu-scene-depth.node.txt"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180,
+      "testHooks": true,
+      "$comment": "#175: the same with the real camera depth read back from a floor quad."
+    },
     "smoke": {
       "files": [
         {
@@ -1669,17 +1740,44 @@
     },
     "topology_compute_smoke": {
       "files": [
-        {"from": "topo/trail.lfxp", "to": "trail.lfxp"},
-        {"from": "topo/chain.lfxp", "to": "chain.lfxp"},
-        {"from": "topo/spatial.lfxp", "to": "spatial.lfxp"},
-        {"from": "topo/shortest-path.lfxp", "to": "shortest-path.lfxp"},
-        {"from": "topo/propagation.lfxp", "to": "propagation.lfxp"},
-        {"from": "topo/sequential.lfxp", "to": "sequential.lfxp"},
-        {"from": "topo/merged.lfxp", "to": "merged.lfxp"},
-        {"from": "topo/chain-placed.lfxp", "to": "chain-placed.lfxp"}
+        {
+          "from": "topo/trail.lfxp",
+          "to": "trail.lfxp"
+        },
+        {
+          "from": "topo/chain.lfxp",
+          "to": "chain.lfxp"
+        },
+        {
+          "from": "topo/spatial.lfxp",
+          "to": "spatial.lfxp"
+        },
+        {
+          "from": "topo/shortest-path.lfxp",
+          "to": "shortest-path.lfxp"
+        },
+        {
+          "from": "topo/propagation.lfxp",
+          "to": "propagation.lfxp"
+        },
+        {
+          "from": "topo/sequential.lfxp",
+          "to": "sequential.lfxp"
+        },
+        {
+          "from": "topo/merged.lfxp",
+          "to": "merged.lfxp"
+        },
+        {
+          "from": "topo/chain-placed.lfxp",
+          "to": "chain-placed.lfxp"
+        }
       ],
       "repoFiles": [],
-      "renderers": ["mobile", "forward_plus"],
+      "renderers": [
+        "mobile",
+        "forward_plus"
+      ],
       "window": true,
       "env": {},
       "args": [],
@@ -1838,14 +1936,27 @@
     },
     "far_origin_smoke": {
       "files": [
-        {"from": "draw-order/draw-order.lfxp", "to": "draw-order.lfxp"},
-        {"from": "bounds/bounds-cpu-owner.lfxp", "to": "bounds-cpu-owner.lfxp"},
-        {"from": "bounds/bounds-cpu-system.txt", "to": "bounds-cpu-system.txt"}
+        {
+          "from": "draw-order/draw-order.lfxp",
+          "to": "draw-order.lfxp"
+        },
+        {
+          "from": "bounds/bounds-cpu-owner.lfxp",
+          "to": "bounds-cpu-owner.lfxp"
+        },
+        {
+          "from": "bounds/bounds-cpu-system.txt",
+          "to": "bounds-cpu-system.txt"
+        }
       ],
       "repoFiles": [],
-      "renderers": ["forward_plus"],
+      "renderers": [
+        "forward_plus"
+      ],
       "window": true,
-      "env": {"LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"},
+      "env": {
+        "LIBERAFX_PIXEL_ARTIFACTS": "{artifacts}"
+      },
       "args": [],
       "timeoutSeconds": 180,
       "testHooks": true,
@@ -1854,7 +1965,9 @@
     "math_determinism_smoke": {
       "files": [],
       "repoFiles": [],
-      "renderers": ["forward_plus"],
+      "renderers": [
+        "forward_plus"
+      ],
       "window": false,
       "env": {},
       "args": [],
