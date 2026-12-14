@@ -145,6 +145,95 @@ auto drawTextures(const Renderer& item, std::uint32_t list) -> const std::vector
     if (list == LIBERA_DRAW_LIST_MODEL_TEXTURES && item.model) return &item.model->textures;
     return nullptr;
 }
+// #181: a ribbon's Engine Material has no model lists.
+auto drawInputs(const TopologyDraw& item, std::uint32_t list) -> const std::vector<liberafx::draw::Input>*
+{
+    return list == LIBERA_DRAW_LIST_INPUTS ? &item.inputs : nullptr;
+}
+auto drawMaterials(const TopologyDraw& item, std::uint32_t list) -> const std::vector<liberafx::draw::MaterialSlot>*
+{
+    return list == LIBERA_DRAW_LIST_MATERIALS ? &item.materials : nullptr;
+}
+auto drawTextures(const TopologyDraw& item, std::uint32_t list) -> const std::vector<liberafx::draw::Texture>*
+{
+    return list == LIBERA_DRAW_LIST_TEXTURES ? &item.textures : nullptr;
+}
+
+// A renderer's or topology draw's list entries (libera_gpu_payload_renderer_* / topology_*).
+template <class Item>
+auto listInput(LiberaGpuPayloadHandle payload, const Item* item, std::uint32_t list, std::uint32_t entry, LiberaDrawInput* input)
+    -> LiberaResult;
+template <class Item>
+auto listResource(LiberaGpuPayloadHandle payload, const Item* item, std::uint32_t list, std::uint32_t entry,
+    LiberaDrawResource* resource) -> LiberaResult;
+template <class Item>
+auto listString(LiberaGpuPayloadHandle payload, const Item* item, std::uint32_t list, std::uint32_t entry, std::uint32_t part,
+    std::uint8_t* destination, std::uint64_t capacity, std::uint64_t* outByteCount) -> LiberaResult;
+
+template <class Item>
+auto listInput(LiberaGpuPayloadHandle payload, const Item* item, std::uint32_t list, std::uint32_t entry, LiberaDrawInput* input)
+    -> LiberaResult
+{
+    const auto* inputs = item ? drawInputs(*item, list) : nullptr;
+    if (!inputs || entry >= inputs->size()) return missing(payload);
+    const auto& value = (*inputs)[entry];
+    auto full = LiberaDrawInput{};
+    full.structSize = sizeof(full);
+    full.width = value.width;
+    full.sourceComponent = value.sourceComponent;
+    full.hasSource = value.source ? 1u : 0u;
+    full.hasParameter = value.parameter ? 1u : 0u;
+    if (value.source) std::memcpy(full.source, value.source->data(), 16);
+    std::copy(value.defaults.begin(), value.defaults.end(), full.defaults);
+    if (value.parameter)
+    {
+        full.parameterVector = value.parameter->vector ? 1u : 0u;
+        full.parameterSlot = value.parameter->slot;
+        full.parameterAssociation = value.parameter->association;
+        full.parameterIndex = value.parameter->index;
+    }
+    return copyOut(full, input);
+}
+
+template <class Item>
+auto listResource(LiberaGpuPayloadHandle payload, const Item* item, std::uint32_t list, std::uint32_t entry,
+    LiberaDrawResource* resource) -> LiberaResult
+{
+    if (!item) return missing(payload);
+    auto full = LiberaDrawResource{};
+    full.structSize = sizeof(full);
+    if (const auto* materials = drawMaterials(*item, list))
+    {
+        if (entry >= materials->size()) return LIBERA_INVALID_ARGUMENT;
+        full.slot = (*materials)[entry].slot;
+        return copyOut(full, resource);
+    }
+    const auto* textures = drawTextures(*item, list);
+    if (!textures || entry >= textures->size()) return LIBERA_INVALID_ARGUMENT;
+    const auto& texture = (*textures)[entry];
+    full.slot = texture.slot;
+    full.association = texture.association;
+    full.index = texture.index;
+    return copyOut(full, resource);
+}
+
+template <class Item>
+auto listString(LiberaGpuPayloadHandle payload, const Item* item, std::uint32_t list, std::uint32_t entry, std::uint32_t part,
+    std::uint8_t* destination, std::uint64_t capacity, std::uint64_t* outByteCount) -> LiberaResult
+{
+    if (!item) return missing(payload);
+    if (const auto* inputs = drawInputs(*item, list); inputs && entry < inputs->size())
+    {
+        const auto& input = (*inputs)[entry];
+        if (part == 0) return copyText(input.id, destination, capacity, outByteCount);
+        if (part == 1) return copyText(input.parameter ? input.parameter->name : std::string{}, destination, capacity, outByteCount);
+    }
+    if (const auto* materials = drawMaterials(*item, list); materials && entry < materials->size() && part == 0)
+        return copyText((*materials)[entry].path, destination, capacity, outByteCount);
+    if (const auto* textures = drawTextures(*item, list); textures && entry < textures->size() && part <= 1)
+        return copyText(part == 0 ? (*textures)[entry].name : (*textures)[entry].path, destination, capacity, outByteCount);
+    return LIBERA_INVALID_ARGUMENT;
+}
 
 // Hands out a read payload, or deletes it and writes the reason.
 auto finishRead(liberafx::Result result, const liberafx::draw::DescribeError& error, LiberaGpuPayload* handle,
@@ -384,67 +473,39 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer_input(LiberaGpuPayloadHandle payload, uint32_t owner,
     uint32_t index, uint32_t list, uint32_t entry, LiberaDrawInput* input)
 {
-    const auto* item = renderer(payload, owner, index);
-    const auto* inputs = item ? drawInputs(*item, list) : nullptr;
-    if (!inputs || entry >= inputs->size()) return missing(payload);
-    const auto& value = (*inputs)[entry];
-    auto full = LiberaDrawInput{};
-    full.structSize = sizeof(full);
-    full.width = value.width;
-    full.sourceComponent = value.sourceComponent;
-    full.hasSource = value.source ? 1u : 0u;
-    full.hasParameter = value.parameter ? 1u : 0u;
-    if (value.source) std::memcpy(full.source, value.source->data(), 16);
-    std::copy(value.defaults.begin(), value.defaults.end(), full.defaults);
-    if (value.parameter)
-    {
-        full.parameterVector = value.parameter->vector ? 1u : 0u;
-        full.parameterSlot = value.parameter->slot;
-        full.parameterAssociation = value.parameter->association;
-        full.parameterIndex = value.parameter->index;
-    }
-    return copyOut(full, input);
+    return listInput(payload, renderer(payload, owner, index), list, entry, input);
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer_resource(LiberaGpuPayloadHandle payload, uint32_t owner,
     uint32_t index, uint32_t list, uint32_t entry, LiberaDrawResource* resource)
 {
-    const auto* item = renderer(payload, owner, index);
-    if (!item) return missing(payload);
-    auto full = LiberaDrawResource{};
-    full.structSize = sizeof(full);
-    if (const auto* materials = drawMaterials(*item, list))
-    {
-        if (entry >= materials->size()) return LIBERA_INVALID_ARGUMENT;
-        full.slot = (*materials)[entry].slot;
-        return copyOut(full, resource);
-    }
-    const auto* textures = drawTextures(*item, list);
-    if (!textures || entry >= textures->size()) return LIBERA_INVALID_ARGUMENT;
-    const auto& texture = (*textures)[entry];
-    full.slot = texture.slot;
-    full.association = texture.association;
-    full.index = texture.index;
-    return copyOut(full, resource);
+    return listResource(payload, renderer(payload, owner, index), list, entry, resource);
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer_list_string(LiberaGpuPayloadHandle payload, uint32_t owner,
     uint32_t index, uint32_t list, uint32_t entry, uint32_t part, uint8_t* destination, uint64_t capacity,
     uint64_t* outByteCount)
 {
-    const auto* item = renderer(payload, owner, index);
-    if (!item) return missing(payload);
-    if (const auto* inputs = drawInputs(*item, list); inputs && entry < inputs->size())
-    {
-        const auto& input = (*inputs)[entry];
-        if (part == 0) return copyText(input.id, destination, capacity, outByteCount);
-        if (part == 1) return copyText(input.parameter ? input.parameter->name : std::string{}, destination, capacity, outByteCount);
-    }
-    if (const auto* materials = drawMaterials(*item, list); materials && entry < materials->size() && part == 0)
-        return copyText((*materials)[entry].path, destination, capacity, outByteCount);
-    if (const auto* textures = drawTextures(*item, list); textures && entry < textures->size() && part <= 1)
-        return copyText(part == 0 ? (*textures)[entry].name : (*textures)[entry].path, destination, capacity, outByteCount);
-    return LIBERA_INVALID_ARGUMENT;
+    return listString(payload, renderer(payload, owner, index), list, entry, part, destination, capacity, outByteCount);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology_input(LiberaGpuPayloadHandle payload, uint32_t owner,
+    uint32_t index, uint32_t list, uint32_t entry, LiberaDrawInput* input)
+{
+    return listInput(payload, topology(payload, owner, index), list, entry, input);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology_resource(LiberaGpuPayloadHandle payload, uint32_t owner,
+    uint32_t index, uint32_t list, uint32_t entry, LiberaDrawResource* resource)
+{
+    return listResource(payload, topology(payload, owner, index), list, entry, resource);
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology_list_string(LiberaGpuPayloadHandle payload, uint32_t owner,
+    uint32_t index, uint32_t list, uint32_t entry, uint32_t part, uint8_t* destination, uint64_t capacity,
+    uint64_t* outByteCount)
+{
+    return listString(payload, topology(payload, owner, index), list, entry, part, destination, capacity, outByteCount);
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
@@ -459,7 +520,13 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
         (draw->crossRibbon ? LIBERA_GPU_TOPOLOGY_CROSS_RIBBON : 0u) | (draw->additive ? LIBERA_GPU_TOPOLOGY_ADDITIVE : 0u) |
         (draw->custom ? LIBERA_GPU_TOPOLOGY_HAS_CUSTOM : 0u) | (draw->custom && draw->custom->wrap ? LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP : 0u) |
         (draw->renderGraph ? LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH : 0u) | (draw->drawMatrix ? LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX : 0u) |
-        (draw->bounds ? LIBERA_GPU_TOPOLOGY_HAS_BOUNDS : 0u) | (draw->publishOnly ? LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY : 0u);
+        (draw->bounds ? LIBERA_GPU_TOPOLOGY_HAS_BOUNDS : 0u) | (draw->publishOnly ? LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY : 0u) |
+        (draw->proceduralMaterial ? LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL : 0u);
+    if (draw->proceduralMaterial) std::memcpy(full.proceduralMaterial, draw->proceduralMaterial->data(), 16);
+    full.materialCount = static_cast<std::uint32_t>(draw->materials.size());
+    full.textureCount = static_cast<std::uint32_t>(draw->textures.size());
+    full.inputCount = static_cast<std::uint32_t>(draw->inputs.size());
+    full.surfaceVertices = draw->surface() ? draw->surfaceVertices(program(payload, owner)->capacity) : 0u;
     std::memcpy(full.nodeId, draw->nodeId.data(), 16);
     full.trailPoints = draw->trailPoints;
     full.subdivisions = draw->subdivisions;

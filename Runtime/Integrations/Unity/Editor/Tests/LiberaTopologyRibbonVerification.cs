@@ -53,7 +53,6 @@ namespace LiberaFx.Unity.Editor
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                 Set(bindings, "renderAssets", new[]
                 {
-                    Ribbon("/Game/T_Ribbon", material),
                     Ribbon("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", material)
                 });
                 effects = new LiberaFxSpawnableComponent[Names.Length];

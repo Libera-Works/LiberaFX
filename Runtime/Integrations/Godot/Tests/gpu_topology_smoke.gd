@@ -24,9 +24,6 @@ func run() -> void:
 	var lines := FileAccess.get_file_as_string("res://gpu-topology.txt").strip_edges().split("\n")
 	if not check(lines.size() == 11, "Eleven GPU topology fixtures (two Custom Topologies, one placed Chain)"):
 		return
-	var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
-	image.fill(Color.WHITE)
-	var white := ImageTexture.create_from_image(image)
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.position = Vector3(0, 1, 10)
@@ -42,7 +39,6 @@ func run() -> void:
 		bytes[28] = 0
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		root.add_child(player)
-		player.set_texture_binding("/Game/T_Ribbon", white)
 		if not check(player.play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
 			return
 		names.append(name)

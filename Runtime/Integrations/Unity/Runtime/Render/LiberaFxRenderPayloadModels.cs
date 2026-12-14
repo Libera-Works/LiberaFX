@@ -133,7 +133,8 @@ namespace LiberaFx.Unity
         // The renderer's draw order and bounds (#130, #133); each topology draw carries its own.
         public LiberaFxDrawSort sort = LiberaFxDrawSort.None;
         public LiberaGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LiberaGpuTopologyDrawPayload>();
-        public Texture[] topologyTextures = Array.Empty<Texture>();
+        // #181: each topology draw's Material pin (null: none, the white strip).
+        public LiberaFxPreparedMetaballMaterial[] topologyMaterials = Array.Empty<LiberaFxPreparedMetaballMaterial>();
         public LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source
         public LiberaGpuParticleFieldPayload[] particleFields = Array.Empty<LiberaGpuParticleFieldPayload>(); // #120
         public LiberaGpuPointSetPublishPayload[] pointSetPublishes = Array.Empty<LiberaGpuPointSetPublishPayload>(); // #140

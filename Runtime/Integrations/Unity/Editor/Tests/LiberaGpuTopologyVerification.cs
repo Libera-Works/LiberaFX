@@ -54,7 +54,7 @@ namespace LiberaFx.Unity.Editor
                     var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
                     Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = lines[i][1],
                         spawnRate = 1, sizeScale = 1 } });
-                    Set(bindings, "renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Game/T_Ribbon", texture = Texture2D.whiteTexture } });
+                    Set(bindings, "renderAssets", Array.Empty<LiberaFxUnityRenderAssetBinding>());
                     var asset = ScriptableObject.CreateInstance<LiberaFxSpawnableAsset>();
                     asset.SetPackageBytes(bytes);
                     var owner = new GameObject(names[i]);

@@ -94,17 +94,22 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Unity GPU binding " + nodeId + " is invalid: " + error.Message, error);
             }
             var topologyDraws = new LiberaGpuTopologyDrawPayload[info.topologyDrawCount];
-            var topologyTextures = new Texture[topologyDraws.Length];
+            var topologyMaterials = new LiberaFxPreparedMetaballMaterial[topologyDraws.Length];
             for (var draw = 0u; draw < topologyDraws.Length; ++draw)
             {
                 // A Ribbon renderer under a Render Texture target draws into its slot (LiberaGpuParticleRuntime.Topology.cs).
                 var topology = TopologyDraw(payload, index, draw, renderView);
                 topologyDraws[draw] = topology;
-                // #140: a publish-only topology is built for Topology Points and never drawn: it samples no texture.
-                if (topology.publishOnly || topology.texture == "builtin:white") continue;
-                if (!renderAssets.TryGetValue(topology.texture, out var asset) || !asset.texture)
-                    throw new InvalidOperationException("No Unity Texture binding exists for GPU topology texture '" + topology.texture + "'.");
-                topologyTextures[draw] = asset.texture;
+                // #140: a publish-only topology is built for Topology Points and never drawn. #181: a ribbon takes its
+                // texture only through its Material pin: a Procedural Material's texture or an Engine Material's surface.
+                if (topology.publishOnly || topology.material == "builtin:default-ribbon") continue;
+                var described = payload.Topology(index, draw);
+                var procedural = (described.flags & NativeDescriptions.TopologyHasProceduralMaterial) != 0
+                    ? NativeDescriptions.Guid(described.proceduralMaterial) : null;
+                topologyMaterials[draw] = ResolveMetaballMaterial(nodeId, procedural,
+                    TopologyMaterials(payload, index, draw, described.materialCount),
+                    TopologyTextures(payload, index, draw, described.textureCount),
+                    TopologyInputs(payload, index, draw, described.inputCount), null, "GPU Ribbon Renderer " + topology.nodeId);
             }
             LiberaGpuFieldSourcePayload fieldSource = null;
             if ((info.flags & NativeDescriptions.ProgramHasFieldSource) != 0)
@@ -142,7 +147,7 @@ namespace LiberaFx.Unity
                     (renderer.flags & NativeDescriptions.RendererHasBounds) != 0, renderer.boundsMode, renderer.boundsPadding,
                     renderer.boundsCenter, renderer.boundsExtent).InView(renderView),
                 topologyDraws = topologyDraws,
-                topologyTextures = topologyTextures,
+                topologyMaterials = topologyMaterials,
                 nodeId = nodeId,
                 binding = configured,
                 program = gpuProgram,
@@ -214,6 +219,42 @@ namespace LiberaFx.Unity
             return textures;
         }
 
+        // #181: a GPU Ribbon Renderer's Engine Material lists.
+        private static LiberaFxRenderMaterialPayload[] TopologyMaterials(NativeGpuPayload payload, uint program, uint draw, uint count)
+        {
+            var materials = new LiberaFxRenderMaterialPayload[count];
+            for (var index = 0u; index < count; ++index)
+                materials[index] = new LiberaFxRenderMaterialPayload
+                {
+                    slot = payload.TopologyResource(program, draw, NativeDescriptions.ListMaterials, index).slot,
+                    path = payload.TopologyListString(program, draw, NativeDescriptions.ListMaterials, index, 0)
+                };
+            return materials;
+        }
+
+        private static LiberaFxRenderTexturePayload[] TopologyTextures(NativeGpuPayload payload, uint program, uint draw, uint count)
+        {
+            var textures = new LiberaFxRenderTexturePayload[count];
+            const uint list = NativeDescriptions.ListTextures;
+            for (var index = 0u; index < count; ++index)
+                textures[index] = Texture(payload.TopologyResource(program, draw, list, index),
+                    payload.TopologyListString(program, draw, list, index, 0), payload.TopologyListString(program, draw, list, index, 1));
+            return textures;
+        }
+
+        private static LiberaFxRenderInputPayload[] TopologyInputs(NativeGpuPayload payload, uint program, uint draw, uint count)
+        {
+            var inputs = new LiberaFxRenderInputPayload[count];
+            const uint list = NativeDescriptions.ListInputs;
+            for (var index = 0u; index < count; ++index)
+            {
+                var input = payload.TopologyInput(program, draw, list, index);
+                inputs[index] = Input(input, payload.TopologyListString(program, draw, list, index, 0),
+                    input.hasParameter != 0 ? payload.TopologyListString(program, draw, list, index, 1) : null);
+            }
+            return inputs;
+        }
+
         private static LiberaFxRenderInputPayload[] RendererInputs(NativeGpuPayload payload, uint program, uint list, uint count)
         {
             var inputs = new LiberaFxRenderInputPayload[count];
@@ -234,7 +275,8 @@ namespace LiberaFx.Unity
             var draw = new LiberaGpuTopologyDrawPayload
             {
                 nodeId = NativeDescriptions.Guid(info.nodeId),
-                texture = payload.String(NativeDescriptions.StringTopologyTexture, program, index),
+                material = payload.String(NativeDescriptions.StringTopologyMaterial, program, index),
+                surfaceVertices = info.surfaceVertices,
                 rule = info.rule, trailPoints = info.trailPoints, subdivisions = info.subdivisions, maxNeighbors = info.maxNeighbors,
                 metric = info.metric, falloff = info.falloff, aggregate = info.aggregate, passes = info.passes, uvMode = info.uvMode,
                 radius = info.radius, maxDistance = info.maxDistance, blendWeight = info.blendWeight, filterLength = info.filterLength,

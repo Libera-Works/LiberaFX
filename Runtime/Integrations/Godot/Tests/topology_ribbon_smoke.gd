@@ -37,7 +37,6 @@ func run() -> void:
 			return
 		var player: Variant = ClassDB.instantiate("LiberaEffectPlayer")
 		root.add_child(player)
-		player.set_texture_binding("/Game/T_Ribbon", white)
 		player.set_texture_binding("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture", white)
 		if not check(player.play_package(bytes) == 0, "Play " + name + ": " + player.get_gpu_error()):
 			return

@@ -54,7 +54,6 @@ bool FLiberaGpuTopologyTest::RunTest(const FString &)
     {
         world->DestroyWorld(false);
     };
-    auto *white = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
     const TCHAR *names[] = {TEXT("gpu-trail"), TEXT("gpu-chain"), TEXT("gpu-radial"), TEXT("gpu-spatial"),
                             TEXT("gpu-shortest-path"), TEXT("gpu-propagation"), TEXT("gpu-sequential"), TEXT("gpu-filtered"),
                             TEXT("gpu-custom"), TEXT("gpu-custom-nearest"), TEXT("gpu-chain-placed")};

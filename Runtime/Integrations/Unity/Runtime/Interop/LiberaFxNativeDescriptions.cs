@@ -102,6 +102,9 @@ namespace LiberaFx.Unity
         public uint order, boundsMode;
         public double boundsPadding;
         public fixed double boundsCenter[3], boundsExtent[3];
+        // #181 the Material pin: a Procedural Material's id or an Engine Material's list lengths, and a surface's vertex capacity.
+        public fixed byte proceduralMaterial[16];
+        public uint materialCount, textureCount, inputCount, surfaceVertices;
     }
 
     // #140 (docs/design/gpu-point-set-sources.md §3): one Point Set this program publishes; topology 0xffffffff = particles.
@@ -269,11 +272,11 @@ namespace LiberaFx.Unity
         internal const uint TopologyIncludeSelf = 1u << 0, TopologyCameraFacing = 1u << 1, TopologyCrossRibbon = 1u << 2,
             TopologyAdditive = 1u << 3, TopologyHasCustom = 1u << 4, TopologyCustomWrap = 1u << 5,
             TopologyHasRenderGraph = 1u << 6, TopologyHasDrawMatrix = 1u << 7, TopologyHasBounds = 1u << 8,
-            TopologyPublishOnly = 1u << 9;
+            TopologyPublishOnly = 1u << 9, TopologyHasProceduralMaterial = 1u << 10;
         internal const uint FluidHasDrawMatrix = 1u << 0, FluidAutomaticPlane = 1u << 1, FluidHasFieldSource = 1u << 2;
         internal const uint StringRenderView = 0, StringProgramId = 1, StringContentHash = 2, StringKernelId = 4,
             StringResourceId = 6, StringResourcePath = 7, StringRendererMaterial = 10, StringRendererTargetSlot = 11,
-            StringRendererModelAsset = 12, StringTopologyTexture = 14, StringTopologyTargetSlot = 15,
+            StringRendererModelAsset = 12, StringTopologyMaterial = 14, StringTopologyTargetSlot = 15,
             StringFieldSourceTag = 16, StringFluid2DMaterial = 17, StringFluid2DFieldTag = 18, StringFluid3DSourceTag = 19,
             StringFluid3DFieldTag = 20, StringGeneratedDrawName = 21;
         internal const uint ValuesParentScopes = 1, ValuesKernelPacket = 2, ValuesRendererRenderGraph = 3,
@@ -324,6 +327,15 @@ namespace LiberaFx.Unity
             uint index, uint part, byte* destination, ulong capacity, out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_topology(IntPtr payload, uint program, uint draw, ref NativeGpuTopologyInfo info);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_gpu_payload_topology_input(IntPtr payload, uint program, uint draw, uint list,
+            uint index, ref NativeDrawInput input);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_gpu_payload_topology_resource(IntPtr payload, uint program, uint draw, uint list,
+            uint index, ref NativeDrawResource resource);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int libera_gpu_payload_topology_list_string(IntPtr payload, uint program, uint draw, uint list,
+            uint index, uint part, byte* destination, ulong capacity, out ulong byteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int libera_gpu_payload_particle_field(IntPtr payload, uint program, uint index, ref NativeGpuParticleField field);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -648,6 +660,31 @@ namespace LiberaFx.Unity
             return NativeDescriptions.ReadValues<T>((void* destination, ulong capacity, out ulong count) =>
                 NativeDescriptions.libera_gpu_payload_values(payload, which, owner, index, destination, capacity, out count),
                 "libera_gpu_payload_values");
+        }
+
+        // #181: a topology draw's Engine Material entries.
+        internal NativeDrawInput TopologyInput(uint program, uint draw, uint list, uint index)
+        {
+            var input = new NativeDrawInput { structSize = (uint)sizeof(NativeDrawInput) };
+            NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_topology_input(Handle, program, draw, list, index,
+                ref input), "libera_gpu_payload_topology_input");
+            return input;
+        }
+
+        internal NativeDrawResource TopologyResource(uint program, uint draw, uint list, uint index)
+        {
+            var resource = new NativeDrawResource { structSize = (uint)sizeof(NativeDrawResource) };
+            NativeDescriptions.Require(NativeDescriptions.libera_gpu_payload_topology_resource(Handle, program, draw, list, index,
+                ref resource), "libera_gpu_payload_topology_resource");
+            return resource;
+        }
+
+        internal string TopologyListString(uint program, uint draw, uint list, uint index, uint part)
+        {
+            var payload = Handle;
+            return NativeDescriptions.ReadString((byte* destination, ulong capacity, out ulong count) =>
+                NativeDescriptions.libera_gpu_payload_topology_list_string(payload, program, draw, list, index, part,
+                    destination, capacity, out count), "libera_gpu_payload_topology_list_string");
         }
 
         internal string RendererListString(uint program, uint renderer, uint list, uint index, uint part)

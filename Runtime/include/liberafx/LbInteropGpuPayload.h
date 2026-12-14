@@ -69,7 +69,8 @@ enum {
     LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH = 1u << 6,
     LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX = 1u << 7,
     LIBERA_GPU_TOPOLOGY_HAS_BOUNDS = 1u << 8,
-    LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY = 1u << 9 /* #140: built for GPU Topology Points, never drawn */
+    LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY = 1u << 9, /* #140: built for GPU Topology Points, never drawn */
+    LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL = 1u << 10 /* #181: proceduralMaterial is set */
 };
 enum {
     LIBERA_GPU_FLUID_HAS_DRAW_MATRIX = 1u << 0,
@@ -213,6 +214,11 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {
     int32_t globalOrder;
     uint32_t order, boundsMode;
     double boundsPadding, boundsCenter[3], boundsExtent[3];
+    /* #181 the Material pin (LIBERA_GPU_STRING_TOPOLOGY_MATERIAL): a Procedural Material's id, or an Engine Material's
+       LIBERA_DRAW_LIST_MATERIALS / TEXTURES / INPUTS lengths (libera_gpu_payload_topology_input / _resource /
+       _list_string); surfaceVertices is the triangle vertex capacity of an Engine Material ribbon (0 otherwise). */
+    uint8_t proceduralMaterial[16];
+    uint32_t materialCount, textureCount, inputCount, surfaceVertices;
 } LiberaGpuTopologyInfo;
 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuParticleField {
@@ -338,6 +344,16 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer_
     uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, LiberaGpuTopologyInfo* info);
+/* #181: a topology draw's Engine Material entries (LIBERA_DRAW_LIST_INPUTS / MATERIALS / TEXTURES only), as the renderer_*
+   functions. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology_input(
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, uint32_t list, uint32_t index, LiberaDrawInput* input);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology_resource(
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, uint32_t list, uint32_t index,
+    LiberaDrawResource* resource);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_topology_list_string(
+    LiberaGpuPayloadHandle payload, uint32_t program, uint32_t draw, uint32_t list, uint32_t index, uint32_t part,
+    uint8_t* destination, uint64_t capacity, uint64_t* outByteCount);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_particle_field(
     LiberaGpuPayloadHandle payload, uint32_t program, uint32_t index, LiberaGpuParticleField* field);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_point_set_publish(

@@ -11,19 +11,49 @@ namespace LiberaFx.Unity
         // Ribbon renderers under a Render Texture target and their slot draws.
         readonly Dictionary<LiberaGpuTopology, LiberaFxRenderTargetMeshDraw> topologySlots = new Dictionary<LiberaGpuTopology, LiberaFxRenderTargetMeshDraw>();
 
-        /// <summary>The program's GPU topology draws (validated payloads) and their textures (null: white).</summary>
-        internal void ConfigureTopologies(LiberaGpuTopologyDrawPayload[] draws, Texture[] textures)
+        // #181: GPU ribbons with a Procedural Material, and the procedural resource whose texture each frame samples.
+        readonly Dictionary<LiberaGpuTopology, LiberaFxProceduralResource> topologyProcedurals =
+            new Dictionary<LiberaGpuTopology, LiberaFxProceduralResource>();
+
+        /// <summary>
+        /// The program's GPU topology draws (validated payloads) and their Material pins (null: none, the white strip): a
+        /// Procedural Material's texture on the strip, or an Engine Material drawing the strips as a surface (#181).
+        /// </summary>
+        internal void ConfigureTopologies(LiberaGpuTopologyDrawPayload[] draws, LiberaFxPreparedMetaballMaterial[] materials = null,
+            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources = null,
+            Func<string, uint, Texture> resolveGenerated = null)
         {
             RejectSelectedMutation();
             ReleaseTopologies();
             draws ??= Array.Empty<LiberaGpuTopologyDrawPayload>();
-            if (textures != null && textures.Length != draws.Length)
-                throw new ArgumentException("Each GPU topology draw needs one texture entry.");
+            if (materials != null && materials.Length != draws.Length)
+                throw new ArgumentException("Each GPU topology draw needs one material entry.");
             try
             {
                 for (var index = 0; index < draws.Length; ++index)
                 {
-                    var topology = new LiberaGpuTopology(draws[index], textures?[index]);
+                    var prepared = materials?[index];
+                    LiberaGpuTopology topology;
+                    if (prepared != null && prepared.engineMaterial)
+                    {
+                        var instance = new LiberaFxMetaballMaterialInstance(prepared, proceduralResources, resolveGenerated);
+                        try { topology = new LiberaGpuTopology(draws[index], null, instance); }
+                        catch { instance.Dispose(); throw; }
+                    }
+                    else
+                    {
+                        topology = new LiberaGpuTopology(draws[index], null);
+                        if (prepared != null && !string.IsNullOrEmpty(prepared.proceduralMaterial))
+                        {
+                            if (proceduralResources == null || !proceduralResources.TryGetValue(prepared.proceduralMaterial, out var procedural) ||
+                                procedural.definition?.kind != "ProceduralMaterial")
+                            {
+                                topology.Dispose();
+                                throw new InvalidOperationException("GPU ribbon procedural material is outside this resource scope.");
+                            }
+                            topologyProcedurals[topology] = procedural;
+                        }
+                    }
                     topologies.Add(topology);
                     // A Ribbon renderer under a Render Texture target draws into its slot instead of the scene (#132).
                     if (!topology.PublishOnly && !string.IsNullOrEmpty(topology.Sort.slot))
@@ -74,6 +104,7 @@ namespace LiberaFx.Unity
         void DrawTopologies(Camera camera, Vector3 emitterPosition)
         {
             if (topologies.Count == 0 || !camera) return;
+            foreach (var pair in topologyProcedurals) pair.Key.SetTexture(pair.Value.texture);
             foreach (var topology in topologies)
             {
                 if (topology.PublishOnly || topologySlots.ContainsKey(topology)) continue; // #140: publish-only is never drawn
@@ -91,6 +122,7 @@ namespace LiberaFx.Unity
         {
             foreach (var draw in topologySlots.Values) draw.Dispose();
             topologySlots.Clear();
+            topologyProcedurals.Clear();
             foreach (var topology in topologies) topology.Dispose();
             topologies.Clear();
         }

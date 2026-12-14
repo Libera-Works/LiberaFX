@@ -8,7 +8,10 @@ namespace LiberaFx.Unity
     // program's particles (GpuProgramDelivery.TopologyDraws), read and checked by Core (libera_gpu_payload_topology).
     internal sealed class LiberaGpuTopologyDrawPayload
     {
-        public string nodeId, texture;
+        // #181: the Material pin: builtin:default-ribbon, builtin:procedural-material or builtin:engine-material (drawn as a
+        // surface of surfaceVertices, LiberaGpuTopologySurface).
+        public string nodeId, material;
+        public uint surfaceVertices;
         public uint rule, trailPoints, subdivisions, maxNeighbors, metric, falloff, aggregate, passes;
         public float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
         public float maxLength; // #149 Trail Max Length (the kernels' Center.w)
@@ -90,7 +93,9 @@ namespace LiberaFx.Unity
             PointRowsId = Shader.PropertyToID("_PointRows");
 
         readonly LiberaGpuTopologyDrawPayload draw;
-        readonly Texture texture;
+        // #181: the strip's texture (a Procedural Material's, else white) or, with an Engine Material, the surface it draws.
+        Texture texture;
+        readonly LiberaGpuTopologySurface surface;
         readonly ComputeShader build;
         readonly int trailKernel, neighborsKernel, seedKernel, relaxKernel, buildKernel, argsKernel;
         // Custom Topology: Resources/LiberaGpuTopologyCustom.compute (Rank, Evaluate, Build) and its buffers.
@@ -113,12 +118,15 @@ namespace LiberaFx.Unity
 
         // Draw order and bounds of this Ribbon renderer (#130, #133) and the material it draws with.
         internal LiberaFxDrawSort Sort => draw.sort ?? LiberaFxDrawSort.None;
-        internal Material Material => material;
+        internal Material Material => surface?.Material ?? material;
+        internal LiberaGpuTopologySurface Surface => surface;
 
-        internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, Texture texture)
+        // surfaceMaterial: an Engine Material's instance (this topology then owns it and draws as a surface), else null.
+        internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, Texture texture, LiberaFxMetaballMaterialInstance surfaceMaterial = null)
         {
             this.draw = draw ?? throw new ArgumentNullException(nameof(draw));
             this.texture = texture ? texture : Texture2D.whiteTexture;
+            if (surfaceMaterial != null) surface = new LiberaGpuTopologySurface((int)draw.surfaceVertices, surfaceMaterial);
             var source = Resources.Load<ComputeShader>("LiberaGpuTopology");
             var shader = Shader.Find("Hidden/LiberaFx/GpuTopologyDraw");
             if (!source || !shader || !shader.isSupported)
@@ -289,6 +297,12 @@ namespace LiberaFx.Unity
         internal void Draw(Camera camera, Matrix4x4 effectToWorld, Bounds bounds, int layer, Material drawMaterial = null)
         {
             if (!built || !camera) return;
+            if (surface != null)
+            {
+                surface.Build(points, segments, counters, camera, effectToWorld, draw);
+                surface.Draw(camera, layer, bounds, drawMaterial);
+                return;
+            }
             // The generated shader takes clip space from _ViewProjection (column vectors), not Unity's built-ins.
             Bind(camera, effectToWorld, GL.GetGPUProjectionMatrix(camera.projectionMatrix, camera.targetTexture != null) * camera.worldToCameraMatrix);
             Graphics.DrawProceduralIndirect(drawMaterial ? drawMaterial : material, bounds, MeshTopology.Triangles, args, 16, camera, properties,
@@ -296,6 +310,8 @@ namespace LiberaFx.Unity
         }
 
         internal bool Built => built;
+        // #181: a Procedural Material's texture this frame (null: white).
+        internal void SetTexture(Texture value) => texture = value ? value : Texture2D.whiteTexture;
         internal bool PublishOnly => draw.publishOnly;
         // #140: the last build's buffers, read by the Topology Points snapshot (LiberaGpuPointSetPublish).
         internal GraphicsBuffer PointsBuffer => points;
@@ -310,6 +326,12 @@ namespace LiberaFx.Unity
         internal void Record(CommandBuffer commands, Camera camera, Matrix4x4 effectToWorld, Matrix4x4 viewProjection, Material drawMaterial)
         {
             if (!built || !camera) return;
+            if (surface != null)
+            {
+                surface.Build(points, segments, counters, camera, effectToWorld, draw);
+                surface.Record(commands, drawMaterial);
+                return;
+            }
             Bind(camera, effectToWorld, viewProjection);
             commands.DrawProceduralIndirect(Matrix4x4.identity, drawMaterial, 0, MeshTopology.Triangles, args, 16, properties);
         }
@@ -387,6 +409,7 @@ namespace LiberaFx.Unity
             if (build) DestroyOwned(build);
             if (customShader) DestroyOwned(customShader);
             renderPass?.Dispose();
+            surface?.Dispose();
             if (material) DestroyOwned(material);
         }
 

@@ -205,7 +205,7 @@ namespace LiberaFx.Unity
                     // A sprite's material (sprite-materials.md): built-in default, procedural or Engine Material.
                     else runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
-                    runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyTextures);
+                    runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyMaterials, scope.proceduralResources, Resolve);
                     runtime.ConfigurePointSetPublishes(gpu.pointSetPublishes); // #140, after its topologies
                     runtime.ConfigureDrawSort(gpu.sort);
                     runtime.ConfigureRenderTarget(gpu.sort);
