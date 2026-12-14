@@ -653,13 +653,16 @@ Goal-seeking particle behaviour (arrive at targets) for CPU and GPU particles.
 
 - Depends on: `cpu-particles`, `gpu-particles`
 - Used by: `morph-colors`
-- Files: `Services/Compilation/CpuParticleCompilation.Goal.cs`, `Gpu/LiberaGpu.Core/GpuGoalLowering.cs`, `Tests/ParticleGoalTests.cs`, `Runtime/tests/ParticleGoalTests.cpp`, `Assets/Nodes/CpuParticleArrive.json`
+- Files: `Services/Compilation/CpuParticleCompilation.Goal.cs`, `Gpu/LiberaGpu.Core/GpuGoalLowering.cs`, `Tests/ParticleGoalTests.cs`, `Runtime/tests/ParticleGoalTests.cpp`, `Assets/Nodes/CpuParticleArrive.json`, `Tests/MovingHomeFixtures.cs`, `Services/Samples/ParticleSamples.DriftHome.cs`, `Assets/Samples/CpuDriftHome.lfxproj`, `Assets/Samples/GpuDriftHome.lfxproj`, `Runtime/Integrations/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaMovingHomeTests.cpp`, `Runtime/Integrations/Unity/Editor/Tests/LiberaMovingHomeVerification.cs`, `Runtime/Integrations/Godot/Tests/moving_home_smoke.gd`
 - Translations: `Goal.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--particle-goal` (smoke) |
+| Logic | .NET | `--particle-goal` (smoke), `--moving-home` (smoke) |
 | Native | ctest | `liberafx_particle_goal_tests` (smoke) |
+| Engine | Unreal | `Libera.Runtime.MovingHome` (smoke) |
+| Engine | Godot | `moving_home_smoke` (smoke) |
+| Engine | Unity | `LiberaFx.Unity.Editor.LiberaMovingHomeVerification.Run` (smoke) |
 
 #### Point Set Ribbons (`point-set-ribbons`)
 
@@ -1628,6 +1631,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | dotnet | `--world-field-fixtures` | fixture writer |
 | dotnet | `--units-fixtures` | fixture writer |
 | dotnet | `--emitter-delta-fixtures` | fixture writer |
+| dotnet | `--moving-home-fixtures` | fixture writer |
 | dotnet | `--regenerate-samples` | fixture writer (sample output) |
 | dotnet | `--past-assets-update` | rewrites Tests/PastAssets expectations (intentional changes only) |
 | dotnet | `--past-assets-freeze` | fixture writer (freezes new past assets) |
